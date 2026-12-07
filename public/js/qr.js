@@ -92,7 +92,14 @@
     }
   }
 
+  // One login at a time: starting the flow twice overwrites the stored
+  // state, so the first callback fails with invalid_oauth_state.
+  let authStarted = false;
   function startKickAuth() {
+    if (authStarted) return;
+    authStarted = true;
+    const loginBtn = $('#qrLoginBtn');
+    if (loginBtn) loginBtn.disabled = true;
     const sameSite = location.protocol === 'https:' ? 'SameSite=None; Secure' : 'SameSite=Lax';
     document.cookie = `pb_qr_return=${encodeURIComponent(`${location.pathname}?code=${code}`)}; Path=/; Max-Age=600; ${sameSite}`;
     setConn('retry', 'انتقال به Kick…');

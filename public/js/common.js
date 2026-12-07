@@ -185,6 +185,19 @@
     });
   }
 
+  // One login at a time: a double-click on a Kick login link starts two
+  // OAuth flows; the second overwrites the stored state, so the first
+  // callback fails with invalid_oauth_state. The first click goes
+  // through, later clicks are swallowed.
+  function setupKickLoginGuard() {
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="/auth/kick/start"]');
+      if (!a) return;
+      if (a.dataset.authStarted) { e.preventDefault(); return; }
+      a.dataset.authStarted = '1';
+    }, true);
+  }
+
   // ---- features.json is the single source of truth for live vs soon ----
   let featuresPromise = null;
   function loadFeatures() {
@@ -221,6 +234,7 @@
     stickyHeader();
     mobileMenu();
     setupKickIframeSafety();
+    setupKickLoginGuard();
     guardSoon();
   });
 
