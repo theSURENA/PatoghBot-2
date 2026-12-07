@@ -56,6 +56,9 @@ module.exports = {
   publicUrl,
   dbPath: env.DB_PATH || './data/patoghbot.db',
   adminKey: env.ADMIN_KEY || '',
+  // Secret for the signed pb_oauth login-state cookie (server/oauth-state.js).
+  // Optional: falls back to ADMIN_KEY, then KICK_CLIENT_SECRET.
+  oauthStateSecret: clean(env.OAUTH_STATE_SECRET),
   kick: {
     clientId: clean(env.KICK_CLIENT_ID),
     clientSecret: clean(env.KICK_CLIENT_SECRET),

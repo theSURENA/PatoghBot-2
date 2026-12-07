@@ -63,4 +63,4 @@ function deleteSession(req) {
 const setCookie = (req, token) => `${COOKIE}=${token}; Path=/; HttpOnly; ${cookieAttrs(req)}; Max-Age=${TTL_MS / 1000}`;
 const clearCookie = (req) => `${COOKIE}=; Path=/; HttpOnly; ${cookieAttrs(req)}; Max-Age=0`;
 
-module.exports = { createSession, channelIdOf, roleOf, sessionOf, deleteSession, setCookie, clearCookie, refreshCookie, TTL_MS };
+module.exports = { createSession, channelIdOf, roleOf, sessionOf, deleteSession, setCookie, clearCookie, refreshCookie, cookieAttrs, TTL_MS };
