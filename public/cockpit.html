@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>کاکپیت زنده | PatoghBot</title>
+<meta name="theme-color" content="#050807">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/img/logo.png">
+<link rel="stylesheet" href="/css/app.css?v=4">
+</head>
+<body class="page-cockpit">
+<a class="skip" href="#chatList">رفتن به چت</a>
+
+<header class="site-head glass">
+  <a class="brand" href="/" aria-label="PatoghBot">
+    <img src="/img/logo.png" alt="PatoghBot" width="160" height="86">
+  </a>
+  <span class="livepill" id="livePill"><i></i><span id="liveText">خاموش</span></span>
+  <span class="conn" id="conn"><i></i><span>اتصال</span></span>
+  <div class="grow"></div>
+  <div class="row u-gap12">
+    <div><small>مدت</small> <b class="num" id="hDur">—</b></div>
+    <div><small>بیننده</small> <b class="num" id="hViewers">—</b></div>
+    <div><small>دونیت</small> <b class="num sensitive" id="hDon">—</b></div>
+    <div><small>فالو</small> <b class="num" id="hFollows">—</b></div>
+  </div>
+  <div class="layout-wrap">
+    <button class="btn sm ghost" id="layoutBtn" type="button" aria-haspopup="true" aria-expanded="false">چیدمان</button>
+    <div class="layout-menu" id="layoutMenu" hidden>
+      <b>پنل‌های کناری</b>
+      <label><span>هدف دونیت</span><input type="checkbox" data-panel="goal" checked></label>
+      <label><span>نبض استریم</span><input type="checkbox" data-panel="status" checked></label>
+      <label><span>کتگوری</span><input type="checkbox" data-panel="category" checked></label>
+      <label><span>کنترل‌ها</span><input type="checkbox" data-panel="control" checked></label>
+      <label><span>چت پهن‌تر</span><input type="checkbox" id="chatWide"></label>
+      <label id="safeRow"><span>حالت امن استریم</span><input type="checkbox" id="safeToggle"></label>
+      <button class="btn sm ghost" id="layoutReset" type="button">بازنشانی چیدمان</button>
+    </div>
+  </div>
+  <div class="seg" role="group" aria-label="حالت کاکپیت">
+    <button type="button" data-mode="glance">نگاه</button>
+    <button type="button" data-mode="mod" class="on">کنترل</button>
+  </div>
+  <a class="btn sm ghost" href="/dashboard.html">داشبورد</a>
+  <a class="btn sm ghost" href="/connections.html">اتصال‌ها</a>
+</header>
+
+<div class="preview-bar" id="previewBanner" hidden>
+  <div class="preview-copy">
+    <span class="chip on">پیش‌نمایش تعاملی</span>
+    <span>بدون نیاز به ورود، ارسال پیام، پین، فیلتر، تایمر، تغییر کتگوری و مادریشن را زنده امتحان کنید.</span>
+  </div>
+  <div class="preview-actions">
+    <button class="btn sm ghost" id="demoChatBtn" type="button">شبیه‌سازی پیام</button>
+    <button class="btn sm ghost" id="demoDonBtn" type="button">شبیه‌سازی دونیت</button>
+    <a class="btn sm ghost" href="/qr.html">ورود با QR</a>
+    <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود با Kick</a>
+  </div>
+</div>
+
+<div class="cockpit" id="cockpit">
+  <section class="panel-chat" aria-label="چت زنده">
+    <div class="row tools u-jcb-g10">
+      <h2 class="u-fs-h5-m0">چت زنده</h2>
+      <div class="filters" id="filters">
+        <button class="chip on" data-f="all" type="button" aria-pressed="true">همه</button>
+        <button class="chip" data-f="important" type="button" aria-pressed="false">مهم</button>
+        <button class="chip" data-f="commands" type="button" aria-pressed="false">دستورها</button>
+        <button class="chip" data-f="donations" type="button" aria-pressed="false">دونیت</button>
+        <button class="chip" data-f="mod" type="button" aria-pressed="false">نیازمند ماد <span class="chip-count" id="modBadgeCount" hidden>0</span></button>
+        <button class="chip" data-f="bot" type="button" aria-pressed="false">ربات</button>
+      </div>
+    </div>
+
+    <div class="row tools u-gap8">
+      <input class="u-mw280" id="chatSearch" placeholder="جست‌وجو در چت" autocomplete="off">
+      <div class="seg" id="sizeSeg" role="group" aria-label="اندازه‌ی متن چت">
+        <button type="button" data-size="sm" aria-label="اندازه کوچک" title="کوچک">ک</button>
+        <button type="button" data-size="md" class="on" aria-label="اندازه متوسط" title="متوسط">م</button>
+        <button type="button" data-size="lg" aria-label="اندازه بزرگ" title="بزرگ">ب</button>
+        <button type="button" data-size="xl" aria-label="اندازه خیلی بزرگ" title="خیلی بزرگ">خ</button>
+      </div>
+      <button class="btn sm ghost" id="tsBtn" type="button" aria-pressed="true">ساعت</button>
+      <span class="status" id="chatState"><i></i><span>در حال بارگذاری…</span></span>
+    </div>
+
+    <div class="pinbar" id="pinned" hidden>
+      <span class="grow"><b>پین‌شده:</b> <span id="pinWho"></span> <span id="pinText"></span></span>
+      <button class="btn sm ghost" id="unpinBtn" type="button">برداشتن پین</button>
+    </div>
+    <div class="reply-draft" id="replyDraft" hidden>
+      <div><small>پاسخ با منشن به <b id="replyWho"></b></small><div class="reply-quote" id="replyText"></div></div>
+      <button class="btn sm ghost" id="replyCancel" type="button" aria-label="لغو پاسخ">لغو</button>
+    </div>
+
+    <div class="chat-scroll" id="chatList" aria-live="polite" tabindex="0"></div>
+    <div class="u-flex-jcc"><button class="newpill" id="newPill" type="button" hidden></button></div>
+
+    <form class="chatinput" id="chatForm">
+      <input id="chatText" maxlength="500" placeholder="پیام از طرف شما (استریمر)…" autocomplete="off" aria-label="متن پیام">
+      <button class="btn sm" type="submit">ارسال</button>
+    </form>
+    <div class="quick" id="quick"></div>
+    <div class="row u-jcb-fs13-w2">
+      <span>امتیاز شما: <b class="num" id="myPoints">—</b></span>
+      <span id="counter">۰/۵۰۰</span>
+    </div>
+  </section>
+
+  <aside class="rail" id="rail">
+    <section class="sheet" id="sheetGoal">
+      <h3><span>هدف دونیت</span><small class="muted" id="goalTitleTag">دونوفا</small></h3>
+      <div class="ring-row">
+        <div class="ringwrap">
+          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="bar" id="ringBar" cx="60" cy="60" r="52"/></svg>
+          <b id="goalPct">—</b>
+        </div>
+        <div>
+          <div><b class="bignum sensitive" id="goalAmt">—</b> <small>از</small> <b class="bignum sensitive" id="goalTarget">—</b></div>
+          <small class="muted" id="goalNote">از Donofa خوانده می‌شود</small>
+        </div>
+      </div>
+      <div class="lrow"><span class="muted">آخرین دونیت</span><span id="lastDon" class="sensitive">—</span></div>
+    </section>
+
+    <section class="sheet extra" id="sheetStatus">
+      <h3><span>نبض استریم</span><small class="muted">آمار لحظه‌ای</small></h3>
+      <div><b id="sTitle">—</b></div>
+      <div class="kpi-mini-grid">
+        <div class="kpi-mini"><small>مدت استریم</small><b class="num" id="kDur">—</b></div>
+        <div class="kpi-mini"><small>فالو</small><b class="num" id="kFollows">—</b></div>
+        <div class="kpi-mini"><small>ساب</small><b class="num" id="kSubs">—</b></div>
+      </div>
+      <div class="spark" id="viewerSpark" aria-label="نمودار روند بیننده"></div>
+      <div class="events" id="events"></div>
+    </section>
+
+    <section class="sheet" id="sheetCat">
+      <h3><span>کتگوری</span><small class="muted">Kick</small></h3>
+      <div class="row u-gap10">
+        <img class="u-cat-thumb" id="catImg" alt="" width="52" height="70" hidden>
+        <div><b id="catName">—</b><div><small class="muted">بیننده‌ی زنده</small> <b class="num" id="catViewers">—</b></div></div>
+      </div>
+      <div class="presets" id="catPresets"></div>
+      <input id="catSearch" placeholder="جست‌وجوی کتگوری (حداقل ۳ حرف)" autocomplete="off">
+      <div class="catgrid" id="catGrid"></div>
+      <p class="empty" id="catNote" hidden>فهرست کتگوری‌ها فعلاً در دسترس نیست.</p>
+      <div class="catconf" id="catConfirm" hidden>
+        <span class="grow" id="catConfirmText"></span>
+        <button class="btn sm" id="catYes" type="button">تغییر</button>
+        <button class="btn sm ghost" id="catNo" type="button">لغو</button>
+      </div>
+    </section>
+
+    <section class="sheet control" id="sheetControl">
+      <h3><span>کنترل‌ها</span><small class="muted" id="muteState"></small></h3>
+      <div class="tabs-r" id="drawerTabs" role="tablist">
+        <button class="tabbtn on" data-d="dQuick" type="button">سریع</button>
+        <button class="tabbtn" data-d="dTimers" type="button">تایمر</button>
+        <button class="tabbtn" data-d="dCmds" type="button">دستور</button>
+        <button class="tabbtn" data-d="dSongs" type="button">آهنگ</button>
+        <button class="tabbtn" data-d="dQueue" type="button">تأیید</button>
+      </div>
+
+      <div class="drawer open" id="dQuick">
+        <form class="row" id="titleForm">
+          <input class="grow" id="titleIn" maxlength="140" placeholder="عنوان استریم">
+          <button class="btn sm" type="submit">ذخیره</button>
+        </form>
+        <div class="row">
+          <button class="btn sm ghost" id="muteBtn" type="button">سکوت ربات</button>
+          <button class="btn sm ghost" type="button" data-feature="clips">گرفتن کلیپ</button>
+          <button class="btn sm ghost" type="button" data-feature="whisper">تأیید ویس</button>
+          <button class="btn sm ghost" type="button" data-feature="tts">گفتن با صدا</button>
+        </div>
+        <p class="muted u-fs13-m0">شروع و پایان استریم از نرم‌افزار پخش (OBS) انجام می‌شود. برای بن و تایم‌اوت، از دکمه‌های کنار پیام همان کاربر استفاده کنید.</p>
+        <div class="row">
+          <button class="btn sm ghost" type="button" data-feature="moderation-delete">حذف پیام از Kick</button>
+        </div>
+      </div>
+
+      <div class="drawer" id="dTimers">
+        <div id="timerList"></div>
+        <form class="stack" id="timerForm">
+          <input id="timerName" maxlength="40" placeholder="نام تایمر" required>
+          <input id="timerMessage" maxlength="400" placeholder="متن پیام" required>
+          <input id="timerMinutes" type="number" min="1" max="1440" value="15" placeholder="هر چند دقیقه">
+          <button class="btn sm" type="submit">افزودن</button>
+        </form>
+      </div>
+
+      <div class="drawer" id="dCmds">
+        <input id="cmdSearch" placeholder="جست‌وجوی دستور" autocomplete="off">
+        <div id="cmdList"></div>
+        <form class="stack" id="cmdForm">
+          <input id="cmdName" maxlength="30" placeholder="نام دستور" required>
+          <input id="cmdResponse" maxlength="400" placeholder="پاسخ ربات" required>
+          <button class="btn sm" type="submit">افزودن</button>
+        </form>
+      </div>
+
+      <div class="drawer" id="dSongs">
+        <form class="row" id="songForm">
+          <input class="grow" id="songIn" maxlength="120" placeholder="نام آهنگ">
+          <button class="btn sm" type="submit">افزودن</button>
+        </form>
+        <div id="songList"></div>
+      </div>
+
+      <div class="drawer" id="dQueue">
+        <div id="approvalList"></div>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<dialog class="mod-dialog" id="modDialog" aria-labelledby="modDialogTitle">
+  <form id="modForm" method="dialog">
+    <h3 id="modDialogTitle">اقدام مادریشن</h3>
+    <p class="mod-target" id="modTarget"></p>
+    <div id="modDurationField">
+      <label for="modDuration">مدت تایم‌اوت (دقیقه)</label>
+      <input id="modDuration" type="number" min="1" max="10080" value="10" required>
+    </div>
+    <label for="modReason">دلیل (اختیاری)</label>
+    <input id="modReason" maxlength="100" autocomplete="off" placeholder="دلیل اقدام">
+    <p class="mod-note">برای استفاده، scope «moderation:ban» را در اپ Kick فعال کنید و با حساب استریمر دوباره وارد شوید.</p>
+    <a class="mod-reauth" href="/auth/kick/start?role=streamer">اتصال دوباره با Kick</a>
+    <div class="row mod-actions">
+      <button class="btn sm ghost" id="modCancel" type="button">لغو</button>
+      <button class="btn sm" id="modSubmit" type="submit">تأیید</button>
+    </div>
+  </form>
+</dialog>
+
+<nav class="bottombar" id="bottomBar" aria-label="بخش‌های کاکپیت">
+  <button class="on" data-panel="chat" type="button">چت</button>
+  <button data-panel="rail" type="button">وضعیت</button>
+  <button data-panel="drawer" type="button">کنترل</button>
+</nav>
+
+<script src="/js/common.js?v=4"></script>
+<script src="/js/emotes.js?v=4"></script>
+<script src="/js/cockpit.js?v=4"></script>
+</body>
+</html>

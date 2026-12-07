@@ -1,0 +1,25 @@
+{
+  "name": "patoghbot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PatoghBot: ربات اشتراکی فارسی برای استریمرهای Kick",
+  "main": "server/index.js",
+  "scripts": {
+    "dev": "node server/index.js",
+    "start": "node server/index.js",
+    "build": "npm run check",
+    "lint": "npm run check",
+    "check": "node --check server/index.js && node --check server/routes.js && node --check server/qr.js && node --check public/js/common.js && node --check public/js/landing.js && node --check public/js/dashboard.js && node --check public/js/cockpit.js && node --check public/js/connections.js && node --check public/js/status.js && node --check public/js/overlay.js && node --check public/js/qr.js && node --check public/js/emotes.js && node --check public/js/moderator.js && node scripts/check-aria.js",
+    "test": "node --test server/session.test.js server/persian.test.js server/webhooks.test.js server/webhook-delivery.test.js server/isolation.test.js server/donofa.test.js server/moderation.test.js server/moderation-delete.test.js server/scopes.test.js server/qr.test.js server/persian-wiring.test.js server/telegram-commands.test.js server/reports.test.js server/bot-badge.test.js server/moderator.test.js server/cockpit-fixes.test.js server/connections.test.js server/settings-backup.test.js server/command-routes.test.js server/filtering.test.js server/loyalty.test.js server/commands.test.js server/telegram.test.js server/overlay.test.js server/rewards.test.js",
+    "mock": "node server/webhooks.mock.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.10.0",
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}

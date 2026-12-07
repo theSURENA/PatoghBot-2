@@ -1,0 +1,279 @@
+{
+  "generatedAt": "2026-12-06",
+  "source": "patoghbot-complete-spec.md (downloaded 6 Dec 2026)",
+  "groups": [
+    {
+      "id": "works",
+      "name_fa": "کار می‌کند",
+      "note_fa": "این موارد در همین نسخه کار می‌کنند و از داده‌ی واقعی می‌آیند."
+    },
+    {
+      "id": "soon",
+      "name_fa": "به‌زودی",
+      "note_fa": "این موارد هنوز ساخته یا تست نشده‌اند؛ در رابط کاربری خاکستری و غیرفعال هستند."
+    }
+  ],
+  "features": [
+    {
+      "id": "kick-login",
+      "name_fa": "ورود با Kick",
+      "status": "live",
+      "group": "works",
+      "icon": "key",
+      "spec": "۸.۲ / ۱.۳",
+      "note_fa": "OAuth 2.1 با PKCE از حساب استریمر."
+    },
+    {
+      "id": "chat-live",
+      "name_fa": "چت زنده در یک جا",
+      "status": "live",
+      "group": "works",
+      "icon": "chat",
+      "spec": "۱۱",
+      "note_fa": "از وب‌هوک Kick و سوکت زنده‌ی همین سایت."
+    },
+    {
+      "id": "moderation-pin",
+      "name_fa": "پین و تأیید پیام",
+      "status": "live",
+      "group": "works",
+      "icon": "shield",
+      "spec": "۱۳",
+      "note_fa": "پین و تأیید پیام‌های علامت‌خورده."
+    },
+    {
+      "id": "moderation-delete",
+      "name_fa": "حذف پیام از Kick",
+      "status": "live",
+      "group": "works",
+      "icon": "trash",
+      "spec": "۱۳.۱",
+      "note_fa": "حذف پیام از Kick با توکن حساب ربات؛ تست سرتاسری دارد."
+    },
+    {
+      "id": "moderation-timeout",
+      "name_fa": "تایم‌اوت و بن",
+      "status": "live",
+      "group": "works",
+      "icon": "shield",
+      "spec": "۷.۱ / ۸.۲ / ۱۳",
+      "note_fa": "اقدام دستی از کاکپیت؛ نیازمند فعال‌کردن moderation:ban در اپ Kick و احراز هویت دوباره است."
+    },
+    {
+      "id": "commands",
+      "name_fa": "دستور سفارشی با کنترل دسترسی",
+      "status": "live",
+      "group": "works",
+      "icon": "terminal",
+      "spec": "۱۲ / ۱۵",
+      "note_fa": "نام جایگزین، نقش کاربر، کول‌داون سراسری و شخصی، متغیرها و محدودیت زمان پخش."
+    },
+    {
+      "id": "timers",
+      "name_fa": "تایمر پیام",
+      "status": "live",
+      "group": "works",
+      "icon": "clock",
+      "spec": "۱۵.۳",
+      "note_fa": "فقط وقتی استریم زنده است."
+    },
+    {
+      "id": "points",
+      "name_fa": "امتیاز و لیدربورد",
+      "status": "live",
+      "group": "works",
+      "icon": "trophy",
+      "spec": "۱۴",
+      "note_fa": "امتیاز از چت، محاسبه در دیتابیس."
+    },
+    {
+      "id": "reward-store",
+      "name_fa": "فروشگاه جایزه با امتیاز",
+      "status": "live",
+      "group": "works",
+      "icon": "gift",
+      "spec": "۱۴",
+      "note_fa": "خرید با امتیاز چت، درخواست تحویل دستی و بازپرداخت هنگام لغو؛ پرداخت پولی ندارد."
+    },
+    {
+      "id": "xp-levels",
+      "name_fa": "تجربه، سطح و لیدربورد جداگانه",
+      "status": "live",
+      "group": "works",
+      "icon": "trophy",
+      "spec": "۱۲.۲ / ۱۴",
+      "note_fa": "۱ XP به‌ازای هر امتیاز فعالیت چت؛ هر ۱۰۰ XP یک سطح، با لیدربورد سطح، استریک و زمان تخمینی."
+    },
+    {
+      "id": "streaks",
+      "name_fa": "استریک روزانه",
+      "status": "live",
+      "group": "works",
+      "icon": "flame",
+      "spec": "۱۴",
+      "note_fa": "شب‌های پیاپی حضور در چت."
+    },
+    {
+      "id": "watch-tickets",
+      "name_fa": "حضور در چت و بلیت",
+      "status": "live",
+      "group": "works",
+      "icon": "ticket",
+      "spec": "۱۴",
+      "note_fa": "هر ۱۰ دقیقه فعالیت چت یک بلیت؛ تخمین حضور است، نه داده رسمی زمان تماشای Kick."
+    },
+    {
+      "id": "song-queue",
+      "name_fa": "صف آهنگ",
+      "status": "live",
+      "group": "works",
+      "icon": "music",
+      "spec": "۱۲.۴",
+      "note_fa": "مدیریت صف؛ پخش خودکار ندارد."
+    },
+    {
+      "id": "category-title",
+      "name_fa": "کتگوری و عنوان استریم",
+      "status": "live",
+      "group": "works",
+      "icon": "grid",
+      "spec": "۸.۴",
+      "note_fa": "کارت تصویری کتگوری با جست‌وجو."
+    },
+    {
+      "id": "telegram-control",
+      "name_fa": "کنترل از تلگرام",
+      "status": "live",
+      "group": "works",
+      "icon": "send",
+      "spec": "۱۰.۲",
+      "note_fa": "/live /title /category /say /addsong /queue /delete /pause /resume /week؛ گزارش پایان استریم خودکار."
+    },
+    {
+      "id": "connections",
+      "name_fa": "صفحه اتصال‌ها",
+      "status": "live",
+      "group": "works",
+      "icon": "plug",
+      "spec": "۶",
+      "note_fa": "وضعیت Kick، دونوفا و تلگرام."
+    },
+    {
+      "id": "donations",
+      "name_fa": "دونیت دونوفا",
+      "status": "live",
+      "group": "works",
+      "icon": "heart",
+      "spec": "۹",
+      "note_fa": "با کلید دونوفا؛ هر دونیت یک بار شمرده می‌شود."
+    },
+    {
+      "id": "goal-ring",
+      "name_fa": "حلقه هدف دونیت",
+      "status": "live",
+      "group": "works",
+      "icon": "target",
+      "spec": "۹",
+      "note_fa": "با کلید دونوفا؛ درصد از مبلغ هدف."
+    },
+    {
+      "id": "top-donations",
+      "name_fa": "برترین دونیت‌ها",
+      "status": "live",
+      "group": "works",
+      "icon": "bars",
+      "spec": "۹",
+      "note_fa": "با کلید دونوفا."
+    },
+    {
+      "id": "tts",
+      "name_fa": "تبدیل متن به گفتار",
+      "status": "soon",
+      "group": "soon",
+      "icon": "speaker",
+      "spec": "۱۷.۲",
+      "note_fa": "هزینه و کیفیت صدا هنوز برآورد نشده."
+    },
+    {
+      "id": "clips",
+      "name_fa": "کلیپ",
+      "status": "soon",
+      "group": "soon",
+      "icon": "film",
+      "spec": "۱۸",
+      "note_fa": "API عمومی Kick مسیر کلیپ ندارد."
+    },
+    {
+      "id": "persian-moderation",
+      "name_fa": "قانون‌های مادریشن فارسی قابل تنظیم",
+      "status": "live",
+      "group": "works",
+      "icon": "language",
+      "spec": "۱۳.۱ / ۱۳.۲",
+      "note_fa": "واژه ممنوع با یکسان‌سازی حروف فارسی، پیوند، حروف بزرگ، تکرار و طول پیام؛ فقط برای بررسی دستی علامت می‌خورد و خودکار حذف یا تایم‌اوت نمی‌شود."
+    },
+    {
+      "id": "passport",
+      "name_fa": "پاتوق پاسپورت",
+      "status": "soon",
+      "group": "soon",
+      "icon": "card",
+      "spec": "۲۹",
+      "note_fa": "صفحه هویت بیننده، هنوز ساخته نشده."
+    },
+    {
+      "id": "highlight-radar",
+      "name_fa": "رادار لحظه‌ها",
+      "status": "soon",
+      "group": "soon",
+      "icon": "radar",
+      "spec": "۲۹",
+      "note_fa": "خلاصه بعد از استریم، هنوز ساخته نشده."
+    },
+    {
+      "id": "ultra-plan",
+      "name_fa": "پلن اولترا",
+      "status": "soon",
+      "group": "soon",
+      "icon": "layers",
+      "spec": "۲۱.۱",
+      "note_fa": "فقط لیست انتظار؛ بدون قیمت و بدون پرداخت."
+    },
+    {
+      "id": "payment",
+      "name_fa": "پرداخت اشتراک",
+      "status": "soon",
+      "group": "soon",
+      "icon": "card",
+      "spec": "۲۰",
+      "note_fa": "درگاه و پرداخت هنوز وصل نیست."
+    },
+    {
+      "id": "whisper",
+      "name_fa": "ویس بیننده",
+      "status": "soon",
+      "group": "soon",
+      "icon": "mic",
+      "spec": "۱۷.۳",
+      "note_fa": "پخش ویس روی استریم هنوز ساخته نشده."
+    },
+    {
+      "id": "chat-games",
+      "name_fa": "بازی‌های چت",
+      "status": "soon",
+      "group": "soon",
+      "icon": "dice",
+      "spec": "۱۹",
+      "note_fa": "دوئل، حدس و قرعه‌کشی هنوز ساخته نشده."
+    },
+    {
+      "id": "alerts",
+      "name_fa": "هشدارهای OBS",
+      "status": "live",
+      "group": "works",
+      "icon": "bell",
+      "spec": "۱۶",
+      "note_fa": "فالو، اشتراک، هدیه و دونیت؛ پیوند هر کانال جدا و قابل لغو است. چت و هدف هنوز آماده نیستند."
+    }
+  ]
+}

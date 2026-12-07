@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>راهنمای استفاده | PatoghBot</title>
+<meta name="theme-color" content="#050807">
+<link rel="icon" href="/img/logo.png">
+<link rel="stylesheet" href="/css/app.css?v=4">
+</head>
+<body>
+<a class="skip" href="#main">رفتن به محتوای صفحه</a>
+<header class="site-head glass">
+  <a class="brand" href="/" aria-label="PatoghBot">
+    <img src="/img/logo.png" alt="PatoghBot" width="160" height="86">
+  </a>
+  <button class="btn sm ghost menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">منو</button>
+  <nav class="nav" id="nav" aria-label="بخش‌های سایت">
+    <a href="/">خانه</a>
+    <a href="/cockpit.html">کاکپیت زنده</a>
+    <a href="/dashboard.html">داشبورد</a>
+    <a href="/connections.html">اتصال‌ها</a>
+    <a href="/status.html">وضعیت سرویس</a>
+  </nav>
+  <div class="grow"></div>
+  <a class="btn sm kick" href="/cockpit.html">کاکپیت زنده</a>
+</header>
+<main class="wrap" id="main">
+  <section class="section-head"><span class="eyebrow">راهنمای فارسی</span><h1 class="u-fs-hero">شروع کار با PatoghBot</h1><p>این راهنما بر اساس قابلیت‌هایی است که در کد فعلی وجود دارند؛ مواردی که هنوز آماده نیستند با «به‌زودی» مشخص شده‌اند.</p></section>
+  <div class="info-grid">
+    <section class="card"><h2>۱. ورود و راه‌اندازی ربات</h2><ol><li>با حساب استریمر Kick وارد شوید و مجوزهای صفحه Kick را بررسی کنید.</li><li>در داشبورد، حساب Kick ربات را جداگانه وصل کنید.</li><li>در چت کانال خودتان به PatoghKickBot نقش ماد بدهید.</li><li>برای بن و تایم‌اوت دستی، scope «moderation:ban» را در تنظیمات اپ Kick فعال کنید و پس از آن حساب استریمر را دوباره وصل کنید.</li><li>وضعیت اتصال را در <a href="/connections.html">صفحه اتصال‌ها</a> ببینید. داشبورد و کاکپیت با پیش‌نمایش هم قابل بررسی‌اند.</li></ol><p class="muted">Kick و تلگرام ممکن است در برخی شبکه‌ها در دسترس نباشند؛ وعده‌ی «بدون VPN» فقط درباره‌ی خود صفحه‌های PatoghBot است و دسترسی به خدمات بیرونی را تضمین نمی‌کند.</p></section>
+    <section class="card"><h2>۲. اتصال Donofa</h2><p>در صفحه اتصال‌ها، کلید API حساب Donofa خودتان را وارد کنید. کلید برای همان کانال ذخیره می‌شود و در مرورگر دوباره نشان داده نمی‌شود. می‌توانید آن را تعویض یا از سرور پاک کنید. بدون کلید، Donofa داده‌ای برای آن کانال فراهم نمی‌کند.</p><p>کلید Donofa در پایگاه داده‌ی سرور نگهداری می‌شود؛ این رابط به معنی رمزنگاری اختصاصی کلید در پایگاه داده نیست. از کلیدی استفاده کنید که فقط دسترسی لازم را دارد.</p></section>
+    <section class="card"><h2>۳. دستورها و تایمرها</h2><ul><li>دستورهای داخلی: <code>!commands</code>، <code>!امتیاز</code> و <code>!points</code> (همراه با <code>@user</code>)، <code>!top</code>، <code>!topxp</code>، <code>!topstreak</code>، <code>!topwatchtime</code>، <code>!level</code>، <code>!xp</code>، <code>!give</code>، <code>!streak</code>، <code>!tickets</code>، <code>!watchtime</code>، <code>!title</code>، <code>!category</code>، <code>!viewers</code>، <code>!uptime</code>، <code>!8ball</code>، <code>!joke</code>، <code>!معما</code>، <code>!shop</code> و <code>!buy شماره</code>.</li><li>زمان تماشای نمایش‌داده‌شده تخمین حضور فعال در چت است، نه آمار رسمی Kick.</li><li>سطح هر ۱۰۰ XP فعالیت چت بالا می‌رود و از امتیاز خرج‌کردنی جداست؛ <code>!level</code> و <code>!xp</code> وضعیت را نشان می‌دهند. لیدربوردهای جدا: <code>!topxp</code>، <code>!topstreak</code> و <code>!topwatchtime</code>؛ زمان تماشا تخمین حضور در چت است.</li><li>استریمر می‌تواند جایزه‌های امتیازی بسازد؛ بیننده با <code>!shop</code> فهرست را می‌بیند و با <code>!buy شماره</code> درخواست ثبت می‌کند. درخواست‌ها دستی تحویل یا لغو می‌شوند؛ فروشگاه پرداخت پولی ندارد.</li><li><code>!give @کاربر مقدار</code> امتیاز را به کاربر همان کانال منتقل می‌کند؛ حداکثر هر انتقال ۱۰۰۰ امتیاز است و بین دو انتقال موفق یک دقیقه فاصله لازم است.</li><li>دستور سفارشی را از داشبورد بسازید، ویرایش، روشن/خاموش یا حذف کنید؛ نقش مجاز، نام‌های جایگزین، کول‌داون سراسری و کاربر، و محدودبودن به زمان پخش را تنظیم کنید.</li><li>متغیرهای شناخته‌شده در متن پاسخ: <code>{user}</code>، <code>{channel}</code>، <code>{title}</code>، <code>{category}</code>، <code>{viewers}</code>، <code>{counter}</code> و <code>{random:min-max}</code>.</li><li>تایمرها فقط هنگام زنده‌بودن استریم پیام می‌فرستند.</li><li>سقف‌های پلن از تنظیمات سرویس می‌آیند؛ قیمت و پرداخت در دسترس نیست.</li><li>در بخش شخصیت ربات می‌توانید تنظیمات، دستورها و تایمرها را به فایل JSON صادر یا از فایل پشتیبان وارد کنید. واردکردن این سه بخش را جایگزین می‌کند و کلیدها و توکن‌ها را منتقل نمی‌کند.</li></ul></section>
+    <section class="card"><h2>۴. کاکپیت و مادریشن</h2><p>کاکپیت چت کانال واردشده را نشان می‌دهد. قانون‌های کانال می‌توانند واژه‌های ممنوع، پیوندهای خارج از فهرست مجاز، حروف بزرگ پی‌درپی، تکرار نویسه یا واژه، پیام تکراری و طول پیام را برای بررسی دستی علامت بزنند. هیچ قانون خودکاری پیام را حذف یا کاربر را تایم‌اوت نمی‌کند؛ بن و تایم‌اوت فقط با اقدام دستی و مجوز Kick انجام می‌شوند.</p><p>زمان تماشا از فعالیت در چت تخمین زده می‌شود و آمار رسمی تماشای Kick نیست. بلیت‌ها با فعالیت چت در زمان زنده‌بودن استریم جمع می‌شوند.</p></section>
+    <section class="card"><h2>۵. تلگرام</h2><p>از داشبورد برای ساخت پیوند یک‌بارمصرف استفاده کنید و آن را در گفت‌وگوی خصوصی ربات باز کنید. هر پیوند یک چت تلگرام را به یک کانال وصل می‌کند. دستورهای موجود: <code>/help</code>، <code>/status</code>، <code>/live</code>، <code>/title</code>، <code>/say</code>، <code>/pause</code>، <code>/resume</code>، <code>/stats</code> و <code>/week</code>. آمار روزانه بر اساس ساعت تهران است. گروه‌ها برای کنترل استریم پذیرفته نمی‌شوند.</p></section>
+    <section class="card"><h2>۶. مواردی که هنوز آماده نیستند</h2><p>اورلی پایه‌ی هشدار OBS برای فالو، اشتراک، هدیه و دونیت آماده است؛ اورلی چت، نوار هدف و تنظیم ظاهر به‌زودی هستند. پخش آهنگ از صف، TTS، کلیپ، Reymit و پرداخت هنوز آماده نیستند. صف آهنگ فعلی فقط عنوان و وضعیت را مدیریت می‌کند و فایل صوتی پخش نمی‌کند.</p></section>
+  </div>
+  <p class="muted u-mt14">برای گزارش مشکل فعلاً راه تماس عمومی منتشر نشده است؛ راه پشتیبانی پس از تعیین، در همین سایت اعلام می‌شود.</p>
+</main>
+<script src="/js/common.js?v=4"></script>
+</body>
+</html>

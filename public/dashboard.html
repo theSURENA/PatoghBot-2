@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>داشبورد | PatoghBot</title>
+<meta name="theme-color" content="#050807">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/img/logo.png">
+<link rel="stylesheet" href="/css/app.css?v=4">
+</head>
+<body class="page-dashboard">
+<a class="skip" href="#app">رفتن به داشبورد</a>
+
+<header class="site-head glass">
+  <a class="brand" href="/" aria-label="PatoghBot">
+    <img src="/img/logo.png" alt="PatoghBot" width="160" height="86">
+  </a>
+  <button class="btn sm ghost menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">منو</button>
+  <nav class="nav" id="nav" aria-label="بخش‌های سایت">
+    <a href="/">خانه</a>
+    <a href="/cockpit.html">کاکپیت زنده</a>
+    <a href="/connections.html">اتصال‌ها</a>
+    <a href="/qr.html">ورود با QR</a>
+    <a href="/docs.html">راهنما</a>
+  </nav>
+  <div class="grow"></div>
+  <div class="row">
+    <a class="btn sm kick" href="/cockpit.html">کاکپیت زنده</a>
+    <button class="btn sm ghost" id="logoutBtn" type="button" hidden>خروج</button>
+  </div>
+</header>
+
+<main class="wrap-dash">
+  <div class="notice bad" id="loginError" hidden></div>
+
+  <section class="card login-card" id="loginCard" hidden>
+    <img src="/img/logo.png" alt="PatoghBot" width="280" height="150">
+    <h1 class="u-fs-h3-m0">ورود استریمر</h1>
+    <p class="u-m0">با حساب Kick خود وارد شوید تا کانال، دستورها، تایمرها و ربات را مدیریت کنید.</p>
+    <div class="row u-flex-jcc">
+      <a class="btn lg kick" href="/auth/kick/start?role=streamer">ورود با Kick</a>
+      <a class="btn lg ghost" href="/qr.html">ورود با QR کد</a>
+    </div>
+    <div class="row u-flex-jcc">
+      <button class="btn sm ghost" id="demoDashBtn" type="button">مشاهده پیش‌نمایش داشبورد</button>
+      <a class="btn sm ghost" href="/auth/kick/start?role=streamer&scope=basic">ورود پایه</a>
+      <a class="btn sm ghost" href="/connections.html">تنظیم Callback</a>
+    </div>
+    <p class="muted u-fs14-m0">مادریتور یک استریمر هستید؟ <a href="/auth/kick/start?role=moderator">ورود به‌عنوان مادریتور</a> — با حساب خودتان وارد می‌شوید و فقط کانال‌هایی را می‌بینید که استریمر شما را اضافه کرده است.</p>
+  </section>
+
+  <div id="app" hidden>
+    <div class="notice" id="notice" hidden></div>
+    <div class="notice bad" id="scopeNotice" hidden></div>
+
+    <div class="dash-shell">
+      <aside class="dash-side" aria-label="نوار کناری داشبورد">
+        <div class="dash-identity">
+          <div class="row between">
+            <small>کانال متصل</small>
+            <span class="chip on" id="planName">—</span>
+          </div>
+          <h1 class="ltr" id="chName">—</h1>
+          <div class="dash-meta">
+            <span class="status" id="botState"><i></i><span>—</span></span>
+            <span class="status" id="donofaState"><i></i><span>—</span></span>
+          </div>
+          <small class="muted" id="quota">—</small>
+          <div class="dash-actions">
+            <a class="btn sm" id="liveBtn" href="/cockpit.html" hidden>کاکپیت لایو — زنده</a>
+            <a class="btn sm ghost" href="/auth/kick/start?role=bot">اتصال حساب ربات</a>
+          </div>
+        </div>
+
+        <nav class="tabs" id="dashNav" aria-label="بخش‌های داشبورد">
+          <a href="#overview" class="active" aria-current="page">نمای کلی</a>
+          <a href="#commands">دستورها</a>
+          <a href="#timers">تایمرها</a>
+          <a href="#points">امتیاز و فروشگاه</a>
+          <a href="#donations" data-owner-only>دونیت و هدف</a>
+          <a href="#reports" data-owner-only>گزارش استریم‌ها</a>
+          <a href="#songs">صف آهنگ</a>
+          <a href="#personality" data-owner-only>شخصیت ربات</a>
+          <a href="#moderators-sec" data-owner-only>مادریتورها</a>
+          <a href="#plans-sec" data-owner-only>پلن</a>
+          <a href="#overlays" data-owner-only>هشدارهای OBS</a>
+        </nav>
+      </aside>
+
+      <div class="dash-main">
+        <section class="dsec" id="overview">
+          <h2>نمای کلی کانال</h2>
+          <div class="kpis" id="counters">
+            <div class="kpi"><small>بیننده‌ی لحظه‌ای</small><b class="num" data-k="viewers">—</b></div>
+            <div class="kpi"><small>اوج بیننده (این استریم)</small><b class="num" data-k="peak_viewers">—</b></div>
+            <div class="kpi"><small>بیننده‌های شناخته‌شده</small><b class="num" data-k="known_viewers">—</b></div>
+            <div class="kpi"><small>پیام چت امروز</small><b class="num" data-k="chat_today">—</b></div>
+            <div class="kpi"><small>بلیت تماشا</small><b class="num" data-k="watch_tickets">—</b></div>
+            <div class="kpi"><small>فالو (از اتصال)</small><b class="num" data-k="follows">—</b></div>
+            <div class="kpi"><small>ساب (از اتصال)</small><b class="num" data-k="subs">—</b></div>
+            <div class="kpi"><small>ساب هدیه</small><b class="num" data-k="gifted_subs">—</b></div>
+            <div class="kpi"><small>تعداد دونیت</small><b class="num" data-k="donations_count">—</b></div>
+            <div class="kpi"><small>جمع دونیت (تومان)</small><b class="num" data-k="donations_total">—</b></div>
+            <div class="kpi"><small>برگشتند (۲۴ ساعت)</small><b class="num" data-k="returning_24h">—</b></div>
+            <div class="kpi"><small>مدتی نیامدند (۳ روز+)</small><b class="num" data-k="absent_3d">—</b></div>
+          </div>
+          <p class="data-note">بلیت تماشا از حضور در چت تخمین زده می‌شود؛ آمار رسمی زمان تماشای Kick نیست.</p>
+        </section>
+
+        <section class="dsec" id="points" hidden>
+          <h2>امتیاز و وفاداری</h2>
+          <div class="cols">
+            <div class="card"><h3>لیدربورد</h3><div id="leaderboard"></div></div>
+            <div class="card"><h3>برگشتند (۲۴ ساعت)</h3><div id="returning"></div></div>
+            <div class="card"><h3>مدتی نیامدند</h3><div id="absent"></div></div>
+            <div class="card" data-owner-only>
+              <h3>فروشگاه امتیازی</h3>
+              <div id="rewardList"></div>
+              <form class="stack u-mt12" id="rewardForm">
+                <input id="rewardName" maxlength="80" placeholder="نام جایزه" required>
+                <input id="rewardDescription" maxlength="300" placeholder="توضیحات (اختیاری)">
+                <input id="rewardCost" type="number" min="1" step="1" placeholder="هزینه به امتیاز" required>
+                <div class="row">
+                  <button class="btn sm" id="rewardSubmit" type="submit">افزودن جایزه</button>
+                  <button class="btn sm ghost" id="rewardCancel" type="button" hidden>لغو ویرایش</button>
+                </div>
+              </form>
+              <p class="muted u-fs13">جایزه‌ها با امتیاز چت خریداری می‌شوند؛ درخواست‌ها برای تحویل دستی هستند و پرداخت پولی ندارند.</p>
+            </div>
+            <div class="card" data-owner-only><h3>درخواست‌های خرید</h3><div id="redemptionList"></div></div>
+          </div>
+        </section>
+
+        <section class="dsec" id="reports" data-owner-only hidden>
+          <h2>گزارش استریم‌ها</h2>
+          <div class="cols">
+            <div class="card">
+              <h3>هفته‌ی گذشته</h3>
+              <div id="weekStrip"></div>
+            </div>
+            <div class="card">
+              <h3>جلسه‌های اخیر</h3>
+              <div id="reportsList"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="dsec" id="donations" data-owner-only hidden>
+          <h2>دونیت و هدف</h2>
+          <div class="cols">
+            <div class="card">
+              <h3>هدف دونیت</h3>
+              <div class="ring-row">
+                <div class="ringwrap">
+                  <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="bar" id="ringBar" cx="60" cy="60" r="52"/></svg>
+                  <b id="goalPct">—</b>
+                </div>
+                <div>
+                  <small id="goalTitle">هدف دونیت</small>
+                  <div><b class="bignum sensitive" id="goalAmt">—</b> <small>از</small> <b class="bignum sensitive" id="goalTarget">—</b> <small>تومان</small></div>
+                </div>
+              </div>
+            </div>
+            <div class="card"><h3>آخرین دونیت‌ها</h3><div id="donationsList"></div></div>
+            <div class="card"><h3>برترین دونیت‌ها</h3><div id="top"></div></div>
+            <div class="card" data-owner-only>
+              <h3>تنظیمات هدف و تشکر</h3>
+              <form class="stack" id="donGoalForm">
+                <input id="goalTitleIn" maxlength="100" placeholder="عنوان هدف (خالی = هدف دونوفا)">
+                <input id="goalTargetIn" type="number" min="0" placeholder="مبلغ هدف به تومان (۰ = هدف دونوفا)">
+                <input id="thanksTextIn" maxlength="300" placeholder="متن تشکر خودکار؛ {donor} و {amount} جای نام و مبلغ">
+                <input id="minAlertIn" type="number" min="0" placeholder="حداقل مبلغ برای تشکر خودکار (تومان)">
+                <button class="btn sm" type="submit">ذخیره</button>
+              </form>
+              <p class="muted u-fs13">تشکر خودکار فقط وقتی فرستاده می‌شود که متن تشکر پر باشد و مبلغ دونیت از حداقل بیشتر باشد. خالی گذاشتن متن یعنی تشکر خودکار خاموش است.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="dsec" id="commands" hidden>
+          <h2>دستورها</h2>
+          <div class="cols">
+            <div class="card">
+              <h3>دستورهای ثبت‌شده</h3>
+              <input id="cmdSearch" placeholder="جست‌وجوی دستور" autocomplete="off">
+              <div id="cmdList" class="u-mt10"></div>
+            </div>
+            <div class="card">
+              <h3 id="cmdFormTitle">افزودن دستور</h3>
+              <form class="stack" id="cmdForm">
+                <input id="cmdName" maxlength="30" placeholder="نام دستور، مثلاً دیسکورد" required>
+                <input id="cmdResponse" maxlength="400" placeholder="پاسخ؛ {user} {channel} {title} {category} {viewers} {counter} {random:1-10}" required>
+                <input id="cmdAliases" maxlength="300" placeholder="نام‌های جایگزین، با کاما جدا شوند">
+                <input id="cmdCooldown" type="number" min="0" max="3600" value="10" placeholder="کول‌داون سراسری (ثانیه)">
+                <input id="cmdUserCooldown" type="number" min="0" max="3600" value="0" placeholder="کول‌داون هر کاربر (ثانیه)">
+                <select id="cmdRole" aria-label="سطح دسترسی دستور">
+                  <option value="all">همه</option><option value="subscriber">ساب</option><option value="vip">VIP</option><option value="moderator">ماد</option><option value="broadcaster">استریمر</option>
+                </select>
+                <label class="row u-jc-start"><input id="cmdLiveOnly" type="checkbox"> فقط هنگام زنده بودن استریم</label>
+                <div class="row">
+                  <button class="btn sm" id="cmdSubmit" type="submit">افزودن دستور</button>
+                  <button class="btn sm ghost" id="cmdCancel" type="button" hidden>لغو ویرایش</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <section class="dsec" id="timers" hidden>
+          <h2>تایمرها</h2>
+          <div class="cols">
+            <div class="card"><h3>تایمرهای فعال</h3><div id="timerList"></div></div>
+            <div class="card">
+              <h3 id="timerFormTitle">افزودن تایمر</h3>
+              <form class="stack" id="timerForm">
+                <input id="timerName" maxlength="40" placeholder="نام تایمر" required>
+                <input id="timerMessage" maxlength="400" placeholder="متن پیام" required>
+                <input id="timerMinutes" type="number" min="1" max="1440" value="15" placeholder="هر چند دقیقه">
+                <div class="row">
+                  <button class="btn sm" id="timerSubmit" type="submit">افزودن تایمر</button>
+                  <button class="btn sm ghost" id="timerCancel" type="button" hidden>لغو ویرایش</button>
+                </div>
+              </form>
+              <p class="muted u-fs13">تایمر فقط وقتی استریم زنده است پیام می‌فرستد.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="dsec" id="songs" hidden>
+          <h2>صف آهنگ</h2>
+          <div class="cols">
+            <div class="card">
+              <h3>صف فعلی</h3>
+              <div id="songList"></div>
+              <form class="row u-mt10" id="songForm">
+                <input class="grow" id="songIn" maxlength="120" placeholder="نام آهنگ">
+                <button class="btn sm" type="submit">افزودن</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <section class="dsec" id="personality" data-owner-only hidden>
+          <h2>شخصیت ربات و فیلترها</h2>
+          <div class="cols">
+            <div class="card">
+              <h3>تنظیمات</h3>
+              <form class="stack" id="settingsForm">
+                <input id="setPrefix" maxlength="3" placeholder="پیشوند دستور">
+                <input id="setName" maxlength="30" placeholder="نام ربات">
+                <input id="setGreeting" maxlength="300" placeholder="پیام خوش‌آمد هنگام شروع استریم">
+                <input id="setBanned" placeholder="کلمات ممنوع، با کاما جدا شوند">
+                <input id="setStreamers" placeholder="نام کاربری استریمرهای اضافه، با کاما جدا شوند (مثلاً هم‌استریمر)">
+                <label class="row u-g8-aic"><input class="u-w-auto" id="setStreamSafe" type="checkbox"> حالت امن استریم — نام و مبلغ دونیت‌ها محو شود</label>
+                <label class="row u-jc-start"><input id="filterLinks" type="checkbox"> پیوندهای خارج از فهرست مجاز برای بررسی</label>
+                <input id="allowedDomains" placeholder="دامنه‌های مجاز، با کاما جدا شوند">
+                <label class="row u-jc-start"><input id="filterCaps" type="checkbox"> حروف بزرگ پی‌درپی</label>
+                <label class="row u-jc-start"><input id="filterRepeated" type="checkbox"> تکرار نویسه یا واژه</label>
+                <label class="row u-jc-start"><input id="filterDuplicates" type="checkbox"> پیام تکراری یک کاربر در ۱۵ ثانیه</label>
+                <input id="maxMessageLength" type="number" min="0" max="500" value="0" placeholder="حد طول پیام؛ صفر یعنی خاموش">
+                <p class="muted u-fs13">این قانون‌ها فقط پیام را برای بررسی دستی علامت می‌زنند؛ حذف یا تایم‌اوت خودکار انجام نمی‌شود. صفر یعنی خاموش.</p>
+                <button class="btn sm" type="submit">ذخیره تنظیمات</button>
+              </form>
+              <div class="row u-mt14">
+                <button class="btn sm ghost" id="exportSettings" type="button">گرفتن نسخه‌ی تنظیمات</button>
+                <button class="btn sm ghost" id="importSettingsBtn" type="button">واردکردن فایل</button>
+                <input id="settingsImport" type="file" accept="application/json,.json" hidden>
+              </div>
+              <p class="muted u-fs13">فایل شامل تنظیمات، دستورها و تایمرهاست؛ کلیدها و توکن‌ها صادر نمی‌شوند. واردکردن، همین سه بخش را جایگزین می‌کند.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="dsec" id="moderators-sec" data-owner-only hidden>
+          <h2>مادریتورها</h2>
+          <div class="cols">
+            <div class="card">
+              <h3>مادریتورهای کانال</h3>
+              <div id="modList"></div>
+            </div>
+            <div class="card">
+              <h3>افزودن مادریتور</h3>
+              <form class="stack" id="modForm">
+                <input id="modName" maxlength="30" placeholder="نام کاربری Kick مادریتور" required>
+                <button class="btn sm" type="submit">افزودن</button>
+              </form>
+              <p class="muted u-fs13">مادریتور با حساب Kick خودش وارد می‌شود، فقط این کانال را می‌بیند و پیام‌هایش در چت با نام خودش فرستاده می‌شود. تنظیمات، کلید دونوفا و اتصال تلگرام فقط برای شما باز است.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="dsec" id="plans-sec" data-owner-only hidden>
+          <h2>پلن‌ها</h2>
+          <div class="cols">
+            <div class="card">
+              <div id="plans"></div>
+              <p class="muted u-fs13">تغییر پلن هنوز به پرداخت وصل نیست.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="dsec" id="overlays" data-owner-only hidden>
+          <h2>هشدارهای OBS</h2>
+          <div class="cols">
+            <div class="card">
+              <p>این Browser Source هشدار فالو، اشتراک، هدیه و دونیت را نشان می‌دهد. پیوند، کلید دسترسی کانال شماست؛ آن را عمومی نکنید. کلید فقط به‌شکل هش‌شده در پایگاه داده می‌ماند و با لغو، فوراً بی‌اثر می‌شود.</p>
+              <div class="row">
+                <span id="overlayStatus" class="muted">در حال بررسی…</span>
+                <button class="btn sm" id="overlayCreate" type="button">ساخت یا چرخش پیوند</button>
+                <button class="btn sm ghost" id="overlayRevoke" type="button" disabled>لغو پیوند</button>
+              </div>
+              <div class="row u-mt12" id="overlayOutput" hidden>
+                <input id="overlayUrl" class="ltr" readonly aria-label="پیوند هشدار OBS">
+                <button class="btn sm ghost" id="overlayCopy" type="button">کپی پیوند</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="/js/common.js?v=4"></script>
+<script src="/js/dashboard.js?v=4"></script>
+</body>
+</html>

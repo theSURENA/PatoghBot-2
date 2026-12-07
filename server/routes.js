@@ -1,0 +1,952 @@
+const crypto = require('crypto');
+const express = require('express');
+const config = require('./config');
+const db = require('./db');
+const kick = require('./kick');
+const session = require('./session');
+const stream = require('./stream');
+const bot = require('./bot');
+const categories = require('./categories');
+const donofa = require('./donofa');
+const reports = require('./reports');
+const heartbeat = require('./heartbeat');
+const realtime = require('./realtime');
+const telegram = require('./telegram');
+const overlay = require('./overlay');
+const moderation = require('./moderation');
+const rewards = require('./rewards');
+const { rateLimit } = require('./ratelimit');
+const { httpError } = require('./errors');
+const { parseFilters } = require('./moderation-filter');
+const { log } = require('./log');
+const { PLANS, planOf } = require('./plans');
+const qr = require('./qr');
+const { DAY, dayKey, dayStart, getChannel, getSettings, updateSettings } = require('./channels');
+
+const auth = express.Router();
+const api = express.Router();
+const admin = express.Router();
+
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const str = (v, max) => String(v ?? '').trim().slice(0, max);
+const baseUrl = (req) => {
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  if (host) {
+    const proto = String(req.get('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+    return `${proto}://${host}`;
+  }
+  return config.publicUrl;
+};
+const SONG_STATUS = ['queued', 'playing', 'done', 'skipped'];
+const COMMAND_NAME = /^[\p{L}\p{N}_]{1,30}$/u;
+const COMMAND_ROLES = ['all', 'subscriber', 'vip', 'moderator', 'broadcaster'];
+const IMPORTANT_BADGES = ['moderator', 'vip', 'og', 'founder', 'subscriber'];
+
+const authLimit = rateLimit({ windowMs: 60e3, max: 20 });
+api.use(rateLimit({ windowMs: 60e3, max: 900 }));
+
+// ---------- auth: Kick OAuth 2.1 + PKCE ----------
+
+function oauthField(value, max) {
+  return str(value, max).replace(/\s+/g, ' ');
+}
+
+function oauthFailure(res, errorCode, errorDescription, channelId = null) {
+  const id = crypto.randomBytes(16).toString('hex');
+  const code = oauthField(errorCode, 160) || 'kick_login_failed';
+  const description = oauthField(errorDescription, 1000) || 'Kick did not provide an error description.';
+  db.prepare('INSERT INTO oauth_failures (id, error_code, error_description, created_at) VALUES (?, ?, ?, ?)')
+    .run(id, code, description, Date.now());
+  log('error', 'kick-oauth', `error=${code}; error_description=${description}`, channelId);
+  return res.redirect(`/dashboard.html?auth=failed&failure=${id}`);
+}
+
+auth.get('/kick/failure/:id', (req, res) => {
+  const id = str(req.params.id, 32);
+  if (!/^[a-f0-9]{32}$/.test(id)) return res.status(404).json({ error: 'not_found' });
+  const row = db.prepare('SELECT error_code, error_description FROM oauth_failures WHERE id = ? AND created_at >= ?')
+    .get(id, Date.now() - 10 * 60e3);
+  if (!row) return res.status(404).json({ error: 'not_found' });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(row);
+});
+
+auth.get('/kick/start', authLimit, (req, res) => {
+  if (!config.kick.clientId || !config.kick.clientSecret) {
+    return oauthFailure(res, 'kick_app_not_configured', 'KICK_CLIENT_ID and KICK_CLIENT_SECRET must be configured before Kick login can start.');
+  }
+  const role = req.query.role === 'bot' ? 'bot' : req.query.role === 'moderator' ? 'moderator' : 'streamer';
+  const scope = req.query.scope === 'basic' ? config.kick.basicScopes : config.kick.scopes;
+  res.redirect(kick.authorizeUrl(role, baseUrl(req), scope));
+});
+
+auth.get('/kick/callback', authLimit, async (req, res) => {
+  const state = str(req.query.state, 100);
+  if (req.query.error) {
+    if (state) db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
+    return oauthFailure(res, oauthField(req.query.error, 160), oauthField(req.query.error_description, 1000) || 'Kick authorization was denied.');
+  }
+  const row = state ? db.prepare('SELECT * FROM oauth_states WHERE state = ?').get(state) : null;
+  if (row) db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
+
+  if (!row) return oauthFailure(res, 'invalid_oauth_state', 'OAuth state is missing or does not match this login.');
+  if (Date.now() - row.created_at > 10 * 60e3) return oauthFailure(res, 'oauth_state_expired', 'The Kick login session expired. Start login again.');
+  if (!req.query.code) return oauthFailure(res, 'missing_authorization_code', 'Kick returned without an authorization code.');
+
+  try {
+    const tokens = await kick.exchangeCode(str(req.query.code, 500), row.verifier, row.redirect);
+    const me = await kick.me(tokens.access);
+    if (!me?.broadcaster_user_id) {
+      return oauthFailure(res, 'kick_profile_missing', 'Kick did not return a broadcaster profile. Check the app scopes and account.');
+    }
+    const kickId = me.broadcaster_user_id;
+
+    if (row.role === 'bot') {
+      db.prepare(`INSERT INTO bot_account (id, kick_user_id, username, access_token, refresh_token, token_expires_at, scopes, updated_at)
+        VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET kick_user_id = excluded.kick_user_id, username = excluded.username,
+          access_token = excluded.access_token, refresh_token = excluded.refresh_token,
+          token_expires_at = excluded.token_expires_at, scopes = excluded.scopes, updated_at = excluded.updated_at`)
+        .run(kickId, me.slug, tokens.access, tokens.refresh ?? null, tokens.expiresAt, tokens.scope ?? null, Date.now());
+      return res.redirect('/dashboard.html?auth=bot');
+    }
+
+    if (row.role === 'moderator') {
+      // A moderator only gets in for channels the streamer added them to. Their own tokens are
+      // stored so cockpit messages go out under their own name, never the streamer's.
+      const chans = db.prepare('SELECT channel_id FROM moderators WHERE kick_user_id = ?').all(kickId);
+      if (!chans.length) {
+        return oauthFailure(res, 'not_a_moderator', 'این حساب به هیچ کانالی به‌عنوان مادریتور اضافه نشده است. اول استریمر باید شما را در داشبورد اضافه کند.');
+      }
+      for (const c of chans) {
+        db.prepare('UPDATE moderators SET username = ?, access_token = ?, refresh_token = ?, token_expires_at = ? WHERE channel_id = ? AND kick_user_id = ?')
+          .run(me.slug, tokens.access, tokens.refresh ?? null, tokens.expiresAt, c.channel_id, kickId);
+      }
+      if (chans.length === 1) {
+        res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(chans[0].channel_id, 'moderator', kickId)));
+        return res.redirect('/dashboard.html?auth=ok');
+      }
+      // More than one channel: the moderator picks one first.
+      res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(0, 'moderator', kickId)));
+      return res.redirect('/moderator.html');
+    }
+
+    db.prepare(`INSERT INTO channels (id, slug, username, access_token, refresh_token, token_expires_at, scopes, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET slug = excluded.slug, username = excluded.username,
+        access_token = excluded.access_token, refresh_token = excluded.refresh_token, token_expires_at = excluded.token_expires_at,
+        scopes = excluded.scopes`)
+      .run(kickId, me.slug, me.slug, tokens.access, tokens.refresh ?? null, tokens.expiresAt, tokens.scope ?? null, Date.now());
+    kick.ensureSubscriptions(kickId).catch((e) => log('warn', 'kick', `اشتراک وب‌هوک: ${e.message}`, kickId));
+
+    // The phone asked to return to a QR page after login: send it back there instead of the dashboard.
+    const cookies = [session.setCookie(req, session.createSession(kickId))];
+    const back = qr.qrReturnPath(req);
+    if (back) cookies.push(qr.clearReturnCookie);
+    res.setHeader('Set-Cookie', cookies);
+    res.redirect(back || '/dashboard.html?auth=ok');
+  } catch (e) {
+    return oauthFailure(res, e.oauthErrorCode || 'kick_login_failed', e.oauthErrorDescription || e.message || 'Kick login failed.');
+  }
+});
+
+auth.post('/logout', (req, res) => {
+  session.deleteSession(req);
+  res.setHeader('Set-Cookie', session.clearCookie(req));
+  res.json({ ok: true });
+});
+
+// ---------- api: every route below needs a logged-in streamer ----------
+
+function requireChannel(req, res, next) {
+  const sess = session.sessionOf(req);
+  if (!sess || sess.role === 'moderator' && sess.channel_id === 0) {
+    return res.status(401).json({ error: 'unauthorized', message: 'اول با Kick وارد شوید' });
+  }
+  session.refreshCookie(req, res);
+  const channel = getChannel(sess.channel_id);
+  if (!channel) return res.status(401).json({ error: 'unauthorized', message: 'اول با Kick وارد شوید' });
+  req.channel = channel;
+  req.role = sess.role || 'owner';
+  req.moderatorId = sess.role === 'moderator' ? sess.kick_user_id : null;
+  next();
+}
+api.use(requireChannel);
+
+// Owner-only: a moderator must never see or change another streamer's keys, settings or money.
+function requireOwner(req, res, next) {
+  if (req.role !== 'owner') return res.status(403).json({ error: 'forbidden', message: 'این بخش فقط برای صاحب کانال است' });
+  next();
+}
+
+function quotaOf(channel) {
+  const used = db.prepare('SELECT bot_messages FROM usage WHERE channel_id = ? AND day = ?').get(channel.id, dayKey())?.bot_messages || 0;
+  return { used, limit: planOf(channel.plan).botMessagesPerDay };
+}
+
+function countersOf(id) {
+  const now = Date.now();
+  const live = db.prepare('SELECT viewers, started_at, is_live FROM live_state WHERE channel_id = ?').get(id) || {};
+  const q = (sql, ...args) => db.prepare(sql).get(id, ...args);
+  const peak = q('SELECT COALESCE(MAX(viewers), 0) AS n FROM viewer_samples WHERE channel_id = ? AND at >= ?', live.started_at || now).n;
+  return {
+    live: !!live.is_live,
+    viewers: live.viewers || 0,
+    peak_viewers: peak,
+    known_viewers: q('SELECT COUNT(*) AS n FROM users WHERE channel_id = ?').n,
+    chat_today: q('SELECT COUNT(*) AS n FROM chat_messages WHERE channel_id = ? AND created_at >= ?', dayStart()).n,
+    follows: q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'follow'").n,
+    subs: q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'sub'").n,
+    gifted_subs: q("SELECT COALESCE(SUM(amount), 0) AS n FROM events WHERE channel_id = ? AND type = 'gift'").n,
+    donations_count: q('SELECT COUNT(*) AS n FROM donations WHERE channel_id = ?').n,
+    donations_total: q('SELECT COALESCE(SUM(amount), 0) AS n FROM donations WHERE channel_id = ?').n,
+    points_total: q('SELECT COALESCE(SUM(points), 0) AS n FROM users WHERE channel_id = ?').n,
+    watch_tickets: q('SELECT COALESCE(SUM(watch_tickets), 0) AS n FROM users WHERE channel_id = ?').n,
+    returning_24h: q('SELECT COUNT(*) AS n FROM users WHERE channel_id = ? AND returned_at >= ?', now - DAY).n,
+    absent_3d: q('SELECT COUNT(*) AS n FROM users WHERE channel_id = ? AND last_seen > 0 AND last_seen < ?', now - 3 * DAY).n,
+  };
+}
+
+const recentDonations = (id, limit) =>
+  db.prepare('SELECT donor, amount, message, created_at FROM donations WHERE channel_id = ? ORDER BY created_at DESC LIMIT ?').all(id, limit);
+
+const songQueue = (id) =>
+  db.prepare("SELECT id, title, requested_by, status FROM songs WHERE channel_id = ? AND status IN ('queued', 'playing') ORDER BY id").all(id);
+
+function countOf(table, channelId) {
+  return db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE channel_id = ?`).get(channelId).n;
+}
+
+api.get('/me', (req, res) => {
+  const c = req.channel;
+  const plan = planOf(c.plan);
+  const bot_account = db.prepare('SELECT kick_user_id, username, scopes FROM bot_account WHERE id = 1').get() || null;
+  // NULL/unknown scopes (connected before scopes were recorded) count as NOT
+  // ready: the streamer must reconnect once so the new scope is granted.
+  const hasScope = (scopes, want) => typeof scopes === 'string' && scopes.split(/\s+/).includes(want);
+  if (req.role === 'moderator') {
+    // A moderator only needs to know which channel they are working on, their
+    // role, and the live-operation data. Owner-only settings, the full plan
+    // catalog (prices/limits), and the bot account's internal id stay out.
+    return res.json({
+      channel: { id: c.id, slug: c.slug, plan: plan.id, plan_name: plan.name },
+      role: req.role,
+      plan: { id: plan.id, name: plan.name },
+      plans: [],
+      settings: {},
+      quota: quotaOf(c),
+      bot: bot_account ? { username: bot_account.username } : null,
+      donofa_ready: false,
+    });
+  }
+  res.json({
+    channel: { id: c.id, slug: c.slug, plan: plan.id, plan_name: plan.name },
+    role: req.role,
+    plan,
+    plans: Object.values(PLANS),
+    settings: getSettings(c.id),
+    quota: quotaOf(c),
+    bot: bot_account ? { kick_user_id: bot_account.kick_user_id, username: bot_account.username } : null,
+    donofa_ready: donofa.hasKey(c.id),
+    moderation_ban_ready: hasScope(c.scopes, 'moderation:ban'),
+    moderation_delete_ready: hasScope(bot_account?.scopes, 'moderation:chat_message:manage'),
+  });
+});
+
+// ---------- moderators: the streamer adds them by username; they log in with their own Kick account ----------
+
+// Resolve a Kick username to a user id through Kick's own site data (the public API has no username lookup).
+async function kickUserIdOf(username) {
+  const res = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(username)}`, {
+    signal: AbortSignal.timeout(8000),
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) throw httpError(404, 'کاربری با این نام در Kick پیدا نشد');
+  const data = await res.json().catch(() => null);
+  const id = Number(data?.user_id || data?.id);
+  if (!Number.isSafeInteger(id) || id <= 0) throw httpError(404, 'کاربری با این نام در Kick پیدا نشد');
+  return { id, slug: String(data?.slug || username) };
+}
+
+api.get('/moderators', requireOwner, (req, res) => {
+  res.json({
+    items: db.prepare('SELECT kick_user_id, username, added_at FROM moderators WHERE channel_id = ? ORDER BY added_at').all(req.channel.id),
+  });
+});
+
+api.post('/moderators', requireOwner, wrap(async (req, res) => {
+  const username = str(req.body.username, 30);
+  if (!username) throw httpError(400, 'نام کاربری مادریتور لازم است');
+  const found = await kickUserIdOf(username);
+  db.prepare('INSERT INTO moderators (channel_id, kick_user_id, username, added_at) VALUES (?, ?, ?, ?) ON CONFLICT(channel_id, kick_user_id) DO NOTHING')
+    .run(req.channel.id, found.id, found.slug, Date.now());
+  res.json({ ok: true, kick_user_id: found.id, username: found.slug });
+}));
+
+api.delete('/moderators/:kick_user_id', requireOwner, (req, res) => {
+  const kid = Number(req.params.kick_user_id);
+  db.prepare('DELETE FROM moderators WHERE channel_id = ? AND kick_user_id = ?').run(req.channel.id, kid);
+  db.prepare('DELETE FROM sessions WHERE channel_id = ? AND role = ? AND kick_user_id = ?').run(req.channel.id, 'moderator', kid);
+  res.json({ ok: true });
+});
+
+// A logged-in moderator lists the channels they moderate and picks one (used by moderator.html).
+api.get('/moderator/channels', (req, res) => {
+  const sess = session.sessionOf(req);
+  if (!sess || sess.role !== 'moderator' || !sess.kick_user_id) {
+    return res.status(401).json({ error: 'unauthorized', message: 'اول به‌عنوان مادریتور وارد شوید' });
+  }
+  const rows = db.prepare('SELECT m.channel_id, c.slug FROM moderators m JOIN channels c ON c.id = m.channel_id WHERE m.kick_user_id = ? ORDER BY c.slug').all(sess.kick_user_id);
+  res.json({ items: rows });
+});
+
+api.post('/moderator/pick', (req, res) => {
+  const sess = session.sessionOf(req);
+  if (!sess || sess.role !== 'moderator' || !sess.kick_user_id) {
+    return res.status(401).json({ error: 'unauthorized', message: 'اول به‌عنوان مادریتور وارد شوید' });
+  }
+  const channelId = Number(req.body.channel_id);
+  const ok = db.prepare('SELECT 1 FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, sess.kick_user_id);
+  if (!ok) return res.status(403).json({ error: 'forbidden', message: 'به این کانال دسترسی ندارید' });
+  res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(channelId, 'moderator', sess.kick_user_id)));
+  res.json({ ok: true, channel_id: channelId });
+});
+
+api.post('/logout', (req, res) => {
+  session.deleteSession(req);
+  res.setHeader('Set-Cookie', session.clearCookie(req));
+  res.json({ ok: true });
+});
+
+// Telegram is linked per streamer: a one-time deep link binds one private chat to this channel only.
+api.get('/telegram', (req, res) => {
+  res.json({ enabled: !!config.telegram.token, linked: !!telegram.chatOf(req.channel.id) });
+});
+
+api.get('/overlay/token', requireOwner, (req, res) => res.json(overlay.status(req.channel.id)));
+api.post('/overlay/token', requireOwner, (req, res) => {
+  const token = overlay.rotate(req.channel.id);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ url: `/overlay.html#${token}` });
+});
+api.delete('/overlay/token', requireOwner, (req, res) => {
+  overlay.revoke(req.channel.id);
+  res.json({ ok: true });
+});
+
+api.get('/rewards', requireOwner, (req, res) => res.json(rewards.list(req.channel.id)));
+api.post('/rewards', requireOwner, (req, res) => res.json({ ok: true, id: rewards.create(req.channel.id, req.body || {}) }));
+api.patch('/rewards/:id', requireOwner, (req, res) => {
+  rewards.update(req.channel.id, Number(req.params.id) || 0, req.body || {});
+  res.json({ ok: true });
+});
+api.delete('/rewards/:id', requireOwner, (req, res) => {
+  rewards.disable(req.channel.id, Number(req.params.id) || 0);
+  res.json({ ok: true });
+});
+api.post('/rewards/redemptions/:id/status', requireOwner, (req, res) => {
+  rewards.setRedemptionStatus(req.channel.id, Number(req.params.id) || 0, req.body?.status);
+  res.json({ ok: true });
+});
+
+const donofaKeyLimit = rateLimit({ windowMs: 60e3, max: 5 });
+api.put('/donofa/key', requireOwner, donofaKeyLimit, wrap(async (req, res) => {
+  const apiKey = String(req.body?.api_key ?? '').trim();
+  if (!apiKey) throw httpError(400, 'کلید Donofa را وارد کنید');
+  if (apiKey.length > 512) throw httpError(400, 'کلید Donofa بیش از اندازه بلند است');
+  await donofa.verifyKey(apiKey);
+  donofa.saveKey(req.channel.id, apiKey);
+  donofa.sync(req.channel.id).catch((e) => log('warn', 'donofa', e.message, req.channel.id));
+  res.json({ ok: true });
+}));
+
+api.delete('/donofa/key', requireOwner, donofaKeyLimit, (req, res) => {
+  donofa.deleteKey(req.channel.id);
+  res.json({ ok: true });
+});
+
+api.post('/telegram/link', requireOwner, wrap(async (req, res) => {
+  const username = await telegram.botUsername();
+  if (!username) throw httpError(503, 'ربات تلگرام در دسترس نیست');
+  const code = telegram.createLinkCode(req.channel.id);
+  res.json({ url: `https://t.me/${username}?start=${code}` });
+}));
+
+api.get('/dashboard', wrap(async (req, res) => {
+  const id = req.channel.id;
+  const now = Date.now();
+  const owner = req.role === 'owner';
+  const counters = countersOf(id);
+  if (!owner) {
+    delete counters.donations_count;
+    delete counters.donations_total;
+  }
+  res.json({
+    counters,
+    leaderboard: db.prepare('SELECT username, points, experience, CAST(experience / 100 AS INTEGER) + 1 AS level, streak_days, watch_tickets, watch_minutes FROM users WHERE channel_id = ? ORDER BY points DESC LIMIT 10').all(id),
+    returning: db.prepare('SELECT username, returned_at FROM users WHERE channel_id = ? AND returned_at >= ? ORDER BY returned_at DESC LIMIT 10').all(id, now - DAY),
+    absent: db.prepare('SELECT username, last_seen FROM users WHERE channel_id = ? AND last_seen > 0 AND last_seen < ? ORDER BY last_seen ASC LIMIT 10').all(id, now - 3 * DAY),
+    songs: songQueue(id),
+    donations: owner ? recentDonations(id, 20) : [],
+    goal: owner ? donofa.goalFor(id) : { title: null, target: 0, current: 0 },
+    top: owner ? await donofa.top(id).catch(() => []) : [],
+    quota: quotaOf(req.channel),
+  });
+}));
+
+api.get('/reports', requireOwner, (req, res) => {
+  res.json({ sessions: reports.reportsOf(req.channel.id), week: reports.weekStrip(req.channel.id) });
+});
+
+api.get('/cockpit', wrap(async (req, res) => {
+  const id = req.channel.id;
+  const owner = req.role === 'owner';
+  const chat = db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 150')
+    .all(id).reverse().map(bot.toChatView);
+  const pinned = db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND pinned = 1 AND deleted = 0 ORDER BY created_at DESC LIMIT 1').get(id);
+  const self = db.prepare('SELECT points, streak_days FROM users WHERE channel_id = ? AND kick_user_id = ?').get(id, id);
+  const counters = countersOf(id);
+  if (!owner) {
+    delete counters.donations_count;
+    delete counters.donations_total;
+  }
+  const settings = getSettings(id);
+  res.json({
+    status: stream.snapshot(id),
+    counters,
+    chat,
+    pinned: pinned ? bot.toChatView(pinned) : null,
+    samples: db.prepare('SELECT at, viewers FROM viewer_samples WHERE channel_id = ? AND at >= ? ORDER BY at').all(id, Date.now() - 30 * 60e3),
+    donations: owner ? recentDonations(id, 10) : [],
+    events: db.prepare('SELECT type, username, amount, created_at AS at FROM events WHERE channel_id = ? ORDER BY id DESC LIMIT 20').all(id),
+    goal: owner ? donofa.goalFor(id) : { title: null, target: 0, current: 0 },
+    self: { points: self?.points || 0, streak_days: self?.streak_days || 0 },
+    quota: quotaOf(req.channel),
+    settings: owner ? settings : { stream_safe: settings.stream_safe, cockpit_layout: settings.cockpit_layout },
+    role: req.role,
+    songs: songQueue(id),
+    connection: heartbeat.statusOf(id),
+  });
+}));
+
+const CHAT_FILTERS = {
+  all: '',
+  important: `AND (flagged = 1 OR ${IMPORTANT_BADGES.map((b) => `badges LIKE '%"type":"${b}"%'`).join(' OR ')})`,
+  commands: 'AND is_command = 1',
+  donations: 'AND username IN (SELECT donor FROM donations WHERE channel_id = chat_messages.channel_id)',
+  mod: 'AND flagged = 1',
+};
+
+api.get('/chat', (req, res) => {
+  const where = Object.hasOwn(CHAT_FILTERS, req.query.filter) ? CHAT_FILTERS[req.query.filter] : '';
+  const rows = db.prepare(`SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0 ${where} ORDER BY created_at DESC LIMIT 150`)
+    .all(req.channel.id).reverse();
+  res.json({ items: rows.map(bot.toChatView) });
+});
+
+api.post('/chat/say', wrap(async (req, res) => {
+  // A moderator sends with their own token, under their own name — never the streamer's.
+  const opts = req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : { as: 'channel' };
+  const replyTo = str(req.body.reply_to_message_id, 64) || null;
+  if (replyTo) opts.replyTo = replyTo;
+  const id = await bot.say(req.channel.id, str(req.body.text, 500), opts);
+  res.json({ ok: true, id });
+}));
+
+api.post('/chat/:id/delete', wrap(async (req, res) => {
+  await bot.remove(req.channel.id, str(req.params.id, 64));
+  res.json({ ok: true });
+}));
+
+api.post('/moderation/bans', wrap(async (req, res) => {
+  const body = req.body || {};
+  await moderation.ban(req.channel.id, body.user_id, { duration: body.duration, reason: body.reason });
+  res.json({ ok: true });
+}));
+
+api.delete('/moderation/bans', wrap(async (req, res) => {
+  await moderation.unban(req.channel.id, req.body?.user_id);
+  res.json({ ok: true });
+}));
+
+function chatRow(channelId, messageId) {
+  const row = db.prepare('SELECT * FROM chat_messages WHERE id = ? AND channel_id = ?').get(messageId, channelId);
+  if (!row) throw httpError(404, 'پیام پیدا نشد');
+  return row;
+}
+
+api.post('/chat/:id/approve', (req, res) => {
+  const id = req.channel.id;
+  chatRow(id, str(req.params.id, 64));
+  db.prepare('UPDATE chat_messages SET flagged = 0, flag_reason = NULL WHERE id = ? AND channel_id = ?').run(str(req.params.id, 64), id);
+  realtime.publish(id, 'chat_update', { id: str(req.params.id, 64), flagged: false, flag_reason: null });
+  res.json({ ok: true });
+});
+
+api.post('/chat/:id/pin', (req, res) => {
+  const id = req.channel.id;
+  const row = chatRow(id, str(req.params.id, 64));
+  const pin = !row.pinned;
+  db.prepare('UPDATE chat_messages SET pinned = 0 WHERE channel_id = ?').run(id);
+  if (pin) db.prepare('UPDATE chat_messages SET pinned = 1 WHERE id = ?').run(row.id);
+  realtime.publish(id, 'pinned', pin ? bot.toChatView({ ...row, pinned: 1 }) : null);
+  res.json({ ok: true, pinned: pin });
+});
+
+api.post('/bot/mute', requireOwner, (req, res) => {
+  const settings = updateSettings(req.channel.id, { muted: req.body.muted === true });
+  realtime.publish(req.channel.id, 'settings', settings);
+  res.json({ ok: true, muted: settings.muted });
+});
+
+api.put('/settings', requireOwner, (req, res) => {
+  const b = req.body || {};
+  const patch = {};
+  if (b.prefix !== undefined) {
+    const p = str(b.prefix, 3);
+    if (!p) throw httpError(400, 'پیشوند دستور نمی‌تواند خالی باشد');
+    patch.prefix = p;
+  }
+  if (b.bot_name !== undefined) patch.bot_name = str(b.bot_name, 30);
+  if (b.greeting !== undefined) patch.greeting = str(b.greeting, 300);
+  if (Array.isArray(b.banned_words)) patch.banned_words = b.banned_words.map((w) => str(w, 40)).filter(Boolean).slice(0, 100);
+  if (Array.isArray(b.streamer_usernames)) patch.streamer_usernames = b.streamer_usernames.map((w) => str(w, 30)).filter(Boolean).slice(0, 10);
+  if (b.cockpit_layout !== undefined) {
+    const l = b.cockpit_layout || {};
+    const known = ['goal', 'category', 'status', 'control'];
+    const hidden = Array.isArray(l.hidden) ? l.hidden.filter((x) => known.includes(x)) : [];
+    patch.cockpit_layout = { hidden, chat_wide: l.chat_wide === true };
+  }
+  if (b.stream_safe !== undefined) patch.stream_safe = b.stream_safe === true;
+  if (b.moderation_filters !== undefined) patch.moderation_filters = parseFilters(b.moderation_filters, getSettings(req.channel.id).moderation_filters);
+  const settings = updateSettings(req.channel.id, patch);
+  realtime.publish(req.channel.id, 'settings', settings);
+  res.json(settings);
+});
+
+api.get('/settings/export', requireOwner, (req, res) => {
+  const s = getSettings(req.channel.id);
+  const commands = db.prepare('SELECT name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, required_role, live_only FROM commands WHERE channel_id = ? ORDER BY id')
+    .all(req.channel.id).map((c) => ({ ...c, aliases: parseAliases(c.aliases), enabled: !!c.enabled, live_only: !!c.live_only }));
+  const timers = db.prepare('SELECT name, message, interval_sec, enabled FROM timers WHERE channel_id = ? ORDER BY id')
+    .all(req.channel.id).map((t) => ({ ...t, enabled: !!t.enabled }));
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    format: 'patoghbot-settings',
+    version: 1,
+    settings: {
+      prefix: s.prefix, bot_name: s.bot_name, greeting: s.greeting, banned_words: s.banned_words,
+      moderation_filters: s.moderation_filters, streamer_usernames: s.streamer_usernames,
+      stream_safe: s.stream_safe, cockpit_layout: s.cockpit_layout,
+    },
+    commands,
+    timers,
+  });
+});
+
+const settingsImportLimit = rateLimit({ windowMs: 60e3, max: 5 });
+api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
+  const body = req.body || {};
+  const plan = planOf(req.channel.plan);
+  if (body.format !== 'patoghbot-settings' || body.version !== 1) throw httpError(400, 'ساختار یا نسخه‌ی فایل تنظیمات پشتیبانی نمی‌شود');
+  if (!body.settings || typeof body.settings !== 'object' || Array.isArray(body.settings)) throw httpError(400, 'بخش تنظیمات فایل معتبر نیست');
+  if (!Array.isArray(body.commands) || !Array.isArray(body.timers)) throw httpError(400, 'فهرست دستورها یا تایمرها معتبر نیست');
+  if (body.commands.length > plan.commands || body.timers.length > plan.timers) throw httpError(409, 'این فایل از سقف دستورها یا تایمرهای پلن فعلی بیشتر است');
+
+  const settings = {
+    prefix: str(body.settings.prefix, 3),
+    bot_name: str(body.settings.bot_name, 30),
+    greeting: str(body.settings.greeting, 300),
+    banned_words: Array.isArray(body.settings.banned_words)
+      ? body.settings.banned_words.map((w) => str(w, 40)).filter(Boolean).slice(0, 100)
+      : null,
+    moderation_filters: parseFilters(body.settings.moderation_filters),
+  };
+  if (!settings.prefix || !settings.banned_words) throw httpError(400, 'تنظیمات فایل ناقص است');
+  if (body.settings.streamer_usernames !== undefined) {
+    if (!Array.isArray(body.settings.streamer_usernames)) throw httpError(400, 'فهرست استریمرهای فایل معتبر نیست');
+    settings.streamer_usernames = body.settings.streamer_usernames.map((name) => str(name, 30)).filter(Boolean).slice(0, 10);
+  }
+  if (body.settings.stream_safe !== undefined) {
+    if (typeof body.settings.stream_safe !== 'boolean') throw httpError(400, 'وضعیت حالت امن استریم معتبر نیست');
+    settings.stream_safe = body.settings.stream_safe;
+  }
+  if (body.settings.cockpit_layout !== undefined) {
+    const layout = body.settings.cockpit_layout || {};
+    const known = ['goal', 'category', 'status', 'control'];
+    const hidden = Array.isArray(layout.hidden) ? layout.hidden.filter((item) => known.includes(item)) : [];
+    settings.cockpit_layout = { hidden, chat_wide: layout.chat_wide === true };
+  }
+
+  const names = new Set();
+  const commands = body.commands.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw httpError(400, 'یکی از دستورهای فایل معتبر نیست');
+    const name = commandName(item.name);
+    const response = str(item.response, 400);
+    const aliasInput = item.aliases ?? [];
+    if (!COMMAND_NAME.test(name) || !response) throw httpError(400, 'نام یا پاسخ یکی از دستورها معتبر نیست');
+    if (name === 'امتیاز') throw httpError(409, 'نام دستور داخلی «امتیاز» رزرو شده است');
+    if (!Array.isArray(aliasInput) || aliasInput.length > 10) throw httpError(400, 'برای هر دستور حداکثر ۱۰ نام جایگزین مجاز است');
+    const aliases = [...new Set(aliasInput.map(commandName).filter(Boolean))];
+    if (aliases.length !== aliasInput.filter((alias) => str(alias, 30).trim()).length || aliases.some((alias) => !COMMAND_NAME.test(alias))) {
+      throw httpError(400, 'نام جایگزین یکی از دستورها معتبر نیست یا تکراری است');
+    }
+    if (aliases.includes('امتیاز')) throw httpError(409, 'نام جایگزین «امتیاز» رزرو شده است');
+    for (const value of [name, ...aliases]) {
+      if (names.has(value)) throw httpError(409, 'نام دستور یا نام جایگزین تکراری است');
+      names.add(value);
+    }
+    const role = str(item.required_role || 'all', 20);
+    if (!COMMAND_ROLES.includes(role)) throw httpError(400, 'سطح دسترسی یکی از دستورها معتبر نیست');
+    if ((item.enabled !== undefined && typeof item.enabled !== 'boolean') || (item.live_only !== undefined && typeof item.live_only !== 'boolean')) {
+      throw httpError(400, 'وضعیت روشن/خاموش دستور معتبر نیست');
+    }
+    const cooldown = Number(item.cooldown_sec ?? 10);
+    const userCooldown = Number(item.user_cooldown_sec ?? 0);
+    if (![cooldown, userCooldown].every((value) => Number.isInteger(value) && value >= 0 && value <= 3600)) {
+      throw httpError(400, 'کول‌داون دستور باید عدد صحیح بین صفر و ۳۶۰۰ باشد');
+    }
+    return { name, response, aliases, enabled: item.enabled !== false, cooldown, userCooldown, role, liveOnly: item.live_only === true };
+  });
+
+  const timers = body.timers.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw httpError(400, 'یکی از تایمرهای فایل معتبر نیست');
+    const name = str(item.name, 40);
+    const message = str(item.message, 400);
+    const interval = Number(item.interval_sec);
+    if (item.enabled !== undefined && typeof item.enabled !== 'boolean') throw httpError(400, 'وضعیت روشن/خاموش تایمر معتبر نیست');
+    if (!name || !message || !Number.isInteger(interval) || interval < 60 || interval > 86400 || interval % 60 !== 0) {
+      throw httpError(400, 'نام، متن یا فاصله‌ی یکی از تایمرها معتبر نیست');
+    }
+    return { name, message, interval, enabled: item.enabled !== false };
+  });
+
+  const id = req.channel.id;
+  const apply = db.transaction(() => {
+    const next = updateSettings(id, settings);
+    db.prepare('DELETE FROM commands WHERE channel_id = ?').run(id);
+    db.prepare('DELETE FROM timers WHERE channel_id = ?').run(id);
+    const addCommand = db.prepare(`INSERT INTO commands (channel_id, name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, required_role, live_only, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    commands.forEach((c) => addCommand.run(id, c.name, c.response, JSON.stringify(c.aliases), c.enabled ? 1 : 0, c.cooldown, c.userCooldown, c.role, c.liveOnly ? 1 : 0, Date.now()));
+    const addTimer = db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec, enabled) VALUES (?, ?, ?, ?, ?)');
+    timers.forEach((t) => addTimer.run(id, t.name, t.message, t.interval, t.enabled ? 1 : 0));
+    return next;
+  });
+  const nextSettings = apply();
+  realtime.publish(id, 'settings', nextSettings);
+  res.json({ ok: true, settings: nextSettings, commands: commands.length, timers: timers.length });
+});
+
+api.post('/stream/title', wrap(async (req, res) => {
+  const title = await stream.setTitle(req.channel.id, req.body.title);
+  res.json({ ok: true, title });
+}));
+
+api.post('/stream/category', wrap(async (req, res) => {
+  await stream.setCategory(req.channel.id, req.body.category_id, req.body.name, req.body.thumb);
+  res.json({ ok: true });
+}));
+
+api.get('/categories/search', wrap(async (req, res) => {
+  res.json({ items: await categories.search(str(req.query.q, 100)) });
+}));
+
+api.get('/categories/defaults', wrap(async (req, res) => {
+  res.json(await categories.defaults(req.channel.id));
+}));
+
+const parseAliases = (value) => {
+  try {
+    const parsed = JSON.parse(value || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch { return []; }
+};
+
+function commandName(value) {
+  return str(value, 30).toLowerCase().replace(/^[!؟?]/, '');
+}
+
+api.get('/commands', (req, res) => {
+  const query = str(req.query.q, 40).toLocaleLowerCase();
+  const rows = db.prepare('SELECT id, name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, required_role, live_only, uses FROM commands WHERE channel_id = ? ORDER BY name LIMIT 200')
+    .all(req.channel.id)
+    .map((row) => ({ ...row, aliases: parseAliases(row.aliases), live_only: !!row.live_only }));
+  res.json({
+    items: query ? rows.filter((row) => `${row.name} ${row.aliases.join(' ')}`.toLocaleLowerCase().includes(query)) : rows,
+    limit: planOf(req.channel.plan).commands,
+  });
+});
+
+api.post('/commands', (req, res) => {
+  const id = req.channel.id;
+  const body = req.body || {};
+  const name = commandName(body.name);
+  const response = str(body.response, 400);
+  if (!COMMAND_NAME.test(name)) throw httpError(400, 'نام دستور فقط حروف، عدد و _ (حداکثر ۳۰ نویسه)');
+  if (!response) throw httpError(400, 'پاسخ دستور خالی است');
+  if (name === 'امتیاز') throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
+  if (countOf('commands', id) >= planOf(req.channel.plan).commands) throw httpError(409, 'به سقف دستورهای پلن خود رسیده‌اید');
+
+  const aliasInput = body.aliases === undefined ? [] : body.aliases;
+  if (!Array.isArray(aliasInput) || aliasInput.length > 10) throw httpError(400, 'حداکثر ۱۰ نام جایگزین برای هر دستور ثبت کنید');
+  const aliases = [...new Set(aliasInput.map(commandName).filter(Boolean))];
+  if (aliases.some((alias) => !COMMAND_NAME.test(alias) || alias === name)) throw httpError(400, 'نام جایگزین معتبر نیست');
+  if (aliases.includes('امتیاز')) throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
+  if (aliases.length !== aliasInput.filter((alias) => str(alias, 30).trim()).length) throw httpError(400, 'نام‌های جایگزین تکراری هستند');
+  const existing = db.prepare('SELECT name, aliases FROM commands WHERE channel_id = ?').all(id);
+  const usedNames = new Set(existing.flatMap((row) => [row.name, ...parseAliases(row.aliases)]));
+  if ([name, ...aliases].some((value) => usedNames.has(value))) throw httpError(409, 'این نام یا نام جایگزین از قبل استفاده شده است');
+
+  const role = str(body.required_role || 'all', 20);
+  if (!COMMAND_ROLES.includes(role)) throw httpError(400, 'سطح دسترسی دستور معتبر نیست');
+  const cooldownValue = Number(body.cooldown_sec);
+  const userCooldownValue = Number(body.user_cooldown_sec);
+  const cooldown = Number.isFinite(cooldownValue) ? Math.max(0, Math.min(cooldownValue, 3600)) : 10;
+  const userCooldown = Number.isFinite(userCooldownValue) ? Math.max(0, Math.min(userCooldownValue, 3600)) : 0;
+  if (!Number.isInteger(cooldown) || !Number.isInteger(userCooldown)) throw httpError(400, 'کول‌داون باید عدد صحیح باشد');
+  db.prepare(`INSERT INTO commands (channel_id, name, response, aliases, cooldown_sec, user_cooldown_sec, required_role, live_only, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    id, name, response, JSON.stringify(aliases), cooldown, userCooldown, role, body.live_only === true ? 1 : 0, Date.now(),
+  );
+  res.json({ ok: true });
+});
+
+api.patch('/commands/:id', (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const channelId = req.channel.id;
+  const current = db.prepare('SELECT * FROM commands WHERE id = ? AND channel_id = ?').get(id, channelId);
+  if (!current) throw httpError(404, 'دستور پیدا نشد');
+  const body = req.body || {};
+  if (Object.keys(body).length === 1 && typeof body.enabled === 'boolean') {
+    db.prepare('UPDATE commands SET enabled = ? WHERE id = ? AND channel_id = ?').run(body.enabled ? 1 : 0, id, channelId);
+    return res.json({ ok: true });
+  }
+
+  const name = commandName(body.name ?? current.name);
+  const response = str(body.response ?? current.response, 400);
+  const aliasInput = body.aliases === undefined ? parseAliases(current.aliases) : body.aliases;
+  if (!COMMAND_NAME.test(name) || !response) throw httpError(400, 'نام یا پاسخ دستور معتبر نیست');
+  if (name === 'امتیاز') throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
+  if (!Array.isArray(aliasInput) || aliasInput.length > 10) throw httpError(400, 'حداکثر ۱۰ نام جایگزین برای هر دستور ثبت کنید');
+  const aliases = [...new Set(aliasInput.map(commandName).filter(Boolean))];
+  if (aliases.length !== aliasInput.filter((alias) => str(alias, 30).trim()).length || aliases.some((alias) => !COMMAND_NAME.test(alias) || alias === name)) {
+    throw httpError(400, 'نام جایگزین معتبر نیست یا تکراری است');
+  }
+  if (aliases.includes('امتیاز')) throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
+  const existing = db.prepare('SELECT name, aliases FROM commands WHERE channel_id = ? AND id != ?').all(channelId, id);
+  const usedNames = new Set(existing.flatMap((row) => [row.name, ...parseAliases(row.aliases)]));
+  if ([name, ...aliases].some((value) => usedNames.has(value))) throw httpError(409, 'این نام یا نام جایگزین از قبل استفاده شده است');
+
+  const role = str(body.required_role ?? current.required_role, 20);
+  const cooldown = Number(body.cooldown_sec ?? current.cooldown_sec);
+  const userCooldown = Number(body.user_cooldown_sec ?? current.user_cooldown_sec);
+  const enabled = body.enabled === undefined ? !!current.enabled : body.enabled;
+  const liveOnly = body.live_only === undefined ? !!current.live_only : body.live_only;
+  if (!COMMAND_ROLES.includes(role)) throw httpError(400, 'سطح دسترسی دستور معتبر نیست');
+  if (![cooldown, userCooldown].every((value) => Number.isInteger(value) && value >= 0 && value <= 3600)) throw httpError(400, 'کول‌داون باید عدد صحیح بین صفر و ۳۶۰۰ باشد');
+  if (typeof enabled !== 'boolean' || typeof liveOnly !== 'boolean') throw httpError(400, 'وضعیت روشن/خاموش دستور معتبر نیست');
+
+  db.prepare(`UPDATE commands SET name = ?, response = ?, aliases = ?, enabled = ?, cooldown_sec = ?, user_cooldown_sec = ?, required_role = ?, live_only = ?
+    WHERE id = ? AND channel_id = ?`).run(
+    name, response, JSON.stringify(aliases), enabled ? 1 : 0, cooldown, userCooldown, role, liveOnly ? 1 : 0, id, channelId,
+  );
+  res.json({ ok: true });
+});
+
+api.delete('/commands/:id', (req, res) => {
+  db.prepare('DELETE FROM commands WHERE id = ? AND channel_id = ?').run(Number(req.params.id) || 0, req.channel.id);
+  res.json({ ok: true });
+});
+
+api.get('/timers', (req, res) => {
+  res.json({
+    items: db.prepare('SELECT id, name, message, interval_sec, enabled FROM timers WHERE channel_id = ? ORDER BY id').all(req.channel.id),
+    limit: planOf(req.channel.plan).timers,
+  });
+});
+
+api.post('/timers', (req, res) => {
+  const id = req.channel.id;
+  const name = str(req.body.name, 40);
+  const message = str(req.body.message, 400);
+  const interval = Math.max(60, Math.min(Number(req.body.interval_sec) || 900, 86400));
+  if (!name || !message) throw httpError(400, 'نام و متن تایمر لازم است');
+  if (countOf('timers', id) >= planOf(req.channel.plan).timers) throw httpError(409, 'به سقف تایمرهای پلن خود رسیده‌اید');
+  db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec) VALUES (?, ?, ?, ?)').run(id, name, message, interval);
+  res.json({ ok: true });
+});
+
+api.patch('/timers/:id', (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const channelId = req.channel.id;
+  const current = db.prepare('SELECT * FROM timers WHERE id = ? AND channel_id = ?').get(id, channelId);
+  if (!current) throw httpError(404, 'تایمر پیدا نشد');
+  const body = req.body || {};
+  const name = str(body.name ?? current.name, 40);
+  const message = str(body.message ?? current.message, 400);
+  const intervalValue = body.interval_sec === undefined ? current.interval_sec : Number(body.interval_sec);
+  const enabled = body.enabled === undefined ? !!current.enabled : body.enabled;
+  if (!name || !message || !Number.isInteger(intervalValue) || intervalValue < 60 || intervalValue > 86400 || intervalValue % 60 !== 0) {
+    throw httpError(400, 'نام، متن یا فاصله‌ی تایمر معتبر نیست');
+  }
+  if (typeof enabled !== 'boolean') throw httpError(400, 'وضعیت روشن/خاموش تایمر معتبر نیست');
+  db.prepare('UPDATE timers SET name = ?, message = ?, interval_sec = ?, enabled = ? WHERE id = ? AND channel_id = ?')
+    .run(name, message, intervalValue, enabled ? 1 : 0, id, channelId);
+  res.json({ ok: true });
+});
+
+api.delete('/timers/:id', (req, res) => {
+  db.prepare('DELETE FROM timers WHERE id = ? AND channel_id = ?').run(Number(req.params.id) || 0, req.channel.id);
+  res.json({ ok: true });
+});
+
+api.post('/songs', (req, res) => {
+  const title = str(req.body.title, 120);
+  if (!title) throw httpError(400, 'عنوان آهنگ خالی است');
+  const info = db.prepare('INSERT INTO songs (channel_id, title, requested_by, created_at) VALUES (?, ?, ?, ?)')
+    .run(req.channel.id, title, str(req.body.requested_by, 40) || null, Date.now());
+  realtime.publish(req.channel.id, 'songs', songQueue(req.channel.id));
+  res.json({ ok: true, id: info.lastInsertRowid });
+});
+
+api.post('/songs/:id/status', (req, res) => {
+  const status = str(req.body.status, 10);
+  if (!SONG_STATUS.includes(status)) throw httpError(400, 'وضعیت نامعتبر است');
+  db.prepare('UPDATE songs SET status = ? WHERE id = ? AND channel_id = ?').run(status, Number(req.params.id) || 0, req.channel.id);
+  realtime.publish(req.channel.id, 'songs', songQueue(req.channel.id));
+  res.json({ ok: true });
+});
+
+api.get('/donations', requireOwner, (req, res) => {
+  res.json({ items: recentDonations(req.channel.id, 100) });
+});
+
+// Donofa key: per streamer, stored server-side only, verified against Donofa before saving.
+// Owner-only: a moderator must never see or change another streamer's key (see requireOwner).
+api.post('/donofa/key', requireOwner, wrap(async (req, res) => {
+  const key = str(req.body.api_key, 200);
+  if (!key) throw httpError(400, 'کلید Donofa خالی است');
+  await donofa.verifyKey(key);
+  donofa.saveKey(req.channel.id, key);
+  donofa.sync(req.channel.id).catch((e) => log('warn', 'donofa', e.message, req.channel.id));
+  res.json({ ok: true, has_key: true });
+}));
+
+// Donation goal override + thanks text + minimum alert amount. goal_target 0 means "use the Donofa goal".
+api.get('/donations/settings', requireOwner, (req, res) => {
+  res.json(donofa.getSettings(req.channel.id));
+});
+
+api.put('/donations/settings', requireOwner, (req, res) => {
+  const b = req.body || {};
+  const patch = {};
+  if (b.goal_title !== undefined) patch.goal_title = str(b.goal_title, 100) || null;
+  if (b.goal_target !== undefined) {
+    const t = Number(b.goal_target);
+    if (!Number.isInteger(t) || t < 0 || t > 1e12) throw httpError(400, 'مبلغ هدف نامعتبر است');
+    patch.goal_target = t;
+  }
+  if (b.thanks_text !== undefined) patch.thanks_text = str(b.thanks_text, 300);
+  if (b.min_alert_amount !== undefined) {
+    const m = Number(b.min_alert_amount);
+    if (!Number.isInteger(m) || m < 0 || m > 1e12) throw httpError(400, 'حداقل مبلغ هشدار نامعتبر است');
+    patch.min_alert_amount = m;
+  }
+  res.json(donofa.saveSettings(req.channel.id, patch));
+});
+
+// BotRix-style connect check. Kick's public API has no "list moderators" endpoint, so the
+// moderator check is best-effort: the bot account + webhook subscriptions are verified
+// exactly, and the moderator list is read from Kick's own site data when it is reachable.
+// An inconclusive moderator check returns 'unknown' — never a false yes.
+api.post('/connection/verify', requireOwner, wrap(async (req, res) => {
+  const id = req.channel.id;
+  const botRow = db.prepare('SELECT kick_user_id, username FROM bot_account WHERE id = 1').get();
+  const botConnected = !!(botRow?.access_token);
+
+  let subscriptionsOk = false;
+  try {
+    const existing = await kick.api('/public/v1/events/subscriptions', { channelId: id, query: { broadcaster_user_id: id } });
+    const have = new Set((existing.data || []).map((s) => s.event));
+    subscriptionsOk = kick.EVENTS.every((e) => have.has(e));
+  } catch (e) {
+    log('warn', 'connection', `بررسی اشتراک وب‌هوک: ${e.message}`, id);
+  }
+
+  let modStatus = 'unknown';
+  if (botRow?.username) {
+    try {
+      const res2 = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(req.channel.slug)}`, {
+        signal: AbortSignal.timeout(8000),
+        headers: { Accept: 'application/json' },
+      });
+      if (res2.ok) {
+        const data = await res2.json().catch(() => null);
+        const hay = JSON.stringify(data?.chatroom?.moderators ?? data?.moderators ?? data?.chatroom ?? null);
+        if (hay && hay !== 'null') {
+          modStatus = hay.toLowerCase().includes(String(botRow.username).toLowerCase()) ? 'verified' : 'not_mod';
+        }
+      }
+    } catch (e) {
+      log('warn', 'connection', `بررسی ماد از Kick: ${e.message}`, id);
+    }
+  }
+
+  updateSettings(id, { bot_mod_status: modStatus, bot_verified_at: Date.now() });
+  res.json({ ok: true, bot_connected: botConnected, subscriptions_ok: subscriptionsOk, mod_status: modStatus, checked_at: Date.now() });
+}));
+
+// ---------- admin: plan changes and logs, guarded by ADMIN_KEY ----------
+
+function requireAdmin(req, res, next) {
+  const key = String(req.get('x-admin-key') || '');
+  const expected = config.adminKey;
+  const ok = !!expected && key.length === expected.length && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(expected));
+  if (!ok) return res.status(403).json({ error: 'forbidden', message: 'دسترسی ندارید' });
+  next();
+}
+admin.use(requireAdmin);
+
+admin.get('/logs', (req, res) => {
+  const level = ['info', 'warn', 'error'].includes(req.query.level) ? req.query.level : null;
+  const channel = Number(req.query.channel_id) || null;
+  const items = db.prepare(`SELECT id, level, source, channel_id, message, created_at FROM logs
+    WHERE (? IS NULL OR level = ?) AND (? IS NULL OR channel_id = ?) ORDER BY id DESC LIMIT ?`)
+    .all(level, level, channel, channel, Math.min(Number(req.query.limit) || 200, 500));
+  res.json({ items });
+});
+
+admin.post('/plan', (req, res) => {
+  const plan = str(req.body.plan, 10);
+  if (!PLANS[plan]) throw httpError(400, 'پلن نامعتبر است');
+  const r = db.prepare('UPDATE channels SET plan = ? WHERE id = ?').run(plan, Number(req.body.channel_id) || 0);
+  if (!r.changes) throw httpError(404, 'کانال پیدا نشد');
+  res.json({ ok: true });
+});
+
+// Public, no login: aggregate numbers from the same tables the dashboards read. No identities, no secrets.
+function publicStats(req, res) {
+  const live = db.prepare('SELECT COALESCE(SUM(viewers), 0) AS v, COUNT(*) AS n FROM live_state WHERE is_live = 1').get();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    viewers: live.v,
+    live_streams: live.n,
+    active_streamers: db.prepare('SELECT COUNT(*) AS n FROM channels WHERE access_token IS NOT NULL').get().n,
+    messages: db.prepare('SELECT COUNT(*) AS n FROM chat_messages').get().n,
+    donations_total: db.prepare('SELECT COALESCE(SUM(amount), 0) AS n FROM donations').get().n,
+  });
+}
+
+// Public, no login: popular categories from Kick's public v2 API, images served from this domain.
+async function publicCategories(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    res.json({ items: await categories.popular(8) });
+  } catch (e) {
+    log('warn', 'categories', e.message);
+    res.status(502).json({ items: [], message: 'فهرست کتگوری‌ها فعلاً در دسترس نیست' });
+  }
+}
+
+module.exports = { auth, api, admin, publicStats, publicCategories };

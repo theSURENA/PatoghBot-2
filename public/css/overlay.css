@@ -1,0 +1,11 @@
+html, body { width: 100%; min-height: 100%; margin: 0; background: transparent !important; }
+body.overlay-page { color: #fff; overflow: hidden; }
+#alerts { display: grid; gap: 10px; padding: 12px; }
+.overlay-alert { display: grid; gap: 3px; max-width: 620px; padding: 14px 18px; border: 1px solid rgba(255,255,255,.22); border-radius: 16px; background: rgba(12,14,12,.88); box-shadow: 0 10px 34px rgba(0,0,0,.32); animation: alert-in .22s ease-out both; }
+.overlay-alert strong { color: #53FC18; font-size: 19px; }
+.overlay-alert span { color: rgba(255,255,255,.9); overflow-wrap: anywhere; }
+.overlay-alert.out { animation: alert-out .2s ease-in both; }
+#overlayState { position: fixed; inset: auto 12px 12px; color: #fff; background: rgba(12,14,12,.88); padding: 10px 14px; border-radius: 12px; }
+@keyframes alert-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes alert-out { to { opacity: 0; transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { .overlay-alert, .overlay-alert.out { animation: none; } }

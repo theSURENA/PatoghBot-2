@@ -1,0 +1,277 @@
+const crypto = require('crypto');
+const db = require('./db');
+const kick = require('./kick');
+const realtime = require('./realtime');
+const stream = require('./stream');
+const bot = require('./bot');
+const telegram = require('./telegram');
+const { log } = require('./log');
+const { normalize } = require('./persian');
+const { moderationReasons } = require('./moderation-filter');
+const { DAY, dayKey, dayStart, getChannel, getSettings } = require('./channels');
+
+const WEEK = 7 * DAY;
+const POINT_GAP_MS = 20e3;
+
+// Kick signs each delivery with its RSA key (RSASSA-PKCS1-v1_5 over SHA-256 of "id.timestamp.body").
+// The key is fetched from the API and refreshed once if a signature does not match.
+let keyCache = null;
+async function publicKey(fresh = false) {
+  if (fresh || !keyCache || Date.now() - keyCache.at > 3600e3) {
+    keyCache = { pem: await kick.fetchPublicKey(), at: Date.now() };
+  }
+  return keyCache.pem;
+}
+
+// Exported for tests: the signature check on its own, with the key passed in.
+function verifyWithPem(pem, id, ts, body, sig) {
+  try {
+    const payload = Buffer.concat([Buffer.from(`${id}.${ts}.`), body]);
+    return crypto.verify('sha256', payload, pem, Buffer.from(sig, 'base64'));
+  } catch {
+    return false;
+  }
+}
+
+async function verifySignature(id, ts, body, sig) {
+  for (const fresh of [false, true]) {
+    try {
+      if (verifyWithPem(await publicKey(fresh), id, ts, body, sig)) return true;
+    } catch (e) {
+      log('warn', 'webhook', `کلید عمومی Kick: ${e.message}`);
+    }
+  }
+  return false;
+}
+
+async function handle(req, res) {
+  const id = req.get('Kick-Event-Message-Id');
+  const ts = req.get('Kick-Event-Message-Timestamp');
+  const sig = req.get('Kick-Event-Signature');
+  const type = req.get('Kick-Event-Type');
+  const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  if (!id || !ts || !sig || !type) return res.status(401).end();
+  if (!(Math.abs(Date.now() - Date.parse(ts)) <= 5 * 60e3)) return res.status(401).end();
+  if (db.prepare('SELECT 1 FROM processed_webhooks WHERE message_id = ?').get(id)) return res.status(204).end();
+  if (!(await verifySignature(id, ts, body, sig))) {
+    log('warn', 'webhook', `امضای نامعتبر برای ${type}`);
+    return res.status(401).end();
+  }
+
+  let payload;
+  try {
+    payload = JSON.parse(body.toString('utf8'));
+  } catch {
+    return res.status(400).end();
+  }
+
+  // Acknowledge first; Kick retries slowly when a delivery is slow. PROCESSED_BEFORE_PARSE keeps
+  // the id reserved now, so a repeat delivered while this one is still running is ignored.
+  db.prepare('INSERT OR IGNORE INTO processed_webhooks (message_id, created_at) VALUES (?, ?)').run(id, Date.now());
+  res.status(204).end();
+
+  try {
+    await dispatch(type, payload);
+  } catch (e) {
+    log('error', 'webhook', `${type}: ${e.message}`);
+  }
+}
+
+async function dispatch(type, p) {
+  const broadcaster = p.broadcaster?.user_id;
+  if (!broadcaster) return;
+  const channel = getChannel(broadcaster);
+  if (!channel) return;
+  switch (type) {
+    case 'chat.message.sent': return onChat(channel, p);
+    case 'channel.followed': return addEvent(channel.id, 'follow', p.follower?.username || 'ناشناس');
+    case 'channel.subscription.new': return addEvent(channel.id, 'sub', p.subscriber?.username || 'ناشناس', Number(p.duration) || 1);
+    case 'channel.subscription.renewal': return addEvent(channel.id, 'renew', p.subscriber?.username || 'ناشناس');
+    case 'channel.subscription.gifts': {
+      const n = Array.isArray(p.giftees) ? p.giftees.length : 1;
+      return addEvent(channel.id, 'gift', p.gifter?.is_anonymous ? 'ناشناس' : p.gifter?.username || 'ناشناس', n);
+    }
+    case 'channel.reward.redemption.updated': return addEvent(channel.id, 'reward', p.redeemer?.username || 'ناشناس');
+    case 'moderation.banned': return addEvent(channel.id, 'ban', p.banned_user?.username || 'ناشناس');
+    case 'kicks.gifted': return addEvent(channel.id, 'kicks', p.sender?.username || 'ناشناس', Number(p.gift?.amount) || 0);
+    case 'livestream.status.updated': return onStatus(channel, p);
+    case 'livestream.metadata.updated': return onMetadata(channel, p);
+    default: return undefined;
+  }
+}
+
+function addEvent(channelId, type, username, amount = 0) {
+  const at = Date.now();
+  db.prepare('INSERT INTO events (channel_id, type, username, amount, created_at) VALUES (?, ?, ?, ?, ?)').run(channelId, type, username, amount, at);
+  realtime.publish(channelId, 'event', { type, username, amount, at });
+}
+
+function upsertUser(channelId, kickId, username, color, now) {
+  db.prepare(`INSERT INTO users (channel_id, kick_user_id, username, color, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, 0)
+    ON CONFLICT(channel_id, kick_user_id) DO NOTHING`).run(channelId, kickId, username, color, now);
+  return db.prepare('SELECT * FROM users WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickId);
+}
+
+async function onChat(channel, p) {
+  const s = p.sender || {};
+  const botRow = db.prepare('SELECT kick_user_id FROM bot_account WHERE id = 1').get();
+  if (botRow && s.user_id === botRow.kick_user_id) return;
+
+  const now = Date.now();
+  const settings = getSettings(channel.id);
+  const fullContent = String(p.content || '');
+  const content = fullContent.slice(0, 500);
+  const reasons = moderationReasons(fullContent, settings.banned_words, settings.moderation_filters);
+  const createdAt = Date.parse(p.created_at) || now;
+  if (settings.moderation_filters.duplicates) {
+    const previous = db.prepare('SELECT content FROM chat_messages WHERE channel_id = ? AND sender_id = ? AND created_at >= ? AND created_at <= ? ORDER BY created_at DESC LIMIT 1')
+      .get(channel.id, s.user_id, createdAt - 15000, createdAt);
+    if (previous && normalize(previous.content).trim().split(' ').filter(Boolean).join(' ') === normalize(content).trim().split(' ').filter(Boolean).join(' ')) reasons.push('پیام تکراری');
+  }
+  const flagged = reasons.length ? 1 : 0;
+  const flagReason = reasons.length ? [...new Set(reasons)].join('، ') : null;
+  const isCommand = content.startsWith(settings.prefix) ? 1 : 0;
+  const badges = (s.identity?.badges || []).map((b) => ({ type: b.type, text: b.text, count: b.count }));
+  const color = s.identity?.username_color || null;
+  // Replies arrive as reply metadata on the message. Kick's official field is `replies_to`
+  // ({ message_id, content, sender: { user_id, username } }); older/alternate shapes
+  // (reply_to, original_message) are read defensively, and when the payload only carries
+  // the id, the quoted sender/content are looked up from the local store.
+  const rp = (p.replies_to && typeof p.replies_to === 'object')
+    ? p.replies_to
+    : (p.reply_to || p.message?.reply_to || null);
+  let reply = null;
+  if (rp) {
+    reply = {
+      id: String(rp.message_id || rp.id || ''),
+      username: String(rp.username || rp.sender?.username || rp.original_sender?.username || ''),
+      content: String(rp.content || rp.original_message?.content || '').slice(0, 500),
+    };
+  } else if (p.original_message) {
+    reply = {
+      id: String(p.original_message.message_id || p.original_message.id || ''),
+      username: String(p.original_sender?.username || ''),
+      content: String(p.original_message.content || '').slice(0, 500),
+    };
+  }
+  if (reply?.id && (!reply.username || !reply.content)) {
+    const quoted = db.prepare('SELECT username, content FROM chat_messages WHERE id = ? AND channel_id = ?').get(reply.id, channel.id);
+    if (quoted) {
+      reply.username = reply.username || quoted.username;
+      reply.content = reply.content || quoted.content;
+    }
+  }
+
+  const inserted = db.prepare(`INSERT OR IGNORE INTO chat_messages (id, channel_id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, flagged, flag_reason, is_command, created_at)
+    VALUES (@id, @channel_id, @sender_id, @username, @color, @badges, @content, @reply_to_id, @reply_to_username, @reply_to_content, @flagged, @flag_reason, @is_command, @created_at)`).run({
+    id: p.message_id,
+    channel_id: channel.id,
+    sender_id: s.user_id,
+    username: s.username,
+    color,
+    badges: JSON.stringify(badges),
+    content,
+    reply_to_id: reply?.id || null,
+    reply_to_username: reply?.username || null,
+    reply_to_content: reply?.content || null,
+    flagged,
+    flag_reason: flagReason,
+    is_command: isCommand,
+    created_at: createdAt,
+  });
+  if (!inserted.changes) return;
+
+  // Points, streak, returning viewers and watch tickets for this viewer.
+  const u = upsertUser(channel.id, s.user_id, s.username, color, now);
+  const next = { points: u.points, streak_days: u.streak_days, streak_day: u.streak_day, watch_tickets: u.watch_tickets, watch_minutes: u.watch_minutes || 0, returned_at: u.returned_at };
+  const session = db.prepare('SELECT id, started_at FROM stream_sessions WHERE channel_id = ? AND ended_at IS NULL ORDER BY id DESC LIMIT 1').get(channel.id);
+  if (u.last_seen > 0 && now - u.last_seen > WEEK) next.returned_at = now;
+  if (session && (u.last_seen === 0 || now - u.last_seen >= POINT_GAP_MS)) next.points += 1;
+  const today = dayKey(now);
+  if (session && u.streak_day !== today) {
+    let missedLiveSession = false;
+    if (u.streak_day && u.streak_day < today) {
+      const lastDayStart = Date.parse(`${u.streak_day}T00:00:00+03:30`);
+      const gapStart = lastDayStart + DAY;
+      const todayStart = dayStart(now);
+      if (Number.isFinite(lastDayStart) && gapStart < todayStart) {
+        missedLiveSession = !!db.prepare('SELECT 1 FROM stream_sessions WHERE channel_id = ? AND COALESCE(ended_at, ?) > ? AND started_at < ? LIMIT 1')
+          .get(channel.id, now, gapStart, todayStart);
+      }
+    }
+    next.streak_days = missedLiveSession ? 1 : (u.streak_day ? u.streak_days + 1 : 1);
+    next.streak_day = today;
+  }
+  let watchProgress = Number(u.watch_progress_ms) || 0;
+  if (session) {
+    const participant = db.prepare('INSERT OR IGNORE INTO session_participants (session_id, kick_user_id) VALUES (?, ?)').run(session.id, s.user_id);
+    if (participant.changes) watchProgress = 0;
+    else {
+      // Chat presence is only an estimate. Credit at most two minutes between messages, never offline time.
+      const activeGap = Math.max(0, Math.min(now - u.last_seen, 2 * 60e3));
+      watchProgress += activeGap;
+      const earned = Math.floor(watchProgress / (10 * 60e3));
+      next.watch_tickets += earned;
+      watchProgress %= 10 * 60e3;
+    }
+    // Keep the separately reported watch-minute estimate, capped to an hour per chat gap.
+    if (u.last_seen >= session.started_at) {
+      next.watch_minutes += Math.min(60, Math.floor(Math.max(0, now - u.last_seen) / 60000));
+    }
+  } else watchProgress = 0;
+  const saveUserActivity = db.transaction(() => {
+    const earned = next.points - u.points;
+    db.prepare(`UPDATE users SET username = ?, color = ?, points = ?, experience = experience + ?, streak_days = ?, streak_day = ?, watch_tickets = ?, watch_minutes = ?, watch_progress_ms = ?, returned_at = ?, last_seen = ?
+      WHERE channel_id = ? AND kick_user_id = ?`).run(
+      s.username, color, next.points, earned, next.streak_days, next.streak_day, next.watch_tickets, next.watch_minutes, watchProgress, next.returned_at, now, channel.id, s.user_id,
+    );
+    if (earned > 0) {
+      db.prepare('INSERT INTO point_transactions (channel_id, kick_user_id, delta, type, note, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(channel.id, s.user_id, earned, 'earn', 'فعالیت چت', now);
+    }
+  });
+  saveUserActivity();
+
+  realtime.publish(channel.id, 'chat', bot.toChatView({
+    id: p.message_id, sender_id: s.user_id, username: s.username, color, badges: JSON.stringify(badges),
+    content, reply_to_id: reply?.id || null, reply_to_username: reply?.username || null, reply_to_content: reply?.content || null,
+    flagged, flag_reason: flagReason, pinned: 0, deleted: 0, is_command: isCommand, created_at: createdAt,
+  }));
+  realtime.publish(channel.id, 'counters', {});
+
+  if (isCommand) {
+    await bot.runCommand(channel.id, { id: s.user_id, username: s.username, badges }, content)
+      .catch((e) => log('warn', 'bot', e.message, channel.id));
+  }
+}
+
+async function onMetadata(channel, p) {
+  const m = p.metadata || {};
+  stream.setState(channel.id, {
+    title: m.title ?? undefined,
+    category_id: m.category?.id ?? undefined,
+    category_name: m.category?.name ?? undefined,
+    category_thumb: m.category?.thumbnail ?? undefined,
+  });
+}
+
+async function onStatus(channel, p) {
+  const live = !!p.is_live;
+  const wasLive = !!db.prepare('SELECT is_live FROM live_state WHERE channel_id = ?').get(channel.id)?.is_live;
+  stream.setState(channel.id, {
+    is_live: live,
+    title: p.title || null,
+    started_at: live ? Date.parse(p.started_at) || Date.now() : null,
+    viewers: live ? undefined : 0,
+  });
+  const greeting = getSettings(channel.id).greeting;
+  if (live && !wasLive && greeting) {
+    await bot.say(channel.id, greeting).catch((e) => log('warn', 'bot', e.message, channel.id));
+  }
+  if (!live && wasLive) {
+    // Stream ended: send the night report to the streamer's linked Telegram chat, if any.
+    await telegram.sendNightReport(channel.id).catch((e) => log('warn', 'telegram', e.message, channel.id));
+  }
+}
+
+module.exports = { handle, verifyWithPem, onChat };

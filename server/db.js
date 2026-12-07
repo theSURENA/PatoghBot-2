@@ -1,0 +1,307 @@
+const fs = require('fs');
+const path = require('path');
+const Database = require('better-sqlite3');
+const config = require('./config');
+
+fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
+
+const db = new Database(config.dbPath);
+db.pragma('journal_mode = WAL');
+db.pragma('foreign_keys = ON');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS channels (
+  id INTEGER PRIMARY KEY,
+  slug TEXT NOT NULL,
+  username TEXT NOT NULL,
+  plan TEXT NOT NULL DEFAULT 'free',
+  access_token TEXT,
+  refresh_token TEXT,
+  token_expires_at INTEGER,
+  settings TEXT NOT NULL DEFAULT '{}',
+  scopes TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS bot_account (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  kick_user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  access_token TEXT,
+  refresh_token TEXT,
+  token_expires_at INTEGER,
+  scopes TEXT,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY,
+  channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT 'owner',
+  kick_user_id INTEGER,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS moderators (
+  channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  kick_user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  access_token TEXT,
+  refresh_token TEXT,
+  token_expires_at INTEGER,
+  added_at INTEGER NOT NULL,
+  PRIMARY KEY (channel_id, kick_user_id)
+);
+CREATE TABLE IF NOT EXISTS oauth_states (
+  state TEXT PRIMARY KEY,
+  verifier TEXT NOT NULL,
+  role TEXT NOT NULL,
+  redirect TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS oauth_failures (
+  id TEXT PRIMARY KEY,
+  error_code TEXT NOT NULL,
+  error_description TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS qr_codes (
+  code TEXT PRIMARY KEY,
+  channel_id INTEGER,
+  poll_token TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS users (
+  channel_id INTEGER NOT NULL,
+  kick_user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  color TEXT,
+  points INTEGER NOT NULL DEFAULT 0,
+  experience INTEGER NOT NULL DEFAULT 0,
+  streak_days INTEGER NOT NULL DEFAULT 0,
+  streak_day TEXT,
+  watch_tickets INTEGER NOT NULL DEFAULT 0,
+  watch_minutes INTEGER NOT NULL DEFAULT 0,
+  watch_progress_ms INTEGER NOT NULL DEFAULT 0,
+  first_seen INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL,
+  returned_at INTEGER,
+  PRIMARY KEY (channel_id, kick_user_id)
+);
+CREATE INDEX IF NOT EXISTS users_points ON users(channel_id, points DESC);
+CREATE TABLE IF NOT EXISTS point_transactions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  kick_user_id INTEGER NOT NULL,
+  delta INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS point_transactions_user ON point_transactions(channel_id, kick_user_id, id DESC);
+CREATE TABLE IF NOT EXISTS reward_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  cost_points INTEGER NOT NULL CHECK (cost_points > 0),
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reward_items_channel ON reward_items(channel_id, enabled, id);
+CREATE TABLE IF NOT EXISTS reward_redemptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  reward_id INTEGER NOT NULL,
+  kick_user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  reward_name TEXT NOT NULL,
+  cost_points INTEGER NOT NULL CHECK (cost_points > 0),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'fulfilled', 'cancelled')),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reward_redemptions_channel ON reward_redemptions(channel_id, id DESC);
+CREATE TABLE IF NOT EXISTS stream_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  started_at INTEGER NOT NULL,
+  ended_at INTEGER,
+  peak_viewers INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS session_participants (
+  session_id INTEGER NOT NULL,
+  kick_user_id INTEGER NOT NULL,
+  PRIMARY KEY (session_id, kick_user_id)
+);
+CREATE TABLE IF NOT EXISTS chat_messages (
+  id TEXT PRIMARY KEY,
+  channel_id INTEGER NOT NULL,
+  sender_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  color TEXT,
+  badges TEXT NOT NULL DEFAULT '[]',
+  content TEXT NOT NULL,
+  reply_to_id TEXT,
+  reply_to_username TEXT,
+  reply_to_content TEXT,
+  flagged INTEGER NOT NULL DEFAULT 0,
+  flag_reason TEXT,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  deleted INTEGER NOT NULL DEFAULT 0,
+  is_command INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_channel_time ON chat_messages(channel_id, created_at);
+CREATE TABLE IF NOT EXISTS commands (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  response TEXT NOT NULL,
+  aliases TEXT NOT NULL DEFAULT '[]',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  cooldown_sec INTEGER NOT NULL DEFAULT 10,
+  user_cooldown_sec INTEGER NOT NULL DEFAULT 0,
+  required_role TEXT NOT NULL DEFAULT 'all',
+  live_only INTEGER NOT NULL DEFAULT 0,
+  uses INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  UNIQUE (channel_id, name)
+);
+CREATE TABLE IF NOT EXISTS timers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  message TEXT NOT NULL,
+  interval_sec INTEGER NOT NULL DEFAULT 900,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  last_sent INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS donations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  external_id TEXT NOT NULL,
+  donor TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  message TEXT,
+  created_at INTEGER NOT NULL,
+  UNIQUE (channel_id, external_id)
+);
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  username TEXT,
+  amount INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS events_channel_type ON events(channel_id, type, created_at);
+CREATE TABLE IF NOT EXISTS songs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  requested_by TEXT,
+  status TEXT NOT NULL DEFAULT 'queued',
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS live_state (
+  channel_id INTEGER PRIMARY KEY,
+  is_live INTEGER NOT NULL DEFAULT 0,
+  title TEXT,
+  category_id INTEGER,
+  category_name TEXT,
+  category_thumb TEXT,
+  viewers INTEGER NOT NULL DEFAULT 0,
+  started_at INTEGER,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS recent_categories (
+  channel_id INTEGER NOT NULL,
+  category_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  thumb TEXT,
+  used_at INTEGER NOT NULL,
+  PRIMARY KEY (channel_id, category_id)
+);
+CREATE TABLE IF NOT EXISTS processed_webhooks (
+  message_id TEXT PRIMARY KEY,
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS usage (
+  channel_id INTEGER NOT NULL,
+  day TEXT NOT NULL,
+  bot_messages INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (channel_id, day)
+);
+CREATE TABLE IF NOT EXISTS viewer_samples (
+  channel_id INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  viewers INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS viewer_samples_channel_time ON viewer_samples(channel_id, at);
+CREATE TABLE IF NOT EXISTS telegram_links (
+  channel_id INTEGER PRIMARY KEY,
+  chat_id TEXT NOT NULL UNIQUE,
+  linked_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS telegram_link_codes (
+  code TEXT PRIMARY KEY,
+  channel_id INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS donofa_keys (
+  channel_id INTEGER PRIMARY KEY,
+  api_key TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS donation_settings (
+  channel_id INTEGER PRIMARY KEY,
+  goal_title TEXT,
+  goal_target INTEGER NOT NULL DEFAULT 0,
+  thanks_text TEXT NOT NULL DEFAULT '',
+  min_alert_amount INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS overlay_tokens (
+  channel_id INTEGER PRIMARY KEY REFERENCES channels(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  level TEXT NOT NULL,
+  source TEXT NOT NULL,
+  channel_id INTEGER,
+  message TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+`);
+
+// Existing databases predate the moderator columns on sessions; add them if missing.
+for (const col of ['role TEXT NOT NULL DEFAULT \'owner\'', 'kick_user_id INTEGER']) {
+  const name = col.split(' ')[0];
+  const has = db.prepare('PRAGMA table_info(sessions)').all().some((c) => c.name === name);
+  if (!has) db.exec(`ALTER TABLE sessions ADD COLUMN ${col}`);
+}
+
+// Migrate columns added to existing user, chat and command tables.
+for (const [table, col] of [
+  ['channels', 'scopes TEXT'],
+  ['bot_account', 'scopes TEXT'],
+  ['chat_messages', 'reply_to_id TEXT'],
+  ['chat_messages', 'reply_to_username TEXT'],
+  ['chat_messages', 'reply_to_content TEXT'],
+  ['chat_messages', 'flag_reason TEXT'],
+  ['users', 'watch_minutes INTEGER NOT NULL DEFAULT 0'],
+  ['users', 'watch_progress_ms INTEGER NOT NULL DEFAULT 0'],
+  ['users', 'experience INTEGER NOT NULL DEFAULT 0'],
+  ['commands', "aliases TEXT NOT NULL DEFAULT '[]'"],
+  ['commands', 'user_cooldown_sec INTEGER NOT NULL DEFAULT 0'],
+  ['commands', "required_role TEXT NOT NULL DEFAULT 'all'"],
+  ['commands', 'live_only INTEGER NOT NULL DEFAULT 0'],
+]) {
+  const name = col.split(' ')[0];
+  const has = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === name);
+  if (!has) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col}`);
+}
+
+module.exports = db;

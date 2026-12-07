@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PatoghBot | ربات فارسی کیک، با چتی که واقعاً می‌خوانی</title>
+<meta name="description" content="PatoghBot چت، دستورها، تایمرها، امتیاز و دونیت کانال Kick شما را در یک پنل فارسی جمع می‌کند. خود PatoghBot به VPN نیاز ندارد.">
+<meta name="theme-color" content="#050807">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PatoghBot | ربات فارسی کیک">
+<meta property="og:description" content="چت، دستورها، تایمرها، امتیاز و دونیت کانال Kick در یک پنل فارسی. خود PatoghBot به VPN نیاز ندارد.">
+<meta property="og:image" content="/img/logo.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/logo.png">
+<link rel="apple-touch-icon" href="/img/logo.png">
+<link rel="stylesheet" href="/css/app.css?v=4">
+</head>
+<body class="page-home">
+<a class="skip" href="#main">رفتن به محتوای صفحه</a>
+
+<header class="site-head glass">
+  <a class="brand" href="/" aria-label="PatoghBot">
+    <img src="/img/logo.png" alt="PatoghBot" width="160" height="86">
+  </a>
+  <button class="btn sm ghost menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">منو</button>
+  <nav class="nav" id="nav" aria-label="بخش‌های سایت">
+    <a href="/cockpit.html">کاکپیت زنده</a>
+    <a href="/dashboard.html">داشبورد</a>
+    <a href="/connections.html">اتصال‌ها</a>
+    <a href="#features">امکانات</a>
+    <a href="#pricing">قیمت‌ها</a>
+    <a href="/docs.html">راهنما</a>
+  </nav>
+  <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود با Kick</a>
+</header>
+
+<main id="main">
+
+<section class="hero" aria-labelledby="heroTitle">
+  <div class="hero-aurora" aria-hidden="true"></div>
+  <div class="hero-copy">
+    <span class="eyebrow">ربات فارسی برای استریمرهای Kick</span>
+    <h1 id="heroTitle">ربات فارسی کیک، با <span class="hero-accent">چتی که واقعاً می‌خوانی</span></h1>
+    <p class="hero-lead">PatoghBot چت، دستورها، تایمرها، امتیاز و دونیت کانال Kick شما را در یک پنل فارسی جمع می‌کند. برای استریمرهای فارسی‌زبان که می‌خواهند وسط بازی چت را راحت بخوانند و کنترل کنند.</p>
+    <div class="hero-cta">
+      <a class="btn kick lg" href="/cockpit.html">باز کردن کاکپیت</a>
+      <a class="btn lg ghost" href="/qr.html">ورود با QR کد</a>
+      <a class="btn lg ghost" href="/dashboard.html?demo=1">پیش‌نمایش داشبورد</a>
+    </div>
+    <div class="tags">
+      <span class="tag">خود PatoghBot به VPN نیاز ندارد</span>
+      <span class="tag">راه‌اندازی در چند دقیقه</span>
+    </div>
+  </div>
+
+  <div class="mock reveal-in" id="heroMock" aria-label="نمونه‌ی نمایشی چت">
+    <div class="mock-head">
+      <span class="mock-title"><i class="mock-dot" aria-hidden="true"></i> چت زنده</span>
+      <span class="soon-tag">نمونه‌ی نمایشی</span>
+    </div>
+    <div class="pinbar">
+      <span class="grow"><b>پین‌شده:</b> <span class="who">Mahan</span> برنامه‌ی امشب ساعت <bdi class="num">21</bdi> شروع می‌شود</span>
+    </div>
+    <div class="chat-scroll" id="mockChat">
+      <div class="cmsg"><div class="meta"><span class="badge mod">مادریشن</span><b class="who u-chat-coral">Mahan</b><span class="mtime num">21:14</span></div><div class="text">این بازی چه ساعتی شروع شد؟</div></div>
+      <div class="cmsg"><div class="meta"><span class="badge vip">VIP</span><b class="who u-chat-violet">Sara</b><span class="mtime num">21:15</span></div><div class="text"><span class="cmd">!امتیاز</span></div></div>
+      <div class="cmsg bot"><div class="meta"><span class="badge bot">ربات</span><b class="who u-c-g">PatoghBot</b><span class="mtime num">21:15</span></div><div class="text">امتیاز Sara: <bdi class="num">420</bdi> | استریک: <bdi class="num">3</bdi> روز</div></div>
+      <div class="cmsg"><div class="meta"><span class="badge sub">ساب</span><b class="who u-chat-mint">Ali</b><span class="mtime num">21:16</span></div><div class="text">عالیه، ادامه بده!</div></div>
+    </div>
+    <div class="mock-foot" aria-hidden="true">
+      <span class="mock-typing" id="mockTyping"><i class="typing-dots"><i></i><i></i><i></i></i><span>در حال دریافت پیام‌های جدید…</span></span>
+      <span class="num small muted">RTL · LIVE</span>
+    </div>
+  </div>
+</section>
+
+<section class="stats" id="stats" aria-label="آمار زنده">
+  <div class="card stat" data-stat="viewers"><small>بیننده‌ی لحظه‌ای</small><b class="num" id="statViewers"></b></div>
+  <div class="card stat" data-stat="messages"><small>پیام‌های چت ثبت‌شده</small><b class="num" id="statMessages"></b></div>
+  <div class="card stat" data-stat="donations_total"><small>جمع دونیت‌ها (تومان)</small><b class="num" id="statDonations"></b></div>
+  <div class="card stat" data-stat="active_streamers"><small>استریمرهای متصل</small><b class="num" id="statStreamers"></b></div>
+</section>
+
+<section class="section" id="cockpit">
+  <div class="section-head reveal">
+    <span class="eyebrow">کاکپیت زنده</span>
+    <h2>چت بزرگ‌ترین پنل است</h2>
+    <p>نام‌های رنگی، نشان ماد، VIP، ساب و OG کنار هر پیام. کنارش هدف دونیت، کتگوری و کنترل‌ها، با دو حالت نگاه و کنترل.</p>
+  </div>
+  <div class="cols">
+    <div class="card glow reveal">
+      <div class="row between">
+        <h3>نمونه‌ی کاکپیت</h3>
+        <div class="seg" role="group" aria-label="حالت نمایش نمونه">
+          <button type="button" data-preview="glance">نگاه</button>
+          <button type="button" data-preview="mod" class="on">کنترل</button>
+        </div>
+      </div>
+      <p class="muted small">نمونه‌ی نمایشی است؛ داده‌ی واقعی نیست.</p>
+      <div class="chat-scroll" id="mockCockpit"></div>
+    </div>
+    <div class="stack">
+      <div class="sheet reveal">
+        <h3>هدف دونیت</h3>
+        <p class="muted">هدف و مبلغ از Donofa خوانده می‌شود. تا وصل نشدن کلید، عددی نشان داده نمی‌شود.</p>
+      </div>
+      <div class="sheet reveal">
+        <h3>کتگوری</h3>
+        <p class="muted">کارت تصویری کتگوری با تعداد بیننده‌ی زنده، از فهرست عمومی Kick.</p>
+        <div class="catgrid" id="mockCats"></div>
+        <p class="empty" id="mockCatsNote" hidden>فهرست کتگوری‌ها فعلاً در دسترس نیست.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="features">
+  <div class="section-head reveal">
+    <span class="eyebrow">امکانات</span>
+    <h2>چه چیزی امروز کار می‌کند</h2>
+    <p>هر کارت از فایل امکانات می‌آید. کارت «به‌زودی» هنوز کار نمی‌کند و کلیک‌پذیر نیست.</p>
+  </div>
+  <div class="feat-grid" id="featWorks"></div>
+  <div class="expander"><button class="btn ghost" id="seeAll" type="button" aria-expanded="false" hidden></button></div>
+  <div class="feat-grid" id="featExtra" hidden></div>
+</section>
+
+<section class="section" id="how">
+  <div class="section-head reveal">
+    <span class="eyebrow">راه‌اندازی</span>
+    <h2>سه قدم</h2>
+  </div>
+  <div class="steps">
+    <div class="card reveal"><div class="step-n">01</div><h3>ورود با Kick یا QR</h3><p>با حساب استریمر وارد شوید و مجوزهای درخواستی را در Kick بررسی و تایید کنید؛ برای ورود از گوشی می‌توانید QR را اسکن کنید.</p></div>
+    <div class="card reveal"><div class="step-n">02</div><h3>اتصال حساب ربات و نقش ماد</h3><p>از داشبورد حساب Kick ربات را وصل کنید و در چت کانال خودتان به <span class="ltr">PatoghKickBot</span> نقش ماد بدهید.</p></div>
+    <div class="card reveal"><div class="step-n">03</div><h3>بررسی اتصال‌ها</h3><p>در صفحه اتصال‌ها وضعیت را بررسی و در صورت نیاز کلید Donofa خودتان را ثبت کنید. برای بن و تایم‌اوت دستی، scope مادریشن Kick لازم است.</p></div>
+  </div>
+</section>
+
+<section class="section" id="dash-preview">
+  <div class="section-head reveal">
+    <span class="eyebrow">داشبورد</span>
+    <h2>مدیریت قبل و بعد از استریم</h2>
+    <p>گزارش هر استریم، دستورها، تایمرها، دونیت‌ها و اتصال‌ها. کنترل‌های زنده در کاکپیت هستند.</p>
+  </div>
+  <div class="feat-grid">
+    <a class="card feat link reveal" href="/dashboard.html#overview"><h3>نمای کلی</h3><p>شمارنده‌ها، برگشتند و غایب‌ها.</p><span class="state">باز کردن</span></a>
+    <a class="card feat link reveal" href="/dashboard.html#commands"><h3>دستورها</h3><p>جست‌وجو، روشن و خاموش، افزودن و حذف.</p><span class="state">باز کردن</span></a>
+    <a class="card feat link reveal" href="/dashboard.html#timers"><h3>تایمرها</h3><p>پیام‌های دوره‌ای با فاصله دلخواه.</p><span class="state">باز کردن</span></a>
+    <a class="card feat link reveal" href="/dashboard.html#donations"><h3>دونیت‌ها</h3><p>آخرین، برترین و هدف.</p><span class="state">باز کردن</span></a>
+    <a class="card feat link reveal" href="/connections.html"><h3>اتصال‌ها</h3><p>وضعیت Kick، Donofa و تلگرام.</p><span class="state">باز کردن</span></a>
+  </div>
+</section>
+
+<section class="section" id="pricing">
+  <div class="section-head reveal">
+    <span class="eyebrow">قیمت‌ها</span>
+    <h2>سه پلن</h2>
+    <p>قیمت‌ها هنوز تعیین نشده‌اند و به‌زودی اعلام می‌شوند. پرداخت هنوز فعال نیست.</p>
+  </div>
+  <div class="plans">
+    <article class="card plan reveal">
+      <h3>رایگان</h3>
+      <div class="price">رایگان</div>
+      <ul>
+        <li>۱۰۰ پیام ربات در روز</li>
+        <li>۵ دستور سفارشی</li>
+        <li>۱ تایمر</li>
+      </ul>
+      <p class="foot-note">محدودیت‌های رایگان از سرویس زنده خوانده می‌شود.</p>
+    </article>
+    <article class="card plan hot reveal">
+      <h3>پرو</h3>
+      <div class="price tbd">قیمت: به‌زودی اعلام می‌شود</div>
+      <ul>
+        <li>محدودیت‌ها پیشنهادی‌اند</li>
+        <li>پیشنهاد: ۱٬۰۰۰ پیام ربات در روز</li>
+        <li>پیشنهاد: ۵۰ دستور و ۱۰ تایمر</li>
+      </ul>
+      <p class="foot-note">پیشنهادی است و پیش از عرضه تایید می‌شود. پرداخت فعال نیست.</p>
+    </article>
+    <article class="card plan reveal soon" aria-disabled="true">
+      <h3>الترا <span class="soon-tag">به‌زودی</span></h3>
+      <div class="price tbd">به‌زودی اعلام می‌شود</div>
+      <p>این پلن هنوز آماده نیست.</p>
+      <p class="foot-note">بدون قیمت و بدون پرداخت.</p>
+    </article>
+  </div>
+</section>
+
+<section class="section" id="compare">
+  <div class="section-head reveal">
+    <span class="eyebrow">مقایسه</span>
+    <h2>امکانات PatoghBot، یک‌جا</h2>
+  </div>
+  <div class="table-wrap reveal">
+    <table>
+      <thead><tr><th>امکان</th><th>PatoghBot</th></tr></thead>
+      <tbody>
+        <tr><td>رابط فارسی و راست‌به‌چپ</td><td>بله</td></tr>
+        <tr><td>کاکپیت زنده برای موبایل</td><td>بله</td></tr>
+        <tr><td>کنترل از تلگرام</td><td>بله</td></tr>
+        <tr><td>امتیاز و استریک در هر کانال</td><td>بله</td></tr>
+        <tr><td>مادریشن فارسی برای بررسی دستی</td><td>بله</td></tr>
+      </tbody>
+    </table>
+    <p class="table-note">این جدول فقط امکانات خود PatoghBot را نشان می‌دهد. آزمون مستقل از ربات‌های دیگر انجام نشده است.</p>
+  </div>
+</section>
+
+<section class="section" id="faq">
+  <div class="section-head reveal">
+    <span class="eyebrow">سوالات پرتکرار</span>
+    <h2>جواب‌های کوتاه</h2>
+  </div>
+  <details class="reveal"><summary>آیا به VPN نیاز دارد؟</summary><p>خود PatoghBot به VPN نیاز ندارد. با این حال Kick و شبکه‌ی خود بیننده ممکن است به اتصال هر کس بستگی داشته باشد، و آزمون کامل از داخل شبکه‌ی ایران هنوز انجام نشده است.</p></details>
+  <details class="reveal"><summary>برای راه‌اندازی چه لازم است؟</summary><p>ورود با حساب Kick، نقش ماد برای PatoghKickBot در چت خودتان، و در صورت نیاز کلید Donofa برای دونیت.</p></details>
+  <details class="reveal"><summary>دونیت‌ها از کجا می‌آیند؟</summary><p>از سرویس Donofa با کلید خود استریمر که برای همان کانال روی سرور ذخیره می‌شود و پس از ثبت در داشبورد دوباره نمایش داده نمی‌شود. بدون کلید، داده‌ی Donofa برای آن کانال دریافت نمی‌شود.</p></details>
+  <details class="reveal"><summary>کتگوری را چطور عوض کنم؟</summary><p>در کاکپیت از کارت‌های تصویری انتخاب یا جست‌وجو کنید. تغییر با تأیید شما در Kick اعمال می‌شود.</p></details>
+  <details class="reveal"><summary>داده‌ها کجا نگه داشته می‌شوند؟</summary><p>امتیاز، استریک و بلیت تماشا برای هر کانال در پایگاه داده‌ی سرور ذخیره می‌شود.</p></details>
+  <details class="reveal"><summary>برای مادریشن چه لازم است؟</summary><p>بن و تایم‌اوت دستی به scope «moderation:ban» نیاز دارند. اگر Kick درخواست را رد کرد، scope را در تنظیمات اپ Kick روشن کنید و حساب استریمر را دوباره وصل کنید. اقدام خودکار مادریشن انجام نمی‌شود.</p></details>
+  <details class="reveal"><summary>پرداخت چطور است؟</summary><p>پرداخت هنوز فعال نیست و قیمت‌ها هنوز تعیین نشده‌اند.</p></details>
+  <details class="reveal"><summary>پشتیبانی کجاست؟</summary><p>پشتیبانی: به‌زودی.</p></details>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-grid">
+    <div>
+      <a class="brand" href="/" aria-label="PatoghBot">
+        <img src="/img/logo.png" alt="PatoghBot" width="160" height="86">
+      </a>
+      <p>ربات فارسی برای استریمرهای Kick.</p>
+      <p class="muted small">خود PatoghBot به VPN نیاز ندارد.</p>
+    </div>
+    <nav aria-label="پیوندهای سایت">
+      <a href="#cockpit">کاکپیت</a>
+      <a href="#features">امکانات</a>
+      <a href="#pricing">قیمت‌ها</a>
+      <a href="#faq">سوالات</a>
+      <a href="/auth/kick/start?role=streamer">ورود با Kick</a>
+    </nav>
+    <nav aria-label="داشبورد">
+      <a href="/dashboard.html">داشبورد</a>
+      <a href="/cockpit.html">کاکپیت زنده</a>
+      <a href="/connections.html">اتصال‌ها</a>
+      <a href="/docs.html">راهنما</a>
+      <a href="/privacy.html">حریم خصوصی (پیش‌نویس)</a>
+      <a href="/terms.html">شرایط استفاده (پیش‌نویس)</a>
+      <a href="/status.html">وضعیت سرویس</a>
+      <span class="muted">راه پشتیبانی: به‌زودی</span>
+      <span class="status" id="apiStatus"><i></i><span>وضعیت API</span></span>
+    </nav>
+  </div>
+  <div class="foot-bottom">
+    <span>© PatoghBot</span>
+  </div>
+</footer>
+
+<script src="/js/common.js?v=4"></script>
+<script src="/js/landing.js?v=4"></script>
+</body>
+</html>

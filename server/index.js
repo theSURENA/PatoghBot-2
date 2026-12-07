@@ -1,0 +1,131 @@
+process.on('uncaughtException', (e) => console.error('uncaughtException', e));
+process.on('unhandledRejection', (e) => console.error('unhandledRejection', e));
+
+const path = require('path');
+const http = require('http');
+const express = require('express');
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', true);
+
+// Security headers. CSP is enforced for scripts (no inline scripts remain: common.js adds
+// the `js` class) and for styles: all former inline style="..." attributes now live as
+// utility classes in public/css/app.css, so style-src is 'self' only. JS el.style.*
+// assignments are unaffected by CSP style-src (CSSOM sets are not inline styles).
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https:; script-src 'self'; style-src 'self'; connect-src 'self' wss: ws:; font-src 'self'; base-uri 'self'; form-action 'self'");
+  next();
+});
+
+const port = Number(process.env.PORT) || 3000;
+let startupError = null;
+
+// The platform reserves /healthz, so the status lives under /api. Mounted before anything can fail.
+const hasEnv = (name) => Boolean(String(process.env[name] || '').trim());
+const requestOrigin = (req) => {
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+  if (!host) return '';
+  const proto = String(req.get('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+  return `${proto}://${host}`;
+};
+const KICK_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban';
+
+app.get('/api/status', (req, res) => {
+  const origin = requestOrigin(req);
+  const kickRedirectOverride = String(process.env.KICK_REDIRECT_URI || '').trim();
+  res.json({
+    ok: !startupError,
+    startupError,
+    node: process.version,
+    port,
+    kick_ready: hasEnv('KICK_CLIENT_ID') && hasEnv('KICK_CLIENT_SECRET'),
+    kick_callback_url: kickRedirectOverride || (origin ? `${origin}/auth/kick/callback` : ''),
+    kick_webhook_url: origin ? `${origin}/webhooks/kick` : '',
+    kick_scopes: KICK_SCOPES,
+    // Platform capability only: whether THIS channel has a Donofa key is per-channel
+    // and comes from /api/me (donofa_ready). Never report it as true here.
+    donofa_supported: true,
+    telegram_ready: hasEnv('TELEGRAM_BOT_TOKEN'),
+  });
+});
+
+// Static files are mounted before the modules load, so the landing page works even if the backend fails.
+// HTML, CSS and JS revalidate on every load so a deploy is visible at once; fonts stay cached.
+app.use(express.static(path.join(__dirname, '..', 'public'), {
+  etag: true,
+  setHeaders(res, filePath) {
+    if (/[\\/]fonts[\\/]/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    else res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
+
+const server = http.createServer(app);
+server.listen(port, '0.0.0.0', () => console.log(`PatoghBot listening on ${port}`));
+
+try {
+  const config = require('./config');
+  const realtime = require('./realtime');
+  const categories = require('./categories');
+  const webhooks = require('./webhooks');
+  const donofa = require('./donofa');
+  const telegram = require('./telegram');
+  const poller = require('./poller');
+  const heartbeat = require('./heartbeat');
+  const overlay = require('./overlay');
+  const { rateLimit } = require('./ratelimit');
+  const routes = require('./routes');
+  const qr = require('./qr');
+  const { log, pruneLogs } = require('./log');
+  const { DAY } = require('./channels');
+  const idPresent = Boolean(String(config.kick.clientId || '').trim());
+  const secretPresent = Boolean(String(config.kick.clientSecret || '').trim());
+  const publicUrlExact = (process.env.PUBLIC_URL || '') === config.publicUrl;
+  log('info', 'config', `KICK_CLIENT_ID present=${idPresent}; KICK_CLIENT_SECRET present=${secretPresent}; PUBLIC_URL exact=${publicUrlExact}`);
+
+  // Kick signs the raw body, so this route gets the bytes before any JSON parsing.
+  app.post('/webhooks/kick', express.raw({ type: '*/*', limit: '256kb' }), webhooks.handle);
+  app.use('/api/settings/import', express.json({ limit: '4mb' }));
+  app.use(express.json({ limit: '32kb' }));
+  app.get('/api/overlay/events', rateLimit({ windowMs: 60e3, max: 120 }), (req, res) => {
+    const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') || '');
+    const result = match ? overlay.data(match[1], req.query.events, req.query.donations) : null;
+    if (!result) return res.status(401).json({ error: 'not_authorized' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  });
+  app.use('/auth', routes.auth);
+  app.use('/qr', qr.router);
+  app.get('/api/public-stats', routes.publicStats);
+  app.get('/api/public-categories', routes.publicCategories);
+  app.use('/api', routes.api);
+  app.use('/admin', routes.admin);
+  app.get('/img', categories.imageProxy);
+
+  realtime.attach(server);
+
+  server.once('listening', () => {
+    if (!config.adminKey) log('warn', 'server', 'ADMIN_KEY تنظیم نشده؛ بخش مدیریت غیرفعال است');
+    pruneLogs();
+    setInterval(pruneLogs, DAY).unref();
+    donofa.start();
+    telegram.start();
+    poller.start();
+    heartbeat.start();
+  });
+} catch (e) {
+  startupError = `${e.message}\n${(e.stack || '').split('\n').slice(0, 6).join('\n')}`.slice(0, 2000);
+  console.error('startup failed', e);
+}
+
+app.use((req, res) => res.status(404).json({ error: 'not_found', message: 'پیدا نشد' }));
+
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  const status = err.httpStatus || err.status || 500;
+  if (res.headersSent) return;
+  const safe = status >= 500 ? 'خطای داخلی سرور' : (err.httpStatus ? err.message : 'درخواست نامعتبر است');
+  res.status(status).json({ error: status >= 500 ? 'server' : 'bad_request', message: safe });
+});

@@ -1,0 +1,562 @@
+PatoghBot — Independent Product Audit
+ Dec 6, 2026 · ​BTGAdmin
+
+
+
+Verdict in brief
+PatoghBot has one real wedge: a Persian Kick cockpit that streamers can open from Iran
+without a VPN and pay for in Toman. Today it is a prototype with an untested login, no
+payments, no donation feed, no prices and no shipped bot features.
+
+Three facts shape everything below:
+
+    "No VPN" can only cover PatoghBot's own pages. Digiato reported Kick as filtered in
+    Iran (an older article; today's status is unverified), and Telegram is on the list of
+    blocked services. The stream, Kick's own chat and your Telegram control panel sit
+    outside the promise.
+    Hosting is the number-one product risk. Kick's servers must reach your webhook and
+    Iranian phones must reach your site. Iran had a multi-week blackout in January 2026,
+    analysts see a shift toward whitelisting, and a November 2026 report says sanctions-
+    related restrictions are disrupting some .com domains.
+    Your edge today is environmental, not functional. Toman payment, Persian UI and
+    VPN-free access are real but copyable by any local team. Persian-specific depth
+    (moderation, culture, viewer identity) is the lasting moat.
+
+Basis and limits. I judged your description only, not the code or the live site. Everything
+about what is built is unverified. Dollar figures use about 270,000 Toman per USD (21 Nov
+2026, from a Shafaq/Bonbast search snippet I did not open), and that rate moves fast.
+
+
+1. Scores
+Overall: a credible niche idea at the prototype stage. Scores reflect what exists today, not
+the plan.
+
+
+ Dimension                  Score                        Reading
+
+ (a) Value for a streamer   5/10                         One real pain solved; the rest is
+                                                         planned
+
+ (b) Value for a viewer     3/10                         Almost nothing touches viewers
+                                                         yet
+
+
+
+                                                                                         Page 1 of 15
+ Dimension                  Score                      Reading
+
+ (c) Differentiation        5/10                       Real wedge, but easy to copy
+
+ (d) Feasibility without    4/10 as stated, 7/10 if    "Everything" is not achievable
+ VPN                        rescoped
+
+ (e) Technical risk         8/10 (higher = riskier)    Single points of failure, untested
+                                                       login
+
+
+
+(a) Value for a streamer: 5/10
+   Reading and moderating Persian chat from a phone in Iran without a VPN is a real pain,
+   if the hosting design works. That is the one built idea with clear value.
+   Everything that makes a bot a bot (commands, timers, points, moderation rules) is
+   only planned. A streamer cannot run a stream on a roadmap.
+   Donations, the likeliest reason a streamer pays, are not connected: the Donofa key is
+   missing and the feed is unverified.
+
+
+(b) Value for a viewer: 3/10
+   Viewers must be on Kick to chat, so they need a VPN regardless. Nothing in the plan
+   gives them a page or identity outside Kick.
+   Points, streaks and leaderboards matter only once they exist and are visible; none are
+   listed as built.
+   Song requests and TTS are the viewer-facing hooks, and both carry unresolved no-
+   VPN and legal questions (see Flaws).
+
+
+(c) Differentiation: 5/10
+   Toman payment, Persian RTL and VPN-free access are genuine gaps that BotRix and
+   KickBot likely do not serve (unverified).
+   The feature list (commands, timers, points, song requests, TTS, clips) copies the
+   competitors and trails them in depth. KickBot's 3,000+ TTS voices and BotRix's price
+   of $3.99 are hard to beat on breadth.
+   Any local team can copy a Persian wrapper in weeks. Persian-specific engines and
+   viewer identity are harder to copy.
+
+
+
+
+                                                                                        Page 2 of 15
+(d) Feasibility without VPN: 4/10 as stated, 7/10 if rescoped
+    Kick is reported filtered and Telegram is blocked, so two of your named surfaces
+    break the rule.
+    Cloud TTS, YouTube-sourced music and foreign AI APIs are typically unreachable or
+    restricted from Iran. A server abroad can call them, but then the legal and payment
+    questions appear.
+    Rescoped to "PatoghBot's own website, dashboard, overlays and viewer pages open
+    without a VPN", it is achievable, provided the front end sits on infrastructure Iranian
+    ISPs reach. Whitelisting and blackouts can still break it.
+
+
+(e) Technical risk: 8/10 (higher = riskier)
+    Chat arrives only as webhooks. A third-party client summary says Kick retries three
+    times then unsubscribes (verify in official docs), which means silent chat loss unless
+    you monitor and re-subscribe.
+    Login is untested by an outsider, a config bug already shipped once, and the scope list
+    lacks moderation scopes that moderation actions likely need.
+    A split topology is needed (Iran-reachable front, Kick-reachable back end), and it is
+    not described as decided.
+
+
+2. Flaws
+Severity: Critical = blocks launch or can hurt users, High = fix before paying customers,
+Medium = fix before public launch, Low = polish.
+
+
+Product
+ 1. "Everything works without a VPN" cannot be true. Kick (stream and chat) and
+    Telegram are blocked, so the hard rule contradicts two named features. It will also
+    erode trust the first time a user hits a wall. Critical. Rewrite the promise as "PatoghBot
+    itself needs no VPN".
+ 2. You are selling a plan that does not exist. Ultra is defined by AI, and AI is not in v1.
+    Free vs Pro is also undefined. High.
+ 3. The feature list is a competitor checklist. Twelve-plus planned features, none verified
+    as built, against rivals with years of depth. Scope creep will delay the one thing that
+    differs. High.
+
+
+
+
+                                                                                           Page 3 of 15
+ 4. Viewers have no home. Nothing exists outside Kick chat for them: no profile, no
+    points page, no card. High.
+ 5. No evidence of demand. No named streamers, interviews or count of Persian Kick
+   streamers is mentioned (unverified). With Kick filtered, the market could be small.
+   High.
+ 6. Song requests and "music without VPN" have no legal or technical source. Where
+    does the audio come from, and who holds the license? High.
+ 7. "Website first, then the bot" is partly a false split. Chat reading already needs the
+   bot back end, and the bot's loop (commands, points) is what streamers value. Medium.
+ 8. Chat input "with points balance" mixes two jobs (moderation cockpit and viewer
+   economy) and is unclear on whose identity sends the message. Low.
+
+
+Technical
+ 9. Chat is webhook-only, with no stated monitoring. A third-party summary says Kick
+   retries three times and then auto-unsubscribes (verify). One outage and the chat
+   goes silent without anyone noticing. Critical.
+10. Hosting topology is not described. Where the webhook receiver lives, which domain
+   (.ir or .com) and how Iranian users reach it are undecided. A Nov 2026 report says .com
+   domains are being disrupted. Critical.
+11. Login was never tested end to end by an outsider, and a config bug (empty client_id)
+    already shipped. There is no mention of boot-time config validation. High.
+12. Duplicate delivery. Webhooks are described as at-least-once, so the same message
+   can arrive twice and double-fire commands or points. Dedupe on the event message
+   id header (per the same summary; verify). High.
+13. Moderation scopes appear to be missing. You request user:read, channel:read,
+   channel:write, chat:write and events:subscribe. A client library lists a separate
+   moderation scope for deleting messages. Timeouts, bans, pins and clips may need
+   other scopes or endpoints (verify against Kick's official docs). High.
+14. Burst load. One webhook per message means a big channel can send dozens per
+   second. Without a queue and back-pressure, the cockpit lags exactly when it matters.
+   High.
+15. Donofa live feed design. Keep the WebSocket on the server, dedupe by donation id,
+   and backfill from the last-donations endpoint after reconnects. The app key in the
+   WebSocket URL looks like a public client key (unverified), but confirm that it grants no
+   write access. Medium.
+
+
+
+
+                                                                                       Page 4 of 15
+16. Single donation provider means one outage or policy change removes the donation
+    feature. Medium.
+17. No observability is mentioned: logs, error tracking, alerts, uptime checks. Medium.
+18. Live updates to phones on Iranian mobile networks need a fallback (reconnect, then
+    polling), or the chat freezes. Medium.
+
+
+Security
+19. Webhook signature verification is not mentioned. Without it, anyone can forge chat
+    events and trigger commands. Two sources disagree on the signature algorithm, so
+     follow Kick's official docs. Critical.
+20. Token handling is not described. OAuth access and refresh tokens must be
+    encrypted at rest, rotatable and revocable. High.
+21. Telegram command authorization. /say, /title, /pause and /resume are powerful. They
+    need one-time pairing of a Telegram account to a channel and a role check. High.
+22. OAuth state and CSRF checks are not mentioned. PKCE alone does not stop forged
+     callbacks or cross-site requests on dashboard actions. High.
+23. Public leaderboards expose viewer names and activity, including minors, with no
+     privacy control. Low.
+
+
+UX
+24. Persian bidirectional text. Mixed Persian, English, emoji and zero-width joiners in 17px
+     chat need testing; so do Persian vs Latin digits, Jalali dates and Tehran time. Medium.
+25. The cockpit tries to do everything on one screen: chat, moderation, filters, category
+    and input. A streamer mid-game needs a glance mode and a mod mode. Medium.
+26. Invented prices are visible on the site. Screenshots of drafts become promises.
+    Medium. Remove or label them as examples.
+27. No onboarding, empty states or error states are mentioned, so a failed Kick
+     connection looks like a broken site. Medium.
+
+
+Business
+28. Currency risk. The dollar more than doubled in a year (about 95,800 to 210,000+
+     Toman) and was about 270,000 on 21 Nov. Your costs (servers, AI) are in dollars and
+     revenue is in Toman, so fixed Toman prices go stale in weeks. High.
+
+
+
+
+                                                                                        Page 5 of 15
+29. No payment path. Iranian gateways need a registered business and often lack true
+    recurring billing (verify eligibility). High.
+30. Gambling association. Kick is tied to Stake and gambling content has led to bans
+    elsewhere. Persian streamers may promote gambling, which is illegal in Iran, so your
+    terms and moderation must cover it. Medium.
+31. Unit economics unknown. No cost per channel, no break-even and no churn
+    assumption exist yet. Medium.
+
+
+3. Forgotten things
+Nothing below is assumed to exist. Items already on your planned list (custom commands,
+timers, points, song requests, TTS, clips) are not repeated.
+
+
+Features
+    Stream state: online/offline detection and a "stream started" trigger for timers, points
+    and nightly cards.
+    Event alerts: follows, new subs, renewals, gifted subs and tips into chat and overlays
+    (event names per Kick's docs; verify what events:subscribe exposes).
+    OBS browser-source overlays: alerts, donation goal bar, chat overlay and now-
+    playing, each behind a secret URL token.
+    Command depth: permission levels, per-user and global cooldowns, variables, aliases,
+    a Persian command pack to start from.
+    Persian text normalization for every filter: Arabic ‫ك‬/‫ ي‬vs Persian ‫ک‬/‫ی‬, zero-width
+    joiners, tatweel, spaced or dotted letters, Persian typed in Latin letters.
+    Moderation depth: link, caps and repeat filters; shared blocklists; a mod action log
+    with undo; slow and follower-only mode controls.
+    Donation message screening: Donofa messages reach the stream, so abusive text
+    needs a filter and a hold-for-approval option before it hits TTS or an overlay.
+    Mod team access: invite mods with limited rights, per-person audit trail.
+    Giveaways and polls, with a visible winner draw.
+    Chat logs and search, plus a post-stream report.
+    Abuse controls for points: caps and anti-farming for watch-time tickets, since lurker
+    and viewer bots exist.
+
+
+
+
+                                                                                       Page 6 of 15
+Pages and settings
+   Pricing, sign-up and a three-step onboarding wizard (connect Kick, connect Donofa,
+   send a test message).
+   Settings: language, Tehran time zone, Jalali vs Gregorian, Persian vs Latin digits,
+   notification choices.
+   Billing page with invoices, plan changes and renewal reminders.
+   Connections page with disconnect and token revoke.
+   Data export and account deletion.
+   Public viewer page per channel (commands, leaderboard, rules).
+   Status page, help center and changelog in Persian.
+   Maintenance, error and offline pages.
+
+
+Safety and operations
+   Kill switch per channel (you have /pause; add it to the web cockpit too) and a global
+   one for you.
+   Rate limits on bot sends and on /say, to prevent a bot used as a spam relay.
+   Secrets management, key rotation and an admin audit log.
+   Backups, a restore drill, and a staging environment.
+   Chat log retention policy and minimal viewer data collection, with minors in mind.
+   Domain strategy (.ir plus a fallback), CDN or edge choice, and a runbook for webhook
+   failure.
+   Feature flags so a broken feature can be switched off mid-stream.
+
+
+Legal
+   Persian Terms of Service and Privacy Policy, covering streamers' and viewers' data.
+   Kick's developer terms and branding rules for using its name and logo (verify).
+   Music licensing for song requests, or a royalty-free catalog only.
+   Rules on gambling and prohibited content promoted through the bot.
+   Terms of any foreign AI or TTS provider regarding use from Iran and sanctions
+   exposure (verify with a lawyer).
+   Business registration, trust seals and VAT/invoice treatment required by Iranian
+   gateways (verify with an accountant).
+
+
+
+
+                                                                                         Page 7 of 15
+Payments
+    A gateway eligible for your business type; examples to evaluate are Zarinpal and IDPay
+    (verify eligibility, fees and settlement times).
+    Renewal model: most local gateways do not offer true card-on-file recurring billing, so
+    plan on prepaid months, a wallet and reminders.
+    Grace period and a defined downgrade (what happens to commands and points when
+    a plan lapses).
+    Refund and dispute policy, trial rules and coupons for early streamers.
+    A repricing mechanism tied to the exchange rate.
+
+
+Support
+    A Persian support channel reachable without a VPN. Domestic messengers are the
+    safer bet than Telegram; verify which your target users actually use.
+    In-app help, an incident message banner and a clear response-time promise.
+    A live-stream emergency path: how a streamer reaches you during a stream when the
+    bot misbehaves.
+
+
+Onboarding
+    A first-run checklist with a visible "chat is flowing" confirmation.
+    Demo mode with sample chat, so a streamer sees the cockpit before connecting.
+    Starter command, timer and moderation packs in Persian.
+    A short phone-friendly guide for mods.
+
+
+4. Five fresh ideas
+None of these is on BotRix's or KickBot's feature lists as you described them. Cost figures
+are rough orders of magnitude, not quotes.
+
+
+1. Persian-native moderation shield
+    What: filters that understand Persian as typed: letter variants (‫ک‬/‫ ك‬,‫ی‬/‫)ي‬, zero-width
+    tricks, spaced letters, Persian written in Latin letters, plus screening of donation
+    messages before they reach an overlay or TTS.
+    Who pays: streamers and their mods (Pro and up).
+
+
+
+
+                                                                                      Page 8 of 15
+   Why: English-centric filters miss most Persian abuse, and one abusive donation on
+   stream is a public embarrassment. This is the clearest reason to pick PatoghBot over a
+   foreign bot.
+   Run cost: very low. Rule-based text processing runs on the same server. An optional
+   small classifier later adds a modest per-message cost.
+
+
+2. Persian calendar and culture pack
+   What: Jalali-aware automation: a Yalda night Hafez-fal command (only the public-
+   domain verses), Nowruz and Haft-sin goal themes, Charshanbe Suri and Mehregan
+   events, and a respect mode that auto-quiets song requests, TTS jokes and alerts on
+   days the streamer marks as mourning.
+   Who pays: streamers (Pro).
+   Why: seasonal events spike viewing, and respect mode removes a real worry for
+   Iranian streamers. Foreign bots do not know the calendar.
+   Run cost: near zero. Static content and scheduled triggers.
+
+
+3. Patogh Passport (viewer identity page)
+   What: one VPN-free page per viewer showing watch time, streaks, points and badges
+   across all PatoghBot channels, with a shareable image card made for Instagram
+   stories. This extends your nightly viewer card into something viewers keep.
+   Who pays: streamers (Pro) for retention. Optional later: viewers buy cosmetic frames.
+   Why: it gives viewers a reason to care outside Kick, and a cross-channel identity
+   creates a network effect rivals do not have.
+   Run cost: low. Image rendering on the server and some storage; tens of thousands of
+   cards a month is a small server job.
+
+
+4. Highlight Radar and post-stream recap
+   What: detect chat-speed spikes and donation moments during the stream, mark
+   timestamps, and after the stream send a Persian recap (top moments, top chatters,
+   donations, funniest messages) to the streamer's messenger and a shareable page.
+   Who pays: streamers who cut highlights for Aparat, YouTube or Instagram (Pro; richer
+   recap in Ultra).
+   Why: it saves editing time and works without AI: spike detection is arithmetic on chat
+   logs.
+
+
+
+
+                                                                                       Page 9 of 15
+   Run cost: low. A scheduled job on stored chat data. An optional LLM-written summary
+   would be the first AI feature for Ultra.
+
+
+5. Sponsor proof report
+   What: a Persian, shareable report a streamer hands to a sponsor: average and peak
+   viewers from the Kick API, unique chatters, chat activity during the sponsored
+   segment, click-throughs via a short link and promo code redemptions.
+   Who pays: streamers selling sponsor segments (Ultra), and possibly agencies per
+   report.
+   Why: local brands buy streams but cannot measure them, and a streamer with proof
+   charges more. This earns its price without any AI.
+   Run cost: low. Database aggregates plus a redirect service. Viewer-count data
+   depends on what Kick's API exposes (unverified).
+
+
+5. Roadmap
+Charge nothing until five streamers have run real streams on the product. Durations are
+estimates and assume one or two builders; adjust to your team.
+
+
+
+
+                                                                                    Page 10 of 15
+roadmap · 5 phases, 5 exit gates
+
+Only Phase 0 starts this week. Each later phase waits for its gate, and the accent marks
+where you are now.
+
+
+Build, postpone, cut
+    Build now: Kick login and webhook hardening, cockpit essentials, custom commands
+    and timers, Donofa donation alerts, Persian moderation v1, a control channel on a
+    domestic messenger, Toman payments. Points and streaks follow once the cockpit
+    passes Gate 1.
+    Postpone: all AI; the Android app; song requests (until the audio source and license
+    are settled); TTS (a few licensed Persian voices, after launch); server-side clips (verify
+    what Kick's API allows); giveaways and polls; Passport and Highlight Radar until about
+    ten channels are active.
+
+
+
+
+                                                                                        Page 11 of 15
+    Cut: multi-platform support; a custom widget builder; VOD tools; a race for thousands
+    of TTS voices; an AI character; the points balance inside the cockpit chat input; the
+    "everything without VPN" claim; the invented prices.
+
+
+Real live-stream test plan
+Run these in order. Never test first on the biggest channel, and keep a person watching
+the dashboard in every run.
+
+ 1. Load replay (no live stream). Replay signed sample webhooks into staging at 5, 20
+    and 50 messages per second for 10 minutes. Pass: no crash, zero lost events, 95th-
+    percentile delay under 3 seconds from receipt to screen.
+ 2. Network matrix. Open the site and cockpit on two mobile operators and two fixed
+    ISPs in Iran, on Android Chrome, Samsung Internet, iOS Safari and one low-end phone,
+    including a throttled run. Pass: chat visible within 5 seconds of opening, and recovery
+    after a dropped connection.
+ 3. Fault drills. Stop the webhook receiver for 5 minutes (alert fires, subscription
+    restored, gap detected). Revoke the Kick token (clean reconnect prompt). Drop the
+    Donofa socket (backfill from the last-donations endpoint). Send every webhook twice
+    (no double effect). Send a forged webhook (rejected).
+ 4. Rehearsal A: small stream, 50 to 200 viewers, 2 hours. A friendly streamer goes live.
+    An observer with a VPN compares Kick's own chat with the cockpit every 15 minutes
+    over a one-minute sample. Pass: loss under 0.5%, no duplicates, mod actions work,
+    commands fire once, the kill switch works.
+ 5. Donation check on the same stream. Send small real donations through Donofa. Pass:
+    each appears once with the right amount, the thank-you posts, the goal bar moves.
+ 6. Rehearsal B: mid-size channel, 500 to 2,000 viewers, 3+ hours, two mods on phones.
+    Measure delay, reconnects and battery drain, then hold a 10-minute feedback call with
+    the mods.
+ 7. First large channel. Only with the previous build frozen, feature flags ready and
+    /pause tested.
+
+
+6. Pricing
+The flat Pro price covers server costs for small and mid channels. The Ultra price does not
+cover uncapped AI for a large channel, so AI needs a monthly cap and the biggest
+channels need a quoted plan.
+
+
+
+
+                                                                                        Page 12 of 15
+All prices below are drafts for testing. Willingness to pay is unverified: test three Pro price
+points (for example 390,000, 490,000 and 690,000) with preorders from alpha streamers
+before fixing anything. Dollar equivalents use 270,000 Toman per USD.
+
+
+ Plan    Toman per           About          What is in it
+         month               (USD)
+
+ Free    0                   0              Cockpit (read, send, delete, timeout), 5 custom
+                                            commands, 3 timers, basic Persian moderation,
+                                            donation alerts to chat, simple points with a top-
+                                            10 board, 1 mod seat, control from a domestic
+                                            messenger
+
+ Pro     490,000             1.81           Everything in Free, plus unlimited commands and
+                                            timers, the full Persian moderation shield, points,
+                                            streaks and watch-time tickets, OBS overlays,
+                                            public viewer page, Passport, calendar pack, 5
+                                            mod seats, 90-day chat logs
+
+ Ultra   1,290,000           4.78           Everything in Pro, plus Highlight Radar recaps,
+                                            sponsor proof reports, 15 mod seats, one-year
+                                            logs, priority live-stream support. AI features join
+                                            later under a monthly cap
+
+
+Launch with Free and Pro only. Show Ultra as a waitlist until something exclusive ships.
+Do not charge for AI that does not exist.
+
+Billing rules. Offer 1 month or 3 months prepaid (10% off for 3). Do not sell 12-month plans
+while the Toman is falling. Review prices on the first of each Persian month, announce
+changes 7 days ahead and let current subscribers finish their paid period at the old price.
+
+
+Do the prices cover costs?
+The figures below are illustrative assumptions, not measurements of your stack, and I
+have not verified any provider price.
+
+    Core bot and servers. Chat is small data. Fixed costs (two servers, domain,
+    monitoring) of about $60 a month, about 16.2 million Toman, break even at roughly 34
+    Pro subscribers before gateway fees and your own time. A large channel adds load,
+    not much cost, if you queue webhooks properly.
+
+
+
+
+                                                                                           Page 13 of 15
+   AI on every message is the trap. Assume a small model at about $0.25 per million
+   input tokens, a channel with 5,000 messages an hour live for 120 hours a month, and
+   100 tokens per message: that is 60 million tokens, about $15 a month, plus a couple of
+   dollars for replies. At 270,000 Toman per dollar that is about 4.6 million Toman, more
+   than three times the Ultra price. Screening only flagged messages, or capping AI at
+   about $2 a month per channel, brings it inside the price.
+   Provider access from Iran. Major AI and cloud TTS vendors may restrict Iranian users
+   or payments. A server abroad can call them, but check the terms and how you pay.
+   Self-hosting a model means renting a GPU, which only makes sense with many paying
+   Ultra channels.
+   TTS. Cloud voices bill per character. Cap characters per donation message and per
+   minute, or you pay for every long, chatty tip.
+   Currency. Costs are in dollars and revenue is in Toman. A dollar that more than
+   doubled in a year will erase a fixed Toman margin, which is why the monthly repricing
+   rule above is part of the product.
+   Largest channels. Offer a quoted Partner plan priced from measured usage plus a
+   margin, not a flat Ultra.
+
+
+Top 3 actions this week
+ 1. Settle the network design and test it from Iran. Decide where the webhook receiver
+    lives, which domain you use (.ir with a fallback) and how the Iranian-facing site
+    connects to it. Then open the site and cockpit on at least three Iranian connections
+    (two mobile operators, one fixed line) and confirm Kick can reach the webhook.
+ 2. Prove login and chat end to end with outsiders. Have two or three streamers who are
+    not you log in with real Kick accounts. In the same pass: verify webhook signatures
+    against Kick's official docs, dedupe duplicate events, add the missing moderation
+    scopes, add a heartbeat that detects a dropped subscription and re-subscribes, then
+    add the Donofa key and watch one real donation arrive.
+ 3. Fix the promise and talk to five streamers. Replace "everything works without a
+    VPN" with a claim you can keep, remove the invented prices from the site, move
+    control off Telegram or add a domestic messenger, and interview five Persian Kick
+    streamers. Leave with three who agree to join the closed alpha.
+
+
+
+
+                                                                                    Page 14 of 15
+Sources
+Search results were read as snippets; I did not open the full pages. Treat each as a lead to
+verify.
+
+    Digiato: Kick filtered in Iran (article date not confirmed)
+    Internet censorship in Iran, Wikipedia
+    Al-Monitor: Iran's January 2026 blackout
+    Amnezia: censorship in Iran, Q1 2026
+    Tasnim: sanctions disrupting Iranian websites, Nov 2026
+    Kick API integration notes (third-party summary)
+    kick-api Rust client docs
+    Shafaq: dollar above 210,000 Toman and Shafaq: 270,000 Toman, 21 Nov 2026
+    Casino.org: Kick and gambling content
+
+
+
+
+                                                                                       Page 15 of 15
+

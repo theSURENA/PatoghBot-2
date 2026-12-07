@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ورود با QR کد | PatoghBot</title>
+<meta name="description" content="با گوشی خود کد QR را اسکن کنید و بدون نیاز به VPN روی دسکتاپ وارد PatoghBot شوید.">
+<meta name="theme-color" content="#050807">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/img/logo.png">
+<link rel="stylesheet" href="/css/app.css?v=4">
+</head>
+<body class="page-qr">
+<a class="skip" href="#main">رفتن به محتوا</a>
+
+<header class="site-head glass">
+  <a class="brand" href="/" aria-label="PatoghBot">
+    <img src="/img/logo.png" alt="PatoghBot" width="160" height="86">
+  </a>
+  <button class="btn sm ghost menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">منو</button>
+  <nav class="nav" id="nav" aria-label="بخش‌های سایت">
+    <a href="/">خانه</a>
+    <a href="/cockpit.html">کاکپیت زنده</a>
+    <a href="/dashboard.html">داشبورد</a>
+    <a href="/connections.html">اتصال‌ها</a>
+    <a href="/docs.html">راهنما</a>
+  </nav>
+  <div class="grow"></div>
+  <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود با Kick</a>
+</header>
+
+<main class="wrap qr-wrap" id="main">
+  <section class="card login-card qr-card" aria-live="polite">
+    <img class="qr-brand-logo" src="/img/logo.png" alt="PatoghBot" width="280" height="150">
+
+    <div class="qr-state" id="stateLoading">
+      <div class="qr-skeleton" aria-hidden="true"></div>
+      <p class="muted">در حال آماده‌سازی کد ورود…</p>
+    </div>
+
+    <div class="qr-state" id="stateDesktop" hidden>
+      <div class="qr-head">
+        <h1>ورود با QR کد</h1>
+        <p>با دوربین گوشی این کد را اسکن کنید یا پیوند زیر را روی گوشی باز کنید.</p>
+      </div>
+
+      <div class="qr-stage">
+        <div class="qr-frame">
+          <img id="qrImg" alt="QR ورود" width="200" height="200">
+        </div>
+        <div class="qr-status-row">
+          <span class="status" id="qrStatusWrap"><i></i><span id="qrStatus">در انتظار اسکن</span></span>
+          <span class="qr-timer-pill">انقضا <b class="num" id="qrCountdown" dir="ltr">2:00</b></span>
+        </div>
+        <div class="qr-progress" aria-hidden="true"><i id="qrProgressBar"></i></div>
+      </div>
+
+      <div class="qr-code-pill">
+        <small>کد تایید</small>
+        <b class="num" id="qrCode" dir="ltr">——</b>
+        <button class="btn sm ghost" id="qrCopyCode" type="button">کپی</button>
+      </div>
+
+      <div class="qr-url-row">
+        <a class="qr-url-link" id="qrUrl" href="#" dir="ltr">—</a>
+        <button class="btn sm ghost" id="qrCopyUrl" type="button">کپی پیوند</button>
+      </div>
+
+      <div class="row u-flex-jcc qr-btn-row">
+        <button class="btn sm ghost" id="qrNewBtn" type="button">کد تازه</button>
+        <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود مستقیم با Kick</a>
+      </div>
+
+      <form class="stack qr-manual" id="qrManualForm">
+        <label class="muted small" for="qrManualInput">روی گوشی هستید؟ کد ۸ حرفی دسکتاپ را وارد کنید:</label>
+        <div class="qr-manual-row">
+          <input id="qrManualInput" maxlength="8" placeholder="ABCD2345" autocomplete="off" autocapitalize="characters" spellcheck="false" dir="ltr">
+          <button class="btn" type="submit">ادامه</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="qr-state" id="stateInvalid" hidden>
+      <h1>این کد معتبر نیست</h1>
+      <p>کد منقضی شده، اشتباه است یا قبلاً استفاده شده است. روی دسکتاپ یک کد تازه بسازید.</p>
+      <div class="row u-flex-jcc qr-btn-row">
+        <a class="btn" href="/qr.html">ساختن کد تازه</a>
+        <a class="btn ghost" href="/cockpit.html">کاکپیت زنده</a>
+      </div>
+    </div>
+
+    <div class="qr-state" id="stateLogin" hidden>
+      <h1>ورود با گوشی</h1>
+      <p>برای تأیید ورود دسکتاپ، ابتدا با حساب Kick خود روی گوشی وارد شوید.</p>
+      <div class="notice bad" id="qrKickWarn" hidden>کلیدهای Kick هنوز روی این سرور تنظیم نشده‌اند، بنابراین ورود با Kick فعلاً در دسترس نیست.</div>
+      <div class="stack qr-login-actions">
+        <button class="btn lg kick" id="qrLoginBtn" type="button">ورود با Kick</button>
+        <button class="btn ghost" id="qrLoginBasicBtn" type="button">ورود با دسترسی پایه Kick</button>
+      </div>
+      <div class="row u-flex-jcc qr-btn-row">
+        <a class="btn sm ghost" href="/connections.html">تنظیم Callback</a>
+        <a class="btn sm ghost" href="/cockpit.html">پیش‌نمایش کاکپیت</a>
+      </div>
+    </div>
+
+    <div class="qr-state" id="stateConfirm" hidden>
+      <h1>این دستگاه را وارد کنم؟</h1>
+      <p>ورود به PatoghBot با حساب <b id="qrAccount" dir="ltr"></b> روی دسکتاپ؟</p>
+      <p class="muted small">کد در ساعت <span class="num" id="qrCreatedAt"></span> ساخته شد.</p>
+      <div class="row u-flex-jcc qr-btn-row">
+        <button class="btn lg" id="qrApproveBtn" type="button">تأیید ورود</button>
+        <button class="btn lg danger" id="qrCancelBtn" type="button">لغو</button>
+      </div>
+    </div>
+
+    <div class="qr-state" id="stateDone" hidden>
+      <h1>وارد شد</h1>
+      <p>دسکتاپ وارد شد. می‌توانید این صفحه را ببندید یا به داشبورد بروید.</p>
+      <div class="row u-flex-jcc qr-btn-row">
+        <a class="btn" href="/dashboard.html">رفتن به داشبورد</a>
+        <a class="btn ghost" href="/cockpit.html">کاکپیت زنده</a>
+      </div>
+    </div>
+
+    <div class="qr-state" id="stateCancelled" hidden>
+      <h1>لغو شد</h1>
+      <p>ورود لغو شد و کد از کار افتاد.</p>
+      <a class="btn ghost" href="/qr.html">ساختن کد تازه</a>
+    </div>
+
+    <div class="qr-state" id="stateExpired" hidden>
+      <h1>کد منقضی شد</h1>
+      <p>دو دقیقه گذشت و کد استفاده نشد.</p>
+      <button class="btn" id="qrRetry" type="button">ساختن کد تازه</button>
+    </div>
+  </section>
+</main>
+
+<script src="/js/common.js?v=4"></script>
+<script src="/js/qr.js?v=4"></script>
+</body>
+</html>
