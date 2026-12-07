@@ -216,6 +216,93 @@ test('Kick OAuth callback exchanges long authorization codes per exact Kick toke
   assert.equal(channel.refresh_token, 'kick-refresh-123');
 });
 
+test('Kick OAuth start seals the login state into a signed pb_oauth cookie', async () => {
+  const start = await fetch(`${base}/auth/kick/start?role=streamer`, {
+    redirect: 'manual',
+    headers: {
+      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-proto': 'https',
+    },
+  });
+  assert.equal(start.status, 302);
+  const cookies = start.headers.getSetCookie();
+  const oauth = cookies.find((c) => c.startsWith('pb_oauth='));
+  assert.ok(oauth, 'start must set the pb_oauth state cookie');
+  assert.match(oauth, /HttpOnly/);
+  const raw = decodeURIComponent(oauth.slice('pb_oauth='.length).split(';')[0]);
+  const oauthState = require('./oauth-state');
+  const data = oauthState.unsealLogin(raw);
+  const authUrl = new URL(start.headers.get('location'));
+  assert.ok(data, 'pb_oauth must unseal with the server secret');
+  assert.equal(data.state, authUrl.searchParams.get('state'));
+  assert.equal(data.role, 'streamer');
+  assert.equal(data.redirect, 'https://patoghbot.ai.studio/auth/kick/callback');
+});
+
+test('Kick OAuth callback succeeds from the pb_oauth cookie alone when the SQLite row is gone (another instance)', async () => {
+  fetchCalls.length = 0;
+  const start = await fetch(`${base}/auth/kick/start?role=streamer`, {
+    redirect: 'manual',
+    headers: {
+      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-proto': 'https',
+    },
+  });
+  const cookies = start.headers.getSetCookie();
+  const oauth = cookies.find((c) => c.startsWith('pb_oauth='));
+  const raw = decodeURIComponent(oauth.slice('pb_oauth='.length).split(';')[0]);
+  const oauthState = require('./oauth-state');
+  const sealed = oauthState.unsealLogin(raw);
+  assert.ok(sealed, 'cookie must unseal');
+  const authUrl = new URL(start.headers.get('location'));
+  const state = authUrl.searchParams.get('state');
+  // Simulate the callback landing on another container: its SQLite has no row.
+  db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
+
+  const longCode = `kick_code_${'y'.repeat(720)}`;
+  const cb = await fetch(`${base}/auth/kick/callback?code=${encodeURIComponent(longCode)}&state=${encodeURIComponent(state)}`, {
+    redirect: 'manual',
+    headers: {
+      Cookie: `pb_oauth=${encodeURIComponent(raw)}`,
+      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-proto': 'https',
+    },
+  });
+  assert.equal(cb.status, 302);
+  assert.equal(cb.headers.get('location'), '/dashboard.html?auth=ok');
+  const cbCookies = cb.headers.getSetCookie();
+  assert.ok(cbCookies.some((c) => c.startsWith('pb_session=')), 'callback must set the session');
+  assert.ok(cbCookies.some((c) => c.startsWith('pb_oauth=;')), 'callback must clear the single-use state cookie');
+  const tokenCall = fetchCalls.find((c) => c.url === 'https://id.kick.com/oauth/token');
+  assert.ok(tokenCall, 'token endpoint must be called');
+  const body = new URLSearchParams(tokenCall.body);
+  assert.equal(body.get('code_verifier'), sealed.verifier, 'token exchange must use the verifier from the cookie');
+});
+
+test('Tampered pb_oauth cookie is rejected when the SQLite row is gone', async () => {
+  const start = await fetch(`${base}/auth/kick/start?role=streamer`, {
+    redirect: 'manual',
+    headers: {
+      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-proto': 'https',
+    },
+  });
+  const cookies = start.headers.getSetCookie();
+  const oauth = cookies.find((c) => c.startsWith('pb_oauth='));
+  const raw = decodeURIComponent(oauth.slice('pb_oauth='.length).split(';')[0]);
+  const authUrl = new URL(start.headers.get('location'));
+  const state = authUrl.searchParams.get('state');
+  db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
+  // Flip one character inside the sealed payload: the HMAC must fail.
+  const tampered = `${raw.slice(0, 10)}${raw[10] === 'A' ? 'B' : 'A'}${raw.slice(11)}`;
+  const cb = await fetch(`${base}/auth/kick/callback?code=kick_code_tampered&state=${encodeURIComponent(state)}`, {
+    redirect: 'manual',
+    headers: { Cookie: `pb_oauth=${encodeURIComponent(tampered)}` },
+  });
+  assert.equal(cb.status, 302);
+  assert.match(cb.headers.get('location'), /^\/dashboard\.html\?auth=failed&failure=[a-f0-9]{32}$/);
+});
+
 test('Kick OAuth callback surfaces exact Kick error and routes back to QR flow when pb_qr_return cookie is present', async () => {
   const cb = await fetch(`${base}/auth/kick/callback?error=invalid_request&error_description=Redirect%20URI%20mismatch`, {
     redirect: 'manual',
