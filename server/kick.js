@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const config = require('./config');
 const db = require('./db');
+const oauthState = require('./oauth-state');
 const { httpError } = require('./errors');
 
 const K = config.kick;
@@ -43,7 +44,10 @@ function validateRedirectUri(raw) {
   return parsed.toString().replace(/\/+$/, '');
 }
 
-// OAuth 2.1 authorization code flow with PKCE (S256). The verifier and redirect URI are kept server side in SQLite.
+// OAuth 2.1 authorization code flow with PKCE (S256). The verifier and redirect URI are kept server side in SQLite,
+// and ALSO sealed into a signed first-party cookie (server/oauth-state.js): SQLite lives in the container's /tmp,
+// so on multi-instance hosting the callback can land on an instance that never saw the INSERT. The cookie travels
+// with the browser, so it reaches the callback on any instance. Returns { url, stateCookie }.
 function authorizeUrl(role, base, scope = K.scopes) {
   if (!K.clientId) throw httpError(503, 'KICK_CLIENT_ID تنظیم نشده است');
   const now = Date.now();
@@ -68,7 +72,10 @@ function authorizeUrl(role, base, scope = K.scopes) {
     code_challenge: challenge,
     code_challenge_method: 'S256',
   });
-  return `${K.authUrl}?${params.toString().replace(/\+/g, '%20')}`;
+  return {
+    url: `${K.authUrl}?${params.toString().replace(/\+/g, '%20')}`,
+    stateCookie: oauthState.sealLogin({ state, verifier, role, redirect }),
+  };
 }
 
 async function parseTokenResponse(res) {

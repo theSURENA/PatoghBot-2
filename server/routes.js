@@ -21,6 +21,7 @@ const { parseFilters } = require('./moderation-filter');
 const { log } = require('./log');
 const { PLANS, planOf } = require('./plans');
 const qr = require('./qr');
+const oauthState = require('./oauth-state');
 const { DAY, dayKey, dayStart, getChannel, getSettings, updateSettings } = require('./channels');
 
 const auth = express.Router();
@@ -90,9 +91,12 @@ auth.get('/kick/start', authLimit, (req, res) => {
       ? config.kick.minimalScopes
       : config.kick.scopes;
   try {
-    const authUrl = kick.authorizeUrl(role, baseUrl(req), scope);
+    const { url: authUrl, stateCookie } = kick.authorizeUrl(role, baseUrl(req), scope);
     console.log('[kick-oauth] authorize URL:', authUrl);
     log('info', 'kick-oauth', `authorize_url=${authUrl}`);
+    // The signed state cookie is what lets the callback verify this login
+    // even when it lands on another container instance (see oauth-state.js).
+    if (stateCookie) res.setHeader('Set-Cookie', oauthState.setStateCookie(req, stateCookie));
     res.redirect(authUrl);
   } catch (e) {
     return oauthFailure(res, e.oauthErrorCode || 'invalid_authorization_request', e.message || 'Failed to construct Kick authorization URL.', null, req);
@@ -125,8 +129,27 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
       req,
     );
   }
-  const row = state ? db.prepare('SELECT * FROM oauth_states WHERE state = ?').get(state) : null;
-  if (row) db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
+  // The login state is verified from the signed pb_oauth cookie FIRST, then
+  // from SQLite. The cookie is what makes login work on multi-instance
+  // hosting: the start request writes the SQLite row into one container's
+  // /tmp, and the callback can land on another container that never saw
+  // the row (that missing row was the `invalid_oauth_state` bug). The
+  // cookie travels with the browser, so it is there on any instance.
+  let row = null;
+  const sealed = state ? oauthState.readStateCookie(req) : null;
+  if (sealed) {
+    const data = oauthState.unsealLogin(sealed);
+    if (data && data.state === state) {
+      row = { verifier: data.verifier, role: data.role, redirect: data.redirect, created_at: data.createdAt };
+      db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
+    }
+  }
+  if (!row) {
+    row = state ? db.prepare('SELECT * FROM oauth_states WHERE state = ?').get(state) : null;
+    if (row) db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
+  }
+  // Single-use: the cookie is cleared on every successful login below.
+  const clearOauth = oauthState.clearStateCookie(req);
 
   if (!row) return oauthFailure(res, 'invalid_oauth_state', 'OAuth state is missing or does not match this login.', null, req);
   if (Date.now() - row.created_at > 10 * 60e3) return oauthFailure(res, 'oauth_state_expired', 'The Kick login session expired. Start login again.', null, req);
@@ -148,6 +171,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
           access_token = excluded.access_token, refresh_token = excluded.refresh_token,
           token_expires_at = excluded.token_expires_at, scopes = excluded.scopes, updated_at = excluded.updated_at`)
         .run(kickId, me.slug, tokens.access, tokens.refresh ?? null, tokens.expiresAt, tokens.scope ?? null, Date.now());
+      res.setHeader('Set-Cookie', clearOauth);
       return res.redirect('/dashboard.html?auth=bot');
     }
 
@@ -163,11 +187,11 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
           .run(me.slug, tokens.access, tokens.refresh ?? null, tokens.expiresAt, c.channel_id, kickId);
       }
       if (chans.length === 1) {
-        res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(chans[0].channel_id, 'moderator', kickId)));
+        res.setHeader('Set-Cookie', [session.setCookie(req, session.createSession(chans[0].channel_id, 'moderator', kickId)), clearOauth]);
         return res.redirect('/dashboard.html?auth=ok');
       }
       // More than one channel: the moderator picks one first.
-      res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(0, 'moderator', kickId)));
+      res.setHeader('Set-Cookie', [session.setCookie(req, session.createSession(0, 'moderator', kickId)), clearOauth]);
       return res.redirect('/moderator.html');
     }
 
@@ -180,7 +204,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
     kick.ensureSubscriptions(kickId).catch((e) => log('warn', 'kick', `اشتراک وب‌هوک: ${e.message}`, kickId));
 
     // The phone asked to return to a QR page after login: send it back there instead of the dashboard.
-    const cookies = [session.setCookie(req, session.createSession(kickId))];
+    const cookies = [session.setCookie(req, session.createSession(kickId)), clearOauth];
     const back = qr.qrReturnPath(req);
     if (back) cookies.push(qr.clearReturnCookie);
     res.setHeader('Set-Cookie', cookies);
