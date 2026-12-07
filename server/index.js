@@ -28,14 +28,54 @@ const hasEnv = (name) => Boolean(String(process.env[name] || '').trim());
 const requestOrigin = (req) => {
   const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
   if (!host) return '';
-  const proto = String(req.get('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+  const xfProto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+  const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
+  const proto = xfProto || (req.secure || (!isLocal && /\.run\.app$/i.test(host)) ? 'https' : (req.protocol || 'http'));
   return `${proto}://${host}`;
 };
-const KICK_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban';
+const KICK_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe';
+const KICK_BASIC_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe';
+
+const unwrapRedirectTarget = (raw) => {
+  let current = String(raw || '').trim().replace(/^['"]|['"]$/g, '');
+  for (let i = 0; i < 3 && current; i += 1) {
+    try {
+      const parsed = new URL(current);
+      if (/^l\.meta\.ai$/i.test(parsed.hostname)) {
+        const target = parsed.searchParams.get('u');
+        if (!target) return '';
+        current = String(target).trim().replace(/^['"]|['"]$/g, '');
+        continue;
+      }
+    } catch {
+      return current;
+    }
+    break;
+  }
+  return current;
+};
+
+const cleanRedirectOverride = (raw) => {
+  const v = unwrapRedirectTarget(raw).replace(/\/+$/, '');
+  if (!v) return '';
+  try {
+    const u = new URL(v);
+    if (!['http:', 'https:'].includes(u.protocol) || u.hash) return '';
+    if (/(^|\.)(freemilk\.app|l\.meta\.ai)$/i.test(u.hostname)) return '';
+    if (u.pathname.length > 1) u.pathname = u.pathname.replace(/\/+$/, '');
+    return u.toString().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+};
 
 app.get('/api/status', (req, res) => {
   const origin = requestOrigin(req);
-  const kickRedirectOverride = String(process.env.KICK_REDIRECT_URI || '').trim();
+  const kickRedirectOverride = cleanRedirectOverride(process.env.KICK_REDIRECT_URI);
+  const rawScopes = String(process.env.KICK_SCOPES || '').trim().replace(/^['"]|['"]$/g, '');
+  const kickScopes = rawScopes
+    ? [...new Set(rawScopes.split(/\s+/).filter((s) => s && s !== 'subscriptions:read'))].join(' ')
+    : KICK_SCOPES;
   res.json({
     ok: !startupError,
     startupError,
@@ -43,8 +83,10 @@ app.get('/api/status', (req, res) => {
     port,
     kick_ready: hasEnv('KICK_CLIENT_ID') && hasEnv('KICK_CLIENT_SECRET'),
     kick_callback_url: kickRedirectOverride || (origin ? `${origin}/auth/kick/callback` : ''),
+    kick_redirect_overridden: Boolean(kickRedirectOverride),
     kick_webhook_url: origin ? `${origin}/webhooks/kick` : '',
-    kick_scopes: KICK_SCOPES,
+    kick_scopes: kickScopes,
+    kick_basic_scopes: KICK_BASIC_SCOPES,
     // Platform capability only: whether THIS channel has a Donofa key is per-channel
     // and comes from /api/me (donofa_ready). Never report it as true here.
     donofa_supported: true,

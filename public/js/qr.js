@@ -6,7 +6,24 @@
 
   const states = ['stateLoading', 'stateDesktop', 'stateInvalid', 'stateLogin', 'stateConfirm', 'stateDone', 'stateCancelled', 'stateExpired'];
   function show(id) {
-    states.forEach((s) => { const n = document.getElementById(s); if (n) n.hidden = s !== id; });
+    states.forEach((s) => {
+      const n = document.getElementById(s);
+      if (n) n.hidden = s !== id;
+    });
+  }
+
+  function setConn(stateClass, text) {
+    const pill = $('#qrConnPill');
+    const label = $('#qrConnLabel');
+    if (pill) pill.className = `conn ${stateClass}`.trim();
+    if (label) label.textContent = text;
+  }
+
+  function setSyncChip(active, text) {
+    const chip = $('#qrSyncChip');
+    const label = $('#qrSyncText');
+    if (chip) chip.classList.toggle('idle', !active);
+    if (label) label.textContent = text;
   }
 
   async function post(path, body) {
@@ -42,29 +59,76 @@
     return `${toFa(Math.floor(s / 60))}:${toFa(String(s % 60).padStart(2, '0'))}`;
   };
 
-  function startKickAuth(scopeMode) {
+  async function loadServerTelemetry() {
+    const status = await get('/api/status').catch(() => null);
+    const kickStatus = $('#qrKickServerStatus');
+    if (kickStatus) {
+      const ready = Boolean(status?.kick_ready);
+      kickStatus.className = `status ${ready ? 'ok' : 'bad'}`;
+      kickStatus.lastElementChild.textContent = status
+        ? (ready ? 'پیکربندی و آماده' : 'کلیدها تنظیم نشده')
+        : 'نامشخص';
+    }
+    return status;
+  }
+
+  async function showAuthFailureIfPresent() {
+    if (params.get('auth') !== 'failed') return;
+    const box = $('#qrAuthError');
+    if (!box) return;
+    box.hidden = false;
+    const failureId = params.get('failure');
+    if (!failureId || !/^[a-f0-9]{32}$/i.test(failureId)) {
+      box.textContent = 'ورود با Kick ناموفق بود. لطفاً نشانی Redirect URL و Scopeها را در صفحه اتصال‌ها بررسی کنید.';
+      return;
+    }
+    try {
+      const data = await get(`/auth/kick/failure/${encodeURIComponent(failureId)}`);
+      box.textContent = data.error_description && data.error_description !== data.error_code
+        ? `خطای Kick (${data.error_code}): ${data.error_description}`
+        : `خطای Kick: ${data.error_code}`;
+    } catch {
+      box.textContent = 'ورود با Kick ناموفق بود؛ لطفاً دوباره تلاش کنید.';
+    }
+  }
+
+  function startKickAuth() {
     const sameSite = location.protocol === 'https:' ? 'SameSite=None; Secure' : 'SameSite=Lax';
     document.cookie = `pb_qr_return=${encodeURIComponent(`${location.pathname}?code=${code}`)}; Path=/; Max-Age=600; ${sameSite}`;
-    const q = scopeMode === 'basic' ? '&scope=basic' : '';
-    location.href = `/auth/kick/start?role=streamer${q}`;
+    setConn('retry', 'انتقال به Kick…');
+    setSyncChip(true, 'در حال اتصال به Kick');
+    const loadingText = $('#qrLoadingText');
+    if (loadingText) loadingText.textContent = 'در حال انتقال امن به صفحه‌ی ورود Kick…';
+    show('stateLoading');
+    location.href = '/auth/kick/start?role=streamer';
   }
 
   // ---------- desktop: no ?code= — create a code and wait for the phone ----------
   async function desktopFlow() {
+    setConn('retry', 'آماده‌سازی کد…');
+    setSyncChip(true, 'در حال آماده‌سازی');
     try {
       const me = await PB.api('/me');
-      if (me?.channel) { location.href = '/dashboard.html'; return; }
+      if (me?.channel) {
+        setConn('ok', 'متصل شد');
+        location.href = '/dashboard.html';
+        return;
+      }
     } catch { /* not logged in: continue with QR */ }
 
     let data;
     try {
       data = await post('/qr/create', {});
     } catch (e) {
+      setConn('down', 'خطا در ساخت کد');
+      setSyncChip(false, 'تلاش دوباره');
       show('stateDesktop');
       toast(e.message || 'ساختن کد ممکن نشد؛ دوباره تلاش کنید', true);
       return;
     }
     show('stateDesktop');
+    setConn('retry', 'در انتظار اسکن');
+    setSyncChip(true, 'منتظر تأیید گوشی');
 
     const qrImg = $('#qrImg');
     if (qrImg) qrImg.src = data.qr;
@@ -78,6 +142,11 @@
 
     const totalMs = Math.max(1000, data.expires_at - Date.now());
     const progressBar = $('#qrProgressBar');
+    const waitBanner = $('#qrWaitBanner');
+    const waitSpinner = $('#qrWaitSpinner');
+    const pollWave = $('#qrPollWave');
+    const pollHint = $('#qrPollHint');
+
     const stop = () => { clearInterval(timer); clearInterval(poller); };
     const tick = () => {
       const left = data.expires_at - Date.now();
@@ -86,27 +155,49 @@
         const pct = Math.max(0, Math.min(100, (left / totalMs) * 100));
         progressBar.style.transform = `scaleX(${pct / 100})`;
       }
-      if (left <= 0) { stop(); show('stateExpired'); }
+      if (left <= 0) {
+        stop();
+        setConn('down', 'منقضی شد');
+        setSyncChip(false, 'کد منقضی شد');
+        show('stateExpired');
+      }
     };
     const timer = setInterval(tick, 1000);
     tick();
 
     const poll = async () => {
       if (document.getElementById('stateDesktop').hidden) return;
+      waitBanner?.classList.add('checking');
       let s;
       try {
         s = await post('/qr/status', { poll_token: data.poll_token });
       } catch (e) {
-        if (e.status === 404) { stop(); show('stateExpired'); }
+        waitBanner?.classList.remove('checking');
+        if (e.status === 404) {
+          stop();
+          setConn('down', 'منقضی شد');
+          setSyncChip(false, 'کد منقضی شد');
+          show('stateExpired');
+        }
         return;
       }
+      setTimeout(() => waitBanner?.classList.remove('checking'), 420);
+
       if (s.status === 'approved') {
         stop();
-        $('#qrStatus').textContent = 'تأیید شد';
+        setConn('ok', 'اتصال برقرار شد');
+        setSyncChip(false, 'تأیید شد');
+        waitBanner?.classList.add('approved');
+        if (waitSpinner) waitSpinner.hidden = true;
+        if (pollWave) pollWave.hidden = true;
+        if (pollHint) pollHint.textContent = 'در حال انتقال به داشبورد…';
+        $('#qrStatus').textContent = 'اتصال تأیید شد! در حال ورود…';
         $('#qrStatusWrap')?.classList.add('ok');
-        location.href = '/dashboard.html';
+        setTimeout(() => { location.href = '/dashboard.html'; }, 450);
       } else if (s.status === 'expired') {
         stop();
+        setConn('down', 'منقضی شد');
+        setSyncChip(false, 'کد منقضی شد');
         show('stateExpired');
       }
     };
@@ -116,51 +207,88 @@
 
   // ---------- phone: ?code= — check the code, log in if needed, then confirm ----------
   async function phoneFlow() {
-    if (!CODE_RE.test(code)) { show('stateInvalid'); return; }
+    setConn('retry', 'بررسی کد…');
+    setSyncChip(true, 'اعتبارسنجی کد');
+    if (!CODE_RE.test(code)) {
+      setConn('down', 'کد نامعتبر');
+      setSyncChip(false, 'کد معتبر نیست');
+      show('stateInvalid');
+      return;
+    }
     let info;
     try {
       info = await get(`/qr/info?code=${encodeURIComponent(code)}`);
     } catch {
+      setConn('down', 'کد نامعتبر');
+      setSyncChip(false, 'کد معتبر نیست');
       show('stateInvalid');
       return;
     }
-    if (!info.valid) { show('stateInvalid'); return; }
+    if (!info.valid) {
+      setConn('down', 'کد منقضی');
+      setSyncChip(false, 'کد منقضی است');
+      show('stateInvalid');
+      return;
+    }
 
     let me = null;
     try { me = await PB.api('/me'); } catch { me = null; }
     if (!me) {
+      setConn('retry', 'نیاز به ورود Kick');
+      setSyncChip(false, 'ورود روی گوشی');
       show('stateLogin');
-      const status = await get('/api/status').catch(() => null);
+      const status = await loadServerTelemetry();
       const kickReady = status ? !!status.kick_ready : true;
       const warn = $('#qrKickWarn');
       if (warn) warn.hidden = kickReady;
       const loginBtn = $('#qrLoginBtn');
-      const basicBtn = $('#qrLoginBasicBtn');
       if (loginBtn) {
         loginBtn.disabled = !kickReady;
-        loginBtn.addEventListener('click', () => startKickAuth('full'));
-      }
-      if (basicBtn) {
-        basicBtn.disabled = !kickReady;
-        basicBtn.addEventListener('click', () => startKickAuth('basic'));
+        loginBtn.addEventListener('click', () => startKickAuth());
       }
       return;
     }
 
+    setConn('ok', 'آمادهٔ تأیید');
+    setSyncChip(true, 'در انتظار تأیید شما');
     $('#qrAccount').textContent = me.channel.slug;
     $('#qrCreatedAt').textContent = fmtClock(info.created_at);
     show('stateConfirm');
-    $('#qrApproveBtn').addEventListener('click', async () => {
+
+    const approveBtn = $('#qrApproveBtn');
+    const cancelBtn = $('#qrCancelBtn');
+    const confirmWait = $('#qrConfirmWait');
+
+    approveBtn?.addEventListener('click', async () => {
+      approveBtn.disabled = true;
+      if (cancelBtn) cancelBtn.disabled = true;
+      if (confirmWait) confirmWait.hidden = false;
+      setConn('retry', 'در حال ثبت تأیید…');
       try {
         await post('/qr/approve', { code });
+        setConn('ok', 'تأیید شد');
+        setSyncChip(false, 'اتصال کامل شد');
         show('stateDone');
       } catch (e) {
-        if (e.status === 410) show('stateInvalid');
-        else toast(e.message || 'تأیید ممکن نشد', true);
+        approveBtn.disabled = false;
+        if (cancelBtn) cancelBtn.disabled = false;
+        if (confirmWait) confirmWait.hidden = true;
+        if (e.status === 410) {
+          setConn('down', 'کد منقضی');
+          show('stateInvalid');
+        } else {
+          setConn('down', 'خطا در تأیید');
+          toast(e.message || 'تأیید ممکن نشد', true);
+        }
       }
     });
-    $('#qrCancelBtn').addEventListener('click', async () => {
+
+    cancelBtn?.addEventListener('click', async () => {
+      if (approveBtn) approveBtn.disabled = true;
+      cancelBtn.disabled = true;
       try { await post('/qr/cancel', { code }); } catch { /* already dead */ }
+      setConn('down', 'لغو شد');
+      setSyncChip(false, 'لغو شد');
       show('stateCancelled');
     });
   }
@@ -179,6 +307,8 @@
   if (retry) retry.addEventListener('click', () => location.reload());
 
   document.addEventListener('DOMContentLoaded', () => {
+    loadServerTelemetry();
+    showAuthFailureIfPresent();
     if (code) phoneFlow();
     else desktopFlow();
   });

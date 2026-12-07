@@ -27,7 +27,9 @@ const clearReturnCookie = `${QR_RETURN_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax
 function requestOrigin(req) {
   const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
   if (host) {
-    const proto = String(req.get('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+    const xfProto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
+    const proto = xfProto || (req.secure || (!isLocal && /\.run\.app$/i.test(host)) ? 'https' : (req.protocol || 'http'));
     return `${proto}://${host}`;
   }
   return config.publicUrl;

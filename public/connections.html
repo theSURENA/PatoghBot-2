@@ -97,10 +97,10 @@
         <button class="btn sm ghost" id="copyKickScopes" type="button">کپی</button>
       </div>
     </div>
-    <p class="u-fs13-m800 muted">بن و تایم‌اوت دستی به <code class="ltr">moderation:ban</code> و حذف پیام به <code class="ltr">moderation:chat_message:manage</code> نیاز دارد. اگر هنوز این دو مورد را در اپ Kick فعال نکرده‌اید، از «ورود با دسترسی پایه» استفاده کنید.</p>
+    <p class="u-fs13-m800 muted">ورود اصلی از ۵ دسترسی استاندارد Kick (<code class="ltr">user:read channel:read channel:write chat:write events:subscribe</code>) استفاده می‌کند. در صورت نیاز به بن و حذف پیام و فعال‌کردن آن‌ها در اپ Kick، می‌توانید با دسترسی مادریشن هم وارد شوید.</p>
     <div class="row u-mt10">
-      <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود کامل با Kick</a>
-      <a class="btn sm ghost" href="/auth/kick/start?role=streamer&scope=basic">ورود با دسترسی پایه</a>
+      <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود با Kick</a>
+      <a class="btn sm ghost" href="/auth/kick/start?role=streamer&scope=moderation">ورود با دسترسی مادریشن</a>
       <a class="btn sm ghost" href="/auth/kick/start?role=bot">اتصال حساب ربات</a>
     </div>
   </section>

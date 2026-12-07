@@ -29,10 +29,13 @@ const admin = express.Router();
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
+const firstParam = (v) => (Array.isArray(v) ? v[0] : v);
 const baseUrl = (req) => {
   const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
   if (host) {
-    const proto = String(req.get('x-forwarded-proto') || req.protocol || 'http').split(',')[0].trim();
+    const xfProto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
+    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
+    const proto = xfProto || (req.secure || (!isLocal && /\.run\.app$/i.test(host)) ? 'https' : (req.protocol || 'http'));
     return `${proto}://${host}`;
   }
   return config.publicUrl;
@@ -48,16 +51,21 @@ api.use(rateLimit({ windowMs: 60e3, max: 900 }));
 // ---------- auth: Kick OAuth 2.1 + PKCE ----------
 
 function oauthField(value, max) {
-  return str(value, max).replace(/\s+/g, ' ');
+  return str(firstParam(value), max).replace(/\s+/g, ' ');
 }
 
-function oauthFailure(res, errorCode, errorDescription, channelId = null) {
+function oauthFailure(res, errorCode, errorDescription, channelId = null, req = null) {
   const id = crypto.randomBytes(16).toString('hex');
   const code = oauthField(errorCode, 160) || 'kick_login_failed';
-  const description = oauthField(errorDescription, 1000) || 'Kick did not provide an error description.';
+  const description = oauthField(errorDescription, 1000) || code;
   db.prepare('INSERT INTO oauth_failures (id, error_code, error_description, created_at) VALUES (?, ?, ?, ?)')
     .run(id, code, description, Date.now());
   log('error', 'kick-oauth', `error=${code}; error_description=${description}`, channelId);
+  const back = req ? qr.qrReturnPath(req) : null;
+  if (back) {
+    res.setHeader('Set-Cookie', qr.clearReturnCookie);
+    return res.redirect(`${back}&auth=failed&failure=${id}`);
+  }
   return res.redirect(`/dashboard.html?auth=failed&failure=${id}`);
 }
 
@@ -73,31 +81,63 @@ auth.get('/kick/failure/:id', (req, res) => {
 
 auth.get('/kick/start', authLimit, (req, res) => {
   if (!config.kick.clientId || !config.kick.clientSecret) {
-    return oauthFailure(res, 'kick_app_not_configured', 'KICK_CLIENT_ID and KICK_CLIENT_SECRET must be configured before Kick login can start.');
+    return oauthFailure(res, 'kick_app_not_configured', 'KICK_CLIENT_ID and KICK_CLIENT_SECRET must be configured before Kick login can start.', null, req);
   }
   const role = req.query.role === 'bot' ? 'bot' : req.query.role === 'moderator' ? 'moderator' : 'streamer';
-  const scope = req.query.scope === 'basic' ? config.kick.basicScopes : config.kick.scopes;
-  res.redirect(kick.authorizeUrl(role, baseUrl(req), scope));
+  const scope = req.query.scope === 'moderation'
+    ? config.kick.moderationScopes
+    : req.query.scope === 'minimal'
+      ? config.kick.minimalScopes
+      : config.kick.scopes;
+  try {
+    const authUrl = kick.authorizeUrl(role, baseUrl(req), scope);
+    console.log('[kick-oauth] authorize URL:', authUrl);
+    log('info', 'kick-oauth', `authorize_url=${authUrl}`);
+    res.redirect(authUrl);
+  } catch (e) {
+    return oauthFailure(res, e.oauthErrorCode || 'invalid_authorization_request', e.message || 'Failed to construct Kick authorization URL.', null, req);
+  }
 });
 
 auth.get('/kick/callback', authLimit, async (req, res) => {
-  const state = str(req.query.state, 100);
-  if (req.query.error) {
+  const state = str(firstParam(req.query.state), 256);
+  const rawError = firstParam(req.query.error);
+  const rawErrorDescription = firstParam(req.query.error_description);
+  const rawCode = firstParam(req.query.code);
+  const callbackSummary = {
+    query_keys: Object.keys(req.query || {}),
+    state: state || null,
+    has_code: Boolean(rawCode),
+    code_length: String(rawCode || '').length,
+    error: rawError ? oauthField(rawError, 160) : null,
+    error_description: rawErrorDescription ? oauthField(rawErrorDescription, 500) : null,
+  };
+  console.log('[kick-oauth] callback params:', JSON.stringify(callbackSummary));
+  log('info', 'kick-oauth', `callback params=${JSON.stringify(callbackSummary)}`);
+
+  if (rawError) {
     if (state) db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
-    return oauthFailure(res, oauthField(req.query.error, 160), oauthField(req.query.error_description, 1000) || 'Kick authorization was denied.');
+    return oauthFailure(
+      res,
+      oauthField(rawError, 160),
+      oauthField(rawErrorDescription, 1000) || oauthField(rawError, 160),
+      null,
+      req,
+    );
   }
   const row = state ? db.prepare('SELECT * FROM oauth_states WHERE state = ?').get(state) : null;
   if (row) db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
 
-  if (!row) return oauthFailure(res, 'invalid_oauth_state', 'OAuth state is missing or does not match this login.');
-  if (Date.now() - row.created_at > 10 * 60e3) return oauthFailure(res, 'oauth_state_expired', 'The Kick login session expired. Start login again.');
-  if (!req.query.code) return oauthFailure(res, 'missing_authorization_code', 'Kick returned without an authorization code.');
+  if (!row) return oauthFailure(res, 'invalid_oauth_state', 'OAuth state is missing or does not match this login.', null, req);
+  if (Date.now() - row.created_at > 10 * 60e3) return oauthFailure(res, 'oauth_state_expired', 'The Kick login session expired. Start login again.', null, req);
+  const authCode = str(rawCode, 4096);
+  if (!authCode) return oauthFailure(res, 'missing_authorization_code', 'Kick returned without an authorization code.', null, req);
 
   try {
-    const tokens = await kick.exchangeCode(str(req.query.code, 500), row.verifier, row.redirect);
+    const tokens = await kick.exchangeCode(authCode, row.verifier, row.redirect);
     const me = await kick.me(tokens.access);
     if (!me?.broadcaster_user_id) {
-      return oauthFailure(res, 'kick_profile_missing', 'Kick did not return a broadcaster profile. Check the app scopes and account.');
+      return oauthFailure(res, 'kick_profile_missing', 'Kick did not return a broadcaster profile. Check the app scopes and account.', null, req);
     }
     const kickId = me.broadcaster_user_id;
 
@@ -116,7 +156,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
       // stored so cockpit messages go out under their own name, never the streamer's.
       const chans = db.prepare('SELECT channel_id FROM moderators WHERE kick_user_id = ?').all(kickId);
       if (!chans.length) {
-        return oauthFailure(res, 'not_a_moderator', 'این حساب به هیچ کانالی به‌عنوان مادریتور اضافه نشده است. اول استریمر باید شما را در داشبورد اضافه کند.');
+        return oauthFailure(res, 'not_a_moderator', 'این حساب به هیچ کانالی به‌عنوان مادریتور اضافه نشده است. اول استریمر باید شما را در داشبورد اضافه کند.', null, req);
       }
       for (const c of chans) {
         db.prepare('UPDATE moderators SET username = ?, access_token = ?, refresh_token = ?, token_expires_at = ? WHERE channel_id = ? AND kick_user_id = ?')
@@ -146,7 +186,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
     res.setHeader('Set-Cookie', cookies);
     res.redirect(back || '/dashboard.html?auth=ok');
   } catch (e) {
-    return oauthFailure(res, e.oauthErrorCode || 'kick_login_failed', e.oauthErrorDescription || e.message || 'Kick login failed.');
+    return oauthFailure(res, e.oauthErrorCode || 'kick_login_failed', e.oauthErrorDescription || e.message || 'Kick login failed.', null, req);
   }
 });
 

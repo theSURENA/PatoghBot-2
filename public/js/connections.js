@@ -81,25 +81,26 @@
     else if (me) setStatus('#kickStatus', 'ok', `وصل است: ${me.channel.slug}`);
     else setStatus('#kickStatus', '', 'وصل نشده');
 
-    // A streamer connected before moderation:ban / moderation:chat_message:manage
-    // existed has a token without those scopes. Say so plainly, with the
-    // one-tap fix, instead of failing silently when they try to ban or delete.
+    // A streamer connected without optional moderation scopes has a token without
+    // moderation:ban / moderation:chat_message:manage. Offer the optional upgrade
+    // flow explicitly via ?scope=moderation instead of failing standard login.
     const scopeNotice = $('#scopeNotice');
     if (scopeNotice) {
       scopeNotice.replaceChildren();
       const needBan = me?.role === 'owner' && me.moderation_ban_ready === false;
       const needDelete = me?.role === 'owner' && !!me.bot && me.moderation_delete_ready === false;
       scopeNotice.hidden = !needBan && !needDelete;
+      scopeNotice.className = 'notice';
       if (needBan) {
-        scopeNotice.append(document.createTextNode('اتصال Kick شما اجازه‌ی بن و تایم‌اوت ندارد؛ برای فعال شدن، یک بار دیگر با Kick وارد شوید. '));
-        const a = el('a', 'btn sm', 'ورود دوباره با Kick');
-        a.href = '/auth/kick/start?role=streamer';
+        scopeNotice.append(document.createTextNode('برای بن و تایم‌اوت مستقیم از کاکپیت، ابتدا «moderation:ban» را در اپ Kick فعال کرده و با دسترسی مادریشن وارد شوید. '));
+        const a = el('a', 'btn sm', 'اتصال با دسترسی مادریشن');
+        a.href = '/auth/kick/start?role=streamer&scope=moderation';
         scopeNotice.append(a);
       }
       if (needDelete) {
-        scopeNotice.append(document.createTextNode(' حساب ربات اجازه‌ی حذف پیام ندارد؛ حساب ربات را دوباره متصل کنید. '));
-        const b = el('a', 'btn sm ghost', 'اتصال دوباره‌ی حساب ربات');
-        b.href = '/auth/kick/start?role=bot';
+        scopeNotice.append(document.createTextNode(' برای حذف پیام توسط ربات، حساب ربات را با دسترسی مادریشن متصل کنید. '));
+        const b = el('a', 'btn sm ghost', 'اتصال ربات با دسترسی مادریشن');
+        b.href = '/auth/kick/start?role=bot&scope=moderation';
         scopeNotice.append(b);
       }
     }
@@ -111,14 +112,12 @@
     } else {
       const a = el('a', 'btn sm kick', 'ورود با Kick');
       a.href = '/auth/kick/start?role=streamer';
-      const b = el('a', 'btn sm ghost', 'ورود پایه');
-      b.href = '/auth/kick/start?role=streamer&scope=basic';
-      kickAction.append(a, b);
+      kickAction.append(a);
     }
 
     const cbUrl = status.kick_callback_url || `${location.origin}/auth/kick/callback`;
     const whUrl = status.kick_webhook_url || `${location.origin}/webhooks/kick`;
-    const scopesTxt = status.kick_scopes || 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban';
+    const scopesTxt = status.kick_scopes || 'user:read channel:read channel:write chat:write events:subscribe';
     if ($('#kickCallbackUrl')) $('#kickCallbackUrl').textContent = cbUrl;
     if ($('#kickWebhookUrl')) $('#kickWebhookUrl').textContent = whUrl;
     if ($('#kickScopesList')) $('#kickScopesList').textContent = scopesTxt;

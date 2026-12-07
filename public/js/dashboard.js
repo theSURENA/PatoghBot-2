@@ -98,7 +98,7 @@
     $('#timerName').focus({ preventScroll: true });
   }
 
-  // Kick errors are stored by the server; this shows the real code and description.
+  // Kick errors are stored by the server; this shows the exact error code and description.
   async function showLoginError(failureId) {
     const box = $('#loginError');
     box.hidden = false;
@@ -110,7 +110,9 @@
       const res = await fetch(`/auth/kick/failure/${encodeURIComponent(failureId)}`, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error('missing');
-      box.textContent = `خطای Kick (${data.error_code}): ${data.error_description}`;
+      box.textContent = data.error_description && data.error_description !== data.error_code
+        ? `خطای Kick (${data.error_code}): ${data.error_description}`
+        : `خطای Kick: ${data.error_code}`;
     } catch {
       box.textContent = 'ورود با Kick ناموفق بود؛ گزارش خطا پیدا نشد. دوباره تلاش کنید.';
     }
@@ -370,25 +372,26 @@
       $('#notice').hidden = false;
       $('#notice').textContent = msgs[notice];
     }
-    // Reconnect needed: the stored Kick token predates the moderation scopes.
+    // Optional moderation upgrade link when moderation scopes are desired and enabled in Kick app.
     const scopeNotice = $('#scopeNotice');
     if (scopeNotice && me.role === 'owner' && (me.moderation_ban_ready === false || (me.bot && me.moderation_delete_ready === false))) {
       scopeNotice.hidden = false;
+      scopeNotice.className = 'notice';
       scopeNotice.replaceChildren();
       if (me.moderation_ban_ready === false) {
-        scopeNotice.append(document.createTextNode('اتصال Kick شما اجازه‌ی بن و تایم‌اوت ندارد؛ برای فعال شدن، یک بار دیگر با Kick وارد شوید. '));
+        scopeNotice.append(document.createTextNode('برای فعال‌کردن بن و تایم‌اوت مستقیم از کاکپیت، در صورت فعال‌بودن moderation:ban در اپ Kick با دسترسی مادریشن وارد شوید. '));
         const a = document.createElement('a');
         a.className = 'btn sm';
-        a.href = '/auth/kick/start?role=streamer';
-        a.textContent = 'ورود دوباره با Kick';
+        a.href = '/auth/kick/start?role=streamer&scope=moderation';
+        a.textContent = 'اتصال با دسترسی مادریشن';
         scopeNotice.append(a);
       }
       if (me.bot && me.moderation_delete_ready === false) {
-        scopeNotice.append(document.createTextNode(' حساب ربات اجازه‌ی حذف پیام ندارد؛ حساب ربات را دوباره متصل کنید. '));
+        scopeNotice.append(document.createTextNode(' برای حذف پیام توسط ربات، حساب ربات را با دسترسی مادریشن متصل کنید. '));
         const b = document.createElement('a');
         b.className = 'btn sm ghost';
-        b.href = '/auth/kick/start?role=bot';
-        b.textContent = 'اتصال دوباره‌ی حساب ربات';
+        b.href = '/auth/kick/start?role=bot&scope=moderation';
+        b.textContent = 'اتصال ربات با دسترسی مادریشن';
         scopeNotice.append(b);
       }
     }

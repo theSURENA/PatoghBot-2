@@ -1,9 +1,54 @@
 const env = process.env;
-const rawPublicUrl = String(env.PUBLIC_URL || '').trim().replace(/\/$/, '');
-const publicUrl = /freemilk\.app$/i.test(rawPublicUrl) ? '' : rawPublicUrl;
+const clean = (v) => String(v || '').trim().replace(/^['"]|['"]$/g, '');
+const isInvalidHost = (u) => /(^|\.)(freemilk\.app|l\.meta\.ai)$/i.test(u);
 
-const FULL_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban';
-const BASIC_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe';
+function unwrapRedirectTarget(raw) {
+  let current = clean(raw);
+  for (let i = 0; i < 3 && current; i += 1) {
+    try {
+      const parsed = new URL(current);
+      if (/^l\.meta\.ai$/i.test(parsed.hostname)) {
+        const target = parsed.searchParams.get('u');
+        if (!target) return '';
+        current = clean(target);
+        continue;
+      }
+    } catch {
+      return current;
+    }
+    break;
+  }
+  return current;
+}
+
+function cleanUrlOverride(raw) {
+  const v = unwrapRedirectTarget(raw).replace(/\/+$/, '');
+  if (!v) return '';
+  try {
+    const parsed = new URL(v);
+    if (!['http:', 'https:'].includes(parsed.protocol) || parsed.hash) return '';
+    if (isInvalidHost(parsed.hostname)) return '';
+    if (parsed.pathname.length > 1) parsed.pathname = parsed.pathname.replace(/\/+$/, '');
+    return parsed.toString().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+function sanitizeScopes(raw) {
+  const parts = String(raw || '')
+    .trim()
+    .split(/\s+/)
+    .filter((s) => s && s !== 'subscriptions:read');
+  return [...new Set(parts)].join(' ');
+}
+
+const publicUrl = cleanUrlOverride(env.PUBLIC_URL);
+const kickRedirectUri = cleanUrlOverride(env.KICK_REDIRECT_URI);
+
+const DEFAULT_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe';
+const MODERATION_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban';
+const MINIMAL_SCOPES = 'user:read channel:read';
 
 module.exports = {
   port: Number(env.PORT) || 3000,
@@ -12,14 +57,16 @@ module.exports = {
   dbPath: env.DB_PATH || './data/patoghbot.db',
   adminKey: env.ADMIN_KEY || '',
   kick: {
-    clientId: String(env.KICK_CLIENT_ID || '').trim(),
-    clientSecret: String(env.KICK_CLIENT_SECRET || '').trim(),
-    redirectUri: String(env.KICK_REDIRECT_URI || '').trim(),
+    clientId: clean(env.KICK_CLIENT_ID),
+    clientSecret: clean(env.KICK_CLIENT_SECRET),
+    redirectUri: kickRedirectUri,
     authUrl: 'https://id.kick.com/oauth/authorize',
     tokenUrl: 'https://id.kick.com/oauth/token',
     apiBase: 'https://api.kick.com',
-    scopes: FULL_SCOPES,
-    basicScopes: BASIC_SCOPES,
+    scopes: sanitizeScopes(clean(env.KICK_SCOPES)) || DEFAULT_SCOPES,
+    basicScopes: DEFAULT_SCOPES,
+    moderationScopes: MODERATION_SCOPES,
+    minimalScopes: MINIMAL_SCOPES,
   },
   donofa: {
     base: 'https://api.donofa.ir',

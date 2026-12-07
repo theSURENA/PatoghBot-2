@@ -17,53 +17,127 @@ const EVENTS = [
   'kicks.gifted',
 ];
 
-// OAuth 2.1 authorization code flow with PKCE (S256). The verifier and redirect URI are kept server side.
+function normalizeScopes(raw) {
+  const parts = String(raw || K.scopes || '')
+    .trim()
+    .split(/\s+/)
+    .filter((s) => s && s !== 'subscriptions:read');
+  return [...new Set(parts)].join(' ');
+}
+
+function validateRedirectUri(raw) {
+  const uri = String(raw || '').trim().replace(/\/+$/, '');
+  if (!uri) throw httpError(400, 'نشانی بازگشت OAuth نامعتبر است');
+  let parsed;
+  try {
+    parsed = new URL(uri);
+  } catch {
+    throw httpError(400, 'نشانی بازگشت OAuth نامعتبر است');
+  }
+  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.hash) {
+    throw httpError(400, 'نشانی بازگشت OAuth نامعتبر است');
+  }
+  if (parsed.pathname.length > 1) {
+    parsed.pathname = parsed.pathname.replace(/\/+$/, '');
+  }
+  return parsed.toString().replace(/\/+$/, '');
+}
+
+// OAuth 2.1 authorization code flow with PKCE (S256). The verifier and redirect URI are kept server side in SQLite.
 function authorizeUrl(role, base, scope = K.scopes) {
-  const state = crypto.randomBytes(24).toString('base64url');
+  if (!K.clientId) throw httpError(503, 'KICK_CLIENT_ID تنظیم نشده است');
+  const now = Date.now();
+  db.prepare('DELETE FROM oauth_states WHERE created_at < ?').run(now - 15 * 60e3);
+
+  const state = crypto.randomBytes(32).toString('base64url');
   const verifier = crypto.randomBytes(48).toString('base64url');
   const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
-  const redirect = K.redirectUri || `${base}/auth/kick/callback`;
+  const rawRedirect = K.redirectUri || `${String(base || '').replace(/\/$/, '')}/auth/kick/callback`;
+  const redirect = validateRedirectUri(rawRedirect);
+  const cleanScope = normalizeScopes(scope);
+
   db.prepare('INSERT INTO oauth_states (state, verifier, role, redirect, created_at) VALUES (?, ?, ?, ?, ?)')
-    .run(state, verifier, role, redirect, Date.now());
+    .run(state, verifier, role, redirect, now);
+
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: K.clientId,
     redirect_uri: redirect,
-    scope: scope || K.scopes,
+    scope: cleanScope,
+    state,
     code_challenge: challenge,
     code_challenge_method: 'S256',
-    state,
   });
   return `${K.authUrl}?${params.toString().replace(/\+/g, '%20')}`;
 }
 
+async function parseTokenResponse(res) {
+  const raw = typeof res.text === 'function' ? await res.text().catch(() => '') : '';
+  if (raw) {
+    try {
+      return { data: JSON.parse(raw), raw };
+    } catch {
+      return { data: {}, raw };
+    }
+  }
+  const data = typeof res.json === 'function' ? await res.json().catch(() => ({})) : {};
+  return { data: data && typeof data === 'object' ? data : {}, raw: '' };
+}
+
 async function tokenRequest(params) {
-  const body = new URLSearchParams({ client_id: K.clientId, client_secret: K.clientSecret, ...params });
+  const body = new URLSearchParams({
+    client_id: K.clientId,
+    client_secret: K.clientSecret,
+    ...params,
+  });
   const res = await fetch(K.tokenUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Accept: 'application/json',
+    },
+    body: body.toString(),
     signal: AbortSignal.timeout(10000),
   });
-  const data = await res.json().catch(() => ({}));
+  const { data, raw } = await parseTokenResponse(res);
   if (!res.ok || !data.access_token) {
-    const err = httpError(502, `Kick: خطای ${res.status} در ورود (${data.error_description || data.message || data.error || 'بدون توکن'})`);
+    const desc = data.error_description || data.error_hint || data.message || data.error || (raw ? raw.slice(0, 240) : 'بدون توکن');
+    const err = httpError(502, `Kick: خطای ${res.status} در ورود (${desc})`);
+    err.upstreamStatus = res.status;
     err.oauthErrorCode = String(data.error || data.error_code || `http_${res.status}`).slice(0, 160);
-    err.oauthErrorDescription = String(data.error_description || data.message || 'Kick token exchange failed.').slice(0, 1000);
+    err.oauthErrorDescription = String(desc || 'Kick token exchange failed.').slice(0, 1000);
     throw err;
   }
+  const expiresInSec = Number(data.expires_in);
+  const ttlSec = Number.isFinite(expiresInSec) && expiresInSec > 0 ? expiresInSec : 3600;
   return {
-    access: data.access_token,
-    refresh: data.refresh_token ?? null,
-    expiresAt: Date.now() + (data.expires_in || 3600) * 1000,
+    access: String(data.access_token),
+    refresh: data.refresh_token ? String(data.refresh_token) : null,
+    tokenType: String(data.token_type || 'Bearer'),
+    expiresAt: Date.now() + ttlSec * 1000,
     // Kick returns the granted scopes space-separated; a refresh response may
     // omit it, so callers must keep the old value when this is null.
-    scope: typeof data.scope === 'string' ? data.scope : null,
+    scope: typeof data.scope === 'string' && data.scope.trim() ? data.scope.trim() : null,
   };
 }
 
-const exchangeCode = (code, verifier, redirect) =>
-  tokenRequest({ grant_type: 'authorization_code', code, redirect_uri: redirect, code_verifier: verifier });
+function exchangeCode(code, verifier, redirect) {
+  const authCode = String(code || '').trim();
+  const codeVerifier = String(verifier || '').trim();
+  const redirectUri = validateRedirectUri(redirect);
+  if (!authCode || !codeVerifier) {
+    const err = httpError(400, 'کد تأیید یا verifier معتبر نیست');
+    err.oauthErrorCode = 'invalid_exchange_params';
+    err.oauthErrorDescription = 'Missing authorization code or PKCE code_verifier.';
+    throw err;
+  }
+  return tokenRequest({
+    grant_type: 'authorization_code',
+    code: authCode,
+    redirect_uri: redirectUri,
+    code_verifier: codeVerifier,
+  });
+}
 
 function load(kind, channelId) {
   return kind === 'bot'
@@ -87,21 +161,38 @@ function store(kind, channelId, t) {
   }
 }
 
+const refreshInFlight = new Map();
+
+async function refreshWithLock(key, fn) {
+  if (refreshInFlight.has(key)) return refreshInFlight.get(key);
+  const promise = Promise.resolve().then(fn).finally(() => refreshInFlight.delete(key));
+  refreshInFlight.set(key, promise);
+  return promise;
+}
+
 async function accessToken(kind, channelId) {
   const row = load(kind, channelId);
   if (!row?.access_token) {
     throw httpError(409, kind === 'bot' ? 'حساب ربات متصل نیست' : 'دوباره با Kick وارد شوید');
   }
   if (row.token_expires_at - Date.now() > 60e3) return row.access_token;
-  const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: row.refresh_token });
-  store(kind, channelId, { ...t, refresh: t.refresh || row.refresh_token });
-  return t.access;
+  if (!row.refresh_token) {
+    throw httpError(409, kind === 'bot' ? 'حساب ربات دوباره متصل شود' : 'دوباره با Kick وارد شوید');
+  }
+  const key = `${kind}:${channelId ?? 'bot'}`;
+  return refreshWithLock(key, async () => {
+    const latest = load(kind, channelId);
+    if (latest?.access_token && latest.token_expires_at - Date.now() > 60e3) return latest.access_token;
+    const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: latest?.refresh_token || row.refresh_token });
+    store(kind, channelId, { ...t, refresh: t.refresh || latest?.refresh_token || row.refresh_token });
+    return t.access;
+  });
 }
 
 async function request(token, path, { method = 'GET', query, body } = {}) {
   const url = new URL(path, K.apiBase);
   if (query) for (const [k, v] of Object.entries(query)) url.searchParams.set(k, String(v));
-  const headers = {};
+  const headers = { Accept: 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body) headers['Content-Type'] = 'application/json';
   const res = await fetch(url, {
@@ -133,10 +224,15 @@ async function moderatorToken(channelId, kickUserId) {
   const row = db.prepare('SELECT * FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickUserId);
   if (!row?.access_token) throw httpError(409, 'مادریتور دوباره وارد شود');
   if (row.token_expires_at - Date.now() > 60e3) return row.access_token;
-  const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: row.refresh_token });
-  db.prepare('UPDATE moderators SET access_token = ?, refresh_token = ?, token_expires_at = ? WHERE channel_id = ? AND kick_user_id = ?')
-    .run(t.access, t.refresh || row.refresh_token, t.expiresAt, channelId, kickUserId);
-  return t.access;
+  if (!row.refresh_token) throw httpError(409, 'مادریتور دوباره وارد شود');
+  return refreshWithLock(`mod:${channelId}:${kickUserId}`, async () => {
+    const latest = db.prepare('SELECT * FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickUserId);
+    if (latest?.access_token && latest.token_expires_at - Date.now() > 60e3) return latest.access_token;
+    const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: latest?.refresh_token || row.refresh_token });
+    db.prepare('UPDATE moderators SET access_token = ?, refresh_token = ?, token_expires_at = ? WHERE channel_id = ? AND kick_user_id = ?')
+      .run(t.access, t.refresh || latest?.refresh_token || row.refresh_token, t.expiresAt, channelId, kickUserId);
+    return t.access;
+  });
 }
 
 // Public endpoints (categories, livestreams) accept an app access token, so they work without a user login.
@@ -147,21 +243,29 @@ async function appAccessToken() {
   const body = new URLSearchParams({ client_id: K.clientId, client_secret: K.clientSecret, grant_type: 'client_credentials' });
   const res = await fetch(K.tokenUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: body.toString(),
     signal: AbortSignal.timeout(8000),
   });
-  const data = await res.json().catch(() => ({}));
+  const { data } = await parseTokenResponse(res);
   if (!res.ok || !data.access_token) throw httpError(502, `Kick: توکن اپ در دسترس نیست (${res.status})`);
-  appTokenCache = { access: data.access_token, expiresAt: Date.now() + (data.expires_in || 3600) * 1000 };
+  appTokenCache = { access: data.access_token, expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000 };
   return appTokenCache.access;
 }
 
 const publicApi = async (path, query) => request(await appAccessToken().catch(() => null), path, { query });
 
 async function me(token) {
-  const d = await request(token, '/public/v1/channels');
-  return d.data?.[0] || null;
+  try {
+    const d = await request(token, '/public/v1/channels');
+    if (d?.data?.[0]?.broadcaster_user_id) return d.data[0];
+  } catch (err) {
+    if (err.upstreamStatus !== 401 && err.upstreamStatus !== 403) throw err;
+  }
+  const u = await request(token, '/public/v1/users').catch(() => null);
+  const user = u?.data?.[0];
+  if (!user?.user_id) return null;
+  return { broadcaster_user_id: user.user_id, slug: user.name || String(user.user_id) };
 }
 
 async function fetchPublicKey() {
