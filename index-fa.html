@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>پاتوق‌بات — ربات و کاکپیت زنده فارسی برای استریمرهای Kick</title>
+<meta name="description" content="پاتوق‌بات ربات و کاکپیت زنده فارسی برای استریمرهای Kick است: چت، دستورها، امتیاز، دونیت دونوفا، کنترل تلگرام و اورلی OBS.">
+<style>
+  :root{
+    --lime:#B5F23D;
+    --bg:#0B0D10;
+    --surface:#12151A;
+    --surface-2:#171B21;
+    --border:#232830;
+    --text:#F2F4F0;
+    --muted:#9AA3AD;
+    --amber:#F5B544;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:Tahoma,"Segoe UI",Arial,sans-serif;
+    line-height:1.9;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--lime);text-decoration:none}
+  a:hover{text-decoration:underline}
+  code{font-family:Consolas,"Courier New",monospace;direction:ltr;unicode-bidi:embed}
+  .wrap{max-width:1024px;margin:0 auto;padding:0 20px}
+  header{
+    position:sticky;top:0;z-index:10;
+    background:rgba(11,13,16,.92);
+    border-bottom:1px solid var(--border);
+    backdrop-filter:blur(6px);
+  }
+  .nav{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem}
+  .brand .dot{
+    width:30px;height:30px;border-radius:9px;flex:0 0 auto;
+    background:var(--lime);color:#0B0D10;
+    display:flex;align-items:center;justify-content:center;
+    font-size:1.15rem;font-weight:900;
+  }
+  .brand small{color:var(--muted);font-weight:500;font-size:.8rem}
+  .nav-links{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .nav-links a{color:var(--muted);font-size:.92rem;padding:8px 10px;border-radius:8px}
+  .nav-links a:hover{color:var(--text);text-decoration:none;background:var(--surface)}
+  .nav-links a.lang{color:var(--lime);border:1px solid var(--border)}
+  .btn{
+    display:inline-block;background:var(--lime);color:#0B0D10;
+    font-weight:700;padding:12px 22px;border-radius:10px;border:0;
+    cursor:pointer;font-size:1rem;line-height:1.6;
+  }
+  .btn:hover{text-decoration:none;filter:brightness(1.07)}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+  .btn.ghost:hover{border-color:var(--lime);color:var(--lime)}
+  .hero{padding:84px 0 56px;text-align:right}
+  .hero .kicker{
+    display:inline-block;font-size:.85rem;font-weight:700;letter-spacing:.02em;
+    color:var(--lime);border:1px solid var(--border);border-radius:999px;padding:6px 14px;margin-bottom:20px;
+  }
+  .hero h1{font-size:clamp(1.9rem,5vw,3.2rem);line-height:1.35;font-weight:800;max-width:20ch}
+  .hero h1 .accent{color:var(--lime)}
+  .hero p.lead{color:var(--muted);font-size:1.12rem;max-width:62ch;margin:20px 0 28px}
+  .hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+  .hero .note{margin-top:18px;font-size:.9rem;color:var(--muted)}
+  section{padding:52px 0}
+  h2{font-size:1.6rem;font-weight:800;margin-bottom:8px}
+  .sub{color:var(--muted);margin-bottom:28px;max-width:68ch}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .card{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:14px;padding:20px;
+  }
+  .card h3{font-size:1.05rem;margin-bottom:6px}
+  .card p{color:var(--muted);font-size:.95rem}
+  .badge{
+    display:inline-block;font-size:.75rem;font-weight:700;
+    border-radius:999px;padding:3px 12px;margin-bottom:10px;
+  }
+  .badge.built{background:var(--lime);color:#0B0D10}
+  .badge.partial{background:transparent;color:var(--amber);border:1px solid var(--amber)}
+  .badge.soon{background:transparent;color:var(--muted);border:1px solid var(--border)}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .step{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px}
+  .step .num{
+    width:34px;height:34px;border-radius:50%;background:var(--lime);color:#0B0D10;
+    display:flex;align-items:center;justify-content:center;font-weight:800;margin-bottom:12px;
+  }
+  .step h3{margin-bottom:6px}
+  .step p{color:var(--muted);font-size:.95rem}
+  .step code{color:var(--lime);font-size:.9em}
+  .cmd-table{width:100%;border-collapse:collapse;font-size:.95rem}
+  .cmd-table th,.cmd-table td{
+    text-align:right;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top;
+  }
+  .cmd-table th{color:var(--muted);font-size:.82rem}
+  .cmd-table td code{color:var(--lime);white-space:nowrap}
+  .cmd-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .plan{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px}
+  .plan.featured{border-color:var(--lime)}
+  .plan h3{font-size:1.2rem}
+  .plan .price{font-size:1rem;color:var(--muted);margin:6px 0 14px}
+  .plan ul{list-style:none}
+  .plan li{padding:5px 0;color:var(--muted);font-size:.95rem}
+  .plan li::before{content:"— ";color:var(--lime)}
+  .status{
+    background:var(--surface-2);border:1px solid var(--border);
+    border-right:4px solid var(--lime);border-radius:12px;padding:20px 22px;
+  }
+  .status p{color:var(--muted)}
+  .status p strong{color:var(--text)}
+  .links{display:flex;gap:12px;flex-wrap:wrap}
+  footer{border-top:1px solid var(--border);padding:28px 0 40px;color:var(--muted);font-size:.9rem}
+  footer .row{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  @media (max-width:640px){
+    .hero{padding:56px 0 40px}
+    section{padding:38px 0}
+    .nav-links a{padding:8px 6px;font-size:.86rem}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <div class="brand"><span class="dot">پ</span> پاتوق‌بات <small>PatoghBot</small></div>
+    <nav class="nav-links" aria-label="اصلی">
+      <a href="#features">امکانات</a>
+      <a href="#commands">دستورها</a>
+      <a href="#how">چطور کار می‌کند</a>
+      <a href="#plans">پلن‌ها</a>
+      <a href="#status">وضعیت</a>
+      <a class="lang" href="index.html">English</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section class="hero">
+      <span class="kicker">ربات فارسی برای استریمرهای Kick</span>
+      <h1>کاکپیت زنده‌ای که <span class="accent">چت Kick</span> تو واقعاً لازم دارد.</h1>
+      <p class="lead">پاتوق‌بات ربات و کاکپیت زنده فارسی برای استریمرهای Kick است: چت با بج و ایموت، دستورها، امتیاز و وفاداری، قرعه‌کشی و نظرسنجی، هدف دونیت با دونوفا، کنترل از تلگرام و اورلی OBS — همه به فارسی.</p>
+      <div class="cta">
+        <a class="btn" href="https://patoghbot.ai.studio">باز کردن سایت زنده</a>
+        <a class="btn ghost" href="https://t.me/PatoghKickBot">ربات تلگرام</a>
+      </div>
+      <p class="note">ربات Kick: <strong>PATOGHbot</strong> — در چت خودت با <code>/mod PATOGHbot</code> مادریتورش کن. مرجع کامل پروژه: <a href="README-fa.md">README-fa.md</a>.</p>
+    </section>
+
+    <section id="features">
+      <h2>امکانات</h2>
+      <p class="sub">صادقانه برچسب خورده. یک امکان فقط وقتی «ساخته شده» است که روی سایت زنده کار کند.</p>
+      <div class="grid">
+        <div class="card">
+          <span class="badge built">ساخته شده</span>
+          <h3>کاکپیت زنده</h3>
+          <p>چت به‌عنوان بزرگ‌ترین پنل، با بج‌ها (استریمر، ماد، VIP، ساب، گیفت‌ساب، OG، ربات)، ایموت‌های Kick و انتخاب ایموت، پین، ریپلای، فیلتر و حالت نگاه و کنترل.</p>
+        </div>
+        <div class="card">
+          <span class="badge built">ساخته شده</span>
+          <h3>دستورهای اطلاعاتی</h3>
+          <p>هوا، نرخ ارز، قیمت سکه، ساعت و تاریخ — <code>!هوا</code> <code>!ارز</code> <code>!سکه</code> <code>!طلا</code> <code>!ساعت</code> <code>!تاریخ</code> <code>!دلار</code> <code>!یورو</code>.</p>
+        </div>
+        <div class="card">
+          <span class="badge built">ساخته شده</span>
+          <h3>امتیاز و وفاداری</h3>
+          <p>امتیاز، تجربه، سطح، استریک، بلیت، زمان تماشا و لیدربورد — <code>!امتیاز</code> <code>!سطح</code> <code>!تماشا</code> <code>!top</code>.</p>
+        </div>
+        <div class="card">
+          <span class="badge built">ساخته شده</span>
+          <h3>قرعه‌کشی و نظرسنجی</h3>
+          <p>بیننده با <code>!شرکت</code> در قرعه‌کشی شرکت می‌کند و با <code>!رای</code> در نظرسنجی رای می‌دهد؛ اجرا از داشبورد یا کاکپیت.</p>
+        </div>
+        <div class="card">
+          <span class="badge built">ساخته شده</span>
+          <h3>ورود با Kick و QR</h3>
+          <p>ورود با حساب Kick، یا اسکن QR با گوشی تا دسکتاپ وارد شود — یک اتصال کامل، یک بار.</p>
+        </div>
+        <div class="card">
+          <span class="badge built">ساخته شده</span>
+          <h3>کنترل تلگرام</h3>
+          <p>ربات <a href="https://t.me/PatoghKickBot">@PatoghKickBot</a> با ۱۸ دستور، به‌علاوه یک مینی‌اپ کاکپیت مخفی برای کنترل از هرجا.</p>
+        </div>
+        <div class="card">
+          <span class="badge partial">ناقص</span>
+          <h3>دونیت دونوفا</h3>
+          <p>نمایش هدف دونیت (حلقه و نوار، آخرین دونیت‌ها). دونیت زنده سرتاسری هنوز در حال فیکس است.</p>
+        </div>
+        <div class="card">
+          <span class="badge partial">ناقص</span>
+          <h3>دستور سفارشی و تایمر</h3>
+          <p>دستورهای سفارشی و تایمرها برای هر کانال، با مدیریت از داشبورد. مدیریت در داشبورد هنوز در حال یکدست شدن است.</p>
+        </div>
+        <div class="card">
+          <span class="badge soon">به‌زودی</span>
+          <h3>اورلی‌های OBS</h3>
+          <p>نوار هدف دونیت، چت روی صفحه، هشدار فالو / دونیت / ساب / گیفت‌ساب — به‌علاوه یک مانیتور خصوصی داخل OBS که هرگز روی لایو نمی‌آید.</p>
+        </div>
+        <div class="card">
+          <span class="badge soon">به‌زودی</span>
+          <h3>TTS و کلیپ</h3>
+          <p>تبدیل متن به گفتار، ویس بیننده و ساخت کلیپ (<code>!clip</code>) — Kick هیچ API رسمی برای کلیپ ندارد، پس این ضبط خود پروژه را می‌خواهد.</p>
+        </div>
+        <div class="card">
+          <span class="badge soon">به‌زودی</span>
+          <h3>شبکه‌های اجتماعی</h3>
+          <p>آیدی اینستاگرام، X، تلگرام و یوتیوب را یک بار وارد کن؛ سایت خودش <code>!insta</code> و <code>!x</code> و <code>!تلگرام</code> و <code>!یوتیوب</code> را می‌سازد و تعداد فالوورها را در داشبورد نشان می‌دهد.</p>
+        </div>
+        <div class="card">
+          <span class="badge soon">به‌زودی</span>
+          <h3>هوش مصنوعی — پلن اولترا</h3>
+          <p>چت هوش مصنوعی، عنوان و کتگوری خودکار. اولترا عقب افتاده؛ نسخه اول کاملاً قانون‌محور است. بخش آینده «پاتوق باهوش» آن را معرفی می‌کند.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="commands">
+      <h2>دستورها</h2>
+      <p class="sub">دستورهای داخلی چت Kick، طبق راهنمای زنده سایت. هر دستور را می‌شود برای هر کانال روشن یا خاموش کرد؛ دستور خاموش ساکت می‌ماند. مرجع کامل دستورها، از جمله دستورهای تلگرام، در <a href="README-fa.md#مرجع-دستورها">README فارسی</a> است.</p>
+      <div class="cmd-wrap">
+        <table class="cmd-table">
+          <thead>
+            <tr><th>گروه</th><th>دستورها</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>بازار، هوا و زمان</td><td><code>!دلار</code> / <code>!usd</code>، <code>!یورو</code> / <code>!eur</code>، <code>!ارز</code>، <code>!سکه</code> / <code>!طلا</code>، <code>!هوا [شهر]</code>، <code>!ساعت</code>، <code>!تاریخ</code></td></tr>
+            <tr><td>عمومی و راهنما</td><td><code>!راهنما</code> / <code>!help</code> / <code>!دستورات</code></td></tr>
+            <tr><td>استریم</td><td><code>!عنوان</code> / <code>!title</code>، <code>!کتگوری</code> / <code>!category</code>، <code>!بیننده</code> / <code>!viewers</code>، <code>!uptime</code></td></tr>
+            <tr><td>وفاداری</td><td><code>!امتیاز</code>، <code>!سطح</code> / <code>!level</code>، <code>!xp</code>، <code>!استریک</code> / <code>!streak</code>، <code>!بلیت</code> / <code>!tickets</code>، <code>!تماشا</code> / <code>!watchtime</code>، <code>!top</code>، <code>!فروشگاه</code> / <code>!shop</code>، <code>!خرید</code> / <code>!buy</code></td></tr>
+            <tr><td>سرگرمی</td><td><code>!8ball</code>، <code>!جوک</code> / <code>!joke</code>، <code>!معما</code></td></tr>
+            <tr><td>قرعه‌کشی و نظرسنجی</td><td><code>!شرکت</code> (شرکت)، <code>!رای number</code> (رای)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="how">
+      <h2>چطور کار می‌کند</h2>
+      <p class="sub">سه قدم، بعد ربات در چت توست.</p>
+      <div class="steps">
+        <div class="step">
+          <div class="num">۱</div>
+          <h3>ورود با Kick یا QR</h3>
+          <p>با حساب Kick وارد شو، یا QR را با گوشی اسکن کن تا دسکتاپ وارد شود. یک اتصال کامل، یک بار — توکن‌ها ماندگار ذخیره و خودکار رفرش می‌شوند.</p>
+        </div>
+        <div class="step">
+          <div class="num">۲</div>
+          <h3>مادریتور کردن ربات</h3>
+          <p>در چت کانال خودت <code>/mod PATOGHbot</code> را بفرست. بعد ربات به دستورها جواب می‌دهد و می‌تواند مادریشن کند.</p>
+        </div>
+        <div class="step">
+          <div class="num">۳</div>
+          <h3>تکمیل ویزارد اتصال‌ها</h3>
+          <p>یک ویزارد ۴ مرحله‌ای، Kick، ربات، تلگرام (چت خصوصی یا گروه مادها) و کلید دونوفای تو را با وضعیت زنده هر کدام بررسی می‌کند.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="plans">
+      <h2>پلن‌ها</h2>
+      <p class="sub">سه پلن: رایگان، پرو، اولترا. اولترا تنها پلن دارای هوش مصنوعی است و عرضه‌اش عقب افتاده — عرضه فقط رایگان + پرو است.</p>
+      <div class="plans">
+        <div class="plan">
+          <h3>رایگان</h3>
+          <p class="price">قیمت: هنوز تصمیم گرفته نشده</p>
+          <ul>
+            <li>ورود با Kick و QR</li>
+            <li>کاکپیت زنده با چت، بج و ایموت</li>
+            <li>دستورهای اطلاعاتی پایه</li>
+            <li>نمایش هدف دونیت</li>
+            <li>داشبورد پایه و گزارش ساده</li>
+            <li>ویجت‌های پایه OBS</li>
+          </ul>
+        </div>
+        <div class="plan featured">
+          <h3>پرو</h3>
+          <p class="price">قیمت: هنوز تصمیم گرفته نشده</p>
+          <ul>
+            <li>همه رایگان</li>
+            <li>ربات تلگرام + مینی‌اپ کاکپیت</li>
+            <li>درخواست آهنگ و پلی‌لیست استریمر</li>
+            <li>TTS و صدای ریدیم</li>
+            <li>امتیاز، فروشگاه، XP، استریک، زمان تماشا</li>
+            <li>دونوفای کامل، هشدار و کنترل کامل OBS</li>
+            <li>مادریتور نامحدود و نقش‌ها</li>
+          </ul>
+        </div>
+        <div class="plan">
+          <h3>اولترا</h3>
+          <p class="price">بعداً می‌آید — در عرضه نیست</p>
+          <ul>
+            <li>چت هوش مصنوعی</li>
+            <li>عنوان و کتگوری خودکار</li>
+            <li>همه پرو</li>
+          </ul>
+        </div>
+      </div>
+      <p class="sub" style="margin-top:16px">قیمت‌ها تصمیم گرفته نشده‌اند. هر قیمتی که روی سایت زنده دیده می‌شود جای‌نگهدار است و نباید واقعی حساب شود.</p>
+    </section>
+
+    <section id="status">
+      <h2>وضعیت</h2>
+      <div class="status">
+        <p><strong>در حال توسعه فعال — تا ۹ دسامبر ۲۰۲۶.</strong> بیلد AI Studio بیلد اصلی است و ورود با Kick کار می‌کند. مشکل‌های باز شناخته‌شده: تشخیص مادریتور (سایت هنوز <code>/mod PATOGHbot</code> را قبول نمی‌کند)، دونیت زنده دونوفا، و داده نمایشی در پیش‌نمایش. وضعیت کامل و صادقانه — با همه مشکل‌های باز — در <a href="README-fa.md#وضعیت-پروژه">README فارسی</a> است. سایت زنده وضعیت جاری است.</p>
+      </div>
+      <div class="links" style="margin-top:24px">
+        <a class="btn" href="https://patoghbot.ai.studio">سایت زنده</a>
+        <a class="btn ghost" href="https://t.me/PatoghKickBot">تلگرام: @PatoghKickBot</a>
+        <a class="btn ghost" href="https://kick.com/PATOGHbot">Kick: PATOGHbot</a>
+        <a class="btn ghost" href="README-fa.md">مرجع کامل پروژه</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap row">
+    <span>پاتوق‌بات / PatoghBot — ربات و کاکپیت زنده فارسی برای استریمرهای Kick.</span>
+    <span><a href="index.html">English version</a> · <a href="README-fa.md">README فارسی</a> · <a href="README.md">README</a></span>
+  </div>
+</footer>
+
+</body>
+</html>

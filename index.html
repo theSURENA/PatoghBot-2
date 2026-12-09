@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PatoghBot — Persian bot and live cockpit for Kick streamers</title>
+<meta name="description" content="PatoghBot is a Persian-language bot and live cockpit for Kick streamers: chat, commands, points, Donofa donations, Telegram control and OBS overlays.">
+<style>
+  :root{
+    --lime:#B5F23D;
+    --bg:#0B0D10;
+    --surface:#12151A;
+    --surface-2:#171B21;
+    --border:#232830;
+    --text:#F2F4F0;
+    --muted:#9AA3AD;
+    --amber:#F5B544;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--lime);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1024px;margin:0 auto;padding:0 20px}
+  header{
+    position:sticky;top:0;z-index:10;
+    background:rgba(11,13,16,.92);
+    border-bottom:1px solid var(--border);
+    backdrop-filter:blur(6px);
+  }
+  .nav{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem;letter-spacing:.01em}
+  .brand .dot{
+    width:30px;height:30px;border-radius:9px;flex:0 0 auto;
+    background:var(--lime);color:#0B0D10;
+    display:flex;align-items:center;justify-content:center;
+    font-size:1.15rem;font-weight:900;
+  }
+  .brand small{color:var(--muted);font-weight:500;font-size:.8rem}
+  .nav-links{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .nav-links a{color:var(--muted);font-size:.92rem;padding:8px 10px;border-radius:8px}
+  .nav-links a:hover{color:var(--text);text-decoration:none;background:var(--surface)}
+  .nav-links a.lang{color:var(--lime);border:1px solid var(--border)}
+  .btn{
+    display:inline-block;background:var(--lime);color:#0B0D10;
+    font-weight:700;padding:12px 22px;border-radius:10px;border:0;
+    cursor:pointer;font-size:1rem;
+  }
+  .btn:hover{text-decoration:none;filter:brightness(1.07)}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+  .btn.ghost:hover{border-color:var(--lime);color:var(--lime)}
+  .hero{padding:84px 0 56px;text-align:left}
+  .hero .kicker{
+    display:inline-block;font-size:.85rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--lime);border:1px solid var(--border);border-radius:999px;padding:6px 14px;margin-bottom:20px;
+  }
+  .hero h1{font-size:clamp(2rem,5.2vw,3.4rem);line-height:1.12;font-weight:800;letter-spacing:-.01em;max-width:18ch}
+  .hero h1 .accent{color:var(--lime)}
+  .hero p.lead{color:var(--muted);font-size:1.15rem;max-width:60ch;margin:20px 0 28px}
+  .hero .cta{display:flex;gap:12px;flex-wrap:wrap}
+  .hero .note{margin-top:18px;font-size:.9rem;color:var(--muted)}
+  section{padding:52px 0}
+  h2{font-size:1.6rem;font-weight:800;margin-bottom:8px;letter-spacing:-.01em}
+  .sub{color:var(--muted);margin-bottom:28px;max-width:68ch}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .card{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:14px;padding:20px;
+  }
+  .card h3{font-size:1.05rem;margin-bottom:6px}
+  .card p{color:var(--muted);font-size:.95rem}
+  .badge{
+    display:inline-block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+    border-radius:999px;padding:3px 10px;margin-bottom:10px;
+  }
+  .badge.built{background:var(--lime);color:#0B0D10}
+  .badge.partial{background:transparent;color:var(--amber);border:1px solid var(--amber)}
+  .badge.soon{background:transparent;color:var(--muted);border:1px solid var(--border)}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;counter-reset:step}
+  .step{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px}
+  .step .num{
+    width:34px;height:34px;border-radius:50%;background:var(--lime);color:#0B0D10;
+    display:flex;align-items:center;justify-content:center;font-weight:800;margin-bottom:12px;
+  }
+  .step h3{margin-bottom:6px}
+  .step p{color:var(--muted);font-size:.95rem}
+  .step code{color:var(--lime);font-size:.9em}
+  .cmd-table{width:100%;border-collapse:collapse;font-size:.95rem}
+  .cmd-table th,.cmd-table td{
+    text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:top;
+  }
+  .cmd-table th{color:var(--muted);font-size:.82rem;text-transform:uppercase;letter-spacing:.05em}
+  .cmd-table td code{color:var(--lime);white-space:nowrap}
+  .cmd-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .plan{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px}
+  .plan.featured{border-color:var(--lime)}
+  .plan h3{font-size:1.2rem}
+  .plan .price{font-size:1rem;color:var(--muted);margin:6px 0 14px}
+  .plan ul{list-style:none}
+  .plan li{padding:5px 0;color:var(--muted);font-size:.95rem}
+  .plan li::before{content:"— ";color:var(--lime)}
+  .status{
+    background:var(--surface-2);border:1px solid var(--border);
+    border-left:4px solid var(--lime);border-radius:12px;padding:20px 22px;
+  }
+  .status p{color:var(--muted)}
+  .status p strong{color:var(--text)}
+  .links{display:flex;gap:12px;flex-wrap:wrap}
+  footer{border-top:1px solid var(--border);padding:28px 0 40px;color:var(--muted);font-size:.9rem}
+  footer .row{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  @media (max-width:640px){
+    .hero{padding:56px 0 40px}
+    section{padding:38px 0}
+    .nav-links a{padding:8px 6px;font-size:.86rem}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <div class="brand"><span class="dot">پ</span> PatoghBot <small>پاتوق‌بات</small></div>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#commands">Commands</a>
+      <a href="#how">How it works</a>
+      <a href="#plans">Plans</a>
+      <a href="#status">Status</a>
+      <a class="lang" href="index-fa.html">فارسی</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <section class="hero">
+      <span class="kicker">Persian bot for Kick streamers</span>
+      <h1>The live cockpit your <span class="accent">Kick chat</span> actually needs.</h1>
+      <p class="lead">PatoghBot is a Persian-language bot and live cockpit for Kick streamers: chat with badges and emotes, commands, points and loyalty, raffles and polls, Donofa donation goals, Telegram control, and OBS overlays — all in Persian.</p>
+      <div class="cta">
+        <a class="btn" href="https://patoghbot.ai.studio">Open the live site</a>
+        <a class="btn ghost" href="https://t.me/PatoghKickBot">Telegram bot</a>
+      </div>
+      <p class="note">Kick bot: <strong>PATOGHbot</strong> — moderate it in your chat with <code>/mod PATOGHbot</code>. Full project reference: <a href="README.md">README.md</a>.</p>
+    </section>
+
+    <section id="features">
+      <h2>Features</h2>
+      <p class="sub">Honestly labelled. A feature is only marked Built when it works on the live site.</p>
+      <div class="grid">
+        <div class="card">
+          <span class="badge built">Built</span>
+          <h3>Live cockpit</h3>
+          <p>Chat as the biggest panel, with badges (streamer, mod, VIP, sub, gift-sub, OG, bot), Kick emotes and an emote picker, pin, reply, filters, and look / control modes.</p>
+        </div>
+        <div class="card">
+          <span class="badge built">Built</span>
+          <h3>Info commands</h3>
+          <p>Weather, exchange rates, gold price, time and date — <code>!هوا</code> <code>!ارز</code> <code>!سکه</code> <code>!طلا</code> <code>!ساعت</code> <code>!تاریخ</code> <code>!دلار</code> <code>!یورو</code>.</p>
+        </div>
+        <div class="card">
+          <span class="badge built">Built</span>
+          <h3>Points &amp; loyalty</h3>
+          <p>Points, XP, levels, streaks, tickets, watch time and leaderboards — <code>!امتیاز</code> <code>!سطح</code> <code>!تماشا</code> <code>!top</code>.</p>
+        </div>
+        <div class="card">
+          <span class="badge built">Built</span>
+          <h3>Raffle &amp; poll</h3>
+          <p>Viewers join a raffle with <code>!شرکت</code> and vote in a poll with <code>!رای</code>, run from the dashboard or the cockpit.</p>
+        </div>
+        <div class="card">
+          <span class="badge built">Built</span>
+          <h3>Kick + QR login</h3>
+          <p>Log in with Kick, or scan a QR code from your phone so the desktop logs in — one complete connection, once.</p>
+        </div>
+        <div class="card">
+          <span class="badge built">Built</span>
+          <h3>Telegram control</h3>
+          <p>Bot <a href="https://t.me/PatoghKickBot">@PatoghKickBot</a> with 18 commands, plus a hidden Mini App cockpit for control from anywhere.</p>
+        </div>
+        <div class="card">
+          <span class="badge partial">Partial</span>
+          <h3>Donofa donations</h3>
+          <p>Donation goal display (ring / bar, latest donations). Live donations end-to-end are still being fixed.</p>
+        </div>
+        <div class="card">
+          <span class="badge partial">Partial</span>
+          <h3>Custom commands &amp; timers</h3>
+          <p>Per-channel custom commands and timers, managed from the dashboard. Management in the dashboard is still being made consistent.</p>
+        </div>
+        <div class="card">
+          <span class="badge soon">Coming soon</span>
+          <h3>OBS overlays</h3>
+          <p>Donation goal bar, chat on screen, follow / donate / sub / gift alerts — plus a private streamer-only monitor inside OBS that never appears on the live stream.</p>
+        </div>
+        <div class="card">
+          <span class="badge soon">Coming soon</span>
+          <h3>TTS &amp; clips</h3>
+          <p>Text-to-speech, viewer voice messages, and clip creation (<code>!clip</code>) — Kick has no official clip API, so this needs the project's own recording.</p>
+        </div>
+        <div class="card">
+          <span class="badge soon">Coming soon</span>
+          <h3>Social links</h3>
+          <p>Enter your Instagram, X, Telegram and YouTube IDs once; the site auto-creates <code>!insta</code> <code>!x</code> <code>!تلگرام</code> <code>!یوتیوب</code> and shows those pages' follower counts on the dashboard.</p>
+        </div>
+        <div class="card">
+          <span class="badge soon">Coming soon</span>
+          <h3>AI — Ultra plan</h3>
+          <p>AI chat, auto title and category. Ultra is deferred; the first build is fully rule-based. The future "Patogh-e-Hooshmand" section will tease it.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="commands">
+      <h2>Commands</h2>
+      <p class="sub">Built-in Kick chat commands, as listed in the live guide. Each command can be toggled per channel; a disabled command stays silent. See the <a href="README.md#command-reference">full command reference in the README</a>, including Telegram commands.</p>
+      <div class="cmd-wrap">
+        <table class="cmd-table">
+          <thead>
+            <tr><th>Group</th><th>Commands</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Market, weather, time</td><td><code>!دلار</code> / <code>!usd</code>, <code>!یورو</code> / <code>!eur</code>, <code>!ارز</code>, <code>!سکه</code> / <code>!طلا</code>, <code>!هوا [شهر]</code>, <code>!ساعت</code>, <code>!تاریخ</code></td></tr>
+            <tr><td>General &amp; help</td><td><code>!راهنما</code> / <code>!help</code> / <code>!دستورات</code></td></tr>
+            <tr><td>Stream</td><td><code>!عنوان</code> / <code>!title</code>, <code>!کتگوری</code> / <code>!category</code>, <code>!بیننده</code> / <code>!viewers</code>, <code>!uptime</code></td></tr>
+            <tr><td>Loyalty</td><td><code>!امتیاز</code>, <code>!سطح</code> / <code>!level</code>, <code>!xp</code>, <code>!استریک</code> / <code>!streak</code>, <code>!بلیت</code> / <code>!tickets</code>, <code>!تماشا</code> / <code>!watchtime</code>, <code>!top</code>, <code>!فروشگاه</code> / <code>!shop</code>, <code>!خرید</code> / <code>!buy</code></td></tr>
+            <tr><td>Fun</td><td><code>!8ball</code>, <code>!جوک</code> / <code>!joke</code>, <code>!معما</code></td></tr>
+            <tr><td>Raffle &amp; poll</td><td><code>!شرکت</code> (join), <code>!رای number</code> (vote)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="how">
+      <h2>How it works</h2>
+      <p class="sub">Three steps, then the bot is in your chat.</p>
+      <div class="steps">
+        <div class="step">
+          <div class="num">1</div>
+          <h3>Log in with Kick or QR</h3>
+          <p>Log in with your Kick account, or scan a QR code from your phone so the desktop logs in. One complete connection, once — tokens are stored durably and refreshed automatically.</p>
+        </div>
+        <div class="step">
+          <div class="num">2</div>
+          <h3>Moderate the bot</h3>
+          <p>In your own channel's chat, send <code>/mod PATOGHbot</code>. The bot then answers commands and can moderate.</p>
+        </div>
+        <div class="step">
+          <div class="num">3</div>
+          <h3>Complete the connections wizard</h3>
+          <p>A 4-step wizard checks Kick, the bot, Telegram (private chat or mods group) and your Donofa key, with live status for each.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="plans">
+      <h2>Plans</h2>
+      <p class="sub">Three plans: Free, Pro, Ultra. Ultra is the only plan with AI, and its launch is deferred — launch is Free + Pro only.</p>
+      <div class="plans">
+        <div class="plan">
+          <h3>Free</h3>
+          <p class="price">Price: not decided yet</p>
+          <ul>
+            <li>Kick + QR login</li>
+            <li>Live cockpit with chat, badges, emotes</li>
+            <li>Basic info commands</li>
+            <li>Donation goal display</li>
+            <li>Basic dashboard and reports</li>
+            <li>Basic OBS widgets</li>
+          </ul>
+        </div>
+        <div class="plan featured">
+          <h3>Pro</h3>
+          <p class="price">Price: not decided yet</p>
+          <ul>
+            <li>Everything in Free</li>
+            <li>Telegram bot + Mini App cockpit</li>
+            <li>Song requests and streamer playlist</li>
+            <li>TTS and redeem sounds</li>
+            <li>Points, shop, XP, streaks, watch time</li>
+            <li>Full Donofa, full OBS alerts and control</li>
+            <li>Unlimited moderators and roles</li>
+          </ul>
+        </div>
+        <div class="plan">
+          <h3>Ultra</h3>
+          <p class="price">Coming later — not at launch</p>
+          <ul>
+            <li>AI chat</li>
+            <li>Auto title and category</li>
+            <li>Everything in Pro</li>
+          </ul>
+        </div>
+      </div>
+      <p class="sub" style="margin-top:16px">Prices are not decided. Any price shown on the live site is a placeholder and must not be treated as real.</p>
+    </section>
+
+    <section id="status">
+      <h2>Status</h2>
+      <div class="status">
+        <p><strong>Active development — as of 2026-12-09.</strong> The AI Studio build is the main build and Kick login works. Known open issues: moderator detection (the site does not yet accept <code>/mod PATOGHbot</code>), Donofa live donations, and demo data shown in the preview. The full, honest status — including every open issue — is in the <a href="README.md#project-status">README</a>. The live site is the current state.</p>
+      </div>
+      <div class="links" style="margin-top:24px">
+        <a class="btn" href="https://patoghbot.ai.studio">Live site</a>
+        <a class="btn ghost" href="https://t.me/PatoghKickBot">Telegram: @PatoghKickBot</a>
+        <a class="btn ghost" href="https://kick.com/PATOGHbot">Kick: PATOGHbot</a>
+        <a class="btn ghost" href="README.md">Full project reference</a>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap row">
+    <span>PatoghBot / پاتوق‌بات — Persian bot and live cockpit for Kick streamers.</span>
+    <span><a href="index-fa.html">نسخه فارسی</a> · <a href="README.md">README</a> · <a href="README-fa.md">README فارسی</a></span>
+  </div>
+</footer>
+
+</body>
+</html>
