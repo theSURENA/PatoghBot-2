@@ -43,8 +43,10 @@ function sanitizeScopes(raw) {
   return [...new Set(parts)].join(' ');
 }
 
+const rawKickRedirectOverride = clean(env.KICK_REDIRECT_URI);
 const publicUrl = cleanUrlOverride(env.PUBLIC_URL);
-const kickRedirectUri = cleanUrlOverride(env.KICK_REDIRECT_URI);
+const kickRedirectUri = cleanUrlOverride(rawKickRedirectOverride);
+const kickRedirectOverrideInvalid = Boolean(rawKickRedirectOverride && !kickRedirectUri);
 
 const DEFAULT_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe';
 const MODERATION_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban';
@@ -63,6 +65,8 @@ module.exports = {
     clientId: clean(env.KICK_CLIENT_ID),
     clientSecret: clean(env.KICK_CLIENT_SECRET),
     redirectUri: kickRedirectUri,
+    redirectOverrideInvalid: kickRedirectOverrideInvalid,
+    redirectRawOverride: kickRedirectOverrideInvalid ? rawKickRedirectOverride.slice(0, 200) : '',
     authUrl: 'https://id.kick.com/oauth/authorize',
     tokenUrl: 'https://id.kick.com/oauth/token',
     apiBase: 'https://api.kick.com',
@@ -77,5 +81,6 @@ module.exports = {
   },
   telegram: {
     token: env.TELEGRAM_BOT_TOKEN || '',
+    miniAppUrl: cleanUrlOverride(env.TELEGRAM_MINI_APP_URL),
   },
 };

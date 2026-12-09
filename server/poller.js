@@ -5,7 +5,7 @@ const bot = require('./bot');
 const categories = require('./categories');
 const realtime = require('./realtime');
 const { log } = require('./log');
-const { DAY, getSettings } = require('./channels');
+const { DAY, isBotEnabled, isFeatureEnabled, getSettings } = require('./channels');
 
 const EVERY_MS = 15e3;
 
@@ -15,6 +15,11 @@ async function syncChannel(id) {
   const data = await kick.api('/public/v1/channels', { channelId: id, query: { broadcaster_user_id: id } });
   const c = data.data?.[0];
   if (!c) return;
+
+  const chatroomId = Number(c.chatroom?.id ?? c.chatroom_id);
+  if (Number.isSafeInteger(chatroomId) && chatroomId > 0) {
+    db.prepare('UPDATE channels SET chatroom_id = COALESCE(chatroom_id, ?) WHERE id = ?').run(chatroomId, id);
+  }
 
   const live = !!c.stream?.is_live;
   const viewers = live ? Number(c.stream.viewer_count) || 0 : 0;
@@ -37,13 +42,28 @@ async function syncChannel(id) {
 }
 
 function runTimers(id) {
-  if (getSettings(id).muted) return;
+  const settings = getSettings(id);
+  if (!isFeatureEnabled(settings, 'timers')) return;
   if (!db.prepare('SELECT is_live FROM live_state WHERE channel_id = ?').get(id)?.is_live) return;
   const now = Date.now();
   for (const t of db.prepare('SELECT * FROM timers WHERE channel_id = ? AND enabled = 1').all(id)) {
     if (now - t.last_sent < t.interval_sec * 1000) continue;
     db.prepare('UPDATE timers SET last_sent = ? WHERE id = ?').run(now, t.id);
     bot.say(id, t.message).catch((e) => log('warn', 'timer', e.message, id));
+  }
+}
+
+function flushReminders(channelId = null) {
+  const now = Date.now();
+  const due = channelId
+    ? db.prepare('SELECT * FROM chat_reminders WHERE channel_id = ? AND fired = 0 AND fire_at <= ? ORDER BY fire_at ASC LIMIT 20').all(channelId, now)
+    : db.prepare('SELECT * FROM chat_reminders WHERE fired = 0 AND fire_at <= ? ORDER BY fire_at ASC LIMIT 20').all(now);
+  for (const r of due) {
+    db.prepare('UPDATE chat_reminders SET fired = 1 WHERE id = ?').run(r.id);
+    const settings = getSettings(r.channel_id);
+    if (!isBotEnabled(settings)) continue;
+    const tag = r.created_by ? ` (@${r.created_by})` : '';
+    bot.say(r.channel_id, `یادآور${tag}: ${r.message}`).catch((e) => log('warn', 'reminder', e.message, r.channel_id));
   }
 }
 
@@ -57,6 +77,7 @@ async function tick() {
       log('warn', 'poll', e.message, id);
     }
   }
+  flushReminders();
   db.prepare('DELETE FROM viewer_samples WHERE at < ?').run(Date.now() - 2 * DAY);
 }
 
@@ -65,4 +86,4 @@ function start() {
   setInterval(tick, EVERY_MS).unref();
 }
 
-module.exports = { start };
+module.exports = { start, flushReminders, runTimers };

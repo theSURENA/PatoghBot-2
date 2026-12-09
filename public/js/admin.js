@@ -1,0 +1,1133 @@
+(function () {
+  const { $, $$, el, fmt, toFa, ago, toast } = window.PB;
+
+  // Keep admin token strictly in JS memory (never in localStorage or sessionStorage).
+  let adminToken = '';
+  let activeTab = 'overview';
+  let flagsCache = [];
+  let streamersState = { q: '', plan: '', live: '', page: 1, selectedId: null };
+  let commandsState = { q: '', page: 1, editingId: null };
+  let healthState = { level: '', logPage: 1, auditPage: 1 };
+  let supportState = { q: '', status: 'open', page: 1 };
+
+  const PANELS = {
+    overview: () => $('#panelOverview'),
+    streamers: () => $('#panelStreamers'),
+    flags: () => $('#panelFlags'),
+    commands: () => $('#panelCommands'),
+    health: () => $('#panelHealth'),
+    broadcast: () => $('#panelBroadcast'),
+    support: () => $('#panelSupport'),
+    plans: () => $('#panelPlans'),
+  };
+
+  function clearNode(node) {
+    while (node && node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function showGate(errorMsg = '') {
+    adminToken = '';
+    $('#adminShell').hidden = true;
+    $('#gateView').hidden = false;
+    const errBox = $('#gateError');
+    if (errorMsg) {
+      errBox.textContent = errorMsg;
+      errBox.hidden = false;
+    } else {
+      errBox.hidden = true;
+    }
+    $('#adminKeyInput').value = '';
+  }
+
+  function showShell(actor = 'مالک سایت') {
+    $('#gateView').hidden = true;
+    $('#adminShell').hidden = false;
+    $('#actorMeta').textContent = actor;
+  }
+
+  async function adminApi(path, opts = {}) {
+    const init = {
+      method: opts.method || 'GET',
+      credentials: 'omit',
+      headers: {},
+    };
+    if (adminToken) init.headers.Authorization = `Bearer ${adminToken}`;
+    if (opts.body !== undefined) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(opts.body);
+    }
+    const res = await fetch(`/admin/api${path}`, init);
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 403 && path !== '/login') {
+      showGate(data.message || 'دسترسی نداری');
+      const err = new Error(data.message || 'دسترسی نداری');
+      err.status = 403;
+      throw err;
+    }
+    if (!res.ok) {
+      const err = new Error(data.message || 'خطا در اجرای درخواست');
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function confirmDialog({ title, desc, preview = '' }) {
+    return new Promise((resolve) => {
+      const modal = $('#confirmDialog');
+      $('#confirmTitle').textContent = title || 'تایید نهایی';
+      $('#confirmDesc').textContent = desc || '';
+      const pre = $('#confirmPreview');
+      if (preview) {
+        pre.textContent = preview;
+        pre.hidden = false;
+      } else {
+        pre.textContent = '';
+        pre.hidden = true;
+      }
+      modal.hidden = false;
+      const cancelBtn = $('#confirmCancelBtn');
+      const okBtn = $('#confirmOkBtn');
+
+      const cleanup = (ans) => {
+        modal.hidden = true;
+        cancelBtn.removeEventListener('click', onCancel);
+        okBtn.removeEventListener('click', onOk);
+        resolve(ans);
+      };
+      const onCancel = () => cleanup(false);
+      const onOk = () => cleanup(true);
+      cancelBtn.addEventListener('click', onCancel);
+      okBtn.addEventListener('click', onOk);
+    });
+  }
+
+  function buildPager(meta, onPage) {
+    const wrap = el('div', 'adm-pager');
+    wrap.append(el('span', '', `صفحه ${toFa(meta.page)} از ${toFa(meta.pages)} (کل: ${fmt(meta.total)})`));
+    const btns = el('div', 'adm-pager-btns');
+    const prev = el('button', 'btn sm ghost', 'قبلی');
+    prev.type = 'button';
+    prev.disabled = meta.page <= 1;
+    prev.addEventListener('click', () => onPage(meta.page - 1));
+    const next = el('button', 'btn sm ghost', 'بعدی');
+    next.type = 'button';
+    next.disabled = meta.page >= meta.pages;
+    next.addEventListener('click', () => onPage(meta.page + 1));
+    btns.append(prev, next);
+    wrap.append(btns);
+    return wrap;
+  }
+
+  function kpiCard(label, val, sub = '') {
+    const c = el('div', 'adm-kpi');
+    c.append(el('span', 'adm-kpi-label', label));
+    c.append(el('span', 'adm-kpi-val num', val));
+    if (sub) c.append(el('span', 'adm-kpi-sub', sub));
+    return c;
+  }
+
+  function formatDuration(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h > 0) return `${fmt(h)} ساعت و ${fmt(m)} دقیقه`;
+    return `${fmt(m)} دقیقه`;
+  }
+
+  function planLabel(id) {
+    if (id === 'pro') return 'پرو';
+    if (id === 'ultra') return 'الترا';
+    return 'رایگان';
+  }
+
+  function roleLabel(role) {
+    return {
+      all: 'همه',
+      subscriber: 'ساب‌اسکرایبر',
+      vip: 'VIP',
+      moderator: 'مادریتور',
+      broadcaster: 'استریمر',
+    }[role] || 'همه';
+  }
+
+  // ---------- 1. Overview ----------
+
+  async function renderOverview() {
+    const panel = PANELS.overview();
+    clearNode(panel);
+    panel.append(el('div', 'adm-sec-head', ''));
+    panel.firstChild.append(el('h2', '', 'نمای کلی سایت'));
+
+    const d = await adminApi('/overview');
+    const grid = el('div', 'adm-kpi-grid');
+    grid.append(
+      kpiCard('کل استریمرها', fmt(d.streamers.total), `متصل به Kick: ${fmt(d.streamers.kick_connected)}`),
+      kpiCard('استریمرهای زنده الان', fmt(d.streamers.live_now), `بینندگان زنده: ${fmt(d.streamers.live_viewers)}`),
+      kpiCard('پیام چت امروز', fmt(d.activity_today.chat_messages), `پیام ربات امروز: ${fmt(d.activity_today.bot_messages)}`),
+      kpiCard('دونیت امروز', fmt(d.activity_today.donations_count), `${fmt(d.activity_today.donations_amount)} تومان`),
+      kpiCard('درخواست API امروز', fmt(d.api_usage.today.total_requests), `خطای سرور: ${fmt(d.api_usage.today.error_requests)}`),
+      kpiCard('سوالات باز پشتیبانی', fmt(d.support_open), `خطاهای ۲۴ ساعت: ${fmt(d.errors_24h)}`),
+    );
+    panel.append(grid);
+
+    const twoCol = el('div', 'adm-health-grid');
+    const sysCard = el('section', 'adm-card');
+    sysCard.append(el('h3', 'adm-card-title', 'وضعیت سرور و دیتابیس'));
+    const sysRows = [
+      ['دیتابیس SQLite', d.system.db_ok ? `سالم (${fmt(d.system.db_size_kb)} کیلوبایت)` : 'خطا'],
+      ['آپ‌تایم سرور', formatDuration(d.system.uptime_sec)],
+      ['حافظه مصرفی', `${fmt(d.system.memory_mb)} مگابایت (${d.system.node})`],
+      ['اتصال تلگرام استریمرها', `${fmt(d.streamers.telegram_linked)} کانال`],
+      ['اتصال Donofa استریمرها', `${fmt(d.streamers.donofa_connected)} کانال`],
+      ['وب‌سوکت چت Kick', d.system.kick_chat_ws.connected ? `متصل (${fmt(d.system.kick_chat_ws.subscribed_rooms)} روم)` : 'قطع / در انتظار'],
+    ];
+    sysRows.forEach(([k, v]) => {
+      const kv = el('div', 'adm-kv');
+      kv.append(el('span', '', k), el('strong', '', v));
+      sysCard.append(kv);
+    });
+
+    const apiCard = el('section', 'adm-card');
+    apiCard.append(el('h3', 'adm-card-title', 'مصرف API به تفکیک مسیر (امروز)'));
+    const t = d.api_usage.today;
+    const apiRows = [
+      ['API داشبورد و کاکپیت (/api)', fmt(t.api_requests)],
+      ['مینی‌اپ تلگرام (/api/tg)', fmt(t.tg_requests)],
+      ['وب‌هوک‌های Kick (/webhooks)', fmt(t.webhook_requests)],
+      ['احراز هویت (/auth)', fmt(t.auth_requests)],
+      ['پنل مدیریت (/admin/api)', fmt(t.admin_requests)],
+      ['جمع کل ثبت‌شده از ابتدا', fmt(d.api_usage.totals.total_requests)],
+    ];
+    apiRows.forEach(([k, v]) => {
+      const kv = el('div', 'adm-kv');
+      kv.append(el('span', '', k), el('strong', 'num', v));
+      apiCard.append(kv);
+    });
+
+    twoCol.append(sysCard, apiCard);
+    panel.append(twoCol);
+  }
+
+  // ---------- 2. Streamers ----------
+
+  async function renderStreamers() {
+    const panel = PANELS.streamers();
+    clearNode(panel);
+    const head = el('div', 'adm-sec-head');
+    head.append(el('h2', '', 'مدیریت استریمرها'));
+    panel.append(head);
+
+    if (!flagsCache.length) {
+      const fRes = await adminApi('/flags').catch(() => ({ items: [] }));
+      flagsCache = fRes.items || [];
+    }
+
+    const filterCard = el('div', 'adm-card');
+    const bar = el('form', 'adm-toolbar');
+    const qInput = el('input', 'adm-input');
+    qInput.type = 'search';
+    qInput.placeholder = 'جستجو با نام کانال، اسلاگ یا شناسه...';
+    qInput.value = streamersState.q;
+
+    const planSel = el('select', 'adm-select');
+    [['', 'همه پلن‌ها'], ['free', 'رایگان'], ['pro', 'پرو'], ['ultra', 'الترا']].forEach(([val, lbl]) => {
+      const o = el('option', '', lbl);
+      o.value = val;
+      if (val === streamersState.plan) o.selected = true;
+      planSel.append(o);
+    });
+
+    const liveSel = el('select', 'adm-select');
+    [['', 'همه وضعیت‌ها'], ['live', 'فقط زنده'], ['offline', 'آفلاین']].forEach(([val, lbl]) => {
+      const o = el('option', '', lbl);
+      o.value = val;
+      if (val === streamersState.live) o.selected = true;
+      liveSel.append(o);
+    });
+
+    const searchBtn = el('button', 'btn sm primary', 'جستجو');
+    searchBtn.type = 'submit';
+    bar.append(qInput, planSel, liveSel, searchBtn);
+    bar.addEventListener('submit', (e) => {
+      e.preventDefault();
+      streamersState.q = qInput.value.trim();
+      streamersState.plan = planSel.value;
+      streamersState.live = liveSel.value;
+      streamersState.page = 1;
+      renderStreamers();
+    });
+    filterCard.append(bar);
+    panel.append(filterCard);
+
+    const params = new URLSearchParams({
+      page: String(streamersState.page),
+      limit: '10',
+      q: streamersState.q,
+      plan: streamersState.plan,
+      live: streamersState.live,
+    });
+    const data = await adminApi(`/streamers?${params.toString()}`);
+
+    const listCard = el('div', 'adm-card');
+    if (!data.items.length) {
+      listCard.append(el('p', 'adm-sub', 'هیچ استریمری با این فیلتر پیدا نشد.'));
+      panel.append(listCard);
+      return;
+    }
+
+    const wrap = el('div', 'adm-table-wrap');
+    const tbl = el('table', 'adm-table');
+    const thead = el('thead');
+    const hrow = el('tr');
+    ['کانال', 'پلن', 'اتصال‌ها', 'وضعیت استریم', 'تاریخ عضویت', 'اقدامات'].forEach((h) => hrow.append(el('th', '', h)));
+    thead.append(hrow);
+    tbl.append(thead);
+
+    const tbody = el('tbody');
+    let selectedStreamer = null;
+
+    data.items.forEach((s) => {
+      if (streamersState.selectedId === s.id) selectedStreamer = s;
+      const tr = el('tr');
+
+      const nameTd = el('td');
+      nameTd.append(el('strong', 'ltr', s.username || s.slug));
+      nameTd.append(el('div', 'adm-sub ltr', `#${s.id} · پیام امروز: ${fmt(s.messages_today)}`));
+      tr.append(nameTd);
+
+      const planTd = el('td');
+      const pSel = el('select', 'adm-select adm-select-sm');
+      [['free', 'رایگان'], ['pro', 'پرو'], ['ultra', 'الترا']].forEach(([val, lbl]) => {
+        const o = el('option', '', lbl);
+        o.value = val;
+        if (val === s.plan) o.selected = true;
+        pSel.append(o);
+      });
+      pSel.addEventListener('change', async () => {
+        await adminApi(`/streamers/${s.id}/plan`, { method: 'PATCH', body: { plan: pSel.value } });
+        toast(`پلن ${s.username} به «${planLabel(pSel.value)}» تغییر کرد`);
+        renderStreamers();
+      });
+      planTd.append(pSel);
+      tr.append(planTd);
+
+      const connTd = el('td');
+      const connBox = el('div', 'adm-row-actions');
+      connBox.append(
+        el('span', `adm-tag ${s.kick_connected ? 'ok' : 'bad'}`, s.kick_connected ? 'Kick ✓' : 'Kick ✗'),
+        el('span', `adm-tag ${s.telegram_linked ? 'ok' : ''}`, s.telegram_linked ? 'تلگرام ✓' : 'تلگرام —'),
+        el('span', `adm-tag ${s.donofa_configured ? 'ok' : ''}`, s.donofa_configured ? `Donofa (${s.donofa_hint})` : 'Donofa —'),
+      );
+      connTd.append(connBox);
+      tr.append(connTd);
+
+      const liveTd = el('td');
+      liveTd.append(el('span', `adm-tag ${s.is_live ? 'ok' : ''}`, s.is_live ? `زنده (${fmt(s.viewers)})` : 'آفلاین'));
+      tr.append(liveTd);
+
+      const dateTd = el('td');
+      dateTd.append(el('span', '', new Date(s.created_at).toLocaleDateString('fa-IR')));
+      tr.append(dateTd);
+
+      const actTd = el('td');
+      const acts = el('div', 'adm-row-actions');
+      const botBtn = el('button', `adm-switch ${s.bot_enabled ? 'on' : 'off'}`, s.bot_enabled ? 'ربات روشن' : 'ربات خاموش');
+      botBtn.type = 'button';
+      botBtn.addEventListener('click', async () => {
+        await adminApi(`/streamers/${s.id}/bot`, { method: 'PATCH', body: { enabled: !s.bot_enabled } });
+        toast(`ربات کانال ${s.username} ${!s.bot_enabled ? 'روشن' : 'خاموش'} شد`);
+        renderStreamers();
+      });
+
+      const featBtn = el('button', 'btn sm ghost', streamersState.selectedId === s.id ? 'بستن قابلیت‌ها' : 'قابلیت‌ها');
+      featBtn.type = 'button';
+      featBtn.addEventListener('click', () => {
+        streamersState.selectedId = streamersState.selectedId === s.id ? null : s.id;
+        renderStreamers();
+      });
+
+      acts.append(botBtn, featBtn);
+      actTd.append(acts);
+      tr.append(actTd);
+      tbody.append(tr);
+    });
+
+    tbl.append(tbody);
+    wrap.append(tbl);
+    listCard.append(wrap);
+    listCard.append(buildPager(data, (p) => {
+      streamersState.page = p;
+      renderStreamers();
+    }));
+
+    if (selectedStreamer) {
+      const box = el('div', 'adm-drawer-box');
+      box.append(el('h3', 'adm-card-title', `کنترل قابلیت‌های اختصاصی کانال: ${selectedStreamer.username}`));
+      const disabledSet = new Set(selectedStreamer.admin_disabled_features || []);
+      const fGrid = el('div', 'adm-check-row');
+      flagsCache.forEach((f) => {
+        const enabledForChannel = !disabledSet.has(f.key);
+        const btn = el('button', `adm-switch ${enabledForChannel ? 'on' : 'off'}`, `${f.label}: ${enabledForChannel ? 'فعال' : 'مسدود'}`);
+        btn.type = 'button';
+        btn.addEventListener('click', async () => {
+          await adminApi(`/streamers/${selectedStreamer.id}/feature`, {
+            method: 'PATCH',
+            body: { feature: f.key, enabled: !enabledForChannel },
+          });
+          toast(`${f.label} برای ${selectedStreamer.username} ${!enabledForChannel ? 'فعال' : 'غیرفعال'} شد`);
+          renderStreamers();
+        });
+        fGrid.append(btn);
+      });
+      box.append(fGrid);
+      listCard.append(box);
+    }
+
+    panel.append(listCard);
+  }
+
+  // ---------- 3. Global Feature Flags ----------
+
+  async function renderFlags() {
+    const panel = PANELS.flags();
+    clearNode(panel);
+    const head = el('div', 'adm-sec-head');
+    head.append(el('h2', '', 'کلیدهای قابلیت سراسری'));
+    head.append(el('p', 'adm-sub', 'تغییر هر کلید فوراً برای تمام استریمرهای سایت اعمال می‌شود.'));
+    panel.append(head);
+
+    const data = await adminApi('/flags');
+    flagsCache = data.items || [];
+    const grid = el('div', 'adm-flag-grid');
+
+    flagsCache.forEach((flag) => {
+      const card = el('div', 'adm-flag-card');
+      const info = el('div');
+      info.append(el('h3', '', flag.label));
+      info.append(el('p', '', flag.description || flag.key));
+      info.append(el('span', 'adm-tag', `${flag.category} · ${flag.key}`));
+
+      const sw = el('button', `adm-switch ${flag.enabled ? 'on' : 'off'}`, flag.enabled ? 'روشن' : 'خاموش');
+      sw.type = 'button';
+      sw.setAttribute('aria-pressed', String(flag.enabled));
+      sw.addEventListener('click', async () => {
+        await adminApi(`/flags/${encodeURIComponent(flag.key)}`, {
+          method: 'PATCH',
+          body: { enabled: !flag.enabled },
+        });
+        toast(`قابلیت «${flag.label}» در کل سایت ${!flag.enabled ? 'روشن' : 'خاموش'} شد`);
+        renderFlags();
+      });
+
+      card.append(info, sw);
+      grid.append(card);
+    });
+
+    panel.append(grid);
+  }
+
+  // ---------- 4. Global Commands ----------
+
+  async function renderCommands() {
+    const panel = PANELS.commands();
+    clearNode(panel);
+    const head = el('div', 'adm-sec-head');
+    head.append(el('h2', '', 'دستورهای سراسری ربات'));
+    head.append(el('p', 'adm-sub', 'این دستورها در چت همه کانال‌های استریمرها به‌طور خودکار کار می‌کنند.'));
+    panel.append(head);
+
+    const formCard = el('div', 'adm-card');
+    formCard.append(el('h3', 'adm-card-title', commandsState.editingId ? 'ویرایش دستور سراسری' : 'افزودن دستور سراسری جدید'));
+    const form = el('form', 'adm-form-grid');
+
+    const nameIn = el('input', 'adm-input');
+    nameIn.placeholder = 'نام دستور بدون ! (مثلاً قوانین)';
+    nameIn.required = true;
+
+    const aliasesIn = el('input', 'adm-input');
+    aliasesIn.placeholder = 'نام‌های جایگزین با ویرگول (مثلاً rules,ghavanin)';
+
+    const cdIn = el('input', 'adm-input ltr');
+    cdIn.type = 'number';
+    cdIn.min = '0';
+    cdIn.max = '3600';
+    cdIn.value = '10';
+
+    const roleSel = el('select', 'adm-select');
+    [['all', 'همه'], ['subscriber', 'ساب‌اسکرایبر'], ['vip', 'VIP'], ['moderator', 'مادریتور'], ['broadcaster', 'استریمر']].forEach(([v, l]) => {
+      const o = el('option', '', l);
+      o.value = v;
+      roleSel.append(o);
+    });
+
+    const respIn = el('textarea', 'adm-textarea');
+    respIn.placeholder = 'متن پاسخ دستور (پشتیبانی از {user}، {channel}، {title}، {category}، {viewers})';
+    respIn.required = true;
+
+    const wrapField = (lbl, input, cls = '') => {
+      const d = el('div', cls);
+      const l = el('label', 'adm-label', lbl);
+      d.append(l, input);
+      return d;
+    };
+
+    const submitRow = el('div', 'adm-row-actions adm-form-full');
+    const saveBtn = el('button', 'btn primary', commandsState.editingId ? 'ذخیره تغییرات' : 'افزودن دستور سراسری');
+    saveBtn.type = 'submit';
+    submitRow.append(saveBtn);
+
+    if (commandsState.editingId) {
+      const cancelEdit = el('button', 'btn ghost', 'انصراف از ویرایش');
+      cancelEdit.type = 'button';
+      cancelEdit.addEventListener('click', () => {
+        commandsState.editingId = null;
+        renderCommands();
+      });
+      submitRow.append(cancelEdit);
+    }
+
+    form.append(
+      wrapField('نام دستور', nameIn),
+      wrapField('نام‌های جایگزین', aliasesIn),
+      wrapField('کول‌داون (ثانیه)', cdIn),
+      wrapField('سطح دسترسی', roleSel),
+      wrapField('پاسخ دستور', respIn, 'adm-form-full'),
+      submitRow,
+    );
+
+    const params = new URLSearchParams({
+      page: String(commandsState.page),
+      limit: '10',
+      q: commandsState.q,
+    });
+    const data = await adminApi(`/commands?${params.toString()}`);
+
+    if (commandsState.editingId) {
+      const target = (data.items || []).find((c) => c.id === commandsState.editingId);
+      if (target) {
+        nameIn.value = target.name;
+        aliasesIn.value = (target.aliases || []).join(', ');
+        cdIn.value = String(target.cooldown_sec ?? 10);
+        roleSel.value = target.required_role || 'all';
+        respIn.value = target.response;
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        name: nameIn.value.trim(),
+        aliases: aliasesIn.value,
+        cooldown_sec: Number(cdIn.value),
+        required_role: roleSel.value,
+        response: respIn.value.trim(),
+      };
+      if (commandsState.editingId) {
+        await adminApi(`/commands/${commandsState.editingId}`, { method: 'PATCH', body });
+        toast('دستور سراسری ویرایش شد');
+        commandsState.editingId = null;
+      } else {
+        await adminApi('/commands', { method: 'POST', body });
+        toast('دستور سراسری به همه کانال‌ها اضافه شد');
+      }
+      renderCommands();
+    });
+
+    formCard.append(form);
+    panel.append(formCard);
+
+    const listCard = el('div', 'adm-card');
+    const searchForm = el('form', 'adm-toolbar');
+    const qIn = el('input', 'adm-input');
+    qIn.type = 'search';
+    qIn.placeholder = 'جستجو در دستورهای سراسری...';
+    qIn.value = commandsState.q;
+    const sBtn = el('button', 'btn sm ghost', 'جستجو');
+    sBtn.type = 'submit';
+    searchForm.append(qIn, sBtn);
+    searchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      commandsState.q = qIn.value.trim();
+      commandsState.page = 1;
+      renderCommands();
+    });
+    listCard.append(searchForm);
+
+    if (!data.items.length) {
+      listCard.append(el('p', 'adm-sub', 'هنوز دستور سراسری ثبت نشده است.'));
+      panel.append(listCard);
+      return;
+    }
+
+    const wrap = el('div', 'adm-table-wrap');
+    wrap.style.marginTop = '12px';
+    const tbl = el('table', 'adm-table');
+    const thead = el('thead');
+    const hrow = el('tr');
+    ['دستور', 'پاسخ', 'سطح / استفاده', 'وضعیت', 'اقدامات'].forEach((h) => hrow.append(el('th', '', h)));
+    thead.append(hrow);
+    tbl.append(thead);
+
+    const tbody = el('tbody');
+    data.items.forEach((cmd) => {
+      const tr = el('tr');
+      const nTd = el('td');
+      nTd.append(el('strong', 'ltr', `!${cmd.name}`));
+      if (cmd.aliases && cmd.aliases.length) {
+        nTd.append(el('div', 'adm-sub ltr', cmd.aliases.map((a) => `!${a}`).join('، ')));
+      }
+      const rTd = el('td');
+      rTd.textContent = cmd.response;
+
+      const uTd = el('td');
+      uTd.textContent = `${roleLabel(cmd.required_role)} · ${fmt(cmd.uses)} بار`;
+
+      const sTd = el('td');
+      const sw = el('button', `adm-switch ${cmd.enabled ? 'on' : 'off'}`, cmd.enabled ? 'فعال' : 'خاموش');
+      sw.type = 'button';
+      sw.addEventListener('click', async () => {
+        await adminApi(`/commands/${cmd.id}`, { method: 'PATCH', body: { enabled: !cmd.enabled } });
+        toast(`دستور !${cmd.name} ${!cmd.enabled ? 'فعال' : 'خاموش'} شد`);
+        renderCommands();
+      });
+      sTd.append(sw);
+
+      const aTd = el('td');
+      const acts = el('div', 'adm-row-actions');
+      const editBtn = el('button', 'btn sm ghost', 'ویرایش');
+      editBtn.type = 'button';
+      editBtn.addEventListener('click', () => {
+        commandsState.editingId = cmd.id;
+        renderCommands();
+      });
+      const delBtn = el('button', 'btn sm danger-ghost', 'حذف');
+      delBtn.type = 'button';
+      delBtn.addEventListener('click', async () => {
+        await adminApi(`/commands/${cmd.id}`, { method: 'DELETE' });
+        toast(`دستور !${cmd.name} حذف شد`);
+        renderCommands();
+      });
+      acts.append(editBtn, delBtn);
+      aTd.append(acts);
+
+      tr.append(nTd, rTd, uTd, sTd, aTd);
+      tbody.append(tr);
+    });
+    tbl.append(tbody);
+    wrap.append(tbl);
+    listCard.append(wrap);
+    listCard.append(buildPager(data, (p) => {
+      commandsState.page = p;
+      renderCommands();
+    }));
+    panel.append(listCard);
+  }
+
+  // ---------- 5. System Health, Error Logs & Audit Log ----------
+
+  async function renderHealth() {
+    const panel = PANELS.health();
+    clearNode(panel);
+    const head = el('div', 'adm-sec-head');
+    head.append(el('h2', '', 'سلامت سیستم، خطاها و لاگ عملیات مالک'));
+    panel.append(head);
+
+    const logParams = new URLSearchParams({
+      page: String(healthState.logPage),
+      limit: '12',
+      level: healthState.level,
+    });
+    const [h, logs, audit] = await Promise.all([
+      adminApi('/health'),
+      adminApi(`/logs?${logParams.toString()}`),
+      adminApi(`/audit?page=${healthState.auditPage}&limit=12`),
+    ]);
+
+    const hGrid = el('div', 'adm-health-grid');
+    const c1 = el('div', 'adm-card');
+    c1.append(el('h3', 'adm-card-title', 'سرویس‌ها و اتصالات'));
+    [
+      ['دیتابیس', h.database.ok ? `سالم (${fmt(h.database.size_kb)} KB)` : 'خطا'],
+      ['اپ Kick', h.kick.client_configured ? `تنظیم‌شده (${h.kick.client_id_hint})` : 'تنظیم‌نشده'],
+      ['حساب PATOGHbot', h.kick.bot_account.configured ? `@${h.kick.bot_account.username}` : 'متصل نیست'],
+      ['وب‌سوکت چت Kick', h.kick.chat_ws.connected ? `متصل (${fmt(h.kick.chat_ws.subscribed_rooms)} روم)` : 'در انتظار'],
+      ['ربات تلگرام', h.telegram.configured ? `@${h.telegram.username || 'bot'} (${fmt(h.telegram.linked_channels)} کانال)` : 'تنظیم‌نشده'],
+      ['سرویس Donofa', `${fmt(h.donofa.connected_channels)} از ${fmt(h.donofa.configured_channels)} کانال زنده`],
+    ].forEach(([k, v]) => {
+      const kv = el('div', 'adm-kv');
+      kv.append(el('span', '', k), el('strong', '', v));
+      c1.append(kv);
+    });
+    hGrid.append(c1);
+    panel.append(hGrid);
+
+    // Logs card
+    const logsCard = el('div', 'adm-card');
+    const lHead = el('div', 'adm-sec-head');
+    lHead.append(el('h3', 'adm-card-title', 'لاگ سیستم و خطاهای اخیر'));
+    const lvlSel = el('select', 'adm-select adm-select-sm');
+    [['', 'همه سطوح'], ['error', 'فقط خطا (error)'], ['warn', 'هشدار (warn)'], ['info', 'اطلاعات (info)']].forEach(([v, l]) => {
+      const o = el('option', '', l);
+      o.value = v;
+      if (v === healthState.level) o.selected = true;
+      lvlSel.append(o);
+    });
+    lvlSel.addEventListener('change', () => {
+      healthState.level = lvlSel.value;
+      healthState.logPage = 1;
+      renderHealth();
+    });
+    lHead.append(lvlSel);
+    logsCard.append(lHead);
+
+    const lWrap = el('div', 'adm-table-wrap');
+    const lTbl = el('table', 'adm-table');
+    const lHeadRow = el('tr');
+    ['سطح', 'بخش', 'پیام', 'زمان'].forEach((t) => lHeadRow.append(el('th', '', t)));
+    lTbl.append(el('thead', '', ''));
+    lTbl.firstChild.append(lHeadRow);
+    const lBody = el('tbody');
+    (logs.items || []).forEach((r) => {
+      const tr = el('tr');
+      const lvlTd = el('td');
+      lvlTd.append(el('span', `adm-tag ${r.level === 'error' ? 'bad' : r.level === 'warn' ? 'warn' : 'ok'}`, r.level));
+      tr.append(lvlTd, el('td', 'ltr', r.source), el('td', '', r.message), el('td', '', ago(r.created_at)));
+      lBody.append(tr);
+    });
+    if (!logs.items.length) {
+      const tr = el('tr');
+      const td = el('td', '', 'لاگی ثبت نشده است');
+      td.colSpan = 4;
+      tr.append(td);
+      lBody.append(tr);
+    }
+    lTbl.append(lBody);
+    lWrap.append(lTbl);
+    logsCard.append(lWrap, buildPager(logs, (p) => {
+      healthState.logPage = p;
+      renderHealth();
+    }));
+    panel.append(logsCard);
+
+    // Audit card
+    const auditCard = el('div', 'adm-card');
+    auditCard.append(el('h3', 'adm-card-title', 'لاگ عملیات مالک (Audit Log)'));
+    const aWrap = el('div', 'adm-table-wrap');
+    const aTbl = el('table', 'adm-table');
+    const aHeadRow = el('tr');
+    ['انجام‌دهنده', 'عملیات', 'هدف', 'جزئیات', 'زمان'].forEach((t) => aHeadRow.append(el('th', '', t)));
+    aTbl.append(el('thead', '', ''));
+    aTbl.firstChild.append(aHeadRow);
+    const aBody = el('tbody');
+    (audit.items || []).forEach((r) => {
+      const tr = el('tr');
+      tr.append(
+        el('td', '', r.actor),
+        el('td', 'ltr', r.action),
+        el('td', '', r.target || '—'),
+        el('td', '', r.details || '—'),
+        el('td', '', ago(r.created_at)),
+      );
+      aBody.append(tr);
+    });
+    aTbl.append(aBody);
+    aWrap.append(aTbl);
+    auditCard.append(aWrap, buildPager(audit, (p) => {
+      healthState.auditPage = p;
+      renderHealth();
+    }));
+    panel.append(auditCard);
+  }
+
+  // ---------- 6. Telegram Broadcast ----------
+
+  async function renderBroadcast() {
+    const panel = PANELS.broadcast();
+    clearNode(panel);
+    const head = el('div', 'adm-sec-head');
+    head.append(el('h2', '', 'ارسال اعلان تلگرامی به استریمرها'));
+    panel.append(head);
+
+    const card = el('div', 'adm-card');
+    const planSel = el('select', 'adm-select');
+    [['all', 'همه استریمرهای متصل به تلگرام'], ['free', 'فقط پلن رایگان'], ['pro', 'فقط پلن پرو'], ['ultra', 'فقط پلن الترا']].forEach(([v, l]) => {
+      const o = el('option', '', l);
+      o.value = v;
+      planSel.append(o);
+    });
+
+    const targetStatus = el('div', 'adm-alert ok');
+    const msgInput = el('textarea', 'adm-textarea');
+    msgInput.placeholder = 'متن اعلان را بنویسید...';
+    const previewBox = el('pre', 'adm-preview', 'پیش‌نمایش متن اعلان اینجا نمایش داده می‌شود.');
+
+    async function refreshTargets() {
+      const t = await adminApi(`/broadcast/targets?plan=${encodeURIComponent(planSel.value)}`);
+      targetStatus.className = `adm-alert ${t.count > 0 && t.telegram_configured ? 'ok' : 'bad'}`;
+      if (!t.telegram_configured) {
+        targetStatus.textContent = 'توکن ربات تلگرام روی سرور تنظیم نشده است؛ امکان ارسال اعلان وجود ندارد.';
+      } else {
+        targetStatus.textContent = `گیرندگان آماده دریافت: ${fmt(t.count)} استریمر متصل به تلگرام`;
+      }
+      return t;
+    }
+
+    msgInput.addEventListener('input', () => {
+      previewBox.textContent = msgInput.value.trim() || 'پیش‌نمایش متن اعلان اینجا نمایش داده می‌شود.';
+    });
+    planSel.addEventListener('change', refreshTargets);
+
+    const sendBtn = el('button', 'btn primary', 'پیش‌نمایش و ارسال اعلان');
+    sendBtn.type = 'button';
+    sendBtn.addEventListener('click', async () => {
+      const text = msgInput.value.trim();
+      if (!text) return toast('متن پیام را وارد کنید', true);
+      const t = await refreshTargets();
+      if (!t.telegram_configured) return toast('توکن ربات تلگرام تنظیم نشده است', true);
+      if (t.count === 0) return toast('هیچ استریمری با تلگرام متصل برای این فیلتر وجود ندارد', true);
+
+      const ok = await confirmDialog({
+        title: 'تایید ارسال اعلان تلگرام',
+        desc: `این پیام برای ${fmt(t.count)} کانال متصل ارسال می‌شود. آیا مطمئن هستید؟`,
+        preview: text,
+      });
+      if (!ok) return;
+
+      const res = await adminApi('/broadcast', {
+        method: 'POST',
+        body: { message: text, plan_filter: planSel.value, confirm: true },
+      });
+      toast(`اعلان ارسال شد (${fmt(res.sent)} موفق، ${fmt(res.failed)} ناموفق)`);
+      msgInput.value = '';
+      renderBroadcast();
+    });
+
+    const lbl1 = el('label', 'adm-label', 'گروه هدف');
+    const lbl2 = el('label', 'adm-label', 'متن پیام اعلان');
+    lbl2.style.marginTop = '12px';
+    const lbl3 = el('label', 'adm-label', 'پیش‌نمایش زنده');
+    lbl3.style.marginTop = '12px';
+    const btnWrap = el('div', 'adm-row-actions');
+    btnWrap.style.marginTop = '12px';
+    btnWrap.append(sendBtn);
+
+    card.append(lbl1, planSel, targetStatus, lbl2, msgInput, lbl3, previewBox, btnWrap);
+    targetStatus.style.marginTop = '10px';
+    panel.append(card);
+
+    const [, hist] = await Promise.all([refreshTargets(), adminApi('/broadcasts')]);
+    const hCard = el('div', 'adm-card');
+    hCard.append(el('h3', 'adm-card-title', 'تاریخچه اعلان‌های ارسالی'));
+    if (!hist.items.length) {
+      hCard.append(el('p', 'adm-sub', 'هنوز اعلانی ارسال نشده است.'));
+    } else {
+      const stack = el('div', 'adm-stack');
+      hist.items.forEach((b) => {
+        const q = el('div', 'adm-q-card');
+        q.append(
+          el('div', 'adm-sub', `هدف: ${b.plan_filter} · موفق: ${fmt(b.sent_count)} / ${fmt(b.target_count)} · ${ago(b.created_at)}`),
+          el('div', '', b.message),
+        );
+        stack.append(q);
+      });
+      hCard.append(stack);
+    }
+    panel.append(hCard);
+  }
+
+  // ---------- 7. Support FAQ & Unanswered Questions ----------
+
+  async function renderSupport() {
+    const panel = PANELS.support();
+    clearNode(panel);
+    const head = el('div', 'adm-sec-head');
+    head.append(el('h2', '', 'پشتیبانی، راهنمای سایت و سوالات بی‌جواب'));
+    panel.append(head);
+
+    const params = new URLSearchParams({
+      q: supportState.q,
+      status: supportState.status,
+      page: String(supportState.page),
+      limit: '8',
+    });
+    const data = await adminApi(`/support?${params.toString()}`);
+
+    // Unanswered questions queue
+    const qCard = el('div', 'adm-card');
+    const qHead = el('div', 'adm-sec-head');
+    qHead.append(el('h3', 'adm-card-title', 'سوالات ثبت‌شده از کاربران'));
+    const stSel = el('select', 'adm-select adm-select-sm');
+    [['open', 'بی‌جواب (باز)'], ['answered', 'پاسخ‌داده‌شده'], ['dismissed', 'ردشده'], ['', 'همه']].forEach(([v, l]) => {
+      const o = el('option', '', l);
+      o.value = v;
+      if (v === supportState.status) o.selected = true;
+      stSel.append(o);
+    });
+    stSel.addEventListener('change', () => {
+      supportState.status = stSel.value;
+      supportState.page = 1;
+      renderSupport();
+    });
+    qHead.append(stSel);
+    qCard.append(qHead);
+
+    const qStack = el('div', 'adm-stack');
+    if (!data.questions.items.length) {
+      qStack.append(el('p', 'adm-sub', 'سوالی در این وضعیت وجود ندارد.'));
+    } else {
+      data.questions.items.forEach((q) => {
+        const item = el('div', 'adm-q-card');
+        item.append(el('div', 'adm-sub', `${q.asker_name} · ${ago(q.created_at)} · وضعیت: ${q.status === 'open' ? 'باز' : q.status === 'answered' ? 'پاسخ‌داده‌شده' : 'بسته'}`));
+        item.append(el('strong', '', q.question));
+        if (q.admin_answer) {
+          item.append(el('p', 'adm-sub', `پاسخ مالک: ${q.admin_answer}`));
+        }
+        if (q.status === 'open') {
+          const ansIn = el('input', 'adm-input');
+          ansIn.placeholder = 'پاسخ خود را بنویسید...';
+          const chkLabel = el('label', 'adm-check-pill');
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = true;
+          chkLabel.append(chk, el('span', '', 'افزودن خودکار به راهنمای پشتیبانی'));
+
+          const rowActs = el('div', 'adm-row-actions');
+          const sendAnsBtn = el('button', 'btn sm primary', 'ثبت پاسخ');
+          sendAnsBtn.type = 'button';
+          sendAnsBtn.addEventListener('click', async () => {
+            const ans = ansIn.value.trim();
+            if (!ans) return toast('متن پاسخ را بنویسید', true);
+            await adminApi(`/support/questions/${q.id}/answer`, {
+              method: 'POST',
+              body: { answer: ans, publish_to_faq: chk.checked },
+            });
+            toast('پاسخ ثبت شد');
+            renderSupport();
+          });
+          const disBtn = el('button', 'btn sm ghost', 'بستن');
+          disBtn.type = 'button';
+          disBtn.addEventListener('click', async () => {
+            await adminApi(`/support/questions/${q.id}/dismiss`, { method: 'POST' });
+            renderSupport();
+          });
+          rowActs.append(chkLabel, sendAnsBtn, disBtn);
+          item.append(ansIn, rowActs);
+        }
+        qStack.append(item);
+      });
+    }
+    qCard.append(qStack, buildPager(data.questions, (p) => {
+      supportState.page = p;
+      renderSupport();
+    }));
+    panel.append(qCard);
+
+    // Help Articles Editor
+    const artCard = el('div', 'adm-card');
+    artCard.append(el('h3', 'adm-card-title', 'افزودن مقاله به راهنمای پشتیبانی'));
+    const artForm = el('form', 'adm-form-grid');
+    const aTitle = el('input', 'adm-input');
+    aTitle.placeholder = 'عنوان سوال یا موضوع راهنما';
+    aTitle.required = true;
+    const aCat = el('input', 'adm-input');
+    aCat.placeholder = 'دسته‌بندی (مثلاً اتصال‌ها)';
+    aCat.value = 'عمومی';
+    const aKeys = el('input', 'adm-input adm-form-full');
+    aKeys.placeholder = 'کلمات کلیدی برای جستجو (مثلاً kick vpn donofa)';
+    const aBody = el('textarea', 'adm-textarea adm-form-full');
+    aBody.placeholder = 'متن کامل پاسخ راهنما...';
+    aBody.required = true;
+    const addArtBtn = el('button', 'btn primary', 'افزودن به راهنما');
+    addArtBtn.type = 'submit';
+    artForm.append(aTitle, aCat, aKeys, aBody, addArtBtn);
+    artForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await adminApi('/support/articles', {
+        method: 'POST',
+        body: { title: aTitle.value.trim(), category: aCat.value.trim(), keywords: aKeys.value.trim(), content: aBody.value.trim() },
+      });
+      toast('مقاله راهنما اضافه شد');
+      renderSupport();
+    });
+    artCard.append(artForm);
+
+    const artList = el('div', 'adm-stack');
+    artList.style.marginTop = '14px';
+    (data.articles || []).forEach((art) => {
+      const box = el('div', 'adm-q-card');
+      const top = el('div', 'adm-sec-head');
+      top.append(el('strong', '', `${art.title} (${art.category})`));
+      const acts = el('div', 'adm-row-actions');
+      const sw = el('button', `adm-switch ${art.enabled ? 'on' : 'off'}`, art.enabled ? 'فعال' : 'مخفی');
+      sw.type = 'button';
+      sw.addEventListener('click', async () => {
+        await adminApi(`/support/articles/${art.id}`, { method: 'PATCH', body: { enabled: !art.enabled } });
+        renderSupport();
+      });
+      const del = el('button', 'btn sm danger-ghost', 'حذف');
+      del.type = 'button';
+      del.addEventListener('click', async () => {
+        await adminApi(`/support/articles/${art.id}`, { method: 'DELETE' });
+        toast('مقاله حذف شد');
+        renderSupport();
+      });
+      acts.append(sw, del);
+      top.append(acts);
+      box.append(top, el('p', 'adm-sub', art.content));
+      artList.append(box);
+    });
+    artCard.append(artList);
+    panel.append(artCard);
+  }
+
+  // ---------- 8. Plans ----------
+
+  async function renderPlans() {
+    const panel = PANELS.plans();
+    clearNode(panel);
+    const head = el('div', 'adm-sec-head');
+    head.append(el('h2', '', 'مدیریت پلن‌ها و سقف قابلیت‌ها'));
+    head.append(el('p', 'adm-sub', 'تغییر سقف‌های هر پلن بلافاصله برای تمام استریمرهای همان پلن اعمال می‌شود.'));
+    panel.append(head);
+
+    const data = await adminApi('/plans');
+    const avail = data.available_features || [];
+    const grid = el('div', 'adm-plans-grid');
+
+    (data.items || []).forEach((plan) => {
+      const card = el('form', 'adm-card adm-stack');
+      card.append(el('h3', 'adm-card-title', `پلن ${plan.name} (${plan.id})`));
+
+      const nameIn = el('input', 'adm-input');
+      nameIn.value = plan.name;
+
+      const msgIn = el('input', 'adm-input ltr');
+      msgIn.type = 'number';
+      msgIn.min = '0';
+      msgIn.value = String(plan.botMessagesPerDay);
+
+      const cmdIn = el('input', 'adm-input ltr');
+      cmdIn.type = 'number';
+      cmdIn.min = '0';
+      cmdIn.value = String(plan.commands);
+
+      const tmrIn = el('input', 'adm-input ltr');
+      tmrIn.type = 'number';
+      tmrIn.min = '0';
+      tmrIn.value = String(plan.timers);
+
+      const descIn = el('input', 'adm-input');
+      descIn.value = plan.description || '';
+
+      const fWrap = el('div', 'adm-check-row');
+      const selected = new Set(plan.features || []);
+      const checkboxes = [];
+      avail.forEach((f) => {
+        const pill = el('label', 'adm-check-pill');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = f.key;
+        cb.checked = selected.has(f.key);
+        checkboxes.push(cb);
+        pill.append(cb, el('span', '', f.label));
+        fWrap.append(pill);
+      });
+
+      const field = (lbl, input) => {
+        const d = el('div');
+        d.append(el('label', 'adm-label', lbl), input);
+        return d;
+      };
+
+      const saveBtn = el('button', 'btn primary', `ذخیره پلن ${plan.name}`);
+      saveBtn.type = 'submit';
+      card.append(
+        field('نام نمایشی', nameIn),
+        field('سقف پیام روزانه ربات', msgIn),
+        field('حداکثر دستورهای سفارشی', cmdIn),
+        field('حداکثر تایمرها', tmrIn),
+        field('توضیح کوتاه', descIn),
+        el('label', 'adm-label', 'امکانات مجاز پلن'),
+        fWrap,
+        saveBtn,
+      );
+
+      card.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const features = checkboxes.filter((cb) => cb.checked).map((cb) => cb.value);
+        await adminApi(`/plans/${encodeURIComponent(plan.id)}`, {
+          method: 'PATCH',
+          body: {
+            name: nameIn.value.trim(),
+            botMessagesPerDay: Number(msgIn.value),
+            commands: Number(cmdIn.value),
+            timers: Number(tmrIn.value),
+            description: descIn.value.trim(),
+            features,
+          },
+        });
+        toast(`پلن «${plan.name}» ذخیره شد`);
+        renderPlans();
+      });
+
+      grid.append(card);
+    });
+
+    panel.append(grid);
+  }
+
+  async function renderTab(tab) {
+    activeTab = tab;
+    $$('.adm-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    Object.entries(PANELS).forEach(([k, getEl]) => {
+      getEl().hidden = k !== tab;
+    });
+    try {
+      if (tab === 'overview') await renderOverview();
+      else if (tab === 'streamers') await renderStreamers();
+      else if (tab === 'flags') await renderFlags();
+      else if (tab === 'commands') await renderCommands();
+      else if (tab === 'health') await renderHealth();
+      else if (tab === 'broadcast') await renderBroadcast();
+      else if (tab === 'support') await renderSupport();
+      else if (tab === 'plans') await renderPlans();
+    } catch (e) {
+      if (e.status !== 403) toast(e.message || 'خطا در بارگذاری بخش', true);
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    $('#loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const key = $('#adminKeyInput').value.trim();
+      const errBox = $('#gateError');
+      errBox.hidden = true;
+      const btn = $('#loginSubmitBtn');
+      btn.disabled = true;
+      try {
+        const res = await adminApi('/login', { method: 'POST', body: { admin_key: key } });
+        adminToken = res.token || '';
+        $('#adminKeyInput').value = '';
+        showShell(res.actor || 'مالک سایت');
+        await renderTab('overview');
+      } catch (err) {
+        errBox.textContent = err.message || 'دسترسی نداری';
+        errBox.hidden = false;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $$('.adm-tab').forEach((btn) => {
+      btn.addEventListener('click', () => renderTab(btn.dataset.tab));
+    });
+
+    $('#refreshTabBtn').addEventListener('click', () => renderTab(activeTab));
+
+    $('#logoutBtn').addEventListener('click', async () => {
+      try { await adminApi('/logout', { method: 'POST' }); } catch {}
+      showGate('');
+    });
+  });
+})();

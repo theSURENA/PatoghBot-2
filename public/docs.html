@@ -6,7 +6,7 @@
 <title>راهنمای استفاده | PatoghBot</title>
 <meta name="theme-color" content="#050807">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=4">
+<link rel="stylesheet" href="/css/app.css?v=7">
 </head>
 <body>
 <a class="skip" href="#main">رفتن به محتوای صفحه</a>
@@ -26,17 +26,64 @@
   <a class="btn sm kick" href="/cockpit.html">کاکپیت زنده</a>
 </header>
 <main class="wrap" id="main">
-  <section class="section-head"><span class="eyebrow">راهنمای فارسی</span><h1 class="u-fs-hero">شروع کار با PatoghBot</h1><p>این راهنما بر اساس قابلیت‌هایی است که در کد فعلی وجود دارند؛ مواردی که هنوز آماده نیستند با «به‌زودی» مشخص شده‌اند.</p></section>
+  <section class="section-head">
+    <span class="eyebrow">راهنمای فارسی</span>
+    <h1 class="u-fs-hero">شروع کار با PatoghBot</h1>
+    <p>این راهنما دقیقاً مطابق بخش‌های فعال در سرویس است؛ موارد هنوز تکمیل‌نشده با «به‌زودی» علامت‌گذاری شده‌اند.</p>
+  </section>
   <div class="info-grid">
-    <section class="card"><h2>۱. ورود و راه‌اندازی ربات</h2><ol><li>با حساب استریمر Kick وارد شوید و مجوزهای صفحه Kick را بررسی کنید.</li><li>در داشبورد، حساب Kick ربات را جداگانه وصل کنید.</li><li>در چت کانال خودتان به PatoghKickBot نقش ماد بدهید.</li><li>برای بن و تایم‌اوت دستی، scope «moderation:ban» را در تنظیمات اپ Kick فعال کنید و پس از آن حساب استریمر را دوباره وصل کنید.</li><li>وضعیت اتصال را در <a href="/connections.html">صفحه اتصال‌ها</a> ببینید. داشبورد و کاکپیت با پیش‌نمایش هم قابل بررسی‌اند.</li></ol><p class="muted">Kick و تلگرام ممکن است در برخی شبکه‌ها در دسترس نباشند؛ وعده‌ی «بدون VPN» فقط درباره‌ی خود صفحه‌های PatoghBot است و دسترسی به خدمات بیرونی را تضمین نمی‌کند.</p></section>
-    <section class="card"><h2>۲. اتصال Donofa</h2><p>در صفحه اتصال‌ها، کلید API حساب Donofa خودتان را وارد کنید. کلید برای همان کانال ذخیره می‌شود و در مرورگر دوباره نشان داده نمی‌شود. می‌توانید آن را تعویض یا از سرور پاک کنید. بدون کلید، Donofa داده‌ای برای آن کانال فراهم نمی‌کند.</p><p>کلید Donofa در پایگاه داده‌ی سرور نگهداری می‌شود؛ این رابط به معنی رمزنگاری اختصاصی کلید در پایگاه داده نیست. از کلیدی استفاده کنید که فقط دسترسی لازم را دارد.</p></section>
-    <section class="card"><h2>۳. دستورها و تایمرها</h2><ul><li>دستورهای داخلی: <code>!commands</code>، <code>!امتیاز</code> و <code>!points</code> (همراه با <code>@user</code>)، <code>!top</code>، <code>!topxp</code>، <code>!topstreak</code>، <code>!topwatchtime</code>، <code>!level</code>، <code>!xp</code>، <code>!give</code>، <code>!streak</code>، <code>!tickets</code>، <code>!watchtime</code>، <code>!title</code>، <code>!category</code>، <code>!viewers</code>، <code>!uptime</code>، <code>!8ball</code>، <code>!joke</code>، <code>!معما</code>، <code>!shop</code> و <code>!buy شماره</code>.</li><li>زمان تماشای نمایش‌داده‌شده تخمین حضور فعال در چت است، نه آمار رسمی Kick.</li><li>سطح هر ۱۰۰ XP فعالیت چت بالا می‌رود و از امتیاز خرج‌کردنی جداست؛ <code>!level</code> و <code>!xp</code> وضعیت را نشان می‌دهند. لیدربوردهای جدا: <code>!topxp</code>، <code>!topstreak</code> و <code>!topwatchtime</code>؛ زمان تماشا تخمین حضور در چت است.</li><li>استریمر می‌تواند جایزه‌های امتیازی بسازد؛ بیننده با <code>!shop</code> فهرست را می‌بیند و با <code>!buy شماره</code> درخواست ثبت می‌کند. درخواست‌ها دستی تحویل یا لغو می‌شوند؛ فروشگاه پرداخت پولی ندارد.</li><li><code>!give @کاربر مقدار</code> امتیاز را به کاربر همان کانال منتقل می‌کند؛ حداکثر هر انتقال ۱۰۰۰ امتیاز است و بین دو انتقال موفق یک دقیقه فاصله لازم است.</li><li>دستور سفارشی را از داشبورد بسازید، ویرایش، روشن/خاموش یا حذف کنید؛ نقش مجاز، نام‌های جایگزین، کول‌داون سراسری و کاربر، و محدودبودن به زمان پخش را تنظیم کنید.</li><li>متغیرهای شناخته‌شده در متن پاسخ: <code>{user}</code>، <code>{channel}</code>، <code>{title}</code>، <code>{category}</code>، <code>{viewers}</code>، <code>{counter}</code> و <code>{random:min-max}</code>.</li><li>تایمرها فقط هنگام زنده‌بودن استریم پیام می‌فرستند.</li><li>سقف‌های پلن از تنظیمات سرویس می‌آیند؛ قیمت و پرداخت در دسترس نیست.</li><li>در بخش شخصیت ربات می‌توانید تنظیمات، دستورها و تایمرها را به فایل JSON صادر یا از فایل پشتیبان وارد کنید. واردکردن این سه بخش را جایگزین می‌کند و کلیدها و توکن‌ها را منتقل نمی‌کند.</li></ul></section>
-    <section class="card"><h2>۴. کاکپیت و مادریشن</h2><p>کاکپیت چت کانال واردشده را نشان می‌دهد. قانون‌های کانال می‌توانند واژه‌های ممنوع، پیوندهای خارج از فهرست مجاز، حروف بزرگ پی‌درپی، تکرار نویسه یا واژه، پیام تکراری و طول پیام را برای بررسی دستی علامت بزنند. هیچ قانون خودکاری پیام را حذف یا کاربر را تایم‌اوت نمی‌کند؛ بن و تایم‌اوت فقط با اقدام دستی و مجوز Kick انجام می‌شوند.</p><p>زمان تماشا از فعالیت در چت تخمین زده می‌شود و آمار رسمی تماشای Kick نیست. بلیت‌ها با فعالیت چت در زمان زنده‌بودن استریم جمع می‌شوند.</p></section>
-    <section class="card"><h2>۵. تلگرام</h2><p>از داشبورد برای ساخت پیوند یک‌بارمصرف استفاده کنید و آن را در گفت‌وگوی خصوصی ربات باز کنید. هر پیوند یک چت تلگرام را به یک کانال وصل می‌کند. دستورهای موجود: <code>/help</code>، <code>/status</code>، <code>/live</code>، <code>/title</code>، <code>/say</code>، <code>/pause</code>، <code>/resume</code>، <code>/stats</code> و <code>/week</code>. آمار روزانه بر اساس ساعت تهران است. گروه‌ها برای کنترل استریم پذیرفته نمی‌شوند.</p></section>
-    <section class="card"><h2>۶. مواردی که هنوز آماده نیستند</h2><p>اورلی پایه‌ی هشدار OBS برای فالو، اشتراک، هدیه و دونیت آماده است؛ اورلی چت، نوار هدف و تنظیم ظاهر به‌زودی هستند. پخش آهنگ از صف، TTS، کلیپ، Reymit و پرداخت هنوز آماده نیستند. صف آهنگ فعلی فقط عنوان و وضعیت را مدیریت می‌کند و فایل صوتی پخش نمی‌کند.</p></section>
+    <section class="card">
+      <h2>۱. ورود و مادکردن ربات</h2>
+      <ol>
+        <li>با حساب استریمر Kick (یا اسکن QR از گوشی) وارد شوید.</li>
+        <li>در چت کانال خودتان دستور <code dir="ltr">/mod PATOGHbot</code> را بفرستید تا ربات ماد شود.</li>
+        <li>برای بن و تایم‌اوت دستی، دسترسی <code dir="ltr">moderation:ban</code> را در اپ Kick روشن نگه دارید.</li>
+        <li>پیشرفت راه‌اندازی ۴ مرحله‌ای و وضعیت لحظه‌ای را از <a href="/connections.html">صفحه اتصال‌ها</a> دنبال کنید.</li>
+      </ol>
+    </section>
+    <section class="card">
+      <h2>۲. اتصال تلگرام (چت خصوصی و گروه)</h2>
+      <ol>
+        <li>در صفحه اتصال‌ها روی ساخت پیوند کلیک کنید.</li>
+        <li>برای گفت‌وگوی خصوصی روی دکمه تلگرام بزنید، یا برای گروه، ربات را به گروه اضافه کرده و دستور <code dir="ltr">/start@bot کد</code> را بفرستید.</li>
+        <li>با دکمه «پیام آزمایشی بفرست» از برقراری ارتباط مطمئن شوید.</li>
+      </ol>
+      <p>دستورهای تلگرام: <code dir="ltr">/status</code>، <code dir="ltr">/live</code>، <code dir="ltr">/title</code>، <code dir="ltr">/category</code>، <code dir="ltr">/say</code>، <code dir="ltr">/addsong</code>، <code dir="ltr">/queue</code>، <code dir="ltr">/delete</code>، <code dir="ltr">/pause</code>، <code dir="ltr">/resume</code>، <code dir="ltr">/stats</code> و <code dir="ltr">/week</code>. هنگام پایان استریم نیز گزارش خودکار ارسال می‌شود.</p>
+    </section>
+    <section class="card">
+      <h2>۳. دونوفا و هشدارهای OBS</h2>
+      <ul>
+        <li>در صفحه اتصال‌ها کلید API دونوفا را ذخیره کنید تا بلافاصله همگام‌سازی انجام شود.</li>
+        <li>از دکمه «همگام‌سازی فوری» در داشبورد و کاکپیت برای دریافت آخرین دونیت‌ها و هدف استفاده کنید.</li>
+        <li>برای نمایش هشدار فالو، اشتراک، هدیه و دونیت روی استریم، نشانی خصوصی Browser Source را از بخش اورلی بسازید و در OBS قرار دهید.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>۴. دستورهای داخلی زنده و وفاداری</h2>
+      <ul>
+        <li><strong>بازار، آب‌وهوا و زمان:</strong> <code>!دلار</code> / <code>!usd</code>، <code>!یورو</code> / <code>!eur</code>، <code>!ارز</code>، <code>!سکه</code> / <code>!طلا</code>، <code>!هوا [شهر]</code>، <code>!ساعت</code>، <code>!تاریخ</code>.</li>
+        <li><strong>عمومی و راهنما:</strong> <code>!راهنما</code> / <code>!help</code> / <code>!دستورات</code>.</li>
+        <li><strong>استریم:</strong> <code>!عنوان</code> / <code>!title</code>، <code>!کتگوری</code> / <code>!category</code>، <code>!بیننده</code> / <code>!viewers</code>، <code>!uptime</code>.</li>
+        <li><strong>وفاداری و لیدربورد:</strong> <code>!امتیاز</code>، <code>!سطح</code> / <code>!level</code>، <code>!xp</code>، <code>!استریک</code> / <code>!streak</code>، <code>!بلیت</code> / <code>!tickets</code>، <code>!تماشا</code> / <code>!watchtime</code>، <code>!top</code>، <code>!topxp</code>، <code>!topstreak</code>، <code>!topwatchtime</code>، <code>!give @کاربر مقدار</code>، <code>!فروشگاه</code> / <code>!shop</code>، <code>!خرید شماره</code> / <code>!buy</code>.</li>
+        <li><strong>سرگرمی:</strong> <code>!8ball</code>، <code>!جوک</code> / <code>!joke</code>، <code>!معما</code>.</li>
+      </ul>
+      <p>هر دستور داخلی را می‌توانید از تب دستورها در داشبورد روشن/خاموش یا به مادها و ساب‌ها محدود کنید.</p>
+    </section>
+    <section class="card">
+      <h2>۵. قرعه‌کشی، نظرسنجی و کاکپیت</h2>
+      <ul>
+        <li>با شروع قرعه‌کشی در داشبورد یا کاکپیت، بیننده‌ها با <code>!شرکت</code> نام‌نویسی می‌کنند و برنده به‌صورت تصادفی با <code>crypto.randomInt</code> انتخاب می‌شود.</li>
+        <li>با ساخت نظرسنجی زنده، بیننده‌ها با <code>!رای شماره</code> رأی می‌دهند و نمودار درصدها زنده به‌روزرسانی می‌شود.</li>
+        <li>ربات‌های شناخته‌شده مثل <code>PATOGHbot</code>، <code>BotRix</code> و <code>KickBot</code> در کاکپیت نشان ربات می‌گیرند و امتیاز یا رتبه نمی‌گیرند.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>۶. مواردی که هنوز آماده نیستند</h2>
+      <p>ویس بیننده، تبدیل متن به گفتار (TTS)، ساخت کلیپ از Kick، اورلی چت/نوار هدف مجزا، بازی‌های دوئل چت و پرداخت اشتراک با برچسب «به‌زودی» غیرفعال هستند.</p>
+    </section>
   </div>
-  <p class="muted u-mt14">برای گزارش مشکل فعلاً راه تماس عمومی منتشر نشده است؛ راه پشتیبانی پس از تعیین، در همین سایت اعلام می‌شود.</p>
+  <p class="muted u-mt14">متغیرهای قابل استفاده در دستورهای سفارشی: <code>{user}</code>، <code>{channel}</code>، <code>{title}</code>، <code>{category}</code>، <code>{viewers}</code>، <code>{counter}</code> و <code>{random:min-max}</code>.</p>
 </main>
-<script src="/js/common.js?v=4"></script>
+<script src="/js/common.js?v=7"></script>
 </body>
 </html>

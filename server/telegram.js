@@ -6,29 +6,115 @@ const bot = require('./bot');
 const donofa = require('./donofa');
 const categories = require('./categories');
 const realtime = require('./realtime');
+const adminStore = require('./admin-store');
 const { log } = require('./log');
-const { DAY, dayStart, getChannel, getSettings, updateSettings } = require('./channels');
+const { DAY, dayStart, getChannel, getSettings, updateSettings, isFeatureEnabled } = require('./channels');
 
-const API = () => `https://api.telegram.org/bot${config.telegram.token}`;
+const { httpError } = require('./errors');
+
+const API = () => `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN || config.telegram.token}`;
 const LINK_TTL_MS = 10 * 60e3;
 let offset = 0;
-let username = null;
+let cachedUsername = null;
+let cachedToken = null;
+let lastPollOkAt = 0;
+let lastPollError = null;
 
-async function send(chatId, text) {
+function activeToken() {
+  return String(process.env.TELEGRAM_BOT_TOKEN || config.telegram.token || '').trim();
+}
+
+function miniAppUrl() {
+  const explicit = String(process.env.TELEGRAM_MINI_APP_URL || config.telegram.miniAppUrl || '').trim().replace(/^['"]|['"]$/g, '');
+  const candidate = explicit || (config.publicUrl ? `${config.publicUrl}/cockpit-tg.html` : '');
+  if (!candidate) return '';
+  try {
+    const parsed = new URL(candidate);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return '';
+    if (/(^|\.)(freemilk\.app|l\.meta\.ai)$/i.test(parsed.hostname)) return '';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
+async function configureMenuButton() {
+  const token = activeToken();
+  const url = miniAppUrl();
+  if (!token || !url || !/^https:\/\//i.test(url)) return false;
+  try {
+    const res = await fetch(`${API()}/setChatMenuButton`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        menu_button: {
+          type: 'web_app',
+          text: 'کاکپیت',
+          web_app: { url },
+        },
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      log('warn', 'telegram', `setChatMenuButton ناموفق: ${data.description || res.status}`);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    log('warn', 'telegram', `setChatMenuButton خطا: ${e.message}`);
+    return false;
+  }
+}
+
+async function send(chatId, text, extra = {}) {
+  const payload = { chat_id: chatId, text, ...extra };
   await fetch(`${API()}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text }),
+    body: JSON.stringify(payload),
     signal: AbortSignal.timeout(10000),
   }).catch((e) => log('warn', 'telegram', e.message));
 }
 
-async function botUsername() {
-  if (username) return username;
-  const res = await fetch(`${API()}/getMe`, { signal: AbortSignal.timeout(10000) });
+async function sendTest(channelId) {
+  if (!activeToken()) throw httpError(503, 'توکن ربات تلگرام روی سرور تنظیم نشده است.');
+  const chatId = chatOf(channelId);
+  if (!chatId) throw httpError(409, 'ابتدا ربات تلگرام را با کد اتصال به چت خصوصی یا گروه اضافه و لینک کنید.');
+  const ch = getChannel(channelId);
+  const res = await fetch(`${API()}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text: `پیام آزمایشی PatoghBot برای کانال «${ch?.slug || channelId}» با موفقیت ارسال شد! دستور /help را بفرستید.`,
+    }),
+    signal: AbortSignal.timeout(10000),
+  }).catch(() => {
+    throw httpError(502, 'ارتباط با سرور تلگرام برقرار نشد؛ کمی بعد دوباره تلاش کنید.');
+  });
   const data = await res.json().catch(() => ({}));
-  username = data.result?.username || null;
-  return username;
+  if (!res.ok || !data.ok) {
+    throw httpError(400, 'ربات تلگرام دسترسی ارسال پیام در این چت یا گروه را ندارد (ممکن است ربات حذف یا مسدود شده باشد).');
+  }
+  return { ok: true, sent_at: Date.now() };
+}
+
+async function botUsername() {
+  const token = activeToken();
+  const envUser = String(process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '');
+  if (token && cachedUsername && cachedToken === token) return cachedUsername;
+  if (!token) return envUser || null;
+  try {
+    const res = await fetch(`${API()}/getMe`, { signal: AbortSignal.timeout(10000) });
+    const data = await res.json().catch(() => ({}));
+    if (data?.ok && data.result?.username) {
+      cachedUsername = data.result.username;
+      cachedToken = token;
+      return cachedUsername;
+    }
+  } catch {}
+  return envUser || null;
 }
 
 // Night report, sent automatically when a stream ends: the last finished session only.
@@ -99,33 +185,59 @@ function statusReport(channel) {
 
 const HELP = 'دستورها: /status /live /title /category /say /addsong /queue /delete /pause /resume /stats /week /help';
 
-// One-time code for one streamer. The deep link t.me/<bot>?start=<code> binds the chat that opens it to that channel.
-function createLinkCode(channelId) {
-  db.prepare('DELETE FROM telegram_link_codes WHERE channel_id = ? OR expires_at < ?').run(channelId, Date.now());
+// One-time code for one streamer (or linked moderator).
+// Deep link t.me/<bot>?start=<code> or group /start@<bot> <code> binds the chat or moderator Telegram ID to that channel.
+function createLinkCode(channelId, opts = {}) {
+  const role = opts.role === 'moderator' ? 'moderator' : 'owner';
+  const kickUserId = role === 'moderator' && opts.kickUserId ? Number(opts.kickUserId) : null;
+  if (role === 'moderator') {
+    db.prepare("DELETE FROM telegram_link_codes WHERE (channel_id = ? AND role = 'moderator' AND kick_user_id = ?) OR expires_at < ?")
+      .run(channelId, kickUserId, Date.now());
+  } else {
+    db.prepare("DELETE FROM telegram_link_codes WHERE (channel_id = ? AND role = 'owner') OR expires_at < ?")
+      .run(channelId, Date.now());
+  }
   const code = crypto.randomBytes(16).toString('base64url');
-  db.prepare('INSERT INTO telegram_link_codes (code, channel_id, expires_at) VALUES (?, ?, ?)')
-    .run(code, channelId, Date.now() + LINK_TTL_MS);
+  db.prepare('INSERT INTO telegram_link_codes (code, channel_id, role, kick_user_id, expires_at) VALUES (?, ?, ?, ?, ?)')
+    .run(code, channelId, role, kickUserId, Date.now() + LINK_TTL_MS);
   return code;
 }
 
 // A code works once. A chat that is linked again moves to the new channel, and no chat is linked to two channels.
-function consumeLinkCode(code, chatId) {
-  const row = db.prepare('SELECT channel_id, expires_at FROM telegram_link_codes WHERE code = ?').get(code);
+function consumeLinkCode(code, chatId, fromUserId = null) {
+  const row = db.prepare('SELECT channel_id, expires_at, role, kick_user_id FROM telegram_link_codes WHERE code = ?').get(code);
   db.prepare('DELETE FROM telegram_link_codes WHERE code = ?').run(code);
   if (!row || row.expires_at < Date.now()) return null;
+
+  const actorId = fromUserId && Number(fromUserId) > 0
+    ? String(fromUserId)
+    : (Number(chatId) > 0 ? String(chatId) : null);
+
+  if (row.role === 'moderator' && row.kick_user_id) {
+    if (!actorId) return null;
+    const upd = db.prepare('UPDATE moderators SET telegram_user_id = ?, telegram_linked_at = ? WHERE channel_id = ? AND kick_user_id = ?')
+      .run(actorId, Date.now(), row.channel_id, row.kick_user_id);
+    if (!upd.changes) return null;
+    return { channelId: row.channel_id, role: 'moderator' };
+  }
+
   db.transaction(() => {
     db.prepare('DELETE FROM telegram_links WHERE chat_id = ?').run(String(chatId));
-    db.prepare(`INSERT INTO telegram_links (channel_id, chat_id, linked_at) VALUES (?, ?, ?)
-      ON CONFLICT(channel_id) DO UPDATE SET chat_id = excluded.chat_id, linked_at = excluded.linked_at`)
-      .run(row.channel_id, String(chatId), Date.now());
+    db.prepare(`INSERT INTO telegram_links (channel_id, chat_id, owner_tg_user_id, linked_at) VALUES (?, ?, ?, ?)
+      ON CONFLICT(channel_id) DO UPDATE SET chat_id = excluded.chat_id, owner_tg_user_id = excluded.owner_tg_user_id, linked_at = excluded.linked_at`)
+      .run(row.channel_id, String(chatId), actorId, Date.now());
   })();
-  return row.channel_id;
+  return { channelId: row.channel_id, role: 'owner' };
 }
 
 // The only way a Telegram chat reaches a channel: its row in telegram_links, which a valid code created.
 function linkedChannel(chatId) {
   const row = db.prepare('SELECT channel_id FROM telegram_links WHERE chat_id = ?').get(String(chatId));
   return row ? getChannel(row.channel_id) : null;
+}
+
+function linkInfo(channelId) {
+  return db.prepare('SELECT chat_id, owner_tg_user_id, linked_at FROM telegram_links WHERE channel_id = ?').get(channelId) || null;
 }
 
 function chatOf(channelId) {
@@ -136,23 +248,42 @@ function unlink(channelId) {
   db.prepare('DELETE FROM telegram_links WHERE channel_id = ?').run(channelId);
 }
 
-async function handle(chatId, text) {
+async function handle(chatId, text, meta = {}) {
+  if (!adminStore.isFlagEnabled('telegram_bot')) {
+    return send(chatId, 'ربات تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است.');
+  }
   const [raw, ...rest] = text.trim().split(/\s+/);
   const name = raw.split('@')[0].toLowerCase();
   const arg = rest.join(' ');
+  const isPrivate = meta.chatType ? meta.chatType === 'private' : Number(chatId) > 0;
+  const appUrl = miniAppUrl();
+  const cockpitMarkup = () => (isPrivate && appUrl
+    ? { reply_markup: { inline_keyboard: [[{ text: 'کاکپیت', web_app: { url: appUrl } }]] } }
+    : {});
 
   if (name === '/start') {
-    if (!arg.trim()) return send(chatId, 'درود. برای اتصال، از داشبورد PatoghBot کد یک‌بارمصرف بگیرید و لینک آن را باز کنید.');
-    const channelId = consumeLinkCode(arg.trim(), chatId);
-    if (!channelId) return send(chatId, 'کد اتصال نامعتبر یا منقضی است. یک کد تازه از داشبورد PatoghBot بگیرید.');
-    return send(chatId, 'اتصال انجام شد. از این چت فقط روی کانال خودتان دستور اجرا می‌شود.');
+    if (!arg.trim()) {
+      return send(
+        chatId,
+        'درود. برای اتصال چت یا گروه، از صفحه اتصال‌های PatoghBot دکمه «اتصال به تلگرام» را بزنید یا کد یک‌بارمصرف اتصال را بفرستید.',
+        cockpitMarkup(),
+      );
+    }
+    const consumed = consumeLinkCode(arg.trim(), chatId, meta.fromUserId ?? null);
+    if (!consumed) return send(chatId, 'کد اتصال نامعتبر یا منقضی است. یک کد تازه از صفحه اتصال‌های PatoghBot بگیرید.');
+    const ch = getChannel(consumed.channelId);
+    const chName = ch?.username || ch?.slug || `#${consumed.channelId}`;
+    if (consumed.role === 'moderator') {
+      return send(chatId, `حساب تلگرام شما به‌عنوان مادریتور به کانال «${chName}» متصل شد.`, cockpitMarkup());
+    }
+    return send(chatId, `اتصال انجام شد! تلگرام شما به کانال «${chName}» لینک شد و از این چت فقط روی همین کانال دستور اجرا می‌شود.`, cockpitMarkup());
   }
   if (name === '/help') return send(chatId, HELP);
 
   const channel = linkedChannel(chatId);
   if (!channel) {
     log('warn', 'telegram', 'دستور از چت بدون اتصال رد شد');
-    return send(chatId, 'این چت به هیچ کانالی وصل نیست. از داشبورد PatoghBot کد اتصال بگیرید.');
+    return send(chatId, 'این چت به هیچ کانالی وصل نیست. از صفحه اتصال‌های PatoghBot کد اتصال بگیرید.');
   }
   const id = channel.id;
 
@@ -197,6 +328,7 @@ async function handle(chatId, text) {
         return send(chatId, 'پیام حذف شد');
       }
       case '/addsong': {
+        if (!isFeatureEnabled(getSettings(id), 'song_queue')) return send(chatId, 'صف آهنگ در حال حاضر غیرفعال است.');
         if (!arg) return send(chatId, 'نام آهنگ را بعد از دستور بنویسید: /addsong نام');
         const title = arg.slice(0, 120);
         db.prepare('INSERT INTO songs (channel_id, title, requested_by, created_at) VALUES (?, ?, ?, ?)')
@@ -206,6 +338,7 @@ async function handle(chatId, text) {
         return send(chatId, `به صف آهنگ اضافه شد: ${title}`);
       }
       case '/queue': {
+        if (!isFeatureEnabled(getSettings(id), 'song_queue')) return send(chatId, 'صف آهنگ در حال حاضر غیرفعال است.');
         const queue = db.prepare("SELECT title, requested_by FROM songs WHERE channel_id = ? AND status IN ('queued', 'playing') ORDER BY id LIMIT 10").all(id);
         if (!queue.length) return send(chatId, 'صف آهنگ خالی است');
         return send(chatId, ['صف آهنگ:', ...queue.map((s, i) => `${i + 1}. ${s.title}${s.requested_by ? ` (${s.requested_by})` : ''}`)].join('\n'));
@@ -226,31 +359,93 @@ async function handle(chatId, text) {
   }
 }
 
-// Long polling. Private chats only: a group never controls a stream.
+async function deleteWebhook() {
+  try {
+    await fetch(`${API()}/deleteWebhook?drop_pending_updates=false`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch (e) {
+    log('warn', 'telegram', `deleteWebhook: ${e.message}`);
+  }
+}
+
+// Long polling. Accepts private chats and groups bound via one-time /start <code> deep link.
 async function loop() {
+  await deleteWebhook();
   for (;;) {
     try {
       const res = await fetch(`${API()}/getUpdates?timeout=25&offset=${offset}`, { signal: AbortSignal.timeout(35e3) });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 409 || data?.error_code === 409) {
+        log('warn', 'telegram', 'getUpdates 409 Conflict — clearing stale webhook');
+        await deleteWebhook();
+        await new Promise((r) => setTimeout(r, 2000));
+        continue;
+      }
+      if (res.ok && data?.ok) {
+        lastPollOkAt = Date.now();
+        lastPollError = null;
+      }
       for (const u of data.result || []) {
         offset = u.update_id + 1;
         const m = u.message;
-        if (!m?.text || m.chat?.type !== 'private') continue;
-        await handle(m.chat.id, m.text);
+        const type = m?.chat?.type;
+        if (!m?.text || !m.text.trim().startsWith('/')) continue;
+        if (!['private', 'group', 'supergroup'].includes(type)) continue;
+        await handle(m.chat.id, m.text, { fromUserId: m.from?.id ?? null, chatType: type });
       }
     } catch (e) {
+      lastPollError = String(e.message || 'خطا').slice(0, 160);
       log('warn', 'telegram', e.message);
       await new Promise((r) => setTimeout(r, 5000));
     }
   }
 }
 
+async function sendBroadcast(chatIds, text) {
+  const token = activeToken();
+  if (!token) throw httpError(503, 'توکن ربات تلگرام روی سرور تنظیم نشده است.');
+  const unique = [...new Set((chatIds || []).map((c) => String(c || '').trim()).filter(Boolean))];
+  let sent = 0;
+  let failed = 0;
+  for (const chatId of unique) {
+    try {
+      const res = await fetch(`${API()}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chatId, text }),
+        signal: AbortSignal.timeout(10000),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.ok) sent += 1;
+      else failed += 1;
+    } catch {
+      failed += 1;
+    }
+  }
+  return { targeted: unique.length, sent, failed };
+}
+
+function botStatus() {
+  const token = activeToken();
+  const linkedCount = db.prepare('SELECT COUNT(*) AS n FROM telegram_links').get().n;
+  return {
+    configured: Boolean(token),
+    username: cachedUsername || (String(process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '') || null),
+    linked_channels: linkedCount,
+    last_poll_ok_at: lastPollOkAt || null,
+    last_poll_error: lastPollError,
+  };
+}
+
 function start() {
-  if (!config.telegram.token) {
+  if (!activeToken()) {
     log('warn', 'telegram', 'TELEGRAM_BOT_TOKEN تنظیم نشده است؛ ربات تلگرام غیرفعال است');
     return;
   }
+  configureMenuButton().catch(() => {});
   loop();
 }
 
-module.exports = { start, handle, createLinkCode, linkedChannel, chatOf, unlink, botUsername, nightReport, sendNightReport };
+module.exports = { start, handle, createLinkCode, linkedChannel, linkInfo, chatOf, unlink, sendTest, sendBroadcast, botStatus, botUsername, nightReport, sendNightReport, configureMenuButton, miniAppUrl };

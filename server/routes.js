@@ -22,11 +22,16 @@ const { log } = require('./log');
 const { PLANS, planOf } = require('./plans');
 const qr = require('./qr');
 const oauthState = require('./oauth-state');
-const { DAY, dayKey, dayStart, getChannel, getSettings, updateSettings } = require('./channels');
+const rafflesPolls = require('./raffles-polls');
+const telegramWebApp = require('./telegram-webapp');
+const modVerify = require('./mod-verify');
+const kickChat = require('./kick-chat');
+const adminStore = require('./admin-store');
+const { DAY, dayKey, dayStart, getChannel, getSettings, readSettings, updateSettings, parseFeatures, isFeatureEnabled, recordKnownStreamer } = require('./channels');
 
 const auth = express.Router();
 const api = express.Router();
-const admin = express.Router();
+const tg = express.Router();
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -55,13 +60,24 @@ function oauthField(value, max) {
   return str(firstParam(value), max).replace(/\s+/g, ' ');
 }
 
-function oauthFailure(res, errorCode, errorDescription, channelId = null, req = null) {
+function resolvedRedirectUri(req) {
+  return config.kick.redirectUri || `${String(baseUrl(req) || '').replace(/\/+$/, '')}/auth/kick/callback`;
+}
+
+function oauthFailure(res, errorCode, errorDescription, channelId = null, req = null, meta = {}) {
   const id = crypto.randomBytes(16).toString('hex');
   const code = oauthField(errorCode, 160) || 'kick_login_failed';
   const description = oauthField(errorDescription, 1000) || code;
-  db.prepare('INSERT INTO oauth_failures (id, error_code, error_description, created_at) VALUES (?, ?, ?, ?)')
-    .run(id, code, description, Date.now());
-  log('error', 'kick-oauth', `error=${code}; error_description=${description}`, channelId);
+  const failStage = str(meta.failStage || 'after_callback_return', 40) || 'after_callback_return';
+  const providerSide = meta.providerSide ? 1 : 0;
+  const redirectUri = str(meta.redirectUri || (req ? resolvedRedirectUri(req) : ''), 500) || null;
+  const stateDiag = str(meta.stateDiag || '', 80) || null;
+
+  db.prepare(`INSERT INTO oauth_failures
+    (id, error_code, error_description, fail_stage, provider_side, redirect_uri, state_diag, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, code, description, failStage, providerSide, redirectUri, stateDiag, Date.now());
+  log('error', 'kick-oauth', `stage=${failStage}; provider=${providerSide}; error=${code}; state_diag=${stateDiag || '-'}; redirect=${redirectUri || '-'}; desc=${description}`, channelId);
   const back = req ? qr.qrReturnPath(req) : null;
   if (back) {
     res.setHeader('Set-Cookie', qr.clearReturnCookie);
@@ -73,16 +89,25 @@ function oauthFailure(res, errorCode, errorDescription, channelId = null, req = 
 auth.get('/kick/failure/:id', (req, res) => {
   const id = str(req.params.id, 32);
   if (!/^[a-f0-9]{32}$/.test(id)) return res.status(404).json({ error: 'not_found' });
-  const row = db.prepare('SELECT error_code, error_description FROM oauth_failures WHERE id = ? AND created_at >= ?')
+  const row = db.prepare(`SELECT error_code, error_description, fail_stage, provider_side, redirect_uri, state_diag
+    FROM oauth_failures WHERE id = ? AND created_at >= ?`)
     .get(id, Date.now() - 10 * 60e3);
   if (!row) return res.status(404).json({ error: 'not_found' });
   res.setHeader('Cache-Control', 'no-store');
-  res.json(row);
+  res.json({
+    ...row,
+    provider_side: Boolean(row.provider_side),
+  });
 });
 
 auth.get('/kick/start', authLimit, (req, res) => {
+  const activeRedirect = resolvedRedirectUri(req);
   if (!config.kick.clientId || !config.kick.clientSecret) {
-    return oauthFailure(res, 'kick_app_not_configured', 'KICK_CLIENT_ID and KICK_CLIENT_SECRET must be configured before Kick login can start.', null, req);
+    return oauthFailure(res, 'kick_app_not_configured', 'KICK_CLIENT_ID and KICK_CLIENT_SECRET must be configured before Kick login can start.', null, req, {
+      failStage: 'before_authorize',
+      providerSide: false,
+      redirectUri: activeRedirect,
+    });
   }
   const role = req.query.role === 'bot' ? 'bot' : req.query.role === 'moderator' ? 'moderator' : 'streamer';
   const scope = req.query.scope === 'moderation'
@@ -91,15 +116,19 @@ auth.get('/kick/start', authLimit, (req, res) => {
       ? config.kick.minimalScopes
       : config.kick.scopes;
   try {
-    const { url: authUrl, stateCookie } = kick.authorizeUrl(role, baseUrl(req), scope);
+    const { url: authUrl, redirect, stateCookie } = kick.authorizeUrl(role, baseUrl(req), scope);
     console.log('[kick-oauth] authorize URL:', authUrl);
-    log('info', 'kick-oauth', `authorize_url=${authUrl}`);
+    log('info', 'kick-oauth', `authorize_url=${authUrl}; redirect_uri=${redirect}`);
     // The signed state cookie is what lets the callback verify this login
     // even when it lands on another container instance (see oauth-state.js).
     if (stateCookie) res.setHeader('Set-Cookie', oauthState.setStateCookie(req, stateCookie));
     res.redirect(authUrl);
   } catch (e) {
-    return oauthFailure(res, e.oauthErrorCode || 'invalid_authorization_request', e.message || 'Failed to construct Kick authorization URL.', null, req);
+    return oauthFailure(res, e.oauthErrorCode || 'invalid_authorization_request', e.message || 'Failed to construct Kick authorization URL.', null, req, {
+      failStage: 'before_authorize',
+      providerSide: false,
+      redirectUri: activeRedirect,
+    });
   }
 });
 
@@ -108,6 +137,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
   const rawError = firstParam(req.query.error);
   const rawErrorDescription = firstParam(req.query.error_description);
   const rawCode = firstParam(req.query.code);
+  const activeRedirect = resolvedRedirectUri(req);
   const callbackSummary = {
     query_keys: Object.keys(req.query || {}),
     state: state || null,
@@ -127,40 +157,80 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
       oauthField(rawErrorDescription, 1000) || oauthField(rawError, 160),
       null,
       req,
+      {
+        failStage: 'at_kick_authorize',
+        providerSide: true,
+        redirectUri: activeRedirect,
+      },
     );
   }
   // The login state is verified from the signed pb_oauth cookie FIRST, then
-  // from SQLite. The cookie is what makes login work on multi-instance
-  // hosting: the start request writes the SQLite row into one container's
-  // /tmp, and the callback can land on another container that never saw
-  // the row (that missing row was the `invalid_oauth_state` bug). The
-  // cookie travels with the browser, so it is there on any instance.
+  // from SQLite. Never generate a fresh state or auto-restart login here.
   let row = null;
-  const sealed = state ? oauthState.readStateCookie(req) : null;
-  if (sealed) {
-    const data = oauthState.unsealLogin(sealed);
-    if (data && data.state === state) {
-      row = { verifier: data.verifier, role: data.role, redirect: data.redirect, created_at: data.createdAt };
-      db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
-    }
+  let stateDiag = null;
+  const sealed = oauthState.readStateCookie(req);
+  const unsealed = sealed ? oauthState.unsealLogin(sealed) : null;
+  if (state && unsealed && unsealed.state === state) {
+    row = { verifier: unsealed.verifier, role: unsealed.role, redirect: unsealed.redirect, created_at: unsealed.createdAt };
+    db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
   }
   if (!row) {
-    row = state ? db.prepare('SELECT * FROM oauth_states WHERE state = ?').get(state) : null;
-    if (row) db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
+    const sqliteRow = state ? db.prepare('SELECT * FROM oauth_states WHERE state = ?').get(state) : null;
+    if (sqliteRow) {
+      row = sqliteRow;
+      db.prepare('DELETE FROM oauth_states WHERE state = ?').run(state);
+    } else if (!state) {
+      stateDiag = 'query_state_missing';
+    } else if (!sealed) {
+      stateDiag = 'stored_state_missing';
+    } else if (!unsealed) {
+      stateDiag = 'cookie_state_invalid_or_expired';
+    } else {
+      stateDiag = 'state_mismatch';
+    }
   }
-  // Single-use: the cookie is cleared on every successful login below.
+  // Single-use: the cookie is cleared on every callback completion.
   const clearOauth = oauthState.clearStateCookie(req);
 
-  if (!row) return oauthFailure(res, 'invalid_oauth_state', 'OAuth state is missing or does not match this login.', null, req);
-  if (Date.now() - row.created_at > 10 * 60e3) return oauthFailure(res, 'oauth_state_expired', 'The Kick login session expired. Start login again.', null, req);
+  if (!row) {
+    const diagText = {
+      query_state_missing: 'پارامتر state از سمت Kick خالی برگشته است (query_state_missing).',
+      stored_state_missing: 'مقدار state ذخیره‌شده در نشست مرورگر و سرور پیدا نشد (stored_state_missing)؛ احتمالاً کوکی از مبدأ دیگری برگشته یا پاک شده است.',
+      cookie_state_invalid_or_expired: 'کوکی state منقضی یا نامعتبر است (cookie_state_invalid_or_expired).',
+      state_mismatch: 'مقدار state برگشتی با آخرین تلاش ورود مطابقت ندارد (state_mismatch)؛ ممکن است دو بار روی دکمه ورود کلیک شده باشد.',
+    }[stateDiag] || 'OAuth state is missing or does not match this login.';
+    return oauthFailure(res, 'invalid_oauth_state', diagText, null, req, {
+      failStage: 'after_callback_return',
+      providerSide: false,
+      redirectUri: activeRedirect,
+      stateDiag,
+    });
+  }
+  if (Date.now() - row.created_at > 10 * 60e3) {
+    return oauthFailure(res, 'oauth_state_expired', 'The Kick login session expired. Start login again.', null, req, {
+      failStage: 'after_callback_return',
+      providerSide: false,
+      redirectUri: row.redirect || activeRedirect,
+    });
+  }
   const authCode = str(rawCode, 4096);
-  if (!authCode) return oauthFailure(res, 'missing_authorization_code', 'Kick returned without an authorization code.', null, req);
+  if (!authCode) {
+    return oauthFailure(res, 'missing_authorization_code', 'Kick returned without an authorization code.', null, req, {
+      failStage: 'at_kick_authorize',
+      providerSide: true,
+      redirectUri: row.redirect || activeRedirect,
+    });
+  }
 
   try {
     const tokens = await kick.exchangeCode(authCode, row.verifier, row.redirect);
     const me = await kick.me(tokens.access);
     if (!me?.broadcaster_user_id) {
-      return oauthFailure(res, 'kick_profile_missing', 'Kick did not return a broadcaster profile. Check the app scopes and account.', null, req);
+      return oauthFailure(res, 'kick_profile_missing', 'Kick did not return a broadcaster profile. Check the app scopes and account.', null, req, {
+        failStage: 'after_callback_return',
+        providerSide: true,
+        redirectUri: row.redirect || activeRedirect,
+      });
     }
     const kickId = me.broadcaster_user_id;
 
@@ -180,7 +250,11 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
       // stored so cockpit messages go out under their own name, never the streamer's.
       const chans = db.prepare('SELECT channel_id FROM moderators WHERE kick_user_id = ?').all(kickId);
       if (!chans.length) {
-        return oauthFailure(res, 'not_a_moderator', 'این حساب به هیچ کانالی به‌عنوان مادریتور اضافه نشده است. اول استریمر باید شما را در داشبورد اضافه کند.', null, req);
+        return oauthFailure(res, 'not_a_moderator', 'این حساب به هیچ کانالی به‌عنوان مادریتور اضافه نشده است. اول استریمر باید شما را در داشبورد اضافه کند.', null, req, {
+          failStage: 'after_callback_return',
+          providerSide: false,
+          redirectUri: row.redirect || activeRedirect,
+        });
       }
       for (const c of chans) {
         db.prepare('UPDATE moderators SET username = ?, access_token = ?, refresh_token = ?, token_expires_at = ? WHERE channel_id = ? AND kick_user_id = ?')
@@ -201,7 +275,10 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
         access_token = excluded.access_token, refresh_token = excluded.refresh_token, token_expires_at = excluded.token_expires_at,
         scopes = excluded.scopes`)
       .run(kickId, me.slug, me.slug, tokens.access, tokens.refresh ?? null, tokens.expiresAt, tokens.scope ?? null, Date.now());
+    recordKnownStreamer(kickId, me.slug, me.slug);
     kick.ensureSubscriptions(kickId).catch((e) => log('warn', 'kick', `اشتراک وب‌هوک: ${e.message}`, kickId));
+    modVerify.verifyModerator(kickId).catch((e) => log('warn', 'connection', `بررسی مادریتور هنگام ورود: ${e.message}`, kickId));
+    kickChat.syncChannel(kickId).catch(() => {});
 
     // The phone asked to return to a QR page after login: send it back there instead of the dashboard.
     const cookies = [session.setCookie(req, session.createSession(kickId)), clearOauth];
@@ -210,7 +287,11 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
     res.setHeader('Set-Cookie', cookies);
     res.redirect(back || '/dashboard.html?auth=ok');
   } catch (e) {
-    return oauthFailure(res, e.oauthErrorCode || 'kick_login_failed', e.oauthErrorDescription || e.message || 'Kick login failed.', null, req);
+    return oauthFailure(res, e.oauthErrorCode || 'kick_login_failed', e.oauthErrorDescription || e.message || 'Kick login failed.', null, req, {
+      failStage: 'after_callback_return',
+      providerSide: Boolean(e.upstreamStatus),
+      redirectUri: row.redirect || activeRedirect,
+    });
   }
 });
 
@@ -303,15 +384,19 @@ api.get('/me', (req, res) => {
       donofa_ready: false,
     });
   }
+  const settingsRes = readSettings(c.id);
   res.json({
     channel: { id: c.id, slug: c.slug, plan: plan.id, plan_name: plan.name },
     role: req.role,
     plan,
     plans: Object.values(PLANS),
-    settings: getSettings(c.id),
+    settings: settingsRes.settings,
+    settings_error: settingsRes.error,
     quota: quotaOf(c),
     bot: bot_account ? { kick_user_id: bot_account.kick_user_id, username: bot_account.username } : null,
     donofa_ready: donofa.hasKey(c.id),
+    donofa_status: donofa.statusOf(c.id),
+    disabled_global_features: adminStore.disabledFlagKeys(),
     moderation_ban_ready: hasScope(c.scopes, 'moderation:ban'),
     moderation_delete_ready: hasScope(bot_account?.scopes, 'moderation:chat_message:manage'),
   });
@@ -334,7 +419,10 @@ async function kickUserIdOf(username) {
 
 api.get('/moderators', requireOwner, (req, res) => {
   res.json({
-    items: db.prepare('SELECT kick_user_id, username, added_at FROM moderators WHERE channel_id = ? ORDER BY added_at').all(req.channel.id),
+    items: db.prepare(`SELECT kick_user_id, username, added_at,
+      CASE WHEN telegram_user_id IS NOT NULL THEN 1 ELSE 0 END AS telegram_linked,
+      telegram_linked_at
+      FROM moderators WHERE channel_id = ? ORDER BY added_at`).all(req.channel.id),
   });
 });
 
@@ -345,6 +433,16 @@ api.post('/moderators', requireOwner, wrap(async (req, res) => {
   db.prepare('INSERT INTO moderators (channel_id, kick_user_id, username, added_at) VALUES (?, ?, ?, ?) ON CONFLICT(channel_id, kick_user_id) DO NOTHING')
     .run(req.channel.id, found.id, found.slug, Date.now());
   res.json({ ok: true, kick_user_id: found.id, username: found.slug });
+}));
+
+api.post('/moderators/:kick_user_id/telegram-link', requireOwner, wrap(async (req, res) => {
+  const kid = Number(req.params.kick_user_id);
+  const modRow = db.prepare('SELECT kick_user_id FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(req.channel.id, kid);
+  if (!modRow) throw httpError(404, 'مادریتور پیدا نشد');
+  const username = await telegram.botUsername();
+  if (!username) throw httpError(503, 'ربات تلگرام در دسترس نیست');
+  const code = telegram.createLinkCode(req.channel.id, { role: 'moderator', kickUserId: kid });
+  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code });
 }));
 
 api.delete('/moderators/:kick_user_id', requireOwner, (req, res) => {
@@ -360,7 +458,7 @@ api.get('/moderator/channels', (req, res) => {
   if (!sess || sess.role !== 'moderator' || !sess.kick_user_id) {
     return res.status(401).json({ error: 'unauthorized', message: 'اول به‌عنوان مادریتور وارد شوید' });
   }
-  const rows = db.prepare('SELECT m.channel_id, c.slug FROM moderators m JOIN channels c ON c.id = m.channel_id WHERE m.kick_user_id = ? ORDER BY c.slug').all(sess.kick_user_id);
+  const rows = db.prepare('SELECT m.channel_id, c.slug, (m.telegram_user_id IS NOT NULL) AS telegram_linked FROM moderators m JOIN channels c ON c.id = m.channel_id WHERE m.kick_user_id = ? ORDER BY c.slug').all(sess.kick_user_id);
   res.json({ items: rows });
 });
 
@@ -376,15 +474,114 @@ api.post('/moderator/pick', (req, res) => {
   res.json({ ok: true, channel_id: channelId });
 });
 
+api.post('/moderator/telegram-link', wrap(async (req, res) => {
+  const sess = session.sessionOf(req);
+  if (!sess || sess.role !== 'moderator' || !sess.kick_user_id) {
+    return res.status(401).json({ error: 'unauthorized', message: 'اول به‌عنوان مادریتور وارد شوید' });
+  }
+  const reqCh = Number(req.body?.channel_id) || sess.channel_id || 0;
+  const row = reqCh
+    ? db.prepare('SELECT channel_id FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(reqCh, sess.kick_user_id)
+    : db.prepare('SELECT channel_id FROM moderators WHERE kick_user_id = ? ORDER BY added_at ASC LIMIT 1').get(sess.kick_user_id);
+  if (!row) return res.status(403).json({ error: 'forbidden', message: 'به این کانال دسترسی ندارید' });
+  const username = await telegram.botUsername();
+  if (!username) throw httpError(503, 'ربات تلگرام در دسترس نیست');
+  const code = telegram.createLinkCode(row.channel_id, { role: 'moderator', kickUserId: sess.kick_user_id });
+  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code });
+}));
+
 api.post('/logout', (req, res) => {
   session.deleteSession(req);
   res.setHeader('Set-Cookie', session.clearCookie(req));
   res.json({ ok: true });
 });
 
-// Telegram is linked per streamer: a one-time deep link binds one private chat to this channel only.
+// Telegram is linked per streamer: a one-time deep link binds one private chat or group to this channel only.
 api.get('/telegram', (req, res) => {
-  res.json({ enabled: !!config.telegram.token, linked: !!telegram.chatOf(req.channel.id) });
+  const info = telegram.linkInfo(req.channel.id);
+  res.json({
+    enabled: !!config.telegram.token,
+    linked: !!info,
+    linked_at: info?.linked_at || null,
+  });
+});
+
+api.post('/telegram/test', requireOwner, wrap(async (req, res) => {
+  if (!adminStore.isFlagEnabled('telegram_bot')) {
+    throw httpError(503, 'ربات تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است');
+  }
+  res.json(await telegram.sendTest(req.channel.id));
+}));
+
+api.delete('/telegram', requireOwner, (req, res) => {
+  telegram.unlink(req.channel.id);
+  res.json({ ok: true });
+});
+
+function setupWizardFor(channel) {
+  const id = channel.id;
+  const settings = getSettings(id);
+  const tgInfo = telegram.linkInfo(id);
+  const kickOk = !!channel.access_token;
+  const modOk = settings.bot_mod_status === 'verified';
+  const tgOk = !!tgInfo;
+  const donofaOk = donofa.hasKey(id);
+  const steps = [
+    {
+      id: 'kick_login',
+      step: 1,
+      title: 'ورود و اتصال کانال Kick',
+      desc: 'اتصال حساب استریمر با OAuth رسمی Kick برای خواندن چت، رویدادها و عنوان استریم.',
+      done: kickOk,
+      status: kickOk ? 'done' : 'pending',
+      checked_at: channel.created_at || null,
+      href: '/auth/kick/start',
+      cta: kickOk ? 'متصل' : 'ورود با Kick',
+    },
+    {
+      id: 'bot_mod',
+      step: 2,
+      title: 'مادریتور کردن PATOGHbot',
+      desc: 'در چت کانال خودتان دستور \u2066/mod PATOGHbot\u2069 را بزنید تا ربات مجاز به پاسخ و مدیریت چت شود.',
+      done: modOk,
+      status: modOk ? 'done' : (settings.bot_mod_status === 'not_mod' ? 'warn' : 'pending'),
+      mod_status: settings.bot_mod_status || 'unknown',
+      checked_at: settings.bot_verified_at || null,
+      href: '/connections.html#bot-mod',
+      cta: modOk ? 'مادریتور تایید شد' : 'بررسی وضعیت مادریتور',
+    },
+    {
+      id: 'telegram',
+      step: 3,
+      title: 'اتصال تلگرام (چت یا گروه)',
+      desc: 'دریافت گزارش پایان استریم و کنترل سریع عنوان، کتگوری و ربات از تلگرام.',
+      done: tgOk,
+      status: tgOk ? 'done' : 'pending',
+      checked_at: tgInfo?.linked_at || null,
+      href: '/connections.html#telegram',
+      cta: tgOk ? 'تلگرام متصل است' : 'اتصال تلگرام',
+    },
+    {
+      id: 'donofa',
+      step: 4,
+      title: 'ثبت کلید Donofa',
+      desc: 'نمایش دونیت‌های زنده، حلقه هدف و تشکر خودکار در چت و کاکپیت.',
+      done: donofaOk,
+      status: donofaOk ? 'done' : 'pending',
+      checked_at: donofa.statusOf(id).last_sync_at || null,
+      href: '/connections.html#donofa',
+      cta: donofaOk ? 'متصل' : 'ثبت کلید Donofa',
+    },
+  ];
+  const completedCount = steps.filter((s) => s.done).length;
+  const totalCount = steps.length;
+  const percent = Math.round((completedCount / totalCount) * 100);
+  const nextStep = steps.find((s) => !s.done) || null;
+  return { steps, completedCount, totalCount, percent, complete: completedCount === totalCount, nextStep };
+}
+
+api.get('/setup', requireOwner, (req, res) => {
+  res.json(setupWizardFor(req.channel));
 });
 
 api.get('/overlay/token', requireOwner, (req, res) => res.json(overlay.status(req.channel.id)));
@@ -420,7 +617,10 @@ api.put('/donofa/key', requireOwner, donofaKeyLimit, wrap(async (req, res) => {
   if (apiKey.length > 512) throw httpError(400, 'کلید Donofa بیش از اندازه بلند است');
   await donofa.verifyKey(apiKey);
   donofa.saveKey(req.channel.id, apiKey);
-  donofa.sync(req.channel.id).catch((e) => log('warn', 'donofa', e.message, req.channel.id));
+  await Promise.race([
+    donofa.sync(req.channel.id).catch((e) => log('warn', 'donofa', e.message, req.channel.id)),
+    new Promise((resolve) => setTimeout(resolve, 3500)),
+  ]);
   res.json({ ok: true });
 }));
 
@@ -429,11 +629,29 @@ api.delete('/donofa/key', requireOwner, donofaKeyLimit, (req, res) => {
   res.json({ ok: true });
 });
 
+api.post('/donofa/sync', requireOwner, wrap(async (req, res) => {
+  const id = req.channel.id;
+  if (!donofa.hasKey(id)) throw httpError(409, 'ابتدا کلید Donofa را ثبت کنید');
+  await donofa.sync(id);
+  const topList = await donofa.top(id).catch(() => []);
+  res.json({
+    ok: true,
+    synced_at: Date.now(),
+    donofa_status: donofa.statusOf(id),
+    goal: donofa.goalFor(id),
+    donations: recentDonations(id, 20),
+    top: topList,
+  });
+}));
+
 api.post('/telegram/link', requireOwner, wrap(async (req, res) => {
+  if (!adminStore.isFlagEnabled('telegram_bot')) {
+    throw httpError(503, 'ربات تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است');
+  }
   const username = await telegram.botUsername();
   if (!username) throw httpError(503, 'ربات تلگرام در دسترس نیست');
   const code = telegram.createLinkCode(req.channel.id);
-  res.json({ url: `https://t.me/${username}?start=${code}` });
+  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code });
 }));
 
 api.get('/dashboard', wrap(async (req, res) => {
@@ -445,28 +663,44 @@ api.get('/dashboard', wrap(async (req, res) => {
     delete counters.donations_count;
     delete counters.donations_total;
   }
+  let donofaTopError = null;
+  const topList = owner ? await donofa.top(id).catch((e) => {
+    donofaTopError = e.message || 'خطا در ارتباط با Donofa';
+    return [];
+  }) : [];
   res.json({
+    fetched_at: Date.now(),
     counters,
+    setup: owner ? setupWizardFor(req.channel) : null,
     leaderboard: db.prepare('SELECT username, points, experience, CAST(experience / 100 AS INTEGER) + 1 AS level, streak_days, watch_tickets, watch_minutes FROM users WHERE channel_id = ? ORDER BY points DESC LIMIT 10').all(id),
     returning: db.prepare('SELECT username, returned_at FROM users WHERE channel_id = ? AND returned_at >= ? ORDER BY returned_at DESC LIMIT 10').all(id, now - DAY),
     absent: db.prepare('SELECT username, last_seen FROM users WHERE channel_id = ? AND last_seen > 0 AND last_seen < ? ORDER BY last_seen ASC LIMIT 10').all(id, now - 3 * DAY),
     songs: songQueue(id),
     donations: owner ? recentDonations(id, 20) : [],
     goal: owner ? donofa.goalFor(id) : { title: null, target: 0, current: 0 },
-    top: owner ? await donofa.top(id).catch(() => []) : [],
+    top: topList,
+    donofa_status: owner ? { ...donofa.statusOf(id), top_error: donofaTopError } : null,
     quota: quotaOf(req.channel),
+    active_raffle: rafflesPolls.activeRaffle(id),
+    active_poll: rafflesPolls.activePoll(id),
   });
 }));
 
 api.get('/reports', requireOwner, (req, res) => {
-  res.json({ sessions: reports.reportsOf(req.channel.id), week: reports.weekStrip(req.channel.id) });
+  const id = req.channel.id;
+  res.json({
+    sessions: reports.reportsOf(id),
+    week: reports.weekStrip(id),
+    highlights: reports.highlightsOf(id),
+  });
 });
 
-api.get('/cockpit', wrap(async (req, res) => {
-  const id = req.channel.id;
-  const owner = req.role === 'owner';
+function buildCockpitPayload(channel, role) {
+  const id = channel.id;
+  const owner = role === 'owner';
+  const topChatterId = bot.topChatterOf(id);
   const chat = db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 150')
-    .all(id).reverse().map(bot.toChatView);
+    .all(id).reverse().map((row) => bot.toChatView(row, { topChatterId }));
   const pinned = db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND pinned = 1 AND deleted = 0 ORDER BY created_at DESC LIMIT 1').get(id);
   const self = db.prepare('SELECT points, streak_days FROM users WHERE channel_id = ? AND kick_user_id = ?').get(id, id);
   const counters = countersOf(id);
@@ -474,23 +708,38 @@ api.get('/cockpit', wrap(async (req, res) => {
     delete counters.donations_count;
     delete counters.donations_total;
   }
-  const settings = getSettings(id);
-  res.json({
+  const settingsRes = readSettings(id);
+  const settings = settingsRes.settings;
+  const donofaStatus = owner ? donofa.statusOf(id) : { configured: false, status: 'unconfigured', last_sync_at: 0, error: null };
+  return {
+    fetched_at: Date.now(),
+    channel: { id: channel.id, slug: channel.slug, username: channel.username },
     status: stream.snapshot(id),
     counters,
     chat,
-    pinned: pinned ? bot.toChatView(pinned) : null,
+    pinned: pinned ? bot.toChatView(pinned, { topChatterId }) : null,
     samples: db.prepare('SELECT at, viewers FROM viewer_samples WHERE channel_id = ? AND at >= ? ORDER BY at').all(id, Date.now() - 30 * 60e3),
     donations: owner ? recentDonations(id, 10) : [],
     events: db.prepare('SELECT type, username, amount, created_at AS at FROM events WHERE channel_id = ? ORDER BY id DESC LIMIT 20').all(id),
     goal: owner ? donofa.goalFor(id) : { title: null, target: 0, current: 0 },
     self: { points: self?.points || 0, streak_days: self?.streak_days || 0 },
-    quota: quotaOf(req.channel),
+    quota: quotaOf(channel),
     settings: owner ? settings : { stream_safe: settings.stream_safe, cockpit_layout: settings.cockpit_layout },
-    role: req.role,
+    settings_error: settingsRes.error,
+    role,
     songs: songQueue(id),
+    active_raffle: rafflesPolls.activeRaffle(id),
+    active_poll: rafflesPolls.activePoll(id),
     connection: heartbeat.statusOf(id),
-  });
+    connections: {
+      webhook: heartbeat.statusOf(id),
+      donofa: donofaStatus,
+    },
+  };
+}
+
+api.get('/cockpit', wrap(async (req, res) => {
+  res.json(buildCockpitPayload(req.channel, req.role));
 }));
 
 const CHAT_FILTERS = {
@@ -502,10 +751,11 @@ const CHAT_FILTERS = {
 };
 
 api.get('/chat', (req, res) => {
+  const topChatterId = bot.topChatterOf(req.channel.id);
   const where = Object.hasOwn(CHAT_FILTERS, req.query.filter) ? CHAT_FILTERS[req.query.filter] : '';
   const rows = db.prepare(`SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0 ${where} ORDER BY created_at DESC LIMIT 150`)
     .all(req.channel.id).reverse();
-  res.json({ items: rows.map(bot.toChatView) });
+  res.json({ items: rows.map((row) => bot.toChatView(row, { topChatterId })) });
 });
 
 api.post('/chat/say', wrap(async (req, res) => {
@@ -551,16 +801,30 @@ api.post('/chat/:id/pin', (req, res) => {
   const id = req.channel.id;
   const row = chatRow(id, str(req.params.id, 64));
   const pin = !row.pinned;
+  const prevPinned = db.prepare('SELECT id FROM chat_messages WHERE channel_id = ? AND pinned = 1').all(id);
   db.prepare('UPDATE chat_messages SET pinned = 0 WHERE channel_id = ?').run(id);
-  if (pin) db.prepare('UPDATE chat_messages SET pinned = 1 WHERE id = ?').run(row.id);
-  realtime.publish(id, 'pinned', pin ? bot.toChatView({ ...row, pinned: 1 }) : null);
-  res.json({ ok: true, pinned: pin });
+  if (pin) db.prepare('UPDATE chat_messages SET pinned = 1 WHERE id = ? AND channel_id = ?').run(row.id, id);
+  const topChatterId = bot.topChatterOf(id);
+  const view = pin ? bot.toChatView({ ...row, pinned: 1 }, { topChatterId }) : null;
+  for (const prev of prevPinned) {
+    if (prev.id !== row.id) realtime.publish(id, 'chat_update', { id: prev.id, pinned: false });
+  }
+  realtime.publish(id, 'chat_update', { id: row.id, pinned: pin });
+  realtime.publish(id, 'pinned', view);
+  res.json({ ok: true, pinned: pin, message: view });
 });
 
 api.post('/bot/mute', requireOwner, (req, res) => {
   const settings = updateSettings(req.channel.id, { muted: req.body.muted === true });
   realtime.publish(req.channel.id, 'settings', settings);
-  res.json({ ok: true, muted: settings.muted });
+  res.json({ ok: true, muted: settings.muted, bot_enabled: settings.bot_enabled });
+});
+
+api.post('/bot/toggle', requireOwner, (req, res) => {
+  const enabled = req.body?.enabled !== false;
+  const settings = updateSettings(req.channel.id, { bot_enabled: enabled });
+  realtime.publish(req.channel.id, 'settings', settings);
+  res.json({ ok: true, bot_enabled: settings.bot_enabled, muted: settings.muted });
 });
 
 api.put('/settings', requireOwner, (req, res) => {
@@ -582,6 +846,10 @@ api.put('/settings', requireOwner, (req, res) => {
     patch.cockpit_layout = { hidden, chat_wide: l.chat_wide === true };
   }
   if (b.stream_safe !== undefined) patch.stream_safe = b.stream_safe === true;
+  if (b.bot_enabled !== undefined) patch.bot_enabled = b.bot_enabled === true;
+  if (b.features !== undefined && typeof b.features === 'object' && !Array.isArray(b.features)) {
+    patch.features = parseFeatures(b.features, getSettings(req.channel.id).features);
+  }
   if (b.moderation_filters !== undefined) patch.moderation_filters = parseFilters(b.moderation_filters, getSettings(req.channel.id).moderation_filters);
   const settings = updateSettings(req.channel.id, patch);
   realtime.publish(req.channel.id, 'settings', settings);
@@ -600,7 +868,7 @@ api.get('/settings/export', requireOwner, (req, res) => {
     version: 1,
     settings: {
       prefix: s.prefix, bot_name: s.bot_name, greeting: s.greeting, banned_words: s.banned_words,
-      moderation_filters: s.moderation_filters, streamer_usernames: s.streamer_usernames,
+      moderation_filters: s.moderation_filters, features: s.features, streamer_usernames: s.streamer_usernames,
       stream_safe: s.stream_safe, cockpit_layout: s.cockpit_layout,
     },
     commands,
@@ -640,6 +908,9 @@ api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
     const known = ['goal', 'category', 'status', 'control'];
     const hidden = Array.isArray(layout.hidden) ? layout.hidden.filter((item) => known.includes(item)) : [];
     settings.cockpit_layout = { hidden, chat_wide: layout.chat_wide === true };
+  }
+  if (body.settings.features !== undefined && typeof body.settings.features === 'object' && !Array.isArray(body.settings.features)) {
+    settings.features = parseFeatures(body.settings.features);
   }
 
   const names = new Set();
@@ -719,6 +990,98 @@ api.get('/categories/search', wrap(async (req, res) => {
 api.get('/categories/defaults', wrap(async (req, res) => {
   res.json(await categories.defaults(req.channel.id));
 }));
+
+api.post('/categories/favorite', (req, res) => {
+  res.json(categories.toggleFavorite(req.channel.id, req.body || {}));
+});
+
+api.get('/emotes', wrap(async (req, res) => {
+  res.json({ items: await categories.channelEmotes(req.channel.slug) });
+}));
+
+api.get('/commands/builtins', (req, res) => {
+  res.json({ items: bot.builtinCatalogFor(req.channel.id) });
+});
+
+api.put('/commands/builtins/:key', requireOwner, (req, res) => {
+  const key = str(req.params.key, 30).toLowerCase();
+  const entry = bot.BUILTIN_CATALOG.find((b) => b.key === key);
+  if (!entry) throw httpError(404, 'دستور داخلی پیدا نشد');
+  const body = req.body || {};
+  const settings = getSettings(req.channel.id);
+  const current = (settings.builtin_overrides && settings.builtin_overrides[key]) || {};
+  const enabled = body.enabled === undefined ? current.enabled !== false : body.enabled === true;
+  const cooldown = body.cooldown_sec === undefined ? (Number.isInteger(current.cooldown_sec) ? current.cooldown_sec : 5) : Number(body.cooldown_sec);
+  const role = body.required_role === undefined ? (current.required_role || entry.role || 'all') : str(body.required_role, 20);
+  if (!Number.isInteger(cooldown) || cooldown < 0 || cooldown > 3600) throw httpError(400, 'کول‌داون باید عدد صحیح بین صفر و ۳۶۰۰ باشد');
+  if (!COMMAND_ROLES.includes(role)) throw httpError(400, 'سطح دسترسی دستور معتبر نیست');
+  const nextOverrides = {
+    ...(settings.builtin_overrides || {}),
+    [key]: { enabled, cooldown_sec: cooldown, required_role: role },
+  };
+  const updated = updateSettings(req.channel.id, { builtin_overrides: nextOverrides });
+  realtime.publish(req.channel.id, 'settings', updated);
+  const item = bot.builtinCatalogFor(req.channel.id).find((b) => b.key === key);
+  res.json({ ok: true, item });
+});
+
+// Raffles & Giveaways
+api.get('/raffles', (req, res) => {
+  const id = req.channel.id;
+  res.json({ active: rafflesPolls.activeRaffle(id), items: rafflesPolls.listRaffles(id) });
+});
+
+api.post('/raffles', (req, res) => {
+  const id = req.channel.id;
+  const item = rafflesPolls.createRaffle(id, req.body || {});
+  const s = getSettings(id);
+  const prefix = s.prefix || '!';
+  if (isFeatureEnabled(s, 'raffles_polls')) {
+    bot.say(id, `قرعه‌کشی «${item.title}» شروع شد! برای شرکت در چت بنویسید: ${prefix}شرکت`).catch(() => {});
+  }
+  res.json({ ok: true, item });
+});
+
+api.post('/raffles/:id/draw', (req, res) => {
+  const id = req.channel.id;
+  const item = rafflesPolls.drawRaffle(id, req.params.id);
+  if (isFeatureEnabled(getSettings(id), 'raffles_polls')) {
+    bot.say(id, `برنده قرعه‌کشی «${item.title}»: @${item.winner_username} (از بین ${item.entries_count} شرکت‌کننده)!`).catch(() => {});
+  }
+  res.json({ ok: true, item });
+});
+
+api.post('/raffles/:id/close', (req, res) => {
+  res.json(rafflesPolls.closeRaffle(req.channel.id, req.params.id));
+});
+
+// Live Chat Polls
+api.get('/polls', (req, res) => {
+  const id = req.channel.id;
+  res.json({ active: rafflesPolls.activePoll(id), items: rafflesPolls.listPolls(id) });
+});
+
+api.post('/polls', (req, res) => {
+  const id = req.channel.id;
+  const item = rafflesPolls.createPoll(id, req.body || {});
+  const s = getSettings(id);
+  const prefix = s.prefix || '!';
+  const optsText = item.options.map((o) => `${o.index}. ${o.label}`).join(' | ');
+  if (isFeatureEnabled(s, 'raffles_polls')) {
+    bot.say(id, `نظرسنجی: ${item.question} — ${optsText} (رأی با ${prefix}رای شماره)`).catch(() => {});
+  }
+  res.json({ ok: true, item });
+});
+
+api.post('/polls/:id/close', (req, res) => {
+  const id = req.channel.id;
+  const item = rafflesPolls.closePoll(id, req.params.id);
+  const winner = [...(item.options || [])].sort((a, b) => b.votes - a.votes)[0];
+  if (winner && item.total_votes > 0 && isFeatureEnabled(getSettings(id), 'raffles_polls')) {
+    bot.say(id, `نظرسنجی «${item.question}» بسته شد — بیشترین رأی: ${winner.label} (${winner.percent}٪ از ${item.total_votes} رأی).`).catch(() => {});
+  }
+  res.json({ ok: true, item });
+});
 
 const parseAliases = (value) => {
   try {
@@ -866,6 +1229,9 @@ api.delete('/timers/:id', (req, res) => {
 });
 
 api.post('/songs', (req, res) => {
+  if (!isFeatureEnabled(getSettings(req.channel.id), 'song_queue')) {
+    throw httpError(403, 'قابلیت صف آهنگ در حال حاضر غیرفعال است');
+  }
   const title = str(req.body.title, 120);
   if (!title) throw httpError(400, 'عنوان آهنگ خالی است');
   const info = db.prepare('INSERT INTO songs (channel_id, title, requested_by, created_at) VALUES (?, ?, ?, ?)')
@@ -875,6 +1241,9 @@ api.post('/songs', (req, res) => {
 });
 
 api.post('/songs/:id/status', (req, res) => {
+  if (!isFeatureEnabled(getSettings(req.channel.id), 'song_queue')) {
+    throw httpError(403, 'قابلیت صف آهنگ در حال حاضر غیرفعال است');
+  }
   const status = str(req.body.status, 10);
   if (!SONG_STATUS.includes(status)) throw httpError(400, 'وضعیت نامعتبر است');
   db.prepare('UPDATE songs SET status = ? WHERE id = ? AND channel_id = ?').run(status, Number(req.params.id) || 0, req.channel.id);
@@ -888,13 +1257,16 @@ api.get('/donations', requireOwner, (req, res) => {
 
 // Donofa key: per streamer, stored server-side only, verified against Donofa before saving.
 // Owner-only: a moderator must never see or change another streamer's key (see requireOwner).
-api.post('/donofa/key', requireOwner, wrap(async (req, res) => {
+api.post('/donofa/key', requireOwner, donofaKeyLimit, wrap(async (req, res) => {
   const key = str(req.body.api_key, 200);
   if (!key) throw httpError(400, 'کلید Donofa خالی است');
   await donofa.verifyKey(key);
   donofa.saveKey(req.channel.id, key);
-  donofa.sync(req.channel.id).catch((e) => log('warn', 'donofa', e.message, req.channel.id));
-  res.json({ ok: true, has_key: true });
+  await Promise.race([
+    donofa.sync(req.channel.id).catch((e) => log('warn', 'donofa', e.message, req.channel.id)),
+    new Promise((resolve) => setTimeout(resolve, 3500)),
+  ]);
+  res.json({ ok: true, has_key: true, donofa_status: donofa.statusOf(req.channel.id) });
 }));
 
 // Donation goal override + thanks text + minimum alert amount. goal_target 0 means "use the Donofa goal".
@@ -925,69 +1297,29 @@ api.put('/donations/settings', requireOwner, (req, res) => {
 // exactly, and the moderator list is read from Kick's own site data when it is reachable.
 // An inconclusive moderator check returns 'unknown' — never a false yes.
 api.post('/connection/verify', requireOwner, wrap(async (req, res) => {
-  const id = req.channel.id;
-  const botRow = db.prepare('SELECT kick_user_id, username FROM bot_account WHERE id = 1').get();
-  const botConnected = !!(botRow?.access_token);
-
-  let subscriptionsOk = false;
-  try {
-    const existing = await kick.api('/public/v1/events/subscriptions', { channelId: id, query: { broadcaster_user_id: id } });
-    const have = new Set((existing.data || []).map((s) => s.event));
-    subscriptionsOk = kick.EVENTS.every((e) => have.has(e));
-  } catch (e) {
-    log('warn', 'connection', `بررسی اشتراک وب‌هوک: ${e.message}`, id);
-  }
-
-  let modStatus = 'unknown';
-  if (botRow?.username) {
-    try {
-      const res2 = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(req.channel.slug)}`, {
-        signal: AbortSignal.timeout(8000),
-        headers: { Accept: 'application/json' },
-      });
-      if (res2.ok) {
-        const data = await res2.json().catch(() => null);
-        const hay = JSON.stringify(data?.chatroom?.moderators ?? data?.moderators ?? data?.chatroom ?? null);
-        if (hay && hay !== 'null') {
-          modStatus = hay.toLowerCase().includes(String(botRow.username).toLowerCase()) ? 'verified' : 'not_mod';
-        }
-      }
-    } catch (e) {
-      log('warn', 'connection', `بررسی ماد از Kick: ${e.message}`, id);
-    }
-  }
-
-  updateSettings(id, { bot_mod_status: modStatus, bot_verified_at: Date.now() });
-  res.json({ ok: true, bot_connected: botConnected, subscriptions_ok: subscriptionsOk, mod_status: modStatus, checked_at: Date.now() });
+  res.json(await modVerify.verifyModerator(req.channel.id, { force: req.body?.force === true }));
 }));
 
-// ---------- admin: plan changes and logs, guarded by ADMIN_KEY ----------
-
-function requireAdmin(req, res, next) {
-  const key = String(req.get('x-admin-key') || '');
-  const expected = config.adminKey;
-  const ok = !!expected && key.length === expected.length && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(expected));
-  if (!ok) return res.status(403).json({ error: 'forbidden', message: 'دسترسی ندارید' });
-  next();
+// Public Help / FAQ & support question endpoints (no LLM — matches owner-curated FAQ and logs gaps)
+function publicHelpArticles(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ items: adminStore.listHelpArticles({ q: str(req.query.q, 120), enabledOnly: true }) });
 }
-admin.use(requireAdmin);
 
-admin.get('/logs', (req, res) => {
-  const level = ['info', 'warn', 'error'].includes(req.query.level) ? req.query.level : null;
-  const channel = Number(req.query.channel_id) || null;
-  const items = db.prepare(`SELECT id, level, source, channel_id, message, created_at FROM logs
-    WHERE (? IS NULL OR level = ?) AND (? IS NULL OR channel_id = ?) ORDER BY id DESC LIMIT ?`)
-    .all(level, level, channel, channel, Math.min(Number(req.query.limit) || 200, 500));
-  res.json({ items });
-});
-
-admin.post('/plan', (req, res) => {
-  const plan = str(req.body.plan, 10);
-  if (!PLANS[plan]) throw httpError(400, 'پلن نامعتبر است');
-  const r = db.prepare('UPDATE channels SET plan = ? WHERE id = ?').run(plan, Number(req.body.channel_id) || 0);
-  if (!r.changes) throw httpError(404, 'کانال پیدا نشد');
-  res.json({ ok: true });
-});
+function publicSupportAsk(req, res) {
+  if (!adminStore.isFlagEnabled('ai_support')) {
+    throw httpError(503, 'بخش سوالات پشتیبانی در حال حاضر موقتاً غیرفعال است');
+  }
+  const sess = session.sessionOf(req);
+  const channel = sess?.channel_id ? getChannel(sess.channel_id) : null;
+  const result = adminStore.searchHelpArticles(req.body?.question, {
+    channelId: channel?.id || null,
+    askerName: channel?.username || str(req.body?.name, 40) || 'بازدیدکننده',
+    source: str(req.body?.source, 20) || 'support',
+  });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(result);
+}
 
 // Public, no login: aggregate numbers from the same tables the dashboards read. No identities, no secrets.
 function publicStats(req, res) {
@@ -1013,4 +1345,165 @@ async function publicCategories(req, res) {
   }
 }
 
-module.exports = { auth, api, admin, publicStats, publicCategories };
+// ---------- Telegram Mini App API (/api/tg/*): strictly initData HMAC auth, zero cookie auth ----------
+
+tg.use(rateLimit({ windowMs: 60e3, max: 600 }));
+
+function requireTgChannel(req, res, next) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!adminStore.isFlagEnabled('telegram_bot')) {
+    return res.status(503).json({
+      error: 'feature_disabled',
+      message: 'ربات و کاکپیت تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است',
+    });
+  }
+  const initData = String(req.get('x-telegram-init-data') || '').trim();
+  const verified = telegramWebApp.verifyInitData(initData, process.env.TELEGRAM_BOT_TOKEN || config.telegram.token);
+  if (!verified.ok) {
+    return res.status(401).json({
+      error: verified.error || 'telegram_auth_required',
+      message: verified.message || 'این کاکپیت فقط از داخل تلگرام باز می‌شود',
+    });
+  }
+  const requestedChannelId = Number(req.get('x-channel-id') || req.query.channel_id) || null;
+  const access = telegramWebApp.resolveTelegramAccess(verified.tgUserId, requestedChannelId);
+  if (!access.ok) {
+    return res.status(403).json({
+      error: access.error || 'not_linked',
+      message: access.message || 'حساب تلگرام شما به این کانال متصل نیست',
+    });
+  }
+  req.tgUser = verified.user;
+  req.tgChannels = access.channels;
+  req.channel = access.channel;
+  req.role = access.role;
+  req.moderatorId = access.moderatorId || null;
+  next();
+}
+tg.use(requireTgChannel);
+
+function requireTgOwner(req, res, next) {
+  if (req.role !== 'owner') {
+    return res.status(403).json({ error: 'forbidden', message: 'این تغییر فقط برای صاحب کانال مجاز است' });
+  }
+  next();
+}
+
+tg.get('/cockpit', wrap(async (req, res) => {
+  const payload = buildCockpitPayload(req.channel, req.role);
+  const owner = req.role === 'owner';
+  res.json({
+    ...payload,
+    tg_user: req.tgUser,
+    channels: req.tgChannels,
+    permissions: {
+      is_owner: owner,
+      can_edit_title: owner,
+      can_edit_category: owner,
+      can_view_donations: owner,
+      can_mute_bot: owner,
+      can_pin: true,
+      can_chat: true,
+    },
+  });
+}));
+
+tg.get('/chat', (req, res) => {
+  const filterKey = req.query.filter;
+  if (filterKey === 'donations' && req.role !== 'owner') {
+    return res.json({ items: [] });
+  }
+  const topChatterId = bot.topChatterOf(req.channel.id);
+  const where = Object.hasOwn(CHAT_FILTERS, filterKey) ? CHAT_FILTERS[filterKey] : '';
+  const rows = db.prepare(`SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0 ${where} ORDER BY created_at DESC LIMIT 150`)
+    .all(req.channel.id).reverse();
+  res.json({ items: rows.map((row) => bot.toChatView(row, { topChatterId })) });
+});
+
+tg.post('/chat/say', wrap(async (req, res) => {
+  const opts = req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : { as: 'channel' };
+  const replyTo = str(req.body?.reply_to_message_id, 64) || null;
+  if (replyTo) opts.replyTo = replyTo;
+  const id = await bot.say(req.channel.id, str(req.body?.text, 500), opts);
+  res.json({ ok: true, id });
+}));
+
+tg.post('/chat/:id/pin', (req, res) => {
+  const id = req.channel.id;
+  const msgId = str(req.params.id, 64);
+  const row = chatRow(id, msgId);
+  const pin = !row.pinned;
+  const prevPinned = db.prepare('SELECT id FROM chat_messages WHERE channel_id = ? AND pinned = 1').all(id);
+  db.prepare('UPDATE chat_messages SET pinned = 0 WHERE channel_id = ?').run(id);
+  if (pin) db.prepare('UPDATE chat_messages SET pinned = 1 WHERE id = ? AND channel_id = ?').run(row.id, id);
+  const topChatterId = bot.topChatterOf(id);
+  const view = pin ? bot.toChatView({ ...row, pinned: 1 }, { topChatterId }) : null;
+  for (const prev of prevPinned) {
+    if (prev.id !== row.id) realtime.publish(id, 'chat_update', { id: prev.id, pinned: false });
+  }
+  realtime.publish(id, 'chat_update', { id: row.id, pinned: pin });
+  realtime.publish(id, 'pinned', view);
+  res.json({ ok: true, pinned: pin, message: view });
+});
+
+tg.post('/chat/:id/approve', (req, res) => {
+  const id = req.channel.id;
+  const msgId = str(req.params.id, 64);
+  chatRow(id, msgId);
+  db.prepare('UPDATE chat_messages SET flagged = 0, flag_reason = NULL WHERE id = ? AND channel_id = ?').run(msgId, id);
+  realtime.publish(id, 'chat_update', { id: msgId, flagged: false, flag_reason: null });
+  res.json({ ok: true });
+});
+
+tg.post('/chat/:id/delete', wrap(async (req, res) => {
+  await bot.remove(req.channel.id, str(req.params.id, 64));
+  res.json({ ok: true });
+}));
+
+tg.get('/emotes', wrap(async (req, res) => {
+  res.json({ items: await categories.channelEmotes(req.channel.slug) });
+}));
+
+// Strictly owner-only Mini App routes (moderators receive 403 Forbidden).
+tg.post('/stream/title', requireTgOwner, wrap(async (req, res) => {
+  const title = await stream.setTitle(req.channel.id, req.body?.title);
+  res.json({ ok: true, title });
+}));
+
+tg.post('/stream/category', requireTgOwner, wrap(async (req, res) => {
+  await stream.setCategory(req.channel.id, req.body?.category_id, req.body?.name, req.body?.thumb);
+  res.json({ ok: true });
+}));
+
+tg.get('/categories/search', requireTgOwner, wrap(async (req, res) => {
+  res.json({ items: await categories.search(str(req.query.q, 100)) });
+}));
+
+tg.get('/categories/defaults', requireTgOwner, wrap(async (req, res) => {
+  res.json(await categories.defaults(req.channel.id));
+}));
+
+tg.post('/categories/favorite', requireTgOwner, (req, res) => {
+  res.json(categories.toggleFavorite(req.channel.id, req.body || {}));
+});
+
+tg.post('/donofa/sync', requireTgOwner, wrap(async (req, res) => {
+  const id = req.channel.id;
+  if (!donofa.hasKey(id)) throw httpError(409, 'ابتدا کلید Donofa را در پنل وب ثبت کنید');
+  await donofa.sync(id);
+  res.json({
+    ok: true,
+    synced_at: Date.now(),
+    donofa_status: donofa.statusOf(id),
+    goal: donofa.goalFor(id),
+    donations: recentDonations(id, 10),
+  });
+}));
+
+tg.post('/bot/mute', requireTgOwner, (req, res) => {
+  const settings = updateSettings(req.channel.id, { muted: req.body?.muted === true });
+  realtime.publish(req.channel.id, 'settings', settings);
+  res.json({ ok: true, muted: settings.muted, bot_enabled: settings.bot_enabled });
+});
+
+module.exports = { auth, api, tg, publicStats, publicCategories, publicHelpArticles, publicSupportAsk };

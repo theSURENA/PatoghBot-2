@@ -28,6 +28,7 @@
     mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4',
     dice: 'M4 4h16v16H4zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01',
     bell: 'M12 3a6 6 0 0 1 6 6v4l2 3H4l2-3V9a6 6 0 0 1 6-6zM10 19a2 2 0 0 0 4 0',
+    gift: 'M20 12v8H4v-8M2 7h20v5H2zM12 20V7M12 7c-1.5 0-3-1.2-3-2.5S10.5 2 12 4c1.5-2 3-1 3 .5S13.5 7 12 7z',
   };
 
   function icon(name) {
@@ -47,7 +48,6 @@
     return svg;
   }
 
-  // A "soon" feature is greyed out, not clickable, and carries the soon tag. A live one is plain.
   function card(f) {
     const live = f.status === 'live';
     const node = el('article', `card feat reveal${live ? '' : ' soon'}`);
@@ -63,7 +63,6 @@
     return node;
   }
 
-  // The first 8 live cards show; the rest (including the greyed soon cards) are behind the expander.
   function renderFeatures(list) {
     const works = list.filter((f) => f.status === 'live');
     const soon = list.filter((f) => f.status !== 'live');
@@ -88,30 +87,49 @@
     PB.guardSoon();
   }
 
-  // Stats come from the database. A missing value hides that tile; nothing is invented.
   async function renderStats() {
+    const grid = $('#stats');
+    const emptyBox = $('#statsEmpty');
     let data;
     try {
       const res = await fetch('/api/public-stats', { cache: 'no-store' });
       if (!res.ok) throw new Error(String(res.status));
       data = await res.json();
     } catch {
-      $('#stats').hidden = true;
+      if (grid) grid.hidden = true;
+      if (emptyBox) emptyBox.hidden = true;
       return;
     }
     const map = { viewers: 'statViewers', messages: 'statMessages', donations_total: 'statDonations', active_streamers: 'statStreamers' };
     let shown = 0;
+    let total = 0;
     Object.entries(map).forEach(([key, id]) => {
       const tile = document.querySelector(`.stat[data-stat="${key}"]`);
       const node = document.getElementById(id);
       if (!tile || !node) return;
       if (typeof data[key] !== 'number') { tile.hidden = true; return; }
       shown += 1;
+      total += Math.max(0, data[key]);
       tile.classList.add('reveal');
       countUp(node, data[key]);
     });
-    if (!shown) $('#stats').hidden = true;
-    else PB.reveal();
+    if (!shown || total === 0) {
+      if (grid) grid.hidden = true;
+      if (emptyBox) {
+        emptyBox.hidden = false;
+        emptyBox.replaceChildren(PB.emptyState({
+          icon: 'plug',
+          title: 'هنوز استریمر متصلی نیست',
+          note: 'به محض ورود اولین استریمر و دریافت پیام یا استریم زنده، آمار واقعی اینجا نمایش داده می‌شود.',
+          ctaText: 'ورود با Kick',
+          ctaHref: '/auth/kick/start?role=streamer',
+        }));
+      }
+      return;
+    }
+    if (emptyBox) emptyBox.hidden = true;
+    if (grid) grid.hidden = false;
+    PB.reveal();
   }
 
   async function statusDot() {
@@ -129,7 +147,6 @@
     }
   }
 
-  // Category cards come from Kick's public list through this server; missing art shows a placeholder.
   async function previewCategories() {
     const box = $('#mockCats');
     const note = $('#mockCatsNote');
@@ -146,10 +163,10 @@
           img.loading = 'lazy';
           img.width = 116;
           img.height = 155;
-          img.addEventListener('error', () => img.replaceWith(el('div', 'imgph')));
+          img.addEventListener('error', () => img.replaceWith(el('div', 'img-err', c.name)));
           b.append(img);
         } else {
-          b.append(el('div', 'imgph'));
+          b.append(el('div', 'img-err', c.name));
         }
         b.append(el('b', '', c.name));
         if (typeof c.viewers === 'number' && c.viewers > 0) b.append(el('small', 'num', fmt(c.viewers)));
@@ -160,7 +177,6 @@
     }
   }
 
-  // Chat text is set with textContent only; the sample lines are static, not from users.
   const MOCK = {
     glance: [
       ['Reza', 'og', 'OG', 'این ربات واقعاً فارسی حرف می‌زند؟'],
@@ -194,11 +210,10 @@
     $$('[data-preview]').forEach((b) => b.classList.toggle('on', b.dataset.preview === mode));
   }
 
-  // Smooth staggered reveal + subtle live message stream cycle in the hero mock.
   const EXTRA_CHAT = [
     ['Parsa', 'og', 'OG', '#86EFAC', 'سلام بچه‌ها، امشب چه خبره؟'],
-    ['Niloofar', 'vip', 'VIP', '#C084FC', '!دیسکورد'],
-    ['PatoghBot', 'bot', 'ربات', '#4ADE80', 'لینک دیسکورد بعد از اتصال کانال شما نمایش داده می‌شود'],
+    ['Niloofar', 'vip', 'VIP', '#C084FC', '!شرکت'],
+    ['PatoghBot', 'bot', 'ربات', '#4ADE80', '@Niloofar در قرعه‌کشی ثبت شد!'],
     ['Kiarash', 'sub', 'ساب', '#60A5FA', 'چت فارسی چقدر مرتب و خوانا شده!'],
   ];
 
@@ -251,7 +266,6 @@
     setInterval(loop, 3600);
   }
 
-  // Subtle GPU-composited specular light & tilt follow on desktop hover pointers only.
   function setupHeroTilt() {
     const mock = $('#heroMock');
     if (!mock || reduce() || !matchMedia('(hover: hover)').matches) return;
@@ -275,7 +289,6 @@
     });
   }
 
-  // Hero headline enters word by word with staggered kinetic blur-to-sharp resolve.
   function splitHeroTitle() {
     const h1 = $('#heroTitle');
     if (!h1) return;
@@ -301,10 +314,54 @@
     });
   }
 
+  function initHeroTags() {
+    $$('#heroTags .tag-pill').forEach((tag, idx) => {
+      tag.style.setProperty('--ti', idx);
+    });
+  }
+
+  function initCarousel() {
+    const root = $('#featureCarousel');
+    const track = $('#carTrack');
+    const dots = $$('#carDots [data-slide]');
+    if (!root || !track || !dots.length) return;
+    const total = dots.length;
+    let current = 0;
+    let paused = false;
+
+    const go = (idx) => {
+      current = ((idx % total) + total) % total;
+      track.style.transform = `translate3d(-${current * 100}%, 0, 0)`;
+      dots.forEach((d, i) => {
+        const on = i === current;
+        d.classList.toggle('on', on);
+        d.setAttribute('aria-selected', String(on));
+      });
+    };
+
+    dots.forEach((d) => d.addEventListener('click', () => go(Number(d.dataset.slide) || 0)));
+    $('#carPrev')?.addEventListener('click', () => go(current - 1));
+    $('#carNext')?.addEventListener('click', () => go(current + 1));
+
+    root.addEventListener('mouseenter', () => { paused = true; });
+    root.addEventListener('mouseleave', () => { paused = false; });
+    root.addEventListener('focusin', () => { paused = true; });
+    root.addEventListener('focusout', () => { paused = false; });
+
+    go(0);
+    if (!reduce()) {
+      setInterval(() => {
+        if (!paused && !document.hidden) go(current + 1);
+      }, 5000);
+    }
+  }
+
   $$('[data-preview]').forEach((b) => b.addEventListener('click', () => renderPreview(b.dataset.preview)));
 
   (async function boot() {
     splitHeroTitle();
+    initHeroTags();
+    initCarousel();
     renderPreview('mod');
     renderStats();
     statusDot();

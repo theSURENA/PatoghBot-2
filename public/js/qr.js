@@ -72,29 +72,34 @@
     return status;
   }
 
-  async function showAuthFailureIfPresent() {
+  async function showAuthFailureIfPresent(statusData = null) {
     if (params.get('auth') !== 'failed') return;
     const box = $('#qrAuthError');
     if (!box) return;
     box.hidden = false;
     const failureId = params.get('failure');
+    const fallbackRedirect = statusData?.kick_callback_url || `${location.origin}/auth/kick/callback`;
     if (!failureId || !/^[a-f0-9]{32}$/i.test(failureId)) {
-      box.textContent = 'ورود با Kick ناموفق بود. لطفاً نشانی Redirect URL و Scopeها را در صفحه اتصال‌ها بررسی کنید.';
+      box.replaceChildren(PB.formatKickOAuthFailure({ error_code: 'kick_login_failed', fail_stage: 'at_kick_authorize', provider_side: true, redirect_uri: fallbackRedirect }, fallbackRedirect));
       return;
     }
     try {
       const data = await get(`/auth/kick/failure/${encodeURIComponent(failureId)}`);
-      box.textContent = data.error_description && data.error_description !== data.error_code
-        ? `خطای Kick (${data.error_code}): ${data.error_description}`
-        : `خطای Kick: ${data.error_code}`;
+      box.replaceChildren(PB.formatKickOAuthFailure(data, fallbackRedirect));
     } catch {
-      box.textContent = 'ورود با Kick ناموفق بود؛ لطفاً دوباره تلاش کنید.';
+      box.replaceChildren(PB.formatKickOAuthFailure({ error_code: 'kick_login_failed', fail_stage: 'after_callback_return', redirect_uri: fallbackRedirect }, fallbackRedirect));
     }
   }
 
   // One login at a time: starting the flow twice overwrites the stored
   // state, so the first callback fails with invalid_oauth_state.
   let authStarted = false;
+  window.addEventListener('pageshow', () => {
+    authStarted = false;
+    const loginBtn = $('#qrLoginBtn');
+    if (loginBtn) loginBtn.disabled = false;
+  });
+
   function startKickAuth() {
     if (authStarted) return;
     authStarted = true;
@@ -314,8 +319,7 @@
   if (retry) retry.addEventListener('click', () => location.reload());
 
   document.addEventListener('DOMContentLoaded', () => {
-    loadServerTelemetry();
-    showAuthFailureIfPresent();
+    loadServerTelemetry().then((status) => showAuthFailureIfPresent(status));
     if (code) phoneFlow();
     else desktopFlow();
   });

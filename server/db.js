@@ -60,6 +60,10 @@ CREATE TABLE IF NOT EXISTS oauth_failures (
   id TEXT PRIMARY KEY,
   error_code TEXT NOT NULL,
   error_description TEXT NOT NULL,
+  fail_stage TEXT,
+  provider_side INTEGER NOT NULL DEFAULT 0,
+  redirect_uri TEXT,
+  state_diag TEXT,
   created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS qr_codes (
@@ -219,8 +223,52 @@ CREATE TABLE IF NOT EXISTS recent_categories (
   category_id INTEGER NOT NULL,
   name TEXT NOT NULL,
   thumb TEXT,
+  use_count INTEGER NOT NULL DEFAULT 1,
   used_at INTEGER NOT NULL,
   PRIMARY KEY (channel_id, category_id)
+);
+CREATE TABLE IF NOT EXISTS favorite_categories (
+  channel_id INTEGER NOT NULL,
+  category_id INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  thumb TEXT,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (channel_id, category_id)
+);
+CREATE TABLE IF NOT EXISTS raffles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  keyword TEXT NOT NULL DEFAULT 'شرکت',
+  status TEXT NOT NULL DEFAULT 'open',
+  winner_id INTEGER,
+  winner_username TEXT,
+  created_at INTEGER NOT NULL,
+  ended_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS raffle_entries (
+  raffle_id INTEGER NOT NULL REFERENCES raffles(id) ON DELETE CASCADE,
+  kick_user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (raffle_id, kick_user_id)
+);
+CREATE TABLE IF NOT EXISTS polls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  question TEXT NOT NULL,
+  options TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  created_at INTEGER NOT NULL,
+  ended_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS poll_votes (
+  poll_id INTEGER NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+  kick_user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  option_index INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (poll_id, kick_user_id)
 );
 CREATE TABLE IF NOT EXISTS processed_webhooks (
   message_id TEXT PRIMARY KEY,
@@ -298,10 +346,147 @@ for (const [table, col] of [
   ['commands', 'user_cooldown_sec INTEGER NOT NULL DEFAULT 0'],
   ['commands', "required_role TEXT NOT NULL DEFAULT 'all'"],
   ['commands', 'live_only INTEGER NOT NULL DEFAULT 0'],
+  ['recent_categories', 'use_count INTEGER NOT NULL DEFAULT 1'],
+  ['oauth_failures', 'fail_stage TEXT'],
+  ['oauth_failures', 'provider_side INTEGER NOT NULL DEFAULT 0'],
+  ['oauth_failures', 'redirect_uri TEXT'],
+  ['oauth_failures', 'state_diag TEXT'],
+  ['telegram_links', 'owner_tg_user_id TEXT'],
+  ['telegram_link_codes', "role TEXT NOT NULL DEFAULT 'owner'"],
+  ['telegram_link_codes', 'kick_user_id INTEGER'],
+  ['moderators', 'telegram_user_id TEXT'],
+  ['moderators', 'telegram_linked_at INTEGER'],
+  ['channels', 'chatroom_id INTEGER'],
 ]) {
   const name = col.split(' ')[0];
   const has = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === name);
   if (!has) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col}`);
 }
 
+db.exec(`
+CREATE TABLE IF NOT EXISTS known_streamers (
+  kick_user_id INTEGER PRIMARY KEY,
+  slug TEXT NOT NULL,
+  username TEXT NOT NULL,
+  first_seen INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS session_chatter_stats (
+  session_id INTEGER NOT NULL,
+  kick_user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  message_count INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (session_id, kick_user_id)
+);
+CREATE INDEX IF NOT EXISTS session_chatter_top ON session_chatter_stats(session_id, message_count DESC, updated_at ASC);
+CREATE TABLE IF NOT EXISTS chat_reminders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  message TEXT NOT NULL,
+  fire_at INTEGER NOT NULL,
+  created_by TEXT,
+  fired INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS chat_reminders_due ON chat_reminders(fired, fire_at);
+CREATE INDEX IF NOT EXISTS moderators_tg_user ON moderators(telegram_user_id);
+CREATE INDEX IF NOT EXISTS telegram_links_owner_tg ON telegram_links(owner_tg_user_id);
+INSERT OR IGNORE INTO known_streamers (kick_user_id, slug, username, first_seen, last_seen)
+  SELECT id, slug, username, created_at, created_at FROM channels WHERE access_token IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token TEXT PRIMARY KEY,
+  actor TEXT NOT NULL DEFAULT 'مالک سایت',
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT,
+  details TEXT,
+  ip TEXT,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS admin_audit_time ON admin_audit_logs(id DESC);
+CREATE TABLE IF NOT EXISTS global_feature_flags (
+  key TEXT PRIMARY KEY,
+  label TEXT NOT NULL,
+  category TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS global_commands (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  response TEXT NOT NULL,
+  aliases TEXT NOT NULL DEFAULT '[]',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  cooldown_sec INTEGER NOT NULL DEFAULT 10,
+  required_role TEXT NOT NULL DEFAULT 'all',
+  uses INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS plan_configs (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  price_toman INTEGER,
+  bot_messages_per_day INTEGER NOT NULL,
+  max_commands INTEGER NOT NULL,
+  max_timers INTEGER NOT NULL,
+  features TEXT NOT NULL DEFAULT '[]',
+  description TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS help_articles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'عمومی',
+  keywords TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS support_questions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER,
+  asker_name TEXT NOT NULL DEFAULT 'کاربر',
+  source TEXT NOT NULL DEFAULT 'support',
+  question TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  admin_answer TEXT,
+  article_id INTEGER,
+  created_at INTEGER NOT NULL,
+  answered_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS support_questions_status ON support_questions(status, id DESC);
+CREATE TABLE IF NOT EXISTS admin_broadcasts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  message TEXT NOT NULL,
+  plan_filter TEXT NOT NULL DEFAULT 'all',
+  target_count INTEGER NOT NULL DEFAULT 0,
+  sent_count INTEGER NOT NULL DEFAULT 0,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  actor TEXT NOT NULL DEFAULT 'مالک سایت',
+  created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS api_metrics (
+  day TEXT PRIMARY KEY,
+  total_requests INTEGER NOT NULL DEFAULT 0,
+  api_requests INTEGER NOT NULL DEFAULT 0,
+  tg_requests INTEGER NOT NULL DEFAULT 0,
+  webhook_requests INTEGER NOT NULL DEFAULT 0,
+  auth_requests INTEGER NOT NULL DEFAULT 0,
+  admin_requests INTEGER NOT NULL DEFAULT 0,
+  error_requests INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+`);
+
 module.exports = db;
+

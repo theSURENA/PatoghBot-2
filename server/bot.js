@@ -3,51 +3,165 @@ const db = require('./db');
 const kick = require('./kick');
 const realtime = require('./realtime');
 const { httpError } = require('./errors');
-const { dayKey, getChannel, getSettings } = require('./channels');
+const { dayKey, getChannel, getSettings, isBotEnabled, isFeatureEnabled, isKnownStreamer } = require('./channels');
 const { planOf } = require('./plans');
 const rewards = require('./rewards');
 const points = require('./points');
+const knownBots = require('./known-bots');
+const liveData = require('./live-data');
+const rafflesPolls = require('./raffles-polls');
+const adminStore = require('./admin-store');
 
 // The bot account sends and deletes chat as a moderator the streamer added in their own chat.
 const cooldowns = new Map();
-const BUILTIN_COMMANDS = new Map([
-  ['امتیاز', 'points'], ['points', 'points'],
-  ['دستورات', 'commands'], ['commands', 'commands'],
-  ['top', 'top'], ['برتر', 'top'], ['streak', 'streak'], ['استریک', 'streak'],
-  ['tickets', 'tickets'], ['بلیت', 'tickets'],
-  ['watchtime', 'watchtime'], ['تماشا', 'watchtime'],
-  ['title', 'title'], ['عنوان', 'title'],
-  ['category', 'category'], ['game', 'category'], ['کتگوری', 'category'],
-  ['viewers', 'viewers'], ['بیننده', 'viewers'], ['بینندگان', 'viewers'],
-  ['uptime', 'uptime'],
-  ['8ball', '8ball'], ['magicball', '8ball'],
-  ['joke', 'joke'], ['جوک', 'joke'],
-  ['معما', 'riddle'],
-  ['shop', 'shop'], ['فروشگاه', 'shop'],
-  ['buy', 'buy'], ['خرید', 'buy'],
-  ['level', 'level'], ['سطح', 'level'], ['xp', 'xp'], ['تجربه', 'xp'],
-  ['topxp', 'topxp'], ['toplevel', 'topxp'], ['topstreak', 'topstreak'], ['topwatchtime', 'topwatchtime'],
-  ['give', 'give'], ['انتقال', 'give'],
+const builtinCooldowns = new Map();
+const guessGames = new Map();
+
+const LOYALTY_COMMANDS = new Set([
+  'points', 'level', 'xp', 'streak', 'tickets', 'watchtime',
+  'top', 'topxp', 'topstreak', 'topwatchtime', 'give', 'shop', 'buy', 'rank',
 ]);
+const RAFFLE_POLL_COMMANDS = new Set(['enter', 'vote', 'rafflecmd', 'pollcmd']);
+const LIVE_RATE_COMMANDS = new Set(['usd', 'eur', 'fx', 'coin', 'gold', 'weather', 'time', 'date']);
+
+const BUILTIN_CATALOG = [
+  { key: 'commands', name: 'راهنما', aliases: ['help', 'دستورات', 'commands'], role: 'all', category: 'عمومی', description: 'فهرست دستورهای فعال کانال', example: '!راهنما' },
+  { key: 'weather', name: 'هوا', aliases: ['آب‌وهوا', 'ابوهوا', 'weather'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'وضعیت آب‌وهوای شهر دلخواه (پیش‌فرض تهران)', example: '!هوا تهران' },
+  { key: 'usd', name: 'دلار', aliases: ['usd', 'dollar'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای دلار (تومان) از منبع بازار', example: '!دلار' },
+  { key: 'eur', name: 'یورو', aliases: ['eur', 'euro'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای یورو (تومان) از منبع بازار', example: '!یورو' },
+  { key: 'fx', name: 'ارز', aliases: ['fx'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'خلاصه نرخ لحظه‌ای دلار، یورو و سکه', example: '!ارز' },
+  { key: 'coin', name: 'سکه', aliases: ['coin'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای سکه امامی و طلای ۱۸ عیار', example: '!سکه' },
+  { key: 'gold', name: 'طلا', aliases: ['gold'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای گرم طلای ۱۸ عیار (تومان)', example: '!طلا' },
+  { key: 'time', name: 'ساعت', aliases: ['time'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'ساعت فعلی ایران به وقت تهران', example: '!ساعت' },
+  { key: 'date', name: 'تاریخ', aliases: ['date'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'تاریخ شمسی امروز به وقت تهران', example: '!تاریخ' },
+  { key: 'points', name: 'امتیاز', aliases: ['points'], role: 'all', category: 'وفاداری', description: 'امتیاز و استریک خودتان یا کاربر منشن‌شده', example: '!امتیاز @user' },
+  { key: 'rank', name: 'رتبه', aliases: ['رنک', 'rank'], role: 'all', category: 'وفاداری', description: 'جایگاه فعلی شما در جدول امتیازهای کانال', example: '!رتبه' },
+  { key: 'level', name: 'سطح', aliases: ['level'], role: 'all', category: 'وفاداری', description: 'سطح فعلی و XP مورد نیاز تا سطح بعد', example: '!سطح' },
+  { key: 'xp', name: 'تجربه', aliases: ['xp'], role: 'all', category: 'وفاداری', description: 'میزان XP و سطح کاربر', example: '!xp' },
+  { key: 'streak', name: 'استریک', aliases: ['streak'], role: 'all', category: 'وفاداری', description: 'تعداد شب‌های پیاپی حضور در استریم', example: '!استریک' },
+  { key: 'tickets', name: 'بلیت', aliases: ['tickets'], role: 'all', category: 'وفاداری', description: 'تعداد بلیت تماشای فعال در چت', example: '!بلیت' },
+  { key: 'watchtime', name: 'تماشا', aliases: ['watchtime'], role: 'all', category: 'وفاداری', description: 'تخمین حضور فعال در چت استریم', example: '!تماشا' },
+  { key: 'top', name: 'برتر', aliases: ['top'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر امتیاز در کانال', example: '!top' },
+  { key: 'topxp', name: 'topxp', aliases: ['toplevel'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر تجربه و سطح', example: '!topxp' },
+  { key: 'topstreak', name: 'topstreak', aliases: [], role: 'all', category: 'وفاداری', description: '۳ نفر برتر استریک روزانه', example: '!topstreak' },
+  { key: 'topwatchtime', name: 'topwatchtime', aliases: [], role: 'all', category: 'وفاداری', description: '۳ نفر برتر حضور فعال', example: '!topwatchtime' },
+  { key: 'give', name: 'انتقال', aliases: ['give'], role: 'all', category: 'وفاداری', description: 'انتقال امتیاز به بیننده دیگر کانال (حداکثر ۱۰۰۰)', example: '!give @user 50' },
+  { key: 'shop', name: 'فروشگاه', aliases: ['shop'], role: 'all', category: 'وفاداری', description: 'مشاهده جایزه‌های امتیازی کانال', example: '!فروشگاه' },
+  { key: 'buy', name: 'خرید', aliases: ['buy'], role: 'all', category: 'وفاداری', description: 'درخواست خرید جایزه با شماره ردیف', example: '!buy 1' },
+  { key: 'status', name: 'وضعیت', aliases: ['status'], role: 'all', category: 'استریم', description: 'خلاصه وضعیت آنلاین/آفلاین، عنوان، کتگوری و بینندگان', example: '!وضعیت' },
+  { key: 'goal', name: 'هدف', aliases: ['goal'], role: 'all', category: 'استریم', description: 'پیشرفت فعلی هدف دونیت کانال', example: '!هدف' },
+  { key: 'donate', name: 'دونیت', aliases: ['donate', 'حمایت'], role: 'all', category: 'استریم', description: 'اطلاعات حمایت مالی و پیشرفت هدف کانال', example: '!دونیت' },
+  { key: 'clip', name: 'کلیپ', aliases: ['clip'], role: 'all', category: 'استریم', description: 'نشانی کانال و ثبت لحظه برای ساخت کلیپ', example: '!کلیپ' },
+  { key: 'title', name: 'عنوان', aliases: ['title'], role: 'all', category: 'استریم', description: 'نمایش عنوان فعلی استریم', example: '!عنوان' },
+  { key: 'category', name: 'کتگوری', aliases: ['category', 'game'], role: 'all', category: 'استریم', description: 'نمایش کتگوری فعلی استریم', example: '!کتگوری' },
+  { key: 'viewers', name: 'بیننده', aliases: ['بینندگان', 'viewers'], role: 'all', category: 'استریم', description: 'تعداد بینندگان فعلی استریم', example: '!بیننده' },
+  { key: 'uptime', name: 'uptime', aliases: [], role: 'all', category: 'استریم', description: 'مدت زمان سپری‌شده از شروع استریم', example: '!uptime' },
+  { key: 'timer', name: 'تایمر', aliases: ['timer', 'یادآور'], role: 'moderator', category: 'ابزار', description: 'یادآور خودکار در چت پس از N دقیقه (برای ماد و استریمر)', example: '!تایمر 5 استراحت کوتاه' },
+  { key: 'enter', name: 'شرکت', aliases: ['enter'], role: 'all', category: 'تعامل و سرگرمی', description: 'ثبت‌نام در قرعه‌کشی فعال کانال', example: '!شرکت' },
+  { key: 'vote', name: 'رای', aliases: ['رأی', 'vote'], role: 'all', category: 'تعامل و سرگرمی', description: 'ثبت رأی در نظرسنجی زنده با شماره گزینه', example: '!رای 1' },
+  { key: 'rafflecmd', name: 'قرعه‌کشی', aliases: ['قرعه', 'raffle'], role: 'all', category: 'تعامل و سرگرمی', description: 'وضعیت قرعه‌کشی یا مدیریت شروع/برنده‌کشی توسط مادریتور', example: '!قرعه‌کشی جایزه' },
+  { key: 'pollcmd', name: 'نظرسنجی', aliases: ['poll'], role: 'all', category: 'تعامل و سرگرمی', description: 'وضعیت نظرسنجی یا ساخت نظرسنجی سریع با | توسط مادریتور', example: '!نظرسنجی بازی؟ | GTA | CS2' },
+  { key: 'guess', name: 'حدس', aliases: ['guess'], role: 'all', category: 'تعامل و سرگرمی', description: 'بازی حدس عدد بین ۱ تا ۱۰۰ در چت', example: '!حدس 42' },
+  { key: 'poem', name: 'شعر', aliases: ['حافظ', 'poem'], role: 'all', category: 'تعامل و سرگرمی', description: 'یک بیت شعر فارسی تصادفی', example: '!شعر' },
+  { key: 'fortune', name: 'فال', aliases: ['fortune', 'تاروت'], role: 'all', category: 'تعامل و سرگرمی', description: 'فال و پیام تصادفی برای حال‌وهوای چت', example: '!فال' },
+  { key: 'luck', name: 'شانس', aliases: ['luck'], role: 'all', category: 'تعامل و سرگرمی', description: 'درصد شانس امروز شما در استریم', example: '!شانس' },
+  { key: 'quote', name: 'نقل‌قول', aliases: ['نقل', 'نقلقول', 'quote'], role: 'all', category: 'تعامل و سرگرمی', description: 'جمله و نقل‌قول تصادفی', example: '!نقل‌قول' },
+  { key: '8ball', name: '8ball', aliases: ['magicball'], role: 'all', category: 'تعامل و سرگرمی', description: 'پاسخ تصادفی به سؤال بله/خیر', example: '!8ball امشب می‌بریم؟' },
+  { key: 'joke', name: 'جوک', aliases: ['لطیفه', 'joke'], role: 'all', category: 'تعامل و سرگرمی', description: 'جوک و لطیفه تصادفی استریم', example: '!لطیفه' },
+  { key: 'riddle', name: 'معما', aliases: ['riddle'], role: 'all', category: 'تعامل و سرگرمی', description: 'طرح معما و پاسخ با !معما جواب', example: '!معما' },
+];
+
+const POEMS = [
+  'شب تاریک و بیم موج و گردابی چنین هایل · کجا دانند حال ما سبکباران ساحل‌ها — حافظ',
+  'بنی‌آدم اعضای یک پیکرند · که در آفرینش ز یک گوهرند — سعدی',
+  'تا در طلب گوهر کانی، کانی · تا در هوس لقمه نانی، نانی — مولانا',
+  'گر دست دهد ز مغز گندم نانی · وز می دو منی ز گوسفندی رانی — خیام',
+  'در ناامیدی بسی امید است · پایان شب سیه سپید است — نظامی',
+  'توانا بود هر که دانا بود · ز دانش دل پیر برنا بود — فردوسی',
+];
+
+const FORTUNES = [
+  'امروز ستاره بختت روشن است؛ یه ریسک هوشمندانه نتیجه خوبی می‌ده.',
+  'خبر خوب نزدیکه؛ صبر و تمرکزت توی بازی و کار جواب می‌ده.',
+  'امروز وقت همکاری و حال خوبه؛ با رفقات هماهنگ شو.',
+  'یه اتفاق غافلگیرکننده توی چت منتظرته؛ آماده باش!',
+  'انرژی مثبتت امروز جمع رو گرم نگه می‌داره.',
+];
+
+const QUOTES = [
+  'پیروزی بزرگ از قدم‌های کوچیک ولی مداوم ساخته می‌شه.',
+  'مهم نیست چند بار باختی؛ مهم اینه با تجربه بیشتر برگردی.',
+  'بهترین استریم‌ها اونایی هستن که حال چت خوبه.',
+  'تمرکز روی مسیر، نتیجه رو خودش به دنبال میاره.',
+  'کار تیمی همیشه از بازی انفرادی قوی‌تره.',
+];
+
+const JOKES = [
+  'چرا برنامه‌نویس چای سرد خورد؟ چون فراموش کرد آن را await کند.',
+  'ربات گفت امروز خیلی کار کردم؛ همه گفتند لاگش را نشان بده.',
+  'چرا استریمر تقویم گذاشت کنار مانیتور؟ که بداند چند بار گفته «آخرین بازی».',
+  'تفاوت باگ و فیچر اینه که فیچر براش دست هم می‌زنن.',
+  'پینگ پایین آرزوی هر گیمری و دشمن هر بهانه‌ایه.',
+];
+
+const BUILTIN_COMMANDS = new Map();
+for (const entry of BUILTIN_CATALOG) {
+  BUILTIN_COMMANDS.set(entry.name.toLowerCase(), entry.key);
+  for (const alias of entry.aliases) {
+    BUILTIN_COMMANDS.set(alias.toLowerCase(), entry.key);
+  }
+}
+
+function builtinCatalogFor(channelId) {
+  const settings = getSettings(channelId);
+  const overrides = settings.builtin_overrides && typeof settings.builtin_overrides === 'object'
+    ? settings.builtin_overrides
+    : {};
+  const prefix = settings.prefix || '!';
+  return BUILTIN_CATALOG.map((item) => {
+    const ov = overrides[item.key] || {};
+    return {
+      ...item,
+      prefix,
+      enabled: ov.enabled !== false,
+      cooldown_sec: Number.isInteger(ov.cooldown_sec) ? ov.cooldown_sec : 5,
+      required_role: ov.required_role || item.role || 'all',
+    };
+  });
+}
 
 function quota(channel) {
   const used = db.prepare('SELECT bot_messages FROM usage WHERE channel_id = ? AND day = ?').get(channel.id, dayKey())?.bot_messages || 0;
   return { used, limit: planOf(channel.plan).botMessagesPerDay };
 }
 
-function toChatView(r) {
-  let badges = [];
-  try { badges = JSON.parse(r.badges || '[]'); } catch { badges = []; }
-  // Streamer badge, automatic + manual: the channel owner always gets it, and the streamer can
-  // name extra usernames (co-streamers) in the dashboard settings. Kick's own broadcaster badge,
-  // when present in the webhook payload, is kept as-is.
-  const hasStreamer = badges.some((b) => String(typeof b === 'string' ? b : b?.type || '').toLowerCase() === 'broadcaster');
-  if (!hasStreamer && Number(r.sender_id) > 0) {
-    const isOwner = Number(r.sender_id) === Number(r.channel_id);
-    const manual = (getSettings(r.channel_id).streamer_usernames || [])
-      .some((u) => String(u).toLowerCase() === String(r.username || '').toLowerCase());
-    if (isOwner || manual) badges = [{ type: 'broadcaster', text: 'استریمر' }, ...badges];
-  }
+function topChatterOf(channelId) {
+  const session = db.prepare('SELECT id FROM stream_sessions WHERE channel_id = ? AND ended_at IS NULL ORDER BY id DESC LIMIT 1').get(channelId);
+  if (!session) return null;
+  const botRow = db.prepare('SELECT kick_user_id, username FROM bot_account WHERE id = 1').get() || null;
+  const rows = db.prepare('SELECT kick_user_id, username, message_count FROM session_chatter_stats WHERE session_id = ? AND message_count > 0 ORDER BY message_count DESC, updated_at ASC LIMIT 10').all(session.id);
+  const top = rows.find((row) => !knownBots.isKnownBot(row.username, row.kick_user_id, botRow, []));
+  return top ? Number(top.kick_user_id) : null;
+}
+
+function toChatView(r, ctx = null) {
+  let rawBadges = [];
+  try { rawBadges = JSON.parse(r.badges || '[]'); } catch { rawBadges = []; }
+  const safeCtx = ctx && typeof ctx === 'object' && !Array.isArray(ctx) ? ctx : {};
+  const botRow = safeCtx.botRow !== undefined ? safeCtx.botRow : (db.prepare('SELECT kick_user_id, username FROM bot_account WHERE id = 1').get() || null);
+  const streamerUsernames = safeCtx.streamerUsernames !== undefined ? safeCtx.streamerUsernames : (getSettings(r.channel_id).streamer_usernames || []);
+  const topChatterId = safeCtx.topChatterId !== undefined ? safeCtx.topChatterId : null;
+  const knownStreamer = safeCtx.knownStreamer !== undefined ? safeCtx.knownStreamer : isKnownStreamer(r.sender_id, r.username);
+  const isTopChatter = !!(topChatterId && Number(r.sender_id) === Number(topChatterId));
+  const badges = knownBots.normalizeBadges(rawBadges, {
+    channelId: r.channel_id,
+    senderId: r.sender_id,
+    username: r.username,
+    streamerUsernames,
+    knownStreamer,
+    isTopChatter,
+    botRow,
+  });
   return {
     id: r.id,
     sender_id: r.sender_id,
@@ -67,16 +181,18 @@ function toChatView(r) {
   };
 }
 
-// as 'bot': the PatoghKickBot account, for automatic replies, timers and greetings.
+// as 'bot': the PATOGHbot account, for automatic replies, timers and greetings.
 // as 'channel': the streamer's own token, for messages the streamer sends from the cockpit or Telegram.
 // as 'moderator': the logged-in moderator's own token, so their cockpit messages go out under their name.
-// Each channel uses only its own token, so a message always goes out under the name of the person who sent it.
 async function say(channelId, content, { as = 'bot', moderatorId = null, replyTo = null } = {}) {
   const channel = getChannel(channelId);
   if (!channel) throw httpError(404, 'کانال پیدا نشد');
   const text = String(content || '').trim().slice(0, 500);
   if (!text) throw httpError(400, 'متن خالی است');
-  if (getSettings(channelId).muted) throw httpError(409, 'ربات در حالت سکوت است');
+  const settings = getSettings(channelId);
+  if (as === 'bot' && !isBotEnabled(settings)) {
+    throw httpError(409, adminStore.isFlagEnabled('kick_chat_bot') ? 'پاتوق‌بات خاموش است' : 'ربات چت توسط مالک سایت موقتاً غیرفعال شده است');
+  }
   const q = quota(channel);
   if (q.used >= q.limit) throw httpError(429, `سقف ${q.limit} پیام روزانه ربات برای پلن شما پر شده است`);
 
@@ -85,8 +201,6 @@ async function say(channelId, content, { as = 'bot', moderatorId = null, replyTo
   if (own && !channel.access_token) throw httpError(409, 'ورود دوباره لازم است');
   if (mod && !moderatorId) throw httpError(400, 'مادریتور مشخص نیست');
 
-  // A real Kick reply: the API takes reply_to_message_id, and the original is stored locally
-  // so the cockpit can show "in reply to …" even for messages that arrived before.
   const replyRow = replyTo
     ? db.prepare('SELECT id, username, content FROM chat_messages WHERE id = ? AND channel_id = ?').get(String(replyTo), channelId)
     : null;
@@ -105,7 +219,7 @@ async function say(channelId, content, { as = 'bot', moderatorId = null, replyTo
     ? { id: channelId, username: channel.username }
     : mod
       ? db.prepare('SELECT kick_user_id AS id, username FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, moderatorId) || { id: moderatorId, username: 'مادریتور' }
-      : db.prepare('SELECT kick_user_id AS id, username FROM bot_account WHERE id = 1').get() || { id: 0, username: 'PatoghBot' };
+      : db.prepare('SELECT kick_user_id AS id, username FROM bot_account WHERE id = 1').get() || { id: 0, username: 'PATOGHbot' };
   const row = {
     id: res?.data?.message_id || `local-${Date.now()}`,
     channel_id: channelId,
@@ -145,7 +259,6 @@ async function remove(channelId, messageId) {
   realtime.publish(channelId, 'chat_update', { id: messageId, deleted: true });
 }
 
-// Built-in !امتیاز plus channel-scoped custom commands with role and cooldown checks.
 const userCooldowns = new Map();
 const giveCooldowns = new Map();
 const aliasesOf = (row) => {
@@ -184,11 +297,144 @@ function expandCommand(template, channelId, sender, cmd, count) {
     .slice(0, 500);
 }
 
-function builtinReply(channelId, sender, command, settings, args) {
+function formatToman(n) {
+  return Math.round(Number(n) || 0).toLocaleString('en-US');
+}
+
+function handleGuessCommand(channelId, sender, settings, args) {
+  const isMod = canUseCommand(channelId, sender, 'moderator');
+  const first = String(args[0] || '').trim().toLowerCase();
+  if ((first === 'شروع' || first === 'جدید' || first === 'reset' || first === 'start') && isMod) {
+    const target = crypto.randomInt(1, 101);
+    guessGames.set(channelId, { target, attempts: 0, startedAt: Date.now() });
+    return `بازی حدس عدد (۱ تا ۱۰۰) شروع شد! حدس خودتان را بفرستید: ${settings.prefix}حدس 42`;
+  }
+  let game = guessGames.get(channelId);
+  if (!game) {
+    game = { target: crypto.randomInt(1, 101), attempts: 0, startedAt: Date.now() };
+    guessGames.set(channelId, game);
+  }
+  const num = Number(first);
+  if (!Number.isInteger(num) || num < 1 || num > 100) {
+    return `@${sender.username} یک عدد بین ۱ تا ۱۰۰ حدس بزنید؛ مثلاً ${settings.prefix}حدس 42`;
+  }
+  game.attempts += 1;
+  if (num < game.target) return `@${sender.username} عدد ${num} کمتر است — بالاتر برو`;
+  if (num > game.target) return `@${sender.username} عدد ${num} بیشتر است — پایین‌تر بیا`;
+  const tries = game.attempts;
+  guessGames.delete(channelId);
+  if (isFeatureEnabled(settings, 'loyalty')) {
+    db.prepare('UPDATE users SET points = points + 5, experience = experience + 5 WHERE channel_id = ? AND kick_user_id = ?')
+      .run(channelId, sender.id);
+    db.prepare('INSERT INTO point_transactions (channel_id, kick_user_id, delta, type, note, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(channelId, sender.id, 5, 'earn', 'برنده بازی حدس عدد', Date.now());
+    return `آفرین @${sender.username}! عدد درست ${num} بود (${tries} حدس) و ۵ امتیاز گرفتی!`;
+  }
+  return `آفرین @${sender.username}! عدد درست ${num} بود (با ${tries} حدس).`;
+}
+
+function handlePollCommand(channelId, sender, settings, args) {
+  const joined = args.join(' ').trim();
+  const isMod = canUseCommand(channelId, sender, 'moderator');
+  if (isMod && ['پایان', 'بستن', 'close', 'end'].includes(joined.toLowerCase())) {
+    const active = rafflesPolls.activePoll(channelId);
+    if (!active) return 'نظرسنجی فعالی برای بستن وجود ندارد.';
+    const closed = rafflesPolls.closePoll(channelId, active.id);
+    const winner = [...(closed.options || [])].sort((a, b) => b.votes - a.votes)[0];
+    if (winner && closed.total_votes > 0) {
+      return `نظرسنجی «${closed.question}» بسته شد — برنده: ${winner.label} (${winner.percent}٪ از ${closed.total_votes} رأی)`;
+    }
+    return `نظرسنجی «${closed.question}» بسته شد.`;
+  }
+  if (isMod && joined.includes('|')) {
+    const segs = joined.split('|').map((s) => s.trim()).filter(Boolean);
+    if (segs.length >= 3) {
+      const created = rafflesPolls.createPoll(channelId, { question: segs[0], options: segs.slice(1) });
+      const optsText = created.options.map((o) => `${o.index}. ${o.label}`).join(' | ');
+      return `نظرسنجی شروع شد: ${created.question} — ${optsText} (رأی با ${settings.prefix}رای شماره)`;
+    }
+  }
+  const active = rafflesPolls.activePoll(channelId);
+  if (!active) return 'در حال حاضر نظرسنجی فعالی باز نیست.';
+  const optsText = active.options.map((o) => `${o.index}. ${o.label} (${o.votes})`).join(' | ');
+  return `نظرسنجی: ${active.question} — ${optsText} | رأی با ${settings.prefix}رای شماره`;
+}
+
+function handleRaffleCommand(channelId, sender, settings, args) {
+  const joined = args.join(' ').trim();
+  const isMod = canUseCommand(channelId, sender, 'moderator');
+  const lower = joined.toLowerCase();
+  if (isMod && ['پایان', 'بستن', 'close', 'end'].includes(lower)) {
+    const active = rafflesPolls.activeRaffle(channelId);
+    if (!active) return 'قرعه‌کشی فعالی باز نیست.';
+    rafflesPolls.closeRaffle(channelId, active.id);
+    return `قرعه‌کشی «${active.title}» بسته شد.`;
+  }
+  if (isMod && ['کشیدن', 'قرعه', 'برنده', 'برنده‌کشی', 'draw'].includes(lower)) {
+    const active = rafflesPolls.activeRaffle(channelId);
+    if (!active) return 'قرعه‌کشی فعالی باز نیست.';
+    try {
+      const drawn = rafflesPolls.drawRaffle(channelId, active.id);
+      return `برنده قرعه‌کشی «${drawn.title}»: @${drawn.winner_username} (از بین ${drawn.entries_count} شرکت‌کننده)!`;
+    } catch (e) {
+      return e.message;
+    }
+  }
+  if (isMod && joined) {
+    const created = rafflesPolls.createRaffle(channelId, { title: joined });
+    return `قرعه‌کشی «${created.title}» شروع شد! برای شرکت بنویسید: ${settings.prefix}شرکت`;
+  }
+  const active = rafflesPolls.activeRaffle(channelId);
+  if (!active) return 'در حال حاضر قرعه‌کشی فعالی باز نیست.';
+  return `قرعه‌کشی فعال: «${active.title}» (${active.entries_count} شرکت‌کننده) — برای شرکت بنویسید: ${settings.prefix}شرکت`;
+}
+
+async function builtinReply(channelId, sender, command, settings, args) {
+  const channel = getChannel(channelId);
   const user = db.prepare('SELECT points, experience, streak_days, watch_tickets, watch_progress_ms FROM users WHERE channel_id = ? AND kick_user_id = ?').get(channelId, sender.id);
   const state = db.prepare('SELECT is_live, title, category_name, viewers, started_at FROM live_state WHERE channel_id = ?').get(channelId) || {};
   const live = !!state.is_live;
 
+  if (command === 'usd' || command === 'eur' || command === 'fx' || command === 'coin' || command === 'gold') {
+    return liveData.replyCurrency(command);
+  }
+  if (command === 'weather') {
+    return liveData.replyWeather(args.join(' '));
+  }
+  if (command === 'time') {
+    return `ساعت به وقت تهران: ${liveData.tehranTimeText()}`;
+  }
+  if (command === 'date') {
+    return `تاریخ امروز (تهران): ${liveData.tehranDateText()}`;
+  }
+  if (command === 'enter') {
+    return rafflesPolls.enterRaffle(channelId, sender.id, sender.username).message;
+  }
+  if (command === 'vote') {
+    return rafflesPolls.votePoll(channelId, sender.id, sender.username, args[0]).message;
+  }
+  if (command === 'rafflecmd') {
+    return handleRaffleCommand(channelId, sender, settings, args);
+  }
+  if (command === 'pollcmd') {
+    return handlePollCommand(channelId, sender, settings, args);
+  }
+  if (command === 'guess') {
+    return handleGuessCommand(channelId, sender, settings, args);
+  }
+  if (command === 'poem') {
+    return POEMS[crypto.randomInt(POEMS.length)];
+  }
+  if (command === 'fortune') {
+    return `@${sender.username} فال امروز: ${FORTUNES[crypto.randomInt(FORTUNES.length)]}`;
+  }
+  if (command === 'luck') {
+    const pct = crypto.randomInt(1, 101);
+    return `@${sender.username} شانس امروز تو: ${pct}٪`;
+  }
+  if (command === 'quote') {
+    return QUOTES[crypto.randomInt(QUOTES.length)];
+  }
   if (command === 'level' || command === 'xp') {
     const experience = user?.experience || 0;
     const level = points.levelOf(experience);
@@ -204,12 +450,61 @@ function builtinReply(channelId, sender, command, settings, args) {
     }
     return `@${sender.username} امتیاز: ${user?.points || 0} | استریک: ${user?.streak_days || 0} روز`;
   }
+  if (command === 'rank') {
+    if (!user) return `@${sender.username} هنوز امتیازی در این کانال ثبت نشده است`;
+    const above = db.prepare(`SELECT COUNT(*) AS n FROM users
+      WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1) AND points > ?`).get(channelId, user.points).n;
+    const total = db.prepare(`SELECT COUNT(*) AS n FROM users
+      WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1)`).get(channelId).n;
+    const rank = above + 1;
+    const level = points.levelOf(user.experience || 0);
+    return `@${sender.username} رتبه #${rank} از ${total} نفر | امتیاز: ${user.points} | سطح ${level}`;
+  }
   if (command === 'streak') return `@${sender.username} استریک فعلی: ${user?.streak_days || 0} روز`;
   if (command === 'tickets') return `@${sender.username} بلیت تماشا: ${user?.watch_tickets || 0}`;
   if (command === 'watchtime') {
     const activeMinutes = Math.floor(((user?.watch_tickets || 0) * 10 * 60e3 + (user?.watch_progress_ms || 0)) / 60e3);
     const progressMinutes = Math.floor((user?.watch_progress_ms || 0) / 60e3);
     return `@${sender.username} حضور فعال تخمینی: ${activeMinutes} دقیقه | پیشرفت بلیت بعدی: ${progressMinutes}/10 دقیقه`;
+  }
+  if (command === 'status') {
+    if (!live) return `کانال ${channel?.username || ''} فعلاً آفلاین است.`;
+    const mins = Math.max(0, Math.floor((Date.now() - (Number(state.started_at) || Date.now())) / 60000));
+    return `استریم آنلاین است | عنوان: ${state.title || '—'} | کتگوری: ${state.category_name || '—'} | بیننده: ${state.viewers || 0} | مدت: ${Math.floor(mins / 60)}س ${mins % 60}د`;
+  }
+  if (command === 'goal' || command === 'donate') {
+    const donofa = require('./donofa');
+    const g = donofa.goalFor(channelId);
+    const hasDonofa = donofa.hasKey(channelId);
+    if (command === 'goal') {
+      if (!g.target) return `${g.title}: تا الان ${formatToman(g.current)} تومان جمع شده است (سقف هدف تنظیم نشده).`;
+      const pct = Math.min(100, Math.round((g.current / g.target) * 100));
+      return `${g.title}: ${formatToman(g.current)} از ${formatToman(g.target)} تومان (${pct}٪)`;
+    }
+    if (!hasDonofa && !g.target) {
+      return `حمایت از ${channel?.username || 'کانال'} از طریق صفحه دونیت کانال در Kick / Donofa انجام می‌شود.`;
+    }
+    if (g.target > 0) {
+      const pct = Math.min(100, Math.round((g.current / g.target) * 100));
+      return `حمایت از ${channel?.username || 'کانال'} | هدف «${g.title}»: ${formatToman(g.current)} از ${formatToman(g.target)} تومان (${pct}٪)`;
+    }
+    return `حمایت از ${channel?.username || 'کانال'} | مجموع ثبت‌شده: ${formatToman(g.current)} تومان`;
+  }
+  if (command === 'clip') {
+    const chUrl = channel?.slug ? `https://kick.com/${channel.slug}` : '';
+    const detail = live ? `«${state.title || channel?.slug || ''}»` : 'آفلاین';
+    return chUrl ? `کلیپ لحظه‌های استریم (${detail}): ${chUrl}` : `کانال ${detail}`;
+  }
+  if (command === 'timer') {
+    const mins = Number(args[0]);
+    const msg = args.slice(1).join(' ').trim().slice(0, 300);
+    if (!Number.isInteger(mins) || mins < 1 || mins > 180 || !msg) {
+      return `@${sender.username} روش استفاده: ${settings.prefix}تایمر <دقیقه ۱ تا ۱۸۰> <متن یادآور>`;
+    }
+    const now = Date.now();
+    db.prepare('INSERT INTO chat_reminders (channel_id, message, fire_at, created_by, fired, created_at) VALUES (?, ?, ?, ?, 0, ?)')
+      .run(channelId, msg, now + mins * 60000, sender.username, now);
+    return `یادآور برای ${mins} دقیقه دیگر ثبت شد: «${msg}»`;
   }
   if (command === 'title') return live ? `عنوان استریم: ${state.title || '—'}` : 'استریم آفلاین است';
   if (command === 'category') return live ? `کتگوری استریم: ${state.category_name || '—'}` : 'استریم آفلاین است';
@@ -243,12 +538,7 @@ function builtinReply(channelId, sender, command, settings, args) {
     return `@${sender.username} ${answers[crypto.randomInt(answers.length)]}`;
   }
   if (command === 'joke') {
-    const jokes = [
-      'چرا برنامه‌نویس چای سرد خورد؟ چون فراموش کرد آن را await کند.',
-      'ربات گفت امروز خیلی کار کردم؛ همه گفتند لاگش را نشان بده.',
-      'چرا استریمر تقویم گذاشت کنار مانیتور؟ که بداند چند بار گفته «آخرین بازی».'
-    ];
-    return jokes[crypto.randomInt(jokes.length)];
+    return JOKES[crypto.randomInt(JOKES.length)];
   }
   if (command === 'riddle') {
     return String(args[0] || '').toLowerCase() === 'جواب'
@@ -262,86 +552,129 @@ function builtinReply(channelId, sender, command, settings, args) {
       : 'فروشگاه امتیازی فعلاً خالی است';
   }
   if (command === 'commands') {
-    const builtins = ['امتیاز', 'دستورات', 'top', 'topxp', 'topstreak', 'topwatchtime', 'level', 'xp', 'give', 'streak', 'tickets', 'watchtime', 'title', 'category', 'viewers', 'uptime', '8ball', 'joke', 'معما', 'shop', 'buy'];
+    const catalog = builtinCatalogFor(channelId).filter((b) => {
+      if (!b.enabled || !canUseCommand(channelId, sender, b.required_role)) return false;
+      if (LOYALTY_COMMANDS.has(b.key) && !isFeatureEnabled(settings, 'loyalty')) return false;
+      if (RAFFLE_POLL_COMMANDS.has(b.key) && !isFeatureEnabled(settings, 'raffles_polls')) return false;
+      if (LIVE_RATE_COMMANDS.has(b.key) && !isFeatureEnabled(settings, 'live_rates')) return false;
+      return true;
+    });
+    const builtins = catalog.map((b) => b.name);
     const custom = db.prepare('SELECT * FROM commands WHERE channel_id = ? AND enabled = 1').all(channelId)
       .filter((row) => canUseCommand(channelId, sender, row.required_role || 'all'))
       .map((row) => row.name);
-    return `دستورات: ${[...builtins, ...custom].map((name) => `${settings.prefix}${name}`).join('، ')}`.slice(0, 500);
+    const globals = adminStore.activeGlobalCommandNames();
+    // Keep custom commands and core builtins ahead of the full catalog so both fit cleanly in Kick's 500-char limit.
+    const combined = [...new Set([...custom, ...globals, ...builtins])];
+    return `دستورات: ${combined.map((name) => `${settings.prefix}${name}`).join('، ')}`.slice(0, 500);
   }
   return null;
 }
 
 async function runCommand(channelId, sender, content) {
+  if (knownBots.isKnownBot(sender?.username, sender?.id, null, sender?.badges)) return;
   const settings = getSettings(channelId);
-  if (settings.muted) return;
+  if (!isBotEnabled(settings)) return;
   if (!content.startsWith(settings.prefix)) return;
   const parts = content.slice(settings.prefix.length).trim().split(/\s+/);
   const name = (parts.shift() || '').toLowerCase();
   if (!name) return;
 
   const builtin = BUILTIN_COMMANDS.get(name);
-  if (builtin === 'give') {
-    const targetName = String(parts[0] || '').replace(/^@/, '').replace(/[^a-z0-9_]/gi, '').slice(0, 30);
-    const amount = Number(parts[1]);
-    if (!targetName || !Number.isSafeInteger(amount) || amount < 1 || amount > points.MAX_GIFT) {
-      await say(channelId, `روش استفاده: ${settings.prefix}give @کاربر مقدار (حداکثر ${points.MAX_GIFT} امتیاز)`);
-      return;
-    }
-    const cooldownKey = `${channelId}:${sender.id}`;
-    const now = Date.now();
-    if (now - (giveCooldowns.get(cooldownKey) || 0) < 60e3) {
-      await say(channelId, `برای انتقال بعدی ${Math.ceil((60e3 - (now - giveCooldowns.get(cooldownKey))) / 1000)} ثانیه صبر کنید`);
-      return;
-    }
-    let transfer;
-    try {
-      transfer = points.transfer(channelId, sender.id, targetName, amount);
-    } catch (error) {
-      if (!error.httpStatus) throw error;
-      await say(channelId, error.message);
-      return;
-    }
-    giveCooldowns.set(cooldownKey, now);
-    await say(channelId, `@${transfer.sender}، ${transfer.amount} امتیاز به @${transfer.recipient} منتقل شد`);
-    return;
-  }
-  if (builtin === 'buy') {
-    const itemId = Number(parts[0]);
-    if (!Number.isSafeInteger(itemId) || itemId < 1) {
-      await say(channelId, `برای خرید، شماره‌ی جایزه را وارد کنید؛ مثال: ${settings.prefix}buy 1`);
-      return;
-    }
-    let redemption;
-    try {
-      redemption = rewards.purchase(channelId, sender.id, sender.username, itemId);
-    } catch (error) {
-      if (!error.httpStatus) throw error;
-      await say(channelId, error.message);
-      return;
-    }
-    await say(channelId, `@${sender.username} درخواست «${redemption.name}» ثبت شد؛ هزینه ${redemption.cost_points} امتیاز. برای تحویل، استریمر باید درخواست را بررسی کند.`);
-    return;
-  }
   if (builtin) {
-    await say(channelId, builtinReply(channelId, sender, builtin, settings, parts));
+    if (LOYALTY_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'loyalty')) return;
+    if (RAFFLE_POLL_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'raffles_polls')) return;
+    if (LIVE_RATE_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'live_rates')) return;
+    const entryMeta = BUILTIN_CATALOG.find((b) => b.key === builtin);
+    const ov = (settings.builtin_overrides && settings.builtin_overrides[builtin]) || {};
+    if (ov.enabled === false) return;
+    const reqRole = ov.required_role || entryMeta?.role || 'all';
+    if (!canUseCommand(channelId, sender, reqRole)) return;
+    const cdSec = Number.isInteger(ov.cooldown_sec) ? ov.cooldown_sec : 0;
+    if (cdSec > 0) {
+      const cdKey = `${channelId}:builtin:${builtin}`;
+      const now = Date.now();
+      if (now - (builtinCooldowns.get(cdKey) || 0) < cdSec * 1000) return;
+      builtinCooldowns.set(cdKey, now);
+    }
+
+    if (builtin === 'give') {
+      const targetName = String(parts[0] || '').replace(/^@/, '').replace(/[^a-z0-9_]/gi, '').slice(0, 30);
+      const amount = Number(parts[1]);
+      if (!targetName || !Number.isSafeInteger(amount) || amount < 1 || amount > points.MAX_GIFT) {
+        await say(channelId, `روش استفاده: ${settings.prefix}give @کاربر مقدار (حداکثر ${points.MAX_GIFT} امتیاز)`);
+        return;
+      }
+      const cooldownKey = `${channelId}:${sender.id}`;
+      const now = Date.now();
+      if (now - (giveCooldowns.get(cooldownKey) || 0) < 60e3) {
+        await say(channelId, `برای انتقال بعدی ${Math.ceil((60e3 - (now - giveCooldowns.get(cooldownKey))) / 1000)} ثانیه صبر کنید`);
+        return;
+      }
+      let transfer;
+      try {
+        transfer = points.transfer(channelId, sender.id, targetName, amount);
+      } catch (error) {
+        if (!error.httpStatus) throw error;
+        await say(channelId, error.message);
+        return;
+      }
+      giveCooldowns.set(cooldownKey, now);
+      await say(channelId, `@${transfer.sender}، ${transfer.amount} امتیاز به @${transfer.recipient} منتقل شد`);
+      return;
+    }
+    if (builtin === 'buy') {
+      const itemId = Number(parts[0]);
+      if (!Number.isSafeInteger(itemId) || itemId < 1) {
+        await say(channelId, `برای خرید، شماره‌ی جایزه را وارد کنید؛ مثال: ${settings.prefix}buy 1`);
+        return;
+      }
+      let redemption;
+      try {
+        redemption = rewards.purchase(channelId, sender.id, sender.username, itemId);
+      } catch (error) {
+        if (!error.httpStatus) throw error;
+        await say(channelId, error.message);
+        return;
+      }
+      await say(channelId, `@${sender.username} درخواست «${redemption.name}» ثبت شد؛ هزینه ${redemption.cost_points} امتیاز. برای تحویل، استریمر باید درخواست را بررسی کند.`);
+      return;
+    }
+
+    const reply = await builtinReply(channelId, sender, builtin, settings, parts);
+    if (reply) await say(channelId, reply);
     return;
   }
 
   const candidates = db.prepare('SELECT * FROM commands WHERE channel_id = ? AND enabled = 1').all(channelId);
   const cmd = candidates.find((row) => row.name === name || aliasesOf(row).includes(name));
-  if (!cmd || !canUseCommand(channelId, sender, cmd.required_role || 'all')) return;
-  if (cmd.live_only && !db.prepare('SELECT 1 FROM live_state WHERE channel_id = ? AND is_live = 1').get(channelId)) return;
+  if (cmd) {
+    if (!canUseCommand(channelId, sender, cmd.required_role || 'all')) return;
+    if (cmd.live_only && !db.prepare('SELECT 1 FROM live_state WHERE channel_id = ? AND is_live = 1').get(channelId)) return;
 
-  const now = Date.now();
-  const key = `${channelId}:${cmd.id}`;
-  const userKey = `${key}:${sender.id}`;
-  if (cmd.cooldown_sec > 0 && now - (cooldowns.get(key) || 0) < cmd.cooldown_sec * 1000) return;
-  if (cmd.user_cooldown_sec > 0 && now - (userCooldowns.get(userKey) || 0) < cmd.user_cooldown_sec * 1000) return;
-  cooldowns.set(key, now);
-  userCooldowns.set(userKey, now);
-  db.prepare('UPDATE commands SET uses = uses + 1 WHERE id = ? AND channel_id = ?').run(cmd.id, channelId);
-  const count = db.prepare('SELECT uses FROM commands WHERE id = ? AND channel_id = ?').get(cmd.id, channelId)?.uses || 0;
-  await say(channelId, expandCommand(cmd.response, channelId, sender, cmd, count));
+    const now = Date.now();
+    const key = `${channelId}:${cmd.id}`;
+    const userKey = `${key}:${sender.id}`;
+    if (cmd.cooldown_sec > 0 && now - (cooldowns.get(key) || 0) < cmd.cooldown_sec * 1000) return;
+    if (cmd.user_cooldown_sec > 0 && now - (userCooldowns.get(userKey) || 0) < cmd.user_cooldown_sec * 1000) return;
+    cooldowns.set(key, now);
+    userCooldowns.set(userKey, now);
+    db.prepare('UPDATE commands SET uses = uses + 1 WHERE id = ? AND channel_id = ?').run(cmd.id, channelId);
+    const count = db.prepare('SELECT uses FROM commands WHERE id = ? AND channel_id = ?').get(cmd.id, channelId)?.uses || 0;
+    await say(channelId, expandCommand(cmd.response, channelId, sender, cmd, count));
+    return;
+  }
+
+  const globalCmd = adminStore.findActiveGlobalCommand(name);
+  if (globalCmd && canUseCommand(channelId, sender, globalCmd.required_role || 'all')) {
+    const now = Date.now();
+    const key = `${channelId}:global:${globalCmd.id}`;
+    if (globalCmd.cooldown_sec > 0 && now - (cooldowns.get(key) || 0) < globalCmd.cooldown_sec * 1000) return;
+    cooldowns.set(key, now);
+    db.prepare('UPDATE global_commands SET uses = uses + 1 WHERE id = ?').run(globalCmd.id);
+    const count = Number(globalCmd.uses || 0) + 1;
+    await say(channelId, expandCommand(globalCmd.response, channelId, sender, globalCmd, count));
+  }
 }
 
-module.exports = { say, remove, runCommand, toChatView };
+module.exports = { say, remove, runCommand, toChatView, topChatterOf, BUILTIN_CATALOG, builtinCatalogFor };

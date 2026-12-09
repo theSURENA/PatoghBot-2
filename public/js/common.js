@@ -20,10 +20,9 @@
     return n;
   }
 
-  // Persian digits for counts inside Persian sentences.
+  // Unified Persian numerals for copy, KPIs, counters and badges.
   const toFa = (s) => String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
-  // Big Anton numerals stay Latin, with thousands separators.
-  const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
+  const fmt = (n) => toFa(Math.round(Number(n) || 0).toLocaleString('en-US'));
 
   function ago(ts) {
     const m = Math.max(0, Math.round((Date.now() - Number(ts)) / 60000));
@@ -35,6 +34,13 @@
   }
 
   const clock = (ts) => new Date(Number(ts)).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+
+  function freshnessText(ts) {
+    const n = Number(ts);
+    if (!Number.isFinite(n) || n <= 0) return 'آخرین به‌روزرسانی: —';
+    if (Math.abs(Date.now() - n) < 25000) return 'آخرین به‌روزرسانی: همین حالا';
+    return `آخرین به‌روزرسانی: ${clock(n)}`;
+  }
 
   // Stable per-user hue; the fixed lightness keeps AA contrast on black.
   function colorFor(name) {
@@ -89,18 +95,25 @@
     }
   }
 
-  // Counts up smoothly with cubic ease-out; when motion is reduced the value is written at once.
+  // Counts up smoothly with cubic ease-out and subtle visual bump on change.
   function countUp(node, to, formatter = fmt) {
     if (!node) return;
-    const from = Number(node.dataset.v) || 0;
-    node.dataset.v = String(to);
-    if (reduce() || from === to) { node.textContent = formatter(to); return; }
+    const target = Number(to) || 0;
+    const prev = node.dataset.v !== undefined ? Number(node.dataset.v) : null;
+    const from = prev !== null ? prev : 0;
+    node.dataset.v = String(target);
+    if (prev !== null && prev !== target && !reduce()) {
+      node.classList.remove('num-bump');
+      void node.offsetWidth;
+      node.classList.add('num-bump');
+    }
+    if (reduce() || from === target) { node.textContent = formatter(target); return; }
     const t0 = performance.now();
     const dur = 520;
     const step = (t) => {
       const p = Math.min(1, (t - t0) / dur);
       const eased = 1 - Math.pow(1 - p, 3);
-      node.textContent = formatter(from + (to - from) * eased);
+      node.textContent = formatter(from + (target - from) * eased);
       if (p < 1) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -113,6 +126,102 @@
     const p = Math.min(100, Math.max(0, Number(pct) || 0));
     bar.style.strokeDasharray = String(C);
     bar.style.strokeDashoffset = String(C * (1 - p / 100));
+  }
+
+  const EMPTY_ICONS = {
+    plug: 'M9 3v6M15 3v6M6 9h12v4a6 6 0 0 1-12 0zM12 19v3',
+    chat: 'M4 5h16v11H9l-5 4z',
+    heart: 'M12 20s-7-4.4-7-9a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 4.6-7 9-7 9z',
+    terminal: 'M4 7l5 5-5 5M12 17h8',
+    clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l4 2',
+    music: 'M9 18V6l10-2v12M9 18a2 2 0 1 0 0-1M19 16a2 2 0 1 0 0-1',
+    trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM5 5h3M16 5h3M9 20h6',
+    shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
+    users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+  };
+
+  function emptyState({ icon = 'spark', title = '', note = '', ctaText = '', ctaHref = '', onCta = null } = {}) {
+    const wrap = el('div', 'empty-state');
+    const ico = el('div', 'empty-ico');
+    ico.setAttribute('aria-hidden', 'true');
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', EMPTY_ICONS[icon] || 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z');
+    svg.append(p);
+    ico.append(svg);
+    wrap.append(ico);
+    if (title) wrap.append(el('b', '', title));
+    if (note) wrap.append(el('p', '', note));
+    if (ctaText) {
+      let btn;
+      if (ctaHref) {
+        btn = el('a', 'btn sm ghost', ctaText);
+        btn.href = ctaHref;
+      } else {
+        btn = el('button', 'btn sm ghost', ctaText);
+        btn.type = 'button';
+        if (onCta) btn.addEventListener('click', onCta);
+      }
+      wrap.append(btn);
+    }
+    return wrap;
+  }
+
+  function skeletonList(count = 4, kind = 'row') {
+    const cls = kind === 'kpi' ? 'skeleton-grid' : 'skeleton-stack';
+    const box = el('div', cls);
+    box.setAttribute('aria-hidden', 'true');
+    const itemCls = kind === 'kpi' ? 'skeleton skeleton-kpi' : kind === 'card' ? 'skeleton skeleton-card' : 'skeleton skeleton-row';
+    for (let i = 0; i < count; i += 1) box.append(el('div', itemCls));
+    return box;
+  }
+
+  function formatKickOAuthFailure(data = null, fallbackRedirect = '') {
+    const wrap = el('div', 'oauth-diag');
+    const head = el('div', 'oauth-diag-head');
+    const code = data?.error_code || 'kick_login_failed';
+    const stageLabels = {
+      before_authorize: 'قبل از ارسال به Kick',
+      at_kick_authorize: 'بلافاصله بعد از Authorize در صفحه Kick',
+      after_callback_return: 'بعد از برگشت به سایت',
+    };
+    const title = el('b', '', data?.error_description && data.error_description !== code
+      ? `ورود با Kick ناموفق بود (${code}): ${data.error_description}`
+      : `ورود با Kick ناموفق بود (${code})`);
+    head.append(title);
+    const stageText = stageLabels[data?.fail_stage] || stageLabels.after_callback_return;
+    head.append(el('span', 'oauth-diag-stage', `مرحلهٔ خطا: ${stageText}`));
+    wrap.append(head);
+
+    const exactRedirect = (data?.redirect_uri || fallbackRedirect || `${location.origin}/auth/kick/callback`).replace(/\/+$/, '');
+    const list = el('ul', 'oauth-diag-list');
+
+    if (data?.provider_side || code === 'invalid_authorization_request' || code === 'invalid_request') {
+      list.append(el('li', '', 'اگر این خطا در صفحه‌ی خود Kick (id.kick.com / api.kick.com) نمایش داده شده، مشکل از سایت PatoghBot نیست؛ Kick درخواست را قبل از بازگشت رد کرده است.'));
+    }
+    list.append(el('li', '', 'در داشبورد توسعه‌دهنده‌ی Kick (اپلیکیشن PatoghKickBot ← بخش Redirect URIs)، دقیقاً این نشانی بازگشت بدون اسلش انتهایی باید ثبت باشد:'));
+    if (data?.state_diag) {
+      list.append(el('li', '', `جزئیات بررسی state: ${data.state_diag}`));
+    }
+    wrap.append(list);
+
+    const uriRow = el('div', 'oauth-diag-uri');
+    uriRow.append(el('code', 'ltr', exactRedirect));
+    const copyBtn = el('button', 'btn sm ghost', 'کپی نشانی بازگشت');
+    copyBtn.type = 'button';
+    copyBtn.addEventListener('click', () => copyText(exactRedirect, 'نشانی Redirect URI'));
+    const connLink = el('a', 'btn sm ghost', 'صفحه اتصال‌ها');
+    connLink.href = '/connections.html';
+    uriRow.append(copyBtn, connLink);
+    wrap.append(uriRow);
+    return wrap;
   }
 
   let revealIO = null;
@@ -185,17 +294,19 @@
     });
   }
 
-  // One login at a time: a double-click on a Kick login link starts two
-  // OAuth flows; the second overwrites the stored state, so the first
-  // callback fails with invalid_oauth_state. The first click goes
-  // through, later clicks are swallowed.
+  // One login at a time: prevent duplicate OAuth state overwrites from rapid double-clicks,
+  // while resetting safely on bfcache restore or timeout if a popup/tab was closed.
   function setupKickLoginGuard() {
     document.addEventListener('click', (e) => {
       const a = e.target.closest('a[href^="/auth/kick/start"]');
       if (!a) return;
       if (a.dataset.authStarted) { e.preventDefault(); return; }
       a.dataset.authStarted = '1';
+      setTimeout(() => { delete a.dataset.authStarted; }, 15000);
     }, true);
+    window.addEventListener('pageshow', () => {
+      $$('a[href^="/auth/kick/start"]').forEach((a) => { delete a.dataset.authStarted; });
+    });
   }
 
   // ---- features.json is the single source of truth for live vs soon ----
@@ -238,5 +349,10 @@
     guardSoon();
   });
 
-  window.PB = { $, $$, el, fmt, toFa, ago, clock, colorFor, api, toast, copyText, countUp, ring, reduce, reveal, loadFeatures, guardSoon };
+  window.PB = {
+    $, $$, el, fmt, toFa, ago, clock, freshnessText, colorFor,
+    api, toast, copyText, countUp, ring, reduce, reveal,
+    emptyState, skeletonList, formatKickOAuthFailure,
+    loadFeatures, guardSoon,
+  };
 })();

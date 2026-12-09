@@ -1,21 +1,69 @@
 const { WebSocketServer } = require('ws');
 const session = require('./session');
+const config = require('./config');
+const { verifyInitData, resolveTelegramAccess } = require('./telegram-webapp');
 
-// One WebSocket per logged-in cockpit tab. Messages are pushed the moment the server knows about them.
+// One WebSocket per logged-in cockpit or Telegram Mini App tab.
 const clients = new Set();
+const OWNER_ONLY_EVENTS = new Set(['donation', 'goal', 'settings']);
+
+function parseTgWsAuth(req) {
+  const header = String(req.headers['sec-websocket-protocol'] || '');
+  const protocols = header.split(',').map((p) => p.trim()).filter(Boolean);
+  const authProto = protocols.find((p) => p.startsWith('tg-auth.'));
+  if (!authProto) return null;
+  let initData = '';
+  try {
+    initData = Buffer.from(authProto.slice('tg-auth.'.length), 'base64url').toString('utf8');
+  } catch {
+    return null;
+  }
+  const chProto = protocols.find((p) => p.startsWith('tg-ch.'));
+  const requestedChannelId = chProto ? Number(chProto.slice('tg-ch.'.length)) || null : null;
+  const verified = verifyInitData(initData, process.env.TELEGRAM_BOT_TOKEN || config.telegram.token);
+  if (!verified.ok) return null;
+  const access = resolveTelegramAccess(verified.tgUserId, requestedChannelId);
+  if (!access.ok) return null;
+  return { channelId: access.channel.id, role: access.role, protocol: authProto };
+}
 
 function attach(server) {
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({
+    noServer: true,
+    handleProtocols(protocols) {
+      for (const p of protocols) {
+        if (p.startsWith('tg-auth.')) return p;
+      }
+      return false;
+    },
+  });
 
   server.on('upgrade', (req, socket, head) => {
-    if (!req.url.startsWith('/ws')) return socket.destroy();
-    const channelId = session.channelIdOf(req);
-    if (!channelId) {
+    const url = String(req.url || '');
+    if (url.startsWith('/ws-tg')) {
+      const tgAuth = parseTgWsAuth(req);
+      if (!tgAuth) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        return socket.destroy();
+      }
+      wss.handleUpgrade(req, socket, head, (ws) => {
+        const client = { ws, channelId: tgAuth.channelId, role: tgAuth.role, alive: true };
+        clients.add(client);
+        ws.on('pong', () => { client.alive = true; });
+        ws.on('close', () => clients.delete(client));
+        ws.on('error', () => clients.delete(client));
+      });
+      return;
+    }
+
+    if (!url.startsWith('/ws')) return socket.destroy();
+    const sess = session.sessionOf(req);
+    if (!sess || !sess.channel_id) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       return socket.destroy();
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
-      const client = { ws, channelId, alive: true };
+      const client = { ws, channelId: sess.channel_id, role: sess.role || 'owner', alive: true };
       clients.add(client);
       ws.on('pong', () => { client.alive = true; });
       ws.on('close', () => clients.delete(client));
@@ -35,7 +83,9 @@ function attach(server) {
 function publish(channelId, type, data) {
   const msg = JSON.stringify({ type, data, at: Date.now() });
   for (const c of clients) {
-    if (c.channelId === channelId && c.ws.readyState === 1) c.ws.send(msg);
+    if (c.channelId !== channelId || c.ws.readyState !== 1) continue;
+    if (c.role === 'moderator' && OWNER_ONLY_EVENTS.has(type)) continue;
+    c.ws.send(msg);
   }
 }
 

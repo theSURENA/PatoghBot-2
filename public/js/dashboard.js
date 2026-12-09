@@ -1,11 +1,16 @@
 (function () {
-  const { $, $$, el, api, toast, fmt, toFa, ago, countUp, ring } = PB;
+  const { $, $$, el, api, toast, fmt, toFa, ago, freshnessText, countUp, ring, emptyState, skeletonList, formatKickOAuthFailure } = PB;
   let prefix = '!';
   let debounce = 0;
   let editingCommandId = null;
   let editingTimerId = null;
   let editingRewardId = null;
   let demoMode = new URLSearchParams(location.search).get('demo') === '1';
+  let builtinCache = [];
+  let demoRaffle = null;
+  let demoPoll = null;
+  let demoBotEnabled = true;
+  let dashTgPollTimer = 0;
 
   const run = (fn) => Promise.resolve().then(fn).catch((e) => toast(e.message, true));
   const line = (left, right) => {
@@ -13,8 +18,10 @@
     d.append(left, right);
     return d;
   };
-  const empty = (box, text) => {
-    if (!box.children.length) box.append(el('p', 'empty', text));
+  const empty = (box, opts) => {
+    if (box.children.length) return;
+    if (typeof opts === 'string') { box.append(el('p', 'empty', opts)); return; }
+    box.append(emptyState(opts));
   };
 
   function actBtn(label, fn, cls = 'ghost') {
@@ -98,33 +105,170 @@
     $('#timerName').focus({ preventScroll: true });
   }
 
-  // Kick errors are stored by the server; this shows the exact error code and description.
+  // Kick errors are stored by the server; this shows full Redirect URI + stage diagnostics.
   async function showLoginError(failureId) {
     const box = $('#loginError');
     box.hidden = false;
+    const statusData = await fetch('/api/status', { cache: 'no-store' }).then((r) => r.json()).catch(() => null);
+    const fallbackRedirect = statusData?.kick_callback_url || `${location.origin}/auth/kick/callback`;
     if (!failureId || !/^[a-f0-9]{32}$/i.test(failureId)) {
-      box.textContent = 'ورود با Kick ناموفق بود؛ گزارش خطا در دسترس نیست. دوباره تلاش کنید.';
+      box.replaceChildren(formatKickOAuthFailure({
+        error_code: 'kick_login_failed',
+        fail_stage: 'at_kick_authorize',
+        provider_side: true,
+        redirect_uri: fallbackRedirect,
+      }, fallbackRedirect));
       return;
     }
     try {
       const res = await fetch(`/auth/kick/failure/${encodeURIComponent(failureId)}`, { cache: 'no-store' });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error('missing');
-      box.textContent = data.error_description && data.error_description !== data.error_code
-        ? `خطای Kick (${data.error_code}): ${data.error_description}`
-        : `خطای Kick: ${data.error_code}`;
+      box.replaceChildren(formatKickOAuthFailure(data, fallbackRedirect));
     } catch {
-      box.textContent = 'ورود با Kick ناموفق بود؛ گزارش خطا پیدا نشد. دوباره تلاش کنید.';
+      box.replaceChildren(formatKickOAuthFailure({
+        error_code: 'kick_login_failed',
+        fail_stage: 'after_callback_return',
+        redirect_uri: fallbackRedirect,
+      }, fallbackRedirect));
     }
   }
 
-  function setStatus(node, ok, text) {
+  function setStatus(node, state, text) {
     if (!node) return;
-    node.className = `status ${ok ? 'ok' : ''}`;
+    const cls = state === true ? 'ok' : state === false ? '' : (state || '');
+    node.className = `status ${cls}`.trim();
     node.lastElementChild.textContent = text;
   }
 
+  function applyDonofaStatus(dStat, hasKey) {
+    const node = $('#donofaState');
+    const syncNote = $('#donofaSyncNoteDash');
+    if (!hasKey) {
+      setStatus(node, '', 'Donofa: متصل نشده');
+      if (syncNote) syncNote.textContent = 'برای همگام‌سازی دونیت‌ها، کلید Donofa را در صفحه اتصال‌ها ثبت کنید.';
+      return;
+    }
+    if (dStat?.status === 'disconnected') {
+      setStatus(node, 'down', 'Donofa: قطع');
+      if (syncNote) syncNote.textContent = dStat.error ? `خطا: ${dStat.error}` : 'ارتباط با Donofa برقرار نشد.';
+    } else if (dStat?.status === 'reconnecting') {
+      setStatus(node, 'retry', 'Donofa: در حال اتصال دوباره');
+      if (syncNote) syncNote.textContent = dStat.error ? `در حال تلاش دوباره (${dStat.error})` : 'در حال همگام‌سازی با Donofa…';
+    } else {
+      setStatus(node, 'ok', 'Donofa: وصل');
+      if (syncNote) syncNote.textContent = dStat?.last_sync_at ? freshnessText(dStat.last_sync_at) : 'کلید Donofa ذخیره شده است.';
+    }
+  }
+
+  function renderSettingsError(message) {
+    const errBox = $('#settingsLoadError');
+    const form = $('#settingsForm');
+    if (form) form.hidden = true;
+    if (!errBox) return;
+    errBox.hidden = false;
+    errBox.replaceChildren();
+    errBox.append(el('span', 'grow', message || 'تنظیمات بارگذاری نشد، دوباره تلاش کنید'));
+    const retryBtn = el('button', 'btn sm ghost', 'تلاش دوباره');
+    retryBtn.type = 'button';
+    retryBtn.addEventListener('click', () => run(boot));
+    errBox.append(retryBtn);
+  }
+
+  function applyBotPower(enabled) {
+    const on = enabled !== false;
+    const card = $('#botPowerCard');
+    const sw = $('#botMasterSwitch');
+    const badge = $('#botPowerBadge');
+    const lbl = $('#botPowerLabel');
+    const desc = $('#botPowerDesc');
+    if (card) card.classList.toggle('off', !on);
+    if (sw) sw.checked = on;
+    if (badge) badge.className = `status ${on ? 'ok' : 'down'}`;
+    if (lbl) lbl.textContent = on ? 'پاتوق‌بات روشن' : 'پاتوق‌بات خاموش';
+    if (desc) {
+      desc.textContent = on
+        ? 'پاتوق‌بات روشن است — دستورها، تایمرها، خوش‌آمدگویی و پیام‌های خودکار فعال هستند.'
+        : 'پاتوق‌بات خاموش است — هیچ دستور، تایمر، خوش‌آمدگویی یا پیام خودکاری ارسال نمی‌شود.';
+    }
+  }
+
+  function stopDashTgPoll() {
+    if (dashTgPollTimer) {
+      clearInterval(dashTgPollTimer);
+      dashTgPollTimer = 0;
+    }
+  }
+
+  function renderDashTgQuick(tgState, statusReady = true) {
+    const wrap = $('#dashTgQuick');
+    const badge = $('#dashTgBadge');
+    const note = $('#dashTgNote');
+    const acts = $('#dashTgActions');
+    if (!wrap || !badge || !acts) return;
+    acts.replaceChildren();
+    if (demoMode) {
+      setStatus(badge, '', 'تلگرام متصل نیست (پیش‌نمایش)');
+      if (note) note.textContent = 'در حالت زنده با یک کلیک به ربات تلگرام وصل می‌شوید.';
+      const btn = el('a', 'btn sm kick', 'اتصال به تلگرام');
+      btn.href = '/connections.html#telegram';
+      acts.append(btn);
+      return;
+    }
+    if (!statusReady) {
+      setStatus(badge, 'bad', 'ربات تلگرام تنظیم نشده');
+      if (note) note.textContent = 'توکن ربات روی سرور پیکربندی نشده است.';
+      return;
+    }
+    if (tgState?.linked) {
+      stopDashTgPoll();
+      setStatus(badge, 'ok', 'تلگرام متصل است');
+      if (note) note.textContent = 'گزارش استریم و کاکپیت تلگرام فعال است.';
+    } else {
+      setStatus(badge, '', 'تلگرام متصل نیست');
+      if (note) note.textContent = 'برای اتصال مستقیم، دکمه را بزنید و در تلگرام Start را لمس کنید.';
+    }
+    const connectBtn = el('button', tgState?.linked ? 'btn sm ghost' : 'btn sm kick', tgState?.linked ? 'اتصال دوباره' : 'اتصال به تلگرام');
+    connectBtn.type = 'button';
+    connectBtn.addEventListener('click', () => run(async () => {
+      connectBtn.disabled = true;
+      try {
+        const d = await api('/telegram/link', { method: 'POST' });
+        const link = el('a', 'btn sm kick dash-tg-open', 'باز کردن در تلگرام');
+        link.href = d.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        acts.querySelector('.dash-tg-open')?.remove();
+        acts.prepend(link);
+        setStatus(badge, 'retry', 'در انتظار تایید در تلگرام…');
+        if (note) note.textContent = 'در تلگرام دکمه Start را بزنید؛ اتصال خودکار ثبت می‌شود.';
+        stopDashTgPoll();
+        let tries = 0;
+        dashTgPollTimer = setInterval(async () => {
+          tries += 1;
+          if (tries > 60 || demoMode) { stopDashTgPoll(); return; }
+          try {
+            const res = await api('/telegram');
+            if (res?.linked) {
+              stopDashTgPoll();
+              toast('تلگرام با موفقیت متصل شد!');
+              renderDashTgQuick(res, true);
+              loadDashboard().catch(() => {});
+            }
+          } catch {}
+        }, 2500);
+        try { link.click(); } catch {}
+        toast('لینک اتصال تلگرام ساخته شد');
+      } finally {
+        connectBtn.disabled = false;
+      }
+    }));
+    acts.append(connectBtn);
+  }
+
   function fillSettings(s) {
+    if ($('#settingsLoadError')) $('#settingsLoadError').hidden = true;
+    if ($('#settingsForm')) $('#settingsForm').hidden = false;
     prefix = s.prefix || '!';
     $('#setPrefix').value = s.prefix || '!';
     $('#setName').value = s.bot_name || '';
@@ -133,6 +277,14 @@
     $('#setStreamers').value = (s.streamer_usernames || []).join('، ');
     $('#setStreamSafe').checked = s.stream_safe === true;
     document.body.classList.toggle('stream-safe', s.stream_safe === true);
+    applyBotPower(s.bot_enabled !== false && s.muted !== true);
+    const feat = s.features || {};
+    if ($('#featGreeting')) $('#featGreeting').checked = feat.greeting !== false;
+    if ($('#featFilters')) $('#featFilters').checked = feat.filters !== false;
+    if ($('#featTimers')) $('#featTimers').checked = feat.timers !== false;
+    if ($('#featDonofa')) $('#featDonofa').checked = feat.donofa_thanks !== false;
+    if ($('#featLoyalty')) $('#featLoyalty').checked = feat.loyalty !== false;
+    if ($('#featRafflesPolls')) $('#featRafflesPolls').checked = feat.raffles_polls !== false;
     const filters = s.moderation_filters || {};
     $('#filterLinks').checked = !!filters.links;
     $('#allowedDomains').value = (filters.allowed_domains || []).join('، ');
@@ -161,8 +313,38 @@
     $('#goalTitle').textContent = g.title || 'هدف دونیت';
     countUp($('#goalAmt'), cur);
     countUp($('#goalTarget'), target);
-    $('#goalPct').textContent = `${toFa(pct)}٪`;
+    $('#goalPct').textContent = target > 0 ? `${toFa(pct)}٪` : '—';
     ring($('#ringBar'), pct);
+    if ($('#dashGoalBar')) $('#dashGoalBar').style.width = `${pct}%`;
+  }
+
+  function renderSetupReminder(setup) {
+    const card = $('#setupReminder');
+    const chips = $('#dashConnChips');
+    if (chips && setup?.steps) {
+      chips.replaceChildren(...setup.steps.map((s) => {
+        const chip = el('a', `status ${s.done ? 'ok' : (s.status === 'warn' ? 'retry' : '')}`);
+        chip.href = s.href || '/connections.html';
+        chip.append(document.createElement('i'), el('span', '', `${s.title}: ${s.done ? 'متصل' : 'در انتظار'}`));
+        return chip;
+      }));
+    }
+    if (!card) return;
+    if (!setup || setup.complete) {
+      card.hidden = true;
+      return;
+    }
+    card.hidden = false;
+    const pct = Number(setup.percent) || 0;
+    if ($('#setupPct')) $('#setupPct').textContent = `${toFa(pct)}٪`;
+    ring($('#setupRingBar'), pct);
+    if ($('#setupNextText')) {
+      $('#setupNextText').textContent = `${toFa(setup.completedCount)} از ${toFa(setup.totalCount)} مرحله انجام شده — گام بعدی: ${setup.nextStep?.title || 'تکمیل اتصال‌ها'}`;
+    }
+    if ($('#setupJumpBtn') && setup.nextStep?.href) {
+      $('#setupJumpBtn').href = setup.nextStep.href;
+      $('#setupJumpBtn').textContent = setup.nextStep.cta || 'انجام گام بعدی';
+    }
   }
 
   function renderCounters(c) {
@@ -174,7 +356,10 @@
   function renderSongs(list) {
     const box = $('#songList');
     box.replaceChildren();
-    if (!list.length) { empty(box, 'صف خالی است'); return; }
+    if (!list.length) {
+      empty(box, { icon: 'music', title: 'صف آهنگ خالی است', note: 'آهنگ‌های درخواستی از کاکپیت یا چت اینجا نمایش داده می‌شوند.' });
+      return;
+    }
     list.forEach((s) => {
       const acts = el('div', 'row');
       const set = (status) => () => api(`/songs/${s.id}/status`, { method: 'POST', body: { status } });
@@ -188,6 +373,9 @@
   async function loadDashboard() {
     const d = await api('/dashboard');
     renderCounters(d.counters);
+    renderSetupReminder(d.setup);
+    if ($('#dashUpdated')) $('#dashUpdated').textContent = freshnessText(d.fetched_at || Date.now());
+    if (d.donofa_status) applyDonofaStatus(d.donofa_status, d.donofa_status.configured);
 
     const lb = $('#leaderboard');
     lb.replaceChildren();
@@ -199,17 +387,17 @@
       );
       lb.append(line(person, el('span', 'num', `${fmt(u.points)} امتیاز`)));
     });
-    empty(lb, 'هنوز کسی امتیاز نگرفته');
+    empty(lb, { icon: 'trophy', title: 'هنوز کسی امتیاز نگرفته', note: 'با شروع گفتگو در چت کانال، امتیاز بینندگان ثبت می‌شود.' });
 
     const ret = $('#returning');
     ret.replaceChildren();
     d.returning.forEach((u) => ret.append(line(el('span', '', u.username), el('small', '', ago(u.returned_at)))));
-    empty(ret, 'کسی برنگشته');
+    empty(ret, { icon: 'users', title: 'کسی در ۲۴ ساعت اخیر برنگشته', note: 'بینندگانی که پس از غیبت دوباره در چت فعال شوند اینجا می‌آیند.' });
 
     const ab = $('#absent');
     ab.replaceChildren();
     d.absent.forEach((u) => ab.append(line(el('span', '', u.username), el('small', '', ago(u.last_seen)))));
-    empty(ab, 'کسی غایب نیست');
+    empty(ab, { icon: 'users', title: 'بینندهٔ غایبی نیست', note: 'افرادی که بیش از ۳ روز پیام نداده‌اند اینجا فهرست می‌شوند.' });
 
     const dons = $('#donationsList');
     dons.replaceChildren();
@@ -217,12 +405,28 @@
       el('span', 'sensitive', `${x.donor}${x.message ? ` — ${x.message}` : ''}`),
       el('span', 'num sensitive', `${fmt(x.amount)} تومان`),
     )));
-    empty(dons, 'هنوز دونیتی نیست');
+    empty(dons, {
+      icon: 'heart',
+      title: 'هنوز دونیتی ثبت نشده',
+      note: 'دونیت‌ها از سرویس Donofa با کلید کانال شما دریافت می‌شوند.',
+      ctaText: 'بررسی اتصال Donofa',
+      ctaHref: '/connections.html',
+    });
 
     const top = $('#top');
     top.replaceChildren();
     (d.top || []).forEach((x) => top.append(line(el('span', 'sensitive', x.name), el('span', 'num sensitive', `${fmt(x.amount)} تومان`))));
-    empty(top, 'داده‌ای نیست');
+    if (d.donofa_status?.top_error) {
+      empty(top, {
+        icon: 'heart',
+        title: 'دریافت برترین‌ها از Donofa ناموفق بود',
+        note: d.donofa_status.top_error,
+        ctaText: 'صفحه اتصال‌ها',
+        ctaHref: '/connections.html',
+      });
+    } else {
+      empty(top, { icon: 'heart', title: 'داده‌ای از برترین‌ها نیست', note: 'پس از دریافت دونیت‌ها، فهرست برترین حامیان اینجا ظاهر می‌شود.' });
+    }
 
     renderGoal(d.goal);
     renderSongs(d.songs);
@@ -254,7 +458,96 @@
       row.append(info, acts);
       list.append(row);
     });
-    empty(list, q ? 'دستوری پیدا نشد' : 'هنوز دستوری ثبت نشده');
+    empty(list, {
+      icon: 'terminal',
+      title: q ? 'دستوری با این جست‌وجو پیدا نشد' : 'هنوز دستوری ثبت نشده',
+      note: 'از فرم کنار می‌توانید اولین دستور سفارشی کانال خودتان را بسازید.',
+    });
+  }
+
+  function renderBuiltins(items) {
+    const box = $('#builtinList');
+    if (!box) return;
+    const q = ($('#builtinSearch')?.value || '').trim().toLowerCase();
+    const roleLabels = { all: 'همه', subscriber: 'ساب', vip: 'VIP', moderator: 'ماد', broadcaster: 'استریمر' };
+    const filtered = (items || []).filter((b) => !q || `${b.name} ${(b.aliases || []).join(' ')} ${b.description} ${b.category}`.toLowerCase().includes(q));
+    box.replaceChildren();
+    if (!filtered.length) {
+      empty(box, { icon: 'terminal', title: 'دستور داخلی پیدا نشد', note: 'عبارت جست‌وجو را تغییر دهید.' });
+      return;
+    }
+    filtered.forEach((b) => {
+      const card = el('div', 'builtin-card');
+      const top = el('div', 'row between');
+      top.append(
+        el('b', 'ltr', `${b.prefix || prefix}${b.name}`),
+        el('span', 'chip', b.category),
+      );
+      const sw = toggle(b.enabled, async (on) => {
+        if (demoMode) { b.enabled = on; toast('تغییر در پیش‌نمایش ثبت شد'); return; }
+        await api(`/commands/builtins/${encodeURIComponent(b.key)}`, { method: 'PUT', body: { enabled: on } });
+        b.enabled = on;
+        toast(`${b.prefix || prefix}${b.name} ${on ? 'روشن' : 'خاموش'} شد`);
+      });
+      const ctrl = el('div', 'row between');
+      const roleSel = el('select', 'u-w-auto');
+      roleSel.setAttribute('aria-label', `دسترسی ${b.name}`);
+      Object.entries(roleLabels).forEach(([val, label]) => {
+        const opt = el('option', '', label);
+        opt.value = val;
+        if ((b.required_role || 'all') === val) opt.selected = true;
+        roleSel.append(opt);
+      });
+      roleSel.addEventListener('change', () => run(async () => {
+        if (demoMode) { b.required_role = roleSel.value; toast('تغییر دسترسی در پیش‌نمایش ثبت شد'); return; }
+        await api(`/commands/builtins/${encodeURIComponent(b.key)}`, { method: 'PUT', body: { required_role: roleSel.value } });
+        b.required_role = roleSel.value;
+        toast('دسترسی دستور ذخیره شد');
+      }));
+      ctrl.append(roleSel, sw);
+      card.append(top, el('small', 'muted', b.description), el('small', 'ltr muted', `نمونه: ${b.example}`), ctrl);
+      box.append(card);
+    });
+  }
+
+  async function loadBuiltins() {
+    if (demoMode) {
+      builtinCache = [
+        { key: 'weather', name: 'هوا', category: 'نرخ و آب‌وهوا', description: 'وضعیت آب‌وهوای شهر دلخواه', example: '!هوا تهران', enabled: true, required_role: 'all' },
+        { key: 'fx', name: 'ارز', category: 'نرخ و آب‌وهوا', description: 'خلاصه نرخ لحظه‌ای دلار، یورو و سکه', example: '!ارز', enabled: true, required_role: 'all' },
+        { key: 'usd', name: 'دلار', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای دلار (تومان) از منبع بازار', example: '!دلار', enabled: true, required_role: 'all' },
+        { key: 'eur', name: 'یورو', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای یورو (تومان)', example: '!یورو', enabled: true, required_role: 'all' },
+        { key: 'coin', name: 'سکه', category: 'نرخ و آب‌وهوا', description: 'نرخ سکه امامی و طلای ۱۸ عیار', example: '!سکه', enabled: true, required_role: 'all' },
+        { key: 'gold', name: 'طلا', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای گرم طلای ۱۸ عیار (تومان)', example: '!طلا', enabled: true, required_role: 'all' },
+        { key: 'time', name: 'ساعت', category: 'نرخ و آب‌وهوا', description: 'ساعت فعلی ایران به وقت تهران', example: '!ساعت', enabled: true, required_role: 'all' },
+        { key: 'date', name: 'تاریخ', category: 'نرخ و آب‌وهوا', description: 'تاریخ شمسی امروز', example: '!تاریخ', enabled: true, required_role: 'all' },
+        { key: 'points', name: 'امتیاز', category: 'وفاداری', description: 'امتیاز و استریک بیننده', example: '!امتیاز', enabled: true, required_role: 'all' },
+        { key: 'rank', name: 'رتبه', category: 'وفاداری', description: 'جایگاه فعلی شما در جدول امتیازهای کانال', example: '!رتبه', enabled: true, required_role: 'all' },
+        { key: 'watchtime', name: 'تماشا', category: 'وفاداری', description: 'تخمین حضور فعال در چت استریم', example: '!تماشا', enabled: true, required_role: 'all' },
+        { key: 'status', name: 'وضعیت', category: 'استریم', description: 'وضعیت آنلاین/آفلاین، عنوان، کتگوری و بینندگان', example: '!وضعیت', enabled: true, required_role: 'all' },
+        { key: 'goal', name: 'هدف', category: 'استریم', description: 'پیشرفت فعلی هدف دونیت کانال', example: '!هدف', enabled: true, required_role: 'all' },
+        { key: 'donate', name: 'دونیت', category: 'استریم', description: 'اطلاعات حمایت مالی و پیشرفت هدف', example: '!دونیت', enabled: true, required_role: 'all' },
+        { key: 'clip', name: 'کلیپ', category: 'استریم', description: 'نشانی کانال و ثبت لحظه برای ساخت کلیپ', example: '!کلیپ', enabled: true, required_role: 'all' },
+        { key: 'timer', name: 'تایمر', category: 'ابزار', description: 'یادآور خودکار در چت پس از N دقیقه', example: '!تایمر 5 استراحت کوتاه', enabled: true, required_role: 'moderator' },
+        { key: 'enter', name: 'شرکت', category: 'تعامل و سرگرمی', description: 'ثبت‌نام در قرعه‌کشی فعال کانال', example: '!شرکت', enabled: true, required_role: 'all' },
+        { key: 'vote', name: 'رای', category: 'تعامل و سرگرمی', description: 'ثبت رأی در نظرسنجی زنده', example: '!رای 1', enabled: true, required_role: 'all' },
+        { key: 'rafflecmd', name: 'قرعه‌کشی', category: 'تعامل و سرگرمی', description: 'وضعیت یا مدیریت قرعه‌کشی زنده', example: '!قرعه‌کشی', enabled: true, required_role: 'all' },
+        { key: 'pollcmd', name: 'نظرسنجی', category: 'تعامل و سرگرمی', description: 'وضعیت یا ساخت نظرسنجی زنده', example: '!نظرسنجی', enabled: true, required_role: 'all' },
+        { key: 'guess', name: 'حدس', category: 'تعامل و سرگرمی', description: 'بازی حدس عدد بین ۱ تا ۱۰۰', example: '!حدس 42', enabled: true, required_role: 'all' },
+        { key: 'poem', name: 'شعر', category: 'تعامل و سرگرمی', description: 'یک بیت شعر فارسی تصادفی', example: '!شعر', enabled: true, required_role: 'all' },
+        { key: 'fortune', name: 'فال', category: 'تعامل و سرگرمی', description: 'فال و پیام تصادفی برای حال‌وهوای چت', example: '!فال', enabled: true, required_role: 'all' },
+        { key: 'luck', name: 'شانس', category: 'تعامل و سرگرمی', description: 'درصد شانس امروز شما در استریم', example: '!شانس', enabled: true, required_role: 'all' },
+        { key: 'quote', name: 'نقل‌قول', category: 'تعامل و سرگرمی', description: 'جمله و نقل‌قول تصادفی', example: '!نقل‌قول', enabled: true, required_role: 'all' },
+        { key: '8ball', name: '8ball', category: 'تعامل و سرگرمی', description: 'پاسخ تصادفی به سؤال بله/خیر', example: '!8ball امشب می‌بریم؟', enabled: true, required_role: 'all' },
+        { key: 'joke', name: 'جوک', category: 'تعامل و سرگرمی', description: 'جوک و لطیفه تصادفی استریم', example: '!لطیفه', enabled: true, required_role: 'all' },
+        { key: 'riddle', name: 'معما', category: 'تعامل و سرگرمی', description: 'طرح معما و پاسخ با !معما جواب', example: '!معما', enabled: true, required_role: 'all' },
+      ];
+      renderBuiltins(builtinCache);
+      return;
+    }
+    const d = await api('/commands/builtins');
+    builtinCache = d.items || [];
+    renderBuiltins(builtinCache);
   }
 
   async function loadTimers() {
@@ -282,7 +575,11 @@
       row.append(info, acts);
       list.append(row);
     });
-    empty(list, `هنوز تایمری نیست (سقف پلن: ${toFa(d.limit)})`);
+    empty(list, {
+      icon: 'clock',
+      title: 'هنوز تایمری ثبت نشده',
+      note: `تایمرها فقط هنگام زنده‌بودن استریم پیام می‌فرستند (سقف پلن: ${toFa(d.limit)}).`,
+    });
   }
 
   async function loadRewards() {
@@ -308,7 +605,7 @@
       row.append(info, acts);
       items.append(row);
     });
-    empty(items, 'هنوز جایزه‌ای ثبت نشده است');
+    empty(items, { icon: 'trophy', title: 'هنوز جایزه‌ای ثبت نشده است', note: 'جایزه‌های امتیازی را از فرم زیر بسازید تا بینندگان با !buy درخواست دهند.' });
 
     const redemptions = $('#redemptionList');
     redemptions.replaceChildren();
@@ -335,7 +632,7 @@
       row.append(info, acts);
       redemptions.append(row);
     });
-    empty(redemptions, 'درخواست خریدی نیست');
+    empty(redemptions, { icon: 'trophy', title: 'درخواست خریدی نیست', note: 'درخواست‌های خرید با امتیاز چت اینجا برای تحویل دستی می‌آیند.' });
   }
 
   async function loadOverlay() {
@@ -344,35 +641,62 @@
     $('#overlayRevoke').disabled = !data.enabled;
   }
 
+  function showSkeleton(show) {
+    const box = $('#dashSkeleton');
+    if (!box) return;
+    if (show) {
+      box.replaceChildren(skeletonList(8, 'kpi'), skeletonList(3, 'row'));
+      box.hidden = false;
+    } else {
+      box.hidden = true;
+      box.replaceChildren();
+    }
+  }
+
   async function boot() {
     const params = new URLSearchParams(location.search);
     const notice = params.get('auth');
     if (notice === 'failed') await showLoginError(params.get('failure'));
     const msgs = { ok: 'ورود انجام شد', bot: 'حساب ربات متصل شد' };
 
-    let me;
     if (demoMode) {
+      showSkeleton(false);
       loadDemoDashboard();
       return;
     }
+
+    showSkeleton(true);
+    let me;
     try {
       me = await api('/me');
     } catch (e) {
+      showSkeleton(false);
       if (e.status === 401) {
         $('#loginCard').hidden = false;
         return;
+      }
+      const errBox = $('#loginError');
+      if (errBox) {
+        errBox.hidden = false;
+        errBox.replaceChildren(el('span', 'grow', e.message || 'خطا در برقراری ارتباط با سرور'));
+        const retryBtn = el('button', 'btn sm ghost', 'تلاش دوباره');
+        retryBtn.type = 'button';
+        retryBtn.addEventListener('click', () => run(boot));
+        errBox.append(retryBtn);
       }
       toast(e.message, true);
       return;
     }
 
+    showSkeleton(false);
+    $('#loginCard').hidden = true;
     $('#app').hidden = false;
     $('#logoutBtn').hidden = false;
     if (msgs[notice]) {
       $('#notice').hidden = false;
       $('#notice').textContent = msgs[notice];
     }
-    // Optional moderation upgrade link when moderation scopes are desired and enabled in Kick app.
+
     const scopeNotice = $('#scopeNotice');
     if (scopeNotice && me.role === 'owner' && (me.moderation_ban_ready === false || (me.bot && me.moderation_delete_ready === false))) {
       scopeNotice.hidden = false;
@@ -406,13 +730,28 @@
     }
     initWorkspaceTabs();
     setStatus($('#botState'), !!me.bot, me.bot ? `ربات: ${me.bot.username}` : 'ربات هنوز وصل نیست');
-    setStatus($('#donofaState'), me.donofa_ready, me.donofa_ready ? 'کلید Donofa ذخیره شده' : 'کلید Donofa تنظیم نشده');
+    applyDonofaStatus(me.donofa_status, me.donofa_ready);
     $('#quota').textContent = `${toFa(me.quota.used)} از ${toFa(me.quota.limit)} پیام امروز`;
-    if (me.role === 'owner') fillSettings(me.settings);
-    if (me.role === 'owner') renderPlans(me.plans, me.plan.id);
+    if (me.role === 'owner') {
+      if (me.settings_error) renderSettingsError(me.settings_error);
+      else fillSettings(me.settings);
+      renderPlans(me.plans, me.plan.id);
+    }
 
-    const ownerTasks = me.role === 'owner' ? [loadDonationSettings(), loadModerators(), loadRewards(), loadOverlay(), loadReports()] : [];
-    await Promise.all([loadDashboard(), loadCommands(), loadTimers(), ...ownerTasks]);
+    const ownerTasks = me.role === 'owner'
+      ? [
+          loadDonationSettings(),
+          loadModerators(),
+          loadRewards(),
+          loadOverlay(),
+          loadReports(),
+          Promise.all([
+            api('/telegram').catch(() => null),
+            fetch('/api/status', { cache: 'no-store' }).then((r) => r.json()).catch(() => ({})),
+          ]).then(([tgRes, st]) => renderDashTgQuick(tgRes, st?.telegram_ready !== false)),
+        ]
+      : [];
+    await Promise.all([loadDashboard(), loadCommands(), loadBuiltins(), loadTimers(), loadRafflesAndPolls(), ...ownerTasks]);
     PB.guardSoon();
     connect();
   }
@@ -461,39 +800,205 @@
       list.replaceChildren();
       d.items.forEach((m) => {
         const row = el('div', 'lrow');
-        row.append(el('span', '', m.username));
-        row.append(actBtn('حذف', () => api(`/moderators/${m.kick_user_id}`, { method: 'DELETE' }).then(loadModerators), 'danger'));
+        const info = el('div', 'grow');
+        info.append(el('span', '', m.username));
+        if (m.telegram_linked) info.append(el('small', 'muted u-ms8', '· تلگرام متصل'));
+        const acts = el('div', 'row');
+        acts.append(
+          actBtn('لینک تلگرام', async () => {
+            const res = await api(`/moderators/${m.kick_user_id}/telegram-link`, { method: 'POST' });
+            await PB.copyText(res.url, 'لینک تلگرام مادریتور');
+          }, 'ghost'),
+          actBtn('حذف', () => api(`/moderators/${m.kick_user_id}`, { method: 'DELETE' }).then(loadModerators), 'danger'),
+        );
+        row.append(info, acts);
         list.append(row);
       });
-      empty(list, 'هنوز مادریتوری اضافه نشده');
+      empty(list, { icon: 'shield', title: 'هنوز مادریتوری اضافه نشده', note: 'مادریتورهایی که اضافه کنید با حساب Kick خودشان به این کانال دسترسی می‌گیرند.' });
     } catch (e) { /* moderators are owner-only */ }
+  }
+
+  function renderReportsData(d) {
+    const hlBox = $('#reportHighlights');
+    if (hlBox) {
+      hlBox.replaceChildren();
+      const hl = d.highlights || {};
+      const c1 = el('div', 'rep-hl-card');
+      c1.append(el('h4', '', 'بهترین چترهای هفته'));
+      if (hl.best_chatters?.length) {
+        hl.best_chatters.slice(0, 3).forEach((u, i) => c1.append(line(el('span', '', `${toFa(i + 1)}. ${u.username}`), el('small', 'num', `${toFa(u.messages)} پیام`))));
+      } else c1.append(el('small', 'muted', 'هنوز پیامی ثبت نشده'));
+
+      const c2 = el('div', 'rep-hl-card');
+      c2.append(el('h4', '', 'رکورددار بیننده هفته'));
+      if (hl.peak_session) {
+        c2.append(
+          el('b', 'bignum num', `${fmt(hl.peak_session.peak_viewers)} بیننده`),
+          el('div', 'muted small', toFa(new Date(hl.peak_session.started_at).toLocaleDateString('fa-IR'))),
+        );
+      } else c2.append(el('small', 'muted', 'استریمی در ۷ روز اخیر ثبت نشده'));
+
+      const c3 = el('div', 'rep-hl-card');
+      c3.append(el('h4', '', 'برترین دونیت‌های هفته'));
+      if (hl.top_donors?.length) {
+        hl.top_donors.slice(0, 3).forEach((dn) => c3.append(line(el('span', 'sensitive', dn.donor), el('small', 'num sensitive', `${fmt(dn.total)} تومان`))));
+      } else c3.append(el('small', 'muted', 'دونیتی در ۷ روز اخیر ثبت نشده'));
+
+      hlBox.append(c1, c2, c3);
+    }
+
+    const barsBox = $('#weekBars');
+    if (barsBox) {
+      barsBox.replaceChildren();
+      const week = d.week || [];
+      const maxScore = Math.max(1, ...week.map((w) => (Number(w.chat) || 0) + (Number(w.minutes) || 0) * 2));
+      week.forEach((w) => {
+        const score = (Number(w.chat) || 0) + (Number(w.minutes) || 0) * 2;
+        const pct = Math.max(6, Math.round((score / maxScore) * 100));
+        const col = el('div', 'rep-col');
+        const bar = el('div', 'rep-bar');
+        bar.style.height = `${pct}%`;
+        bar.title = `${w.day}: ${toFa(w.minutes)} دقیقه · ${toFa(w.chat)} پیام`;
+        col.append(el('b', 'num', w.chat ? toFa(w.chat) : '۰'), bar, el('small', 'num', w.day.slice(5)));
+        barsBox.append(col);
+      });
+    }
+
+    const strip = $('#weekStrip');
+    strip.replaceChildren();
+    (d.week || []).forEach((w) => {
+      strip.append(line(
+        el('span', 'num', w.day),
+        el('small', '', `${toFa(w.minutes)} دقیقه زنده · ${toFa(w.chat)} پیام · ${toFa(w.donations)} دونیت`),
+      ));
+    });
+    empty(strip, { icon: 'clock', title: 'داده‌ی هفتگی ثبت نشده', note: 'با شروع استریم‌ها خلاصه‌ی ۷ روزه اینجا ساخته می‌شود.' });
+
+    const list = $('#reportsList');
+    list.replaceChildren();
+    (d.sessions || []).forEach((r) => {
+      const dur = `${toFa(Math.floor(r.duration_sec / 3600))}س ${toFa(Math.floor((r.duration_sec % 3600) / 60))}د`;
+      const info = el('div', 'grow');
+      info.append(
+        el('b', '', `${toFa(new Date(r.started_at).toLocaleDateString('fa-IR'))} ${toFa(new Date(r.started_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }))}${r.live ? ' (زنده)' : ''} — ${dur}`),
+        el('div', 'muted', `اوج ${toFa(r.peak_viewers)} · میانگین ${toFa(r.avg_viewers)} · ${toFa(r.chat)} پیام از ${toFa(r.chatters)} نفر · ${toFa(r.follows)} فالو · ${toFa(r.subs)} ساب · ${toFa(r.donations)} دونیت (${fmt(r.donations_total)} تومان)`),
+      );
+      if (r.top_chatters?.length || r.top_donor) {
+        const extra = [];
+        if (r.top_chatters?.length) extra.push(`فعال‌ترین چترها: ${r.top_chatters.slice(0, 3).map((c) => `${c.username} (${toFa(c.messages)})`).join('، ')}`);
+        if (r.top_donor) extra.push(`برترین حامی: ${r.top_donor.donor} (${fmt(r.top_donor.amount)} تومان)`);
+        info.append(el('small', 'muted', extra.join(' · ')));
+      }
+      const row = el('div', 'lrow');
+      row.append(info);
+      list.append(row);
+    });
+    empty(list, { icon: 'clock', title: 'هنوز استریمی ثبت نشده', note: 'بعد از اولین استریم متصل، گزارش هر جلسه اینجا ذخیره می‌شود.' });
   }
 
   async function loadReports() {
     try {
       const d = await api('/reports');
-      const strip = $('#weekStrip');
-      strip.replaceChildren();
-      d.week.forEach((w) => {
-        strip.append(line(
-          el('span', '', w.day),
-          el('small', '', `${toFa(w.minutes)} دقیقه زنده · ${toFa(w.chat)} پیام · ${toFa(w.donations)} دونیت`),
+      renderReportsData(d);
+    } catch (e) { /* reports are optional */ }
+  }
+
+  function renderRaffleState(active, items) {
+    const box = $('#activeRaffleBox');
+    const hist = $('#raffleHistory');
+    if (box) {
+      box.replaceChildren();
+      if (!active) {
+        box.append(emptyState({ icon: 'trophy', title: 'قرعه‌کشی فعالی باز نیست', note: 'با شروع قرعه‌کشی، بینندگان با !شرکت وارد می‌شوند.' }));
+      } else {
+        const card = el('div', 'stack');
+        card.append(
+          el('b', '', `قرعه‌کشی فعال: ${active.title}`),
+          el('small', 'muted', `تعداد شرکت‌کنندگان: ${toFa(active.entries_count || 0)} نفر (دستور چت: ${prefix}شرکت)`),
+        );
+        const acts = el('div', 'row');
+        acts.append(
+          actBtn('انتخاب برنده تصادفی', async () => {
+            if (demoMode) {
+              const winner = active.entries?.[0]?.username || 'AmirHossein';
+              box.replaceChildren(el('div', 'raffle-winner', `برنده قرعه‌کشی «${active.title}»: @${winner}`));
+              demoRaffle = null;
+              toast(`برنده: @${winner}`);
+              return;
+            }
+            const res = await api(`/raffles/${active.id}/draw`, { method: 'POST' });
+            toast(`برنده قرعه‌کشی: @${res.item.winner_username}`);
+            await loadRafflesAndPolls();
+          }, 'kick'),
+          actBtn('بستن قرعه‌کشی', async () => {
+            if (demoMode) { demoRaffle = null; renderRaffleState(null, []); return; }
+            await api(`/raffles/${active.id}/close`, { method: 'POST' });
+            await loadRafflesAndPolls();
+          }),
+        );
+        card.append(acts);
+        box.append(card);
+      }
+    }
+    if (hist) {
+      hist.replaceChildren();
+      (items || []).filter((r) => r.status !== 'open').slice(0, 5).forEach((r) => {
+        hist.append(line(
+          el('span', '', r.title),
+          el('small', 'muted', r.winner_username ? `برنده: @${r.winner_username}` : 'بسته‌شده'),
         ));
       });
-      empty(strip, 'داده‌ای نیست');
-      const list = $('#reportsList');
-      list.replaceChildren();
-      d.sessions.forEach((r) => {
-        const dur = `${toFa(Math.floor(r.duration_sec / 3600))}س ${toFa(Math.floor((r.duration_sec % 3600) / 60))}د`;
-        const info = el('div', '');
-        info.append(
-          el('b', '', `${new Date(r.started_at).toLocaleDateString('fa-IR')} ${new Date(r.started_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })}${r.live ? ' (زنده)' : ''} — ${dur}`),
-          el('div', 'muted', `اوج ${toFa(r.peak_viewers)} · میانگین ${toFa(r.avg_viewers)} · ${toFa(r.chat)} پیام از ${toFa(r.chatters)} نفر · ${toFa(r.follows)} فالو · ${toFa(r.subs)} ساب · ${toFa(r.donations)} دونیت (${fmt(r.donations_total)} تومان)`),
-        );
-        list.append(el('div', 'lrow', info));
+    }
+  }
+
+  function renderPollState(active, items) {
+    const box = $('#activePollBox');
+    const hist = $('#pollHistory');
+    if (box) {
+      box.replaceChildren();
+      if (!active) {
+        box.append(emptyState({ icon: 'chat', title: 'نظرسنجی فعالی باز نیست', note: 'پرسش و گزینه‌ها را بسازید تا بینندگان با !رای شماره رأی دهند.' }));
+      } else {
+        const wrap = el('div', 'stack');
+        wrap.append(el('b', '', active.question), el('small', 'muted', `مجموع آرا: ${toFa(active.total_votes || 0)}`));
+        (active.options || []).forEach((o) => {
+          const opt = el('div', 'poll-opt');
+          opt.append(
+            line(el('span', '', `${toFa(o.index)}. ${o.label}`), el('small', 'num', `${toFa(o.votes)} رأی (${toFa(o.percent)}٪)`)),
+          );
+          const barW = el('div', 'poll-bar-wrap');
+          const bar = el('div', 'poll-bar');
+          bar.style.width = `${o.percent || 0}%`;
+          barW.append(bar);
+          opt.append(barW);
+          wrap.append(opt);
+        });
+        wrap.append(actBtn('بستن نظرسنجی و اعلام نتیجه', async () => {
+          if (demoMode) { demoPoll = null; renderPollState(null, []); toast('نظرسنجی بسته شد'); return; }
+          await api(`/polls/${active.id}/close`, { method: 'POST' });
+          toast('نظرسنجی بسته شد');
+          await loadRafflesAndPolls();
+        }, 'danger'));
+        box.append(wrap);
+      }
+    }
+    if (hist) {
+      hist.replaceChildren();
+      (items || []).filter((p) => p.status !== 'open').slice(0, 4).forEach((p) => {
+        hist.append(line(el('span', '', p.question), el('small', 'num muted', `${toFa(p.total_votes)} رأی`)));
       });
-      empty(list, 'هنوز استریمی ثبت نشده');
-    } catch (e) { /* reports are optional */ }
+    }
+  }
+
+  async function loadRafflesAndPolls() {
+    if (demoMode) {
+      renderRaffleState(demoRaffle, []);
+      renderPollState(demoPoll, []);
+      return;
+    }
+    const [r, p] = await Promise.all([api('/raffles').catch(() => ({})), api('/polls').catch(() => ({}))]);
+    renderRaffleState(r.active, r.items);
+    renderPollState(p.active, p.items);
   }
 
   async function loadDonationSettings() {
@@ -510,6 +1015,68 @@
     clearTimeout(debounce);
     debounce = setTimeout(() => run(loadCommands), 260);
   });
+  $('#builtinSearch')?.addEventListener('input', () => renderBuiltins(builtinCache));
+
+  $('#raffleForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const title = $('#raffleTitle').value.trim();
+    if (!title) return;
+    run(async () => {
+      if (demoMode) {
+        demoRaffle = { id: 1, title, entries_count: 3, entries: [{ username: 'AmirHossein' }, { username: 'Sara' }, { username: 'Mahan' }] };
+        $('#raffleTitle').value = '';
+        renderRaffleState(demoRaffle, []);
+        toast('قرعه‌کشی در پیش‌نمایش شروع شد');
+        return;
+      }
+      await api('/raffles', { method: 'POST', body: { title } });
+      $('#raffleTitle').value = '';
+      toast('قرعه‌کشی در چت شروع شد');
+      await loadRafflesAndPolls();
+    });
+  });
+
+  $('#pollForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const question = $('#pollQuestion').value.trim();
+    const options = $('#pollOptions').value.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean);
+    if (!question || options.length < 2) {
+      toast('پرسش و حداقل ۲ گزینه لازم است', true);
+      return;
+    }
+    run(async () => {
+      if (demoMode) {
+        demoPoll = {
+          id: 1,
+          question,
+          total_votes: 5,
+          options: options.slice(0, 6).map((label, i) => ({ index: i + 1, label, votes: i === 0 ? 3 : 1, percent: i === 0 ? 60 : 20 })),
+        };
+        e.target.reset();
+        renderPollState(demoPoll, []);
+        toast('نظرسنجی در پیش‌نمایش شروع شد');
+        return;
+      }
+      await api('/polls', { method: 'POST', body: { question, options } });
+      e.target.reset();
+      toast('نظرسنجی در چت شروع شد');
+      await loadRafflesAndPolls();
+    });
+  });
+
+  $('#syncDonofaBtn')?.addEventListener('click', () => run(async () => {
+    if (demoMode) { toast('همگام‌سازی دونوفا در پیش‌نمایش انجام شد'); return; }
+    const btn = $('#syncDonofaBtn');
+    btn.disabled = true;
+    try {
+      const d = await api('/donofa/sync', { method: 'POST' });
+      applyDonofaStatus(d.donofa_status, true);
+      await loadDashboard();
+      toast('دونیت‌ها و هدف Donofa همگام‌سازی شدند');
+    } finally {
+      btn.disabled = false;
+    }
+  }));
 
   $('#cmdForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -593,6 +1160,19 @@
     });
   });
 
+  $('#botMasterSwitch')?.addEventListener('change', (e) => run(async () => {
+    const enabled = e.target.checked;
+    if (demoMode) {
+      demoBotEnabled = enabled;
+      applyBotPower(enabled);
+      toast(enabled ? 'پاتوق‌بات در پیش‌نمایش روشن شد' : 'پاتوق‌بات در پیش‌نمایش خاموش شد');
+      return;
+    }
+    const res = await api('/bot/toggle', { method: 'POST', body: { enabled } });
+    applyBotPower(res.bot_enabled !== false);
+    toast(res.bot_enabled !== false ? 'پاتوق‌بات روشن شد' : 'پاتوق‌بات خاموش شد');
+  }));
+
   $('#settingsForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
     run(async () => {
@@ -605,6 +1185,14 @@
           banned_words: $('#setBanned').value.split(/[,،]/).map((w) => w.trim()).filter(Boolean),
           streamer_usernames: $('#setStreamers').value.split(/[,،]/).map((w) => w.trim()).filter(Boolean),
           stream_safe: $('#setStreamSafe').checked,
+          features: {
+            greeting: $('#featGreeting')?.checked !== false,
+            filters: $('#featFilters')?.checked !== false,
+            timers: $('#featTimers')?.checked !== false,
+            donofa_thanks: $('#featDonofa')?.checked !== false,
+            loyalty: $('#featLoyalty')?.checked !== false,
+            raffles_polls: $('#featRafflesPolls')?.checked !== false,
+          },
           moderation_filters: {
             links: $('#filterLinks').checked,
             allowed_domains: $('#allowedDomains').value.split(/[,،]/).map((domain) => domain.trim()).filter(Boolean),
@@ -706,6 +1294,10 @@
           debounce = setTimeout(() => run(loadDashboard), 300);
         } else if (m.type === 'songs') {
           renderSongs(m.data);
+        } else if (m.type === 'raffle' || m.type === 'poll') {
+          run(loadRafflesAndPolls);
+        } else if (m.type === 'settings' && m.data) {
+          fillSettings(m.data);
         }
       };
       ws.onclose = () => setTimeout(open, Math.min(10000, 500 * 2 ** retry++));
@@ -718,23 +1310,42 @@
     $('#loginCard').hidden = true;
     $('#app').hidden = false;
     $('#notice').hidden = false;
-    $('#notice').textContent = 'حالت پیش‌نمایش داشبورد فعال است — داده‌ها نمایشی هستند.';
+    $('#notice').textContent = 'پیش‌نمایش داشبورد فعال است — داده‌ها نمایشی هستند و از کانال واقعی نمی‌آیند.';
     $('#chName').textContent = 'PatoghDemo';
     $('#planName').textContent = 'پرو (پیش‌نمایش)';
+    if ($('#dashUpdated')) $('#dashUpdated').textContent = 'پیش‌نمایش — دادهٔ واقعی نیست';
     initWorkspaceTabs();
-    setStatus($('#botState'), true, 'ربات: PatoghKickBot');
-    setStatus($('#donofaState'), true, 'کلید Donofa تنظیم شده');
+    setStatus($('#botState'), true, 'ربات: PATOGHbot (پیش‌نمایش)');
+    setStatus($('#donofaState'), true, 'Donofa: پیش‌نمایش');
+    if ($('#donofaSyncNoteDash')) $('#donofaSyncNoteDash').textContent = 'داده‌های دونیت در این حالت نمایشی هستند.';
     $('#quota').textContent = '۱۸ از ۱٬۰۰۰ پیام امروز';
+
+    renderSetupReminder({
+      percent: 75,
+      completedCount: 3,
+      totalCount: 4,
+      complete: false,
+      nextStep: { title: 'اتصال تلگرام (چت یا گروه)', href: '/connections.html#telegram', cta: 'ادامه راه‌اندازی' },
+      steps: [
+        { title: 'ورود Kick', done: true, href: '/connections.html#kick-connect' },
+        { title: 'ماد PATOGHbot', done: true, href: '/connections.html#bot-mod' },
+        { title: 'تلگرام', done: false, href: '/connections.html#telegram' },
+        { title: 'Donofa', done: true, href: '/connections.html#donofa' },
+      ],
+    });
 
     fillSettings({
       prefix: '!',
       bot_name: 'PatoghBot',
+      bot_enabled: demoBotEnabled,
+      features: { greeting: true, filters: true, timers: true, donofa_thanks: true, loyalty: true, raffles_polls: true },
       greeting: 'سلام به استریم خوش اومدید!',
       banned_words: ['اسپم', 'تبلیغ'],
       streamer_usernames: ['PatoghDemo'],
       stream_safe: false,
       moderation_filters: { links: true, allowed_domains: ['kick.com', 'donofa.ir'], caps: true, repeated: true, duplicates: true, max_message_length: 320 },
     });
+    renderDashTgQuick({ linked: false }, true);
     renderPlans([
       { id: 'free', name: 'رایگان', priceToman: 0 },
       { id: 'pro', name: 'پرو', priceToman: null },
@@ -764,8 +1375,8 @@
     });
     const dons = $('#donationsList');
     dons.replaceChildren(
-      line(el('span', 'sensitive', 'AmirHossein — خسته نباشی سلطان!'), el('span', 'num sensitive', '350,000 تومان')),
-      line(el('span', 'sensitive', 'Niloofar — به عشق بچه‌های چت'), el('span', 'num sensitive', '200,000 تومان')),
+      line(el('span', 'sensitive', 'AmirHossein — خسته نباشی سلطان!'), el('span', 'num sensitive', `${fmt(350000)} تومان`)),
+      line(el('span', 'sensitive', 'Niloofar — به عشق بچه‌های چت'), el('span', 'num sensitive', `${fmt(200000)} تومان`)),
     );
     const cmds = $('#cmdList');
     cmds.replaceChildren(
@@ -776,6 +1387,50 @@
     timers.replaceChildren(
       line(el('div', '', 'دیسکورد — هر ۱۵ دقیقه'), el('small', 'status ok', 'فعال')),
     );
+    renderReportsData({
+      week: [
+        { day: '2026-12-02', minutes: 140, chat: 520, donations: 2 },
+        { day: '2026-12-03', minutes: 185, chat: 780, donations: 4 },
+        { day: '2026-12-04', minutes: 95, chat: 410, donations: 1 },
+        { day: '2026-12-05', minutes: 210, chat: 990, donations: 5 },
+        { day: '2026-12-06', minutes: 170, chat: 720, donations: 3 },
+        { day: '2026-12-07', minutes: 240, chat: 1120, donations: 6 },
+        { day: '2026-12-08', minutes: 120, chat: 640, donations: 3 },
+      ],
+      highlights: {
+        best_chatters: [{ username: 'AmirHossein', messages: 312 }, { username: 'Sara', messages: 248 }, { username: 'Mahan', messages: 194 }],
+        peak_session: { peak_viewers: 412, started_at: Date.now() - 86400e3 },
+        top_donors: [{ donor: 'AmirHossein', total: 850000 }, { donor: 'Niloofar', total: 500000 }],
+      },
+      sessions: [
+        {
+          started_at: Date.now() - 86400e3,
+          duration_sec: 10800,
+          peak_viewers: 412,
+          avg_viewers: 295,
+          chat: 1120,
+          chatters: 164,
+          follows: 38,
+          subs: 9,
+          donations: 6,
+          donations_total: 1450000,
+          top_chatters: [{ username: 'AmirHossein', messages: 142 }, { username: 'Sara', messages: 118 }],
+          top_donor: { donor: 'AmirHossein', amount: 500000 },
+        },
+      ],
+    });
+    demoRaffle = { id: 1, title: 'گیفت ساب آخر شب', entries_count: 3, entries: [{ username: 'AmirHossein' }, { username: 'Sara' }, { username: 'Mahan' }] };
+    demoPoll = {
+      id: 1,
+      question: 'بازی بعدی امشب چی باشه؟',
+      total_votes: 18,
+      options: [
+        { index: 1, label: 'VALORANT', votes: 11, percent: 61 },
+        { index: 2, label: 'CS2', votes: 7, percent: 39 },
+      ],
+    };
+    loadBuiltins();
+    loadRafflesAndPolls();
     $('#overlayStatus').textContent = 'در حالت پیش‌نمایش، ساخت پیوند واقعی پس از ورود با Kick فعال می‌شود.';
     PB.guardSoon();
   }

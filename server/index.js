@@ -16,7 +16,8 @@ app.set('trust proxy', true);
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https:; script-src 'self'; style-src 'self'; connect-src 'self' wss: ws:; font-src 'self'; base-uri 'self'; form-action 'self'");
+  const scriptSrc = req.path === '/cockpit-tg.html' ? "script-src 'self' https://telegram.org" : "script-src 'self'";
+  res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; style-src 'self'; connect-src 'self' wss: ws:; font-src 'self'; base-uri 'self'; form-action 'self'`);
   next();
 });
 
@@ -69,21 +70,29 @@ const cleanRedirectOverride = (raw) => {
   }
 };
 
+const STARTED_AT = Date.now();
 app.get('/api/status', (req, res) => {
   const origin = requestOrigin(req);
-  const kickRedirectOverride = cleanRedirectOverride(process.env.KICK_REDIRECT_URI);
+  const rawRedirectOverride = String(process.env.KICK_REDIRECT_URI || '').trim().replace(/^['"]|['"]$/g, '');
+  const kickRedirectOverride = cleanRedirectOverride(rawRedirectOverride);
+  const kickRedirectInvalid = Boolean(rawRedirectOverride && !kickRedirectOverride);
   const rawScopes = String(process.env.KICK_SCOPES || '').trim().replace(/^['"]|['"]$/g, '');
   const kickScopes = rawScopes
     ? [...new Set(rawScopes.split(/\s+/).filter((s) => s && s !== 'subscriptions:read'))].join(' ')
     : KICK_SCOPES;
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     ok: !startupError,
     startupError,
     node: process.version,
     port,
+    started_at: STARTED_AT,
+    server_time: Date.now(),
     kick_ready: hasEnv('KICK_CLIENT_ID') && hasEnv('KICK_CLIENT_SECRET'),
     kick_callback_url: kickRedirectOverride || (origin ? `${origin}/auth/kick/callback` : ''),
     kick_redirect_overridden: Boolean(kickRedirectOverride),
+    kick_redirect_source: kickRedirectOverride ? 'env' : 'origin',
+    kick_redirect_override_invalid: kickRedirectInvalid,
     kick_webhook_url: origin ? `${origin}/webhooks/kick` : '',
     kick_scopes: kickScopes,
     kick_basic_scopes: KICK_BASIC_SCOPES,
@@ -91,6 +100,7 @@ app.get('/api/status', (req, res) => {
     // and comes from /api/me (donofa_ready). Never report it as true here.
     donofa_supported: true,
     telegram_ready: hasEnv('TELEGRAM_BOT_TOKEN'),
+    telegram_bot_username: String(process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '') || null,
   });
 });
 
@@ -105,6 +115,8 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
 }));
 
 const server = http.createServer(app);
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 server.listen(port, '0.0.0.0', () => console.log(`PatoghBot listening on ${port}`));
 
 try {
@@ -116,9 +128,12 @@ try {
   const telegram = require('./telegram');
   const poller = require('./poller');
   const heartbeat = require('./heartbeat');
+  const kickChat = require('./kick-chat');
   const overlay = require('./overlay');
   const { rateLimit } = require('./ratelimit');
   const routes = require('./routes');
+  const adminRoutes = require('./admin-routes');
+  const adminStore = require('./admin-store');
   const qr = require('./qr');
   const { log, pruneLogs } = require('./log');
   const { DAY } = require('./channels');
@@ -126,6 +141,22 @@ try {
   const secretPresent = Boolean(String(config.kick.clientSecret || '').trim());
   const publicUrlExact = (process.env.PUBLIC_URL || '') === config.publicUrl;
   log('info', 'config', `KICK_CLIENT_ID present=${idPresent}; KICK_CLIENT_SECRET present=${secretPresent}; PUBLIC_URL exact=${publicUrlExact}`);
+
+  // Record real API request counts and error metrics across server endpoints.
+  app.use((req, res, next) => {
+    const p = req.path || '';
+    let bucket = null;
+    if (p.startsWith('/api/tg')) bucket = 'tg';
+    else if (p.startsWith('/api/')) bucket = 'api';
+    else if (p.startsWith('/webhooks/')) bucket = 'webhook';
+    else if (p.startsWith('/auth/')) bucket = 'auth';
+    else if (p.startsWith('/admin/api/')) bucket = 'admin';
+    if (!bucket) return next();
+    res.on('finish', () => {
+      try { adminStore.recordApiMetric(bucket, res.statusCode >= 500); } catch {}
+    });
+    next();
+  });
 
   // Kick signs the raw body, so this route gets the bytes before any JSON parsing.
   app.post('/webhooks/kick', express.raw({ type: '*/*', limit: '256kb' }), webhooks.handle);
@@ -142,8 +173,11 @@ try {
   app.use('/qr', qr.router);
   app.get('/api/public-stats', routes.publicStats);
   app.get('/api/public-categories', routes.publicCategories);
+  app.get('/api/help-faq', routes.publicHelpArticles);
+  app.post('/api/support/ask', rateLimit({ windowMs: 60e3, max: 30 }), routes.publicSupportAsk);
+  app.use('/api/tg', routes.tg);
   app.use('/api', routes.api);
-  app.use('/admin', routes.admin);
+  app.use('/admin', adminRoutes);
   app.get('/img', categories.imageProxy);
 
   realtime.attach(server);
@@ -156,6 +190,7 @@ try {
     telegram.start();
     poller.start();
     heartbeat.start();
+    kickChat.start();
   });
 } catch (e) {
   startupError = `${e.message}\n${(e.stack || '').split('\n').slice(0, 6).join('\n')}`.slice(0, 2000);

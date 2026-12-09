@@ -77,6 +77,7 @@ const backup = {
   settings: {
     prefix: '?', bot_name: 'Patogh', greeting: 'درود', banned_words: ['spam'],
     moderation_filters: { links: true, caps: false, repeated: true, duplicates: false, max_message_length: 250, allowed_domains: ['kick.com'] },
+    features: { greeting: true, filters: false, timers: true, donofa_thanks: true, loyalty: true, raffles_polls: true },
     streamer_usernames: ['cohost'], stream_safe: true, cockpit_layout: { hidden: ['status'], chat_wide: true },
   },
   commands: [{

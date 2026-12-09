@@ -1,14 +1,109 @@
 (function () {
-  const { $, $$, el } = PB;
+  const { $, $$, el, freshnessText, toFa, ring } = PB;
   const MODE_KEY = 'pb_conn_mode';
   let mode = localStorage.getItem(MODE_KEY) === 'demo' ? 'demo' : 'live';
   let real = null;
+  let tgPollTimer = 0;
+
+  function stopTgPoll() {
+    if (tgPollTimer) {
+      clearInterval(tgPollTimer);
+      tgPollTimer = 0;
+    }
+  }
+
+  function startTgPoll() {
+    stopTgPoll();
+    let ticks = 0;
+    tgPollTimer = setInterval(async () => {
+      ticks += 1;
+      if (ticks > 60 || mode === 'demo') {
+        stopTgPoll();
+        return;
+      }
+      try {
+        const res = await PB.api('/telegram');
+        if (res?.linked) {
+          stopTgPoll();
+          PB.toast('تلگرام با موفقیت متصل شد!');
+          await load();
+        }
+      } catch { /* ignore transient poll errors */ }
+    }, 2500);
+  }
 
   function setStatus(id, state, text) {
     const node = $(id);
     if (!node) return;
-    node.className = `status ${state}`;
+    node.className = `status ${state}`.trim();
     node.lastElementChild.textContent = text;
+  }
+
+  function checkedLabel(ts, fallback = 'هنوز بررسی نشده') {
+    if (!ts) return `آخرین بررسی: ${fallback}`;
+    return `آخرین بررسی: ${toFa(new Date(Number(ts)).toLocaleString('fa-IR'))}`;
+  }
+
+  function renderWizard(setup) {
+    const stepsBox = $('#wizSteps');
+    const summary = $('#wizSummary');
+    const nextWrap = $('#wizNextWrap');
+    const pctEl = $('#wizPct');
+    const bar = $('#wizRingBar');
+    if (!stepsBox || !summary || !nextWrap) return;
+
+    stepsBox.replaceChildren();
+    nextWrap.replaceChildren();
+
+    const data = setup || {
+      percent: 0,
+      completedCount: 0,
+      totalCount: 4,
+      complete: false,
+      nextStep: { id: 'kick_login', title: 'ورود با Kick', href: '/auth/kick/start?role=streamer', cta: 'ورود با Kick' },
+      steps: [
+        { id: 'kick_login', step: 1, title: 'ورود و اتصال کانال Kick', desc: 'اتصال حساب استریمر با OAuth رسمی Kick.', done: false, status: 'pending', href: '/auth/kick/start?role=streamer', cta: 'ورود با Kick' },
+        { id: 'bot_mod', step: 2, title: 'مادریتور کردن PATOGHbot', desc: 'ارسال \u2066/mod PATOGHbot\u2069 در چت کانال.', done: false, status: 'pending', href: '#bot-mod', cta: 'راهنمای ماد' },
+        { id: 'telegram', step: 3, title: 'اتصال تلگرام', desc: 'لینک چت خصوصی یا گروه و پیام آزمایشی.', done: false, status: 'pending', href: '#telegram', cta: 'اتصال تلگرام' },
+        { id: 'donofa', step: 4, title: 'ثبت کلید Donofa', desc: 'نمایش هدف دونیت و برترین حامیان.', done: false, status: 'pending', href: '#donofa', cta: 'ثبت کلید' },
+      ],
+    };
+
+    const pct = Number(data.percent) || 0;
+    if (pctEl) pctEl.textContent = `${toFa(pct)}٪`;
+    ring(bar, pct);
+    summary.textContent = data.complete
+      ? 'همه ۴ مرحله راه‌اندازی با موفقیت کامل شده‌اند!'
+      : `${toFa(data.completedCount)} از ${toFa(data.totalCount)} مرحله کامل شده — گام بعدی: ${data.nextStep?.title || ''}`;
+
+    if (data.nextStep && mode !== 'demo') {
+      const a = el('a', 'btn sm', data.nextStep.cta || 'انجام گام بعدی');
+      a.href = data.nextStep.href || '#kick-connect';
+      nextWrap.append(a);
+    } else if (data.complete) {
+      const a = el('a', 'btn sm kick', 'باز کردن کاکپیت زنده');
+      a.href = '/cockpit.html';
+      nextWrap.append(a);
+    }
+
+    (data.steps || []).forEach((st) => {
+      const cls = ['wiz-step'];
+      if (st.done) cls.push('done');
+      else if (st.status === 'warn') cls.push('warn');
+      const card = el('div', cls.join(' '));
+      const top = el('div', 'wiz-step-top');
+      top.append(
+        el('span', 'wiz-num num', st.done ? '✓' : toFa(st.step)),
+        el('span', `status ${st.done ? 'ok' : (st.status === 'warn' ? 'retry' : '')}`, st.done ? 'کامل شده' : (st.status === 'warn' ? 'نیازمند اقدام' : 'در انتظار')),
+      );
+      card.append(top, el('h4', '', st.title), el('p', 'muted', st.desc));
+      if (!st.done && mode !== 'demo' && st.href) {
+        const jump = el('a', 'btn sm ghost', st.cta || 'شروع این مرحله');
+        jump.href = st.href.replace('/connections.html', '');
+        card.append(jump);
+      }
+      stepsBox.append(card);
+    });
   }
 
   function renderDonofaForm() {
@@ -23,20 +118,22 @@
     input.type = 'password';
     input.name = 'donofa-api-key';
     input.autocomplete = 'new-password';
-    input.placeholder = 'کلید فقط هنگام ثبت دریافت می‌شود';
+    input.placeholder = 'کلید پس از ثبت نمایش داده نمی‌شود';
     input.required = true;
-    const submit = el('button', 'btn sm', 'ذخیره کلید');
+    const submit = el('button', 'btn sm', 'ذخیره و همگام‌سازی فوری');
     submit.type = 'submit';
     form.append(label, input, submit);
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       submit.disabled = true;
+      submit.textContent = 'در حال بررسی و همگام‌سازی…';
       try {
-        await PB.api('/donofa/key', { method: 'POST', body: { api_key: input.value.trim() } });
-        PB.toast('کلید Donofa ذخیره و بررسی شد');
+        await PB.api('/donofa/key', { method: 'PUT', body: { api_key: input.value.trim() } });
+        PB.toast('کلید Donofa ذخیره و همگام‌سازی شد');
         await load();
       } catch (e) {
         submit.disabled = false;
+        submit.textContent = 'ذخیره و همگام‌سازی فوری';
         PB.toast(e.message, true);
       }
     });
@@ -58,14 +155,31 @@
     kickAction.replaceChildren();
     donofaAction.replaceChildren();
     telegramAction.replaceChildren();
+    if ($('#telegramLinkBox')) $('#telegramLinkBox').hidden = true;
+    if ($('#telegramErrNote')) $('#telegramErrNote').hidden = true;
 
     if (mode === 'demo') {
       note.hidden = false;
-      note.textContent = 'حالت نمایشی: هیچ اتصالی ساخته یا آزمایش نمی‌شود و فقط طرح صفحه دیده می‌شود.';
-      setStatus('#kickStatus', '', 'نمایشی: وصل نیست');
-      setStatus('#donofaStatus', '', 'نمایشی: وصل نیست');
-      setStatus('#telegramStatus', '', 'نمایشی: وصل نیست');
-      const b = el('button', 'btn sm ghost', 'ورود با Kick');
+      note.textContent = 'حالت نمایشی: هیچ اتصالی ساخته یا تغییر داده نمی‌شود و فقط ساختار صفحه را می‌بینید.';
+      renderWizard({
+        percent: 75,
+        completedCount: 3,
+        totalCount: 4,
+        complete: false,
+        nextStep: { id: 'telegram', title: 'اتصال تلگرام', href: '#telegram', cta: 'پیش‌نمایش' },
+        steps: [
+          { step: 1, title: 'ورود و اتصال کانال Kick', desc: 'حساب PatoghDemo متصل است.', done: true, status: 'done' },
+          { step: 2, title: 'مادریتور کردن PATOGHbot', desc: 'دستور \u2066/mod PATOGHbot\u2069 تأیید شد.', done: true, status: 'done' },
+          { step: 3, title: 'اتصال تلگرام', desc: 'لینک چت خصوصی یا گروه آماده است.', done: false, status: 'pending' },
+          { step: 4, title: 'ثبت کلید Donofa', desc: 'دونیت‌ها و هدف دونوفا همگام است.', done: true, status: 'done' },
+        ],
+      });
+      setStatus('#kickStatus', 'ok', 'نمایشی: PatoghDemo');
+      setStatus('#modStatus', 'ok', 'نمایشی: مادریتور است');
+      setStatus('#donofaStatus', 'ok', 'نمایشی: وصل');
+      setStatus('#telegramStatus', '', 'نمایشی: متصل نشده');
+      if ($('#donofaSyncNote')) $('#donofaSyncNote').textContent = 'آخرین بررسی: حالت نمایشی';
+      const b = el('button', 'btn sm ghost', 'ورود با Kick (در حالت زنده)');
       b.type = 'button';
       b.disabled = true;
       kickAction.append(b);
@@ -77,20 +191,27 @@
     const me = real?.me || null;
     const isMod = me?.role === 'moderator';
 
-    if (!status.kick_ready) setStatus('#kickStatus', '', 'کلید Kick روی سرور تنظیم نشده');
-    else if (me) setStatus('#kickStatus', 'ok', `وصل است: ${me.channel.slug}`);
-    else setStatus('#kickStatus', '', 'وصل نشده');
+    if (me && !isMod && real?.setup) {
+      renderWizard(real.setup);
+    } else {
+      renderWizard(null);
+    }
 
-    // A streamer connected without optional moderation scopes has a token without
-    // moderation:ban / moderation:chat_message:manage. Offer the optional upgrade
-    // flow explicitly via ?scope=moderation instead of failing standard login.
+    if (!status.kick_ready) setStatus('#kickStatus', 'bad', 'کلید Kick روی سرور تنظیم نشده');
+    else if (me) setStatus('#kickStatus', 'ok', `متصل: ${me.channel.slug}`);
+    else setStatus('#kickStatus', '', 'قطع / وارد نشده');
+
+    if ($('#kickCheckedNote')) {
+      $('#kickCheckedNote').textContent = checkedLabel(status.server_time || Date.now());
+    }
+
     const scopeNotice = $('#scopeNotice');
     if (scopeNotice) {
       scopeNotice.replaceChildren();
       const needBan = me?.role === 'owner' && me.moderation_ban_ready === false;
       const needDelete = me?.role === 'owner' && !!me.bot && me.moderation_delete_ready === false;
       scopeNotice.hidden = !needBan && !needDelete;
-      scopeNotice.className = 'notice';
+      scopeNotice.className = 'notice u-mt10';
       if (needBan) {
         scopeNotice.append(document.createTextNode('برای بن و تایم‌اوت مستقیم از کاکپیت، ابتدا «moderation:ban» را در اپ Kick فعال کرده و با دسترسی مادریشن وارد شوید. '));
         const a = el('a', 'btn sm', 'اتصال با دسترسی مادریشن');
@@ -108,13 +229,95 @@
     if (me) {
       const a = el('a', 'btn sm ghost', 'باز کردن داشبورد');
       a.href = '/dashboard.html';
-      kickAction.append(a);
+      const c = el('a', 'btn sm kick', 'ورود دوباره با Kick');
+      c.href = '/auth/kick/start?role=streamer';
+      kickAction.append(a, c);
     } else {
       const a = el('a', 'btn sm kick', 'ورود با Kick');
       a.href = '/auth/kick/start?role=streamer';
-      kickAction.append(a);
+      const q = el('a', 'btn sm ghost', 'ورود با QR');
+      q.href = '/qr.html';
+      kickAction.append(a, q);
     }
 
+    // Moderator status & verify
+    const modVerifyBtn = $('#modVerify');
+    const modCopyBtn = $('#modCopy');
+    if (modCopyBtn) {
+      modCopyBtn.onclick = async () => {
+        const copied = await PB.copyText('/mod PATOGHbot', 'دستور ماد');
+        if (!copied) {
+          const c = $('#modCmd');
+          const r = document.createRange();
+          r.selectNodeContents(c);
+          const sel = getSelection();
+          sel.removeAllRanges();
+          sel.addRange(r);
+        }
+      };
+    }
+
+    const modVerifiedBadge = $('#modVerifiedBadge');
+    const modGuideWrap = $('#modGuideWrap');
+    const applyModVisual = (modStatus) => {
+      const ok = modStatus === 'verified';
+      if (modVerifiedBadge) modVerifiedBadge.hidden = !ok;
+      if (modGuideWrap) modGuideWrap.hidden = ok;
+      if (modVerifyBtn) modVerifyBtn.textContent = ok ? 'بررسی دوباره' : 'بررسی وضعیت مادریتور';
+    };
+
+    if (!me) {
+      setStatus('#modStatus', '', 'ابتدا با Kick وارد شوید');
+      $('#modNote').textContent = 'آخرین بررسی: نیازمند ورود استریمر';
+      if (modVerifyBtn) modVerifyBtn.disabled = true;
+      applyModVisual('unknown');
+    } else if (isMod) {
+      setStatus('#modStatus', 'ok', 'شما با دسترسی مادریتور وارد شده‌اید');
+      $('#modNote').textContent = 'بررسی ربات فقط برای صاحب کانال است.';
+      if (modVerifyBtn) modVerifyBtn.disabled = true;
+      if (modVerifiedBadge) modVerifiedBadge.hidden = true;
+      if (modGuideWrap) modGuideWrap.hidden = true;
+    } else {
+      if (modVerifyBtn) modVerifyBtn.disabled = false;
+      const stored = me.settings?.bot_mod_status;
+      if (stored === 'verified') setStatus('#modStatus', 'ok', 'مادریتور تایید شد');
+      else if (stored === 'not_mod') setStatus('#modStatus', 'bad', 'مادریتور نیست');
+      else setStatus('#modStatus', '', 'بررسی نشده');
+      applyModVisual(stored);
+      $('#modNote').textContent = checkedLabel(me.settings?.bot_verified_at);
+
+      if (modVerifyBtn) {
+        modVerifyBtn.onclick = async () => {
+          modVerifyBtn.disabled = true;
+          setStatus('#modStatus', 'retry', 'در حال بررسی…');
+          try {
+            const v = await PB.api('/connection/verify', { method: 'POST', body: { force: true } });
+            if (me.settings) me.settings.bot_mod_status = v.mod_status;
+            if (v.mod_status === 'verified') {
+              setStatus('#modStatus', 'ok', 'مادریتور تایید شد');
+              PB.toast('مادریتور تایید شد — PATOGHbot آماده پاسخ‌گویی است');
+            } else if (v.mod_status === 'not_mod') {
+              setStatus('#modStatus', 'bad', 'مادریتور نیست');
+              PB.toast('هنوز /mod PATOGHbot در چت کانال پیدا نشد', true);
+            } else {
+              setStatus('#modStatus', '', 'بررسی نشد (دوباره تلاش کنید)');
+            }
+            applyModVisual(v.mod_status);
+            $('#modNote').textContent = checkedLabel(v.checked_at)
+              + (v.subscriptions_ok ? ' · وب‌هوک فعال' : ' · اشتراک وب‌هوک ناقص');
+            real.setup = await PB.api('/setup').catch(() => real.setup);
+            renderWizard(real.setup);
+          } catch (e) {
+            PB.toast(e.message, true);
+            setStatus('#modStatus', 'bad', 'خطا در بررسی');
+          } finally {
+            modVerifyBtn.disabled = false;
+          }
+        };
+      }
+    }
+
+    // Redirect & Scope reference card
     const cbUrl = status.kick_callback_url || `${location.origin}/auth/kick/callback`;
     const whUrl = status.kick_webhook_url || `${location.origin}/webhooks/kick`;
     const scopesTxt = status.kick_scopes || 'user:read channel:read channel:write chat:write events:subscribe';
@@ -125,92 +328,169 @@
     if ($('#copyWebhookUrl')) $('#copyWebhookUrl').onclick = () => PB.copyText(whUrl, 'نشانی Webhook');
     if ($('#copyKickScopes')) $('#copyKickScopes').onclick = () => PB.copyText(scopesTxt, 'فهرست Scopeها');
 
+    const redirectWarn = $('#redirectWarn');
+    if (redirectWarn) {
+      redirectWarn.hidden = !status.kick_redirect_override_invalid;
+      redirectWarn.textContent = 'هشدار: مقدار KICK_REDIRECT_URI تنظیم‌شده در سرور نامعتبر بود و نادیده گرفته شد؛ نشانی بازگشت فعلی از دامنهٔ همین درخواست ساخته می‌شود.';
+    }
+    const redirectSourceNote = $('#redirectSourceNote');
+    if (redirectSourceNote) {
+      redirectSourceNote.textContent = status.kick_redirect_source === 'env'
+        ? 'نشانی بازگشت بالا مستقیماً از متغیر KICK_REDIRECT_URI سرور خوانده می‌شود.'
+        : 'نشانی بازگشت بالا به شکل زنده از دامنهٔ فعلی مرورگر ساخته می‌شود.';
+    }
+
+    // Donofa section
     const hasDonofaKey = !!me?.donofa_ready;
+    const dStat = me?.donofa_status || null;
+    const dSync = $('#donofaSyncNote');
     if (isMod) {
       setStatus('#donofaStatus', '', 'تنظیمات Donofa فقط برای صاحب کانال نمایش داده می‌شود');
+      if (dSync) dSync.textContent = '';
+    } else if (!me) {
+      setStatus('#donofaStatus', '', 'برای ثبت کلید ابتدا وارد شوید');
+      if (dSync) dSync.textContent = 'آخرین بررسی: —';
+    } else if (!hasDonofaKey) {
+      setStatus('#donofaStatus', '', 'قطع / ثبت نشده');
+      if (dSync) dSync.textContent = 'کلید Donofa هنوز ثبت نشده است.';
+      renderDonofaForm();
     } else {
-      setStatus('#donofaStatus', hasDonofaKey ? 'ok' : '', me
-        ? (hasDonofaKey ? 'کلید Donofa ذخیره شده' : 'کلید Donofa تنظیم نشده')
-        : 'برای دیدن وضعیت وارد شوید');
-      if (me && hasDonofaKey) {
-        const replace = el('button', 'btn sm ghost', 'تعویض کلید');
-        replace.type = 'button';
-        replace.addEventListener('click', renderDonofaForm);
-        const remove = el('button', 'btn sm danger', 'قطع و پاک‌کردن کلید');
-        remove.type = 'button';
-        remove.addEventListener('click', async () => {
-          if (!window.confirm('کلید Donofa این کانال از سرور پاک شود؟')) return;
-          try {
-            await PB.api('/donofa/key', { method: 'DELETE' });
-            await load();
-          } catch (e) { PB.toast(e.message, true); }
-        });
-        const row = el('div', 'row');
-        row.append(replace, remove);
-        donofaAction.append(row);
-      } else if (me) {
-        renderDonofaForm();
+      if (dStat?.status === 'disconnected') {
+        setStatus('#donofaStatus', 'down', 'قطع');
+        if (dSync) dSync.textContent = `${checkedLabel(dStat.last_sync_at)} — ${dStat.error || 'خطای ارتباط با Donofa'}`;
+      } else if (dStat?.status === 'reconnecting') {
+        setStatus('#donofaStatus', 'retry', 'ناقص / در حال اتصال دوباره');
+        if (dSync) dSync.textContent = `${checkedLabel(dStat.last_sync_at)} — در حال دریافت اطلاعات…`;
+      } else {
+        setStatus('#donofaStatus', 'ok', 'متصل');
+        if (dSync) dSync.textContent = dStat?.last_sync_at ? checkedLabel(dStat.last_sync_at) : 'کلید Donofa ثبت و فعال است.';
       }
-    }
 
-    const wiz = $('#modWizard');
-    wiz.hidden = !me || isMod;
-    if (me && !isMod) {
-      const showMod = (st, text) => setStatus('#modStatus', st, text);
-      const stored = me.settings?.bot_mod_status;
-      if (stored === 'verified') showMod('ok', 'ربات ماد است و وصل است');
-      else if (stored === 'not_mod') showMod('', 'ربات هنوز ماد نیست؛ /mod را بزنید و دوباره بررسی کنید');
-      else if (stored === 'unknown') showMod('', 'وضعیت ماد خوانده نشد؛ اگر /mod را زده‌اید، ربات وصل است');
-      else showMod('', 'هنوز بررسی نشده');
-      $('#modNote').textContent = me.settings?.bot_verified_at
-        ? `آخرین بررسی: ${new Date(me.settings.bot_verified_at).toLocaleString('fa-IR')}` : '';
-      $('#modCopy').onclick = async () => {
-        const copied = await PB.copyText('/mod PatoghKickBot', 'دستور ماد');
-        if (!copied) {
-          const c = $('#modCmd');
-          const r = document.createRange();
-          r.selectNodeContents(c);
-          const sel = getSelection();
-          sel.removeAllRanges();
-          sel.addRange(r);
-        }
-      };
-      $('#modVerify').onclick = async () => {
-        const b = $('#modVerify');
-        b.disabled = true;
-        showMod('', 'در حال بررسی…');
+      const syncNow = el('button', 'btn sm', 'همگام‌سازی فوری');
+      syncNow.type = 'button';
+      syncNow.addEventListener('click', async () => {
+        syncNow.disabled = true;
         try {
-          const v = await PB.api('/connection/verify', { method: 'POST' });
-          if (v.mod_status === 'verified') showMod('ok', 'ربات ماد است و وصل است');
-          else if (v.mod_status === 'not_mod') showMod('', 'ربات هنوز ماد نیست؛ /mod را در چت بزنید و دوباره بررسی کنید');
-          else showMod('', 'نتوانستم وضعیت ماد را از Kick بخوانم؛ اگر /mod را زده‌اید، ربات وصل است');
-          $('#modNote').textContent = `آخرین بررسی: ${new Date(v.checked_at).toLocaleString('fa-IR')}`
-            + (v.bot_connected ? '' : ' — حساب ربات هنوز وصل نیست')
-            + (v.subscriptions_ok ? '' : ' — اشتراک وب‌هوک کامل نیست');
-        } catch (e) { PB.toast(e.message, true); showMod('', 'بررسی ممکن نشد'); }
-        finally { b.disabled = false; }
-      };
-    }
-
-    setStatus('#telegramStatus', status.telegram_ready ? 'ok' : '', status.telegram_ready ? 'توکن ربات تنظیم شده' : 'توکن ربات تنظیم نشده');
-    const tg = real?.tg || null;
-    if (status.telegram_ready && me) {
-      setStatus('#telegramStatus', tg?.linked ? 'ok' : '', tg?.linked ? 'این کانال به تلگرام وصل است' : 'هنوز به تلگرام وصل نشده');
-    }
-    if (status.telegram_ready && me && !isMod) {
-      const b = el('button', 'btn sm', tg?.linked ? 'اتصال دوباره به تلگرام' : 'اتصال تلگرام');
-      b.type = 'button';
-      b.addEventListener('click', () => {
-        PB.api('/telegram/link', { method: 'POST' })
-          .then((d) => { location.href = d.url; })
-          .catch((e) => PB.toast(e.message, true));
+          await PB.api('/donofa/sync', { method: 'POST' });
+          PB.toast('دونیت‌ها و هدف Donofa همگام‌سازی شدند');
+          await load();
+        } catch (e) {
+          PB.toast(e.message, true);
+        } finally {
+          syncNow.disabled = false;
+        }
       });
-      telegramAction.append(b);
+      const replace = el('button', 'btn sm ghost', 'تعویض کلید');
+      replace.type = 'button';
+      replace.addEventListener('click', renderDonofaForm);
+      const remove = el('button', 'btn sm danger', 'قطع و پاک‌کردن کلید');
+      remove.type = 'button';
+      remove.addEventListener('click', async () => {
+        if (!window.confirm('کلید Donofa این کانال از سرور پاک شود؟')) return;
+        try {
+          await PB.api('/donofa/key', { method: 'DELETE' });
+          PB.toast('کلید Donofa حذف شد');
+          await load();
+        } catch (e) { PB.toast(e.message, true); }
+      });
+      const row = el('div', 'row');
+      row.append(syncNow, replace, remove);
+      donofaAction.append(row);
     }
 
-    const api = $('#apiStatus');
-    api.className = `status ${status.ok ? 'ok' : 'bad'}`;
-    api.lastElementChild.textContent = status.ok ? 'API متصل است' : 'API در دسترس نیست';
+    // Telegram section: 1-click connect + live polling + group /start + sendTest + reconnect/unlink
+    const tg = real?.tg || null;
+    const tgMeta = $('#telegramMetaNote');
+    const tgErr = $('#telegramErrNote');
+    if (!status.telegram_ready) {
+      setStatus('#telegramStatus', 'bad', 'توکن ربات تلگرام روی سرور تنظیم نشده');
+      if (tgMeta) tgMeta.textContent = 'متغیر TELEGRAM_BOT_TOKEN در سرور تنظیم نشده است.';
+    } else if (!me) {
+      setStatus('#telegramStatus', '', 'برای اتصال تلگرام وارد شوید');
+    } else if (isMod) {
+      setStatus('#telegramStatus', '', 'فقط برای صاحب کانال');
+    } else {
+      if (tg?.linked) {
+        stopTgPoll();
+        setStatus('#telegramStatus', 'ok', 'تلگرام متصل است');
+        if (tgMeta) tgMeta.textContent = `${checkedLabel(tg.linked_at, 'متصل')} — گزارش استریم و کاکپیت تلگرام فعال است.`;
+      } else {
+        setStatus('#telegramStatus', '', 'تلگرام متصل نیست');
+        if (tgMeta) tgMeta.textContent = 'روی «اتصال به تلگرام» بزنید تا ربات باز شود؛ سپس دکمه Start را در تلگرام بزنید.';
+      }
+
+      const connectBtn = el('button', tg?.linked ? 'btn sm ghost' : 'btn lg kick', tg?.linked ? 'اتصال دوباره' : 'اتصال به تلگرام');
+      connectBtn.type = 'button';
+      connectBtn.addEventListener('click', async () => {
+        connectBtn.disabled = true;
+        if (tgErr) tgErr.hidden = true;
+        try {
+          const d = await PB.api('/telegram/link', { method: 'POST' });
+          if ($('#telegramLinkBox') && $('#telegramStartCmd')) {
+            const cmd = `/start@${d.bot_username || 'PatoghKickBot'} ${d.code || ''}`.trim();
+            $('#telegramStartCmd').textContent = cmd;
+            $('#telegramLinkBox').hidden = false;
+            $('#copyTelegramStart').onclick = () => PB.copyText(cmd, 'دستور اتصال گروه');
+          }
+          const openLink = el('a', 'btn sm kick tg-open-link', 'ادامه در تلگرام');
+          openLink.href = d.url;
+          openLink.target = '_blank';
+          openLink.rel = 'noopener noreferrer';
+          telegramAction.querySelector('.tg-open-link')?.remove();
+          telegramAction.prepend(openLink);
+          setStatus('#telegramStatus', 'retry', 'در انتظار تایید در تلگرام…');
+          if (tgMeta) tgMeta.textContent = 'در تلگرام دکمه Start را بزنید؛ اتصال به‌صورت خودکار اینجا ثبت می‌شود.';
+          startTgPoll();
+          try { openLink.click(); } catch {}
+          PB.toast('ربات تلگرام آماده اتصال است — در تلگرام Start را بزنید.');
+        } catch (e) {
+          if (tgErr) { tgErr.hidden = false; tgErr.textContent = e.message; }
+          PB.toast(e.message, true);
+        } finally {
+          connectBtn.disabled = false;
+        }
+      });
+
+      const refreshBtn = el('button', 'btn sm ghost', 'بررسی وضعیت');
+      refreshBtn.type = 'button';
+      refreshBtn.addEventListener('click', load);
+
+      telegramAction.append(connectBtn);
+      if (tg?.linked) {
+        const testBtn = el('button', 'btn sm ghost', 'پیام آزمایشی بفرست');
+        testBtn.type = 'button';
+        testBtn.addEventListener('click', async () => {
+          testBtn.disabled = true;
+          if (tgErr) tgErr.hidden = true;
+          try {
+            await PB.api('/telegram/test', { method: 'POST' });
+            PB.toast('پیام آزمایشی در تلگرام ارسال شد!');
+          } catch (e) {
+            if (tgErr) { tgErr.hidden = false; tgErr.textContent = e.message; }
+            PB.toast(e.message, true);
+          } finally {
+            testBtn.disabled = false;
+          }
+        });
+        const unlinkBtn = el('button', 'btn sm danger', 'قطع تلگرام');
+        unlinkBtn.type = 'button';
+        unlinkBtn.addEventListener('click', async () => {
+          stopTgPoll();
+          await PB.api('/telegram', { method: 'DELETE' });
+          PB.toast('اتصال تلگرام قطع شد');
+          await load();
+        });
+        telegramAction.append(testBtn, unlinkBtn);
+      }
+      telegramAction.append(refreshBtn);
+    }
+
+    const apiNode = $('#apiStatus');
+    apiNode.className = `status ${status.ok ? 'ok' : 'bad'}`;
+    apiNode.lastElementChild.textContent = status.ok ? 'API متصل است' : 'API در دسترس نیست';
+    if ($('#apiMetaNote') && status.server_time) {
+      $('#apiMetaNote').textContent = `خوانده‌شده از /api/status · ${freshnessText(status.server_time)}`;
+    }
   }
 
   async function load() {
@@ -219,13 +499,19 @@
       .catch(() => null);
     let me = null;
     let tg = null;
+    let setup = null;
     try {
       me = await PB.api('/me');
-      tg = await PB.api('/telegram');
+      const [tgRes, setupRes] = await Promise.all([
+        PB.api('/telegram').catch(() => null),
+        me.role === 'owner' ? PB.api('/setup').catch(() => null) : Promise.resolve(null),
+      ]);
+      tg = tgRes;
+      setup = setupRes;
     } catch (_) {
       me = null;
     }
-    real = { status: status || {}, me, tg };
+    real = { status: status || {}, me, tg, setup };
     render();
   }
 

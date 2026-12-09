@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>کاکپیت تلگرام | PatoghBot</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#050807">
+<link rel="icon" href="/img/logo.png">
+<link rel="stylesheet" href="/css/app.css?v=9">
+</head>
+<body class="page-tg">
+
+<section class="tg-gate" id="tgGate" aria-live="polite">
+  <div class="tg-gate-card">
+    <div class="tg-gate-ico" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="11" width="18" height="10" rx="2"/>
+        <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+      </svg>
+    </div>
+    <h1 id="tgGateTitle">در حال بررسی دسترسی تلگرام…</h1>
+    <p id="tgGateDesc">لطفاً چند لحظه صبر کنید.</p>
+  </div>
+</section>
+
+<div class="tg-app" id="tgApp" hidden>
+  <header class="tg-head">
+    <div class="tg-head-id">
+      <span class="tg-live-dot" id="tgLiveDot" aria-hidden="true"></span>
+      <span class="tg-head-title" id="tgChannelTitle">—</span>
+      <select class="tg-ch-select" id="tgChannelSwitch" hidden aria-label="انتخاب کانال"></select>
+    </div>
+    <div class="tg-head-meta">
+      <span id="tgRoleBadge"></span>
+      <span class="num" id="tgViewersCount">۰ بیننده</span>
+      <button class="tg-icon-btn" id="tgRefreshBtn" type="button" aria-label="به‌روزرسانی">↻</button>
+    </div>
+  </header>
+
+  <main class="tg-main" id="main">
+    <section class="tg-panel" id="tgTabChat" aria-label="چت زنده">
+      <div class="tg-filters" id="tgFilters" role="tablist" aria-label="فیلتر چت">
+        <button class="tg-filter-btn on" type="button" data-filter="all">همه</button>
+        <button class="tg-filter-btn" type="button" data-filter="important">مهم</button>
+        <button class="tg-filter-btn" type="button" data-filter="commands">دستورها</button>
+        <button class="tg-filter-btn" type="button" data-filter="mod">نیازمند ماد</button>
+      </div>
+
+      <div class="tg-pinbar" id="tgPinned" hidden>
+        <span class="grow"><b>پین‌شده:</b> <span id="tgPinWho"></span> <span id="tgPinText"></span></span>
+        <button class="tg-btn-ghost" id="tgUnpinBtn" type="button">برداشتن</button>
+      </div>
+
+      <div class="tg-chat-list" id="tgChatList" aria-live="polite"></div>
+
+      <div class="tg-composer">
+        <div class="reply-draft" id="tgReplyDraft" hidden>
+          <div><small>پاسخ به <b id="tgReplyWho"></b></small><div class="reply-quote" id="tgReplyText"></div></div>
+          <button class="tg-btn-ghost" id="tgReplyCancel" type="button">لغو</button>
+        </div>
+        <div class="emote-suggest" id="tgEmoteSuggest" hidden></div>
+        <div class="emote-pop" id="tgEmotePop" hidden>
+          <input class="emote-search" id="tgEmoteSearch" placeholder="جست‌وجوی ایموت…" autocomplete="off" aria-label="جست‌وجوی ایموت">
+          <div class="emote-pop-grid" id="tgEmotePopGrid"></div>
+        </div>
+        <form class="tg-composer-row" id="tgChatForm">
+          <button class="tg-icon-btn" id="tgEmoteBtn" type="button" aria-label="انتخاب ایموت" aria-expanded="false">☺</button>
+          <input id="tgChatText" dir="auto" maxlength="500" placeholder="پیام به چت زنده…" autocomplete="off" aria-label="متن پیام">
+          <button class="tg-send-btn" id="tgSendBtn" type="submit">ارسال</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="tg-panel" id="tgTabStatus" hidden aria-label="وضعیت استریم و دونیت">
+      <div class="tg-card">
+        <div class="row between">
+          <h2>وضعیت استریم</h2>
+          <span class="status" id="tgLiveStateBadge"><i></i><span>خاموش</span></span>
+        </div>
+        <div class="stack">
+          <b id="tgStreamTitle">—</b>
+          <small class="muted" id="tgStreamCat">—</small>
+        </div>
+        <div class="tg-stats-grid">
+          <div class="tg-stat"><small>بیننده‌ی زنده</small><b class="num" id="tgStatViewers">۰</b></div>
+          <div class="tg-stat"><small>چت امروز</small><b class="num" id="tgStatChat">۰</b></div>
+          <div class="tg-stat"><small>فالو کل</small><b class="num" id="tgStatFollows">۰</b></div>
+          <div class="tg-stat"><small>ساب کل</small><b class="num" id="tgStatSubs">۰</b></div>
+        </div>
+      </div>
+
+      <div class="tg-card" id="tgDonofaCard" hidden>
+        <div class="row between">
+          <h2>هدف دونیت</h2>
+          <button class="tg-btn-ghost" id="tgDonofaSyncBtn" type="button">همگام‌سازی</button>
+        </div>
+        <b id="tgGoalTitle">هدف دونیت</b>
+        <div class="row between">
+          <span class="num" id="tgGoalNums">۰ از ۰ تومان</span>
+          <b class="num" id="tgGoalPct">۰٪</b>
+        </div>
+        <div class="goal-bar-wrap"><div class="goal-bar" id="tgGoalBar"></div></div>
+        <div class="stack" id="tgDonationsList"></div>
+      </div>
+
+      <div class="tg-role-note" id="tgModStatusNote" hidden>
+        شما با نقش مادریتور وارد شده‌اید؛ آمار مالی، دونوفا و تنظیمات مالک در این بخش نمایش داده نمی‌شود.
+      </div>
+    </section>
+
+    <section class="tg-panel" id="tgTabActions" hidden aria-label="اقدام‌های سریع">
+      <div class="tg-card" id="tgOwnerTitleCard" hidden>
+        <h2>تغییر عنوان استریم</h2>
+        <form class="stack" id="tgTitleForm">
+          <input id="tgTitleInput" maxlength="140" placeholder="عنوان جدید استریم…" autocomplete="off" aria-label="عنوان استریم">
+          <button class="tg-btn-lg" type="submit">ذخیره عنوان</button>
+        </form>
+      </div>
+
+      <div class="tg-card" id="tgOwnerCategoryCard" hidden>
+        <h2>تغییر کتگوری</h2>
+        <input id="tgCatSearch" placeholder="جست‌وجوی کتگوری (حداقل ۳ حرف)…" autocomplete="off" aria-label="جست‌وجوی کتگوری">
+        <div class="tg-cat-grid" id="tgCatGrid"></div>
+      </div>
+
+      <div class="tg-card" id="tgOwnerBotCard" hidden>
+        <div class="row between">
+          <h2>وضعیت ربات چت</h2>
+          <button class="tg-btn-ghost" id="tgMuteToggleBtn" type="button">سایلنت کردن ربات</button>
+        </div>
+      </div>
+
+      <div class="tg-card">
+        <h2>ارسال سریع در چت</h2>
+        <div class="tg-quick-grid" id="tgQuickBtns"></div>
+      </div>
+
+      <div class="tg-role-note" id="tgModActionNote" hidden>
+        دسترسی مادریتور: می‌توانید پیام بفرستید، پیام‌ها را پین یا تأیید/حذف کنید؛ تغییر عنوان، کتگوری و تنظیمات مالک فقط برای صاحب کانال است.
+      </div>
+    </section>
+  </main>
+
+  <nav class="tg-bottom-nav" id="tgNav" aria-label="تب‌های کاکپیت تلگرام">
+    <button class="tg-nav-btn on" type="button" data-tab="chat">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+      <span>چت زنده</span>
+    </button>
+    <button class="tg-nav-btn" type="button" data-tab="status">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19v-4"/></svg>
+      <span>وضعیت و دونیت</span>
+    </button>
+    <button class="tg-nav-btn" type="button" data-tab="actions">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v3M12 18v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M3 12h3M18 12h3"/></svg>
+      <span>اقدام‌ها</span>
+    </button>
+  </nav>
+</div>
+
+<div class="tg-sheet-backdrop" id="tgSheetBackdrop" hidden>
+  <div class="tg-sheet" role="dialog" aria-modal="true" aria-label="اقدام روی پیام">
+    <div class="tg-sheet-handle" aria-hidden="true"></div>
+    <b id="tgSheetWho"></b>
+    <p class="muted u-m0" id="tgSheetPreview"></p>
+    <button class="tg-btn-lg" id="tgActReply" type="button">پاسخ با منشن</button>
+    <button class="tg-btn-ghost" id="tgActPin" type="button">پین / برداشتن پین</button>
+    <button class="tg-btn-ghost" id="tgActApprove" type="button" hidden>تأیید پیام</button>
+    <button class="tg-btn-danger" id="tgActDelete" type="button">حذف پیام از چت</button>
+    <button class="tg-btn-ghost" id="tgActClose" type="button">بستن</button>
+  </div>
+</div>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="/js/common.js?v=9"></script>
+<script src="/js/emotes.js?v=9"></script>
+<script src="/js/cockpit-tg.js?v=9"></script>
+</body>
+</html>

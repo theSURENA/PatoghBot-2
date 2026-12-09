@@ -1,0 +1,598 @@
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const express = require('express');
+const config = require('./config');
+const db = require('./db');
+const adminStore = require('./admin-store');
+const { DEFAULT_PLANS, planOf } = require('./plans');
+const { getChannel, getSettings, updateSettings, setChannelAdminFeature, dayKey, dayStart } = require('./channels');
+const { rateLimit } = require('./ratelimit');
+const { httpError } = require('./errors');
+const realtime = require('./realtime');
+const telegram = require('./telegram');
+const kickChat = require('./kick-chat');
+const donofa = require('./donofa');
+
+const router = express.Router();
+const ADMIN_SESSION_TTL_MS = 12 * 3600e3;
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const str = (v, max) => String(v ?? '').trim().slice(0, max);
+
+const loginLimit = rateLimit({ windowMs: 60e3, max: 20 });
+
+function expectedAdminKey() {
+  return String(process.env.ADMIN_KEY || config.adminKey || '').trim();
+}
+
+function sha256Buf(value) {
+  return crypto.createHash('sha256').update(String(value || ''), 'utf8').digest();
+}
+
+function keysMatch(provided, expected) {
+  const a = String(provided || '').trim();
+  const b = String(expected || '').trim();
+  if (!a || !b) return false;
+  return crypto.timingSafeEqual(sha256Buf(a), sha256Buf(b));
+}
+
+function hashToken(rawToken) {
+  return crypto.createHash('sha256').update(String(rawToken || ''), 'utf8').digest('hex');
+}
+
+function clientIp(req) {
+  return String(req.ip || req.socket?.remoteAddress || '').slice(0, 64);
+}
+
+function bearerToken(req) {
+  const m = /^Bearer\s+([A-Za-z0-9_-]{24,128})$/.exec(String(req.get('authorization') || '').trim());
+  return m ? m[1] : '';
+}
+
+function rejectAdmin(res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  return res.status(403).json({ error: 'forbidden', message: 'دسترسی نداری' });
+}
+
+function requireAdmin(req, res, next) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+
+  const expected = expectedAdminKey();
+  if (!expected) return rejectAdmin(res);
+
+  const headerKey = String(req.get('x-admin-key') || '').trim();
+  if (headerKey && keysMatch(headerKey, expected)) {
+    req.adminActor = 'مالک سایت';
+    return next();
+  }
+
+  const rawToken = bearerToken(req);
+  if (rawToken) {
+    const row = db.prepare('SELECT token, actor, expires_at FROM admin_sessions WHERE token = ?').get(hashToken(rawToken));
+    if (row && row.expires_at > Date.now()) {
+      req.adminActor = row.actor || 'مالک سایت';
+      req.adminSessionHash = row.token;
+      return next();
+    }
+    if (row) db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(row.token);
+  }
+
+  return rejectAdmin(res);
+}
+
+// ---------- Unlisted HTML Shell (/admin) — zero admin data embedded ----------
+
+const ADMIN_HTML_PATH = path.join(__dirname, 'views', 'admin.html');
+function serveAdminPage(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  res.sendFile(ADMIN_HTML_PATH);
+}
+
+router.get('/', serveAdminPage);
+
+// ---------- Admin Auth ----------
+
+router.post('/api/login', loginLimit, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  const expected = expectedAdminKey();
+  const provided = String(req.body?.admin_key || '').trim();
+  if (!expected || !keysMatch(provided, expected)) {
+    adminStore.recordAudit('ناشناس', 'login_failed', 'admin', 'تلاش ناموفق ورود به پنل مالک', clientIp(req));
+    return rejectAdmin(res);
+  }
+  const now = Date.now();
+  db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').run(now);
+  const rawToken = crypto.randomBytes(32).toString('base64url');
+  const expiresAt = now + ADMIN_SESSION_TTL_MS;
+  db.prepare('INSERT INTO admin_sessions (token, actor, created_at, expires_at) VALUES (?, ?, ?, ?)')
+    .run(hashToken(rawToken), 'مالک سایت', now, expiresAt);
+  adminStore.recordAudit('مالک سایت', 'login_success', 'admin', 'ورود موفق به پنل مدیریت مالک', clientIp(req));
+  res.json({ ok: true, token: rawToken, expires_at: expiresAt, actor: 'مالک سایت' });
+});
+
+router.post('/api/logout', requireAdmin, (req, res) => {
+  if (req.adminSessionHash) {
+    db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(req.adminSessionHash);
+  }
+  adminStore.recordAudit(req.adminActor, 'logout', 'admin', 'خروج از پنل مدیریت مالک', clientIp(req));
+  res.json({ ok: true });
+});
+
+// Protect everything below with requireAdmin
+router.use('/api', requireAdmin);
+
+// ---------- 1. Overview ----------
+
+router.get('/api/overview', (req, res) => {
+  const start = dayStart();
+  const today = dayKey();
+  let dbOk = true;
+  let dbSizeKb = 0;
+  try {
+    db.prepare('SELECT 1').get();
+    if (fs.existsSync(config.dbPath)) {
+      dbSizeKb = Math.round(fs.statSync(config.dbPath).size / 1024);
+    }
+  } catch {
+    dbOk = false;
+  }
+
+  const totalStreamers = db.prepare('SELECT COUNT(*) AS n FROM channels').get().n;
+  const connectedKick = db.prepare('SELECT COUNT(*) AS n FROM channels WHERE access_token IS NOT NULL').get().n;
+  const liveNow = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(viewers), 0) AS viewers FROM live_state WHERE is_live = 1').get();
+  const chatToday = db.prepare('SELECT COUNT(*) AS n FROM chat_messages WHERE created_at >= ?').get(start).n;
+  const chatTotal = db.prepare('SELECT COUNT(*) AS n FROM chat_messages').get().n;
+  const donationsToday = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS amount FROM donations WHERE created_at >= ?').get(start);
+  const donationsTotal = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS amount FROM donations').get();
+  const botMsgsToday = db.prepare('SELECT COALESCE(SUM(bot_messages), 0) AS n FROM usage WHERE day = ?').get(today).n;
+  const tgLinks = db.prepare('SELECT COUNT(*) AS n FROM telegram_links').get().n;
+  const donofaKeys = db.prepare('SELECT COUNT(*) AS n FROM donofa_keys').get().n;
+  const openQuestions = db.prepare("SELECT COUNT(*) AS n FROM support_questions WHERE status = 'open'").get().n;
+  const recentErrors24h = db.prepare("SELECT COUNT(*) AS n FROM logs WHERE level = 'error' AND created_at >= ?").get(Date.now() - 86400e3).n;
+
+  const mem = process.memoryUsage();
+  const apiMetrics = adminStore.getApiMetrics(today);
+  const planBreakdown = db.prepare('SELECT plan, COUNT(*) AS n FROM channels GROUP BY plan').all();
+
+  res.json({
+    fetched_at: Date.now(),
+    streamers: {
+      total: totalStreamers,
+      kick_connected: connectedKick,
+      live_now: Number(liveNow.n) || 0,
+      live_viewers: Number(liveNow.viewers) || 0,
+      telegram_linked: tgLinks,
+      donofa_connected: donofaKeys,
+      by_plan: planBreakdown,
+    },
+    activity_today: {
+      chat_messages: chatToday,
+      chat_total: chatTotal,
+      bot_messages: botMsgsToday,
+      donations_count: Number(donationsToday.n) || 0,
+      donations_amount: Number(donationsToday.amount) || 0,
+      donations_total_count: Number(donationsTotal.n) || 0,
+      donations_total_amount: Number(donationsTotal.amount) || 0,
+    },
+    api_usage: apiMetrics,
+    support_open: openQuestions,
+    errors_24h: recentErrors24h,
+    system: {
+      db_ok: dbOk,
+      db_size_kb: dbSizeKb,
+      uptime_sec: Math.round(process.uptime()),
+      memory_mb: Math.round(mem.rss / 1048576),
+      node: process.version,
+      kick_chat_ws: kickChat.status(),
+      telegram: telegram.botStatus(),
+    },
+  });
+});
+
+// ---------- 2. Streamers ----------
+
+function formatStreamerRow(row, todayStart, todayKey) {
+  let parsed = {};
+  try { parsed = JSON.parse(row.settings || '{}'); } catch { parsed = {}; }
+  const botEnabled = parsed.bot_enabled !== false && parsed.muted !== true;
+  const adminDisabled = Array.isArray(parsed.admin_disabled_features) ? parsed.admin_disabled_features : [];
+  const msgToday = db.prepare('SELECT COUNT(*) AS n FROM chat_messages WHERE channel_id = ? AND created_at >= ?').get(row.id, todayStart).n;
+  const botToday = db.prepare('SELECT bot_messages FROM usage WHERE channel_id = ? AND day = ?').get(row.id, todayKey)?.bot_messages || 0;
+  const cmdCount = db.prepare('SELECT COUNT(*) AS n FROM commands WHERE channel_id = ?').get(row.id).n;
+  const timerCount = db.prepare('SELECT COUNT(*) AS n FROM timers WHERE channel_id = ?').get(row.id).n;
+
+  return {
+    id: row.id,
+    slug: row.slug,
+    username: row.username,
+    plan: DEFAULT_PLANS[row.plan] ? row.plan : 'free',
+    kick_connected: Boolean(row.access_token),
+    telegram_linked: Boolean(row.tg_chat_id),
+    donofa_configured: Boolean(row.donofa_hint_src),
+    donofa_hint: adminStore.maskSecret(row.donofa_hint_src).hint,
+    is_live: Boolean(row.is_live),
+    title: row.live_title || '',
+    category_name: row.category_name || '',
+    viewers: Number(row.viewers) || 0,
+    bot_enabled: botEnabled,
+    admin_disabled_features: adminDisabled,
+    messages_today: msgToday,
+    bot_messages_today: botToday,
+    commands_count: cmdCount,
+    timers_count: timerCount,
+    created_at: row.created_at,
+  };
+}
+
+router.get('/api/streamers', (req, res) => {
+  const q = str(req.query.q, 80).toLowerCase();
+  const planFilter = ['free', 'pro', 'ultra'].includes(req.query.plan) ? req.query.plan : '';
+  const liveFilter = req.query.live === '1' ? 'live' : req.query.live === '0' ? 'offline' : '';
+  const limit = Math.min(Math.max(1, Number(req.query.limit) || 12), 50);
+  const page = Math.max(1, Number(req.query.page) || 1);
+
+  const rows = db.prepare(`
+    SELECT c.id, c.slug, c.username, c.plan, c.access_token, c.settings, c.created_at,
+      ls.is_live, ls.title AS live_title, ls.category_name, ls.viewers,
+      tl.chat_id AS tg_chat_id,
+      dk.api_key AS donofa_hint_src
+    FROM channels c
+    LEFT JOIN live_state ls ON ls.channel_id = c.id
+    LEFT JOIN telegram_links tl ON tl.channel_id = c.id
+    LEFT JOIN donofa_keys dk ON dk.channel_id = c.id
+    ORDER BY COALESCE(ls.is_live, 0) DESC, c.created_at DESC
+  `).all();
+
+  const filtered = rows.filter((r) => {
+    if (q) {
+      const hay = `${r.id} ${r.slug} ${r.username}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    const effectivePlan = DEFAULT_PLANS[r.plan] ? r.plan : 'free';
+    if (planFilter && effectivePlan !== planFilter) return false;
+    if (liveFilter === 'live' && !r.is_live) return false;
+    if (liveFilter === 'offline' && r.is_live) return false;
+    return true;
+  });
+
+  const total = filtered.length;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const curPage = Math.min(page, pages);
+  const startIdx = (curPage - 1) * limit;
+  const tStart = dayStart();
+  const tKey = dayKey();
+  const items = filtered.slice(startIdx, startIdx + limit).map((r) => formatStreamerRow(r, tStart, tKey));
+
+  res.json({ items, total, page: curPage, limit, pages });
+});
+
+router.patch('/api/streamers/:id/plan', (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const plan = str(req.body?.plan, 20);
+  if (!DEFAULT_PLANS[plan]) throw httpError(400, 'پلن نامعتبر است');
+  const ch = getChannel(id);
+  if (!ch) throw httpError(404, 'استریمر پیدا نشد');
+  db.prepare('UPDATE channels SET plan = ? WHERE id = ?').run(plan, id);
+  adminStore.recordAudit(req.adminActor, 'streamer_plan_change', `${ch.slug} (#${id})`, `${ch.plan} -> ${plan}`, clientIp(req));
+  res.json({ ok: true, channel_id: id, plan, plan_details: planOf(plan) });
+});
+
+router.patch('/api/streamers/:id/bot', (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const ch = getChannel(id);
+  if (!ch) throw httpError(404, 'استریمر پیدا نشد');
+  if (typeof req.body?.enabled !== 'boolean') throw httpError(400, 'مقدار enabled باید بولین باشد');
+  const enabled = req.body.enabled;
+  const next = updateSettings(id, { bot_enabled: enabled });
+  realtime.publish(id, 'settings', next);
+  adminStore.recordAudit(req.adminActor, 'streamer_bot_toggle', `${ch.slug} (#${id})`, enabled ? 'روشن شد' : 'خاموش شد', clientIp(req));
+  res.json({ ok: true, channel_id: id, bot_enabled: next.bot_enabled });
+});
+
+router.patch('/api/streamers/:id/feature', (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const ch = getChannel(id);
+  if (!ch) throw httpError(404, 'استریمر پیدا نشد');
+  const feature = str(req.body?.feature, 40);
+  const validKeys = new Set(adminStore.DEFAULT_FLAGS.map((f) => f.key));
+  if (!validKeys.has(feature)) throw httpError(400, 'قابلیت معتبر نیست');
+  if (typeof req.body?.enabled !== 'boolean') throw httpError(400, 'مقدار enabled باید بولین باشد');
+  const next = setChannelAdminFeature(id, feature, req.body.enabled);
+  realtime.publish(id, 'settings', next);
+  adminStore.recordAudit(
+    req.adminActor,
+    'streamer_feature_toggle',
+    `${ch.slug} (#${id})`,
+    `${feature} => ${req.body.enabled ? 'فعال' : 'غیرفعال'}`,
+    clientIp(req),
+  );
+  res.json({ ok: true, channel_id: id, feature, enabled: req.body.enabled, admin_disabled_features: next.admin_disabled_features });
+});
+
+// ---------- 3. Global Feature Flags ----------
+
+router.get('/api/flags', (req, res) => {
+  res.json({ items: adminStore.listFlags() });
+});
+
+router.patch('/api/flags/:key', (req, res) => {
+  if (typeof req.body?.enabled !== 'boolean') throw httpError(400, 'مقدار enabled باید بولین باشد');
+  const updated = adminStore.setFlag(str(req.params.key, 40), req.body.enabled);
+  adminStore.recordAudit(
+    req.adminActor,
+    'global_flag_toggle',
+    updated.key,
+    `${updated.label} => ${updated.enabled ? 'روشن' : 'خاموش'}`,
+    clientIp(req),
+  );
+  res.json({ ok: true, item: updated, items: adminStore.listFlags() });
+});
+
+// ---------- 4. Global Commands ----------
+
+router.get('/api/commands', (req, res) => {
+  res.json(adminStore.listGlobalCommands({
+    q: str(req.query.q, 60),
+    page: req.query.page,
+    limit: req.query.limit || 12,
+  }));
+});
+
+router.post('/api/commands', (req, res) => {
+  const item = adminStore.createGlobalCommand(req.body || {});
+  adminStore.recordAudit(req.adminActor, 'global_command_create', `!${item.name}`, item.response.slice(0, 120), clientIp(req));
+  res.json({ ok: true, item });
+});
+
+router.patch('/api/commands/:id', (req, res) => {
+  const item = adminStore.updateGlobalCommand(req.params.id, req.body || {});
+  adminStore.recordAudit(req.adminActor, 'global_command_update', `!${item.name}`, `enabled=${item.enabled}`, clientIp(req));
+  res.json({ ok: true, item });
+});
+
+router.delete('/api/commands/:id', (req, res) => {
+  const id = Number(req.params.id) || 0;
+  adminStore.deleteGlobalCommand(id);
+  adminStore.recordAudit(req.adminActor, 'global_command_delete', `#${id}`, 'دستور سراسری حذف شد', clientIp(req));
+  res.json({ ok: true });
+});
+
+// ---------- 5. System Health, Errors & Audit Logs ----------
+
+router.get('/api/health', (req, res) => {
+  let dbOk = true;
+  let dbSizeKb = 0;
+  try {
+    db.prepare('SELECT 1').get();
+    if (fs.existsSync(config.dbPath)) dbSizeKb = Math.round(fs.statSync(config.dbPath).size / 1024);
+  } catch {
+    dbOk = false;
+  }
+  const botAcc = db.prepare('SELECT kick_user_id, username, updated_at, access_token FROM bot_account WHERE id = 1').get() || null;
+  const donofaTotal = db.prepare('SELECT COUNT(*) AS n FROM donofa_keys').get().n;
+  const donofaLiveCount = db.prepare('SELECT channel_id FROM donofa_keys').all().filter((r) => donofa.statusOf(r.channel_id).status === 'connected').length;
+
+  res.json({
+    server: {
+      ok: true,
+      uptime_sec: Math.round(process.uptime()),
+      memory_mb: Math.round(process.memoryUsage().rss / 1048576),
+      node: process.version,
+    },
+    database: {
+      ok: dbOk,
+      size_kb: dbSizeKb,
+      wal: true,
+    },
+    kick: {
+      client_configured: Boolean(config.kick.clientId && config.kick.clientSecret),
+      client_id_hint: adminStore.maskSecret(config.kick.clientId).hint,
+      bot_account: botAcc ? {
+        configured: Boolean(botAcc.access_token),
+        username: botAcc.username,
+        kick_user_id: botAcc.kick_user_id,
+        updated_at: botAcc.updated_at,
+      } : { configured: false },
+      chat_ws: kickChat.status(),
+    },
+    telegram: telegram.botStatus(),
+    donofa: {
+      configured_channels: donofaTotal,
+      connected_channels: donofaLiveCount,
+    },
+  });
+});
+
+router.get('/api/logs', (req, res) => {
+  const level = ['info', 'warn', 'error'].includes(req.query.level) ? req.query.level : null;
+  const channel = Number(req.query.channel_id) || null;
+  const limit = Math.min(Math.max(1, Number(req.query.limit) || 20), 100);
+  const page = Math.max(1, Number(req.query.page) || 1);
+
+  const total = db.prepare('SELECT COUNT(*) AS n FROM logs WHERE (? IS NULL OR level = ?) AND (? IS NULL OR channel_id = ?)')
+    .get(level, level, channel, channel).n;
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const curPage = Math.min(page, pages);
+  const offset = (curPage - 1) * limit;
+
+  const items = db.prepare(`SELECT id, level, source, channel_id, message, created_at FROM logs
+    WHERE (? IS NULL OR level = ?) AND (? IS NULL OR channel_id = ?) ORDER BY id DESC LIMIT ? OFFSET ?`)
+    .all(level, level, channel, channel, limit, offset);
+  res.json({ items, total, page: curPage, limit, pages });
+});
+
+router.get('/api/audit', (req, res) => {
+  res.json(adminStore.listAudit({ page: req.query.page, limit: req.query.limit || 15 }));
+});
+
+// ---------- 6. Telegram Broadcast ----------
+
+function broadcastTargetRows(planFilter = 'all') {
+  const validPlan = ['free', 'pro', 'ultra'].includes(planFilter) ? planFilter : 'all';
+  const rows = db.prepare(`
+    SELECT c.id, c.slug, c.username, c.plan, tl.chat_id
+    FROM telegram_links tl
+    JOIN channels c ON c.id = tl.channel_id
+    ORDER BY c.username ASC
+  `).all();
+  return validPlan === 'all' ? rows : rows.filter((r) => (DEFAULT_PLANS[r.plan] ? r.plan : 'free') === validPlan);
+}
+
+router.get('/api/broadcast/targets', (req, res) => {
+  const planFilter = str(req.query.plan || 'all', 20);
+  const rows = broadcastTargetRows(planFilter);
+  res.json({
+    plan_filter: ['free', 'pro', 'ultra'].includes(planFilter) ? planFilter : 'all',
+    count: rows.length,
+    telegram_configured: telegram.botStatus().configured,
+    recipients: rows.slice(0, 50).map((r) => ({ id: r.id, slug: r.slug, username: r.username, plan: r.plan })),
+  });
+});
+
+router.get('/api/broadcasts', (req, res) => {
+  const items = db.prepare('SELECT id, message, plan_filter, target_count, sent_count, failed_count, actor, created_at FROM admin_broadcasts ORDER BY id DESC LIMIT 15').all();
+  res.json({ items });
+});
+
+router.post('/api/broadcast', wrap(async (req, res) => {
+  const message = str(req.body?.message, 2000);
+  const planFilter = ['free', 'pro', 'ultra'].includes(req.body?.plan_filter) ? req.body.plan_filter : 'all';
+  if (!message) throw httpError(400, 'متن پیام نمی‌تواند خالی باشد');
+  if (req.body?.confirm !== true) throw httpError(400, 'تایید نهایی قبل از ارسال اعلان الزامی است');
+
+  const rows = broadcastTargetRows(planFilter);
+  const chatIds = rows.map((r) => r.chat_id);
+  const result = chatIds.length
+    ? await telegram.sendBroadcast(chatIds, message)
+    : { targeted: 0, sent: 0, failed: 0 };
+
+  const now = Date.now();
+  const info = db.prepare(`INSERT INTO admin_broadcasts (message, plan_filter, target_count, sent_count, failed_count, actor, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    .run(message, planFilter, result.targeted, result.sent, result.failed, req.adminActor, now);
+  adminStore.recordAudit(
+    req.adminActor,
+    'telegram_broadcast',
+    planFilter,
+    `ارسال به ${result.sent}/${result.targeted} استریمر (خطا: ${result.failed})`,
+    clientIp(req),
+  );
+  res.json({
+    ok: true,
+    id: Number(info.lastInsertRowid),
+    ...result,
+    plan_filter: planFilter,
+    created_at: now,
+  });
+}));
+
+// ---------- 7. AI Support FAQ & Unanswered Questions ----------
+
+router.get('/api/support', (req, res) => {
+  res.json({
+    ai_support_enabled: adminStore.isFlagEnabled('ai_support'),
+    articles: adminStore.listHelpArticles({ q: str(req.query.q, 80) }),
+    questions: adminStore.listSupportQuestions({
+      status: str(req.query.status, 20),
+      page: req.query.page,
+      limit: req.query.limit || 10,
+    }),
+  });
+});
+
+router.post('/api/support/articles', (req, res) => {
+  const item = adminStore.createHelpArticle(req.body || {});
+  adminStore.recordAudit(req.adminActor, 'help_article_create', item.title, item.category, clientIp(req));
+  res.json({ ok: true, item });
+});
+
+router.patch('/api/support/articles/:id', (req, res) => {
+  const item = adminStore.updateHelpArticle(req.params.id, req.body || {});
+  adminStore.recordAudit(req.adminActor, 'help_article_update', item.title, `enabled=${item.enabled}`, clientIp(req));
+  res.json({ ok: true, item });
+});
+
+router.delete('/api/support/articles/:id', (req, res) => {
+  const id = Number(req.params.id) || 0;
+  adminStore.deleteHelpArticle(id);
+  adminStore.recordAudit(req.adminActor, 'help_article_delete', `#${id}`, 'مقاله راهنما حذف شد', clientIp(req));
+  res.json({ ok: true });
+});
+
+router.post('/api/support/questions/:id/answer', (req, res) => {
+  const item = adminStore.answerSupportQuestion(req.params.id, {
+    answer: req.body?.answer,
+    publishToFaq: req.body?.publish_to_faq === true,
+    faqTitle: req.body?.faq_title,
+    faqCategory: req.body?.faq_category,
+  });
+  adminStore.recordAudit(
+    req.adminActor,
+    'support_question_answer',
+    `#${item.id}`,
+    req.body?.publish_to_faq ? 'پاسخ داده شد و به راهنما اضافه شد' : 'پاسخ ثبت شد',
+    clientIp(req),
+  );
+  res.json({ ok: true, item });
+});
+
+router.post('/api/support/questions/:id/dismiss', (req, res) => {
+  const item = adminStore.dismissSupportQuestion(req.params.id);
+  adminStore.recordAudit(req.adminActor, 'support_question_dismiss', `#${item.id}`, 'رد/بسته شد', clientIp(req));
+  res.json({ ok: true, item });
+});
+
+router.delete('/api/support/questions/:id', (req, res) => {
+  const id = Number(req.params.id) || 0;
+  adminStore.deleteSupportQuestion(id);
+  adminStore.recordAudit(req.adminActor, 'support_question_delete', `#${id}`, 'سوال حذف شد', clientIp(req));
+  res.json({ ok: true });
+});
+
+// ---------- 8. Plans ----------
+
+router.get('/api/plans', (req, res) => {
+  res.json({
+    items: adminStore.listPlans(),
+    available_features: adminStore.DEFAULT_FLAGS.map((f) => ({ key: f.key, label: f.label })),
+  });
+});
+
+router.patch('/api/plans/:id', (req, res) => {
+  const item = adminStore.updatePlan(req.params.id, req.body || {});
+  adminStore.recordAudit(
+    req.adminActor,
+    'plan_config_update',
+    item.id,
+    `msgs=${item.botMessagesPerDay}, cmds=${item.commands}, timers=${item.timers}`,
+    clientIp(req),
+  );
+  res.json({ ok: true, item });
+});
+
+// ---------- Backwards-compatible legacy admin API routes ----------
+
+router.get('/logs', requireAdmin, (req, res) => {
+  const level = ['info', 'warn', 'error'].includes(req.query.level) ? req.query.level : null;
+  const channel = Number(req.query.channel_id) || null;
+  const items = db.prepare(`SELECT id, level, source, channel_id, message, created_at FROM logs
+    WHERE (? IS NULL OR level = ?) AND (? IS NULL OR channel_id = ?) ORDER BY id DESC LIMIT ?`)
+    .all(level, level, channel, channel, Math.min(Number(req.query.limit) || 200, 500));
+  res.json({ items });
+});
+
+router.post('/plan', requireAdmin, (req, res) => {
+  const plan = str(req.body?.plan, 10);
+  if (!DEFAULT_PLANS[plan]) throw httpError(400, 'پلن نامعتبر است');
+  const chId = Number(req.body?.channel_id) || 0;
+  const r = db.prepare('UPDATE channels SET plan = ? WHERE id = ?').run(plan, chId);
+  if (!r.changes) throw httpError(404, 'کانال پیدا نشد');
+  adminStore.recordAudit(req.adminActor, 'streamer_plan_change', `#${chId}`, `-> ${plan}`, clientIp(req));
+  res.json({ ok: true });
+});
+
+module.exports = router;

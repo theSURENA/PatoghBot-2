@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#050807">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=4">
+<link rel="stylesheet" href="/css/app.css?v=9">
 </head>
 <body class="page-cockpit">
 <a class="skip" href="#chatList">رفتن به چت</a>
@@ -17,7 +17,11 @@
     <img src="/img/logo.png" alt="PatoghBot" width="160" height="86">
   </a>
   <span class="livepill" id="livePill"><i></i><span id="liveText">خاموش</span></span>
-  <span class="conn" id="conn"><i></i><span>اتصال</span></span>
+  <div class="conn-strip" aria-label="وضعیت اتصال‌ها">
+    <span class="conn" id="conn" title="اتصال چت زنده"><i></i><span>چت: در حال بررسی…</span></span>
+    <span class="conn" id="connWebhook" title="اشتراک وب‌هوک Kick"><i></i><span>وب‌هوک: —</span></span>
+    <span class="conn" id="connDonofa" title="اتصال دونوفا"><i></i><span>دونوفا: —</span></span>
+  </div>
   <div class="grow"></div>
   <div class="row u-gap12">
     <div><small>مدت</small> <b class="num" id="hDur">—</b></div>
@@ -48,8 +52,8 @@
 
 <div class="preview-bar" id="previewBanner" hidden>
   <div class="preview-copy">
-    <span class="chip on">پیش‌نمایش تعاملی</span>
-    <span>بدون نیاز به ورود، ارسال پیام، پین، فیلتر، تایمر، تغییر کتگوری و مادریشن را زنده امتحان کنید.</span>
+    <span class="chip on">پیش‌نمایش — داده‌ها نمایشی هستند</span>
+    <span>این یک محیط آزمایشی است؛ ارسال پیام، پین، فیلتر، تایمر و دونیت نمایشی بدون ورود قابل تست است.</span>
   </div>
   <div class="preview-actions">
     <button class="btn sm ghost" id="demoChatBtn" type="button">شبیه‌سازی پیام</button>
@@ -59,7 +63,45 @@
   </div>
 </div>
 
-<div class="cockpit" id="cockpit">
+<main class="cockpit-auth-stage" id="cockpitAuthStage" hidden>
+  <section class="card login-card cockpit-auth-card" id="cockpitLoginCard">
+    <img src="/img/logo.png" alt="PatoghBot" width="280" height="150">
+    <h1>ورود به کاکپیت زنده</h1>
+    <p>برای دیدن چت واقعی کانال، آمار زنده و کنترل‌های استریم، ابتدا با حساب Kick وارد شوید یا از کد QR گوشی استفاده کنید.</p>
+    <div class="row u-flex-jcc">
+      <a class="btn lg kick" href="/auth/kick/start?role=streamer">ورود با Kick</a>
+      <a class="btn lg ghost" href="/qr.html">ورود با QR کد</a>
+    </div>
+    <div class="row u-flex-jcc">
+      <button class="btn sm ghost" id="cockpitDemoBtn" type="button">باز کردن پیش‌نمایش تعاملی</button>
+      <a class="btn sm ghost" href="/connections.html">بررسی اتصال‌ها و Callback</a>
+    </div>
+  </section>
+
+  <section class="card login-card cockpit-auth-card" id="cockpitErrorCard" hidden>
+    <h1>بارگذاری کاکپیت ناموفق بود</h1>
+    <p id="cockpitErrorText">ارتباط با سرور برقرار نشد؛ لطفاً دوباره تلاش کنید.</p>
+    <div class="row u-flex-jcc">
+      <button class="btn lg" id="cockpitRetryBtn" type="button">تلاش دوباره</button>
+      <a class="btn lg ghost" href="/status.html">وضعیت سرویس</a>
+    </div>
+  </section>
+</main>
+
+<div class="cockpit" id="cockpitSkeleton" hidden aria-label="در حال بارگذاری کاکپیت">
+  <section class="panel-chat stack">
+    <div class="skeleton skeleton-row"></div>
+    <div class="skeleton skeleton-card"></div>
+    <div class="skeleton skeleton-card"></div>
+  </section>
+  <aside class="rail">
+    <div class="skeleton skeleton-card"></div>
+    <div class="skeleton skeleton-card"></div>
+    <div class="skeleton skeleton-kpi"></div>
+  </aside>
+</div>
+
+<div class="cockpit" id="cockpit" hidden>
   <section class="panel-chat" aria-label="چت زنده">
     <div class="row tools u-jcb-g10">
       <h2 class="u-fs-h5-m0">چت زنده</h2>
@@ -82,6 +124,7 @@
         <button type="button" data-size="xl" aria-label="اندازه خیلی بزرگ" title="خیلی بزرگ">خ</button>
       </div>
       <button class="btn sm ghost" id="tsBtn" type="button" aria-pressed="true">ساعت</button>
+      <span class="freshness" id="chatUpdated">آخرین به‌روزرسانی: —</span>
       <span class="status" id="chatState"><i></i><span>در حال بارگذاری…</span></span>
     </div>
 
@@ -97,10 +140,18 @@
     <div class="chat-scroll" id="chatList" aria-live="polite" tabindex="0"></div>
     <div class="u-flex-jcc"><button class="newpill" id="newPill" type="button" hidden></button></div>
 
-    <form class="chatinput" id="chatForm">
-      <input id="chatText" maxlength="500" placeholder="پیام از طرف شما (استریمر)…" autocomplete="off" aria-label="متن پیام">
-      <button class="btn sm" type="submit">ارسال</button>
-    </form>
+    <div class="chatinput-wrap">
+      <div class="emote-suggest" id="emoteSuggest" hidden></div>
+      <div class="emote-pop" id="emotePop" hidden>
+        <input class="emote-search" id="emoteSearch" placeholder="جست‌وجوی ایموت (مثلاً KEKW)…" autocomplete="off" aria-label="جست‌وجوی ایموت">
+        <div class="emote-pop-grid" id="emotePopGrid"></div>
+      </div>
+      <form class="chatinput" id="chatForm">
+        <button class="btn sm ghost emote-btn" id="emoteBtn" type="button" aria-label="انتخاب ایموت" title="ایموت‌ها" aria-expanded="false">☺</button>
+        <input id="chatText" dir="auto" maxlength="500" placeholder="پیام از طرف شما (استریمر)…" autocomplete="off" aria-label="متن پیام">
+        <button class="btn sm" type="submit">ارسال</button>
+      </form>
+    </div>
     <div class="quick" id="quick"></div>
     <div class="row u-jcb-fs13-w2">
       <span>امتیاز شما: <b class="num" id="myPoints">—</b></span>
@@ -109,8 +160,16 @@
   </section>
 
   <aside class="rail" id="rail">
+    <div class="notice bad u-m0" id="cockpitSettingsErr" hidden></div>
+
     <section class="sheet" id="sheetGoal">
-      <h3><span>هدف دونیت</span><small class="muted" id="goalTitleTag">دونوفا</small></h3>
+      <h3>
+        <span>هدف دونیت</span>
+        <div class="row u-gap8">
+          <small class="muted" id="goalTitleTag">دونوفا</small>
+          <button class="btn sm ghost" id="syncDonofaCockpit" type="button">همگام‌سازی</button>
+        </div>
+      </h3>
       <div class="ring-row">
         <div class="ringwrap">
           <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="bar" id="ringBar" cx="60" cy="60" r="52"/></svg>
@@ -121,12 +180,16 @@
           <small class="muted" id="goalNote">از Donofa خوانده می‌شود</small>
         </div>
       </div>
+      <div class="goal-bar-wrap" aria-hidden="true"><div class="goal-bar" id="goalBar"></div></div>
+      <div class="milestone-badge" id="goalMilestone" hidden></div>
       <div class="lrow"><span class="muted">آخرین دونیت</span><span id="lastDon" class="sensitive">—</span></div>
+      <span class="freshness" id="donUpdated">آخرین به‌روزرسانی: —</span>
     </section>
 
     <section class="sheet extra" id="sheetStatus">
-      <h3><span>نبض استریم</span><small class="muted">آمار لحظه‌ای</small></h3>
+      <h3><span>نبض استریم</span><span class="freshness" id="pulseUpdated">آخرین به‌روزرسانی: —</span></h3>
       <div><b id="sTitle">—</b></div>
+      <div class="glance-cat-line"><span>کتگوری:</span> <b id="glanceCatName">—</b></div>
       <div class="kpi-mini-grid">
         <div class="kpi-mini"><small>مدت استریم</small><b class="num" id="kDur">—</b></div>
         <div class="kpi-mini"><small>فالو</small><b class="num" id="kFollows">—</b></div>
@@ -140,7 +203,14 @@
       <h3><span>کتگوری</span><small class="muted">Kick</small></h3>
       <div class="row u-gap10">
         <img class="u-cat-thumb" id="catImg" alt="" width="52" height="70" hidden>
+        <div class="img-err thumb-sm" id="catImgErr" hidden>بدون تصویر</div>
         <div><b id="catName">—</b><div><small class="muted">بیننده‌ی زنده</small> <b class="num" id="catViewers">—</b></div></div>
+      </div>
+      <div class="cat-tabs" id="catTabs" role="tablist" aria-label="دسته‌بندی کتگوری">
+        <button class="chip on" data-ctab="all" type="button">همه</button>
+        <button class="chip" data-ctab="suggested" type="button">پیشنهادی</button>
+        <button class="chip" data-ctab="favorites" type="button">علاقه‌مندی‌ها</button>
+        <button class="chip" data-ctab="trending" type="button">تازه و ترند</button>
       </div>
       <div class="presets" id="catPresets"></div>
       <input id="catSearch" placeholder="جست‌وجوی کتگوری (حداقل ۳ حرف)" autocomplete="off">
@@ -157,6 +227,7 @@
       <h3><span>کنترل‌ها</span><small class="muted" id="muteState"></small></h3>
       <div class="tabs-r" id="drawerTabs" role="tablist">
         <button class="tabbtn on" data-d="dQuick" type="button">سریع</button>
+        <button class="tabbtn" data-d="dEngage" data-feature="giveaways-polls" type="button">قرعه‌کشی / نظر</button>
         <button class="tabbtn" data-d="dTimers" type="button">تایمر</button>
         <button class="tabbtn" data-d="dCmds" type="button">دستور</button>
         <button class="tabbtn" data-d="dSongs" type="button">آهنگ</button>
@@ -211,6 +282,24 @@
       <div class="drawer" id="dQueue">
         <div id="approvalList"></div>
       </div>
+
+      <div class="drawer" id="dEngage">
+        <div id="cRaffleBox"></div>
+        <form class="stack" id="cRaffleForm">
+          <input id="cRaffleTitle" maxlength="100" placeholder="جایزه قرعه‌کشی (مثلاً گیفت ساب)" required>
+          <div class="row u-gap8">
+            <input class="grow" id="cRaffleKw" maxlength="30" value="شرکت" placeholder="کلمه ورود (شرکت)">
+            <button class="btn sm" type="submit">شروع قرعه‌کشی</button>
+          </div>
+        </form>
+        <hr class="u-m600">
+        <div id="cPollBox"></div>
+        <form class="stack" id="cPollForm">
+          <input id="cPollQ" maxlength="160" placeholder="پرسش نظرسنجی زنده" required>
+          <input id="cPollOpts" maxlength="300" placeholder="گزینه‌ها با ویرگول: بله، خیر، شاید" required>
+          <button class="btn sm" type="submit">شروع نظرسنجی</button>
+        </form>
+      </div>
     </section>
   </aside>
 </div>
@@ -234,14 +323,14 @@
   </form>
 </dialog>
 
-<nav class="bottombar" id="bottomBar" aria-label="بخش‌های کاکپیت">
+<nav class="bottombar" id="bottomBar" aria-label="بخش‌های کاکپیت" hidden>
   <button class="on" data-panel="chat" type="button">چت</button>
   <button data-panel="rail" type="button">وضعیت</button>
   <button data-panel="drawer" type="button">کنترل</button>
 </nav>
 
-<script src="/js/common.js?v=4"></script>
-<script src="/js/emotes.js?v=4"></script>
-<script src="/js/cockpit.js?v=4"></script>
+<script src="/js/common.js?v=9"></script>
+<script src="/js/emotes.js?v=9"></script>
+<script src="/js/cockpit.js?v=9"></script>
 </body>
 </html>

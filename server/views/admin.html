@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>پنل مدیریت مالک — PatoghBot</title>
+  <link rel="icon" type="image/png" href="/img/logo.png">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="adm-body">
+  <main id="gateView" class="adm-gate">
+    <section class="adm-gate-card" aria-labelledby="gateTitle">
+      <div class="adm-brand-row">
+        <img src="/img/logo.png" alt="PatoghBot" class="adm-logo">
+        <div>
+          <h1 id="gateTitle">پنل مالک سایت</h1>
+          <p class="adm-sub">دسترسی اختصاصی مدیریت سیستم PatoghBot</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="adm-gate-form" autocomplete="off">
+        <label class="adm-label" for="adminKeyInput">کلید مالک (ADMIN_KEY)</label>
+        <input id="adminKeyInput" class="adm-input ltr" type="password" name="admin_key" placeholder="کلید محرمانه مالک را وارد کنید" required autocomplete="current-password">
+        <div id="gateError" class="adm-alert bad" role="alert" hidden>دسترسی نداری</div>
+        <button id="loginSubmitBtn" class="btn primary full" type="submit">ورود به پنل مالک</button>
+      </form>
+      <p class="adm-gate-note">نشست مدیریت فقط در حافظه موقت این صفحه نگهداری می‌شود و تمام عملیات ثبت می‌گردد.</p>
+    </section>
+  </main>
+
+  <div id="adminShell" class="adm-shell" hidden>
+    <header class="adm-head">
+      <div class="adm-head-brand">
+        <img src="/img/logo.png" alt="PatoghBot" class="adm-logo-sm">
+        <div>
+          <strong class="adm-head-title">پنل مدیریت مالک</strong>
+          <span id="actorMeta" class="adm-head-meta">مالک سایت</span>
+        </div>
+      </div>
+      <div class="adm-head-actions">
+        <button id="refreshTabBtn" class="btn sm ghost" type="button">به‌روزرسانی</button>
+        <button id="logoutBtn" class="btn sm danger-ghost" type="button">خروج</button>
+      </div>
+    </header>
+
+    <div class="adm-layout">
+      <nav class="adm-nav" aria-label="بخش‌های پنل مدیریت">
+        <button type="button" class="adm-tab active" data-tab="overview">نمای کلی</button>
+        <button type="button" class="adm-tab" data-tab="streamers">استریمرها</button>
+        <button type="button" class="adm-tab" data-tab="flags">قابلیت‌های سراسری</button>
+        <button type="button" class="adm-tab" data-tab="commands">دستورهای سراسری</button>
+        <button type="button" class="adm-tab" data-tab="health">سلامت و لاگ‌ها</button>
+        <button type="button" class="adm-tab" data-tab="broadcast">اعلان تلگرام</button>
+        <button type="button" class="adm-tab" data-tab="support">پشتیبانی و راهنما</button>
+        <button type="button" class="adm-tab" data-tab="plans">پلن‌ها</button>
+      </nav>
+
+      <section class="adm-main" aria-live="polite">
+        <div id="panelOverview" class="adm-panel"></div>
+        <div id="panelStreamers" class="adm-panel" hidden></div>
+        <div id="panelFlags" class="adm-panel" hidden></div>
+        <div id="panelCommands" class="adm-panel" hidden></div>
+        <div id="panelHealth" class="adm-panel" hidden></div>
+        <div id="panelBroadcast" class="adm-panel" hidden></div>
+        <div id="panelSupport" class="adm-panel" hidden></div>
+        <div id="panelPlans" class="adm-panel" hidden></div>
+      </section>
+    </div>
+  </div>
+
+  <div id="confirmDialog" class="adm-modal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
+    <div class="adm-modal-card">
+      <h2 id="confirmTitle">تایید نهایی</h2>
+      <p id="confirmDesc" class="adm-sub"></p>
+      <pre id="confirmPreview" class="adm-preview" hidden></pre>
+      <div class="adm-modal-actions">
+        <button id="confirmCancelBtn" class="btn ghost" type="button">انصراف</button>
+        <button id="confirmOkBtn" class="btn primary" type="button">تایید و اجرا</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#050807">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=4">
+<link rel="stylesheet" href="/css/app.css?v=9">
 </head>
 <body class="page-connections">
 <a class="skip" href="#main">رفتن به محتوای صفحه</a>
@@ -21,8 +21,9 @@
     <a href="/">خانه</a>
     <a href="/cockpit.html">کاکپیت زنده</a>
     <a href="/dashboard.html">داشبورد</a>
+    <a href="/connections.html" aria-current="page">اتصال‌ها</a>
     <a href="/qr.html">ورود با QR</a>
-    <a href="/status.html">وضعیت سرویس</a>
+    <a href="/docs.html">راهنما</a>
   </nav>
   <div class="grow"></div>
   <div class="row">
@@ -34,52 +35,101 @@
   <section class="card u-mt16">
     <div class="row u-jcb-g16">
       <div>
-        <h1 class="u-fs-h2-m0">اتصال‌ها</h1>
-        <p class="muted u-m600">وضعیت Kick، Donofa و تلگرام. حالت واقعی از سرور خوانده می‌شود.</p>
+        <h1 class="u-fs-h2-m0">مرکز اتصال‌ها و راه‌اندازی</h1>
+        <p class="muted u-m600">Kick، مادریتور شدن PATOGHbot، تلگرام (خصوصی یا گروه) و Donofa — همه‌چیز در یک صفحه با بررسی زنده.</p>
       </div>
       <div class="seg" role="group" aria-label="حالت نمایش">
         <button type="button" data-mode="live" class="on">زنده</button>
         <button type="button" data-mode="demo">نمایشی</button>
       </div>
     </div>
-    <div class="notice" id="modeNote" hidden></div>
+    <div class="notice u-mt10" id="modeNote" hidden></div>
+  </section>
+
+  <!-- 4-Step Setup Wizard -->
+  <section class="wiz-card u-mt-gap" id="setupWizard" aria-label="ویزارد راه‌اندازی PatoghBot">
+    <div class="wiz-head">
+      <div class="ring-row">
+        <div class="ringwrap">
+          <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="bar" id="wizRingBar" cx="60" cy="60" r="52"/></svg>
+          <b id="wizPct">۰٪</b>
+        </div>
+        <div>
+          <h2 class="u-fs-h4-m0">پیشرفت راه‌اندازی کانال</h2>
+          <p class="muted u-m600" id="wizSummary">در حال بررسی مراحل…</p>
+        </div>
+      </div>
+      <div class="row" id="wizNextWrap"></div>
+    </div>
+    <div class="wiz-grid" id="wizSteps"></div>
   </section>
 
   <div class="cols u-mt-gap">
-    <section class="card">
-      <h3>Kick</h3>
-      <p class="muted u-fs14">ورود استریمر و حساب ربات، با OAuth 2.1 و PKCE.</p>
-      <span class="status" id="kickStatus"><i></i><span>در حال بررسی…</span></span>
-      <div class="row" id="kickAction"></div>
-      <div class="notice bad" id="scopeNotice" hidden></div>
-      <div id="modWizard" hidden>
-        <p class="muted u-fs14-m126">برای اینکه ربات بتواند پیام بفرستد و پیام حذف کند، در چت خودتان این را بنویسید:</p>
-        <div class="row"><code class="ltr" id="modCmd">/mod PatoghKickBot</code><button type="button" class="btn sm ghost" id="modCopy">کپی</button></div>
-        <div class="row u-mt10"><button type="button" class="btn sm" id="modVerify">تأیید اتصال</button><span class="status" id="modStatus"><i></i><span>هنوز بررسی نشده</span></span></div>
-        <p class="muted u-fs13-m600" id="modNote"></p>
+    <section class="card" id="kick-connect">
+      <div class="row between">
+        <h3 class="u-m0">۱. کانال Kick</h3>
+        <span class="status" id="kickStatus"><i></i><span>در حال بررسی…</span></span>
       </div>
+      <p class="muted u-fs14">ورود استریمر با OAuth 2.1 و PKCE برای خواندن چت زنده، رویدادها، عنوان و تغییر کتگوری.</p>
+      <div class="row" id="kickAction"></div>
+      <small class="muted u-fs13-m600" id="kickCheckedNote"></small>
+      <div class="notice bad u-mt10" id="scopeNotice" hidden></div>
     </section>
 
-    <section class="card">
-      <h3>Donofa</h3>
-      <p class="muted u-fs14">دونیت‌ها، هدف و برترین‌ها با کلید Donofa خودتان؛ کلید برای هر کانال جداگانه روی سرور ذخیره و پیش از ثبت بررسی می‌شود.</p>
-      <span class="status" id="donofaStatus"><i></i><span>در حال بررسی…</span></span>
-      <p class="muted u-fs13-m800">کلید پس از ثبت دوباره در صفحه نشان داده نمی‌شود. برای تعویض یا قطع اتصال از دکمه‌ها استفاده کنید.</p>
+    <section class="card" id="bot-mod">
+      <div class="row between">
+        <h3 class="u-m0">۲. مادریتور کردن PATOGHbot</h3>
+        <span class="status" id="modStatus"><i></i><span>بررسی نشده</span></span>
+      </div>
+      <div class="mod-verified-pill u-mt10" id="modVerifiedBadge" hidden>✓ مادریتور تایید شد — PATOGHbot دسترسی ارسال پیام، پین و اجرای دستورها را دارد.</div>
+      <div id="modGuideWrap">
+        <p class="muted u-fs14">برای پاسخ ربات، نظرسنجی و قرعه‌کشی، در چت کانال خودتان این دستور را بفرستید و سپس بررسی را بزنید:</p>
+        <div class="code-copy-row">
+          <small class="muted">دستور چت</small>
+          <code class="ltr code-ellipsis" id="modCmd">/mod PATOGHbot</code>
+          <button type="button" class="btn sm ghost" id="modCopy">کپی</button>
+        </div>
+      </div>
+      <div class="row u-mt10">
+        <button type="button" class="btn sm" id="modVerify">بررسی وضعیت مادریتور</button>
+        <a class="btn sm ghost" href="/auth/kick/start?role=bot">اتصال حساب ربات</a>
+      </div>
+      <small class="muted u-fs13-m600" id="modNote">آخرین بررسی: هنوز بررسی نشده</small>
+    </section>
+
+    <section class="card" id="telegram">
+      <div class="row between">
+        <h3 class="u-m0">۳. تلگرام (چت خصوصی یا گروه)</h3>
+        <span class="status" id="telegramStatus"><i></i><span>در حال بررسی…</span></span>
+      </div>
+      <p class="muted u-fs14">دریافت گزارش خودکار پایان استریم و کنترل سریع با <bdi class="ltr">/live</bdi>، <bdi class="ltr">/title</bdi>، <bdi class="ltr">/category</bdi>، <bdi class="ltr">/say</bdi>، <bdi class="ltr">/pause</bdi> و <bdi class="ltr">/week</bdi>.</p>
+      <small class="muted" id="telegramMetaNote">با زدن «اتصال به تلگرام»، پیوند اختصاصی ساخته می‌شود و پس از تایید Start در تلگرام، وضعیت به‌صورت خودکار متصل می‌شود.</small>
+      <div class="stack u-mt10" id="telegramLinkBox" hidden>
+        <div class="code-copy-row">
+          <small class="muted">دستور گروه</small>
+          <code class="ltr code-ellipsis" id="telegramStartCmd">—</code>
+          <button class="btn sm ghost" id="copyTelegramStart" type="button">کپی</button>
+        </div>
+      </div>
+      <div class="notice bad u-mt10" id="telegramErrNote" hidden></div>
+      <div class="row u-mt10" id="telegramAction"></div>
+    </section>
+
+    <section class="card" id="donofa">
+      <div class="row between">
+        <h3 class="u-m0">۴. Donofa</h3>
+        <span class="status" id="donofaStatus"><i></i><span>در حال بررسی…</span></span>
+      </div>
+      <p class="muted u-fs14">دونیت‌های زنده، حلقه هدف و برترین حامیان با کلید Donofa خودتان؛ با ثبت کلید بلافاصله همگام‌سازی انجام می‌شود.</p>
+      <small class="muted" id="donofaSyncNote">آخرین بررسی: —</small>
       <div class="stack u-mt14" id="donofaAction"></div>
-    </section>
-
-    <section class="card">
-      <h3>تلگرام</h3>
-      <p class="muted u-fs14">دستورهای /live، /title، /category، /say، /addsong، /queue، /delete، /pause، /resume و /week؛ گزارش پایان استریم خودکار می‌رسد.</p>
-      <span class="status" id="telegramStatus"><i></i><span>در حال بررسی…</span></span>
-      <p class="muted u-fs13-m0">توکن ربات فقط سمت سرور است.</p>
-      <div class="row" id="telegramAction"></div>
     </section>
   </div>
 
   <section class="card u-mt-gap">
-    <h3>تنظیم Redirect URL و دسترسی‌های Kick</h3>
-    <p class="u-fs14-m0">اگر در صفحه‌ی Kick خطای <code class="ltr">{"message":"invalid authorization request"}</code> می‌بینید، نشانی بازگشت (Redirect URL) زیر را عیناً در تنظیمات اپ Kick اضافه کنید و همهٔ Scopeهای زیر را فعال نمایید:</p>
+    <h3>تنظیم Redirect URL و دسترسی‌های Kick در داشبورد Kick</h3>
+    <p class="u-fs14-m0">اگر در صفحه‌ی Kick خطای <code class="ltr">{"message":"invalid authorization request"}</code> می‌بینید، نشانی بازگشت (Redirect URL) زیر را عیناً بدون اسلش انتهایی در اپ <bdi>PatoghKickBot</bdi> اضافه کنید:</p>
+    <div class="notice warn u-mt10" id="redirectWarn" hidden></div>
     <div class="stack u-mt10">
       <div class="code-copy-row">
         <small class="muted">Redirect URL</small>
@@ -97,7 +147,7 @@
         <button class="btn sm ghost" id="copyKickScopes" type="button">کپی</button>
       </div>
     </div>
-    <p class="u-fs13-m800 muted">ورود اصلی از ۵ دسترسی استاندارد Kick (<code class="ltr">user:read channel:read channel:write chat:write events:subscribe</code>) استفاده می‌کند. در صورت نیاز به بن و حذف پیام و فعال‌کردن آن‌ها در اپ Kick، می‌توانید با دسترسی مادریشن هم وارد شوید.</p>
+    <p class="u-fs13-m600 muted" id="redirectSourceNote"></p>
     <div class="row u-mt10">
       <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود با Kick</a>
       <a class="btn sm ghost" href="/auth/kick/start?role=streamer&scope=moderation">ورود با دسترسی مادریشن</a>
@@ -106,13 +156,15 @@
   </section>
 
   <section class="card u-mt-gap">
-    <h3>وضعیت API</h3>
-    <span class="status" id="apiStatus"><i></i><span>در حال بررسی…</span></span>
-    <p class="muted u-fs13-m0">این خط از <bdi>/api/status</bdi> خوانده می‌شود.</p>
+    <div class="row between">
+      <h3 class="u-m0">وضعیت API</h3>
+      <span class="status" id="apiStatus"><i></i><span>در حال بررسی…</span></span>
+    </div>
+    <p class="muted u-fs13-m600" id="apiMetaNote">خوانده‌شده از <bdi>/api/status</bdi>.</p>
   </section>
 </main>
 
-<script src="/js/common.js?v=4"></script>
-<script src="/js/connections.js?v=4"></script>
+<script src="/js/common.js?v=9"></script>
+<script src="/js/connections.js?v=9"></script>
 </body>
 </html>

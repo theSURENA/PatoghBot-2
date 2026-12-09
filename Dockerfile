@@ -14,9 +14,11 @@ RUN npm install --omit=dev
 
 COPY . .
 
+RUN mkdir -p /app/data
+
 ENV NODE_ENV=production \
     PORT=3000 \
-    DB_PATH=/tmp/patoghbot.db
+    DB_PATH=/app/data/patoghbot.db
 
 EXPOSE 8080
 

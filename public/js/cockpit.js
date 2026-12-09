@@ -1,11 +1,42 @@
 (function () {
-  const { $, $$, el, api, toast, fmt, toFa, clock, colorFor, countUp, ring, guardSoon } = PB;
+  const { $, $$, el, api, toast, fmt, toFa, clock, freshnessText, colorFor, countUp, ring, emptyState, guardSoon } = PB;
 
   const MAX_ROWS = 400;
-  const BADGES = { moderator: ['mod', 'مادریشن'], vip: ['vip', 'VIP'], subscriber: ['sub', 'ساب'], og: ['og', 'OG'], founder: ['og', 'بنیان‌گذار'], bot: ['bot', 'ربات'], broadcaster: ['broadcaster', 'استریمر'] };
-  const IMPORTANT = ['moderator', 'vip', 'subscriber', 'og', 'founder'];
+  const KNOWN_BOTS = new Set(['botrix', 'kickbot', 'patoghbot', 'patoghkickbot', 'streamelements', 'nightbot']);
+  const BADGE_META = {
+    broadcaster: { cls: 'broadcaster', label: 'استریمر', icon: 'M4 8l4 4 4-6 4 6 4-4v9H4z' },
+    moderator: { cls: 'mod', label: 'مادریشن', icon: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z' },
+    vip: { cls: 'vip', label: 'VIP', icon: 'M6 4h12l3 5-9 11L3 9z' },
+    subscriber: { cls: 'sub', label: 'ساب', icon: 'M12 3l2.6 5.4 6 .9-4.3 4.2 1 6-5.3-2.8-5.3 2.8 1-6L3.4 9.3l6-.9z' },
+    sub_gifter: { cls: 'sub_gifter', label: 'هدیه ساب', icon: 'M20 12v8H4v-8M2 7h20v5H2zM12 20V7M12 7c-1.5 0-3-1.2-3-2.5S10.5 2 12 4c1.5-2 3-1 3 .5S13.5 7 12 7z' },
+    founder: { cls: 'og', label: 'بنیان‌گذار', icon: 'M12 3c3.5 3.5 5 6 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 3 3.5-1-3 0-6 0-8z' },
+    og: { cls: 'og', label: 'OG', icon: 'M12 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM8.5 14l-1.5 7 5-2.5 5 2.5-1.5-7' },
+    verified: { cls: 'verified', label: 'تأییدشده', icon: 'M12 2l2.4 2.1 3.1-.3.8 3 2.7 1.6-1 3 1 3-2.7 1.6-.8 3-3.1-.3L12 22l-2.4-2.1-3.1.3-.8-3-2.7-1.6 1-3-1-3 2.7-1.6.8-3 3.1.3zM9 12l2 2 4-4' },
+    staff: { cls: 'staff', label: 'تیم Kick', icon: 'M13 2L4 14h7l-1 8 9-12h-7z' },
+    top_chatter: { cls: 'top_chatter', label: 'تاپ چتر', icon: 'M12 2l2.9 6.1 6.7.9-4.8 4.7 1.1 6.7L12 17.2 6.1 20.4l1.1-6.7L2.4 9l6.7-.9z' },
+    bot: { cls: 'bot', label: 'ربات', icon: 'M5 8h14v10H5zM9 4h6M12 4v4M9 13h.01M15 13h.01' },
+  };
+  const IMPORTANT = ['moderator', 'vip', 'subscriber', 'sub_gifter', 'og', 'founder', 'verified', 'staff'];
   const SIZES = { sm: '13.5px', md: '15px', lg: '17px', xl: '19px' };
   const KEYS = { size: 'pb_chat_size', ts: 'pb_chat_ts', mode: 'pb_mode' };
+  const DEFAULT_EMOTES = [
+    { id: '37226', name: 'KEKW', scope: 'global' },
+    { id: '37228', name: 'PogU', scope: 'global' },
+    { id: '37229', name: 'PepeLaugh', scope: 'global' },
+    { id: '37230', name: 'Sadge', scope: 'global' },
+    { id: '37231', name: 'LULW', scope: 'global' },
+    { id: '37232', name: 'catJAM', scope: 'global' },
+    { id: '37233', name: 'HYPERS', scope: 'global' },
+    { id: '37234', name: 'FeelsStrongMan', scope: 'global' },
+    { id: '37235', name: 'PepeHands', scope: 'global' },
+    { id: '37236', name: 'monkaS', scope: 'global' },
+    { id: '37239', name: 'EZ', scope: 'global' },
+    { id: '37240', name: 'Clap', scope: 'global' },
+    { id: '37242', name: 'modCheck', scope: 'global' },
+    { id: '37243', name: 'GIGACHAD', scope: 'global' },
+    { id: '37244', name: 'AYAYA', scope: 'global' },
+    { id: '37246', name: 'catKISS', scope: 'global' },
+  ];
 
   const S = {
     mode: 'mod',
@@ -14,6 +45,7 @@
     size: localStorage.getItem(KEYS.size) || 'md',
     ts: localStorage.getItem(KEYS.ts) !== '0',
     settings: {},
+    settingsError: null,
     donors: new Set(),
     pinned: null,
     reply: null,
@@ -22,8 +54,17 @@
     stick: true,
     unseen: 0,
     cat: null,
+    catTab: 'all',
+    catData: { favorites: [], suggested: [], trending: [], recent: [], popular: [] },
+    emotes: [...DEFAULT_EMOTES],
+    suggestList: [],
+    suggestIdx: 0,
+    lastGoalPct: null,
+    activeRaffle: null,
+    activePoll: null,
     wsState: 'opening',
     conn: null,
+    connections: null,
     demo: false,
     allChat: [],
   };
@@ -34,9 +75,8 @@
   let catTimer = 0;
   let commandTimer = 0;
   let chatSearchTimer = 0;
-  let demoAutoTimer = 0;
 
-  // ---------- interactive preview state (when not signed in yet) ----------
+  // ---------- explicit interactive preview state (only via ?demo=1 or button) ----------
   const DEMO = (() => {
     const now = Date.now();
     return {
@@ -106,11 +146,30 @@
         { id: 2, title: 'Daft Punk — Instant Crush', requested_by: 'Mahan', status: 'queued' },
       ],
       categories: [
-        { id: 15, name: 'Just Chatting', viewers: 48200, thumbnail: '' },
-        { id: 3, name: 'Grand Theft Auto V', viewers: 31400, thumbnail: '' },
-        { id: 18, name: 'VALORANT', viewers: 27900, thumbnail: '' },
-        { id: 29, name: 'Counter-Strike 2', viewers: 24100, thumbnail: '' },
+        { id: 15, name: 'Just Chatting', viewers: 48200, thumbnail: '', favorite: true, use_count: 8 },
+        { id: 3, name: 'Grand Theft Auto V', viewers: 31400, thumbnail: '', favorite: false, use_count: 5 },
+        { id: 18, name: 'VALORANT', viewers: 27900, thumbnail: '', favorite: false, use_count: 3 },
+        { id: 29, name: 'Counter-Strike 2', viewers: 24100, thumbnail: '', favorite: false, use_count: 2 },
       ],
+      favorites: [15],
+      active_raffle: {
+        id: 1,
+        title: '۱ ماه اشتراک گیفت ساب',
+        keyword: 'شرکت',
+        status: 'open',
+        entries_count: 14,
+      },
+      active_poll: {
+        id: 1,
+        question: 'بازی بعدی امشب چی باشه؟',
+        status: 'open',
+        total_votes: 22,
+        options: [
+          { index: 1, label: 'VALORANT', votes: 12, percent: 55 },
+          { index: 2, label: 'GTA V RP', votes: 7, percent: 32 },
+          { index: 3, label: 'چت آزاد', votes: 3, percent: 14 },
+        ],
+      },
     };
   })();
 
@@ -123,16 +182,46 @@
   ];
   let burstIdx = 0;
 
+  function setStage(stage) {
+    $('#cockpitSkeleton').hidden = stage !== 'loading';
+    $('#cockpitAuthStage').hidden = stage !== 'login' && stage !== 'error';
+    $('#cockpitLoginCard').hidden = stage !== 'login';
+    $('#cockpitErrorCard').hidden = stage !== 'error';
+    $('#cockpit').hidden = stage !== 'ready';
+    $('#bottomBar').hidden = stage !== 'ready';
+  }
+
+  function clearChatLoading(stateCls, label) {
+    const state = $('#chatState');
+    if (!state) return;
+    state.className = `status ${stateCls}`.trim();
+    state.lastElementChild.textContent = label;
+  }
+
+  function showAuthPrompt() {
+    if (S.demo) return;
+    clearChatLoading('bad', 'نیاز به ورود');
+    setStage('login');
+    S.wsState = 'auth';
+    renderConnection();
+  }
+
+  function showLoadError(msg) {
+    clearChatLoading('bad', 'خطا در بارگذاری');
+    if ($('#cockpitErrorText')) $('#cockpitErrorText').textContent = msg || 'ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.';
+    setStage('error');
+    S.wsState = 'down';
+    renderConnection();
+  }
+
   async function requestApi(path, opts = {}) {
-    if (!S.demo) {
-      try {
-        return await api(path, opts);
-      } catch (e) {
-        if (e.status !== 401) throw e;
-        enterDemoMode();
-      }
+    if (S.demo) return handleDemoApi(path, opts);
+    try {
+      return await api(path, opts);
+    } catch (e) {
+      if (e.status === 401) showAuthPrompt();
+      throw e;
     }
-    return handleDemoApi(path, opts);
   }
 
   function handleDemoApi(path, opts = {}) {
@@ -142,6 +231,7 @@
     if (path === '/cockpit') {
       const pinned = DEMO.chat.find((m) => m.pinned && !m.deleted) || null;
       return {
+        fetched_at: Date.now(),
         status: { ...DEMO.status },
         counters: { ...DEMO.counters },
         chat: DEMO.chat.filter((m) => !m.deleted),
@@ -153,9 +243,16 @@
         self: { ...DEMO.self },
         quota: { ...DEMO.quota },
         settings: { ...DEMO.settings },
+        settings_error: null,
         role: 'owner',
         songs: DEMO.songs.filter((s) => s.status === 'queued' || s.status === 'playing'),
+        active_raffle: DEMO.active_raffle,
+        active_poll: DEMO.active_poll,
         connection: { status: 'ok' },
+        connections: {
+          webhook: { status: 'ok' },
+          donofa: { configured: true, status: 'connected', last_sync_at: Date.now(), error: null },
+        },
       };
     }
 
@@ -203,7 +300,7 @@
           }), 280);
         }
       }
-      return { ok: true, id };
+      return { ok: true, id, demo: true };
     }
 
     const chatMatch = /^\/chat\/([^/]+)\/(pin|delete|approve)$/.exec(path);
@@ -225,6 +322,7 @@
           DEMO.chat.forEach((m) => { m.pinned = false; });
           msg.pinned = nextPin;
           onMessage({ type: 'pinned', data: nextPin ? msg : null });
+          return { ok: true, pinned: nextPin, message: nextPin ? msg : null };
         }
       }
       return { ok: true };
@@ -255,13 +353,80 @@
     }
 
     if (path === '/categories/defaults') {
-      return { recent: DEMO.categories.slice(0, 2), popular: DEMO.categories };
+      const favSet = new Set(DEMO.favorites);
+      const all = DEMO.categories.map((c) => ({ ...c, favorite: favSet.has(c.id) }));
+      return {
+        favorites: all.filter((c) => c.favorite),
+        suggested: [...all].sort((a, b) => (b.use_count || 0) - (a.use_count || 0)),
+        trending: all,
+        recent: all.slice(0, 2),
+        popular: all,
+      };
+    }
+
+    if (path === '/categories/favorite' && method === 'POST') {
+      const cid = Number(body.id);
+      const idx = DEMO.favorites.indexOf(cid);
+      if (idx >= 0) DEMO.favorites.splice(idx, 1);
+      else DEMO.favorites.push(cid);
+      return { favorited: idx < 0 };
+    }
+
+    if (path === '/emotes') {
+      return { items: [...DEFAULT_EMOTES] };
+    }
+
+    if (path === '/donofa/sync' && method === 'POST') {
+      DEMO.goal.current = Math.min(DEMO.goal.target, DEMO.goal.current + 100000);
+      return { ok: true, goal: { ...DEMO.goal }, synced_at: Date.now() };
+    }
+
+    if (path === '/raffles' && method === 'POST') {
+      DEMO.active_raffle = {
+        id: ++DEMO.seq,
+        title: body.title || 'قرعه‌کشی جدید',
+        keyword: body.keyword || 'شرکت',
+        status: 'open',
+        entries_count: 1,
+      };
+      return { ok: true, item: DEMO.active_raffle };
+    }
+    const rDraw = /^\/raffles\/(\d+)\/draw$/.exec(path);
+    if (rDraw && method === 'POST') {
+      const winner = 'AmirHossein';
+      const item = { ...(DEMO.active_raffle || {}), status: 'drawn', winner_username: winner };
+      DEMO.active_raffle = null;
+      return { ok: true, item };
+    }
+    const rClose = /^\/raffles\/(\d+)\/close$/.exec(path);
+    if (rClose && method === 'POST') {
+      DEMO.active_raffle = null;
+      return { ok: true };
+    }
+    if (path === '/polls' && method === 'POST') {
+      const opts = Array.isArray(body.options) ? body.options : [];
+      DEMO.active_poll = {
+        id: ++DEMO.seq,
+        question: body.question || 'نظرسنجی',
+        status: 'open',
+        total_votes: 0,
+        options: opts.map((label, i) => ({ index: i + 1, label, votes: 0, percent: 0 })),
+      };
+      return { ok: true, item: DEMO.active_poll };
+    }
+    const pClose = /^\/polls\/(\d+)\/close$/.exec(path);
+    if (pClose && method === 'POST') {
+      DEMO.active_poll = null;
+      return { ok: true };
     }
 
     if (path.startsWith('/categories/search')) {
       const q = new URLSearchParams(path.split('?')[1] || '').get('q') || '';
+      const favSet = new Set(DEMO.favorites);
       return {
-        items: DEMO.categories.filter((c) => c.name.toLowerCase().includes(q.toLowerCase())),
+        items: DEMO.categories
+          .filter((c) => c.name.toLowerCase().includes(q.toLowerCase()))
+          .map((c) => ({ ...c, favorite: favSet.has(c.id) })),
       };
     }
 
@@ -314,7 +479,7 @@
       const sid = Number(songMatch[1]);
       const s = DEMO.songs.find((x) => x.id === sid);
       if (s) s.status = body.status;
-      renderSongs(DEMO.songs.filter((x) => x.status === 'queued' || s.status === 'playing'));
+      renderSongs(DEMO.songs.filter((s) => s.status === 'queued' || s.status === 'playing'));
       return { ok: true };
     }
 
@@ -367,6 +532,15 @@
     DEMO.samples = [...DEMO.samples.slice(-11), { at: Date.now(), viewers: bump }];
     countUp($('#hViewers'), bump);
     renderSpark(DEMO.samples);
+    updateFreshness('pulse', Date.now());
+  }
+
+  function flashGoalCard() {
+    const sheet = $('#sheetGoal');
+    if (!sheet || PB.reduce()) return;
+    sheet.classList.remove('don-flash');
+    void sheet.offsetWidth;
+    sheet.classList.add('don-flash');
   }
 
   function simulateDemoDonation() {
@@ -385,6 +559,8 @@
     DEMO.events.unshift(ev);
     renderGoal(DEMO.goal);
     renderLastDonation(d);
+    flashGoalCard();
+    updateFreshness('don', Date.now());
     countUp($('#hDon'), DEMO.counters.donations_total);
     addEvent(ev);
     toast(`دونیت ${fmt(d.amount)} تومان از ${d.donor}`);
@@ -396,7 +572,6 @@
     $('#previewBanner').hidden = false;
     S.wsState = 'demo';
     renderConnection();
-    // Try hydrating real public Kick categories for gorgeous artwork cards in preview mode.
     fetch('/api/public-categories', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -412,27 +587,49 @@
         }
       })
       .catch(() => {});
-
-    if (!demoAutoTimer) {
-      demoAutoTimer = setInterval(() => {
-        if (!document.hidden && S.demo) simulateDemoMessage();
-      }, 9500);
-    }
   }
 
   const run = (fn) => Promise.resolve().then(fn).catch((e) => {
     if (e.status === 401 && !S.demo) {
-      enterDemoMode();
-      return run(fn);
+      showAuthPrompt();
+      return;
     }
     toast(e.message, true);
   });
 
+  function updateFreshness(kind, ts = Date.now()) {
+    const label = S.demo ? 'پیش‌نمایش — دادهٔ واقعی نیست' : freshnessText(ts);
+    if (kind === 'chat' && $('#chatUpdated')) $('#chatUpdated').textContent = label;
+    if (kind === 'pulse' && $('#pulseUpdated')) $('#pulseUpdated').textContent = label;
+    if (kind === 'don' && $('#donUpdated')) $('#donUpdated').textContent = label;
+  }
+
   // ---------- chat rendering (textContent only: nothing from chat is ever parsed as HTML) ----------
 
   const badgeType = (badge) => String(typeof badge === 'string' ? badge : badge?.type || '').toLowerCase();
-  const isBot = (badges) => (badges || []).some((b) => badgeType(b) === 'bot');
+  const isBotMsg = (m) => {
+    const uname = String(m?.username || '').trim().toLowerCase();
+    if (KNOWN_BOTS.has(uname)) return true;
+    return (m?.badges || []).some((b) => badgeType(b) === 'bot');
+  };
   const isImportant = (m) => !!m.flagged || (m.badges || []).some((b) => IMPORTANT.includes(badgeType(b)));
+
+  function badgeSvg(pathD) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'badge-ico');
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', pathD);
+    svg.append(p);
+    return svg;
+  }
 
   function appendEmotes(node, text) {
     const segs = (window.PB.emoteSegments || ((t) => [{ text: t }]))(text);
@@ -450,14 +647,23 @@
     });
   }
 
-  function badgeNodes(list) {
-    return (list || []).map((b) => {
+  function badgeNodes(mOrList) {
+    const rawList = Array.isArray(mOrList) ? mOrList : (mOrList?.badges || []);
+    const list = [...rawList];
+    const uname = !Array.isArray(mOrList) ? String(mOrList?.username || '').trim().toLowerCase() : '';
+    if (uname && KNOWN_BOTS.has(uname) && !list.some((b) => badgeType(b) === 'bot')) {
+      list.unshift({ type: 'bot' });
+    }
+    return list.map((b) => {
       const type = badgeType(b);
-      const known = BADGES[type];
-      const text = known ? known[1] : (typeof b === 'object' && b ? b.text : '');
+      const known = BADGE_META[type];
+      const text = known ? known.label : (typeof b === 'object' && b ? b.text : '');
       if (!text) return null;
       const count = typeof b === 'object' && b ? Number(b.count) : 0;
-      return el('span', `badge ${known ? known[0] : ''}`, text + (count > 1 ? ` ${toFa(count)}` : ''));
+      const span = el('span', `badge ${known ? known.cls : ''}`);
+      if (known?.icon) span.append(badgeSvg(known.icon));
+      span.append(document.createTextNode(text + (count > 1 ? ` ${toFa(count)}` : '')));
+      return span;
     }).filter(Boolean);
   }
 
@@ -471,7 +677,7 @@
       commands: !!m.is_command,
       donations: donor,
       mod: !!m.flagged,
-      bot: isBot(m.badges),
+      bot: isBotMsg(m),
     }[S.filter] ?? true;
     return matchesFilter && (!S.query || `${username} ${content}`.toLocaleLowerCase().includes(S.query.toLocaleLowerCase()));
   }
@@ -507,21 +713,22 @@
   }
 
   function msgNode(m) {
+    const botUser = isBotMsg(m);
     const cls = ['cmsg'];
     if (m.flagged) cls.push('flagged');
-    if (isBot(m.badges)) cls.push('bot');
+    if (botUser) cls.push('bot');
     if (m.is_command) cls.push('cmd');
     const node = el('article', cls.join(' '));
     node.dataset.id = m.id;
 
     const meta = el('div', 'meta');
-    meta.append(...badgeNodes(m.badges));
+    meta.append(...badgeNodes(m));
     const who = el('b', 'who', m.username);
     who.dir = 'auto';
     who.style.color = m.color || colorFor(m.username);
     meta.append(who);
     if (m.flagged && m.flag_reason) meta.append(el('span', 'badge moderation-reason', `بررسی: ${m.flag_reason}`));
-    if (S.ts) meta.append(el('span', 'mtime num', clock(m.created_at)));
+    if (S.ts) meta.append(el('span', 'mtime num', toFa(clock(m.created_at))));
 
     let rep = null;
     if (m.reply_to_username) {
@@ -530,14 +737,21 @@
       rep.append(el('b', '', `در پاسخ به ${m.reply_to_username}: `), el('span', '', m.reply_to_content || ''));
     }
 
+    const hasRtl = /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(m.content || ''));
     const text = el('div', 'text');
-    text.dir = 'auto';
+    text.dir = hasRtl ? 'rtl' : 'ltr';
     if (m.is_command) text.append(el('span', 'cmd', m.content));
     else appendEmotes(text, m.content);
 
     const acts = el('div', 'acts');
-    if (!isBot(m.badges)) acts.append(actionBtn('پاسخ', () => startReply(m), 'chip'));
-    const pinButton = actionBtn(m.pinned ? 'برداشتن پین' : 'پین', () => requestApi(`/chat/${encodeURIComponent(m.id)}/pin`, { method: 'POST' }));
+    if (!botUser) acts.append(actionBtn('پاسخ', () => startReply(m), 'chip'));
+    const pinButton = actionBtn(m.pinned ? 'برداشتن پین' : 'پین', async () => {
+      const res = await requestApi(`/chat/${encodeURIComponent(m.id)}/pin`, { method: 'POST' });
+      if (res && typeof res.pinned === 'boolean') {
+        S.allChat.forEach((x) => { x.pinned = res.pinned && String(x.id) === String(m.id); });
+        renderPinned(res.pinned ? (res.message || { ...m, pinned: true }) : null);
+      }
+    });
     pinButton.dataset.pinAction = '';
     acts.append(
       pinButton,
@@ -545,7 +759,7 @@
     );
     acts.lastElementChild.dataset.feature = 'moderation-delete';
     const senderId = Number(m.sender_id);
-    if (!isBot(m.badges) && Number.isSafeInteger(senderId) && senderId > 0) {
+    if (!botUser && Number.isSafeInteger(senderId) && senderId > 0) {
       acts.append(
         actionBtn('تایم‌اوت', () => openModeration(m, 'timeout'), 'chip'),
         actionBtn('بن', () => openModeration(m, 'ban'), 'chip'),
@@ -585,10 +799,11 @@
     S.allChat.push(m);
     if (S.allChat.length > MAX_ROWS) S.allChat.shift();
     updateModBadge();
+    updateFreshness('chat', Date.now());
     if (!passes(m)) return;
     const list = $('#chatList');
     const stick = S.stick || nearBottom();
-    list.querySelector('.empty')?.remove();
+    list.querySelector('.empty, .empty-state')?.remove();
     list.append(msgNode(m));
     while (list.childElementCount > MAX_ROWS) list.firstElementChild.remove();
     if (stick) list.scrollTop = list.scrollHeight;
@@ -602,22 +817,31 @@
     const list = $('#chatList');
     const visible = items.filter(passes);
     list.replaceChildren(...visible.map(msgNode));
-    if (!visible.length) list.append(el('p', 'empty chat-empty', 'پیامی با این فیلتر پیدا نشد'));
+    if (!visible.length) {
+      list.append(emptyState({
+        icon: 'chat',
+        title: items.length ? 'پیامی با این فیلتر پیدا نشد' : 'هنوز پیامی ثبت نشده',
+        note: items.length ? 'فیلتر یا عبارت جست‌وجو را تغییر دهید.' : 'با اولین پیام در چت کانال Kick، گفت‌وگو اینجا ظاهر می‌شود.',
+      }));
+    }
     guardSoon(list);
     list.scrollTop = list.scrollHeight;
     S.unseen = 0;
     S.stick = true;
     setPill();
+    clearChatLoading('ok', `${toFa(visible.length)} پیام`);
+    updateFreshness('chat', Date.now());
   }
 
   async function loadChat() {
-    const state = $('#chatState');
-    state.className = 'status';
-    state.lastElementChild.textContent = 'در حال بارگذاری…';
-    const d = await requestApi('/chat?filter=all');
-    renderChat(d.items);
-    state.className = 'status ok';
-    state.lastElementChild.textContent = `${toFa(d.items.filter(passes).length)} پیام`;
+    clearChatLoading('retry', 'در حال بارگذاری…');
+    try {
+      const d = await requestApi('/chat?filter=all');
+      renderChat(d.items);
+    } catch (e) {
+      if (e.status !== 401) clearChatLoading('bad', 'خطا در دریافت چت');
+      throw e;
+    }
   }
 
   // ---------- reply and pinned message ----------
@@ -646,7 +870,9 @@
     if (m) {
       $('#pinWho').textContent = m.username;
       $('#pinWho').style.color = m.color || colorFor(m.username);
-      $('#pinText').textContent = m.content;
+      const pinText = $('#pinText');
+      pinText.replaceChildren();
+      appendEmotes(pinText, m.content);
     }
     $$('#chatList [data-pin-action]').forEach((button) => {
       const pinned = !!m && button.closest('[data-id]')?.dataset.id === String(m.id);
@@ -665,7 +891,7 @@
       return;
     }
     const s = Math.max(0, Math.floor((Date.now() - S.startedAt) / 1000));
-    const p = (n) => String(n).padStart(2, '0');
+    const p = (n) => toFa(String(n).padStart(2, '0'));
     const txt = `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`;
     if (kDur) kDur.textContent = txt;
     if (hDur) hDur.textContent = txt;
@@ -693,10 +919,18 @@
 
   function renderStatus(st) {
     $('#sTitle').textContent = st.title || 'بدون عنوان';
+    if ($('#glanceCatName')) $('#glanceCatName').textContent = st.category_name || 'انتخاب نشده';
     if (document.activeElement !== $('#titleIn')) $('#titleIn').value = st.title || '';
     const img = $('#catImg');
-    img.hidden = !st.category_thumb;
-    if (st.category_thumb && img.getAttribute('src') !== st.category_thumb) img.src = st.category_thumb;
+    const err = $('#catImgErr');
+    if (st.category_thumb) {
+      if (img.getAttribute('src') !== st.category_thumb) img.src = st.category_thumb;
+      img.hidden = false;
+      if (err) err.hidden = true;
+    } else {
+      img.hidden = true;
+      if (err) err.hidden = !st.category_name;
+    }
     $('#catName').textContent = st.category_name || 'انتخاب نشده';
     $('#catViewers').textContent = typeof st.viewers === 'number' && st.is_live ? fmt(st.viewers) : '—';
     $('#liveText').textContent = st.is_live ? 'زنده' : 'خاموش';
@@ -708,6 +942,21 @@
     markCurrent();
   }
 
+  function celebrateMilestone(pct) {
+    const sheet = $('#sheetGoal');
+    const badge = $('#goalMilestone');
+    if (badge) {
+      badge.textContent = `رسیدن به ${toFa(pct)}٪ هدف دونیت!`;
+      badge.hidden = false;
+    }
+    if (sheet && !PB.reduce()) {
+      sheet.classList.remove('goal-celebrate');
+      void sheet.offsetWidth;
+      sheet.classList.add('goal-celebrate');
+    }
+    toast(`تبریک! هدف دونیت به ${toFa(pct)}٪ رسید`);
+  }
+
   function renderGoal(g) {
     const target = Number(g.target) || 0;
     const cur = Number(g.current) || 0;
@@ -716,15 +965,32 @@
     countUp($('#goalTarget'), target);
     $('#goalPct').textContent = target > 0 ? `${toFa(pct)}٪` : '—';
     ring($('#ringBar'), pct);
+    if ($('#goalBar')) $('#goalBar').style.width = `${pct}%`;
     if ($('#goalTitleTag')) $('#goalTitleTag').textContent = g.title || 'دونوفا';
-    $('#goalNote').textContent = g.source === 'donofa' ? 'از Donofa' : 'پس از اتصال Donofa نمایش داده می‌شود';
+
+    if (S.lastGoalPct !== null && target > 0 && pct > S.lastGoalPct) {
+      const crossed = [100, 75, 50, 25].find((m) => S.lastGoalPct < m && pct >= m);
+      if (crossed) celebrateMilestone(crossed);
+    }
+    if (target > 0) S.lastGoalPct = pct;
+
+    const dStat = S.connections?.donofa;
+    if (dStat?.configured && dStat.status === 'disconnected') {
+      $('#goalNote').textContent = dStat.error || 'دونوفا قطع است';
+    } else if (dStat?.configured && dStat.status === 'reconnecting') {
+      $('#goalNote').textContent = 'در حال اتصال دوباره به Donofa…';
+    } else {
+      $('#goalNote').textContent = g.source === 'donofa' ? 'از Donofa' : 'پس از اتصال Donofa نمایش داده می‌شود';
+    }
   }
 
   function renderLastDonation(d) {
     const node = $('#lastDon');
     node.replaceChildren();
     if (!d) { node.textContent = 'هنوز دونیتی نیست'; return; }
-    node.append(el('b', '', d.donor), el('span', 'num', ` ${fmt(d.amount)} تومان`));
+    const nameEl = el('b', '', d.donor);
+    nameEl.dir = 'auto';
+    node.append(nameEl, document.createTextNode(' · '), el('span', 'num', `${fmt(d.amount)} تومان`));
     if (d.message) node.append(el('span', 'muted', ` — ${d.message}`));
   }
 
@@ -742,27 +1008,53 @@
     while (box.childElementCount > 10) box.lastElementChild.remove();
   }
 
-  function renderConnection() {
-    const node = $('#conn');
-    const hb = S.conn?.status;
-    let state = 'down';
-    let text = 'قطع';
-    if (S.demo) {
-      state = 'ok';
-      text = 'پیش‌نمایش';
-    } else if (typeof WebSocket !== 'undefined' && ws && ws.readyState === 1) {
-      if (hb === 'error') { state = 'down'; text = 'وب‌هوک قطع'; }
-      else if (hb === 'repaired') { state = 'retry'; text = 'در حال اتصال دوباره'; }
-      else { state = 'ok'; text = 'وصل'; }
-    } else if (S.wsState === 'opening' || S.wsState === 'retry') {
-      state = 'retry';
-      text = 'در حال اتصال دوباره';
-    }
-    node.className = `conn ${state}`;
+  function setConnBadge(sel, state, text) {
+    const node = $(sel);
+    if (!node) return;
+    node.className = `conn ${state}`.trim();
     node.lastElementChild.textContent = text;
   }
 
-  // ---------- category picker ----------
+  function renderConnection() {
+    if (S.demo) {
+      setConnBadge('#conn', 'ok', 'چت: پیش‌نمایش');
+      setConnBadge('#connWebhook', 'ok', 'وب‌هوک: پیش‌نمایش');
+      setConnBadge('#connDonofa', 'ok', 'دونوفا: پیش‌نمایش');
+      return;
+    }
+
+    // 1. Live WebSocket (chat + realtime)
+    if (S.wsState === 'auth') {
+      setConnBadge('#conn', 'down', 'چت: نیاز به ورود');
+    } else if (typeof WebSocket !== 'undefined' && ws && ws.readyState === 1) {
+      setConnBadge('#conn', 'ok', 'چت: وصل');
+    } else if (S.wsState === 'opening' || S.wsState === 'retry') {
+      setConnBadge('#conn', 'retry', 'چت: در حال اتصال دوباره');
+    } else {
+      setConnBadge('#conn', 'down', 'چت: قطع');
+    }
+
+    // 2. Kick Webhook heartbeat
+    const hb = S.connections?.webhook?.status || S.conn?.status;
+    if (!hb) setConnBadge('#connWebhook', '', 'وب‌هوک: نامشخص');
+    else if (hb === 'error') setConnBadge('#connWebhook', 'down', 'وب‌هوک: قطع');
+    else if (hb === 'repaired') setConnBadge('#connWebhook', 'retry', 'وب‌هوک: در حال اتصال دوباره');
+    else setConnBadge('#connWebhook', 'ok', 'وب‌هوک: وصل');
+
+    // 3. Donofa
+    const dn = S.connections?.donofa;
+    if (!dn || !dn.configured) {
+      setConnBadge('#connDonofa', '', 'دونوفا: متصل نشده');
+    } else if (dn.status === 'connected') {
+      setConnBadge('#connDonofa', 'ok', 'دونوفا: وصل');
+    } else if (dn.status === 'reconnecting') {
+      setConnBadge('#connDonofa', 'retry', 'دونوفا: در حال اتصال دوباره');
+    } else {
+      setConnBadge('#connDonofa', 'down', 'دونوفا: قطع');
+    }
+  }
+
+  // ---------- category picker (3-click flow + tabs + favorites + image fallback) ----------
 
   function markCurrent() {
     $$('#catGrid .catcard').forEach((c) => {
@@ -772,24 +1064,51 @@
   }
 
   function catCard(c) {
+    const wrap = el('div', 'catcard-wrap');
     const b = el('button', 'catcard');
     b.type = 'button';
     b.dataset.id = String(c.id);
-    const holder = el('div', 'imgph');
     if (c.thumbnail) {
+      const holder = el('div', 'imgph');
       const img = el('img');
-      img.alt = '';
+      img.alt = c.name;
       img.loading = 'lazy';
       img.width = 116;
       img.height = 155;
       img.addEventListener('load', () => holder.replaceWith(img));
-      img.addEventListener('error', () => { img.remove(); });
+      img.addEventListener('error', () => {
+        img.remove();
+        holder.replaceWith(el('div', 'img-err', 'بدون تصویر'));
+      });
       img.src = c.thumbnail;
+      b.append(holder);
+    } else {
+      b.append(el('div', 'img-err', c.name));
     }
-    b.append(holder, el('b', '', c.name));
+    b.append(el('b', '', c.name));
     if (typeof c.viewers === 'number' && c.viewers > 0) b.append(el('small', 'num', fmt(c.viewers)));
     b.addEventListener('click', () => askCategory(c));
-    return b;
+
+    const star = el('button', `cat-star${c.favorite ? ' on' : ''}`, '★');
+    star.type = 'button';
+    star.title = c.favorite ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها';
+    star.setAttribute('aria-label', star.title);
+    star.addEventListener('click', (e) => {
+      e.stopPropagation();
+      run(async () => {
+        const res = await requestApi('/categories/favorite', {
+          method: 'POST',
+          body: { id: c.id, name: c.name, thumb: c.thumbnail },
+        });
+        c.favorite = res.favorited;
+        star.classList.toggle('on', !!res.favorited);
+        toast(res.favorited ? `«${c.name}» به علاقه‌مندی‌ها اضافه شد` : `«${c.name}» از علاقه‌مندی‌ها برداشته شد`);
+        await loadDefaults();
+      });
+    });
+
+    wrap.append(star, b);
+    return wrap;
   }
 
   function showCats(list, note) {
@@ -814,8 +1133,17 @@
     box.hidden = true;
     await requestApi('/stream/category', { method: 'POST', body: { category_id: c.id, name: c.name, thumb: c.thumbnail } });
     $('#catName').textContent = c.name;
+    if ($('#glanceCatName')) $('#glanceCatName').textContent = c.name;
     const img = $('#catImg');
-    if (c.thumbnail) { img.src = c.thumbnail; img.hidden = false; }
+    const err = $('#catImgErr');
+    if (c.thumbnail) {
+      img.src = c.thumbnail;
+      img.hidden = false;
+      if (err) err.hidden = true;
+    } else {
+      img.hidden = true;
+      if (err) err.hidden = false;
+    }
     S.cat = c;
     markCurrent();
     toast(`کتگوری به «${c.name}» تغییر کرد`);
@@ -823,22 +1151,202 @@
     refresh();
   }
 
-  async function loadDefaults() {
-    const d = await requestApi('/categories/defaults');
+  function combinedCats(d) {
     const seen = new Set();
-    const presets = [];
-    for (const c of [...d.recent, ...d.popular]) {
+    const out = [];
+    for (const c of [...(d.favorites || []), ...(d.suggested || []), ...(d.recent || []), ...(d.trending || d.popular || [])]) {
       if (seen.has(c.id)) continue;
       seen.add(c.id);
-      presets.push(c);
+      out.push(c);
     }
+    return out;
+  }
+
+  function renderCatTab(tab = S.catTab) {
+    S.catTab = tab;
+    $$('#catTabs [data-ctab]').forEach((b) => b.classList.toggle('on', b.dataset.ctab === tab));
+    const d = S.catData || {};
+    const listMap = {
+      favorites: d.favorites || [],
+      suggested: (d.suggested && d.suggested.length) ? d.suggested : (d.recent || []),
+      trending: d.trending || d.popular || [],
+      all: combinedCats(d),
+    };
+    const emptyNotes = {
+      favorites: 'هنوز کتگوری ستاره‌دار ندارید؛ روی ★ بالای هر کارت بزنید.',
+      suggested: 'با اولین تغییر کتگوری، پیشنهادهای هوشمند شما اینجا جمع می‌شوند.',
+      trending: 'فهرست ترند Kick فعلاً در دسترس نیست.',
+      all: 'فهرست کتگوری‌ها فعلاً در دسترس نیست.',
+    };
+    showCats(listMap[tab] || listMap.all, emptyNotes[tab] || emptyNotes.all);
+  }
+
+  async function loadDefaults() {
+    const d = await requestApi('/categories/defaults');
+    S.catData = d;
+    const presets = combinedCats(d);
     $('#catPresets').replaceChildren(...presets.slice(0, 6).map((c) => {
       const b = el('button', 'chip', c.name);
       b.type = 'button';
       b.addEventListener('click', () => askCategory(c));
       return b;
     }));
-    showCats(presets, 'فهرست کتگوری‌ها فعلاً در دسترس نیست.');
+    if (!$('#catSearch').value.trim()) renderCatTab(S.catTab);
+  }
+
+  // ---------- emotes picker & :autocomplete ----------
+
+  function insertEmoteToken(em, replaceColon = false) {
+    const input = $('#chatText');
+    if (!input) return;
+    const token = `[emote:${em.id}:${em.name}] `;
+    const val = input.value;
+    const pos = typeof input.selectionStart === 'number' ? input.selectionStart : val.length;
+    if (replaceColon) {
+      const before = val.slice(0, pos).replace(/:[a-zA-Z0-9_]{1,20}$/, token);
+      const after = val.slice(pos);
+      input.value = before + after;
+      input.focus();
+      input.setSelectionRange(before.length, before.length);
+      hideEmoteSuggest();
+      return;
+    }
+    const before = val.slice(0, pos);
+    const spacer = before && !/\s$/.test(before) ? ' ' : '';
+    const next = `${before}${spacer}${token}${val.slice(pos)}`;
+    input.value = next;
+    input.focus();
+    const caret = before.length + spacer.length + token.length;
+    input.setSelectionRange(caret, caret);
+  }
+
+  function renderEmotePop() {
+    const grid = $('#emotePopGrid');
+    if (!grid) return;
+    const q = ($('#emoteSearch')?.value || '').trim().toLowerCase();
+    const list = (S.emotes || []).filter((em) => !q || String(em.name || '').toLowerCase().includes(q));
+    if (!list.length) {
+      grid.replaceChildren(el('small', 'muted', 'ایموتی پیدا نشد'));
+      return;
+    }
+    grid.replaceChildren(...list.map((em) => {
+      const b = el('button', 'emote-pick-btn');
+      b.type = 'button';
+      b.title = em.name;
+      b.setAttribute('aria-label', em.name);
+      const img = el('img');
+      img.src = window.PB.emoteUrl(em.id);
+      img.alt = em.name;
+      img.loading = 'lazy';
+      b.append(img);
+      b.addEventListener('click', () => {
+        insertEmoteToken(em, false);
+        $('#emotePop').hidden = true;
+        $('#emoteBtn').setAttribute('aria-expanded', 'false');
+      });
+      return b;
+    }));
+  }
+
+  function hideEmoteSuggest() {
+    S.suggestList = [];
+    if ($('#emoteSuggest')) $('#emoteSuggest').hidden = true;
+  }
+
+  function renderEmoteSuggest() {
+    const box = $('#emoteSuggest');
+    if (!box) return;
+    if (!S.suggestList.length) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    box.replaceChildren(...S.suggestList.map((em, idx) => {
+      const b = el('button', `emote-suggest-item${idx === S.suggestIdx ? ' on' : ''}`);
+      b.type = 'button';
+      const img = el('img');
+      img.src = window.PB.emoteUrl(em.id);
+      img.alt = em.name;
+      b.append(img, document.createTextNode(`:${em.name}`));
+      b.addEventListener('click', () => insertEmoteToken(em, true));
+      return b;
+    }));
+  }
+
+  async function loadEmotes() {
+    try {
+      const d = await requestApi('/emotes');
+      if (Array.isArray(d.items) && d.items.length) S.emotes = d.items;
+    } catch {
+      S.emotes = [...DEFAULT_EMOTES];
+    }
+    renderEmotePop();
+  }
+
+  // ---------- quick raffle & poll drawer ----------
+
+  function renderCockpitEngage(raffle = S.activeRaffle, poll = S.activePoll) {
+    S.activeRaffle = raffle || null;
+    S.activePoll = poll || null;
+    const rBox = $('#cRaffleBox');
+    if (rBox) {
+      rBox.replaceChildren();
+      if (S.activeRaffle) {
+        const card = el('div', 'lrow');
+        const info = el('div', '');
+        info.append(
+          el('b', '', `قرعه‌کشی: ${S.activeRaffle.title}`),
+          el('div', 'muted num', `کلمه: !${S.activeRaffle.keyword} · ${toFa(S.activeRaffle.entries_count || 0)} شرکت‌کننده`),
+        );
+        const acts = el('div', 'row u-gap8');
+        acts.append(
+          actionBtn('انتخاب برنده', async () => {
+            const res = await requestApi(`/raffles/${S.activeRaffle.id}/draw`, { method: 'POST' });
+            toast(`برنده قرعه‌کشی: ${res.item?.winner_username || 'انتخاب شد'}`);
+            renderCockpitEngage(null, S.activePoll);
+          }, 'btn sm'),
+          actionBtn('بستن', async () => {
+            await requestApi(`/raffles/${S.activeRaffle.id}/close`, { method: 'POST' });
+            renderCockpitEngage(null, S.activePoll);
+          }, 'btn sm ghost'),
+        );
+        card.append(info, acts);
+        rBox.append(card);
+      } else {
+        rBox.append(el('small', 'muted', 'قرعه‌کشی فعالی باز نیست؛ از فرم زیر شروع کنید.'));
+      }
+    }
+
+    const pBox = $('#cPollBox');
+    if (pBox) {
+      pBox.replaceChildren();
+      if (S.activePoll) {
+        const wrap = el('div', 'stack');
+        const head = el('div', 'row u-jcb-g10');
+        head.append(
+          el('b', '', `${S.activePoll.question} (${toFa(S.activePoll.total_votes || 0)} رأی)`),
+          actionBtn('بستن', async () => {
+            await requestApi(`/polls/${S.activePoll.id}/close`, { method: 'POST' });
+            renderCockpitEngage(S.activeRaffle, null);
+          }, 'btn sm ghost'),
+        );
+        wrap.append(head);
+        (S.activePoll.options || []).forEach((opt) => {
+          const row = el('div', 'poll-opt');
+          const top = el('div', 'row u-jcb-g10');
+          top.append(el('span', '', `${toFa(opt.index)}. ${opt.label}`), el('small', 'num', `${toFa(opt.votes)} (${toFa(opt.percent)}٪)`));
+          const barWrap = el('div', 'poll-bar-wrap');
+          const bar = el('div', 'poll-bar');
+          bar.style.width = `${opt.percent || 0}%`;
+          barWrap.append(bar);
+          row.append(top, barWrap);
+          wrap.append(row);
+        });
+        pBox.append(wrap);
+      } else {
+        pBox.append(el('small', 'muted', 'نظرسنجی فعالی باز نیست؛ بیننده‌ها با !رای شماره شرکت می‌کنند.'));
+      }
+    }
   }
 
   // ---------- drawers: timers, commands, songs, approval ----------
@@ -858,7 +1366,10 @@
     const d = await requestApi('/timers');
     const box = $('#timerList');
     box.replaceChildren();
-    if (!d.items.length) { box.append(el('p', 'empty', 'هنوز تایمری نیست')); return; }
+    if (!d.items.length) {
+      box.append(emptyState({ icon: 'clock', title: 'هنوز تایمری نیست', note: 'از فرم زیر می‌توانید پیام دوره‌ای بسازید.' }));
+      return;
+    }
     d.items.forEach((t) => {
       const row = el('div', 'lrow');
       const info = el('div', '');
@@ -886,7 +1397,10 @@
     const d = await requestApi(`/commands?q=${encodeURIComponent(q)}`);
     const box = $('#cmdList');
     box.replaceChildren();
-    if (!d.items.length) { box.append(el('p', 'empty', q ? 'دستوری پیدا نشد' : 'هنوز دستوری نیست')); return; }
+    if (!d.items.length) {
+      box.append(emptyState({ icon: 'terminal', title: q ? 'دستوری پیدا نشد' : 'هنوز دستوری نیست', note: 'دستورهای سفارشی اینجا لیست می‌شوند.' }));
+      return;
+    }
     d.items.forEach((c) => {
       const row = el('div', 'lrow');
       const info = el('div', '');
@@ -910,7 +1424,10 @@
   function renderSongs(list) {
     const box = $('#songList');
     box.replaceChildren();
-    if (!list.length) { box.append(el('p', 'empty', 'صف خالی است')); return; }
+    if (!list.length) {
+      box.append(emptyState({ icon: 'music', title: 'صف آهنگ خالی است', note: 'آهنگ‌های درخواستی اینجا قرار می‌گیرند.' }));
+      return;
+    }
     list.forEach((s) => {
       const row = el('div', 'lrow');
       const acts = el('div', 'row');
@@ -925,7 +1442,10 @@
     const d = await requestApi('/chat?filter=mod');
     const box = $('#approvalList');
     box.replaceChildren();
-    if (!d.items.length) { box.append(el('p', 'empty', 'صف تأیید خالی است')); return; }
+    if (!d.items.length) {
+      box.append(emptyState({ icon: 'shield', title: 'صف تأیید خالی است', note: 'پیام‌های علامت‌خورده برای بررسی دستی اینجا نمایش داده می‌شوند.' }));
+      return;
+    }
     d.items.slice().reverse().forEach((m) => {
       const row = el('div', 'lrow');
       const acts = el('div', 'row');
@@ -943,7 +1463,26 @@
   // ---------- cockpit data ----------
 
   function applyAll(d) {
+    S.settings = d.settings || {};
+    S.settingsError = d.settings_error || null;
+    S.role = d.role || 'owner';
+    S.samples = d.samples;
+    S.conn = d.connection;
+    S.connections = d.connections || null;
     S.donors = new Set(d.donations.map((x) => String(x.donor || '').toLowerCase()));
+
+    const errBox = $('#cockpitSettingsErr');
+    if (errBox) {
+      errBox.hidden = !S.settingsError;
+      if (S.settingsError) {
+        errBox.replaceChildren(el('span', 'grow', S.settingsError));
+        const r = el('button', 'btn sm ghost', 'تلاش دوباره');
+        r.type = 'button';
+        r.addEventListener('click', () => run(refresh));
+        errBox.append(r);
+      }
+    }
+
     renderChat(d.chat);
     renderPinned(d.pinned);
     renderStatus(d.status);
@@ -952,22 +1491,24 @@
     renderEvents(d.events);
     renderSongs(d.songs);
     renderSpark(d.samples);
-    S.settings = d.settings;
-    S.role = d.role || 'owner';
+    renderCockpitEngage(d.active_raffle, d.active_poll);
     applyStreamSafe();
     applyLayout();
     $('#muteBtn').hidden = S.role === 'moderator';
     $('#safeRow').hidden = S.role === 'moderator';
-    S.samples = d.samples;
-    S.conn = d.connection;
     countUp($('#myPoints'), d.self.points);
     countUp($('#hDon'), d.counters.donations_total);
     countUp($('#kFollows'), d.counters.follows);
     countUp($('#hFollows'), d.counters.follows);
     countUp($('#kSubs'), d.counters.subs);
-    $('#muteBtn').textContent = d.settings.muted ? 'حرف زدن ربات' : 'سکوت ربات';
-    $('#muteState').textContent = d.settings.muted ? 'ربات ساکت است' : 'ربات حرف می‌زند';
+    $('#muteBtn').textContent = S.settings.muted ? 'حرف زدن ربات' : 'سکوت ربات';
+    $('#muteState').textContent = S.settings.muted ? 'ربات ساکت است' : 'ربات حرف می‌زند';
     $('#counter').textContent = `${toFa(d.quota.used)}/${toFa(d.quota.limit)}`;
+
+    const ts = d.fetched_at || Date.now();
+    updateFreshness('chat', ts);
+    updateFreshness('pulse', ts);
+    updateFreshness('don', d.connections?.donofa?.last_sync_at || ts);
     renderConnection();
   }
 
@@ -1004,6 +1545,10 @@
       localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
       return;
     }
+    if (S.settingsError) {
+      toast('تنظیمات بارگذاری نشده؛ اول صفحه را تازه‌سازی کنید', true);
+      return;
+    }
     run(() => requestApi('/settings', { method: 'PUT', body: { cockpit_layout: layout } }));
   }
 
@@ -1021,6 +1566,7 @@
 
   async function refresh() {
     const d = await requestApi('/cockpit');
+    setStage('ready');
     applyAll(d);
     guardSoon();
   }
@@ -1054,28 +1600,52 @@
             node.querySelector('.moderation-reason')?.remove();
           }
           run(loadApproval);
+        } else if (typeof d.pinned === 'boolean') {
+          S.allChat.forEach((x) => { x.pinned = d.pinned && String(x.id) === String(d.id); });
+          if (!d.pinned && S.pinned && String(S.pinned.id) === String(d.id)) {
+            renderPinned(null);
+          } else if (d.pinned) {
+            const item = S.allChat.find((x) => String(x.id) === String(d.id));
+            if (item) renderPinned(item);
+          }
         }
         return;
       case 'pinned': return renderPinned(d);
-      case 'status': return renderStatus(d);
+      case 'status':
+        renderStatus(d);
+        updateFreshness('pulse', Date.now());
+        return;
       case 'viewers':
         countUp($('#hViewers'), d.viewers);
+        updateFreshness('pulse', Date.now());
         return;
       case 'donation':
         renderLastDonation(d);
+        flashGoalCard();
+        updateFreshness('don', Date.now());
         toast(`دونیت ${fmt(d.amount)} تومان از ${d.donor}`);
         return;
-      case 'goal': return renderGoal(d);
-      case 'event': return addEvent(d);
+      case 'goal':
+        renderGoal(d);
+        updateFreshness('don', Date.now());
+        return;
+      case 'event':
+        addEvent(d);
+        updateFreshness('pulse', Date.now());
+        return;
       case 'counters': return scheduleRefresh();
       case 'settings':
         S.settings = d;
+        S.settingsError = null;
+        if ($('#cockpitSettingsErr')) $('#cockpitSettingsErr').hidden = true;
         $('#muteBtn').textContent = d.muted ? 'حرف زدن ربات' : 'سکوت ربات';
         $('#muteState').textContent = d.muted ? 'ربات ساکت است' : 'ربات حرف می‌زند';
         applyStreamSafe();
         applyLayout();
         return;
       case 'songs': return renderSongs(d);
+      case 'raffle': return renderCockpitEngage(d, S.activePoll);
+      case 'poll': return renderCockpitEngage(S.activeRaffle, d);
       default: break;
     }
   }
@@ -1105,9 +1675,14 @@
       renderConnection();
       ws = null;
       fetch('/api/me', { credentials: 'same-origin' }).then((r) => {
-        if (r.status === 401) enterDemoMode();
-      }).catch(() => {});
-      setTimeout(connect, Math.min(10000, 500 * 2 ** retry++));
+        if (r.status === 401) {
+          showAuthPrompt();
+          return;
+        }
+        setTimeout(connect, Math.min(30000, 1000 * 2 ** retry++));
+      }).catch(() => {
+        setTimeout(connect, Math.min(30000, 1000 * 2 ** retry++));
+      });
     };
   }
 
@@ -1142,6 +1717,8 @@
 
   $('#demoChatBtn')?.addEventListener('click', simulateDemoMessage);
   $('#demoDonBtn')?.addEventListener('click', simulateDemoDonation);
+  $('#cockpitDemoBtn')?.addEventListener('click', () => run(startDemoCockpit));
+  $('#cockpitRetryBtn')?.addEventListener('click', () => run(bootCockpit));
 
   $('#chatList').addEventListener('scroll', () => {
     S.stick = nearBottom();
@@ -1201,6 +1778,11 @@
     saveLayout(layout);
   }));
   $('#safeToggle').addEventListener('change', (e) => {
+    if (S.settingsError) {
+      e.target.checked = S.settings?.stream_safe === true;
+      toast('تنظیمات بارگذاری نشده؛ اول صفحه را تازه‌سازی کنید', true);
+      return;
+    }
     const on = e.target.checked;
     if (S.settings) S.settings.stream_safe = on;
     applyStreamSafe();
@@ -1256,10 +1838,19 @@
 
   $('#unpinBtn').addEventListener('click', () => run(async () => {
     if (!S.pinned) return;
-    await requestApi(`/chat/${encodeURIComponent(S.pinned.id)}/pin`, { method: 'POST' });
+    const id = S.pinned.id;
+    const res = await requestApi(`/chat/${encodeURIComponent(id)}/pin`, { method: 'POST' });
+    if (res && typeof res.pinned === 'boolean') {
+      S.allChat.forEach((x) => { x.pinned = res.pinned && String(x.id) === String(id); });
+      renderPinned(res.pinned ? (res.message || S.pinned) : null);
+    }
   }));
 
   $('#muteBtn').addEventListener('click', () => run(async () => {
+    if (S.settingsError) {
+      toast('تنظیمات بارگذاری نشده؛ اول صفحه را تازه‌سازی کنید', true);
+      return;
+    }
     const d = await requestApi('/bot/mute', { method: 'POST', body: { muted: !S.settings.muted } });
     S.settings.muted = d.muted;
     $('#muteBtn').textContent = d.muted ? 'حرف زدن ربات' : 'سکوت ربات';
@@ -1283,7 +1874,7 @@
     clearTimeout(catTimer);
     catTimer = setTimeout(() => {
       const q = e.target.value.trim();
-      if (q.length < 3) { run(loadDefaults); return; }
+      if (q.length < 3) { renderCatTab(S.catTab); return; }
       run(async () => {
         const d = await requestApi(`/categories/search?q=${encodeURIComponent(q)}`);
         showCats(d.items, 'نتیجه‌ای نیست');
@@ -1291,10 +1882,108 @@
     }, 250);
   });
 
+  $('#catTabs')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ctab]');
+    if (!b) return;
+    $('#catSearch').value = '';
+    renderCatTab(b.dataset.ctab);
+  });
+
+  $('#catImg')?.addEventListener('error', () => {
+    $('#catImg').hidden = true;
+    if ($('#catImgErr')) $('#catImgErr').hidden = false;
+  });
+
+  $('#syncDonofaCockpit')?.addEventListener('click', () => run(async () => {
+    const res = await requestApi('/donofa/sync', { method: 'POST' });
+    if (res.goal) renderGoal(res.goal);
+    updateFreshness('don', Date.now());
+    toast('اطلاعات دونوفا همگام‌سازی شد');
+  }));
+
   $('#catYes').addEventListener('click', () => run(applyCategory));
   $('#catNo').addEventListener('click', () => {
     $('#catConfirm').hidden = true;
     S.pending = null;
+  });
+
+  $('#emoteBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const pop = $('#emotePop');
+    if (!pop) return;
+    pop.hidden = !pop.hidden;
+    $('#emoteBtn').setAttribute('aria-expanded', String(!pop.hidden));
+    if (!pop.hidden) $('#emoteSearch')?.focus();
+  });
+
+  $('#emoteSearch')?.addEventListener('input', () => renderEmotePop());
+
+  document.addEventListener('click', (e) => {
+    const pop = $('#emotePop');
+    if (pop && !pop.hidden && !e.target.closest('.chatinput-wrap')) {
+      pop.hidden = true;
+      $('#emoteBtn')?.setAttribute('aria-expanded', 'false');
+    }
+    if (!e.target.closest('.chatinput-wrap')) hideEmoteSuggest();
+  });
+
+  $('#chatText')?.addEventListener('input', (e) => {
+    const input = e.target;
+    const pos = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
+    const match = /:([a-zA-Z0-9_]{1,20})$/.exec(input.value.slice(0, pos));
+    if (!match) {
+      hideEmoteSuggest();
+      return;
+    }
+    const q = match[1].toLowerCase();
+    S.suggestList = (S.emotes || [])
+      .filter((em) => em.name.toLowerCase().includes(q))
+      .slice(0, 8);
+    S.suggestIdx = 0;
+    renderEmoteSuggest();
+  });
+
+  $('#chatText')?.addEventListener('keydown', (e) => {
+    if (!S.suggestList.length) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      S.suggestIdx = (S.suggestIdx + 1) % S.suggestList.length;
+      renderEmoteSuggest();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      S.suggestIdx = (S.suggestIdx - 1 + S.suggestList.length) % S.suggestList.length;
+      renderEmoteSuggest();
+    } else if (e.key === 'Tab' || e.key === 'Enter') {
+      e.preventDefault();
+      insertEmoteToken(S.suggestList[S.suggestIdx], true);
+    } else if (e.key === 'Escape') {
+      hideEmoteSuggest();
+    }
+  });
+
+  $('#cRaffleForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      const title = $('#cRaffleTitle').value.trim();
+      const keyword = $('#cRaffleKw').value.trim() || 'شرکت';
+      const res = await requestApi('/raffles', { method: 'POST', body: { title, keyword } });
+      $('#cRaffleTitle').value = '';
+      renderCockpitEngage(res.item || S.activeRaffle, S.activePoll);
+      toast('قرعه‌کشی در چت شروع شد');
+    });
+  });
+
+  $('#cPollForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      const question = $('#cPollQ').value.trim();
+      const options = $('#cPollOpts').value.split(/[,،\n]/).map((s) => s.trim()).filter(Boolean);
+      const res = await requestApi('/polls', { method: 'POST', body: { question, options } });
+      $('#cPollQ').value = '';
+      $('#cPollOpts').value = '';
+      renderCockpitEngage(S.activeRaffle, res.item || S.activePoll);
+      toast('نظرسنجی در چت شروع شد');
+    });
   });
 
   $('#timerForm').addEventListener('submit', (e) => {
@@ -1357,7 +2046,7 @@
     if (b.dataset.d === 'dTimers') run(loadTimers);
     else if (b.dataset.d === 'dCmds') run(loadCommands);
     else if (b.dataset.d === 'dQueue') run(loadApproval);
-    else if (b.dataset.d === 'dSongs') run(refresh);
+    else if (b.dataset.d === 'dSongs' || b.dataset.d === 'dEngage') run(refresh);
   });
 
   $$('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
@@ -1383,21 +2072,41 @@
     else if (e.key === 'Escape') {
       $('#rail').classList.remove('open');
       $('#catConfirm').hidden = true;
+      if ($('#emotePop')) $('#emotePop').hidden = true;
+      hideEmoteSuggest();
     }
   });
 
   // ---------- boot ----------
 
+  async function startDemoCockpit() {
+    enterDemoMode();
+    await refresh();
+    await Promise.all([loadDefaults(), loadTimers(), loadCommands(), loadEmotes()]);
+    connect();
+  }
+
+  async function bootCockpit() {
+    if (new URLSearchParams(location.search).get('demo') === '1') {
+      await startDemoCockpit();
+      return;
+    }
+    setStage('loading');
+    try {
+      await refresh();
+      await Promise.all([loadDefaults(), loadTimers(), loadCommands(), loadEmotes()]);
+      connect();
+    } catch (e) {
+      if (e.status === 401) {
+        showAuthPrompt();
+      } else {
+        showLoadError(e.message);
+      }
+    }
+  }
+
   setMode(localStorage.getItem(KEYS.mode) || 'mod');
   setSize(S.size);
   $('#tsBtn').setAttribute('aria-pressed', String(S.ts));
-
-  run(async () => {
-    if (new URLSearchParams(location.search).get('demo') === '1') {
-      enterDemoMode();
-    }
-    await refresh();
-    await Promise.all([loadDefaults(), loadTimers(), loadCommands()]);
-    connect();
-  });
+  bootCockpit();
 })();

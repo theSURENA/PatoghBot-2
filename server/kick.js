@@ -74,6 +74,7 @@ function authorizeUrl(role, base, scope = K.scopes) {
   });
   return {
     url: `${K.authUrl}?${params.toString().replace(/\+/g, '%20')}`,
+    redirect,
     stateCookie: oauthState.sealLogin({ state, verifier, role, redirect }),
   };
 }

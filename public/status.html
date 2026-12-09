@@ -6,7 +6,7 @@
 <title>وضعیت سرویس | PatoghBot</title>
 <meta name="theme-color" content="#050807">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=4">
+<link rel="stylesheet" href="/css/app.css?v=6">
 </head>
 <body>
 <a class="skip" href="#main">رفتن به محتوای صفحه</a>
@@ -26,16 +26,40 @@
   <a class="btn sm kick" href="/cockpit.html">کاکپیت زنده</a>
 </header>
 <main class="wrap" id="main">
-  <section class="section-head"><span class="eyebrow">پایش پایه</span><h1 class="u-fs-hero">وضعیت سرویس</h1><p>این صفحه فقط پاسخ API اصلی PatoghBot را بررسی می‌کند؛ پایش مستقل، تاریخچه‌ی رخدادها یا سلامت لحظه‌ای Kick، Donofa و Telegram در این صفحه وجود ندارد.</p></section>
+  <section class="section-head"><span class="eyebrow">پایش و عیب‌یابی</span><h1 class="u-fs-hero">وضعیت سرویس</h1><p>این صفحه سلامت پاسخ API اصلی و نشانی دقیق <code class="ltr">redirect_uri</code> را نشان می‌دهد که سرور همین حالا برای ورود با Kick می‌فرستد.</p></section>
   <div class="info-grid">
     <section class="card glow">
       <h2>API اصلی</h2>
       <span class="status" id="serviceStatus" role="status"><i></i><span>در حال بررسی…</span></span>
       <p id="checkedAt" class="muted">زمان بررسی: —</p>
+      <div class="lrow"><span class="muted">درگاه ورود Kick</span><span class="status" id="statusKickReady"><i></i><span>در حال بررسی…</span></span></div>
+      <div class="lrow"><span class="muted">بات تلگرام</span><span class="status" id="statusTgReady"><i></i><span>در حال بررسی…</span></span></div>
       <div class="row u-mt10">
         <button class="btn sm" id="refreshStatus" type="button">بررسی دوباره</button>
         <a class="btn sm ghost" href="/connections.html">صفحه اتصال‌ها</a>
       </div>
+    </section>
+    <section class="card">
+      <h2>نشانی دقیق OAuth Kick</h2>
+      <p class="muted u-fs13">مقدار زیر مستقیماً از سرور خوانده شده و عیناً هنگام کلیک «ورود با Kick» ارسال می‌شود؛ همین نشانی باید در Redirect URIs اپلیکیشن Kick ثبت باشد.</p>
+      <div class="notice warn" id="statusRedirectWarn" hidden></div>
+      <div class="stack u-mt10">
+        <div class="code-copy-row">
+          <small class="muted">Redirect URI</small>
+          <code class="ltr code-ellipsis" id="statusCallbackUrl">—</code>
+          <button class="btn sm ghost" id="copyStatusRedirect" type="button">کپی</button>
+        </div>
+        <div class="code-copy-row">
+          <small class="muted">Webhook URL</small>
+          <code class="ltr code-ellipsis" id="statusWebhookUrl">—</code>
+          <button class="btn sm ghost" id="copyStatusWebhook" type="button">کپی</button>
+        </div>
+        <div class="code-copy-row">
+          <small class="muted">Scopes</small>
+          <code class="ltr code-ellipsis" id="statusScopes">—</code>
+        </div>
+      </div>
+      <p class="muted u-fs13 u-mt10" id="statusRedirectSource">منبع نشانی: در حال بررسی…</p>
     </section>
     <section class="card">
       <h2>مسیرهای کمکی</h2>
@@ -47,7 +71,7 @@
     </section>
   </div>
 </main>
-<script src="/js/common.js?v=4"></script>
-<script src="/js/status.js?v=4"></script>
+<script src="/js/common.js?v=6"></script>
+<script src="/js/status.js?v=6"></script>
 </body>
 </html>

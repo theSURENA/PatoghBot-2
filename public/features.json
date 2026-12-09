@@ -66,7 +66,7 @@
       "group": "works",
       "icon": "terminal",
       "spec": "۱۲ / ۱۵",
-      "note_fa": "نام جایگزین، نقش کاربر، کول‌داون سراسری و شخصی، متغیرها و محدودیت زمان پخش."
+      "note_fa": "دستورهای داخلی نرخ لحظه‌ای دلار/یورو/سکه، آب‌وهوا، ساعت و تاریخ، به همراه دستورهای سفارشی با نقش، کول‌داون و متغیر."
     },
     {
       "id": "timers",
@@ -147,16 +147,25 @@
       "group": "works",
       "icon": "send",
       "spec": "۱۰.۲",
-      "note_fa": "/live /title /category /say /addsong /queue /delete /pause /resume /week؛ گزارش پایان استریم خودکار."
+      "note_fa": "/live /title /category /say /addsong /queue /delete /pause /resume /week در چت خصوصی یا گروه؛ پیام آزمایشی و گزارش پایان استریم."
     },
     {
       "id": "connections",
-      "name_fa": "صفحه اتصال‌ها",
+      "name_fa": "صفحه اتصال‌ها و ویزارد",
       "status": "live",
       "group": "works",
       "icon": "plug",
       "spec": "۶",
-      "note_fa": "وضعیت Kick، دونوفا و تلگرام."
+      "note_fa": "ویزارد ۴ مرحله‌ای راه‌اندازی و بررسی زنده Kick، PATOGHbot، دونوفا و تلگرام."
+    },
+    {
+      "id": "giveaways-polls",
+      "name_fa": "قرعه‌کشی و نظرسنجی زنده",
+      "status": "live",
+      "group": "works",
+      "icon": "gift",
+      "spec": "۱۹",
+      "note_fa": "قرعه‌کشی با !شرکت و انتخاب تصادفی برنده، و نظرسنجی چندگزینه‌ای چت با !رای."
     },
     {
       "id": "donations",
@@ -264,7 +273,7 @@
       "group": "soon",
       "icon": "dice",
       "spec": "۱۹",
-      "note_fa": "دوئل، حدس و قرعه‌کشی هنوز ساخته نشده."
+      "note_fa": "بازی‌های دوئل و حدس در چت هنوز ساخته نشده‌اند؛ قرعه‌کشی و نظرسنجی زنده آماده است."
     },
     {
       "id": "alerts",
