@@ -34,7 +34,11 @@ CREATE TABLE IF NOT EXISTS bot_account (
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token TEXT PRIMARY KEY,
-  channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  -- No REFERENCES clause on purpose: a moderator who has not picked a
+  -- channel yet logs in with channel_id 0 (routes.js OAuth callback), and
+  -- 0 is not a channel row — the old FK made multi-channel moderator
+  -- login fail with SQLITE_CONSTRAINT_FOREIGNKEY.
+  channel_id INTEGER NOT NULL,
   role TEXT NOT NULL DEFAULT 'owner',
   kick_user_id INTEGER,
   expires_at INTEGER NOT NULL
@@ -314,6 +318,11 @@ CREATE TABLE IF NOT EXISTS overlay_tokens (
   token_hash TEXT NOT NULL UNIQUE,
   updated_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS monitor_tokens (
+  channel_id INTEGER PRIMARY KEY REFERENCES channels(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  updated_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS logs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   level TEXT NOT NULL,
@@ -329,6 +338,32 @@ for (const col of ['role TEXT NOT NULL DEFAULT \'owner\'', 'kick_user_id INTEGER
   const name = col.split(' ')[0];
   const has = db.prepare('PRAGMA table_info(sessions)').all().some((c) => c.name === name);
   if (!has) db.exec(`ALTER TABLE sessions ADD COLUMN ${col}`);
+}
+
+// Existing databases have sessions.channel_id REFERENCES channels(id): a
+// moderator with more than one channel could never log in, because the
+// "no channel picked yet" session uses channel_id 0 and 0 is not a channel
+// row (SQLITE_CONSTRAINT_FOREIGNKEY in the OAuth callback). Rebuild the
+// table once without the FK, keeping every row. Fresh databases already
+// get the FK-free definition above, so this is a no-op for them.
+if (db.prepare('PRAGMA foreign_key_list(sessions)').all().some((f) => f.table === 'channels')) {
+  db.exec('PRAGMA foreign_keys = OFF');
+  db.exec(`
+    BEGIN;
+    ALTER TABLE sessions RENAME TO sessions_old;
+    CREATE TABLE sessions (
+      token TEXT PRIMARY KEY,
+      channel_id INTEGER NOT NULL,
+      role TEXT NOT NULL DEFAULT 'owner',
+      kick_user_id INTEGER,
+      expires_at INTEGER NOT NULL
+    );
+    INSERT INTO sessions (token, channel_id, role, kick_user_id, expires_at)
+      SELECT token, channel_id, role, kick_user_id, expires_at FROM sessions_old;
+    DROP TABLE sessions_old;
+    COMMIT;
+  `);
+  db.exec('PRAGMA foreign_keys = ON');
 }
 
 // Migrate columns added to existing user, chat and command tables.

@@ -28,6 +28,9 @@ const modVerify = require('./mod-verify');
 const modPairCode = require('./mod-pair-code');
 const kickChat = require('./kick-chat');
 const adminStore = require('./admin-store');
+const secrets = require('./secrets');
+const social = require('./social');
+const monitor = require('./monitor');
 const { DAY, dayKey, dayStart, getChannel, getSettings, readSettings, updateSettings, parseFeatures, isFeatureEnabled, recordKnownStreamer } = require('./channels');
 
 const auth = express.Router();
@@ -241,7 +244,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
         ON CONFLICT(id) DO UPDATE SET kick_user_id = excluded.kick_user_id, username = excluded.username,
           access_token = excluded.access_token, refresh_token = excluded.refresh_token,
           token_expires_at = excluded.token_expires_at, scopes = excluded.scopes, updated_at = excluded.updated_at`)
-        .run(kickId, me.slug, tokens.access, tokens.refresh ?? null, tokens.expiresAt, tokens.scope ?? null, Date.now());
+        .run(kickId, me.slug, secrets.seal(tokens.access), secrets.seal(tokens.refresh ?? null), tokens.expiresAt, tokens.scope ?? null, Date.now());
       res.setHeader('Set-Cookie', clearOauth);
       return res.redirect('/dashboard.html?auth=bot');
     }
@@ -259,7 +262,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
       }
       for (const c of chans) {
         db.prepare('UPDATE moderators SET username = ?, access_token = ?, refresh_token = ?, token_expires_at = ? WHERE channel_id = ? AND kick_user_id = ?')
-          .run(me.slug, tokens.access, tokens.refresh ?? null, tokens.expiresAt, c.channel_id, kickId);
+          .run(me.slug, secrets.seal(tokens.access), secrets.seal(tokens.refresh ?? null), tokens.expiresAt, c.channel_id, kickId);
       }
       if (chans.length === 1) {
         res.setHeader('Set-Cookie', [session.setCookie(req, session.createSession(chans[0].channel_id, 'moderator', kickId)), clearOauth]);
@@ -275,7 +278,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
       ON CONFLICT(id) DO UPDATE SET slug = excluded.slug, username = excluded.username,
         access_token = excluded.access_token, refresh_token = excluded.refresh_token, token_expires_at = excluded.token_expires_at,
         scopes = excluded.scopes`)
-      .run(kickId, me.slug, me.slug, tokens.access, tokens.refresh ?? null, tokens.expiresAt, tokens.scope ?? null, Date.now());
+      .run(kickId, me.slug, me.slug, secrets.seal(tokens.access), secrets.seal(tokens.refresh ?? null), tokens.expiresAt, tokens.scope ?? null, Date.now());
     recordKnownStreamer(kickId, me.slug, me.slug);
     kick.ensureSubscriptions(kickId).catch((e) => log('warn', 'kick', `اشتراک وب‌هوک: ${e.message}`, kickId));
     modVerify.verifyModerator(kickId).catch((e) => log('warn', 'connection', `بررسی مادریتور هنگام ورود: ${e.message}`, kickId));
@@ -305,6 +308,11 @@ auth.post('/logout', (req, res) => {
 // ---------- api: every route below needs a logged-in streamer ----------
 
 function requireChannel(req, res, next) {
+  // /moderator/* routes do their own session check: a moderator who has not
+  // picked a channel yet logs in with channel_id 0 and has no channel to
+  // require (the FK fix lets such sessions exist; this exemption lets the
+  // channel list + pick flow actually run).
+  if (req.path.startsWith('/moderator/')) return next();
   const sess = session.sessionOf(req);
   if (!sess || sess.role === 'moderator' && sess.channel_id === 0) {
     return res.status(401).json({ error: 'unauthorized', message: 'اول با Kick وارد شوید' });
@@ -460,7 +468,19 @@ api.get('/moderator/channels', (req, res) => {
     return res.status(401).json({ error: 'unauthorized', message: 'اول به‌عنوان مادریتور وارد شوید' });
   }
   const rows = db.prepare('SELECT m.channel_id, c.slug, (m.telegram_user_id IS NOT NULL) AS telegram_linked FROM moderators m JOIN channels c ON c.id = m.channel_id WHERE m.kick_user_id = ? ORDER BY c.slug').all(sess.kick_user_id);
-  res.json({ items: rows });
+  // Round-4 §5 — live state per channel so the moderator sees what is on
+  // air before picking a channel; one click enters that channel's cockpit.
+  const items = rows.map((r) => {
+    const st = db.prepare('SELECT is_live, title, category_name, viewers FROM live_state WHERE channel_id = ?').get(r.channel_id) || {};
+    return {
+      ...r,
+      is_live: !!st.is_live,
+      viewers: st.viewers || 0,
+      title: st.title || null,
+      category_name: st.category_name || null,
+    };
+  });
+  res.json({ items });
 });
 
 api.post('/moderator/pick', (req, res) => {
@@ -596,6 +616,20 @@ api.delete('/overlay/token', requireOwner, (req, res) => {
   res.json({ ok: true });
 });
 
+// Round-4 §13 — private OBS monitor token (read-only, per channel). The
+// public data endpoint lives in server/index.js (no login — token only),
+// because the OBS dock has no session cookie.
+api.get('/monitor/token', requireOwner, (req, res) => res.json(monitor.status(req.channel.id)));
+api.post('/monitor/token', requireOwner, (req, res) => {
+  const token = monitor.rotate(req.channel.id);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ url: `/monitor.html?token=${token}` });
+});
+api.delete('/monitor/token', requireOwner, (req, res) => {
+  monitor.revoke(req.channel.id);
+  res.json({ ok: true });
+});
+
 api.get('/rewards', requireOwner, (req, res) => res.json(rewards.list(req.channel.id)));
 api.post('/rewards', requireOwner, (req, res) => res.json({ ok: true, id: rewards.create(req.channel.id, req.body || {}) }));
 api.patch('/rewards/:id', requireOwner, (req, res) => {
@@ -684,6 +718,8 @@ api.get('/dashboard', wrap(async (req, res) => {
     quota: quotaOf(req.channel),
     active_raffle: rafflesPolls.activeRaffle(id),
     active_poll: rafflesPolls.activePoll(id),
+    social: owner ? social.socialStats(getSettings(id)) : [],
+    monitor: owner ? monitor.status(id) : null,
   });
 }));
 
@@ -759,6 +795,16 @@ api.get('/chat', (req, res) => {
   res.json({ items: rows.map((row) => bot.toChatView(row, { topChatterId })) });
 });
 
+// Round-4 §15 — in «نگاه» (view-only) mode every moderation action is
+// refused server-side, not just hidden in the UI: delete, pin, ban and
+// timeout all need the mode switched off first.
+function requireNotViewOnly(req, res, next) {
+  if (getSettings(req.channel.id).stream_safe === true) {
+    return res.status(409).json({ error: 'view_only', message: 'در حالت نگاه، اقدامات مادریشن غیرفعال است؛ اول حالت نگاه را از کاکپیت خاموش کنید' });
+  }
+  next();
+}
+
 api.post('/chat/say', wrap(async (req, res) => {
   // A moderator sends with their own token, under their own name — never the streamer's.
   const opts = req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : { as: 'channel' };
@@ -768,19 +814,19 @@ api.post('/chat/say', wrap(async (req, res) => {
   res.json({ ok: true, id });
 }));
 
-api.post('/chat/:id/delete', wrap(async (req, res) => {
-  await bot.remove(req.channel.id, str(req.params.id, 64));
+api.post('/chat/:id/delete', requireNotViewOnly, wrap(async (req, res) => {
+  await bot.remove(req.channel.id, str(req.params.id, 64), req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : {});
   res.json({ ok: true });
 }));
 
-api.post('/moderation/bans', wrap(async (req, res) => {
+api.post('/moderation/bans', requireNotViewOnly, wrap(async (req, res) => {
   const body = req.body || {};
-  await moderation.ban(req.channel.id, body.user_id, { duration: body.duration, reason: body.reason });
+  await moderation.ban(req.channel.id, body.user_id, { duration: body.duration, reason: body.reason }, req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : {});
   res.json({ ok: true });
 }));
 
-api.delete('/moderation/bans', wrap(async (req, res) => {
-  await moderation.unban(req.channel.id, req.body?.user_id);
+api.delete('/moderation/bans', requireNotViewOnly, wrap(async (req, res) => {
+  await moderation.unban(req.channel.id, req.body?.user_id, req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : {});
   res.json({ ok: true });
 }));
 
@@ -798,7 +844,7 @@ api.post('/chat/:id/approve', (req, res) => {
   res.json({ ok: true });
 });
 
-api.post('/chat/:id/pin', (req, res) => {
+api.post('/chat/:id/pin', requireNotViewOnly, (req, res) => {
   const id = req.channel.id;
   const row = chatRow(id, str(req.params.id, 64));
   const pin = !row.pinned;
@@ -847,6 +893,13 @@ api.put('/settings', requireOwner, (req, res) => {
     patch.cockpit_layout = { hidden, chat_wide: l.chat_wide === true };
   }
   if (b.stream_safe !== undefined) patch.stream_safe = b.stream_safe === true;
+  if (b.social !== undefined && typeof b.social === 'object' && !Array.isArray(b.social)) {
+    try {
+      patch.social = social.cleanSocial(b.social);
+    } catch (e) {
+      throw httpError(400, e.message);
+    }
+  }
   if (b.bot_enabled !== undefined) patch.bot_enabled = b.bot_enabled === true;
   if (b.features !== undefined && typeof b.features === 'object' && !Array.isArray(b.features)) {
     patch.features = parseFeatures(b.features, getSettings(req.channel.id).features);
@@ -870,7 +923,7 @@ api.get('/settings/export', requireOwner, (req, res) => {
     settings: {
       prefix: s.prefix, bot_name: s.bot_name, greeting: s.greeting, banned_words: s.banned_words,
       moderation_filters: s.moderation_filters, features: s.features, streamer_usernames: s.streamer_usernames,
-      stream_safe: s.stream_safe, cockpit_layout: s.cockpit_layout,
+      stream_safe: s.stream_safe, cockpit_layout: s.cockpit_layout, social: s.social || {},
     },
     commands,
     timers,
@@ -912,6 +965,14 @@ api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
   }
   if (body.settings.features !== undefined && typeof body.settings.features === 'object' && !Array.isArray(body.settings.features)) {
     settings.features = parseFeatures(body.settings.features);
+  }
+  if (body.settings.social !== undefined) {
+    if (typeof body.settings.social !== 'object' || Array.isArray(body.settings.social)) throw httpError(400, 'بخش شبکه‌های اجتماعی فایل معتبر نیست');
+    try {
+      settings.social = social.cleanSocial(body.settings.social);
+    } catch (e) {
+      throw httpError(400, e.message);
+    }
   }
 
   const names = new Set();
@@ -1467,7 +1528,7 @@ tg.post('/chat/say', wrap(async (req, res) => {
   res.json({ ok: true, id });
 }));
 
-tg.post('/chat/:id/pin', (req, res) => {
+tg.post('/chat/:id/pin', requireNotViewOnly, (req, res) => {
   const id = req.channel.id;
   const msgId = str(req.params.id, 64);
   const row = chatRow(id, msgId);
@@ -1494,8 +1555,8 @@ tg.post('/chat/:id/approve', (req, res) => {
   res.json({ ok: true });
 });
 
-tg.post('/chat/:id/delete', wrap(async (req, res) => {
-  await bot.remove(req.channel.id, str(req.params.id, 64));
+tg.post('/chat/:id/delete', requireNotViewOnly, wrap(async (req, res) => {
+  await bot.remove(req.channel.id, str(req.params.id, 64), req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : {});
   res.json({ ok: true });
 }));
 

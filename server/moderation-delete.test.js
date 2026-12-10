@@ -31,6 +31,10 @@ db.prepare('INSERT INTO channels (id, slug, username, access_token, token_expire
   .run(C, 'delchan', 'delchan', 'token-owner', now + 3600e3, now);
 db.prepare('INSERT INTO bot_account (id, kick_user_id, username, access_token, refresh_token, token_expires_at, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?)')
   .run(777, 'patoghbot', 'bot-token-x', 'bot-refresh-x', now + 3600e3, now);
+// Round-4 §5 (identity): a moderator's delete runs with the moderator's OWN
+// token, so the moderator row (with tokens) must exist for the live-op test.
+db.prepare('INSERT INTO moderators (channel_id, kick_user_id, username, access_token, refresh_token, token_expires_at, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+  .run(C, 4242, 'mod1', 'mod-token', 'mod-refresh', now + 3600e3, now);
 const ownerSession = session.createSession(C);
 const moderatorSession = session.createSession(C, 'moderator', 4242);
 const seed = (id, pinned = 0) => db.prepare(
@@ -88,7 +92,7 @@ test('مادریتور هم می‌تواند پیام حذف کند (عملیا
   calls.length = 0;
   const res = await request('POST', '/api/chat/msg-2/delete', moderatorSession);
   assert.equal(res.status, 200);
-  assert.equal(calls[0].auth, 'Bearer bot-token-x', 'still the bot token, never the moderator token');
+  assert.equal(calls[0].auth, 'Bearer mod-token', 'a moderator deletes with their OWN token, never the bot token');
 });
 
 test('اگر Kick با 403 جواب دهد، خطا اسکوپ را به زبان ساده می‌گوید', async () => {

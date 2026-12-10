@@ -36,6 +36,10 @@ const requestOrigin = (req) => {
 };
 const KICK_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe';
 const KICK_BASIC_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe';
+// Round-4 §2 — moderation scopes (ban/timeout via the streamer's own token).
+// Requested only through the existing KICK_SCOPES env path; the Kick app must
+// also have them enabled in the developer portal. Login is unchanged.
+const KICK_MODERATION_SCOPES = 'moderation:chat_message:manage moderation:ban';
 
 const unwrapRedirectTarget = (raw) => {
   let current = String(raw || '').trim().replace(/^['"]|['"]$/g, '');
@@ -96,6 +100,13 @@ app.get('/api/status', (req, res) => {
     kick_webhook_url: origin ? `${origin}/webhooks/kick` : '',
     kick_scopes: kickScopes,
     kick_basic_scopes: KICK_BASIC_SCOPES,
+    // Round-4 §2: moderation scopes are separate from the default login
+    // scopes; the live Kick app must have them before they are requested.
+    kick_moderation_scopes: KICK_MODERATION_SCOPES,
+    kick_scopes_include_moderation: kickScopes.split(/\s+/).includes('moderation:ban'),
+    // Round-4 §15: Kick tokens are sealed at rest only while ENCRYPTION_KEY
+    // is set; without it the value is plaintext exactly as before.
+    sealing_active: (() => { try { return require('./secrets').active(); } catch { return false; } })(),
     // Platform capability only: whether THIS channel has a Donofa key is per-channel
     // and comes from /api/me (donofa_ready). Never report it as true here.
     donofa_supported: true,
@@ -131,6 +142,7 @@ try {
   const kickChat = require('./kick-chat');
   const modVerify = require('./mod-verify');
   const overlay = require('./overlay');
+  const monitor = require('./monitor');
   const { rateLimit } = require('./ratelimit');
   const routes = require('./routes');
   const adminRoutes = require('./admin-routes');
@@ -176,6 +188,15 @@ try {
   app.get('/api/public-categories', routes.publicCategories);
   app.get('/api/help-faq', routes.publicHelpArticles);
   app.post('/api/support/ask', rateLimit({ windowMs: 60e3, max: 30 }), routes.publicSupportAsk);
+  // Round-4 §13 — private OBS monitor data: token only, no login, so the
+  // OBS browser dock (no session cookie) can read it. Registered before the
+  // /api router, whose requireChannel would reject a cookieless request.
+  app.get('/api/monitor/data', rateLimit({ windowMs: 60e3, max: 120 }), (req, res) => {
+    const result = monitor.data(String(req.query.token || ''));
+    if (!result) return res.status(401).json({ error: 'not_authorized', message: 'توکن مانیتور معتبر نیست' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  });
   app.use('/api/tg', routes.tg);
   app.use('/api', routes.api);
   app.use('/admin', adminRoutes);
@@ -202,7 +223,15 @@ try {
   console.error('startup failed', e);
 }
 
-app.use((req, res) => res.status(404).json({ error: 'not_found', message: 'پیدا نشد' }));
+// Round-4 §15 — a browser navigation to an unknown path gets the HTML 404
+// page; API/webhook clients keep the JSON error.
+app.use((req, res) => {
+  const accept = String(req.get('accept') || '');
+  if (req.method === 'GET' && accept.includes('text/html') && !req.path.startsWith('/api/') && !req.path.startsWith('/webhooks/') && !req.path.startsWith('/auth/')) {
+    return res.status(404).sendFile(path.join(__dirname, '..', 'public', '404.html'));
+  }
+  res.status(404).json({ error: 'not_found', message: 'پیدا نشد' });
+});
 
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {

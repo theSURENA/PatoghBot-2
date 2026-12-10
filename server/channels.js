@@ -23,6 +23,8 @@ const DEFAULT_SETTINGS = {
   admin_disabled_features: [],
   stream_safe: false,
   streamer_usernames: [],
+  // Round-4 §9 — social ids (bare handles, no URLs); empty means unset.
+  social: { instagram: '', x: '', telegram: '', youtube: '' },
   cockpit_layout: { hidden: [], chat_wide: false },
   moderation_filters: DEFAULT_FILTERS,
   builtin_overrides: {},
@@ -89,6 +91,7 @@ function readSettings(id) {
     const merged = {
       ...DEFAULT_SETTINGS,
       ...stored,
+      social: { ...DEFAULT_SETTINGS.social, ...(stored.social && typeof stored.social === 'object' ? stored.social : {}) },
       features: parseFeatures(stored.features),
       admin_disabled_features: parseAdminDisabled(stored.admin_disabled_features),
       moderation_filters: parseFilters(stored.moderation_filters),

@@ -18,8 +18,15 @@ function reasonText(value) {
   return reason;
 }
 
-async function call(channelId, method, body) {
+// Round-4 §5: a ban/timeout runs with the ACTING user's own token — the
+// streamer's token for the owner, the logged-in moderator's own token for
+// a moderator — never with another account's token.
+async function call(channelId, method, body, { as = 'channel', moderatorId = null } = {}) {
   try {
+    if (as === 'moderator') {
+      const token = await kick.moderatorToken(channelId, moderatorId);
+      return await kick.requestWithToken(token, '/public/v1/moderation/bans', { method, body });
+    }
     return await kick.api('/public/v1/moderation/bans', { channelId, method, body });
   } catch (e) {
     if (e.upstreamStatus === 401) throw httpError(409, 'توکن Kick این اقدام را نپذیرفت؛ با حساب استریمر دوباره احراز هویت کنید.');
@@ -28,7 +35,7 @@ async function call(channelId, method, body) {
   }
 }
 
-async function ban(channelId, targetId, { duration, reason } = {}) {
+async function ban(channelId, targetId, { duration, reason } = {}, opts = {}) {
   const broadcasterId = userId(channelId);
   const target = userId(targetId);
   if (target === broadcasterId) throw httpError(400, 'نمی‌توانید کانال خودتان را بن یا تایم‌اوت کنید');
@@ -43,16 +50,16 @@ async function ban(channelId, targetId, { duration, reason } = {}) {
   const reasonValue = reasonText(reason);
   if (reasonValue) body.reason = reasonValue;
 
-  await call(broadcasterId, 'POST', body);
+  await call(broadcasterId, 'POST', body, opts);
   log('info', 'moderation', `${duration === undefined ? 'ban' : `timeout duration=${duration}m`} user_id=${target}${reasonValue ? ` reason=${reasonValue}` : ''}`, broadcasterId);
 }
 
-async function unban(channelId, targetId) {
+async function unban(channelId, targetId, opts = {}) {
   const broadcasterId = userId(channelId);
   const target = userId(targetId);
   if (target === broadcasterId) throw httpError(400, 'نمی‌توانید محدودیت کانال خودتان را تغییر دهید');
 
-  await call(broadcasterId, 'DELETE', { broadcaster_user_id: broadcasterId, user_id: target });
+  await call(broadcasterId, 'DELETE', { broadcaster_user_id: broadcasterId, user_id: target }, opts);
   log('info', 'moderation', `unban user_id=${target}`, broadcasterId);
 }
 

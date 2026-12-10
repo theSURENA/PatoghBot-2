@@ -3,27 +3,46 @@ const { getSettings, updateSettings } = require('./channels');
 const realtime = require('./realtime');
 const { log } = require('./log');
 
-// Pairing code (§1 v2): a short one-time code the connections page shows and the
-// streamer (or one of their moderators) types into Kick chat. The bot watches
-// chat for it and marks the channel verified. This does NOT trust Kick's
-// moderator list or the sender's badge the way the API/badge checks do — the
-// proof is that a privileged person typed a secret only the site knew.
-// The API check (mod-verify.js) and the badge self-detection (webhooks.js)
-// stay in place as fallbacks; this is a third, independent path.
+// Pairing code (§1 v2, hardened 2026-12-10): a one-time code the connections
+// page shows and the streamer (or one of their moderators) types into Kick
+// chat. The bot watches chat for it and marks the channel verified. This
+// does NOT trust Kick's moderator list or the sender's badge the way the
+// API/badge checks do — the proof is that a privileged person typed a
+// secret only the site knew. The API check (mod-verify.js) and the badge
+// self-detection (webhooks.js) stay in place as fallbacks; this is a third,
+// independent path.
+//
+// The code is 12 characters of mixed-case letters + digits, crypto-random
+// (62^12 combinations — guessing or typing it at random is not a realistic
+// attack). Single-use, 10-minute expiry.
 
 // 10 minutes: long enough to switch to Kick chat and type, short enough that
 // a leaked code is useless quickly.
 const CODE_TTL_MS = 10 * 60 * 1000;
+const CODE_LENGTH = 12;
+const CODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
 function generateCode() {
-  // 6 digits, never starting with 0 so it is always exactly 6 characters.
-  return String(crypto.randomInt(100000, 1000000));
+  // One crypto-random draw per character; never starts with a digit-only
+  // pattern, always exactly CODE_LENGTH characters.
+  let code = '';
+  for (let i = 0; i < CODE_LENGTH; i++) code += CODE_ALPHABET[crypto.randomInt(CODE_ALPHABET.length)];
+  return code;
 }
 
-// The code typed alone, or as its own word among other words ("سلام 123456").
+// Every long alphanumeric token in the message, as its own word. A code can
+// be typed alone or among other words ("سلام Ab3xK9..."); ordinary chat
+// words shorter than 12 characters never qualify.
+function extractCodes(content) {
+  const found = [];
+  const re = /(?:^|[^A-Za-z0-9])([A-Za-z0-9]{12,})(?![A-Za-z0-9])/g;
+  for (const m of String(content || '').matchAll(re)) found.push(m[1]);
+  return found;
+}
+
+// The code typed alone, or as its own word among other words.
 function extractCode(content) {
-  const m = String(content || '').match(/(?:^|\s)(\d{6})(?:\s|$)/);
-  return m ? m[1] : null;
+  return extractCodes(content)[0] || null;
 }
 
 // Sender shapes differ by path: webhooks/Pusher give { user_id, identity: { badges } },
@@ -69,11 +88,11 @@ function createModPairCode(channelId) {
 // code from an ordinary chatter, never consumes the code and never gets a
 // chat reply — the pairing state is only visible on the site.
 function tryVerifyWithCode(channelId, content, sender) {
-  const typed = extractCode(content);
-  if (!typed) return { matched: false };
+  const typed = extractCodes(content);
+  if (!typed.length) return { matched: false };
   const current = getModPairCode(channelId);
   if (!current.code) return { matched: false, reason: current.expired ? 'expired' : 'no_code' };
-  if (current.code !== typed) return { matched: false, reason: 'wrong_code' };
+  if (!typed.includes(current.code)) return { matched: false, reason: 'wrong_code' };
   if (!isPrivilegedSender(channelId, sender)) return { matched: false, reason: 'not_privileged' };
   const updated = updateSettings(channelId, {
     bot_mod_status: 'verified',
@@ -88,8 +107,10 @@ function tryVerifyWithCode(channelId, content, sender) {
 
 module.exports = {
   CODE_TTL_MS,
+  CODE_LENGTH,
   generateCode,
   extractCode,
+  extractCodes,
   isPrivilegedSender,
   getModPairCode,
   createModPairCode,

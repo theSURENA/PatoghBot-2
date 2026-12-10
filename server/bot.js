@@ -11,6 +11,7 @@ const points = require('./points');
 const knownBots = require('./known-bots');
 const liveData = require('./live-data');
 const rafflesPolls = require('./raffles-polls');
+const social = require('./social');
 const adminStore = require('./admin-store');
 
 // The bot account sends and deletes chat as a moderator the streamer added in their own chat.
@@ -127,7 +128,7 @@ function builtinCatalogFor(channelId) {
     ? settings.builtin_overrides
     : {};
   const prefix = settings.prefix || '!';
-  return BUILTIN_CATALOG.map((item) => {
+  const items = BUILTIN_CATALOG.map((item) => {
     const ov = overrides[item.key] || {};
     return {
       ...item,
@@ -137,6 +138,24 @@ function builtinCatalogFor(channelId) {
       required_role: ov.required_role || item.role || 'all',
     };
   });
+  // Round-4 §9 — social commands exist only while the streamer saved that
+  // network's id; they appear in !راهنما and the dashboard automatically.
+  for (const s of social.socialCommandsFor(settings)) {
+    items.push({
+      key: s.key,
+      name: s.commands[1] || s.commands[0],
+      aliases: s.commands,
+      role: 'all',
+      category: 'شبکه‌های اجتماعی',
+      description: `${s.label} استریمر: ${s.url}`,
+      example: `!${s.commands[0]}`,
+      prefix,
+      enabled: true,
+      cooldown_sec: 5,
+      required_role: 'all',
+    });
+  }
+  return items;
 }
 
 function quota(channel) {
@@ -256,9 +275,14 @@ async function say(channelId, content, { as = 'bot', moderatorId = null, replyTo
 
 const DELETE_SCOPE_ERROR = 'حساب ربات اجازه‌ی حذف پیام ندارد؛ scope «moderation:chat_message:manage» را در اپ Kick فعال کنید و حساب ربات را دوباره متصل کنید.';
 
-async function remove(channelId, messageId) {
+async function remove(channelId, messageId, { as = 'bot', moderatorId = null } = {}) {
   try {
-    await kick.api(`/public/v1/chat/${encodeURIComponent(messageId)}`, { kind: 'bot', channelId, method: 'DELETE' });
+    if (as === 'moderator') {
+      const token = await kick.moderatorToken(channelId, moderatorId);
+      await kick.requestWithToken(token, `/public/v1/chat/${encodeURIComponent(messageId)}`, { method: 'DELETE' });
+    } else {
+      await kick.api(`/public/v1/chat/${encodeURIComponent(messageId)}`, { kind: 'bot', channelId, method: 'DELETE' });
+    }
   } catch (e) {
     if (e.upstreamStatus === 401) throw httpError(409, 'توکن حساب ربات این اقدام را نپذیرفت؛ حساب ربات را دوباره متصل کنید.');
     if (e.upstreamStatus === 403) throw httpError(403, DELETE_SCOPE_ERROR);
@@ -675,9 +699,17 @@ async function runCommand(channelId, sender, content) {
     return;
   }
 
+  // Round-4 §9 — social commands (!اینستا/!insta, !ایکس/!x, !تلگرام,
+  // !یوتیوب): built from the streamer's saved ids; silent when unset.
+  const socialReplies = social.socialCommandReplies(settings);
+  if (socialReplies.has(name)) {
+    if (await maybeExplainNotMod(channelId, settings)) return;
+    await say(channelId, socialReplies.get(name));
+    return;
+  }
+
   const candidates = db.prepare('SELECT * FROM commands WHERE channel_id = ? AND enabled = 1').all(channelId);
-  const cmd = candidates.find((row) => row.name === name || aliasesOf(row).includes(name));
-  if (cmd) {
+  const cmd = candidates.find((row) => row.name === name || aliasesOf(row).includes(name));  if (cmd) {
     if (!canUseCommand(channelId, sender, cmd.required_role || 'all')) return;
     if (cmd.live_only && !db.prepare('SELECT 1 FROM live_state WHERE channel_id = ? AND is_live = 1').get(channelId)) return;
     if (await maybeExplainNotMod(channelId, settings)) return;

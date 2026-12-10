@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const config = require('./config');
 const db = require('./db');
 const oauthState = require('./oauth-state');
+const secrets = require('./secrets');
 const { httpError } = require('./errors');
 
 const K = config.kick;
@@ -147,19 +148,29 @@ function exchangeCode(code, verifier, redirect) {
   });
 }
 
+// Tokens are sealed at rest when ENCRYPTION_KEY is set (server/secrets.js);
+// legacy plaintext rows pass through open() unchanged.
 function load(kind, channelId) {
-  return kind === 'bot'
+  const row = kind === 'bot'
     ? db.prepare('SELECT * FROM bot_account WHERE id = 1').get()
     : db.prepare('SELECT * FROM channels WHERE id = ?').get(channelId);
+  if (!row) return row;
+  return {
+    ...row,
+    access_token: row.access_token ? secrets.open(row.access_token) : row.access_token,
+    refresh_token: row.refresh_token ? secrets.open(row.refresh_token) : row.refresh_token,
+  };
 }
 
 function store(kind, channelId, t) {
+  const access = secrets.seal(t.access);
+  const refresh = t.refresh ? secrets.seal(t.refresh) : t.refresh;
   if (kind === 'bot') {
     db.prepare('UPDATE bot_account SET access_token = ?, refresh_token = ?, token_expires_at = ?, updated_at = ? WHERE id = 1')
-      .run(t.access, t.refresh, t.expiresAt, Date.now());
+      .run(access, refresh, t.expiresAt, Date.now());
   } else {
     db.prepare('UPDATE channels SET access_token = ?, refresh_token = ?, token_expires_at = ? WHERE id = ?')
-      .run(t.access, t.refresh, t.expiresAt, channelId);
+      .run(access, refresh, t.expiresAt, channelId);
   }
   // Only overwrite the stored scopes when the token response carried them;
   // a refresh without a scope field must not erase what we know.
@@ -229,16 +240,26 @@ const requestWithToken = (token, path, opts) => request(token, path, opts);
 
 // A moderator's token, refreshed when it is about to expire. Stored per channel + moderator.
 async function moderatorToken(channelId, kickUserId) {
-  const row = db.prepare('SELECT * FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickUserId);
+  const raw = db.prepare('SELECT * FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickUserId);
+  const row = raw ? {
+    ...raw,
+    access_token: raw.access_token ? secrets.open(raw.access_token) : raw.access_token,
+    refresh_token: raw.refresh_token ? secrets.open(raw.refresh_token) : raw.refresh_token,
+  } : raw;
   if (!row?.access_token) throw httpError(409, 'مادریتور دوباره وارد شود');
   if (row.token_expires_at - Date.now() > 60e3) return row.access_token;
   if (!row.refresh_token) throw httpError(409, 'مادریتور دوباره وارد شود');
   return refreshWithLock(`mod:${channelId}:${kickUserId}`, async () => {
-    const latest = db.prepare('SELECT * FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickUserId);
+    const latestRaw = db.prepare('SELECT * FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickUserId);
+    const latest = latestRaw ? {
+      ...latestRaw,
+      access_token: latestRaw.access_token ? secrets.open(latestRaw.access_token) : latestRaw.access_token,
+      refresh_token: latestRaw.refresh_token ? secrets.open(latestRaw.refresh_token) : latestRaw.refresh_token,
+    } : latestRaw;
     if (latest?.access_token && latest.token_expires_at - Date.now() > 60e3) return latest.access_token;
     const t = await tokenRequest({ grant_type: 'refresh_token', refresh_token: latest?.refresh_token || row.refresh_token });
     db.prepare('UPDATE moderators SET access_token = ?, refresh_token = ?, token_expires_at = ? WHERE channel_id = ? AND kick_user_id = ?')
-      .run(t.access, t.refresh || latest?.refresh_token || row.refresh_token, t.expiresAt, channelId, kickUserId);
+      .run(secrets.seal(t.access), secrets.seal(t.refresh || latest?.refresh_token || row.refresh_token), t.expiresAt, channelId, kickUserId);
     return t.access;
   });
 }

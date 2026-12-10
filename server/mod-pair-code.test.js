@@ -5,11 +5,12 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 
-// §1 v2 — pairing code: the connections page shows a one-time 6-digit code;
-// the streamer or a moderator types it in Kick chat and the bot marks the
-// channel verified. Wrong/expired codes and codes from ordinary chatters are
-// silently ignored and never consume the code; a correct code is one-time use.
-// The API check (mod-verify.js) and badge self-detection stay untouched.
+// §1 v2 — pairing code: the connections page shows a one-time 12-character
+// alphanumeric code; the streamer or a moderator types it in Kick chat and
+// the bot marks the channel verified. Wrong/expired codes and codes from
+// ordinary chatters are silently ignored and never consume the code; a
+// correct code is one-time use. The API check (mod-verify.js) and badge
+// self-detection stay untouched.
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-mod-pair-'));
 process.env.DB_PATH = path.join(dir, 'test.db');
@@ -58,9 +59,9 @@ function chatPayload(channelId, senderId, username, content, badges = []) {
   };
 }
 
-test('ساختن کد: ۶ رقم، ۱۰ دقیقه اعتبار، در تنظیمات کانال ذخیره می‌شود', () => {
+test('ساختن کد: ۱۲ کاراکتر حروف+عدد، ۱۰ دقیقه اعتبار، در تنظیمات کانال ذخیره می‌شود', () => {
   const created = modPairCode.createModPairCode(C_PAIR);
-  assert.match(created.code, /^\d{6}$/);
+  assert.match(created.code, /^[A-Za-z0-9]{12}$/);
   assert.ok(created.expires_at > Date.now() + 9 * 60e3);
   assert.ok(created.expires_at <= Date.now() + 10 * 60e3 + 1000);
   const stored = getSettings(C_PAIR).mod_pair_code;
@@ -68,9 +69,26 @@ test('ساختن کد: ۶ رقم، ۱۰ دقیقه اعتبار، در تنظی�
   assert.equal(modPairCode.getModPairCode(C_PAIR).code, created.code);
 });
 
+test('کدهای ساخته‌شده یکتا و تصادفی‌اند و هر سه دسته کاراکتر را دارند', () => {
+  const seen = new Set();
+  let hasUpper = false;
+  let hasLower = false;
+  let hasDigit = false;
+  for (let i = 0; i < 100; i++) {
+    const code = modPairCode.generateCode();
+    assert.match(code, /^[A-Za-z0-9]{12}$/);
+    assert.ok(!seen.has(code), 'دو کد یکسان ساخته نشد');
+    seen.add(code);
+    if (/[A-Z]/.test(code)) hasUpper = true;
+    if (/[a-z]/.test(code)) hasLower = true;
+    if (/[0-9]/.test(code)) hasDigit = true;
+  }
+  assert.ok(hasUpper && hasLower && hasDigit, 'کدها از هر سه دسته حروف بزرگ، حروف کوچک و عدد می‌آیند');
+});
+
 test('کد اشتباه تایید نمی‌کند و کد را مصرف نمی‌کند', async () => {
   const { code } = modPairCode.createModPairCode(C_PAIR);
-  const r = modPairCode.tryVerifyWithCode(C_PAIR, '000000', { user_id: C_PAIR, username: 'pairchan', identity: { badges: [{ type: 'broadcaster' }] } });
+  const r = modPairCode.tryVerifyWithCode(C_PAIR, 'AAAAAAAAAAAA', { user_id: C_PAIR, username: 'pairchan', identity: { badges: [{ type: 'broadcaster' }] } });
   assert.equal(r.matched, false);
   assert.equal(getSettings(C_PAIR).bot_mod_status, 'unknown');
   assert.equal(modPairCode.getModPairCode(C_PAIR).code, code);
@@ -108,6 +126,16 @@ test('کد درست از مادریتور (بج مادریتور) تایید م�
   await webhooks.onChat(channel, chatPayload(C_PAIR, 1234, 'somemod', `سلام ${code}`, ['moderator']));
   assert.equal(getSettings(C_PAIR).bot_mod_status, 'verified');
   assert.equal(getSettings(C_PAIR).bot_mod_method, 'code');
+});
+
+test('کد میان چند کلمه دیگر هم پیدا می‌شود؛ کلمه کوتاه ۱۲ کاراکتریِ اشتباه مصرف نمی‌کند', async () => {
+  const { code } = modPairCode.createModPairCode(C_PAIR);
+  const channel = getChannel(C_PAIR);
+  // A different 12-char token first, the real code second: only the real one verifies.
+  await webhooks.onChat(channel, chatPayload(C_PAIR, C_PAIR, 'pairchan', `AAAAAAAAAAAA ${code} سلام`, ['broadcaster']));
+  assert.equal(getSettings(C_PAIR).bot_mod_status, 'verified');
+  assert.deepEqual(modPairCode.extractCodes('hello world'), []);
+  assert.equal(modPairCode.extractCode('کد من Ab3xK9mQ2wErT است'), 'Ab3xK9mQ2wErT');
 });
 
 test('کد منقضی تایید نمی‌کند', async () => {
@@ -175,7 +203,7 @@ const modToken = session.createSession(C_ROUTE, 'moderator', 555);
 test('POST /api/mod-code کد می‌سازد و GET همان کد را برمی‌گرداند', async () => {
   const created = await request('POST', '/api/mod-code', ownerToken, {});
   assert.equal(created.status, 200);
-  assert.match(created.body.code, /^\d{6}$/);
+  assert.match(created.body.code, /^[A-Za-z0-9]{12}$/);
   assert.ok(created.body.expires_at > Date.now());
   const fetched = await request('GET', '/api/mod-code', ownerToken);
   assert.equal(fetched.status, 200);

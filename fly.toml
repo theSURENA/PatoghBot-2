@@ -11,3 +11,15 @@ primary_region = "fra"
 [[vm]]
   size = "shared-cpu-1x"
   memory = "512mb"
+
+# Round-4 §12 / feedback 2026-12-10 (1): SQLite (sessions + Kick tokens)
+# must survive restarts and deploys — it lives on the "data" volume, not on
+# the machine's ephemeral disk. First mount is an EMPTY volume: the current
+# live rows (on the old machine disk) do NOT carry over and reset once;
+# after that, logins and the Kick connection persist across deploys.
+# WARNING: volumes belong to one app — the "data" volume was created under
+# patoghbot-2 and the new "patoghbot" app may need a fresh volume instead.
+# If a deploy fails on this mount, report it; do NOT remove the mount.
+[[mounts]]
+  source = "data"
+  destination = "/app/data"
