@@ -1,4 +1,4 @@
-app = "patoghbot"
+app = "patoghbot-2"
 primary_region = "fra"
 [build]
   dockerfile = "Dockerfile"
