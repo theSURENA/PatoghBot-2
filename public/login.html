@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ورود | PatoghBot</title>
+<meta name="theme-color" content="#050807">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/img/logo.png">
+<link rel="stylesheet" href="/css/app.css?v=9">
+</head>
+<body class="page-dashboard">
+<header class="site-head glass">
+  <a class="brand" href="/" aria-label="PatoghBot">
+    <img src="/img/logo.png" alt="PatoghBot" width="160" height="86">
+  </a>
+  <button class="btn sm ghost menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">منو</button>
+  <nav class="nav" id="nav" aria-label="بخش‌های سایت">
+    <a href="/">خانه</a>
+    <a href="/cockpit.html">کاکپیت زنده</a>
+    <a href="/dashboard.html">داشبورد</a>
+    <a href="/docs.html">راهنما</a>
+  </nav>
+  <div class="grow"></div>
+  <a class="btn sm kick" href="/cockpit.html">کاکپیت زنده</a>
+</header>
+
+<main class="wrap-dash">
+  <div class="notice bad" id="loginError" hidden></div>
+
+  <section class="card login-card">
+    <img src="/img/logo.png" alt="PatoghBot" width="280" height="150">
+    <h1 class="u-fs-h3-m0">ورود به PatoghBot</h1>
+    <p class="u-m0">روش ورود خودتان را انتخاب کنید؛ همه‌ی روش‌ها به همان حساب و کانال می‌رسند.</p>
+
+    <div class="login-options">
+      <a class="btn lg kick login-opt" href="/auth/kick/start?role=streamer">
+        <span class="grow"><b>ورود با Kick — استریمر</b><small>با حساب Kick خودتان وارد شوید و کانال، دستورها، تایمرها و ربات را مدیریت کنید.</small></span>
+      </a>
+      <a class="btn lg ghost login-opt" href="/auth/kick/start?role=moderator">
+        <span class="grow"><b>ورود به‌عنوان مادریتور</b><small>با حساب Kick خودتان وارد می‌شوید و فقط کانال‌هایی را می‌بینید که استریمر شما را اضافه کرده است.</small></span>
+      </a>
+      <a class="btn lg ghost login-opt" href="/qr.html">
+        <span class="grow"><b>ورود با QR کد</b><small>کد روی صفحه را با گوشی اسکن کنید؛ برای ورود از موبایل مناسب است.</small></span>
+      </a>
+      <a class="btn lg ghost login-opt" href="/auth/kick/start?role=bot">
+        <span class="grow"><b>اتصال حساب ربات</b><small>حساب جداگانه‌ای که پیام‌های ربات (PATOGHbot) با نام آن در چت فرستاده می‌شود.</small></span>
+      </a>
+    </div>
+
+    <div class="login-divider">روش‌های دیگر</div>
+
+    <div class="row u-flex-jcc">
+      <a class="btn sm ghost" href="/connections.html#telegram">کاکپیت تلگرام (مینی‌اپ)</a>
+      <a class="btn sm ghost" href="/dashboard.html?demo=1">مشاهده پیش‌نمایش داشبورد</a>
+      <a class="btn sm ghost" href="/connections.html">تنظیم Callback</a>
+    </div>
+    <p class="muted u-fs14-m0">کاکپیت تلگرام فقط از داخل تلگرام باز می‌شود؛ از دکمه‌ی ربات در تلگرام وارد شوید. پیش‌نمایش با داده‌ی نمایشی است و چیزی را تغییر نمی‌دهد.</p>
+  </section>
+</main>
+
+<script src="/js/common.js?v=9"></script>
+<script src="/js/login.js?v=9"></script>
+</body>
+</html>

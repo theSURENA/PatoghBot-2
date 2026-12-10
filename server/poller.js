@@ -2,6 +2,7 @@ const db = require('./db');
 const kick = require('./kick');
 const stream = require('./stream');
 const bot = require('./bot');
+const timers = require('./timers');
 const categories = require('./categories');
 const realtime = require('./realtime');
 const { log } = require('./log');
@@ -41,16 +42,13 @@ async function syncChannel(id) {
   }
 }
 
-function runTimers(id) {
+async function runTimers(id) {
   const settings = getSettings(id);
   if (!isFeatureEnabled(settings, 'timers')) return;
-  if (!db.prepare('SELECT is_live FROM live_state WHERE channel_id = ?').get(id)?.is_live) return;
-  const now = Date.now();
-  for (const t of db.prepare('SELECT * FROM timers WHERE channel_id = ? AND enabled = 1').all(id)) {
-    if (now - t.last_sent < t.interval_sec * 1000) continue;
-    db.prepare('UPDATE timers SET last_sent = ? WHERE id = ?').run(now, t.id);
-    bot.say(id, t.message).catch((e) => log('warn', 'timer', e.message, id));
-  }
+  // timers.runDue applies the live_only rule itself: a timer fires only
+  // while live_state says the channel is live, unless live_only = 0.
+  await timers.runDue(id, (channelId, message) => bot.say(channelId, message))
+    .catch((e) => log('warn', 'timer', e.message, id));
 }
 
 function flushReminders(channelId = null) {

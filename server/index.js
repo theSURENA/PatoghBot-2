@@ -146,6 +146,8 @@ try {
   const { rateLimit } = require('./ratelimit');
   const routes = require('./routes');
   const adminRoutes = require('./admin-routes');
+  const support = require('./support');
+  const notifications = require('./notifications');
   const adminStore = require('./admin-store');
   const qr = require('./qr');
   const { log, pruneLogs } = require('./log');
@@ -185,9 +187,14 @@ try {
   app.use('/auth', routes.auth);
   app.use('/qr', qr.router);
   app.get('/api/public-stats', routes.publicStats);
+  app.get('/api/watch/:channel', rateLimit({ windowMs: 60e3, max: 120 }), require('./watchtime').handler);
   app.get('/api/public-categories', routes.publicCategories);
   app.get('/api/help-faq', routes.publicHelpArticles);
   app.post('/api/support/ask', rateLimit({ windowMs: 60e3, max: 30 }), routes.publicSupportAsk);
+  // چت پشتیبانی هوشمند (Gemini) + اعلان‌های استریمرها — روت‌های جدا از
+  // routes.api تا بدون سشن هم چت کار کند و اعلان‌ها سشن خودشان را بخوانند.
+  app.use('/api/support', support.router);
+  app.use('/api/notifications', notifications.router);
   // Round-4 §13 — private OBS monitor data: token only, no login, so the
   // OBS browser dock (no session cookie) can read it. Registered before the
   // /api router, whose requireChannel would reject a cookieless request.

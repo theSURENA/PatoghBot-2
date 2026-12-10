@@ -177,6 +177,7 @@
         </div>
         <div>
           <div><b class="bignum sensitive" id="goalAmt">—</b> <small>از</small> <b class="bignum sensitive" id="goalTarget">—</b></div>
+          <small class="goal-owner" id="goalOwnerLabel" hidden></small>
           <small class="muted" id="goalNote">از Donofa خوانده می‌شود</small>
         </div>
       </div>
@@ -202,8 +203,6 @@
     <section class="sheet" id="sheetCat">
       <h3><span>کتگوری</span><small class="muted">Kick</small></h3>
       <div class="row u-gap10">
-        <img class="u-cat-thumb" id="catImg" alt="" width="52" height="70" hidden>
-        <div class="img-err thumb-sm" id="catImgErr" hidden>بدون تصویر</div>
         <div><b id="catName">—</b><div><small class="muted">بیننده‌ی زنده</small> <b class="num" id="catViewers">—</b></div></div>
       </div>
       <div class="cat-tabs" id="catTabs" role="tablist" aria-label="دسته‌بندی کتگوری">
@@ -236,7 +235,10 @@
 
       <div class="drawer open" id="dQuick">
         <form class="row" id="titleForm">
-          <input class="grow" id="titleIn" maxlength="140" placeholder="عنوان استریم">
+          <span class="title-wrap grow">
+            <input class="grow" id="titleIn" maxlength="140" placeholder="عنوان استریم">
+            <span class="title-count-web num" id="titleCount">۰/۱۴۰</span>
+          </span>
           <button class="btn sm" type="submit">ذخیره</button>
         </form>
         <div class="row">
@@ -332,5 +334,6 @@
 <script src="/js/common.js?v=9"></script>
 <script src="/js/emotes.js?v=9"></script>
 <script src="/js/cockpit.js?v=9"></script>
+<script src="/js/support-chat.js?v=1"></script>
 </body>
 </html>

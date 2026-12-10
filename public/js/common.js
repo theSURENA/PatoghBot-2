@@ -75,9 +75,20 @@
       t.id = 'toast';
       t.setAttribute('role', 'status');
       t.setAttribute('aria-live', 'polite');
+      const msgSpan = el('span', 'toast-msg');
+      msgSpan.id = 'toastMsg';
+      const closeBtn = el('button', 'toast-close', '✕');
+      closeBtn.type = 'button';
+      closeBtn.setAttribute('aria-label', 'بستن پیام');
+      closeBtn.addEventListener('click', () => {
+        clearTimeout(toastTimer);
+        t.classList.remove('show');
+      });
+      t.append(msgSpan, closeBtn);
       document.body.append(t);
     }
-    t.textContent = msg;
+    const msgSpan = $('#toastMsg', t) || t;
+    msgSpan.textContent = msg;
     t.classList.toggle('bad', bad);
     t.classList.add('show');
     clearTimeout(toastTimer);

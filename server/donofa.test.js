@@ -18,6 +18,16 @@ globalThis.fetch = async (url, opts = {}) => {
 const db = require('./db');
 const donofa = require('./donofa');
 
+// The live socket must never touch the network in tests: stub it out.
+// `wsConnected` lets tests flip the socket state to check fallback polling.
+let wsConnected = false;
+donofa._setWsClient({
+  connect() {},
+  disconnect() {},
+  status: () => (wsConnected ? 'connected' : 'disconnected'),
+  isConnected: () => wsConnected,
+});
+
 const A = 2001;
 const B = 2002;
 const C = 2003;
@@ -152,4 +162,99 @@ test('خطاهای دونوفا پیام فارسی روشن می‌دهند، �
     await assert.rejects(donofa.top(ch), (e) => re.test(e.message));
   }
   globalThis.fetch = realFetch;
+});
+
+test('API اول .com را می‌زند؛ وقتی .com جواب می‌دهد .ir امتحان نمی‌شود', async () => {
+  const E = 3001;
+  insert.run(E, 'hostcom', 'hostcom', 'token-E', now + 3600e3, now);
+  donofa.saveKey(E, 'donofa-key-E');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    seen.push({ url: String(url), auth: opts.headers?.Authorization || null });
+    return { ok: true, status: 200, json: async () => ({ donates: [] }) };
+  };
+  try {
+    seen.length = 0;
+    await donofa.top(E);
+    assert.equal(seen.length, 1);
+    assert.ok(seen[0].url.startsWith('https://api.donofa.com/'));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('وقتی .com در دسترس نیست، همان درخواست به .ir می‌رود', async () => {
+  const E = 3002;
+  insert.run(E, 'hostir', 'hostir', 'token-E2', now + 3600e3, now);
+  donofa.saveKey(E, 'donofa-key-E2');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    seen.push({ url: String(url), auth: opts.headers?.Authorization || null });
+    if (String(url).includes('api.donofa.com')) throw new Error('connect ECONNREFUSED');
+    return { ok: true, status: 200, json: async () => ({ donates: [] }) };
+  };
+  try {
+    seen.length = 0;
+    await donofa.top(E);
+    assert.deepEqual(seen.map((c) => c.url.split('/')[2]), ['api.donofa.com', 'api.donofa.ir']);
+    assert.deepEqual(seen.map((c) => c.auth), ['Api donofa-key-E2', 'Api donofa-key-E2']);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('شکل واقعی هدف دونوفا (goal/total/progress) خوانده می‌شود و owner_label دارد', async () => {
+  const F = 3003;
+  insert.run(F, 'goalshape', 'goalshape', 'token-F', now + 3600e3, now);
+  donofa.saveKey(F, 'donofa-key-F');
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/goals/default')) {
+      return { ok: true, status: 200, json: async () => ({ status: true, goal: { id: 22733, title: 'اولین هدف', total: 1000000, progress: 250000 } }) };
+    }
+    if (u.includes('/donates/last')) {
+      return { ok: true, status: 200, json: async () => ({ donates: [{ id: 'g1', name: 'Sara', amount: 5000 }] }) };
+    }
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  try {
+    await donofa.sync(F);
+    const g = donofa.goalFor(F);
+    assert.equal(g.title, 'اولین هدف');
+    assert.equal(g.target, 1000000);
+    assert.equal(g.current, 250000);
+    assert.equal(g.source, 'donofa');
+    assert.equal(g.owner_label, 'goalshape — کلید دونوفای خودش');
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM donations WHERE channel_id = ?').get(F).n, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('owner_label کانال بدون کلید، محلی بودن را می‌گوید', () => {
+  assert.equal(donofa.goalFor(C).owner_label, 'nokey — محلی، بدون دونوفا');
+});
+
+test('پولینگ فقط وقتی سوکت وصل نیست انجام می‌شود؛ با سوکت وصل هیچ پولینگی نیست', async () => {
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  try {
+    wsConnected = true;
+    calls = 0;
+    donofa.start();
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(calls, 0);
+    wsConnected = false;
+    calls = 0;
+    donofa.start();
+    await new Promise((r) => setTimeout(r, 150));
+    assert.ok(calls > 0);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

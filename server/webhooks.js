@@ -286,6 +286,13 @@ async function onChat(channel, p) {
   realtime.publish(channel.id, 'chat', view);
   realtime.publish(channel.id, 'counters', {});
 
+  // Watch-time presence (server/presence.js — owned by the watch-time
+  // agent): every chat message counts as activity. Guarded so a missing
+  // or broken module never breaks chat handling. Runs for all real
+  // chatters (the bot's own messages and known external bots already
+  // returned above).
+  try { require('./presence').recordChatActivity({ channelId: channel.id, userId: s.user_id, username: s.username }); } catch {}
+
   if (isCommand) {
     await bot.runCommand(channel.id, { id: s.user_id, username: s.username, badges }, content)
       .catch((e) => log('warn', 'bot', e.message, channel.id));

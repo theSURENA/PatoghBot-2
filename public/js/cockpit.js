@@ -756,7 +756,10 @@
     pinButton.dataset.pinAction = '';
     acts.append(
       pinButton,
-      actionBtn('حذف از Kick', () => requestApi(`/chat/${encodeURIComponent(m.id)}/delete`, { method: 'POST' }), 'chip'),
+      actionBtn('حذف از Kick', () => {
+        if (!confirm(`پیام «${m.username}» از چت Kick حذف شود؟`)) return;
+        return requestApi(`/chat/${encodeURIComponent(m.id)}/delete`, { method: 'POST' });
+      }, 'chip'),
     );
     acts.lastElementChild.dataset.feature = 'moderation-delete';
     const senderId = Number(m.sender_id);
@@ -918,20 +921,19 @@
     });
   }
 
+  // Title length counter (maxlength 140): «۱۲۳/۱۴۰».
+  function updateTitleCount() {
+    const input = $('#titleIn');
+    const counter = $('#titleCount');
+    if (!input || !counter) return;
+    counter.textContent = `${toFa(input.value.length)}/۱۴۰`;
+  }
+
   function renderStatus(st) {
     $('#sTitle').textContent = st.title || 'بدون عنوان';
     if ($('#glanceCatName')) $('#glanceCatName').textContent = st.category_name || 'انتخاب نشده';
     if (document.activeElement !== $('#titleIn')) $('#titleIn').value = st.title || '';
-    const img = $('#catImg');
-    const err = $('#catImgErr');
-    if (st.category_thumb) {
-      if (img.getAttribute('src') !== st.category_thumb) img.src = st.category_thumb;
-      img.hidden = false;
-      if (err) err.hidden = true;
-    } else {
-      img.hidden = true;
-      if (err) err.hidden = !st.category_name;
-    }
+    updateTitleCount();
     $('#catName').textContent = st.category_name || 'انتخاب نشده';
     $('#catViewers').textContent = typeof st.viewers === 'number' && st.is_live ? fmt(st.viewers) : '—';
     $('#liveText').textContent = st.is_live ? 'زنده' : 'خاموش';
@@ -968,6 +970,14 @@
     ring($('#ringBar'), pct);
     if ($('#goalBar')) $('#goalBar').style.width = `${pct}%`;
     if ($('#goalTitleTag')) $('#goalTitleTag').textContent = g.title || 'دونوفا';
+    // Donofa account label (server adds owner_label to the goal payload):
+    // show it when present, silently skip when absent.
+    const ownerEl = $('#goalOwnerLabel');
+    if (ownerEl) {
+      const label = typeof g.owner_label === 'string' ? g.owner_label.trim() : '';
+      ownerEl.textContent = label ? `حساب دونوفا: ${label}` : '';
+      ownerEl.hidden = !label;
+    }
 
     if (S.lastGoalPct !== null && target > 0 && pct > S.lastGoalPct) {
       const crossed = [100, 75, 50, 25].find((m) => S.lastGoalPct < m && pct >= m);
@@ -1018,9 +1028,10 @@
 
   function renderConnection() {
     if (S.demo) {
-      setConnBadge('#conn', 'ok', 'چت: پیش‌نمایش');
-      setConnBadge('#connWebhook', 'ok', 'وب‌هوک: پیش‌نمایش');
-      setConnBadge('#connDonofa', 'ok', 'دونوفا: پیش‌نمایش');
+      // Demo surfaces are neutral: never a green «متصل» tick for demo data.
+      setConnBadge('#conn', '', 'چت: پیش‌نمایش');
+      setConnBadge('#connWebhook', '', 'وب‌هوک: پیش‌نمایش');
+      setConnBadge('#connDonofa', '', 'دونوفا: پیش‌نمایش');
       return;
     }
 
@@ -1069,25 +1080,9 @@
     const b = el('button', 'catcard');
     b.type = 'button';
     b.dataset.id = String(c.id);
-    if (c.thumbnail) {
-      const holder = el('div', 'imgph');
-      const img = el('img');
-      img.alt = c.name;
-      img.loading = 'lazy';
-      img.width = 116;
-      img.height = 155;
-      img.addEventListener('load', () => holder.replaceWith(img));
-      img.addEventListener('error', () => {
-        img.remove();
-        holder.replaceWith(el('div', 'img-err', 'بدون تصویر'));
-      });
-      img.src = c.thumbnail;
-      b.append(holder);
-    } else {
-      b.append(el('div', 'img-err', c.name));
-    }
+    // Name-only category cards (round-4): no thumbnails in the cockpit.
     b.append(el('b', '', c.name));
-    if (typeof c.viewers === 'number' && c.viewers > 0) b.append(el('small', 'num', fmt(c.viewers)));
+    if (typeof c.viewers === 'number' && c.viewers > 0) b.append(el('small', 'num cat-viewers', `${fmt(c.viewers)} بیننده`));
     b.addEventListener('click', () => askCategory(c));
 
     const star = el('button', `cat-star${c.favorite ? ' on' : ''}`, '★');
@@ -1135,16 +1130,6 @@
     await requestApi('/stream/category', { method: 'POST', body: { category_id: c.id, name: c.name, thumb: c.thumbnail } });
     $('#catName').textContent = c.name;
     if ($('#glanceCatName')) $('#glanceCatName').textContent = c.name;
-    const img = $('#catImg');
-    const err = $('#catImgErr');
-    if (c.thumbnail) {
-      img.src = c.thumbnail;
-      img.hidden = false;
-      if (err) err.hidden = true;
-    } else {
-      img.hidden = true;
-      if (err) err.hidden = false;
-    }
     S.cat = c;
     markCurrent();
     toast(`کتگوری به «${c.name}» تغییر کرد`);
@@ -1386,7 +1371,10 @@
           $('#timerForm button[type="submit"]').textContent = 'ذخیره ویرایش';
           $('#timerName').focus();
         }),
-        actionBtn('حذف', () => requestApi(`/timers/${t.id}`, { method: 'DELETE' }).then(loadTimers)),
+        actionBtn('حذف', () => {
+          if (!confirm(`تایمر «${t.name}» حذف شود؟`)) return;
+          return requestApi(`/timers/${t.id}`, { method: 'DELETE' }).then(loadTimers);
+        }),
       );
       row.append(info, acts);
       box.append(row);
@@ -1409,7 +1397,10 @@
       const acts = el('div', 'row');
       acts.append(
         rowToggle(c.enabled, (on) => requestApi(`/commands/${c.id}`, { method: 'PATCH', body: { enabled: on } })),
-        actionBtn('حذف', () => requestApi(`/commands/${c.id}`, { method: 'DELETE' }).then(loadCommands)),
+        actionBtn('حذف', () => {
+          if (!confirm(`دستور «${S.settings.prefix || '!'}${c.name}» حذف شود؟`)) return;
+          return requestApi(`/commands/${c.id}`, { method: 'DELETE' }).then(loadCommands);
+        }),
       );
       row.append(info, acts);
       box.append(row);
@@ -1452,7 +1443,10 @@
       const acts = el('div', 'row');
       acts.append(
         actionBtn('تأیید', () => requestApi(`/chat/${encodeURIComponent(m.id)}/approve`, { method: 'POST' }).then(loadApproval)),
-        actionBtn('حذف از Kick', () => requestApi(`/chat/${encodeURIComponent(m.id)}/delete`, { method: 'POST' }).then(loadApproval)),
+        actionBtn('حذف از Kick', () => {
+          if (!confirm(`پیام «${m.username}» از چت Kick حذف شود؟`)) return;
+          return requestApi(`/chat/${encodeURIComponent(m.id)}/delete`, { method: 'POST' }).then(loadApproval);
+        }),
       );
       acts.lastElementChild.dataset.feature = 'moderation-delete';
       row.append(el('span', '', `${m.username}: ${m.content}${m.flag_reason ? ` · دلیل: ${m.flag_reason}` : ''}`), acts);
@@ -1858,6 +1852,8 @@
     $('#muteState').textContent = d.muted ? 'ربات ساکت است' : 'ربات حرف می‌زند';
   }));
 
+  $('#titleIn').addEventListener('input', updateTitleCount);
+
   $('#titleForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const input = $('#titleIn');
@@ -1888,11 +1884,6 @@
     if (!b) return;
     $('#catSearch').value = '';
     renderCatTab(b.dataset.ctab);
-  });
-
-  $('#catImg')?.addEventListener('error', () => {
-    $('#catImg').hidden = true;
-    if ($('#catImgErr')) $('#catImgErr').hidden = false;
   });
 
   $('#syncDonofaCockpit')?.addEventListener('click', () => run(async () => {

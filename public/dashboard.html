@@ -81,10 +81,12 @@
           <a href="#raffles" data-feature="giveaways-polls">قرعه‌کشی و نظرسنجی</a>
           <a href="#timers">تایمرها</a>
           <a href="#points">امتیاز و فروشگاه</a>
+          <a href="#channelpoints">چنل‌پوینت‌ها</a>
           <a href="#donations" data-owner-only>دونیت و هدف</a>
           <a href="#reports" data-owner-only>گزارش و نمودارها</a>
           <a href="#songs">صف آهنگ</a>
           <a href="#personality" data-owner-only>شخصیت ربات</a>
+          <a href="#social" data-owner-only>شبکه‌های اجتماعی و مانیتور</a>
           <a href="#moderators-sec" data-owner-only>مادریتورها</a>
           <a href="#plans-sec" data-owner-only>پلن</a>
           <a href="#overlays" data-owner-only>هشدارهای OBS</a>
@@ -183,6 +185,16 @@
           </div>
         </section>
 
+        <section class="dsec" id="channelpoints" hidden>
+          <h2>چنل‌پوینت‌ها</h2>
+          <div class="cols">
+            <div class="card soon-card" data-feature="channel-points">
+              <h3>مدیریت چنل‌پوینت‌ها</h3>
+              <p>ساخت و مدیریت جایزه‌های چنل‌پوینت Kick و اتصال آن‌ها به دستورها و فروشگاه امتیازی، به‌زودی اضافه می‌شود. این بخش فعلاً نمایشی است و عملکردی ندارد.</p>
+            </div>
+          </div>
+        </section>
+
         <section class="dsec" id="reports" data-owner-only hidden>
           <h2>گزارش و نمودار استریم‌ها</h2>
           <div class="rep-highlights" id="reportHighlights"></div>
@@ -214,6 +226,7 @@
                 </div>
                 <div class="grow">
                   <small id="goalTitle">هدف دونیت</small>
+                  <small class="goal-owner" id="goalOwnerLabel" hidden></small>
                   <div><b class="bignum sensitive" id="goalAmt">—</b> <small>از</small> <b class="bignum sensitive" id="goalTarget">—</b> <small>تومان</small></div>
                   <div class="goal-bar-wrap" aria-hidden="true"><div class="goal-bar" id="dashGoalBar"></div></div>
                   <small class="muted" id="donofaSyncNoteDash"></small>
@@ -377,6 +390,37 @@
           </div>
         </section>
 
+        <section class="dsec" id="social" data-owner-only hidden>
+          <h2>شبکه‌های اجتماعی و مانیتور</h2>
+          <div class="cols">
+            <div class="card">
+              <h3>آیدی شبکه‌های اجتماعی</h3>
+              <form class="stack" id="socialForm">
+                <input id="socInstagram" maxlength="60" dir="ltr" placeholder="اینستاگرام — مثلاً mousavi__meysam" autocomplete="off">
+                <input id="socX" maxlength="60" dir="ltr" placeholder="ایکس — مثلاً patoghbot" autocomplete="off">
+                <input id="socTelegram" maxlength="60" dir="ltr" placeholder="تلگرام — مثلاً patoghbot" autocomplete="off">
+                <input id="socYoutube" maxlength="60" dir="ltr" placeholder="یوتیوب — مثلاً patoghbot" autocomplete="off">
+                <button class="btn sm" type="submit">ذخیره آیدی‌ها</button>
+              </form>
+              <p class="muted u-fs13">فقط آیدی را بنویسید، بدون @ و بدون نشانی کامل. با ذخیره، دستورهای چت به‌صورت خودکار ساخته می‌شوند: <bdi>!insta</bdi> و <bdi>!اینستا</bdi>، <bdi>!x</bdi> و <bdi>!ایکس</bdi>، <bdi>!telegram</bdi> و <bdi>!تلگرام</bdi>، <bdi>!youtube</bdi> و <bdi>!یوتیوب</bdi> — فقط برای شبکه‌هایی که آیدی دارند.</p>
+              <div id="socialList"></div>
+            </div>
+            <div class="card">
+              <h3>مانیتور خصوصی OBS</h3>
+              <p>مانیتور، پنل خصوصی استریمر است؛ روی استریم دیده نمی‌شود و فقط در داک مرورگر OBS باز می‌شود. پیوند آن فقط خواندنی است و کلید دسترسی کانال شماست؛ آن را عمومی نکنید.</p>
+              <div class="row">
+                <span id="monitorStatus" class="muted">در حال بررسی…</span>
+                <button class="btn sm" id="monitorCreate" type="button">ساخت یا چرخش پیوند</button>
+                <button class="btn sm ghost" id="monitorRevoke" type="button" disabled>لغو پیوند</button>
+              </div>
+              <div class="row u-mt12" id="monitorOutput" hidden>
+                <input id="monitorUrl" class="ltr" readonly aria-label="پیوند مانیتور خصوصی">
+                <button class="btn sm ghost" id="monitorCopy" type="button">کپی پیوند</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section class="dsec" id="moderators-sec" data-owner-only hidden>
           <h2>مادریتورها</h2>
           <div class="cols">
@@ -429,5 +473,7 @@
 
 <script src="/js/common.js?v=9"></script>
 <script src="/js/dashboard.js?v=9"></script>
+<script src="/js/support-chat.js?v=1"></script>
+<script src="/js/notifications.js?v=1"></script>
 </body>
 </html>

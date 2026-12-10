@@ -707,7 +707,7 @@ api.get('/dashboard', wrap(async (req, res) => {
     fetched_at: Date.now(),
     counters,
     setup: owner ? setupWizardFor(req.channel) : null,
-    leaderboard: db.prepare('SELECT username, points, experience, CAST(experience / 100 AS INTEGER) + 1 AS level, streak_days, watch_tickets, watch_minutes FROM users WHERE channel_id = ? ORDER BY points DESC LIMIT 10').all(id),
+    leaderboard: db.prepare('SELECT username, points, experience, CAST(experience / 100 AS INTEGER) + 1 AS level, streak_days, watch_tickets, watch_minutes FROM users WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1) ORDER BY points DESC LIMIT 10').all(id),
     returning: db.prepare('SELECT username, returned_at FROM users WHERE channel_id = ? AND returned_at >= ? ORDER BY returned_at DESC LIMIT 10').all(id, now - DAY),
     absent: db.prepare('SELECT username, last_seen FROM users WHERE channel_id = ? AND last_seen > 0 AND last_seen < ? ORDER BY last_seen ASC LIMIT 10').all(id, now - 3 * DAY),
     songs: songQueue(id),

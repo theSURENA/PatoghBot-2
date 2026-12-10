@@ -1,4 +1,3 @@
-const WebSocket = require('ws');
 const config = require('./config');
 const db = require('./db');
 const realtime = require('./realtime');
@@ -6,11 +5,18 @@ const bot = require('./bot');
 const { isFeatureEnabled, getSettings: getChannelSettings } = require('./channels');
 const { log } = require('./log');
 const { httpError } = require('./errors');
+const { createDonofaWs } = require('./donofa-ws');
 
 const D = config.donofa;
-const EVERY_MS = 30e3;
-const RECONNECT_BASE_MS = 5000;
-const RECONNECT_MAX_MS = 60000;
+// Fallback polling only: while the live socket is up, no polling happens at
+// all. When the socket is down, the REST API is polled once a minute.
+const FALLBACK_MS = 60e3;
+// The server runs in FRA: api.donofa.com answers first there; api.donofa.ir
+// is the fallback on connection failure. An explicit DONOFA_API_BASE env
+// override (already resolved into config.donofa.base) wins over both.
+const API_HOSTS = process.env.DONOFA_API_BASE
+  ? [String(process.env.DONOFA_API_BASE).replace(/\/$/, '')]
+  : ['https://api.donofa.com', 'https://api.donofa.ir'];
 // Every streamer uses only their own Donofa key. Each channel has its own socket, goal and top list.
 const state = new Map();
 
@@ -22,12 +28,9 @@ const stateOf = (channelId) => {
       goalAt: 0,
       top: null,
       topAt: 0,
-      ws: null,
-      wsStatus: 'disconnected',
+      ownerName: null,
       lastSyncAt: 0,
       lastError: null,
-      retryCount: 0,
-      reconnectTimer: null,
     };
     state.set(channelId, s);
   }
@@ -49,13 +52,28 @@ function normalizeKey(raw) {
 }
 const authHeader = (apiKey) => `Api ${normalizeKey(apiKey)}`;
 
+// One request, hosts tried in order: .com first, .ir only when .com cannot
+// be reached at all (connection failure). An HTTP answer — even an error
+// status — is final and never triggers the fallback host.
+async function fetchWithFallback(apiKey, path) {
+  let lastError = null;
+  for (const host of API_HOSTS) {
+    try {
+      return await fetch(`${host}${path}`, {
+        headers: { Authorization: authHeader(apiKey) },
+        signal: AbortSignal.timeout(10000),
+      });
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError || new Error('ارتباط با سرور Donofa برقرار نشد');
+}
+
 // Checks the key against Donofa before it is stored: 401/403 means the key is wrong,
 // anything else non-OK means Donofa itself is unreachable. Never stores an unverified key.
 async function verifyKey(apiKey) {
-  const res = await fetch(`${D.base}/api/v2/goals/default`, {
-    headers: { Authorization: authHeader(apiKey) },
-    signal: AbortSignal.timeout(10000),
-  }).catch(() => { throw httpError(502, 'دونوفا در دسترس نیست؛ دوباره تلاش کنید'); });
+  const res = await fetchWithFallback(apiKey, '/api/v2/goals/default').catch(() => { throw httpError(502, 'دونوفا در دسترس نیست؛ دوباره تلاش کنید'); });
   if (res.status === 401 || res.status === 403) throw httpError(400, 'کلید Donofa معتبر نیست؛ کلید را از داشبورد Donofa خودتان بررسی کنید');
   if (!res.ok) throw httpError(502, `دونوفا در دسترس نیست (خطای ${res.status})؛ دوباره تلاش کنید`);
   return true;
@@ -75,20 +93,14 @@ function deleteKey(channelId) {
   if (s) {
     s.goal = null;
     s.top = null;
+    s.ownerName = null;
     s.lastError = null;
-    s.wsStatus = 'disconnected';
-    if (s.reconnectTimer) clearTimeout(s.reconnectTimer);
-    s.reconnectTimer = null;
-    if (s.ws) s.ws.terminate();
-    s.ws = null;
   }
+  wsClient.disconnect(channelId);
 }
 
 async function call(apiKey, path) {
-  const res = await fetch(`${D.base}${path}`, {
-    headers: { Authorization: authHeader(apiKey) },
-    signal: AbortSignal.timeout(10000),
-  }).catch(() => {
+  const res = await fetchWithFallback(apiKey, path).catch(() => {
     throw httpError(502, 'ارتباط با سرور Donofa برقرار نشد');
   });
   // Donofa answers 401 (docs) or 403 (live) for a wrong key; 404 means the
@@ -101,14 +113,20 @@ async function call(apiKey, path) {
   return res.json();
 }
 
-const items = (d) => (Array.isArray(d) ? d : Array.isArray(d?.data) ? d.data : []);
+const items = (d) => (Array.isArray(d) ? d : Array.isArray(d?.data) ? d.data : Array.isArray(d?.donates) ? d.donates : []);
 
+// The live v2 shape is `{ goal: { title, total, progress, ... } }` (see the
+// 2026-12-10 live check); older/other shapes use `data` with
+// target/amount + current/collected. Both are accepted.
 function normGoal(d) {
-  const g = d?.data && !Array.isArray(d.data) ? d.data : d || {};
+  const g = d?.goal && !Array.isArray(d.goal) ? d.goal
+    : d?.data && !Array.isArray(d.data) ? d.data : d || {};
+  const ownerName = g.user?.name || g.user?.username || g.channel || g.owner || g.account || null;
   return {
     title: String(g.title ?? g.name ?? 'هدف دونیت'),
-    target: Number(g.target ?? g.amount ?? 0) || 0,
-    current: Number(g.current ?? g.collected ?? 0) || 0,
+    target: Number(g.total ?? g.target ?? g.amount ?? 0) || 0,
+    current: Number(g.progress ?? g.current ?? g.collected ?? 0) || 0,
+    ownerName: ownerName ? String(ownerName) : null,
   };
 }
 
@@ -117,7 +135,9 @@ async function refreshGoal(channelId) {
   if (!apiKey) return;
   const s = stateOf(channelId);
   try {
-    s.goal = normGoal(await call(apiKey, '/api/v2/goals/default'));
+    const ng = normGoal(await call(apiKey, '/api/v2/goals/default'));
+    if (ng.ownerName) s.ownerName = ng.ownerName;
+    s.goal = { title: ng.title, target: ng.target, current: ng.current };
     s.goalAt = Date.now();
     s.lastSyncAt = s.goalAt;
     s.lastError = null;
@@ -172,55 +192,45 @@ function ingest(channelId, d, live) {
   refreshGoal(channelId);
 }
 
-// Live feed: Pusher-style socket, channel user.<this streamer's key>, event .donate.created.
+// A goal event off the live socket carries the goal itself: apply it
+// straight to the cached goal instead of waiting for the next poll.
+function applyGoalEvent(channelId, data, event) {
+  const s = stateOf(channelId);
+  const ng = normGoal(data);
+  if (ng.ownerName) s.ownerName = ng.ownerName;
+  s.goal = { title: ng.title, target: ng.target, current: ng.current };
+  s.goalAt = Date.now();
+  s.lastSyncAt = s.goalAt;
+  s.lastError = null;
+  realtime.publish(channelId, 'goal', goalFor(channelId));
+  if (event === '.goal.completed') realtime.publish(channelId, 'goal_completed', goalFor(channelId));
+}
+
+// Live feed: one socket per streamer, built in server/donofa-ws.js.
+// `wsClient` is a `let` only so tests can inject a stub socket (see
+// _setWsClient below); production always uses the real one.
+let wsClient = createDonofaWs({
+  wsUrl: D.wsUrl,
+  log,
+  onDonate: (channelId, data) => {
+    try { ingest(channelId, data, true); } catch (e) {
+      log('warn', 'donofa', `دونیت نامعتبر: ${e.message}`, channelId);
+    }
+  },
+  onGoal: (channelId, data, event) => {
+    try { applyGoalEvent(channelId, data, event); } catch (e) {
+      log('warn', 'donofa', `رویداد هدف نامعتبر: ${e.message}`, channelId);
+    }
+  },
+  onTimer: (channelId, data) => {
+    realtime.publish(channelId, 'donofa_timer', { ...(typeof data === 'object' && data ? data : { value: data }), received_at: Date.now() });
+  },
+});
+
 function connect(channelId) {
   const apiKey = keyOf(channelId);
-  const s = stateOf(channelId);
-  if (!apiKey || s.ws) return;
-  if (s.reconnectTimer) {
-    clearTimeout(s.reconnectTimer);
-    s.reconnectTimer = null;
-  }
-  s.wsStatus = s.retryCount > 0 ? 'reconnecting' : 'connecting';
-  const ws = new WebSocket(D.wsUrl);
-  s.ws = ws;
-  ws.on('open', () => {
-    s.retryCount = 0;
-    s.wsStatus = 'connected';
-    s.lastSyncAt = Date.now();
-    s.lastError = null;
-    ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { channel: `user.${normalizeKey(apiKey)}` } }));
-    log('info', 'donofa', 'اتصال زنده دونیت برقرار شد', channelId);
-  });
-  ws.on('message', (raw) => {
-    let m;
-    try { m = JSON.parse(raw.toString()); } catch { return; }
-    if (m.event === 'pusher:ping') return ws.send(JSON.stringify({ event: 'pusher:pong', data: {} }));
-    if (m.event === '.donate.created') {
-      try {
-        ingest(channelId, typeof m.data === 'string' ? JSON.parse(m.data) : m.data, true);
-      } catch (e) {
-        log('warn', 'donofa', `پیام نامعتبر: ${e.message}`, channelId);
-      }
-    }
-  });
-  ws.on('error', (e) => {
-    s.lastError = String(e.message || 'خطا در وب‌سوکت دونوفا').slice(0, 180);
-    s.wsStatus = 'reconnecting';
-    log('warn', 'donofa', `وب‌سوکت: ${e.message}`, channelId);
-  });
-  ws.on('close', () => {
-    if (s.ws === ws) s.ws = null;
-    if (!hasKey(channelId)) {
-      s.wsStatus = 'disconnected';
-      return;
-    }
-    s.wsStatus = 'reconnecting';
-    const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * (2 ** Math.min(s.retryCount, 4)));
-    s.retryCount += 1;
-    s.reconnectTimer = setTimeout(() => connect(channelId), delay);
-    if (typeof s.reconnectTimer.unref === 'function') s.reconnectTimer.unref();
-  });
+  if (!apiKey) return;
+  wsClient.connect(channelId, normalizeKey(apiKey));
 }
 
 async function pollLast(channelId) {
@@ -237,6 +247,18 @@ async function pollLast(channelId) {
   }
 }
 
+// Whose Donofa account this goal belongs to. The v2 goal payload carries no
+// account/channel name (verified live 2026-12-10), so when the API does not
+// name the account the label falls back to the streamer's channel name plus
+// the fact that it comes from their own key — never another streamer's key.
+function ownerLabel(channelId) {
+  const s = stateOf(channelId);
+  if (s.ownerName) return s.ownerName;
+  const row = db.prepare('SELECT slug, username FROM channels WHERE id = ?').get(channelId);
+  const name = row?.username || row?.slug || `channel-${channelId}`;
+  return hasKey(channelId) ? `${name} — کلید دونوفای خودش` : `${name} — محلی، بدون دونوفا`;
+}
+
 function goalFor(channelId) {
   const s = stateOf(channelId);
   let goal;
@@ -245,6 +267,7 @@ function goalFor(channelId) {
     const current = db.prepare('SELECT COALESCE(SUM(amount), 0) AS s FROM donations WHERE channel_id = ?').get(channelId).s;
     goal = { title: 'هدف دونیت', target: 0, current, source: 'local', fetched_at: 0 };
   }
+  goal.owner_label = ownerLabel(channelId);
   // The streamer can override the goal title and target; the raised amount still comes from Donofa (or the local sum).
   const over = getSettings(channelId);
   if (over.goal_target > 0) {
@@ -259,14 +282,15 @@ function statusOf(channelId) {
     return { configured: false, status: 'unconfigured', last_sync_at: 0, error: null };
   }
   const s = stateOf(channelId);
+  const wsStatus = wsClient.status(channelId);
   const apiOk = s.lastSyncAt > 0 && !s.lastError;
   let status = 'reconnecting';
-  if (s.wsStatus === 'connected' || apiOk) status = 'connected';
-  else if (s.lastError && s.wsStatus !== 'connecting') status = 'disconnected';
+  if (wsStatus === 'connected' || apiOk) status = 'connected';
+  else if (s.lastError && wsStatus !== 'connecting') status = 'disconnected';
   return {
     configured: true,
     status,
-    ws_status: s.wsStatus,
+    ws_status: wsStatus,
     last_sync_at: s.lastSyncAt || 0,
     error: s.lastError || null,
   };
@@ -306,14 +330,27 @@ async function sync(channelId) {
   await pollLast(channelId);
 }
 
-function start() {
-  const tick = () => {
-    for (const { channel_id: id } of db.prepare('SELECT channel_id FROM donofa_keys').all()) {
-      sync(id).catch((e) => log('warn', 'donofa', e.message, id));
-    }
-  };
-  tick();
-  setInterval(tick, EVERY_MS).unref();
+// Fallback tick: the socket is the live path. Only channels whose socket is
+// not connected get REST polling here (goal + last donations, once a minute).
+// Channels with a live socket are skipped entirely — no polling at all.
+function fallbackTick() {
+  for (const { channel_id: id } of db.prepare('SELECT channel_id FROM donofa_keys').all()) {
+    connect(id);
+    if (wsClient.isConnected(id)) continue;
+    (async () => {
+      await refreshGoal(id);
+      await pollLast(id);
+    })().catch((e) => log('warn', 'donofa', e.message, id));
+  }
 }
 
-module.exports = { start, sync, goalFor, top, saveKey, deleteKey, hasKey, verifyKey, ingest, getSettings, saveSettings, statusOf, normalizeKey };
+function start() {
+  fallbackTick();
+  setInterval(fallbackTick, FALLBACK_MS).unref();
+}
+
+// Test-only: swap the live socket client for a stub so tests can drive
+// connect/isConnected without network. Production never calls this.
+function _setWsClient(client) { wsClient = client; }
+
+module.exports = { start, sync, goalFor, top, saveKey, deleteKey, hasKey, verifyKey, ingest, getSettings, saveSettings, statusOf, normalizeKey, _setWsClient };

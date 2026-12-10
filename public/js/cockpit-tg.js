@@ -46,6 +46,11 @@
       ? 'light'
       : 'dark';
     document.documentElement.dataset.tgScheme = scheme;
+    // Keep the Telegram chrome (header + background) in sync with the theme.
+    try {
+      if (HEX_COLOR.test(tp.bg_color || '')) tg.setBackgroundColor?.(tp.bg_color);
+      if (HEX_COLOR.test(tp.header_bg_color || '')) tg.setHeaderColor?.(tp.header_bg_color);
+    } catch { /* older clients ignore this */ }
   }
 
   function readInitData() {
@@ -255,6 +260,10 @@
       const current = Number(g.current) || 0;
       const pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
       $('#tgGoalTitle').textContent = g.title || 'هدف دونیت';
+      // Donofa account label (server adds owner_label to the goal payload):
+      // show it when present, silently skip when absent.
+      const ownerLabel = typeof g.owner_label === 'string' ? g.owner_label.trim() : '';
+      if (ownerLabel) $('#tgGoalTitle').textContent = `${g.title || 'هدف دونیت'} · ${ownerLabel}`;
       $('#tgGoalNums').textContent = target > 0 ? `${fmt(current)} از ${fmt(target)} تومان` : `${fmt(current)} تومان`;
       $('#tgGoalPct').textContent = `${toFa(pct)}٪`;
       $('#tgGoalBar').style.width = `${pct}%`;
@@ -277,13 +286,7 @@
     (items || []).slice(0, 12).forEach((cat) => {
       const btn = el('button', 'tg-cat-btn');
       btn.type = 'button';
-      if (cat.thumbnail) {
-        const img = document.createElement('img');
-        img.src = `/img?u=${encodeURIComponent(cat.thumbnail)}`;
-        img.alt = cat.name;
-        img.loading = 'lazy';
-        btn.append(img);
-      }
+      // Name-only category buttons (round-4): no thumbnails in the Mini App.
       btn.append(el('span', 'grow', cat.name));
       btn.addEventListener('click', async () => {
         const ok = await runAction(() => tgApi('/stream/category', {
@@ -321,6 +324,8 @@
 
     if (owner) {
       $('#tgTitleInput').value = data.status?.title || '';
+      const tc = $('#tgTitleCount');
+      if (tc) tc.textContent = `${toFa($('#tgTitleInput').value.length)}/۱۴۰`;
       const muted = Boolean(data.settings?.muted);
       $('#tgMuteToggleBtn').textContent = muted ? 'فعال کردن ربات' : 'سایلنت کردن ربات';
     }
@@ -620,6 +625,12 @@
       const res = await runAction(() => tgApi('/stream/title', { method: 'POST', body: { title } }), 'عنوان استریم تغییر کرد');
       if (res) await loadCockpit();
     });
+
+    const updateTgTitleCount = () => {
+      const c = $('#tgTitleCount');
+      if (c) c.textContent = `${toFa($('#tgTitleInput').value.length)}/۱۴۰`;
+    };
+    $('#tgTitleInput').addEventListener('input', updateTgTitleCount);
 
     let catTimer = 0;
     $('#tgCatSearch').addEventListener('input', (e) => {

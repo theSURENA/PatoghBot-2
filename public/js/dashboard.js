@@ -292,6 +292,11 @@
     $('#filterRepeated').checked = !!filters.repeated;
     $('#filterDuplicates').checked = !!filters.duplicates;
     $('#maxMessageLength').value = filters.max_message_length || 0;
+    const soc = s.social || {};
+    if ($('#socInstagram')) $('#socInstagram').value = soc.instagram || '';
+    if ($('#socX')) $('#socX').value = soc.x || '';
+    if ($('#socTelegram')) $('#socTelegram').value = soc.telegram || '';
+    if ($('#socYoutube')) $('#socYoutube').value = soc.youtube || '';
   }
 
   function renderPlans(plans, currentId) {
@@ -311,6 +316,14 @@
     const cur = Number(g.current) || 0;
     const pct = target > 0 ? Math.min(100, Math.round((cur / target) * 100)) : 0;
     $('#goalTitle').textContent = g.title || 'هدف دونیت';
+    // Donofa account label (server adds owner_label to the goal payload):
+    // show it when present, silently skip when absent.
+    const ownerEl = $('#goalOwnerLabel');
+    if (ownerEl) {
+      const label = typeof g.owner_label === 'string' ? g.owner_label.trim() : '';
+      ownerEl.textContent = label ? `حساب دونوفا: ${label}` : '';
+      ownerEl.hidden = !label;
+    }
     countUp($('#goalAmt'), cur);
     countUp($('#goalTarget'), target);
     $('#goalPct').textContent = target > 0 ? `${toFa(pct)}٪` : '—';
@@ -428,8 +441,10 @@
       empty(top, { icon: 'heart', title: 'داده‌ای از برترین‌ها نیست', note: 'پس از دریافت دونیت‌ها، فهرست برترین حامیان اینجا ظاهر می‌شود.' });
     }
 
-    renderGoal(d.goal);
+    renderGoal(g);
     renderSongs(d.songs);
+    renderSocial(d.social || []);
+    renderMonitor(d.monitor || null);
     if (d.quota) $('#quota').textContent = `${toFa(d.quota.used)} از ${toFa(d.quota.limit)} پیام امروز`;
   }
 
@@ -566,6 +581,7 @@
         toggle(t.enabled, (on) => api(`/timers/${t.id}`, { method: 'PATCH', body: { enabled: on } })),
         actBtn('ویرایش', () => editTimer(t)),
         actBtn('حذف', async () => {
+          if (!confirm(`تایمر «${t.name}» حذف شود؟`)) return;
           await api(`/timers/${t.id}`, { method: 'DELETE' });
           if (editingTimerId === t.id) resetTimerForm();
           await loadTimers();
@@ -623,6 +639,7 @@
             await loadRewards();
           }),
           actBtn('لغو و بازپرداخت', async () => {
+            if (!confirm(`خرید «${redemption.reward_name}» برای ${redemption.username} لغو و امتیاز بازپرداخت شود؟`)) return;
             await api(`/rewards/redemptions/${redemption.id}/status`, { method: 'POST', body: { status: 'cancelled' } });
             await loadRewards();
           }, 'danger'),
@@ -639,6 +656,48 @@
     const data = await api('/overlay/token');
     $('#overlayStatus').textContent = data.enabled ? 'پیوند فعال است؛ برای نمایش دوباره، پیوند تازه بسازید.' : 'اورلی خاموش است';
     $('#overlayRevoke').disabled = !data.enabled;
+  }
+
+  // Social links (round-4 §9): the server never invents follower counts —
+  // every network shows its link (or «ثبت نشده») and «آمار در دسترس نیست».
+  function renderSocial(list) {
+    const box = $('#socialList');
+    if (!box) return;
+    box.replaceChildren();
+    (list || []).forEach((n) => {
+      const info = el('div', 'grow');
+      const label = el('b', '', n.label);
+      info.append(label);
+      if (n.url) {
+        const a = el('a', 'ltr', n.url);
+        a.href = n.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        info.append(el('div', 'muted', `دستورها: ${(n.commands || []).map((c) => `!${c}`).join('، ')}`));
+        info.append(a);
+      } else {
+        info.append(el('div', 'muted', 'آیدی ثبت نشده — دستوری ساخته نمی‌شود.'));
+      }
+      info.append(el('div', 'muted', 'آمار دنبال‌کننده در دسترس نیست.'));
+      box.append(line(info, el('small', 'muted', n.handle ? `@${n.handle}` : '—')));
+    });
+    if (!box.children.length) {
+      box.append(el('p', 'empty', 'شبکه‌ای ثبت نشده است.'));
+    }
+  }
+
+  // Private OBS monitor (§13): read-only token link, never shown on stream.
+  function renderMonitor(m) {
+    const statusEl = $('#monitorStatus');
+    const revokeBtn = $('#monitorRevoke');
+    if (!statusEl) return;
+    if (demoMode) {
+      statusEl.textContent = 'در حالت پیش‌نمایش، ساخت پیوند واقعی پس از ورود با Kick فعال می‌شود.';
+      if (revokeBtn) revokeBtn.disabled = true;
+      return;
+    }
+    statusEl.textContent = m?.enabled ? 'پیوند فعال است؛ برای نمایش دوباره، پیوند تازه بسازید.' : 'مانیتور خاموش است';
+    if (revokeBtn) revokeBtn.disabled = !m?.enabled;
   }
 
   function showSkeleton(show) {
@@ -809,7 +868,11 @@
             const res = await api(`/moderators/${m.kick_user_id}/telegram-link`, { method: 'POST' });
             await PB.copyText(res.url, 'لینک تلگرام مادریتور');
           }, 'ghost'),
-          actBtn('حذف', () => api(`/moderators/${m.kick_user_id}`, { method: 'DELETE' }).then(loadModerators), 'danger'),
+          actBtn('حذف', async () => {
+            if (!confirm(`مادریتور «${m.username}» از این کانال حذف شود؟`)) return;
+            await api(`/moderators/${m.kick_user_id}`, { method: 'DELETE' });
+            await loadModerators();
+          }, 'danger'),
         );
         row.append(info, acts);
         list.append(row);
@@ -1201,6 +1264,12 @@
             duplicates: $('#filterDuplicates').checked,
             max_message_length: Number($('#maxMessageLength').value),
           },
+          social: {
+            instagram: $('#socInstagram')?.value.trim() || '',
+            x: $('#socX')?.value.trim() || '',
+            telegram: $('#socTelegram')?.value.trim() || '',
+            youtube: $('#socYoutube')?.value.trim() || '',
+          },
         },
       });
       fillSettings(s);
@@ -1275,6 +1344,50 @@
     toast('پیوند لغو شد');
   }));
 
+  $('#socialForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      if (demoMode) { toast('ذخیره آیدی در پیش‌نمایش انجام شد'); return; }
+      const s = await api('/settings', {
+        method: 'PUT',
+        body: {
+          social: {
+            instagram: $('#socInstagram').value.trim(),
+            x: $('#socX').value.trim(),
+            telegram: $('#socTelegram').value.trim(),
+            youtube: $('#socYoutube').value.trim(),
+          },
+        },
+      });
+      fillSettings(s);
+      toast('آیدی شبکه‌های اجتماعی ذخیره شد');
+      await loadDashboard();
+    });
+  });
+
+  $('#monitorCreate')?.addEventListener('click', () => run(async () => {
+    if (demoMode) { toast('ساخت پیوند مانیتور در پیش‌نمایش فعال نیست', true); return; }
+    const data = await api('/monitor/token', { method: 'POST' });
+    $('#monitorUrl').value = `${location.origin}${data.url}`;
+    $('#monitorOutput').hidden = false;
+    $('#monitorStatus').textContent = 'پیوند تازه فعال شد؛ پیوند قبلی دیگر کار نمی‌کند.';
+    $('#monitorRevoke').disabled = false;
+  }));
+
+  $('#monitorCopy')?.addEventListener('click', () => run(async () => {
+    await navigator.clipboard.writeText($('#monitorUrl').value);
+    toast('پیوند کپی شد');
+  }));
+
+  $('#monitorRevoke')?.addEventListener('click', () => run(async () => {
+    if (!confirm('پیوند مانیتور فوراً از کار بیفتد؟')) return;
+    await api('/monitor/token', { method: 'DELETE' });
+    $('#monitorUrl').value = '';
+    $('#monitorOutput').hidden = true;
+    renderMonitor({ enabled: false });
+    toast('پیوند مانیتور لغو شد');
+  }));
+
   $('#logoutBtn')?.addEventListener('click', () => run(async () => {
     await api('/logout', { method: 'POST' });
     location.href = '/dashboard.html';
@@ -1315,8 +1428,9 @@
     $('#planName').textContent = 'پرو (پیش‌نمایش)';
     if ($('#dashUpdated')) $('#dashUpdated').textContent = 'پیش‌نمایش — دادهٔ واقعی نیست';
     initWorkspaceTabs();
-    setStatus($('#botState'), true, 'ربات: PATOGHbot (پیش‌نمایش)');
-    setStatus($('#donofaState'), true, 'Donofa: پیش‌نمایش');
+    // Demo surfaces are neutral: never a green «متصل» tick for demo data.
+    setStatus($('#botState'), '', 'ربات: PATOGHbot (پیش‌نمایش)');
+    setStatus($('#donofaState'), '', 'Donofa: پیش‌نمایش');
     if ($('#donofaSyncNoteDash')) $('#donofaSyncNoteDash').textContent = 'داده‌های دونیت در این حالت نمایشی هستند.';
     $('#quota').textContent = '۱۸ از ۱٬۰۰۰ پیام امروز';
 
@@ -1431,6 +1545,13 @@
     };
     loadBuiltins();
     loadRafflesAndPolls();
+    renderSocial([
+      { key: 'instagram', label: 'اینستاگرام', handle: 'patoghdemo', url: 'https://instagram.com/patoghdemo', commands: ['insta', 'اینستا'], followers: null, stats_available: false },
+      { key: 'x', label: 'ایکس', handle: '', url: null, commands: ['x', 'ایکس'], followers: null, stats_available: false },
+      { key: 'telegram', label: 'تلگرام', handle: 'patoghdemo', url: 'https://t.me/patoghdemo', commands: ['telegram', 'تلگرام'], followers: null, stats_available: false },
+      { key: 'youtube', label: 'یوتیوب', handle: '', url: null, commands: ['youtube', 'یوتیوب'], followers: null, stats_available: false },
+    ]);
+    renderMonitor(null);
     $('#overlayStatus').textContent = 'در حالت پیش‌نمایش، ساخت پیوند واقعی پس از ورود با Kick فعال می‌شود.';
     PB.guardSoon();
   }

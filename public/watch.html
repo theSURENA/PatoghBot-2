@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>واچ‌تایم | PatoghBot</title>
+<meta name="description" content="برترین تماشاگرهای استریم — واچ‌تایم بر اساس حضور در چت هنگام استریم زنده.">
+<meta name="theme-color" content="#050807">
+<link rel="icon" href="/img/logo.png">
+<link rel="stylesheet" href="/css/app.css?v=6">
+</head>
+<body>
+<a class="skip" href="#main">رفتن به محتوای صفحه</a>
+<header class="site-head glass">
+  <a class="brand" href="/" aria-label="PatoghBot">
+    <img src="/img/logo.png" alt="PatoghBot" width="160" height="86">
+  </a>
+  <button class="btn sm ghost menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">منو</button>
+  <nav class="nav" id="nav" aria-label="بخش‌های سایت">
+    <a href="/">خانه</a>
+    <a href="/cockpit.html">کاکپیت زنده</a>
+    <a href="/dashboard.html">داشبورد</a>
+    <a href="/connections.html">اتصال‌ها</a>
+    <a href="/docs.html">راهنما</a>
+  </nav>
+  <div class="grow"></div>
+  <a class="btn sm kick" href="/cockpit.html">کاکپیت زنده</a>
+</header>
+
+<main class="wrap" id="main">
+  <section class="section-head">
+    <span class="eyebrow">واچ‌تایم زنده</span>
+    <h1>برترین تماشاگرها</h1>
+    <p>هر دقیقه‌ای که هنگام استریم زنده در چت پیام بدهی، یک دقیقه واچ‌تایم می‌گیری. این لیست عمومی است و همه می‌توانند آن را ببینند.</p>
+  </section>
+
+  <div class="stack" id="watchPick" hidden>
+    <section class="card glow">
+      <h2>کانال را انتخاب کن</h2>
+      <p>نام کانال Kick را بنویس تا برترین تماشاگرهایش را ببینی؛ مثلاً <span class="ltr">arhamepa</span></p>
+      <form class="row" id="watchPickForm">
+        <input id="watchPickInput" placeholder="arhamepa" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" aria-label="نام کانال">
+        <button class="btn" type="submit">نمایش لیست</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="stack" id="watchMain" hidden>
+    <div class="row between">
+      <div class="row">
+        <span class="chip on" id="watchChannel" dir="ltr">—</span>
+        <span class="status" id="watchLive" role="status"><i></i><span>در حال بررسی…</span></span>
+      </div>
+      <div class="row">
+        <button class="btn sm ghost" id="watchCopyLink" type="button">کپی پیوند عمومی</button>
+        <button class="btn sm" id="watchRefresh" type="button">به‌روزرسانی</button>
+      </div>
+    </div>
+
+    <section class="card glow">
+      <h2>خلاصه پاتوق</h2>
+      <div class="lrow"><span class="muted">مجموع دقیقه‌های تماشا</span><b class="num" id="watchTotalMinutes">—</b></div>
+      <div class="lrow"><span class="muted">تماشاگرهای ثبت‌شده</span><b class="num" id="watchTotalWatchers">—</b></div>
+      <div class="lrow"><span class="muted">قهرمان پاتوق</span><b id="watchChampion" dir="ltr">—</b></div>
+      <p class="muted small" id="watchUpdated">آخرین به‌روزرسانی: —</p>
+    </section>
+
+    <section class="card" aria-live="polite">
+      <h2>جدول برترین‌ها</h2>
+      <div class="empty-state" id="watchEmpty" hidden>
+        <div class="empty-ico" aria-hidden="true">⏱</div>
+        <b>هنوز کسی واچ‌تایم نگرفته</b>
+        <p>وقتی استریم زنده شود و کسی در چت پیام بدهد، اینجا اسمش می‌آید.</p>
+      </div>
+      <div class="table-wrap" id="watchTableWrap" hidden>
+        <table>
+          <thead>
+            <tr><th>رتبه</th><th>تماشاگر</th><th>واچ‌تایم</th></tr>
+          </thead>
+          <tbody id="watchRows"></tbody>
+        </table>
+        <p class="table-note">دقیقه‌ها بر اساس حضور در چت هنگام استریم زنده حساب می‌شوند؛ هر دقیقه حداکثر یک بار شمرده می‌شود.</p>
+      </div>
+      <p class="empty" id="watchError" hidden>دریافت لیست ممکن نشد؛ کمی بعد دوباره تلاش کن.</p>
+    </section>
+
+    <details>
+      <summary>واچ‌تایم چطور حساب می‌شود؟</summary>
+      <p>کیک واچ‌تایم نمی‌دهد، پس PatoghBot خودش حضور در چت را می‌شمرد: فقط وقتی استریم زنده است، هر دقیقه‌ای که در آن پیام بدهی یک دقیقه حساب می‌شود؛ ده پیام در یک دقیقه هم همان یک دقیقه است. دقیقه‌ها روی همه استریم‌ها جمع می‌شوند.</p>
+    </details>
+
+    <div class="row">
+      <a class="btn sm ghost" href="/cockpit.html">کاکپیت زنده</a>
+      <a class="btn sm ghost" href="/">بازگشت به خانه</a>
+    </div>
+  </div>
+</main>
+
+<script src="/js/common.js?v=6"></script>
+<script src="/js/watch.js?v=6"></script>
+</body>
+</html>

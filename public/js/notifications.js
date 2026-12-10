@@ -1,0 +1,169 @@
+// زنگ اعلان داشبورد PatoghBot — آیکون زنگ + نشانه خوانده‌نشده + پنل اعلان.
+// خودش را کنار اسم استریمر (h1#chName در .dash-identity) inject می‌کند؛
+// به public/js/dashboard.js هیچ خطی اضافه نمی‌شود — فقط تگ
+// <script src="/js/notifications.js"> در dashboard.html لازم است.
+// استایل‌ها با CSSOM داده می‌شوند چون CSP سایت استایل inline را نمی‌پذیرد.
+(function () {
+  'use strict';
+  var ACCENT = '#B5F23D';
+  var BG = '#0B0D10';
+  var SURFACE = '#14181d';
+  var BORDER = 'rgba(255,255,255,.12)';
+
+  function st(el, styles) {
+    for (var k in styles) el.style[k] = styles[k];
+    return el;
+  }
+  function el(tag, text) {
+    var n = document.createElement(tag);
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+
+  var nameEl = document.getElementById('chName');
+  if (!nameEl || document.getElementById('pb-notif-bell')) return;
+
+  // ردیف نام + زنگ: h1 را در یک ردیف flex می‌گذاریم تا زنگ دقیقاً بغل اسم باشد.
+  var row = el('div');
+  st(row, { display: 'flex', alignItems: 'center', gap: '10px' });
+  nameEl.parentNode.insertBefore(row, nameEl);
+  row.appendChild(nameEl);
+  st(nameEl, { flex: '1', minWidth: '0' });
+
+  var wrap = el('div');
+  st(wrap, { position: 'relative', flexShrink: '0' });
+
+  var bell = el('button', '🔔');
+  bell.id = 'pb-notif-bell';
+  bell.type = 'button';
+  bell.setAttribute('aria-label', 'اعلان‌ها');
+  bell.setAttribute('aria-expanded', 'false');
+  st(bell, {
+    position: 'relative', border: '1px solid ' + BORDER, background: SURFACE,
+    color: '#f2f2f2', fontSize: '18px', lineHeight: '1', cursor: 'pointer',
+    width: '40px', height: '40px', borderRadius: '50%',
+  });
+
+  var badge = el('span', '');
+  badge.id = 'pb-notif-badge';
+  st(badge, {
+    display: 'none', position: 'absolute', top: '-4px', insetInlineEnd: '-4px',
+    minWidth: '18px', height: '18px', padding: '0 4px', borderRadius: '999px',
+    background: '#e5484d', color: '#fff', fontSize: '11px', fontWeight: '700',
+    lineHeight: '18px', textAlign: 'center',
+  });
+  bell.appendChild(badge);
+
+  var panel = el('div');
+  panel.id = 'pb-notif-panel';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', 'اعلان‌ها');
+  st(panel, {
+    display: 'none', position: 'absolute', top: '48px', insetInlineEnd: '0',
+    width: 'min(340px, calc(100vw - 32px))', maxHeight: 'min(420px, 70vh)',
+    overflowY: 'auto', borderRadius: '14px', background: BG, color: '#f2f2f2',
+    border: '1px solid ' + BORDER, boxShadow: '0 16px 48px rgba(0,0,0,.55)', zIndex: '1000',
+  });
+
+  var head = el('div');
+  st(head, { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', borderBottom: '1px solid ' + BORDER, position: 'sticky', top: '0', background: BG });
+  var headTitle = el('strong', 'اعلان‌ها');
+  st(headTitle, { fontSize: '15px' });
+  var readAll = el('button', 'خواندن همه');
+  readAll.type = 'button';
+  st(readAll, { background: 'transparent', border: 'none', color: ACCENT, fontSize: '13px', cursor: 'pointer', padding: '4px' });
+  head.appendChild(headTitle); head.appendChild(readAll);
+
+  var list = el('div');
+  st(list, { display: 'flex', flexDirection: 'column' });
+  panel.appendChild(head); panel.appendChild(list);
+  wrap.appendChild(bell); wrap.appendChild(panel);
+  row.appendChild(wrap);
+
+  var items = [];
+  var open = false;
+
+  function setBadge(n) {
+    badge.style.display = n > 0 ? 'block' : 'none';
+    badge.textContent = n > 99 ? '99+' : String(n);
+  }
+
+  function render() {
+    list.textContent = '';
+    if (!items.length) {
+      var empty = el('div', 'اعلان جدیدی نیست.');
+      st(empty, { padding: '18px 14px', color: '#9aa3ad', fontSize: '14px', textAlign: 'center' });
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach(function (it) {
+      var item = el('button');
+      item.type = 'button';
+      st(item, {
+        display: 'block', width: '100%', textAlign: 'right', background: it.is_read ? 'transparent' : 'rgba(181,242,61,.07)',
+        border: 'none', borderBottom: '1px solid ' + BORDER, color: '#f2f2f2',
+        padding: '12px 14px', cursor: 'pointer', fontFamily: 'inherit',
+      });
+      var t = el('div', it.title || '');
+      st(t, { fontWeight: '700', fontSize: '14px', lineHeight: '1.6' });
+      if (it.body) {
+        var b = el('div', it.body);
+        st(b, { fontSize: '13px', color: '#c8cdd3', lineHeight: '1.7', marginTop: '2px', whiteSpace: 'pre-wrap', wordBreak: 'break-word' });
+        item.appendChild(t); item.appendChild(b);
+      } else {
+        item.appendChild(t);
+      }
+      var meta = el('div', new Date(it.created_at || Date.now()).toLocaleString('fa-IR'));
+      st(meta, { fontSize: '11px', color: '#9aa3ad', marginTop: '4px' });
+      item.appendChild(meta);
+      item.addEventListener('click', function () {
+        if (!it.is_read) {
+          fetch('/api/notifications/' + it.id + '/read', { method: 'POST' })
+            .then(function (r) { return r.json(); })
+            .then(function (j) { if (j && typeof j.unread === 'number') setBadge(j.unread); })
+            .catch(function () {});
+          it.is_read = true;
+          render();
+        }
+      });
+      list.appendChild(item);
+    });
+  }
+
+  function refresh() {
+    fetch('/api/notifications', { headers: { Accept: 'application/json' } })
+      .then(function (r) {
+        if (!r.ok) throw new Error('not authorized');
+        return r.json();
+      })
+      .then(function (j) {
+        items = Array.isArray(j.items) ? j.items : [];
+        setBadge(typeof j.unread === 'number' ? j.unread : items.filter(function (i) { return !i.is_read; }).length);
+        render();
+      })
+      .catch(function () {
+        // وارد نشده یا داشبورد پیش‌نمایش: زنگ را بی‌سروصدا پنهان کن.
+        wrap.style.display = 'none';
+      });
+  }
+
+  function togglePanel(show) {
+    open = show === undefined ? !open : show;
+    panel.style.display = open ? 'block' : 'none';
+    bell.setAttribute('aria-expanded', String(open));
+    if (open) render();
+  }
+
+  bell.addEventListener('click', function (ev) { ev.stopPropagation(); togglePanel(); });
+  document.addEventListener('click', function (ev) {
+    if (open && !wrap.contains(ev.target)) togglePanel(false);
+  });
+  readAll.addEventListener('click', function () {
+    fetch('/api/notifications/read-all', { method: 'POST' })
+      .then(function () { items.forEach(function (i) { i.is_read = true; }); setBadge(0); render(); })
+      .catch(function () {});
+  });
+
+  refresh();
+  setInterval(refresh, 60000);
+})();

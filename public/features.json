@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06",
+  "generatedAt": "2026-12-10",
   "source": "patoghbot-complete-spec.md (downloaded 6 Dec 2026)",
   "groups": [
     {
@@ -138,7 +138,34 @@
       "group": "works",
       "icon": "grid",
       "spec": "۸.۴",
-      "note_fa": "کارت تصویری کتگوری با جست‌وجو."
+      "note_fa": "انتخاب کتگوری با نام و جست‌وجو، بدون تصویر؛ تغییر عنوان با شمارنده‌ی ۱۴۰ نویسه."
+    },
+    {
+      "id": "social-commands",
+      "name_fa": "دستورهای شبکه‌های اجتماعی",
+      "status": "live",
+      "group": "works",
+      "icon": "link",
+      "spec": "۹",
+      "note_fa": "!insta / !اینستا، !x / !ایکس، !telegram / !تلگرام، !youtube / !یوتیوب؛ هر کدام فقط وقتی آیدی آن شبکه در داشبورد ذخیره شده باشد. تعداد دنبال‌کننده نمایش داده نمی‌شود."
+    },
+    {
+      "id": "obs-monitor",
+      "name_fa": "مانیتور خصوصی OBS",
+      "status": "live",
+      "group": "works",
+      "icon": "eye",
+      "spec": "۱۳",
+      "note_fa": "پنل خصوصی فقط‌خواندنی استریمر در داک مرورگر OBS با پیوند توکن‌دار قابل لغو؛ روی استریم دیده نمی‌شود."
+    },
+    {
+      "id": "channel-points",
+      "name_fa": "مدیریت چنل‌پوینت‌ها",
+      "status": "soon",
+      "group": "soon",
+      "icon": "star",
+      "spec": "—",
+      "note_fa": "ساخت و مدیریت جایزه‌های چنل‌پوینت Kick هنوز ساخته نشده؛ بخش داشبورد فقط با برچسب «به‌زودی» نمایش داده می‌شود."
     },
     {
       "id": "telegram-control",
@@ -210,7 +237,7 @@
       "group": "soon",
       "icon": "film",
       "spec": "۱۸",
-      "note_fa": "API عمومی Kick مسیر کلیپ ندارد."
+      "note_fa": "API عمومی Kick مسیر کلیپ ندارد. دستور !کلیپ فقط نشانی کانال و ثبت لحظه را می‌دهد و کلیپ نمی‌سازد."
     },
     {
       "id": "persian-moderation",

@@ -10,6 +10,7 @@ const { getChannel, getSettings, updateSettings, setChannelAdminFeature, dayKey,
 const { rateLimit } = require('./ratelimit');
 const { httpError } = require('./errors');
 const realtime = require('./realtime');
+const notifications = require('./notifications');
 const telegram = require('./telegram');
 const kickChat = require('./kick-chat');
 const donofa = require('./donofa');
@@ -551,6 +552,45 @@ router.delete('/api/support/questions/:id', (req, res) => {
   adminStore.deleteSupportQuestion(id);
   adminStore.recordAudit(req.adminActor, 'support_question_delete', `#${id}`, 'سوال حذف شد', clientIp(req));
   res.json({ ok: true });
+});
+
+// ---------- 9. Notifications (اعلان به استریمرها — بالای داشبورد) ----------
+
+// ادمین به همه استریمرها یا یک استریمر خاص اعلان می‌فرستد؛ اعلان در همان
+// جدول notifications ذخیره می‌شود و با زنگ داشبورد خوانده می‌شود.
+router.post('/api/notifications', (req, res) => {
+  const title = str(req.body?.title, 140);
+  const body = str(req.body?.body || req.body?.message, 1000);
+  const kind = ['info', 'warning', 'update'].includes(req.body?.kind) ? req.body.kind : 'info';
+  if (!title) throw httpError(400, 'عنوان اعلان نمی‌تواند خالی باشد');
+  if (req.body?.confirm !== true) throw httpError(400, 'تایید نهایی قبل از ارسال اعلان الزامی است');
+
+  const target = req.body?.channel_id;
+  let channelId = null;
+  let targetCount = 0;
+  if (target === 'all' || target === undefined || target === null || target === '') {
+    targetCount = db.prepare('SELECT COUNT(*) AS n FROM channels').get().n;
+  } else {
+    channelId = Number(target) || 0;
+    const ch = getChannel(channelId);
+    if (!ch) throw httpError(404, 'استریمر پیدا نشد');
+    targetCount = 1;
+  }
+
+  const id = notifications.createNotification({ channelId, title, body, kind, actor: req.adminActor });
+  adminStore.recordAudit(
+    req.adminActor,
+    'notification_send',
+    channelId ? `#${channelId}` : 'همه استریمرها',
+    `${title.slice(0, 80)} (${targetCount} گیرنده)`,
+    clientIp(req),
+  );
+  res.json({ ok: true, id, channel_id: channelId, target_count: targetCount, kind });
+});
+
+// لیست اعلان‌های ارسالی اخیر (برای پنل ادمین).
+router.get('/api/notifications', (req, res) => {
+  res.json({ items: notifications.listRecent({ limit: req.query.limit || 20 }) });
 });
 
 // ---------- 8. Plans ----------

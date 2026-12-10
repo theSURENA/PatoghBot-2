@@ -107,6 +107,42 @@ test('فروشگاه و درخواست خرید در هر کانال جداست 
   ]);
 });
 
+test('موجودی فروشگاه: خرید آخر موجودی را صفر می‌کند، خرید بعدی رد می‌شود و لغو موجودی را برمی‌گرداند', async () => {
+  const rewards = require('./rewards');
+  const created = await request('POST', '/api/rewards', sessions[A], {
+    name: 'آیتم محدود', description: 'فقط یکی', cost_points: 10, stock: 1,
+  });
+  assert.equal(created.status, 200);
+  const rewardId = jsonBody(created).id;
+  assert.equal(jsonBody(await request('GET', '/api/rewards', sessions[A])).items.find((i) => i.id === rewardId).stock, 1);
+
+  await bot.runCommand(A, { id: 8111, username: 'viewer-a' }, `!buy ${rewardId}`);
+  assert.match(sent.at(-1).content, /درخواست «آیتم محدود» ثبت شد/);
+  assert.equal(db.prepare('SELECT stock FROM reward_items WHERE id = ?').get(rewardId).stock, 0);
+  assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(A, 8111).points, 30);
+
+  // Stock is 0: the next buy is refused and no points move.
+  await bot.runCommand(A, { id: 8111, username: 'viewer-a' }, `!buy ${rewardId}`);
+  assert.match(sent.at(-1).content, /موجودی این جایزه تمام شده است/);
+  assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(A, 8111).points, 30);
+
+  // Cancelling the pending redemption refunds the points AND the stock.
+  const redemption = jsonBody(await request('GET', '/api/rewards', sessions[A])).redemptions[0];
+  const cancelled = await request('POST', `/api/rewards/redemptions/${redemption.id}/status`, sessions[A], { status: 'cancelled' });
+  assert.equal(cancelled.status, 200);
+  assert.equal(db.prepare('SELECT stock FROM reward_items WHERE id = ?').get(rewardId).stock, 1);
+  assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(A, 8111).points, 40);
+
+  // Buy again, then mark it used (fulfilled); a second use is rejected.
+  await bot.runCommand(A, { id: 8111, username: 'viewer-a' }, `!buy ${rewardId}`);
+  const second = jsonBody(await request('GET', '/api/rewards', sessions[A])).redemptions[0];
+  rewards.useRedemption(A, second.id);
+  assert.equal(db.prepare('SELECT status FROM reward_redemptions WHERE id = ?').get(second.id).status, 'fulfilled');
+  assert.throws(() => rewards.useRedemption(A, second.id), /قبلاً تعیین تکلیف/);
+  assert.throws(() => rewards.setStock(A, rewardId, -1), /موجودی/);
+  assert.equal(rewards.setStock(A, rewardId, null), null);
+});
+
 test('فروشگاه هزینه‌ی نامعتبر و خرید بدون امتیاز کافی را نمی‌پذیرد', async () => {
   const invalid = await request('POST', '/api/rewards', sessions[A], { name: 'نامعتبر', cost_points: 0 });
   assert.equal(invalid.status, 400);
