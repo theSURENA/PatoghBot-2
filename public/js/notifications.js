@@ -9,6 +9,12 @@
   var BG = '#0B0D10';
   var SURFACE = '#14181d';
   var BORDER = 'rgba(255,255,255,.12)';
+  // نوع اعلان: رنگ و برچسب فارسی هر نوع (هماهنگ با توکن‌های سایت: --amber/--blue).
+  var KIND_META = {
+    info: { color: '#B5F23D', bg: 'rgba(181,242,61,.12)', border: 'rgba(181,242,61,.35)', label: 'اطلاع‌رسانی' },
+    warning: { color: '#FBBF24', bg: 'rgba(251,191,36,.12)', border: 'rgba(251,191,36,.35)', label: 'هشدار' },
+    update: { color: '#60A5FA', bg: 'rgba(96,165,250,.12)', border: 'rgba(96,165,250,.35)', label: 'به‌روزرسانی' },
+  };
 
   function st(el, styles) {
     for (var k in styles) el.style[k] = styles[k];
@@ -59,9 +65,9 @@
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'اعلان‌ها');
   st(panel, {
-    display: 'none', position: 'absolute', top: '48px', insetInlineEnd: '0',
+    display: 'none', position: 'absolute', top: '48px', insetInlineStart: '0', insetInlineEnd: 'auto',
     width: 'min(340px, calc(100vw - 32px))', maxHeight: 'min(420px, 70vh)',
-    overflowY: 'auto', borderRadius: '14px', background: BG, color: '#f2f2f2',
+    overflowY: 'auto', borderRadius: '16px', background: BG, color: '#f2f2f2',
     border: '1px solid ' + BORDER, boxShadow: '0 16px 48px rgba(0,0,0,.55)', zIndex: '1000',
   });
 
@@ -90,6 +96,8 @@
 
   function render() {
     list.textContent = '';
+    var unread = items.filter(function (i) { return !i.is_read; }).length;
+    headTitle.textContent = unread > 0 ? 'اعلان‌ها (' + unread.toLocaleString('fa-IR') + ')' : 'اعلان‌ها';
     if (!items.length) {
       var empty = el('div', 'اعلان جدیدی نیست.');
       st(empty, { padding: '18px 14px', color: '#9aa3ad', fontSize: '14px', textAlign: 'center' });
@@ -104,6 +112,18 @@
         border: 'none', borderBottom: '1px solid ' + BORDER, color: '#f2f2f2',
         padding: '12px 14px', cursor: 'pointer', fontFamily: 'inherit',
       });
+      var kind = KIND_META[it.kind] || KIND_META.info;
+      var kindRow = el('div');
+      st(kindRow, { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '4px' });
+      var dot = el('span');
+      st(dot, { width: '8px', height: '8px', borderRadius: '50%', background: kind.color, flexShrink: '0' });
+      var chip = el('span', kind.label);
+      st(chip, {
+        fontSize: '11px', fontWeight: '700', color: kind.color, background: kind.bg,
+        border: '1px solid ' + kind.border, padding: '1px 7px', borderRadius: '999px', lineHeight: '1.6',
+      });
+      kindRow.appendChild(dot); kindRow.appendChild(chip);
+      item.appendChild(kindRow);
       var t = el('div', it.title || '');
       st(t, { fontWeight: '700', fontSize: '14px', lineHeight: '1.6' });
       if (it.body) {
@@ -147,12 +167,35 @@
       });
   }
 
+  // جای پنل: دسکتاپ کنار زنگ (absolute)، موبایل چسبیده به لبه‌های ویوپورت
+  // (fixed) تا پنل هیچ‌وقت از صفحه بیرون نزند.
+  function positionPanel() {
+    if (window.innerWidth < 480) {
+      var r = bell.getBoundingClientRect();
+      st(panel, {
+        position: 'fixed', top: Math.round(r.bottom + 8) + 'px',
+        insetInlineEnd: '12px', insetInlineStart: '12px',
+        width: 'auto', maxHeight: 'min(420px, 70vh)',
+      });
+    } else {
+      // دسکتاپ: لبه‌ی شروع خط (در راست‌به‌چپ = راست) پنل به زنگ بچسبد تا
+      // پنل به سمت چپ باز شود و از لبه‌ی ویوپورت بیرون نزند.
+      st(panel, {
+        position: 'absolute', top: '48px',
+        insetInlineStart: '0', insetInlineEnd: 'auto',
+        width: 'min(340px, calc(100vw - 32px))', maxHeight: 'min(420px, 70vh)',
+      });
+    }
+  }
+
   function togglePanel(show) {
     open = show === undefined ? !open : show;
     panel.style.display = open ? 'block' : 'none';
     bell.setAttribute('aria-expanded', String(open));
-    if (open) render();
+    if (open) { positionPanel(); render(); }
   }
+
+  window.addEventListener('resize', function () { if (open) positionPanel(); });
 
   bell.addEventListener('click', function (ev) { ev.stopPropagation(); togglePanel(); });
   document.addEventListener('click', function (ev) {

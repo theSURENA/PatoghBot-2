@@ -17,6 +17,7 @@
     commands: () => $('#panelCommands'),
     health: () => $('#panelHealth'),
     broadcast: () => $('#panelBroadcast'),
+    notifications: () => $('#panelNotifications'),
     support: () => $('#panelSupport'),
     plans: () => $('#panelPlans'),
   };
@@ -836,6 +837,167 @@
     panel.append(hCard);
   }
 
+  // ---------- 6b. Dashboard Notifications (اعلان به استریمرها) ----------
+
+  const NOTIF_KINDS = {
+    info: { label: 'اطلاع‌رسانی', color: '#B5F23D', bg: 'rgba(181,242,61,.12)', border: 'rgba(181,242,61,.35)' },
+    warning: { label: 'هشدار', color: '#FBBF24', bg: 'rgba(251,191,36,.12)', border: 'rgba(251,191,36,.35)' },
+    update: { label: 'به‌روزرسانی', color: '#60A5FA', bg: 'rgba(96,165,250,.12)', border: 'rgba(96,165,250,.35)' },
+  };
+
+  function notifKindChip(kind) {
+    const k = NOTIF_KINDS[kind] || NOTIF_KINDS.info;
+    const chip = el('span', 'adm-tag', k.label);
+    chip.style.background = k.bg;
+    chip.style.borderColor = k.border;
+    chip.style.color = k.color;
+    return chip;
+  }
+
+  async function renderNotifications() {
+    const panel = PANELS.notifications();
+    clearNode(panel);
+    const head = el('div', 'adm-sec-head');
+    head.append(el('h2', '', 'ارسال اعلان به استریمرها'));
+    head.append(el('p', 'adm-sub', 'اعلان در داشبورد استریمرها با زنگ اعلان نمایش داده می‌شود.'));
+    panel.append(head);
+
+    const card = el('div', 'adm-card');
+
+    const titleIn = el('input', 'adm-input');
+    titleIn.type = 'text';
+    titleIn.placeholder = 'عنوان اعلان…';
+    titleIn.maxLength = 140;
+    titleIn.required = true;
+
+    const bodyIn = el('textarea', 'adm-textarea');
+    bodyIn.placeholder = 'متن اعلان…';
+    bodyIn.maxLength = 1000;
+
+    const kindSel = el('select', 'adm-select');
+    Object.entries(NOTIF_KINDS).forEach(([v, k]) => {
+      const o = el('option', '', k.label);
+      o.value = v;
+      kindSel.append(o);
+    });
+
+    const targetSel = el('select', 'adm-select');
+    const allOpt = el('option', '', 'همه استریمرها');
+    allOpt.value = 'all';
+    targetSel.append(allOpt);
+
+    const targetStatus = el('div', 'adm-alert ok');
+    targetStatus.textContent = 'در حال بارگذاری لیست استریمرها…';
+
+    async function refreshTargets() {
+      try {
+        const data = await adminApi('/streamers?page=1&limit=50');
+        const items = data.items || [];
+        items.forEach((s) => {
+          const o = el('option', '', `${s.username || s.slug} (#${s.id})`);
+          o.value = String(s.id);
+          targetSel.append(o);
+        });
+        const shown = items.length;
+        const total = data.total || shown;
+        targetStatus.textContent = total > shown
+          ? `گیرندگان: ${fmt(total)} استریمر (۵۰ تای اول در لیست)`
+          : `گیرندگان: ${fmt(total)} استریمر`;
+        targetStatus.className = 'adm-alert ok';
+      } catch {
+        targetStatus.textContent = 'لیست استریمرها بارگذاری نشد؛ اعلان فقط برای «همه استریمرها» قابل ارسال است.';
+        targetStatus.className = 'adm-alert bad';
+      }
+    }
+
+    const sendBtn = el('button', 'btn primary', 'پیش‌نمایش و ارسال اعلان');
+    sendBtn.type = 'button';
+    sendBtn.addEventListener('click', async () => {
+      const title = titleIn.value.trim();
+      const body = bodyIn.value.trim();
+      if (!title) return toast('عنوان اعلان را وارد کنید', true);
+      const kind = kindSel.value;
+      const target = targetSel.value;
+      const targetLabel = target === 'all'
+        ? 'همه استریمرها'
+        : (targetSel.options[targetSel.selectedIndex] || {}).textContent || 'استریمر انتخاب‌شده';
+      const ok = await confirmDialog({
+        title: 'تایید ارسال اعلان',
+        desc: `این اعلان برای ${targetLabel} ارسال می‌شود. آیا مطمئن هستید؟`,
+        preview: `نوع: ${NOTIF_KINDS[kind].label}\nهدف: ${targetLabel}\n\n${title}${body ? `\n${body}` : ''}`,
+      });
+      if (!ok) return;
+
+      const res = await adminApi('/notifications', {
+        method: 'POST',
+        body: { title, body, kind, channel_id: target === 'all' ? 'all' : Number(target), confirm: true },
+      });
+      toast(`اعلان ارسال شد (${fmt(res.target_count)} گیرنده)`);
+      titleIn.value = '';
+      bodyIn.value = '';
+      kindSel.value = 'info';
+      targetSel.value = 'all';
+      renderNotifications();
+    });
+
+    const field = (lbl, input) => {
+      const d = el('div');
+      d.append(el('label', 'adm-label', lbl), input);
+      return d;
+    };
+    const btnWrap = el('div', 'adm-row-actions');
+    btnWrap.style.marginTop = '12px';
+    btnWrap.append(sendBtn);
+
+    card.append(
+      field('عنوان اعلان', titleIn),
+      field('متن اعلان', bodyIn),
+      field('نوع اعلان', kindSel),
+      field('گیرنده', targetSel),
+      targetStatus,
+      btnWrap,
+    );
+    targetStatus.style.marginTop = '10px';
+    panel.append(card);
+
+    const [, hist] = await Promise.all([
+      refreshTargets(),
+      adminApi('/notifications').catch(() => ({ items: [] })),
+    ]);
+
+    const hCard = el('div', 'adm-card');
+    const hHead = el('div', 'adm-sec-head');
+    hHead.append(el('h3', 'adm-card-title', 'تاریخچه اعلان‌های ارسالی'));
+    const refreshBtn = el('button', 'btn sm ghost', 'به‌روزرسانی');
+    refreshBtn.type = 'button';
+    refreshBtn.addEventListener('click', () => renderNotifications());
+    hHead.append(refreshBtn);
+    hCard.append(hHead);
+
+    const items = hist.items || [];
+    if (!items.length) {
+      hCard.append(el('p', 'adm-sub', 'هنوز اعلانی ارسال نشده است.'));
+    } else {
+      const stack = el('div', 'adm-stack');
+      items.forEach((n) => {
+        const q = el('div', 'adm-q-card');
+        const meta = el('div', 'adm-sub');
+        meta.append(
+          document.createTextNode('هدف: '),
+          document.createTextNode(n.channel_username ? `${n.channel_username} (#${n.channel_id})` : 'همه'),
+          document.createTextNode(` · ${n.actor || 'مالک سایت'} · ${ago(n.created_at)}`),
+        );
+        const top = el('div', 'adm-row-actions');
+        top.append(notifKindChip(n.kind));
+        q.append(meta, top, el('strong', '', n.title || ''));
+        if (n.body) q.append(el('div', '', n.body));
+        stack.append(q);
+      });
+      hCard.append(stack);
+    }
+    panel.append(hCard);
+  }
+
   // ---------- 7. Support FAQ & Unanswered Questions ----------
 
   async function renderSupport() {
@@ -1090,6 +1252,7 @@
       else if (tab === 'commands') await renderCommands();
       else if (tab === 'health') await renderHealth();
       else if (tab === 'broadcast') await renderBroadcast();
+      else if (tab === 'notifications') await renderNotifications();
       else if (tab === 'support') await renderSupport();
       else if (tab === 'plans') await renderPlans();
     } catch (e) {

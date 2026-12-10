@@ -160,3 +160,30 @@ test('ارسال اعلان به استریمر ناموجود 404 می‌دهد
   });
   assert.equal(res.status, 404);
 });
+
+// ---------- Item 2 — Notifications UI (static checks) ----------
+
+test('پنل ادمین تب «اعلان‌ها» و پنل notifications را دارد', () => {
+  const html = fs.readFileSync(path.join(__dirname, 'views', 'admin.html'), 'utf8');
+  assert.ok(html.includes('data-tab="notifications"'), 'admin.html: missing notifications tab button');
+  assert.ok(html.includes('id="panelNotifications"'), 'admin.html: missing panelNotifications');
+});
+
+test('admin.js تب اعلان‌ها را رندر می‌کند (فرم + تاریخچه + تایید)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin.js'), 'utf8');
+  assert.ok(src.includes('renderNotifications'), 'admin.js: missing renderNotifications');
+  assert.ok(src.includes("tab === 'notifications'"), 'admin.js: renderTab has no notifications case');
+  assert.ok(src.includes("'/notifications'"), 'admin.js: does not call /admin/api/notifications');
+  assert.ok(src.includes('هنوز اعلانی ارسال نشده است.'), 'admin.js: missing empty history state');
+  assert.ok(src.includes('اطلاع‌رسانی') && src.includes('به‌روزرسانی'), 'admin.js: missing Persian kind labels');
+  assert.ok(src.includes('confirm: true'), 'admin.js: send must include confirm:true');
+});
+
+test('زنگ داشبورد نوع اعلان، شمارنده سربرگ و شعاع توکن را دارد', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'notifications.js'), 'utf8');
+  assert.ok(src.includes("'#FBBF24'") && src.includes("'#60A5FA'"), 'notifications.js: missing warning/update kind colors');
+  assert.ok(src.includes('اطلاع‌رسانی') && src.includes('هشدار') && src.includes('به‌روزرسانی'), 'notifications.js: missing kind labels');
+  assert.ok(src.includes("borderRadius: '16px'"), 'notifications.js: panel radius must be 16px (--r-lg)');
+  assert.ok(src.includes('toLocaleString(\'fa-IR\')'), 'notifications.js: header must show unread count in Persian digits');
+  assert.ok(src.includes('position: \'fixed\'') || src.includes("position: 'fixed'"), 'notifications.js: missing fixed positioning for small screens');
+});

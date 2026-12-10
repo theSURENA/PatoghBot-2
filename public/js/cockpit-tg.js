@@ -5,6 +5,33 @@
   const LOCK_MSG = 'این کاکپیت فقط از داخل تلگرام باز می‌شود';
 
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+  // Fullscreen (item 4): expand as EARLY as possible. A single expand() in
+  // boot() can be ignored if the WebApp view isn't fully ready yet in some
+  // Telegram clients, so we retry from several places (top level, boot(),
+  // after loadCockpit(), and on every viewportChanged). All calls are
+  // guarded — in a plain browser `tg` is null and nothing happens.
+  function expandTelegram() {
+    if (!tg) return;
+    try {
+      tg.ready?.();
+      tg.expand?.();
+      // Bot API 8.0+: true fullscreen. Harmless no-op on older clients.
+      tg.requestFullscreen?.();
+    } catch { /* older clients ignore this */ }
+  }
+
+  // Keep the layout sized to Telegram's stable viewport (keyboard-safe);
+  // falls back to window.innerHeight in a browser.
+  function syncTelegramViewport() {
+    const h = (tg && typeof tg.viewportStableHeight === 'number' && tg.viewportStableHeight > 0)
+      ? tg.viewportStableHeight
+      : window.innerHeight;
+    if (h > 0) document.documentElement.style.setProperty('--tg-vh', `${h}px`);
+  }
+
+  expandTelegram();
+  syncTelegramViewport();
   let initData = '';
   let activeChannelId = null;
   let activeFilter = 'all';
@@ -162,7 +189,7 @@
     const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
     list.replaceChildren();
     if (!items || !items.length) {
-      list.append(el('p', 'empty', 'هنوز پیامی ثبت نشده است.'));
+      list.append(el('p', 'empty', 'پیامی نیست — از پایین پیام بفرستید.'));
       return;
     }
     items.forEach((m) => {
@@ -440,6 +467,9 @@
       if (data.permissions?.is_owner) loadOwnerCategories();
       if (!emotes.length) loadEmotes();
       connectWs();
+      // Re-expand once the app is actually on screen (see expandTelegram).
+      expandTelegram();
+      syncTelegramViewport();
     } catch (e) {
       if (e.status === 401) {
         showGate(LOCK_MSG, 'برای باز کردن کاکپیت از دکمه‌ی ربات در تلگرام وارد شوید.');
@@ -700,9 +730,17 @@
   function boot() {
     applyTelegramTheme();
     if (tg) {
-      tg.ready?.();
-      tg.expand?.();
+      // Solid height chain for the tg page (see --tg-vh in app.css).
+      document.documentElement.style.height = '100%';
+      expandTelegram();
+      syncTelegramViewport();
       tg.onEvent?.('themeChanged', applyTelegramTheme);
+      // Re-expand whenever Telegram reports a viewport change (e.g. the
+      // view was opened collapsed, or the keyboard closed).
+      tg.onEvent?.('viewportChanged', () => {
+        syncTelegramViewport();
+        if (!tg.isExpanded) expandTelegram();
+      });
     }
     initData = readInitData();
     if (!initData) {
