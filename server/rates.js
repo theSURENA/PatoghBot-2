@@ -6,7 +6,7 @@
 // Primary: NerkhAra (nerkhara.com/api/v1/latest.json — keyless, fresh
 // every ~10 min). Its `price` is already in Toman for fiat/coin/gold;
 // crypto is priced in USDT with a `price_irt` Toman figure (same
-// convention Khamseh's search.js uses).
+// convention the market API uses).
 // Fallback: tgju's own live feed (call.tgju.org/ajax.json), prices in
 // Rial under data.current.*.p — divided by 10 for Toman. tgju has no
 // crypto, so crypto commands fail honestly when NerkhAra is down.

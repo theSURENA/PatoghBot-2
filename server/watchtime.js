@@ -2,7 +2,7 @@
 //
 // GET /api/watch/:channel  ->  { channel, is_live, top: [{ userId, username, minutes }] }
 // Public, no login: the link is meant to be shared like BotRix's public
-// watch-time page (e.g. /watch.html?channel=arhamepa). Only aggregate
+// watch-time page (e.g. /watch.html?channel=sample_channel). Only aggregate
 // minutes are exposed — no per-minute rows, no tokens, no settings.
 
 const db = require('./db');

@@ -983,7 +983,7 @@
         acts.append(
           actBtn('انتخاب برنده تصادفی', async () => {
             if (demoMode) {
-              const winner = active.entries?.[0]?.username || 'AmirHossein';
+              const winner = active.entries?.[0]?.username || 'DemoFan';
               box.replaceChildren(el('div', 'raffle-winner', `برنده قرعه‌کشی «${active.title}»: @${winner}`));
               demoRaffle = null;
               toast(`برنده: @${winner}`);
@@ -1086,7 +1086,7 @@
     if (!title) return;
     run(async () => {
       if (demoMode) {
-        demoRaffle = { id: 1, title, entries_count: 3, entries: [{ username: 'AmirHossein' }, { username: 'Sara' }, { username: 'Mahan' }] };
+        demoRaffle = { id: 1, title, entries_count: 3, entries: [{ username: 'DemoFan' }, { username: 'Sara' }, { username: 'Mahan' }] };
         $('#raffleTitle').value = '';
         renderRaffleState(demoRaffle, []);
         toast('قرعه‌کشی در پیش‌نمایش شروع شد');
@@ -1479,7 +1479,7 @@
     const lb = $('#leaderboard');
     lb.replaceChildren();
     [
-      { username: 'AmirHossein', level: 13, experience: 1280, streak_days: 6, watch_tickets: 28, watch_minutes: 340, points: 1280 },
+      { username: 'DemoFan', level: 13, experience: 1280, streak_days: 6, watch_tickets: 28, watch_minutes: 340, points: 1280 },
       { username: 'Sara', level: 10, experience: 940, streak_days: 4, watch_tickets: 19, watch_minutes: 255, points: 940 },
       { username: 'Mahan', level: 8, experience: 760, streak_days: 5, watch_tickets: 14, watch_minutes: 190, points: 760 },
     ].forEach((u, i) => {
@@ -1489,7 +1489,7 @@
     });
     const dons = $('#donationsList');
     dons.replaceChildren(
-      line(el('span', 'sensitive', 'AmirHossein — خسته نباشی سلطان!'), el('span', 'num sensitive', `${fmt(350000)} تومان`)),
+      line(el('span', 'sensitive', 'DemoFan — خسته نباشی سلطان!'), el('span', 'num sensitive', `${fmt(350000)} تومان`)),
       line(el('span', 'sensitive', 'Niloofar — به عشق بچه‌های چت'), el('span', 'num sensitive', `${fmt(200000)} تومان`)),
     );
     const cmds = $('#cmdList');
@@ -1512,9 +1512,9 @@
         { day: '2026-12-08', minutes: 120, chat: 640, donations: 3 },
       ],
       highlights: {
-        best_chatters: [{ username: 'AmirHossein', messages: 312 }, { username: 'Sara', messages: 248 }, { username: 'Mahan', messages: 194 }],
+        best_chatters: [{ username: 'DemoFan', messages: 312 }, { username: 'Sara', messages: 248 }, { username: 'Mahan', messages: 194 }],
         peak_session: { peak_viewers: 412, started_at: Date.now() - 86400e3 },
-        top_donors: [{ donor: 'AmirHossein', total: 850000 }, { donor: 'Niloofar', total: 500000 }],
+        top_donors: [{ donor: 'DemoFan', total: 850000 }, { donor: 'Niloofar', total: 500000 }],
       },
       sessions: [
         {
@@ -1528,12 +1528,12 @@
           subs: 9,
           donations: 6,
           donations_total: 1450000,
-          top_chatters: [{ username: 'AmirHossein', messages: 142 }, { username: 'Sara', messages: 118 }],
-          top_donor: { donor: 'AmirHossein', amount: 500000 },
+          top_chatters: [{ username: 'DemoFan', messages: 142 }, { username: 'Sara', messages: 118 }],
+          top_donor: { donor: 'DemoFan', amount: 500000 },
         },
       ],
     });
-    demoRaffle = { id: 1, title: 'گیفت ساب آخر شب', entries_count: 3, entries: [{ username: 'AmirHossein' }, { username: 'Sara' }, { username: 'Mahan' }] };
+    demoRaffle = { id: 1, title: 'گیفت ساب آخر شب', entries_count: 3, entries: [{ username: 'DemoFan' }, { username: 'Sara' }, { username: 'Mahan' }] };
     demoPoll = {
       id: 1,
       question: 'بازی بعدی امشب چی باشه؟',

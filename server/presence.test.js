@@ -13,7 +13,7 @@ const db = require('./db');
 const stream = require('./stream');
 const presence = require('./presence');
 
-db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)').run(101, 'arhamepa', 'arhamepa', clock);
+db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)').run(101, 'sample_channel', 'sample_channel', clock);
 db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)').run(202, 'other', 'other', clock);
 stream.setState(101, { is_live: true, started_at: clock });
 

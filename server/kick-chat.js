@@ -1,6 +1,6 @@
 // Live Kick chat listener — Centrifugo transport.
 //
-// HOW IT WORKS (verified live 2026-12-10 for challengingsub, chatroom 86657745):
+// HOW IT WORKS (verified live 2026-12-10):
 //   1. POST https://web.kick.com/api/v1/realtime/channels/{channelId}/chat/connection
 //      -> { data: { connections: [{ provider: "centrifugo", credentials: { url } }] } }
 //      The URL is region-specific (us-west-2, us-east-1, ...) — always use the

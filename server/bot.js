@@ -25,8 +25,8 @@ const guessGames = new Map();
 
 // Fun content is per-channel: each channel gets its own FunStore, so a
 // riddle/trivia asked in one channel never leaks into another. Cycles
-// are in-memory (Khamseh's persisted fun-state was deliberately not
-// ported); a restart reshuffles them.
+// are in-memory (persisted fun-state from an earlier single-channel bot
+// was deliberately not ported); a restart reshuffles them.
 const funStores = new Map();
 function funFor(channelId) {
   let store = funStores.get(channelId);

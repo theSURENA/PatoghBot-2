@@ -110,11 +110,11 @@
         cockpit_layout: { hidden: [], chat_wide: false },
       },
       donations: [
-        { donor: 'AmirHossein', amount: 350000, message: 'خسته نباشی سلطان، استریم امشب عالیه!', created_at: now - 4 * 60e3 },
+        { donor: 'DemoFan', amount: 350000, message: 'خسته نباشی سلطان، استریم امشب عالیه!', created_at: now - 4 * 60e3 },
         { donor: 'Niloofar', amount: 200000, message: 'به عشق بچه‌های چت', created_at: now - 19 * 60e3 },
       ],
       events: [
-        { type: 'donation', username: 'AmirHossein', amount: 350000, created_at: now - 4 * 60e3 },
+        { type: 'donation', username: 'DemoFan', amount: 350000, created_at: now - 4 * 60e3 },
         { type: 'sub', username: 'Aria_GG', amount: 1, created_at: now - 7 * 60e3 },
         { type: 'follow', username: 'Parsa77', amount: 1, created_at: now - 10 * 60e3 },
         { type: 'gift', username: 'Kiarash', amount: 3, created_at: now - 14 * 60e3 },
@@ -126,8 +126,8 @@
       chat: [
         { id: 'd1', sender_id: 101, username: 'Mahan', color: '#F97316', badges: [{ type: 'moderator' }], content: 'سلام به همگی! قوانین چت رو رعایت کنید و خوش بگذرونید.', created_at: now - 210e3, is_command: false, flagged: false, pinned: true },
         { id: 'd2', sender_id: 102, username: 'Sara', color: '#C084FC', badges: [{ type: 'vip' }, { type: 'subscriber', count: 6 }], content: 'امشب کیفیت تصویر و صدا خیلی خفنه!', created_at: now - 160e3, is_command: false, flagged: false, pinned: false },
-        { id: 'd3', sender_id: 103, username: 'AmirHossein', color: '#38BDF8', badges: [{ type: 'subscriber', count: 3 }], content: '!امتیاز', created_at: now - 125e3, is_command: true, flagged: false, pinned: false },
-        { id: 'd4', sender_id: 999, username: 'PatoghBot', color: '#4ADE80', badges: [{ type: 'bot' }], content: 'AmirHossein — امتیاز: ۱٬۲۸۰ | سطح: ۱۳ | استریک: ۶ شب', created_at: now - 123e3, is_command: false, flagged: false, pinned: false, reply_to_username: 'AmirHossein', reply_to_content: '!امتیاز' },
+        { id: 'd3', sender_id: 103, username: 'DemoFan', color: '#38BDF8', badges: [{ type: 'subscriber', count: 3 }], content: '!امتیاز', created_at: now - 125e3, is_command: true, flagged: false, pinned: false },
+        { id: 'd4', sender_id: 999, username: 'PatoghBot', color: '#4ADE80', badges: [{ type: 'bot' }], content: 'DemoFan — امتیاز: ۱٬۲۸۰ | سطح: ۱۳ | استریک: ۶ شب', created_at: now - 123e3, is_command: false, flagged: false, pinned: false, reply_to_username: 'DemoFan', reply_to_content: '!امتیاز' },
         { id: 'd5', sender_id: 104, username: 'Ali_Playz', color: '#34D399', badges: [{ type: 'og' }], content: 'بریم سراغ چالش بعدی؟ همه آماده‌ان 🔥', created_at: now - 75e3, is_command: false, flagged: false, pinned: false },
         { id: 'd6', sender_id: 105, username: 'Guest99', color: '#FBBF24', badges: [], content: 'بیایید این لینک رو ببینید https://example-promo.test', created_at: now - 35e3, is_command: false, flagged: true, flag_reason: 'پیوند خارج از فهرست مجاز', pinned: false },
       ],
@@ -394,7 +394,7 @@
     }
     const rDraw = /^\/raffles\/(\d+)\/draw$/.exec(path);
     if (rDraw && method === 'POST') {
-      const winner = 'AmirHossein';
+      const winner = 'DemoFan';
       const item = { ...(DEMO.active_raffle || {}), status: 'drawn', winner_username: winner };
       DEMO.active_raffle = null;
       return { ok: true, item };

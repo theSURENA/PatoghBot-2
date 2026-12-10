@@ -170,7 +170,7 @@ test('امتیاز فقط به کاربر همان کانال منتقل می‌
   ]);
 });
 
-test('پورت دستورهای سرگرمی خمسه: معما/جواب، تریویا، دوئل، سنگ، تاس، شرط و کاربر', async () => {
+test('دستورهای سرگرمی: معما/جواب، تریویا، دوئل، سنگ، تاس، شرط و کاربر', async () => {
   db.prepare('UPDATE users SET points = ?, experience = ? WHERE channel_id = ? AND kick_user_id = ?').run(50, 250, 501, 502);
   const viewer = { id: 502, username: 'viewer' };
   calls.length = 0;

@@ -7,9 +7,8 @@
 // sa1). Kick's own web client now uses Centrifugo: POST the realtime
 // connection endpoint, POST the auth endpoint for a guest JWT, then speak
 // Centrifugo's newline-delimited JSON protocol. This flow is proven live
-// by the Khamseh bot since 2026-11-22 and was re-verified live for
-// challengingsub (chatroom 86657745) on 2026-12-10: connect ack
-// (ttl 2699, ping 25), subscribe ack for chatrooms.86657745.v2 in 0.1s,
+// since 2026-11-22 and was re-verified live on 2026-12-10: connect ack
+// (ttl 2699, ping 25), subscribe ack for a test chatroom in 0.1s,
 // server ping {} answered with "{}".
 'use strict';
 

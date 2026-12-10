@@ -26,16 +26,16 @@ process.env.MODERATOR_OK = '0';
 const db = require('./db');
 const kickChat = require('./kick-chat');
 
-const CH = 86946651; // challengingsub (public facts, no auth needed)
-const ROOM = 86657745;
+const CH = 12345678; // sample channel id (test fixture)
+const ROOM = 87654321;
 const now = Date.now();
 
 db.prepare('INSERT INTO channels (id, slug, username, access_token, token_expires_at, chatroom_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-  .run(CH, 'challengingsub', 'challengingsub', 'tok-ch', now + 3600e3, ROOM, now);
+  .run(CH, 'sample_channel', 'sample_channel', 'tok-ch', now + 3600e3, ROOM, now);
 db.prepare('INSERT INTO channels (id, slug, username, access_token, token_expires_at, chatroom_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-  .run(86946652, 'nochatroom', 'nochatroom', 'tok-nc', now + 3600e3, null, now);
+  .run(12345679, 'nochatroom', 'nochatroom', 'tok-nc', now + 3600e3, null, now);
 db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)')
-  .run(86946653, 'notoken', 'notoken', now);
+  .run(12345680, 'notoken', 'notoken', now);
 
 test('no Pusher URL remains: the dead transport is gone', () => {
   assert.equal(kickChat.PUSHER_URL, undefined);
@@ -51,7 +51,7 @@ test('status() starts unconnected with zero confirmed rooms', () => {
 });
 
 test('syncChannel ignores a channel without a token', async () => {
-  assert.equal(await kickChat.syncChannel(86946653), null);
+  assert.equal(await kickChat.syncChannel(12345680), null);
   assert.equal(kickChat.status().pending_rooms, 0);
 });
 
@@ -72,7 +72,7 @@ test('syncChannel resolves a missing chatroom id from Kick public API', async ()
       : {}),
   });
   try {
-    assert.equal(await kickChat.syncChannel(86946652), 86657746);
+    assert.equal(await kickChat.syncChannel(12345679), 86657746);
     assert.equal(kickChat.status().pending_rooms, 2);
   } finally {
     global.fetch = realFetch;
@@ -80,7 +80,7 @@ test('syncChannel resolves a missing chatroom id from Kick public API', async ()
 });
 
 test('normalizePusherChat keeps working for chat payloads', () => {
-  const ch = { id: CH, username: 'challengingsub', slug: 'challengingsub' };
+  const ch = { id: CH, username: 'sample_channel', slug: 'sample_channel' };
   const ok = kickChat.normalizePusherChat(ch, JSON.stringify({
     id: 'm1',
     content: '!دلار',

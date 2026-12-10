@@ -14,7 +14,7 @@ const stream = require('./stream');
 const presence = require('./presence');
 const watchtime = require('./watchtime');
 
-db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)').run(101, 'arhamepa', 'arhamepa', clock);
+db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)').run(101, 'sample_channel', 'sample_channel', clock);
 stream.setState(101, { is_live: true, started_at: clock });
 presence.recordChatActivity({ channelId: 101, userId: 1, username: 'viewer-a' });
 clock += 60e3;
@@ -35,11 +35,11 @@ function fakeRes() {
 
 test('GET /api/watch/:channel returns { channel, is_live, top } with no login', () => {
   const res = fakeRes();
-  watchtime.handler({ params: { channel: 'arhamepa' }, query: {} }, res);
+  watchtime.handler({ params: { channel: 'sample_channel' }, query: {} }, res);
   assert.equal(res.statusCode, 200);
   assert.equal(res.headers['Cache-Control'], 'no-store');
   assert.deepEqual(res.body, {
-    channel: 'arhamepa',
+    channel: 'sample_channel',
     is_live: true,
     top: [
       { userId: 1, username: 'viewer-a', minutes: 2 },
@@ -50,14 +50,14 @@ test('GET /api/watch/:channel returns { channel, is_live, top } with no login', 
 
 test('channel slug matches case-insensitively; limit is clamped; offline is reported', () => {
   const res = fakeRes();
-  watchtime.handler({ params: { channel: 'ArHaMePa' }, query: { limit: '1' } }, res);
+  watchtime.handler({ params: { channel: 'SaMpLe_ChAnNeL' }, query: { limit: '1' } }, res);
   assert.equal(res.statusCode, 200);
-  assert.equal(res.body.channel, 'arhamepa');
+  assert.equal(res.body.channel, 'sample_channel');
   assert.deepEqual(res.body.top, [{ userId: 1, username: 'viewer-a', minutes: 2 }]);
 
   stream.setState(101, { is_live: false });
   const offline = fakeRes();
-  watchtime.handler({ params: { channel: 'arhamepa' }, query: {} }, offline);
+  watchtime.handler({ params: { channel: 'sample_channel' }, query: {} }, offline);
   assert.equal(offline.body.is_live, false);
   assert.equal(offline.body.top.length, 2);
 });

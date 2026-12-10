@@ -8,8 +8,8 @@ const protocol = require('./kick-chat-protocol');
 
 test('realtime endpoint builders', () => {
   assert.equal(
-    protocol.realtimeConnectionUrl(86946651),
-    'https://web.kick.com/api/v1/realtime/channels/86946651/chat/connection',
+    protocol.realtimeConnectionUrl(12345678),
+    'https://web.kick.com/api/v1/realtime/channels/12345678/chat/connection',
   );
   assert.equal(
     protocol.realtimeAuthUrl(),
@@ -29,9 +29,9 @@ test('connect/subscribe command shapes (Kick Centrifugo protocol)', () => {
     id: 1,
     connect: { token: 'jwt-token', name: 'js', version: '' },
   });
-  assert.deepEqual(protocol.subscribeCommand(2, 86657745), {
+  assert.deepEqual(protocol.subscribeCommand(2, 87654321), {
     id: 2,
-    subscribe: { channel: 'chatrooms.86657745.v2' },
+    subscribe: { channel: 'chatrooms.87654321.v2' },
   });
 });
 
@@ -58,10 +58,10 @@ test('parseFrame classifies Centrifugo frames', () => {
   assert.equal(connect.ping, 25);
   assert.deepEqual(protocol.parseFrame(JSON.stringify({ id: 2, subscribe: {} })), { kind: 'subscribe', id: 2 });
   const push = protocol.parseFrame(JSON.stringify({
-    push: { channel: 'chatrooms.86657745.v2', pub: { data: { event: 'ChatMessageEvent', data: '{}' } } },
+    push: { channel: 'chatrooms.87654321.v2', pub: { data: { event: 'ChatMessageEvent', data: '{}' } } },
   }));
   assert.equal(push.kind, 'push');
-  assert.equal(push.channel, 'chatrooms.86657745.v2');
+  assert.equal(push.channel, 'chatrooms.87654321.v2');
   assert.equal(push.data.event, 'ChatMessageEvent');
   const err = protocol.parseFrame(JSON.stringify({ id: 3, error: { code: 100, message: 'boom' } }));
   assert.equal(err.kind, 'error');

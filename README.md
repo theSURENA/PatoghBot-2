@@ -236,7 +236,7 @@ Donofa keys are per-streamer: each streamer enters their own Donofa API key in t
 
 - The AI Studio build is the main build and is under active daily development. Kick login works (since 2026-12-08 ~16:01 Tehran) after a second Kick app was created for the AI Studio site.
 - Round-2 prompt applied (partly, most fixes unverified live). Round-3 prompt was given to AI Studio on 2026-12-09; whether it is applied is not yet confirmed. Round-4 prompt is written and will be given to AI Studio on 2026-12-10 (the daily request limit was hit on 2026-12-09 evening).
-- The first streamer testing PatoghBot is Parham (Kick: [arhamepa](https://kick.com/arhamepa)). He planned to activate PatoghBot on his stream on the evening of 2026-12-09.
+- PatoghBot was first tested live on a streamer's Kick channel in December 2026.
 - Two independent AI reviews of the live site (a friend's, 2026-12-09) found the site is mostly a demo shell: the dashboard/cockpit preview runs on sample data, the bot does not answer commands in the cockpit preview, raffle join and poll voting do not work from chat, and the Donofa sync adds to the goal total instead of re-reading it. Their curated top findings are folded into the round-4 prompt.
 - The older FreeMilk/GitHub build is shelved for now. No final VPS host, domain, or SSL yet. No subscription payments yet. No native OBS plugin (by decision, not by omission).
 

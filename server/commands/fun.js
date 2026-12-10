@@ -1,14 +1,13 @@
 // Fun content store: riddles (with answers), jokes, trivia and
-// magic-8-ball answers. Ported from Khamseh (arhamepa-bot lib/fun.js):
-// same cycle-without-repeats behaviour and the same word-boundary
-// answer matching — but DATA ONLY. Khamseh's persisted cycle state
-// (data/fun-state.json) was NOT ported: PatoghBot is multi-channel, so
-// each channel gets its own in-memory FunStore instance (see bot.js
+// magic-8-ball answers. Content only: same cycle-without-repeats
+// behaviour and the same word-boundary answer matching. Persisted
+// cycle state was NOT ported: PatoghBot is multi-channel, so each
+// channel gets its own in-memory FunStore instance (see bot.js
 // funFor()); a process restart reshuffles the cycles. No API calls —
 // instant and free, so !معما / !جوک / !8ball / !تریویا never touch any
-// external service. Channel-specific jokes (mentioning Parham or
-// Khamseh by name) were dropped from the data file when porting, since
-// this bot serves many channels.
+// external service. Channel-specific jokes (mentioning a streamer or
+// another bot by name) were dropped from the data file, since this
+// bot serves many channels.
 
 function shuffledOrder(n) {
   const order = Array.from({ length: n }, (_, i) => i);
