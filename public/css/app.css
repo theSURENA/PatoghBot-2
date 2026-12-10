@@ -1579,9 +1579,9 @@ body.page-tg .cmsg .mtime{font-size:12px}
 
 /* Private OBS monitor dock (§13): compact, dark, read-only. */
 .page-monitor{background:var(--bg);color:var(--text);min-height:100dvh}
-.monitor-dock{max-width:720px;margin:0 auto;padding:16px}
+.monitor-dock{max-width:720px;margin:0 auto;padding:clamp(8px,1.5vh,16px);min-height:100dvh;display:flex;flex-direction:column}
 .monitor-empty{text-align:center;padding:48px 16px}
-.monitor-body{display:flex;flex-direction:column;gap:12px}
+.monitor-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:clamp(6px,1vh,12px)}
 .monitor-body .pill{border:1px solid var(--g-line);border-radius:999px;padding:2px 10px;font-size:var(--fs-2);color:var(--g-text)}
 .monitor-body #monChannel{font-size:var(--fs-4)}
 .monitor-body #monTitle{margin:0;color:var(--text);font-size:var(--fs-4)}
@@ -1589,13 +1589,20 @@ body.page-tg .cmsg .mtime{font-size:12px}
 .goalbar{height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
 .goalbar-fill{height:100%;width:0;background:var(--g);border-radius:999px;transition:width .4s var(--ease)}
 /* Chat rows reuse the cockpit .cmsg look: bold per-user name, #ECF1ED text,
-   1.85 line-height, subtle row dividers — sized up for a dock read at a glance. */
-.monitor-chat{list-style:none;margin:0;padding:10px 12px;display:flex;flex-direction:column;min-height:0;max-height:60vh;overflow-y:auto;border:1px solid var(--glass-border);border-radius:var(--r-md);background:rgba(4,7,5,.56);font-size:16px;scrollbar-color:rgba(255,255,255,.16) transparent;scrollbar-width:thin}
+   1.85 line-height, subtle row dividers — sized up for a dock read at a glance.
+   The chat fills the dock (no fixed height cap, no dead space below it) and
+   its type scales with the dock, so resizing the OBS source stays readable. */
+.monitor-chat{list-style:none;margin:0;padding:10px 12px;display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;border:1px solid var(--glass-border);border-radius:var(--r-md);background:rgba(4,7,5,.56);font-size:16px;scrollbar-color:rgba(255,255,255,.16) transparent;scrollbar-width:thin}
 .monitor-chat::-webkit-scrollbar{width:6px}
 .monitor-chat::-webkit-scrollbar-thumb{border-radius:999px;background:rgba(255,255,255,.16)}
 .monitor-chat .cmsg{padding:6px 0 10px}
-.monitor-chat .cmsg .who{font-size:15px}
-.monitor-chat .cmsg .text{font-size:16px;line-height:1.85}
+.monitor-chat .cmsg .who{font-size:clamp(13px,1.8vh,15px)}
+.monitor-chat .cmsg .text{font-size:clamp(14px,2vh,16px);line-height:1.85}
+/* Fresh messages: lime wash + «جدید» tag for a few seconds, then the
+   highlight is dropped by monitor.js — so the newest chat is obvious. */
+.monitor-chat .cmsg.fresh{background:linear-gradient(90deg,rgba(181,242,61,.13),transparent 78%);border-inline-start:2px solid #B5F23D;padding-inline-start:8px}
+.monitor-chat .cmsg.fresh .who::after{content:'جدید';font-size:10px;font-weight:700;color:#0B0D10;background:#B5F23D;border-radius:999px;padding:1px 7px;margin-inline-start:7px;vertical-align:2px}
+.monitor-chat-empty{border-bottom:0}
 .monitor-note{font-size:var(--fs-2)}
 
 /* ---- Push B (دور چهارم، UI) — بدون بازطراحی؛ فقط اصلاح‌های فهرست‌شده ---- */

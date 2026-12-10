@@ -17,7 +17,7 @@ const monitorJs = read(['public', 'js', 'monitor.js']);
 
 // Monitor dock chat matches the cockpit .cmsg styling.
 test('monitor chat: cockpit .cmsg rows — dividers, #ECF1ED text, 1.85 line-height', () => {
-  assert.match(monitorJs, /class="cmsg"/, 'monitor.js must render .cmsg rows');
+  assert.match(monitorJs, /<li class="cmsg/, 'monitor.js must render .cmsg rows (fresh rows add a .fresh class)');
   assert.match(monitorJs, /class="who" data-color="' \+ esc\(m\.color/, 'name keeps its per-user color');
   assert.match(monitorJs, /el\.style\.color = el\.getAttribute\('data-color'\)/, 'color is applied via CSSOM — CSP drops inline style="" attributes');
   assert.match(monitorJs, /class="text"/, 'message text uses the .cmsg .text span');
@@ -26,9 +26,9 @@ test('monitor chat: cockpit .cmsg rows — dividers, #ECF1ED text, 1.85 line-hei
   assert.match(appCss, /\.cmsg \.text\{[^}]*color:#ECF1ED[^}]*line-height:1\.85/);
 });
 
-test('monitor chat: dock-sized text — 15px names, 16px messages, chat surface', () => {
-  assert.match(appCss, /\.monitor-chat \.cmsg \.who\{font-size:15px/);
-  assert.match(appCss, /\.monitor-chat \.cmsg \.text\{font-size:16px;line-height:1\.85\}/);
+test('monitor chat: dock-sized text — dynamic clamp sizes, chat surface', () => {
+  assert.match(appCss, /\.monitor-chat \.cmsg \.who\{font-size:clamp\(13px,1\.8vh,15px\)/);
+  assert.match(appCss, /\.monitor-chat \.cmsg \.text\{font-size:clamp\(14px,2vh,16px\);line-height:1\.85\}/);
   assert.match(appCss, /\.monitor-chat\{[^}]*padding:10px 12px[^}]*border:1px solid var\(--glass-border\)[^}]*border-radius:var\(--r-md\)[^}]*background:rgba\(4,7,5,\.56\)/);
 });
 
@@ -59,14 +59,14 @@ test('overlay + monitor behavior unchanged: polls, dismiss, cap, token gate', ()
 });
 
 // Asset version bumps for every changed asset.
-test('asset versions bumped: overlay ?v=5, monitor app.css ?v=10, monitor.js ?v=2', () => {
+test('asset versions bumped: overlay ?v=5, monitor app.css ?v=11, monitor.js ?v=3', () => {
   assert.match(overlayHtml, /\/css\/app\.css\?v=5/);
   assert.match(overlayHtml, /\/css\/overlay\.css\?v=5/);
   assert.match(overlayHtml, /\/js\/overlay\.js\?v=5/);
-  assert.match(monitorHtml, /\/css\/app\.css\?v=10/);
-  assert.match(monitorHtml, /\/js\/monitor\.js\?v=2/);
+  assert.match(monitorHtml, /\/css\/app\.css\?v=11/);
+  assert.match(monitorHtml, /\/js\/monitor\.js\?v=3/);
   assert.doesNotMatch(overlayHtml, /app\.css\?v=4|overlay\.css\?v=4|overlay\.js\?v=4/);
-  assert.doesNotMatch(monitorHtml, /app\.css\?v=9|monitor\.js\?v=1/);
+  assert.doesNotMatch(monitorHtml, /app\.css\?v=10|monitor\.js\?v=2/);
 });
 
 // Privacy: no real personal data in any sample/demo text in the owned files.

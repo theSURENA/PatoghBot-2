@@ -1,5 +1,7 @@
 // Round-4 §13 — private OBS monitor dock (read-only, token only).
 // Polls /api/monitor/data every 5s. Shows nothing without a valid token.
+// The dock is the streamer's own chat view: it always sits on the latest
+// message, marks fresh messages for a few seconds, and shows replies.
 (function () {
   'use strict';
   var token = new URLSearchParams(location.search).get('token') || '';
@@ -8,6 +10,10 @@
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return; // empty state stays visible
 
   var chatEl = document.getElementById('monChat');
+  // First-seen timestamp per message id — drives the "fresh" highlight.
+  var seenAt = Object.create(null);
+  var FRESH_MS = 8000;
+
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -35,16 +41,38 @@
     document.getElementById('monDonation').textContent = last
       ? 'آخرین دونیت: ' + last.donor + ' — ' + fa(last.amount) + ' تومان' + (last.message ? ' — ' + last.message : '')
       : 'هنوز دونیتی ثبت نشده است';
-    chatEl.innerHTML = (d.chat || []).map(function (m) {
-      // Cockpit .cmsg shape: bold name (per-user color) over the text.
-      // The color goes in data-color and is applied via the CSSOM below:
-      // CSP style-src 'self' drops inline style="" attributes, so an
-      // inline style here would silently render as the default text color.
-      return '<li class="cmsg"><span class="who" data-color="' + esc(m.color || '#fff') + '">' + esc(m.username) + '</span><span class="text">' + esc(m.content) + '</span></li>';
-    }).join('');
+    var now = Date.now();
+    var chat = d.chat || [];
+    if (!chat.length) {
+      chatEl.innerHTML = '<li class="cmsg monitor-chat-empty"><span class="text muted">هنوز پیامی نیست — پیام‌های چت اینجا می‌آیند.</span></li>';
+    } else {
+      chatEl.innerHTML = chat.map(function (m) {
+        // Cockpit .cmsg shape: bold name (per-user color) over the text.
+        // The color goes in data-color and is applied via the CSSOM below:
+        // CSP style-src 'self' drops inline style="" attributes, so an
+        // inline style here would silently render as the default text color.
+        var key = String(m.id == null ? m.username + ':' + m.created_at : m.id);
+        if (!seenAt[key]) seenAt[key] = now;
+        var fresh = (now - seenAt[key]) < FRESH_MS ? ' fresh' : '';
+        var reply = m.reply_to_username
+          ? '<div class="reply-to">' + esc('در پاسخ به ' + m.reply_to_username + ': ') + '<span>' + esc(m.reply_to_content || '') + '</span></div>'
+          : '';
+        return '<li class="cmsg' + fresh + '">' + reply + '<span class="who" data-color="' + esc(m.color || '#fff') + '">' + esc(m.username) + '</span><span class="text">' + esc(m.content) + '</span></li>';
+      }).join('');
+    }
     Array.prototype.forEach.call(chatEl.querySelectorAll('.who'), function (el) {
       el.style.color = el.getAttribute('data-color') || '#fff';
     });
+    // The dock always sits on the latest message — it is a live view,
+    // not a scrollback the streamer reads from the top.
+    chatEl.scrollTop = chatEl.scrollHeight;
+    // Drop the highlight a few seconds after a message stops being new,
+    // even between polls (the class is re-applied at render time anyway).
+    setTimeout(function () {
+      Array.prototype.forEach.call(chatEl.querySelectorAll('.cmsg.fresh'), function (el) {
+        el.classList.remove('fresh');
+      });
+    }, FRESH_MS);
   }
 
   function tick() {

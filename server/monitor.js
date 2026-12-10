@@ -46,12 +46,12 @@ function data(token) {
   if (!ch) return null;
   const st = db.prepare('SELECT * FROM live_state WHERE channel_id = ?').get(channelId) || {};
   const goal = donofa.goalFor(channelId);
-  const chat = db.prepare(`SELECT id, sender_id, username, color, badges, content, created_at
+  const chat = db.prepare(`SELECT id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, created_at
     FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 30`)
     .all(channelId).reverse().map((r) => {
       let badges = [];
       try { badges = JSON.parse(r.badges || '[]'); } catch { badges = []; }
-      return { id: r.id, username: r.username, color: r.color, badges, content: r.content, created_at: r.created_at };
+      return { id: r.id, username: r.username, color: r.color, badges, content: r.content, reply_to_id: r.reply_to_id || null, reply_to_username: r.reply_to_username || null, reply_to_content: r.reply_to_content || null, created_at: r.created_at };
     });
   const lastDonation = db.prepare('SELECT donor, amount, message, created_at FROM donations WHERE channel_id = ? ORDER BY created_at DESC LIMIT 1').get(channelId) || null;
   return {
