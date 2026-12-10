@@ -36,8 +36,15 @@
       ? 'آخرین دونیت: ' + last.donor + ' — ' + fa(last.amount) + ' تومان' + (last.message ? ' — ' + last.message : '')
       : 'هنوز دونیتی ثبت نشده است';
     chatEl.innerHTML = (d.chat || []).map(function (m) {
-      return '<li><b style="color:' + esc(m.color || '#fff') + '">' + esc(m.username) + '</b>: ' + esc(m.content) + '</li>';
+      // Cockpit .cmsg shape: bold name (per-user color) over the text.
+      // The color goes in data-color and is applied via the CSSOM below:
+      // CSP style-src 'self' drops inline style="" attributes, so an
+      // inline style here would silently render as the default text color.
+      return '<li class="cmsg"><span class="who" data-color="' + esc(m.color || '#fff') + '">' + esc(m.username) + '</span><span class="text">' + esc(m.content) + '</span></li>';
     }).join('');
+    Array.prototype.forEach.call(chatEl.querySelectorAll('.who'), function (el) {
+      el.style.color = el.getAttribute('data-color') || '#fff';
+    });
   }
 
   function tick() {
