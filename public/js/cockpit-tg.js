@@ -45,6 +45,18 @@
   let tgSuggestList = [];
   let tgSuggestIdx = 0;
 
+  // Bare emote names ("KEKW" with no [emote:...] token) render from the
+  // loaded emote list, exactly like the main cockpit (cockpit.js): the
+  // map is rebuilt whenever the list object is replaced by loadEmotes().
+  let emoteNameMapCache = { list: null, map: null };
+  function emoteNameMap() {
+    if (emoteNameMapCache.list !== emotes) {
+      const build = window.PB.buildEmoteNameMap || (() => null);
+      emoteNameMapCache = { list: emotes, map: build(emotes || []) };
+    }
+    return emoteNameMapCache.map;
+  }
+
   const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
   function luminance(hex) {
@@ -153,7 +165,7 @@
 
   function renderRichText(target, content) {
     const segs = window.PB.emoteSegments
-      ? window.PB.emoteSegments(content)
+      ? window.PB.emoteSegments(content, emoteNameMap())
       : (() => {
           const text = String(content || '');
           const out = [];

@@ -363,6 +363,50 @@
       }
       refreshChatStatus();
 
+      // §1: manual chatroom id — the server cannot resolve it (Kick's
+      // website API 403s datacenter IPs); the streamer reads it from
+      // kick.com/api/v2/channels/<slug> in their own browser and pastes it.
+      const chatroomInput = $('#chatroomInput');
+      const chatroomSaveBtn = $('#chatroomSave');
+      const chatroomNote = $('#chatroomNote');
+      const chatroomLink = $('#chatroomApiLink');
+      const chatSlug = me?.channel?.slug;
+      if (chatroomLink && chatSlug) {
+        chatroomLink.href = `https://kick.com/api/v2/channels/${encodeURIComponent(chatSlug)}`;
+        chatroomLink.textContent = `kick.com/api/v2/channels/${chatSlug}`;
+      }
+      if (chatroomSaveBtn && (!me || isMod)) chatroomSaveBtn.disabled = true;
+      const renderChatroomNote = (cs) => {
+        if (!chatroomNote) return;
+        const id = cs?.chatroom_id;
+        if (id) {
+          chatroomNote.textContent = cs.listening && cs.subscribed_rooms > 0
+            ? `شناسه چت‌روم: ${id} — شنود چت فعال است`
+            : `شناسه چت‌روم: ${id} — ثبت شد، در انتظار اتصال شنود`;
+          if (chatroomInput && !chatroomInput.value) chatroomInput.value = String(id);
+        } else {
+          chatroomNote.textContent = 'شناسه چت‌روم: هنوز ثبت نشده است — بدون آن ربات چت را نمی‌شنود';
+        }
+      };
+      PB.api('/chat/status').then(renderChatroomNote).catch(() => {});
+      if (chatroomSaveBtn) {
+        chatroomSaveBtn.onclick = async () => {
+          const raw = (chatroomInput?.value || '').trim();
+          if (!/^\d+$/.test(raw)) { PB.toast('شناسه چت‌روم باید فقط عدد باشد', true); return; }
+          chatroomSaveBtn.disabled = true;
+          try {
+            const r = await PB.api('/chat/chatroom', { method: 'POST', body: { chatroom_id: raw } });
+            PB.toast('شناسه چت‌روم ثبت شد — شنود چت وصل می‌شود');
+            renderChatroomNote(r);
+            await refreshChatStatus();
+          } catch (e) {
+            PB.toast(e.message, true);
+          } finally {
+            chatroomSaveBtn.disabled = false;
+          }
+        };
+      }
+
       // §1 v2 — pairing code: show the one-time code, count down to expiry,
       // and poll chat status while a code is live so the page flips to
       // verified as soon as the code is typed in chat.

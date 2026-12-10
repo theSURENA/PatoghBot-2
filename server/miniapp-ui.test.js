@@ -76,3 +76,13 @@ test('miniapp gate: 64px lock icon, 20px title, 15px description', () => {
 test('miniapp empty chat: clear text with a hint to send from the composer', () => {
   assert.match(js, /پیامی نیست — از پایین پیام بفرستید/);
 });
+
+test('miniapp chat renders bare emote names from the loaded emote list (same as cockpit)', () => {
+  // renderRichText must pass the name map — calling emoteSegments with
+  // text only renders [emote:...] tokens and leaves bare names literal.
+  assert.match(js, /window\.PB\.emoteSegments\(content, emoteNameMap\(\)\)/);
+  assert.match(js, /function emoteNameMap\(\)/);
+  assert.match(js, /window\.PB\.buildEmoteNameMap/);
+  // The map is rebuilt whenever loadEmotes() replaces the list object.
+  assert.match(js, /emoteNameMapCache\.list !== emotes/);
+});

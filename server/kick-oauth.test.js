@@ -337,3 +337,78 @@ test('Concurrent token refreshes for the same channel share one refresh_token re
   assert.equal(t1, t2);
   assert.equal(t2, t3);
 });
+
+// REGRESSION (2026-12-11, item 1): the role=bot OAuth callback stored
+// WHICHEVER account the user logged in with as bot_account. When the
+// streamer logged in with their own account, bot replies went out as the
+// streamer and their own chat messages were dropped as "the bot's own".
+// The callback must now validate the account with validateBotAccount and
+// refuse loudly when it is not PATOGHbot.
+
+test('Bot OAuth callback rejects a non-bot account and stores nothing', async () => {
+  const start = await fetch(`${base}/auth/kick/start?role=bot`, {
+    redirect: 'manual',
+    headers: {
+      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-proto': 'https',
+    },
+  });
+  assert.equal(start.status, 302);
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  // The module fetch mock answers me() with slug 'patogh_streamer' — a
+  // streamer account, not the bot account.
+  const cb = await fetch(`${base}/auth/kick/callback?code=kick_code_bot_wrong&state=${encodeURIComponent(state)}`, {
+    redirect: 'manual',
+    headers: {
+      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-proto': 'https',
+    },
+  });
+  assert.equal(cb.status, 302);
+  const loc = cb.headers.get('location');
+  assert.match(loc, /^\/dashboard\.html\?auth=failed&failure=[a-f0-9]{32}$/);
+  const failureId = new URL(`http://127.0.0.1${loc}`).searchParams.get('failure');
+  const failureRes = await fetch(`${base}/auth/kick/failure/${failureId}`);
+  assert.equal(failureRes.status, 200);
+  const failureJson = await failureRes.json();
+  assert.equal(failureJson.error_code, 'wrong_bot_account');
+  assert.match(failureJson.error_description, /PATOGHbot/);
+  const row = db.prepare('SELECT * FROM bot_account WHERE id = 1').get();
+  assert.equal(row, undefined, 'a wrong account must never be stored as bot_account');
+});
+
+test('Bot OAuth callback stores the genuine PATOGHbot account', async () => {
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.startsWith('https://api.kick.com/public/v1/channels')) {
+      return { ok: true, status: 200, json: async () => ({ data: [{ broadcaster_user_id: 999001, slug: 'patoghbot' }] }) };
+    }
+    return prevFetch(url, opts);
+  };
+  try {
+    const start = await fetch(`${base}/auth/kick/start?role=bot`, {
+      redirect: 'manual',
+      headers: {
+        'x-forwarded-host': 'patoghbot.ai.studio',
+        'x-forwarded-proto': 'https',
+      },
+    });
+    assert.equal(start.status, 302);
+    const state = new URL(start.headers.get('location')).searchParams.get('state');
+    const cb = await fetch(`${base}/auth/kick/callback?code=kick_code_bot_ok&state=${encodeURIComponent(state)}`, {
+      redirect: 'manual',
+      headers: {
+        'x-forwarded-host': 'patoghbot.ai.studio',
+        'x-forwarded-proto': 'https',
+      },
+    });
+    assert.equal(cb.status, 302);
+    assert.equal(cb.headers.get('location'), '/dashboard.html?auth=bot');
+    const row = db.prepare('SELECT * FROM bot_account WHERE id = 1').get();
+    assert.equal(row.username, 'patoghbot');
+    assert.equal(row.kick_user_id, 999001);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});

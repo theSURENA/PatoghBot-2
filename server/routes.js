@@ -239,6 +239,18 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
     const kickId = me.broadcaster_user_id;
 
     if (row.role === 'bot') {
+      // A wrong account must never be stored as bot_account: if the
+      // streamer logged in with their own account here, bot replies
+      // would go out as the streamer and their own chat messages would
+      // be dropped as "the bot's own". Refuse loudly instead.
+      const botError = kick.validateBotAccount(me);
+      if (botError) {
+        return oauthFailure(res, 'wrong_bot_account', botError, null, req, {
+          failStage: 'after_callback_return',
+          providerSide: false,
+          redirectUri: row.redirect || activeRedirect,
+        });
+      }
       db.prepare(`INSERT INTO bot_account (id, kick_user_id, username, access_token, refresh_token, token_expires_at, scopes, updated_at)
         VALUES (1, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET kick_user_id = excluded.kick_user_id, username = excluded.username,
@@ -1383,12 +1395,32 @@ api.get('/chat/status', (req, res) => {
   res.json({
     listening: !!s.connected,
     subscribed_rooms: s.subscribed_rooms,
+    chatroom_id: req.channel.chatroom_id || null,
+    unresolved_channels: s.unresolved_channels,
     mod_status: settings.bot_mod_status || 'unknown',
     mod_method: settings.bot_mod_method || null,
     bot_connected: !!botRow?.access_token,
     bot_username: botRow?.username || 'PATOGHbot',
   });
 });
+
+// §1: manual chatroom id — Kick's website API (kick.com/api/v2) answers
+// 403 from datacenter IPs, so the server can never resolve the room
+// itself; the streamer reads it from kick.com/api/v2/channels/<slug> in
+// their own browser (where Kick answers) and pastes it here. Stored via
+// kickChat.setChatroomId, which persists it and subscribes immediately,
+// so the room does not wait for the next 60s sync.
+api.post('/chat/chatroom', requireOwner, wrap(async (req, res) => {
+  const id = Number(String(req.body?.chatroom_id ?? '').trim());
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'invalid_chatroom_id', message: 'شناسه چت‌روم باید یک عدد معتبر باشد' });
+  }
+  const cid = kickChat.setChatroomId(req.channel.id, id);
+  if (!cid) {
+    return res.status(400).json({ error: 'invalid_chatroom_id', message: 'شناسه چت‌روم ثبت نشد' });
+  }
+  res.json({ ok: true, chatroom_id: cid, ...kickChat.status() });
+}));
 
 // §1: proof-of-connection test message — the bot posts once in the channel's chat
 // with its own account. Seeing it in chat proves the bot is connected; the bot's

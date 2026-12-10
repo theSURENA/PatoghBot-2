@@ -229,3 +229,66 @@ test('connect subscribes resolved rooms and a live push reaches onChat', async (
     await new Promise((r) => wss.close(r));
   }
 });
+
+// REGRESSION (2026-12-11, item 2): the room id can only be supplied by
+// hand (Kick's website API 403s datacenter IPs), so setChatroomId must
+// subscribe the new room at once while the listener is already
+// connected — not wait for the next 60s sync.
+test('setChatroomId while connected subscribes the new room immediately', async () => {
+  const MANUAL_CH = 12345682;
+  const MANUAL_ROOM = 87770002;
+  db.prepare('INSERT INTO channels (id, slug, username, access_token, token_expires_at, chatroom_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(MANUAL_CH, 'manualroom', 'manualroom', 'tok-man', now + 3600e3, null, now);
+  const { WebSocketServer } = require('ws');
+  const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+  await new Promise((r) => wss.on('listening', r));
+  const port = wss.address().port;
+  const subscribed = new Set();
+  wss.on('connection', (sock) => {
+    sock.on('message', (data) => {
+      let msg;
+      try { msg = JSON.parse(String(data)); } catch { return; }
+      if (msg.connect) {
+        sock.send(JSON.stringify({ id: msg.id, connect: { client: 'c1', ttl: 2699, ping: 25 } }));
+      } else if (msg.subscribe) {
+        const m = /^chatrooms\.(\d+)\.v2$/.exec(msg.subscribe.channel || '');
+        if (m) subscribed.add(Number(m[1]));
+        sock.send(JSON.stringify({ id: msg.id, subscribe: {} }));
+      }
+    });
+  });
+  const realFetch = global.fetch;
+  const textJson = (obj) => ({ ok: true, status: 200, text: async () => JSON.stringify(obj), json: async () => obj });
+  global.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/realtime/channels/')) {
+      return textJson({ data: { connections: [{ provider: 'centrifugo', credentials: { url: `ws://127.0.0.1:${port}` } }] } });
+    }
+    if (u.includes('/realtime/auth/connection')) {
+      return textJson({ data: { token: 'test-jwt' } });
+    }
+    if (u.includes('kick.com/api/v2/channels/')) return { ok: false, status: 403, text: async () => '', json: async () => ({}) };
+    return textJson({});
+  };
+  try {
+    kickChat.start();
+    const deadline = Date.now() + 5000;
+    while (!kickChat.status().connected && Date.now() < deadline) await new Promise((r) => setTimeout(r, 25));
+    assert.ok(kickChat.status().connected, 'listener must connect to the local server');
+    const before = kickChat.status().subscribed_rooms;
+    assert.ok(before >= 3, 'the previously resolved rooms subscribe first');
+    assert.equal(kickChat.setChatroomId(MANUAL_CH, MANUAL_ROOM), MANUAL_ROOM);
+    assert.equal(db.prepare('SELECT chatroom_id FROM channels WHERE id = ?').get(MANUAL_CH).chatroom_id, MANUAL_ROOM);
+    const deadline2 = Date.now() + 5000;
+    while (!subscribed.has(MANUAL_ROOM) && Date.now() < deadline2) await new Promise((r) => setTimeout(r, 25));
+    assert.ok(subscribed.has(MANUAL_ROOM), 'the manually entered room must be subscribed without waiting for the sync timer');
+    const deadline3 = Date.now() + 5000;
+    while (kickChat.status().subscribed_rooms < before + 1 && Date.now() < deadline3) await new Promise((r) => setTimeout(r, 25));
+    assert.equal(kickChat.status().subscribed_rooms, before + 1);
+    assert.ok(!kickChat.status().unresolved_channels.some((u) => u.channel_id === MANUAL_CH), 'the manual room leaves the unresolved list');
+  } finally {
+    global.fetch = realFetch;
+    kickChat.stop();
+    await new Promise((r) => wss.close(r));
+  }
+});

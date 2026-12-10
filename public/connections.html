@@ -111,6 +111,19 @@
         <span class="status" id="chatLiveStatus"><i></i><span>—</span></span>
       </div>
       <small class="muted u-fs13-m600" id="chatTestNote">پیام تست با اکانت PATOGHbot در چت فرستاده می‌شود؛ دیدن آن در چت یعنی اتصال ربات کار می‌کند.</small>
+      <div class="stack u-mt10" id="chatroomWrap">
+        <small class="muted">شناسه چت‌روم — سرور نمی‌تواند خودش این شناسه را پیدا کند، پس خودتان از مرورگر بگیرید:</small>
+        <ol class="muted u-fs13" id="chatroomSteps">
+          <li>در مرورگر خودتان این نشانی را باز کنید: <a class="ltr" id="chatroomApiLink" href="#" target="_blank" rel="noopener">kick.com/api/v2/channels/…</a></li>
+          <li>در JSON بازشده، عدد <code class="ltr">chatroom.id</code> را پیدا کنید.</li>
+          <li>همان عدد را اینجا بچسبانید و ذخیره کنید — شنود چت همان لحظه وصل می‌شود.</li>
+        </ol>
+        <div class="row">
+          <input type="text" inputmode="numeric" id="chatroomInput" class="ltr" placeholder="مثلاً 86657745" autocomplete="off">
+          <button type="button" class="btn sm" id="chatroomSave">ذخیره شناسه چت‌روم</button>
+        </div>
+        <small class="muted" id="chatroomNote">شناسه چت‌روم: هنوز ثبت نشده است</small>
+      </div>
       <small class="muted u-fs13-m600" id="modNote">آخرین بررسی: هنوز بررسی نشده</small>
     </section>
 
@@ -182,6 +195,6 @@
 </main>
 
 <script src="/js/common.js?v=9"></script>
-<script src="/js/connections.js?v=9"></script>
+<script src="/js/connections.js?v=10"></script>
 </body>
 </html>
