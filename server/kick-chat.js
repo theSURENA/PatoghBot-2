@@ -1,24 +1,64 @@
+// Live Kick chat listener — Centrifugo transport.
+//
+// HOW IT WORKS (verified live 2026-12-10 for challengingsub, chatroom 86657745):
+//   1. POST https://web.kick.com/api/v1/realtime/channels/{channelId}/chat/connection
+//      -> { data: { connections: [{ provider: "centrifugo", credentials: { url } }] } }
+//      The URL is region-specific (us-west-2, us-east-1, ...) — always use the
+//      returned one, never a hardcoded host.
+//   2. POST https://web.kick.com/api/v1/realtime/auth/connection { client_id }
+//      -> { data: { token: <guest JWT> } } — no Kick login needed to READ a
+//      public chat. Token TTL is ~2700s; we reconnect with a fresh token at 80%.
+//   3. Centrifugo JSON protocol, newline-delimited frames:
+//      -> {"id":1,"connect":{"token":<jwt>,"name":"js","version":""}}
+//      <- {"id":1,"connect":{...,"ttl":2699,"ping":25}} then subscribe each room:
+//      -> {"id":N,"subscribe":{"channel":"chatrooms.<id>.v2"}} <- {"id":N,"subscribe":{}}
+//      Server ping is an empty object {} every ~25s; reply with the string "{}".
+//      Publications arrive as {"push":{"channel":"...","pub":{"data":{"event":"ChatMessageEvent","data":"{...}"}}}}
+//
+// WHY NOT PUSHER (2026-12-10): Kick retired its Pusher app. The key
+// 32cbd69e4b950bf97679 is rejected with 4001 ("not in this cluster") on EVERY
+// Pusher cluster (us2, eu, mt1, us3, ap1-ap4, sa1 — all probed live). The old
+// code "connected" (the TCP/WebSocket handshake succeeds) and then got its
+// subscribe rejected and the socket closed — silently, forever — so the bot
+// saw zero messages while looking healthy. This rewrite logs every failure
+// (connect errors, close codes, error frames, subscribe acks) so a dead
+// listener can never again look alive.
+'use strict';
+
+const crypto = require('crypto');
 const WebSocket = require('ws');
 const db = require('./db');
 const webhooks = require('./webhooks');
 const modVerify = require('./mod-verify');
 const { getChannel } = require('./channels');
 const { log } = require('./log');
+const protocol = require('./kick-chat-protocol');
 
-const PUSHER_URL = 'wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=7.6.0&flash=false';
 const SYNC_EVERY_MS = 60e3;
 const RECONNECT_BASE_MS = 3000;
 const RECONNECT_MAX_MS = 30000;
+const REQUEST_TIMEOUT_MS = 15000;
+// Token lives ~2700s: reconnect at 80% of TTL. Server pings every ~25s:
+// if nothing arrives for 60s the link is dead.
+const TOKEN_REFRESH_FRACTION = 0.8;
+const PING_WATCHDOG_MS = 60e3;
 
 let ws = null;
 let started = false;
+let connecting = false;
 let retryCount = 0;
 let reconnectTimer = null;
 let syncTimer = null;
+let tokenTimer = null;
+let pingWatchdog = null;
+let msgId = 0;
 
-// Map chatroomId -> channelId, and track active Pusher subscriptions
+// Map chatroomId -> channelId (rooms we WANT), and rooms the server has
+// confirmed (subscribed_rooms in status() counts CONFIRMED rooms only —
+// the old code counted rooms it had merely asked for, which hid failures).
 const roomToChannel = new Map();
-const subscribedRooms = new Set();
+const confirmedRooms = new Set();
+const pendingSubscribes = new Map();
 
 function parseJsonSafe(raw) {
   if (!raw) return null;
@@ -74,13 +114,25 @@ function normalizePusherChat(channel, rawInput) {
 function subscribeRoom(chatroomId) {
   const cid = Number(chatroomId);
   if (!Number.isSafeInteger(cid) || cid <= 0) return;
-  if (!ws || ws.readyState !== WebSocket.OPEN) return;
-  if (subscribedRooms.has(cid)) return;
-  subscribedRooms.add(cid);
-  ws.send(JSON.stringify({
-    event: 'pusher:subscribe',
-    data: { auth: '', channel: `chatrooms.${cid}.v2` },
-  }));
+  if (!ws || ws.readyState !== WebSocket.OPEN || !connected) return;
+  if (confirmedRooms.has(cid)) return;
+  const id = ++msgId;
+  pendingSubscribes.set(id, cid);
+  ws.send(JSON.stringify(protocol.subscribeCommand(id, cid)));
+}
+
+let connected = false;
+
+async function postJson(url, body) {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`POST ${url} -> HTTP ${res.status}: ${text.slice(0, 200)}`);
+  return JSON.parse(text);
 }
 
 async function syncChannel(channelId) {
@@ -102,40 +154,34 @@ async function syncAll() {
   for (const row of rows) {
     await syncChannel(row.id).catch(() => {});
   }
+  return rows.length;
 }
 
-function handlePusherMessage(rawText) {
-  const msg = parseJsonSafe(rawText);
-  if (!msg) return;
-  if (msg.event === 'pusher:ping') {
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ event: 'pusher:pong', data: {} }));
-    }
-    return;
-  }
-  if (msg.event === 'pusher:connection_established') {
-    retryCount = 0;
-    for (const roomId of roomToChannel.keys()) subscribeRoom(roomId);
-    syncAll().catch(() => {});
-    return;
-  }
-  if (msg.event === 'App\\Events\\ChatMessageEvent' || msg.event === 'App\\Events\\ChatMessageSentEvent') {
-    const match = /^chatrooms\.(\d+)\.v2$/i.exec(String(msg.channel || ''));
-    if (!match) return;
-    const chatroomId = Number(match[1]);
-    let channelId = roomToChannel.get(chatroomId);
-    if (!channelId) {
-      const row = db.prepare('SELECT id FROM channels WHERE chatroom_id = ? LIMIT 1').get(chatroomId);
-      channelId = row?.id || null;
-      if (channelId) roomToChannel.set(chatroomId, channelId);
-    }
-    if (!channelId) return;
-    const channel = getChannel(channelId);
-    if (!channel) return;
-    const payload = normalizePusherChat(channel, msg.data);
-    if (!payload) return;
-    webhooks.onChat(channel, payload).catch((e) => log('warn', 'kick-chat', e.message, channel.id));
-  }
+function armTokenRefresh(ttlSeconds) {
+  clearTimeout(tokenTimer);
+  tokenTimer = null;
+  const ms = Math.max(60e3, Math.floor((ttlSeconds || 2700) * TOKEN_REFRESH_FRACTION * 1000));
+  tokenTimer = setTimeout(() => {
+    log('info', 'kick-chat', 'توکن چت زنده به پایان نزدیک است — اتصال تازه');
+    reconnect('token-refresh');
+  }, ms);
+  if (typeof tokenTimer.unref === 'function') tokenTimer.unref();
+}
+
+function armPingWatchdog() {
+  clearTimeout(pingWatchdog);
+  pingWatchdog = setTimeout(() => {
+    log('warn', 'kick-chat', '۶۰ ثانیه داده‌ای از چت Kick نرسید — اتصال دوباره');
+    reconnect('ping-timeout');
+  }, PING_WATCHDOG_MS);
+  if (typeof pingWatchdog.unref === 'function') pingWatchdog.unref();
+}
+
+function clearTimers() {
+  clearTimeout(tokenTimer);
+  clearTimeout(pingWatchdog);
+  tokenTimer = null;
+  pingWatchdog = null;
 }
 
 function scheduleReconnect() {
@@ -149,34 +195,143 @@ function scheduleReconnect() {
   if (typeof reconnectTimer.unref === 'function') reconnectTimer.unref();
 }
 
-function connect() {
-  if (!started || ws) return;
-  subscribedRooms.clear();
+function reconnect(reason) {
+  if (!started) return;
+  // Dedupe: the token timer and the socket 'close' fire together — without
+  // this, two reconnects stack up and open two sockets that Kick closes as
+  // "stale", retriggering reconnects forever.
+  if (reconnectTimer) return;
   try {
-    const sock = new WebSocket(PUSHER_URL, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Origin: 'https://kick.com',
-      },
-    });
+    if (ws) ws.close();
+  } catch {}
+  ws = null;
+  connected = false;
+  confirmedRooms.clear();
+  pendingSubscribes.clear();
+  clearTimers();
+  log('info', 'kick-chat', `اتصال دوباره به چت Kick (${reason})`);
+  scheduleReconnect();
+}
+
+function handlePush(frame) {
+  const extracted = protocol.extractChatEvent(frame.data);
+  if (!extracted || !protocol.isChatMessageEvent(extracted.event)) return;
+  const channelName = String(frame.channel || '');
+  const match = /^chatrooms\.(\d+)\.v2$/i.exec(channelName);
+  if (!match) return;
+  const chatroomId = Number(match[1]);
+  let channelId = roomToChannel.get(chatroomId);
+  if (!channelId) {
+    const row = db.prepare('SELECT id FROM channels WHERE chatroom_id = ? LIMIT 1').get(chatroomId);
+    channelId = row?.id || null;
+    if (channelId) roomToChannel.set(chatroomId, channelId);
+  }
+  if (!channelId) return;
+  const channel = getChannel(channelId);
+  if (!channel) return;
+  const payload = normalizePusherChat(channel, extracted.payload);
+  if (!payload) return;
+  webhooks.onChat(channel, payload).catch((e) => log('warn', 'kick-chat', e.message, channel.id));
+}
+
+function handleFrame(line) {
+  const frame = protocol.parseFrame(line);
+  if (!frame) return;
+  if (frame.kind === 'ping') {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send('{}');
+    return;
+  }
+  if (frame.kind === 'connect') {
+    connected = true;
+    retryCount = 0;
+    armTokenRefresh(frame.ttl);
+    for (const roomId of roomToChannel.keys()) subscribeRoom(roomId);
+    syncAll().catch(() => {});
+    log('info', 'kick-chat', 'شنود زنده چت Kick (Centrifugo) متصل شد');
+    return;
+  }
+  if (frame.kind === 'subscribe') {
+    const roomId = pendingSubscribes.get(frame.id);
+    pendingSubscribes.delete(frame.id);
+    if (roomId) {
+      confirmedRooms.add(roomId);
+      log('info', 'kick-chat', `مشترک چت‌روم ${roomId} شد`);
+    }
+    return;
+  }
+  if (frame.kind === 'push') {
+    handlePush(frame);
+    return;
+  }
+  if (frame.kind === 'error') {
+    log('warn', 'kick-chat', `خطای Centrifugo: ${JSON.stringify(frame.error).slice(0, 300)}`);
+    return;
+  }
+}
+
+async function connect() {
+  if (!started || connecting || ws) return;
+  connecting = true;
+  if (!started) {
+    connecting = false;
+    return;
+  }
+  try {
+    // The connection endpoint needs one channel id; any connected channel
+    // works — the returned Centrifugo URL is regional, not per-channel.
+    const rows = db.prepare('SELECT id FROM channels WHERE access_token IS NOT NULL').all();
+    if (!rows.length) {
+      connecting = false;
+      return;
+    }
+    const channelId = rows[0].id;
+    const clientId = crypto.randomUUID();
+    const connData = await postJson(
+      protocol.realtimeConnectionUrl(channelId),
+      protocol.connectionRequestBody(clientId),
+    );
+    const conns = (connData.data && connData.data.connections) || [];
+    const conn = conns.find((x) => x.provider === 'centrifugo') || conns[0];
+    if (!conn) throw new Error('Kick اتصال زنده برنگرداند');
+    if (conn.provider !== 'centrifugo') {
+      throw new Error(`ارائه‌دهنده چت زنده پشتیبانی نمی‌شود: ${conn.provider}`);
+    }
+    const url = conn.credentials && conn.credentials.url;
+    if (!url) throw new Error('Kick نشانی Centrifugo برنگرداند');
+    const tokenData = await postJson(protocol.realtimeAuthUrl(), { client_id: clientId });
+    const token = tokenData.data && tokenData.data.token;
+    if (!token) throw new Error('Kick توکن چت زنده برنگرداند');
+
+    const sock = new WebSocket(url);
     ws = sock;
     sock.on('open', () => {
-      retryCount = 0;
-      for (const roomId of roomToChannel.keys()) subscribeRoom(roomId);
-      syncAll().catch(() => {});
-      log('info', 'kick-chat', 'شنود زنده چت Kick (۲۴ ساعته) متصل شد');
+      connecting = false;
+      armPingWatchdog();
+      sock.send(JSON.stringify(protocol.connectCommand(++msgId, token)));
     });
-    sock.on('message', (data) => handlePusherMessage(data.toString()));
+    sock.on('message', (data) => {
+      armPingWatchdog();
+      for (const line of String(data).split('\n')) {
+        if (line.trim()) handleFrame(line);
+      }
+    });
     sock.on('error', (e) => {
       log('warn', 'kick-chat', `وب‌سوکت چت Kick: ${e.message}`);
     });
-    sock.on('close', () => {
+    sock.on('close', (code, reason) => {
+      connecting = false;
       if (ws === sock) ws = null;
-      subscribedRooms.clear();
+      connected = false;
+      confirmedRooms.clear();
+      pendingSubscribes.clear();
+      clearTimers();
+      // Never fail silently: the old Pusher code died here with no log line
+      // at all while claiming to be "connected".
+      log('warn', 'kick-chat', `اتصال چت Kick قطع شد (کد ${code}) ${String(reason || '').slice(0, 120)}`);
       scheduleReconnect();
     });
   } catch (e) {
-    ws = null;
+    connecting = false;
     log('warn', 'kick-chat', `خطا در اتصال چت Kick: ${e.message}`);
     scheduleReconnect();
   }
@@ -189,26 +344,35 @@ function start() {
   connect();
   syncTimer = setInterval(() => {
     syncAll().catch(() => {});
+    if (!ws && !connecting) connect();
   }, SYNC_EVERY_MS);
   if (typeof syncTimer.unref === 'function') syncTimer.unref();
 }
 
 function stop() {
   started = false;
+  connecting = false;
   if (reconnectTimer) clearTimeout(reconnectTimer);
   if (syncTimer) clearInterval(syncTimer);
   reconnectTimer = null;
   syncTimer = null;
+  clearTimers();
   if (ws) ws.terminate();
   ws = null;
-  subscribedRooms.clear();
+  connected = false;
+  confirmedRooms.clear();
+  pendingSubscribes.clear();
+  // Desired rooms are re-derived from the DB by syncAll() on the next
+  // start(); keeping them here would report stale pending rooms.
+  roomToChannel.clear();
 }
 
 function status() {
   return {
     started,
-    connected: Boolean(ws && ws.readyState === WebSocket.OPEN),
-    subscribed_rooms: subscribedRooms.size,
+    connected: Boolean(ws && ws.readyState === WebSocket.OPEN && connected),
+    subscribed_rooms: confirmedRooms.size,
+    pending_rooms: roomToChannel.size - confirmedRooms.size,
   };
 }
 
@@ -219,5 +383,4 @@ module.exports = {
   syncChannel,
   normalizePusherChat,
   status,
-  PUSHER_URL,
 };
