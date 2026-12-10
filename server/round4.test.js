@@ -50,11 +50,11 @@ test('secrets: inactive without ENCRYPTION_KEY (child process, no key set)', () 
 });
 
 test('social: cleanHandle accepts bare ids, strips @ and URLs, rejects junk', () => {
-  assert.equal(social.cleanHandle('  @mousavi__meysam '), 'mousavi__meysam');
-  assert.equal(social.cleanHandle('https://instagram.com/mousavi__meysam/'), 'mousavi__meysam');
-  assert.equal(social.cleanHandle('https://x.com/arhamepa'), 'arhamepa');
+  assert.equal(social.cleanHandle('  @sample_user '), 'sample_user');
+  assert.equal(social.cleanHandle('https://instagram.com/sample_user/'), 'sample_user');
+  assert.equal(social.cleanHandle('https://x.com/sample_channel'), 'sample_channel');
   assert.equal(social.cleanHandle('https://t.me/PatoghKickBot'), 'PatoghKickBot');
-  assert.equal(social.cleanHandle('https://youtube.com/@arhamepa'), 'arhamepa');
+  assert.equal(social.cleanHandle('https://youtube.com/@sample_channel'), 'sample_channel');
   assert.equal(social.cleanHandle(''), '');
   assert.throws(() => social.cleanHandle('bad handle!'), /معتبر نیست/);
   assert.throws(() => social.cleanHandle('a'.repeat(61)), /معتبر نیست/);
@@ -63,9 +63,9 @@ test('social: cleanHandle accepts bare ids, strips @ and URLs, rejects junk', ()
 });
 
 test('social: links and command replies only exist for saved ids; followers never invented', () => {
-  const settings = { social: { instagram: 'mousavi__meysam', x: '', telegram: 'PatoghKickBot', youtube: '' } };
+  const settings = { social: { instagram: 'sample_user', x: '', telegram: 'PatoghKickBot', youtube: '' } };
   const links = social.socialLinks(settings);
-  assert.equal(links.find((l) => l.key === 'instagram').url, 'https://instagram.com/mousavi__meysam');
+  assert.equal(links.find((l) => l.key === 'instagram').url, 'https://instagram.com/sample_user');
   assert.equal(links.find((l) => l.key === 'x').url, null);
   const stats = social.socialStats(settings);
   for (const s of stats) {
@@ -73,8 +73,8 @@ test('social: links and command replies only exist for saved ids; followers neve
     assert.equal(s.stats_available, false);
   }
   const replies = social.socialCommandReplies(settings);
-  assert.equal(replies.get('insta'), 'اینستاگرام: https://instagram.com/mousavi__meysam');
-  assert.equal(replies.get('اینستا'), 'اینستاگرام: https://instagram.com/mousavi__meysam');
+  assert.equal(replies.get('insta'), 'اینستاگرام: https://instagram.com/sample_user');
+  assert.equal(replies.get('اینستا'), 'اینستاگرام: https://instagram.com/sample_user');
   assert.equal(replies.get('تلگرام'), 'تلگرام: https://t.me/PatoghKickBot');
   assert.equal(replies.has('x'), false, 'no saved id -> command stays silent');
   assert.equal(replies.has('یوتیوب'), false);
@@ -99,7 +99,14 @@ test('monitor: rotate/status/data/revoke, wrong token gives nothing', () => {
   assert.equal(snap.goal.target, 0);
   assert.equal(JSON.stringify(snap).includes('tok_'), false, 'snapshot must never contain a token');
   assert.equal(monitor.data('not-a-valid-token'), null);
-  assert.equal(monitor.data(token.slice(0, -1) + 'A'), null, 'wrong token gives nothing');
+  // Tamper the last char, but pick a replacement that is guaranteed to
+  // differ: a 32-byte token is 43 base64url chars and the last char only
+  // carries 4 significant bits, so ~1 in 16 tokens already end in 'A' —
+  // replacing the last char with 'A' would then be a no-op and the
+  // "wrong" token would still return the snapshot (same class of flake
+  // as the secrets tamper test fixed in 1406f0de).
+  const wrongToken = token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A');
+  assert.equal(monitor.data(wrongToken), null, 'wrong token gives nothing');
   monitor.revoke(4242);
   assert.equal(monitor.status(4242).enabled, false);
   assert.equal(monitor.data(token), null, 'revoked token gives nothing');
