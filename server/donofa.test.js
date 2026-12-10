@@ -101,3 +101,55 @@ test('کلید درست تأیید می‌شود و کلید غلط رد می‌
     globalThis.fetch = realFetch;
   }
 });
+
+// §3: the streamer enters only the bare key; the server adds `Api ` itself.
+test('نرمال‌سازی کلید: خام، با پیشوند، با فاصله — همه یکی می‌شوند', () => {
+  assert.equal(donofa.normalizeKey('donofa-key-X'), 'donofa-key-X');
+  assert.equal(donofa.normalizeKey('Api donofa-key-X'), 'donofa-key-X');
+  assert.equal(donofa.normalizeKey('api donofa-key-X'), 'donofa-key-X');
+  assert.equal(donofa.normalizeKey('API donofa-key-X'), 'donofa-key-X');
+  assert.equal(donofa.normalizeKey('  donofa-key-X  '), 'donofa-key-X');
+  assert.equal(donofa.normalizeKey('  Api   donofa-key-X  '), 'donofa-key-X');
+  assert.equal(donofa.normalizeKey(''), '');
+});
+
+test('ذخیره کلید با پیشوند و فاصله، هدر را دقیقاً «Api <کلید خام>» می‌کند', async () => {
+  const D = 2004;
+  donofa.saveKey(D, '  Api donofa-key-D-789  ');
+  seen.length = 0;
+  await donofa.top(D);
+  assert.deepEqual(seen.map((c) => c.auth), ['Api donofa-key-D-789']);
+  assert.ok(!seen.some((c) => (c.auth || '').includes('Api Api')));
+  const stored = db.prepare('SELECT api_key FROM donofa_keys WHERE channel_id = ?').get(D).api_key;
+  assert.equal(stored, 'donofa-key-D-789');
+});
+
+test('تأیید کلید با پیشوند هم هدر تمیز می‌فرستد', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    seen.push({ url: String(url), auth: opts.headers?.Authorization || null });
+    return { ok: true, status: 200, json: async () => ({}) };
+  };
+  try {
+    seen.length = 0;
+    assert.equal(await donofa.verifyKey('Api good-key-2'), true);
+    assert.deepEqual(seen.map((c) => c.auth), ['Api good-key-2']);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('خطاهای دونوفا پیام فارسی روشن می‌دهند، نه سکوت', async () => {
+  const cases = [
+    [2005, 404, /هدفی/],
+    [2006, 429, /محدودیت نرخ/],
+    [2007, 403, /معتبر نیست/],
+  ];
+  const realFetch = globalThis.fetch;
+  for (const [ch, status, re] of cases) {
+    donofa.saveKey(ch, `donofa-key-${ch}`);
+    globalThis.fetch = async () => ({ ok: false, status, json: async () => ({}) });
+    await assert.rejects(donofa.top(ch), (e) => re.test(e.message));
+  }
+  globalThis.fetch = realFetch;
+});

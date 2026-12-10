@@ -40,11 +40,20 @@ function keyOf(channelId) {
 
 const hasKey = (channelId) => !!keyOf(channelId);
 
+// The streamer enters only the bare Donofa key; the server adds the `Api `
+// prefix itself when sending the Authorization header. A pasted `Api `
+// prefix (any casing) and surrounding whitespace are stripped first, so the
+// header is always exactly `Authorization: Api <bare-key>` — never `Api Api`.
+function normalizeKey(raw) {
+  return String(raw || '').trim().replace(/^api\s+/i, '').trim();
+}
+const authHeader = (apiKey) => `Api ${normalizeKey(apiKey)}`;
+
 // Checks the key against Donofa before it is stored: 401/403 means the key is wrong,
 // anything else non-OK means Donofa itself is unreachable. Never stores an unverified key.
 async function verifyKey(apiKey) {
   const res = await fetch(`${D.base}/api/v2/goals/default`, {
-    headers: { Authorization: `Api ${apiKey}` },
+    headers: { Authorization: authHeader(apiKey) },
     signal: AbortSignal.timeout(10000),
   }).catch(() => { throw httpError(502, 'دونوفا در دسترس نیست؛ دوباره تلاش کنید'); });
   if (res.status === 401 || res.status === 403) throw httpError(400, 'کلید Donofa معتبر نیست؛ کلید را از داشبورد Donofa خودتان بررسی کنید');
@@ -55,7 +64,7 @@ async function verifyKey(apiKey) {
 function saveKey(channelId, apiKey) {
   db.prepare(`INSERT INTO donofa_keys (channel_id, api_key, updated_at) VALUES (?, ?, ?)
     ON CONFLICT(channel_id) DO UPDATE SET api_key = excluded.api_key, updated_at = excluded.updated_at`)
-    .run(channelId, apiKey, Date.now());
+    .run(channelId, normalizeKey(apiKey), Date.now());
   const s = stateOf(channelId);
   s.lastError = null;
 }
@@ -77,11 +86,17 @@ function deleteKey(channelId) {
 
 async function call(apiKey, path) {
   const res = await fetch(`${D.base}${path}`, {
-    headers: { Authorization: `Api ${apiKey}` },
+    headers: { Authorization: authHeader(apiKey) },
     signal: AbortSignal.timeout(10000),
   }).catch(() => {
     throw httpError(502, 'ارتباط با سرور Donofa برقرار نشد');
   });
+  // Donofa answers 401 (docs) or 403 (live) for a wrong key; 404 means the
+  // streamer has not created a goal yet; 429 is rate limiting. Each gets a
+  // plain Persian message instead of silence or a bare status number.
+  if (res.status === 401 || res.status === 403) throw httpError(502, 'کلید Donofa معتبر نیست؛ کلید را از داشبورد Donofa خودتان بررسی کنید');
+  if (res.status === 404) throw httpError(502, 'هنوز هدفی در Donofa نساخته‌اید؛ اول در داشبورد Donofa یک هدف بسازید');
+  if (res.status === 429) throw httpError(502, 'دونوفا موقتاً محدودیت نرخ گذاشته؛ چند دقیقه دیگر دوباره تلاش کنید');
   if (!res.ok) throw httpError(502, `دونوفا: خطای ${res.status}`);
   return res.json();
 }
@@ -174,7 +189,7 @@ function connect(channelId) {
     s.wsStatus = 'connected';
     s.lastSyncAt = Date.now();
     s.lastError = null;
-    ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { channel: `user.${apiKey}` } }));
+    ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { channel: `user.${normalizeKey(apiKey)}` } }));
     log('info', 'donofa', 'اتصال زنده دونیت برقرار شد', channelId);
   });
   ws.on('message', (raw) => {
@@ -301,4 +316,4 @@ function start() {
   setInterval(tick, EVERY_MS).unref();
 }
 
-module.exports = { start, sync, goalFor, top, saveKey, deleteKey, hasKey, verifyKey, ingest, getSettings, saveSettings, statusOf };
+module.exports = { start, sync, goalFor, top, saveKey, deleteKey, hasKey, verifyKey, ingest, getSettings, saveSettings, statusOf, normalizeKey };

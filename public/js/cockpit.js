@@ -377,8 +377,9 @@
     }
 
     if (path === '/donofa/sync' && method === 'POST') {
-      DEMO.goal.current = Math.min(DEMO.goal.target, DEMO.goal.current + 100000);
-      return { ok: true, goal: { ...DEMO.goal }, synced_at: Date.now() };
+      // Demo data must never fabricate donations: sync leaves the demo goal
+      // untouched and only reports it as demo data.
+      return { ok: true, goal: { ...DEMO.goal }, synced_at: Date.now(), demo: true };
     }
 
     if (path === '/raffles' && method === 'POST') {

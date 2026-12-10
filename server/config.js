@@ -76,7 +76,9 @@ module.exports = {
     minimalScopes: MINIMAL_SCOPES,
   },
   donofa: {
-    base: 'https://api.donofa.ir',
+    // Inside Iran api.donofa.ir, outside Iran api.donofa.com (both answer the
+    // same v2 API); override with DONOFA_API_BASE when the deploy needs it.
+    base: cleanUrlOverride(env.DONOFA_API_BASE) || 'https://api.donofa.ir',
     wsUrl: 'wss://ws.donofa.com/app/AF5Ed2JK',
   },
   telegram: {
