@@ -27,7 +27,15 @@ test('secrets: seal/open round-trip, tamper throws, legacy plaintext passes thro
   assert.equal(secrets.open('tok_plain_legacy'), 'tok_plain_legacy');
   assert.equal(secrets.seal(''), '');
   assert.equal(secrets.seal(sealed), sealed, 'sealing an already-sealed value is a no-op');
-  const tampered = sealed.slice(0, -2) + 'xx';
+  // Tamper a MIDDLE char of the ciphertext segment (after the last ':'):
+  // the final base64url char of a short ciphertext carries only 2
+  // significant bits, so replacing the last chars can decode to identical
+  // bytes (~1 in 256 runs) and GCM auth still verifies. A middle char
+  // always changes the decoded bytes, so open() must throw.
+  const ctStart = sealed.lastIndexOf(':') + 1;
+  const mid = ctStart + Math.floor((sealed.length - ctStart) / 2);
+  const replacement = sealed[mid] === 'A' ? 'B' : 'A';
+  const tampered = sealed.slice(0, mid) + replacement + sealed.slice(mid + 1);
   assert.throws(() => secrets.open(tampered), /auth|Unsupported|Invalid|bad decrypt/i);
 });
 
