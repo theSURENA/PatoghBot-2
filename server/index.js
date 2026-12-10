@@ -129,6 +129,7 @@ try {
   const poller = require('./poller');
   const heartbeat = require('./heartbeat');
   const kickChat = require('./kick-chat');
+  const modVerify = require('./mod-verify');
   const overlay = require('./overlay');
   const { rateLimit } = require('./ratelimit');
   const routes = require('./routes');
@@ -191,6 +192,10 @@ try {
     poller.start();
     heartbeat.start();
     kickChat.start();
+    // §1: re-check moderator status on every server start, then every 30 minutes,
+    // so a /mod given after login is picked up without a manual check.
+    modVerify.verifyAllModerators().catch((e) => log('warn', 'server', `بررسی مادریتور هنگام استارت: ${e.message}`));
+    setInterval(() => { modVerify.verifyAllModerators().catch(() => {}); }, 30 * 60e3).unref();
   });
 } catch (e) {
   startupError = `${e.message}\n${(e.stack || '').split('\n').slice(0, 6).join('\n')}`.slice(0, 2000);

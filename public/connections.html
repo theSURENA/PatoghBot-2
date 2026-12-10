@@ -89,11 +89,28 @@
           <code class="ltr code-ellipsis" id="modCmd">/mod PATOGHbot</code>
           <button type="button" class="btn sm ghost" id="modCopy">کپی</button>
         </div>
+        <div class="stack u-mt10" id="modPairWrap">
+          <small class="muted">یا کد جفت‌سازی — کد زیر را در چت کانال بفرستید (فقط شما یا یک مادریتور)؛ همین که ربات کد را در چت ببیند، مادریتور بودن تایید می‌شود:</small>
+          <div class="code-copy-row">
+            <small class="muted">کد جفت‌سازی</small>
+            <code class="ltr code-ellipsis" id="modPairCode">—</code>
+            <button type="button" class="btn sm ghost" id="modPairCopy">کپی</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn sm" id="modPairNew">ساختن کد تازه</button>
+            <small class="muted" id="modPairTimer">—</small>
+          </div>
+        </div>
       </div>
       <div class="row u-mt10">
         <button type="button" class="btn sm" id="modVerify">بررسی وضعیت مادریتور</button>
         <a class="btn sm ghost" href="/auth/kick/start?role=bot">اتصال حساب ربات</a>
       </div>
+      <div class="row u-mt10">
+        <button type="button" class="btn sm" id="chatTestBtn">پیام تست در چت</button>
+        <span class="status" id="chatLiveStatus"><i></i><span>—</span></span>
+      </div>
+      <small class="muted u-fs13-m600" id="chatTestNote">پیام تست با اکانت PATOGHbot در چت فرستاده می‌شود؛ دیدن آن در چت یعنی اتصال ربات کار می‌کند.</small>
       <small class="muted u-fs13-m600" id="modNote">آخرین بررسی: هنوز بررسی نشده</small>
     </section>
 

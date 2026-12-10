@@ -271,12 +271,17 @@
       $('#modNote').textContent = 'آخرین بررسی: نیازمند ورود استریمر';
       if (modVerifyBtn) modVerifyBtn.disabled = true;
       applyModVisual('unknown');
+      const chatTestBtn0 = $('#chatTestBtn');
+      if (chatTestBtn0) chatTestBtn0.disabled = true;
+      setStatus('#chatLiveStatus', '', 'ابتدا با Kick وارد شوید');
     } else if (isMod) {
       setStatus('#modStatus', 'ok', 'شما با دسترسی مادریتور وارد شده‌اید');
       $('#modNote').textContent = 'بررسی ربات فقط برای صاحب کانال است.';
       if (modVerifyBtn) modVerifyBtn.disabled = true;
       if (modVerifiedBadge) modVerifiedBadge.hidden = true;
       if (modGuideWrap) modGuideWrap.hidden = true;
+      const chatTestBtn0 = $('#chatTestBtn');
+      if (chatTestBtn0) chatTestBtn0.disabled = true;
     } else {
       if (modVerifyBtn) modVerifyBtn.disabled = false;
       const stored = me.settings?.bot_mod_status;
@@ -315,6 +320,123 @@
           }
         };
       }
+
+      // §1: live chat-connection status + proof-of-connection test message
+      const chatTestBtn = $('#chatTestBtn');
+      const refreshChatStatus = async () => {
+        const node = $('#chatLiveStatus');
+        if (!node) return;
+        try {
+          const cs = await PB.api('/chat/status');
+          if (cs.mod_status === 'verified') {
+            setStatus('#modStatus', 'ok', 'مادریتور تایید شد');
+            applyModVisual('verified');
+            if (me.settings) me.settings.bot_mod_status = 'verified';
+          }
+          if (!cs.bot_connected) setStatus('#chatLiveStatus', 'bad', 'حساب ربات متصل نیست');
+          else if (cs.listening) setStatus('#chatLiveStatus', 'ok', 'در چت هستم');
+          else setStatus('#chatLiveStatus', 'retry', 'شنود چت وصل نیست — دوباره بررسی کنید');
+        } catch {
+          setStatus('#chatLiveStatus', '', 'وضعیت چت مشخص نشد');
+        }
+      };
+      if (chatTestBtn) {
+        chatTestBtn.onclick = async () => {
+          chatTestBtn.disabled = true;
+          try {
+            const r = await PB.api('/chat/test', { method: 'POST' });
+            PB.toast('پیام تست در چت فرستاده شد — آن را در چت کانال ببینید');
+            if (r.mod_status === 'verified') {
+              setStatus('#modStatus', 'ok', 'مادریتور تایید شد');
+              applyModVisual('verified');
+              if (me.settings) me.settings.bot_mod_status = 'verified';
+            }
+            real.setup = await PB.api('/setup').catch(() => real.setup);
+            renderWizard(real.setup);
+            await refreshChatStatus();
+          } catch (e) {
+            PB.toast(e.message, true);
+          } finally {
+            chatTestBtn.disabled = false;
+          }
+        };
+      }
+      refreshChatStatus();
+
+      // §1 v2 — pairing code: show the one-time code, count down to expiry,
+      // and poll chat status while a code is live so the page flips to
+      // verified as soon as the code is typed in chat.
+      const pairCodeEl = $('#modPairCode');
+      const pairTimerEl = $('#modPairTimer');
+      const pairNewBtn = $('#modPairNew');
+      const pairCopyBtn = $('#modPairCopy');
+      let pairCountdown = null;
+      let pairPoll = null;
+      const fmtRemain = (ms) => {
+        const s = Math.max(0, Math.ceil(ms / 1000));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      };
+      const stopPairTimers = () => {
+        if (pairCountdown) { clearInterval(pairCountdown); pairCountdown = null; }
+        if (pairPoll) { clearInterval(pairPoll); pairPoll = null; }
+      };
+      const showPairCode = (data) => {
+        stopPairTimers();
+        if (!data || !data.code) {
+          if (pairCodeEl) pairCodeEl.textContent = '—';
+          if (pairTimerEl) pairTimerEl.textContent = data?.expired ? 'کد قبلی منقضی شد — کد تازه بسازید' : 'هنوز کدی ساخته نشده است';
+          return;
+        }
+        if (pairCodeEl) pairCodeEl.textContent = data.code;
+        const tick = () => {
+          const left = Number(data.expires_at || 0) - Date.now();
+          if (left <= 0) {
+            stopPairTimers();
+            if (pairCodeEl) pairCodeEl.textContent = '—';
+            if (pairTimerEl) pairTimerEl.textContent = 'کد منقضی شد — کد تازه بسازید';
+            return;
+          }
+          if (pairTimerEl) pairTimerEl.textContent = `معتبر تا ${fmtRemain(left)} دقیقه دیگر`;
+        };
+        tick();
+        pairCountdown = setInterval(tick, 1000);
+        pairPoll = setInterval(async () => {
+          try {
+            const cs = await PB.api('/chat/status');
+            if (cs.mod_status === 'verified') {
+              stopPairTimers();
+              setStatus('#modStatus', 'ok', 'مادریتور تایید شد');
+              applyModVisual('verified');
+              if (me.settings) me.settings.bot_mod_status = 'verified';
+              PB.toast('مادریتور با کد جفت‌سازی تایید شد');
+              real.setup = await PB.api('/setup').catch(() => real.setup);
+              renderWizard(real.setup);
+            }
+          } catch { /* keep polling; the next tick retries */ }
+        }, 15000);
+      };
+      if (pairNewBtn) {
+        pairNewBtn.onclick = async () => {
+          pairNewBtn.disabled = true;
+          try {
+            showPairCode(await PB.api('/mod-code', { method: 'POST' }));
+          } catch (e) {
+            PB.toast(e.message, true);
+          } finally {
+            pairNewBtn.disabled = false;
+          }
+        };
+      }
+      if (pairCopyBtn) {
+        pairCopyBtn.onclick = async () => {
+          const code = pairCodeEl ? pairCodeEl.textContent.trim() : '';
+          if (!code || code === '—') { PB.toast('اول کد تازه بسازید', true); return; }
+          await PB.copyText(code, 'کد جفت‌سازی');
+        };
+      }
+      PB.api('/mod-code').then(showPairCode).catch(() => {
+        if (pairTimerEl) pairTimerEl.textContent = 'وضعیت کد مشخص نشد';
+      });
     }
 
     // Redirect & Scope reference card

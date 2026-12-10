@@ -4,6 +4,7 @@ const kick = require('./kick');
 const realtime = require('./realtime');
 const stream = require('./stream');
 const bot = require('./bot');
+const modPairCode = require('./mod-pair-code');
 const telegram = require('./telegram');
 const knownBots = require('./known-bots');
 const { log } = require('./log');
@@ -138,6 +139,10 @@ async function onChat(channel, p) {
   const now = Date.now();
   const settings = getSettings(channel.id);
   const fullContent = String(p.content || '');
+  // Pairing code (§1 v2): a one-time code typed in chat by the broadcaster or a
+  // moderator proves PATOGHbot is a moderator. Wrong/expired codes and codes
+  // from ordinary chatters are silently ignored — never a chat reply.
+  modPairCode.tryVerifyWithCode(channel.id, fullContent, s);
   const content = fullContent.slice(0, 500);
   const filtersActive = isFeatureEnabled(settings, 'filters');
   const reasons = isExternalBot || !filtersActive ? [] : moderationReasons(fullContent, settings.banned_words, settings.moderation_filters);

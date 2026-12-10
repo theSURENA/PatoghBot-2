@@ -25,6 +25,7 @@ const oauthState = require('./oauth-state');
 const rafflesPolls = require('./raffles-polls');
 const telegramWebApp = require('./telegram-webapp');
 const modVerify = require('./mod-verify');
+const modPairCode = require('./mod-pair-code');
 const kickChat = require('./kick-chat');
 const adminStore = require('./admin-store');
 const { DAY, dayKey, dayStart, getChannel, getSettings, readSettings, updateSettings, parseFeatures, isFeatureEnabled, recordKnownStreamer } = require('./channels');
@@ -1298,6 +1299,44 @@ api.put('/donations/settings', requireOwner, (req, res) => {
 // An inconclusive moderator check returns 'unknown' — never a false yes.
 api.post('/connection/verify', requireOwner, wrap(async (req, res) => {
   res.json(await modVerify.verifyModerator(req.channel.id, { force: req.body?.force === true }));
+}));
+
+// §1 v2 — pairing code: the connections page shows a one-time 6-digit code;
+// the streamer or a moderator types it in Kick chat and the bot marks the
+// channel verified (see server/mod-pair-code.js). Owner-only: the code itself
+// is only ever shown to the channel owner.
+const modCodeLimit = rateLimit({ windowMs: 60e3, max: 5 });
+api.get('/mod-code', requireOwner, (req, res) => {
+  res.json({ ...modPairCode.getModPairCode(req.channel.id), ttl_ms: modPairCode.CODE_TTL_MS });
+});
+api.post('/mod-code', requireOwner, modCodeLimit, (req, res) => {
+  res.json({ ...modPairCode.createModPairCode(req.channel.id), ttl_ms: modPairCode.CODE_TTL_MS });
+});
+
+// §1: live chat-connection status for the BotRix-style «اتصال به چت» wizard —
+// whether the bot's listener is in this channel's chat, and the moderator state.
+api.get('/chat/status', (req, res) => {
+  const s = kickChat.status();
+  const settings = getSettings(req.channel.id);
+  const botRow = db.prepare('SELECT kick_user_id, username, access_token FROM bot_account WHERE id = 1').get();
+  res.json({
+    listening: !!s.connected,
+    subscribed_rooms: s.subscribed_rooms,
+    mod_status: settings.bot_mod_status || 'unknown',
+    mod_method: settings.bot_mod_method || null,
+    bot_connected: !!botRow?.access_token,
+    bot_username: botRow?.username || 'PATOGHbot',
+  });
+});
+
+// §1: proof-of-connection test message — the bot posts once in the channel's chat
+// with its own account. Seeing it in chat proves the bot is connected; the bot's
+// own message coming back through the chat feed also self-verifies its moderator
+// badge, so the status is re-checked right after sending.
+api.post('/chat/test', requireOwner, wrap(async (req, res) => {
+  const id = await bot.say(req.channel.id, 'سلام! PatoghBot به چت وصل شد — اگر این پیام را می‌بینید، اتصال ربات به چت کار می‌کند.', { as: 'bot' });
+  const v = await modVerify.verifyModerator(req.channel.id, { force: true }).catch(() => null);
+  res.json({ ok: true, id, mod_status: v?.mod_status || getSettings(req.channel.id).bot_mod_status || 'unknown' });
 }));
 
 // Public Help / FAQ & support question endpoints (no LLM — matches owner-curated FAQ and logs gaps)

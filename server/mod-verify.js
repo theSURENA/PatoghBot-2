@@ -186,8 +186,26 @@ async function verifyModerator(channelId, { force = false } = {}) {
   };
 }
 
+// §1: re-check every connected channel (server start + periodic). One slow or
+// failing channel never blocks the others; a transient failure never demotes a
+// channel that was verified before (verifyModerator keeps 'verified' on 'unknown').
+async function verifyAllModerators() {
+  const rows = db.prepare('SELECT id FROM channels WHERE access_token IS NOT NULL').all();
+  const results = [];
+  for (const { id } of rows) {
+    try {
+      results.push(await verifyModerator(id));
+    } catch (e) {
+      log('warn', 'connection', `بررسی مادریتور هنگام استارت: ${e.message}`, id);
+      results.push({ ok: false, channel_id: id, mod_status: 'unknown', error: e.message });
+    }
+  }
+  return results;
+}
+
 module.exports = {
   verifyModerator,
+  verifyAllModerators,
   resolveChatroomId,
   inspectModeratorsPayload,
   candidateBotNames,

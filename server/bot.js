@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const db = require('./db');
 const kick = require('./kick');
 const realtime = require('./realtime');
+const { log } = require('./log');
 const { httpError } = require('./errors');
 const { dayKey, getChannel, getSettings, isBotEnabled, isFeatureEnabled, isKnownStreamer } = require('./channels');
 const { planOf } = require('./plans');
@@ -16,6 +17,14 @@ const adminStore = require('./admin-store');
 const cooldowns = new Map();
 const builtinCooldowns = new Map();
 const guessGames = new Map();
+
+// §1: when the bot is explicitly NOT a moderator, commands must not stay silent —
+// the bot explains why instead of answering, at most once per channel per 10 minutes.
+// An inconclusive ('unknown') status never blocks a command; the status is re-checked
+// on server start, every 30 minutes, on login and from the connections page.
+const NOT_MOD_EXPLAIN_MS = 10 * 60e3;
+const NOT_MOD_EXPLAIN_TEXT = 'هنوز مادریتورم نکرده‌ای — دستور /mod PATOGHbot را در چت بزن تا دستورها جواب داده شوند.';
+const notModExplainedAt = new Map();
 
 const LOYALTY_COMMANDS = new Set([
   'points', 'level', 'xp', 'streak', 'tickets', 'watchtime',
@@ -571,6 +580,24 @@ async function builtinReply(channelId, sender, command, settings, args) {
   return null;
 }
 
+// Returns true when the caller should stop: the bot explained instead of answering.
+// 'unknown' never blocks a command (fail open): the status is re-checked on server
+// start, every 30 minutes, on login and from the connections page — never per command,
+// so a heavy re-check can neither slow down nor leak into command handling.
+async function maybeExplainNotMod(channelId, settings) {
+  const status = settings?.bot_mod_status || 'unknown';
+  if (status !== 'not_mod') return false;
+  const now = Date.now();
+  if (now - (notModExplainedAt.get(channelId) || 0) < NOT_MOD_EXPLAIN_MS) return true;
+  notModExplainedAt.set(channelId, now);
+  try {
+    await say(channelId, NOT_MOD_EXPLAIN_TEXT);
+  } catch (e) {
+    log('warn', 'bot', `توضیح مادریتور نشدن فرستاده نشد: ${e.message}`, channelId);
+  }
+  return true;
+}
+
 async function runCommand(channelId, sender, content) {
   if (knownBots.isKnownBot(sender?.username, sender?.id, null, sender?.badges)) return;
   const settings = getSettings(channelId);
@@ -597,6 +624,8 @@ async function runCommand(channelId, sender, content) {
       if (now - (builtinCooldowns.get(cdKey) || 0) < cdSec * 1000) return;
       builtinCooldowns.set(cdKey, now);
     }
+
+    if (await maybeExplainNotMod(channelId, settings)) return;
 
     if (builtin === 'give') {
       const targetName = String(parts[0] || '').replace(/^@/, '').replace(/[^a-z0-9_]/gi, '').slice(0, 30);
@@ -651,6 +680,7 @@ async function runCommand(channelId, sender, content) {
   if (cmd) {
     if (!canUseCommand(channelId, sender, cmd.required_role || 'all')) return;
     if (cmd.live_only && !db.prepare('SELECT 1 FROM live_state WHERE channel_id = ? AND is_live = 1').get(channelId)) return;
+    if (await maybeExplainNotMod(channelId, settings)) return;
 
     const now = Date.now();
     const key = `${channelId}:${cmd.id}`;
@@ -667,6 +697,7 @@ async function runCommand(channelId, sender, content) {
 
   const globalCmd = adminStore.findActiveGlobalCommand(name);
   if (globalCmd && canUseCommand(channelId, sender, globalCmd.required_role || 'all')) {
+    if (await maybeExplainNotMod(channelId, settings)) return;
     const now = Date.now();
     const key = `${channelId}:global:${globalCmd.id}`;
     if (globalCmd.cooldown_sec > 0 && now - (cooldowns.get(key) || 0) < globalCmd.cooldown_sec * 1000) return;
@@ -677,4 +708,4 @@ async function runCommand(channelId, sender, content) {
   }
 }
 
-module.exports = { say, remove, runCommand, toChatView, topChatterOf, BUILTIN_CATALOG, builtinCatalogFor };
+module.exports = { say, remove, runCommand, toChatView, topChatterOf, BUILTIN_CATALOG, builtinCatalogFor, NOT_MOD_EXPLAIN_MS, NOT_MOD_EXPLAIN_TEXT };
