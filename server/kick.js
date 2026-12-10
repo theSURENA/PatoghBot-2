@@ -3,6 +3,7 @@ const config = require('./config');
 const db = require('./db');
 const oauthState = require('./oauth-state');
 const secrets = require('./secrets');
+const knownBots = require('./known-bots');
 const { httpError } = require('./errors');
 
 const K = config.kick;
@@ -297,6 +298,23 @@ async function me(token) {
   return { broadcaster_user_id: user.user_id, slug: user.name || String(user.user_id) };
 }
 
+// The role=bot OAuth callback must store ONLY the genuine PATOGHbot
+// account as bot_account. Returns null when `me` is the bot account, or
+// a Persian error message when the user logged in with another account
+// (their own streamer account, a moderator's, ...). Callers (the
+// callback) must refuse the login with this message instead of storing
+// the row: a wrong stored account makes bot replies go out as the
+// streamer and makes the streamer's own chat messages look like the
+// bot's. See bot.js assertBotIdentity / webhooks.onChat for the send-
+// and receive-side enforcement of the same rule.
+function validateBotAccount(me) {
+  const username = String(me?.slug || '').trim();
+  if (!username || !knownBots.isBotAccountUsername(username)) {
+    return `حساب «${username || '؟'}» حساب ربات نیست — با حساب PATOGHbot وارد شوید، نه با حساب استریمر`;
+  }
+  return null;
+}
+
 async function fetchPublicKey() {
   const d = await publicApi('/public/v1/public-key');
   return d.data.public_key;
@@ -316,4 +334,4 @@ async function ensureSubscriptions(channelId) {
   return missing.length;
 }
 
-module.exports = { authorizeUrl, exchangeCode, me, api, requestWithToken, moderatorToken, publicApi, fetchPublicKey, ensureSubscriptions, EVENTS, tokenRequest, store };
+module.exports = { authorizeUrl, exchangeCode, me, validateBotAccount, api, requestWithToken, moderatorToken, publicApi, fetchPublicKey, ensureSubscriptions, EVENTS, tokenRequest, store };

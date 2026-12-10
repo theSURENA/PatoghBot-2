@@ -125,10 +125,10 @@
       })),
       chat: [
         { id: 'd1', sender_id: 101, username: 'Mahan', color: '#F97316', badges: [{ type: 'moderator' }], content: 'سلام به همگی! قوانین چت رو رعایت کنید و خوش بگذرونید.', created_at: now - 210e3, is_command: false, flagged: false, pinned: true },
-        { id: 'd2', sender_id: 102, username: 'Sara', color: '#C084FC', badges: [{ type: 'vip' }, { type: 'subscriber', count: 6 }], content: 'امشب کیفیت تصویر و صدا خیلی خفنه!', created_at: now - 160e3, is_command: false, flagged: false, pinned: false },
+        { id: 'd2', sender_id: 102, username: 'Sara', color: '#C084FC', badges: [{ type: 'vip' }, { type: 'subscriber', count: 6 }], content: 'امشب کیفیت تصویر و صدا خیلی خفنه! KEKW', created_at: now - 160e3, is_command: false, flagged: false, pinned: false },
         { id: 'd3', sender_id: 103, username: 'DemoFan', color: '#38BDF8', badges: [{ type: 'subscriber', count: 3 }], content: '!امتیاز', created_at: now - 125e3, is_command: true, flagged: false, pinned: false },
         { id: 'd4', sender_id: 999, username: 'PatoghBot', color: '#4ADE80', badges: [{ type: 'bot' }], content: 'DemoFan — امتیاز: ۱٬۲۸۰ | سطح: ۱۳ | استریک: ۶ شب', created_at: now - 123e3, is_command: false, flagged: false, pinned: false, reply_to_username: 'DemoFan', reply_to_content: '!امتیاز' },
-        { id: 'd5', sender_id: 104, username: 'Ali_Playz', color: '#34D399', badges: [{ type: 'og' }], content: 'بریم سراغ چالش بعدی؟ همه آماده‌ان 🔥', created_at: now - 75e3, is_command: false, flagged: false, pinned: false },
+        { id: 'd5', sender_id: 104, username: 'Ali_Playz', color: '#34D399', badges: [{ type: 'og' }], content: 'بریم سراغ چالش بعدی؟ همه آماده‌ان 🔥 [emote:37226:KEKW]', created_at: now - 75e3, is_command: false, flagged: false, pinned: false },
         { id: 'd6', sender_id: 105, username: 'Guest99', color: '#FBBF24', badges: [], content: 'بیایید این لینک رو ببینید https://example-promo.test', created_at: now - 35e3, is_command: false, flagged: true, flag_reason: 'پیوند خارج از فهرست مجاز', pinned: false },
       ],
       timers: [
@@ -632,8 +632,20 @@
     return svg;
   }
 
+  // Bare emote names ("KEKW" with no [emote:...] token, as sent by some
+  // Kick clients) render too: the map is built from the loaded emote list
+  // and rebuilt whenever the list object is replaced by loadEmotes().
+  let emoteNameMapCache = { list: null, map: null };
+  function emoteNameMap() {
+    if (emoteNameMapCache.list !== S.emotes) {
+      const build = window.PB.buildEmoteNameMap || (() => null);
+      emoteNameMapCache = { list: S.emotes, map: build(S.emotes || []) };
+    }
+    return emoteNameMapCache.map;
+  }
+
   function appendEmotes(node, text) {
-    const segs = (window.PB.emoteSegments || ((t) => [{ text: t }]))(text);
+    const segs = (window.PB.emoteSegments || ((t) => [{ text: t }]))(text, emoteNameMap());
     segs.forEach((s) => {
       if (s.emote) {
         const img = document.createElement('img');

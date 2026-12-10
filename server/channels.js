@@ -175,6 +175,15 @@ function isKnownStreamer(kickUserId, username) {
   return false;
 }
 
+function setChatroomId(channelId, rawId) {
+  const cid = Number(rawId);
+  if (!Number.isSafeInteger(cid) || cid <= 0) return null;
+  const row = db.prepare('SELECT id FROM channels WHERE id = ?').get(channelId);
+  if (!row) return null;
+  db.prepare('UPDATE channels SET chatroom_id = ? WHERE id = ?').run(cid, channelId);
+  return cid;
+}
+
 module.exports = {
   DAY,
   DEFAULT_FEATURES,
@@ -189,6 +198,7 @@ module.exports = {
   readSettings,
   updateSettings,
   setChannelAdminFeature,
+  setChatroomId,
   recordKnownStreamer,
   isKnownStreamer,
 };

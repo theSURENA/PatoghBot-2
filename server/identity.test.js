@@ -122,3 +122,121 @@ test('مادریتور لیست کانال‌هایی را که در آن‌ها
   assert.ok(Array.isArray(r.body.items));
   assert.ok(r.body.items.some((c) => c.channel_id === C_ID && c.slug === 'idchan'));
 });
+
+// REGRESSION (2026-12-11, item 1): the bot never replied in the live
+// channel and identities were mixed up. Two proven causes:
+// (a) the role=bot OAuth callback stored whichever account logged in,
+//     with no check that it is PATOGHbot — so a streamer account stored
+//     as bot_account made replies go out as the streamer, and onChat
+//     dropped the streamer's own messages as "the bot's own";
+// (b) the listener was deaf (see kick-chat.test.js).
+// These tests pin the enforcement: bot sends use ONLY the genuine
+// PATOGHbot token, and the streamer's own commands are never dropped.
+
+function setBotAccount({ kickUserId, username }) {
+  db.prepare('UPDATE bot_account SET kick_user_id = ?, username = ? WHERE id = 1').run(kickUserId, username);
+}
+function restoreBotAccount() {
+  setBotAccount({ kickUserId: BOT_KICK_ID, username: 'PATOGHbot' });
+}
+
+test('حساب ربات اشتباه (حساب استریمر به‌جای PATOGHbot) نمی‌تواند پیام بفرستد', async () => {
+  setBotAccount({ kickUserId: 777001, username: 'some_streamer' });
+  try {
+    chatCalls.length = 0;
+    await assert.rejects(bot.say(C_ID, 'سلام چت!', { as: 'bot' }), /حساب ربات درست متصل نیست/);
+    assert.equal(chatCalls.length, 0, 'no send may go out with the wrong account token');
+  } finally {
+    restoreBotAccount();
+  }
+});
+
+test('حساب ربات که همان استریمر کانال باشد نمی‌تواند پیام بفرستد', async () => {
+  setBotAccount({ kickUserId: C_ID, username: 'PATOGHbot' });
+  try {
+    chatCalls.length = 0;
+    await assert.rejects(bot.say(C_ID, 'سلام چت!', { as: 'bot' }), /حساب ربات درست متصل نیست/);
+    assert.equal(chatCalls.length, 0);
+  } finally {
+    restoreBotAccount();
+  }
+});
+
+test('دستور استریمر در چت خودش جواب می‌گیرد — فقط با توکن PATOGHbot', async () => {
+  const channel = getChannel(C_ID);
+  chatCalls.length = 0;
+  await webhooks.onChat(channel, {
+    message_id: 'msg-cmd-1',
+    content: '!وضعیت',
+    created_at: new Date().toISOString(),
+    sender: { user_id: C_ID, username: 'idchan', identity: { badges: [{ type: 'broadcaster', text: 'استریمر' }] } },
+  });
+  assert.equal(chatCalls.length, 1, 'the streamer command gets exactly one reply');
+  assert.equal(chatCalls[0].auth, 'Bearer bot-token');
+  assert.equal(chatCalls[0].body.broadcaster_user_id, C_ID);
+  assert.match(chatCalls[0].body.content, /آفلاین/);
+  const stored = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get('msg-cmd-1');
+  assert.ok(stored, 'the streamer message itself is stored, not dropped');
+});
+
+test('با حساب ربات اشتباه، دستور استریمر ذخیره می‌شود و نادیده گرفته نمی‌شود', async () => {
+  setBotAccount({ kickUserId: C_ID, username: 'PATOGHbot' });
+  try {
+    const channel = getChannel(C_ID);
+    chatCalls.length = 0;
+    await webhooks.onChat(channel, {
+      message_id: 'msg-cmd-2',
+      content: '!وضعیت',
+      created_at: new Date().toISOString(),
+      sender: { user_id: C_ID, username: 'idchan', identity: { badges: [{ type: 'broadcaster', text: 'استریمر' }] } },
+    });
+    const stored = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get('msg-cmd-2');
+    assert.ok(stored, 'the streamer message must be stored even when the bot account is misconfigured');
+    assert.equal(chatCalls.length, 0, 'no reply may go out with the wrong identity');
+    const logged = db.prepare("SELECT * FROM logs WHERE source = 'bot' AND level = 'error' AND message LIKE ?").get('%دستور وضعیت%');
+    assert.ok(logged, 'the failed reply must leave a loud error log with the command name');
+  } finally {
+    restoreBotAccount();
+  }
+});
+
+test('نمایش چت استریمر را وقتی حساب ربات همان اوست «ربات» نشان نمی‌دهد', async () => {
+  setBotAccount({ kickUserId: C_ID, username: 'PATOGHbot' });
+  try {
+    const view = bot.toChatView({
+      id: 'v1', channel_id: C_ID, sender_id: C_ID, username: 'idchan', color: null, badges: '[]',
+      content: 'hi', reply_to_id: null, reply_to_username: null, reply_to_content: null,
+      flagged: 0, flag_reason: null, pinned: 0, deleted: 0, is_command: 0, created_at: Date.now(),
+    });
+    assert.ok(view.badges.some((b) => b.type === 'broadcaster'), 'the streamer keeps the broadcaster badge');
+    assert.ok(!view.badges.some((b) => b.type === 'bot'), 'the streamer is never badged as the bot');
+  } finally {
+    restoreBotAccount();
+  }
+});
+
+test('validateBotAccount فقط حساب PATOGHbot را قبول می‌کند', () => {
+  const kick = require('./kick');
+  assert.equal(kick.validateBotAccount({ slug: 'PATOGHbot' }), null);
+  assert.equal(kick.validateBotAccount({ slug: 'patoghkickbot' }), null);
+  assert.match(kick.validateBotAccount({ slug: 'some_streamer' }), /PATOGHbot/);
+  assert.match(kick.validateBotAccount({ slug: '' }), /PATOGHbot/);
+});
+
+test('verifyModerator حساب ربات اشتباه و حل‌نشدن چت‌روم را گزارش می‌کند', async () => {
+  const modVerify = require('./mod-verify');
+  setBotAccount({ kickUserId: 777001, username: 'some_streamer' });
+  try {
+    const v = await modVerify.verifyModerator(C_ID);
+    assert.equal(v.ok, true);
+    assert.equal(v.bot_identity_ok, false);
+    assert.equal(v.bot_identity_error, 'wrong_account');
+    assert.equal(v.chatroom_resolved, true, 'the mocked v2 endpoint resolves the chatroom');
+    assert.equal(v.chatroom_id, 9001);
+  } finally {
+    restoreBotAccount();
+  }
+  const v2 = await modVerify.verifyModerator(C_ID);
+  assert.equal(v2.bot_identity_ok, true);
+  assert.equal(v2.bot_identity_error, null);
+});

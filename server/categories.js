@@ -137,7 +137,7 @@ async function channelEmotes(slug) {
     return await cached(`emotes:${cleanSlug}`, 300e3, async () => {
       const collected = [];
       const seen = new Set();
-      const pushEmote = (em, isGlobal) => {
+      const pushEmote = (em, scope) => {
         const eid = String(em?.id || '');
         const ename = String(em?.name || '').trim();
         if (!/^\d{1,20}$/.test(eid) || !ename || seen.has(eid)) return;
@@ -146,40 +146,34 @@ async function channelEmotes(slug) {
           id: eid,
           name: ename,
           subscriber_only: !!em?.subscribers_only,
-          scope: isGlobal ? 'global' : 'channel',
+          scope,
         });
       };
 
-      const chRes = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(cleanSlug)}/emotes`, {
+      // LIVE-VERIFIED 2026-12-11: the api/v2 channels emotes endpoint and
+      // api/v1/emotes/global both 404 (even for channels that exist), so the
+      // picker used to fall back to the 16 hardcoded emotes only. The page
+      // endpoint below answers 200 and returns channel + Global + Emojis
+      // sets in one call:
+      //   GET https://kick.com/emotes/{slug} ->
+      //   [ {slug, emotes: [...]}, {name: 'Global', emotes: [...]},
+      //     {name: 'Emojis', emotes: [...]} ]
+      // Each emote is {id, channel_id (null for global/emoji),
+      // name, subscribers_only}; images are files.kick.com/emotes/<id>/fullsize.
+      const res = await fetch(`https://kick.com/emotes/${encodeURIComponent(cleanSlug)}`, {
         signal: AbortSignal.timeout(5000),
         headers: { Accept: 'application/json' },
       });
-      if (chRes.ok) {
-        const data = await chRes.json().catch(() => []);
+      if (res.ok) {
+        const data = await res.json().catch(() => []);
         const sets = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
         for (const set of sets) {
-          const isGlobal = set?.name === 'Global' || !set?.channel_id;
-          for (const em of set?.emotes || []) pushEmote(em, isGlobal);
+          if (!Array.isArray(set?.emotes)) continue;
+          const scope = set?.name === 'Global' ? 'global'
+            : (set?.name === 'Emojis' || set?.id === 'Emoji') ? 'emoji' : 'channel';
+          for (const em of set.emotes) pushEmote(em, scope);
         }
       }
-
-      try {
-        const gRes = await fetch('https://kick.com/api/v1/emotes/global', {
-          signal: AbortSignal.timeout(4000),
-          headers: { Accept: 'application/json' },
-        });
-        if (gRes.ok) {
-          const gData = await gRes.json().catch(() => []);
-          const gSets = Array.isArray(gData) ? gData : (Array.isArray(gData?.data) ? gData.data : []);
-          for (const entry of gSets) {
-            if (Array.isArray(entry?.emotes)) {
-              for (const em of entry.emotes) pushEmote(em, true);
-            } else {
-              pushEmote(entry, true);
-            }
-          }
-        }
-      } catch {}
 
       for (const fallback of STANDARD_KICK_EMOTES) {
         if (seen.has(fallback.id)) continue;

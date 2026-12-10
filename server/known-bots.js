@@ -1,5 +1,47 @@
 const KNOWN_BOT_NAMES = new Set(['botrix', 'kickbot', 'patoghbot', 'patoghkickbot']);
 
+// The ONLY usernames the PATOGHbot Kick account may have. The OAuth
+// callback stores whichever account the user logs in with, so no code
+// may trust the bot_account row's username (or id) without this check:
+// a streamer who logs in with their own account as the "bot account"
+// would otherwise send bot replies as themselves, and their own chat
+// messages would be dropped as "the bot's own".
+const BOT_ACCOUNT_USERNAMES = new Set(['patoghbot', 'patoghkickbot']);
+
+function isBotAccountUsername(username) {
+  return BOT_ACCOUNT_USERNAMES.has(normalizeBotName(username));
+}
+
+// Returns the bot_account row only when it really is the bot account;
+// null when there is no row or the stored account is somebody else's
+// (e.g. the streamer logged in as the "bot account"). Callers must
+// treat null as "no bot account", never fall back to the raw row.
+function validBotRow(botRow) {
+  if (!botRow) return null;
+  if (!isBotAccountUsername(botRow.username)) return null;
+  return botRow;
+}
+
+// validBotRow + the stored account must not be the streamer of this
+// channel (a bot account can never be the channel owner).
+function validBotRowForChannel(botRow, channelId) {
+  const row = validBotRow(botRow);
+  if (!row) return null;
+  if (channelId !== null && channelId !== undefined && Number(row.kick_user_id) === Number(channelId)) return null;
+  return row;
+}
+
+// Short machine-readable reason the stored bot account cannot be used
+// for bot sends, or null when it is fine. 'not_connected' covers a
+// missing row/token; 'wrong_account' a stored account that is not
+// PATOGHbot; 'is_streamer' the bot account being the channel owner.
+function botIdentityProblem(botRow, channelId = null) {
+  if (!botRow || !botRow.access_token) return 'not_connected';
+  if (!isBotAccountUsername(botRow.username)) return 'wrong_account';
+  if (channelId !== null && channelId !== undefined && Number(botRow.kick_user_id) === Number(channelId)) return 'is_streamer';
+  return null;
+}
+
 const BADGE_LABELS = {
   broadcaster: 'استریمر',
   top_chatter: 'تاپ چتر',
@@ -77,4 +119,4 @@ function normalizeBadges(rawBadges, {
   return list;
 }
 
-module.exports = { KNOWN_BOT_NAMES, BADGE_LABELS, isKnownBotUsername, isKnownBot, normalizeBadges, normalizeBotName, badgeTypeOf };
+module.exports = { KNOWN_BOT_NAMES, BADGE_LABELS, isKnownBotUsername, isKnownBot, normalizeBadges, normalizeBotName, badgeTypeOf, BOT_ACCOUNT_USERNAMES, isBotAccountUsername, validBotRow, validBotRowForChannel, botIdentityProblem };

@@ -30,7 +30,7 @@ const WebSocket = require('ws');
 const db = require('./db');
 const webhooks = require('./webhooks');
 const modVerify = require('./mod-verify');
-const { getChannel } = require('./channels');
+const { getChannel, setChatroomId: storeChatroomId } = require('./channels');
 const { log } = require('./log');
 const protocol = require('./kick-chat-protocol');
 
@@ -59,6 +59,35 @@ let msgId = 0;
 const roomToChannel = new Map();
 const confirmedRooms = new Set();
 const pendingSubscribes = new Map();
+
+// Channels that want a room but have none: channelId -> { reason, at }.
+// A room that cannot be resolved is REPORTED here and in status(), never
+// swallowed: the 2026-12-10 outage was exactly this — Centrifugo
+// "connected", zero subscriptions, zero messages, and not one log line,
+// because syncAll() swallowed every resolution failure. Kick's website
+// API (kick.com/api/v2) answers 403 to datacenter IPs, so from Fly the
+// chatroom id can never be resolved server-side; the failure must be
+// loud and visible until the id is supplied another way (see
+// setChatroomId below).
+const unresolvedChannels = new Map();
+// Throttle the repeated "still unresolved" error so the logs table is
+// loud without drowning: first failure logs at once, repeats at most
+// once per 10 minutes per channel.
+const UNRESOLVED_LOG_MS = 10 * 60e3;
+function logUnresolved(channelId, slug, reason) {
+  const prev = unresolvedChannels.get(channelId);
+  const now = Date.now();
+  if (prev && prev.reason === reason && now - (prev.loggedAt || 0) < UNRESOLVED_LOG_MS) return;
+  unresolvedChannels.set(channelId, { reason, at: now, loggedAt: now });
+  const hint = reason === 'chatroom_unresolved'
+    ? ' — شناسه چت‌روم را از مرورگر (kick.com/api/v2/channels/<slug>) بگیرید و ثبت کنید'
+    : '';
+  log('error', 'kick-chat', `چت‌روم کانال ${channelId} (${slug || '؟'}) حل نشد (${reason}) — شنود چت این کانال خاموش است${hint}`, channelId);
+}
+
+function markResolved(channelId) {
+  unresolvedChannels.delete(channelId);
+}
 
 function parseJsonSafe(raw) {
   if (!raw) return null;
@@ -137,24 +166,68 @@ async function postJson(url, body) {
 
 async function syncChannel(channelId) {
   const ch = getChannel(channelId);
-  if (!ch || !ch.access_token) return null;
+  if (!ch || !ch.access_token) {
+    // No token is not an error (logged-out channel) — track it so
+    // status() shows why the room is missing, but stay quiet.
+    unresolvedChannels.set(channelId, { reason: 'no_token', at: Date.now(), loggedAt: 0 });
+    return null;
+  }
   let chatroomId = ch.chatroom_id ? Number(ch.chatroom_id) : null;
   if (!chatroomId) {
-    chatroomId = await modVerify.resolveChatroomId(ch.id, ch.slug).catch(() => null);
+    try {
+      chatroomId = await modVerify.resolveChatroomId(ch.id, ch.slug);
+    } catch (e) {
+      log('error', 'kick-chat', `حل چت‌روم کانال ${ch.id} (${ch.slug}) خطا داد: ${e.message}`, ch.id);
+      chatroomId = null;
+    }
+    if (!chatroomId) {
+      // resolveChatroomId only ever fails this way on Fly: kick.com/api/v2
+      // is Cloudflare-blocked for datacenter IPs (HTTP 403). The room is
+      // recorded as unresolved and reported loudly — never silent.
+      logUnresolved(channelId, ch.slug, 'chatroom_unresolved');
+      return null;
+    }
   }
-  if (chatroomId) {
-    roomToChannel.set(chatroomId, ch.id);
-    subscribeRoom(chatroomId);
-  }
+  markResolved(channelId);
+  roomToChannel.set(chatroomId, ch.id);
+  subscribeRoom(chatroomId);
   return chatroomId;
 }
 
 async function syncAll() {
-  const rows = db.prepare('SELECT id FROM channels WHERE access_token IS NOT NULL').all();
+  let rows;
+  try {
+    rows = db.prepare('SELECT id FROM channels WHERE access_token IS NOT NULL').all();
+  } catch (e) {
+    log('error', 'kick-chat', `خواندن کانال‌ها برای همگام‌سازی چت ناموفق بود: ${e.message}`);
+    return 0;
+  }
   for (const row of rows) {
-    await syncChannel(row.id).catch(() => {});
+    try {
+      await syncChannel(row.id);
+    } catch (e) {
+      // syncChannel is not supposed to throw, but a failure here must
+      // never again vanish into a bare .catch(()=>{}).
+      logUnresolved(row.id, null, 'sync_error');
+      log('error', 'kick-chat', `همگام‌سازی چت کانال ${row.id} ناموفق بود: ${e.message}`, row.id);
+    }
   }
   return rows.length;
+}
+
+// Recovery hook: register a chatroom id learned outside the server
+// (e.g. the owner reads it from kick.com/api/v2/channels/<slug> in
+// their own browser, where Kick answers, and an admin/cockpit endpoint
+// hands it here). Persists it and subscribes immediately, so the room
+// does not wait for the next 60s sync.
+function setChatroomId(channelId, rawId) {
+  const cid = storeChatroomId(channelId, rawId);
+  if (!cid) return null;
+  markResolved(channelId);
+  roomToChannel.set(cid, channelId);
+  subscribeRoom(cid);
+  log('info', 'kick-chat', `چت‌روم ${cid} برای کانال ${channelId} ثبت و مشترک شد`, channelId);
+  return cid;
 }
 
 function armTokenRefresh(ttlSeconds) {
@@ -246,8 +319,15 @@ function handleFrame(line) {
     retryCount = 0;
     armTokenRefresh(frame.ttl);
     for (const roomId of roomToChannel.keys()) subscribeRoom(roomId);
-    syncAll().catch(() => {});
-    log('info', 'kick-chat', 'شنود زنده چت Kick (Centrifugo) متصل شد');
+    syncAll()
+      .catch((e) => log('error', 'kick-chat', `همگام‌سازی چت پس از اتصال ناموفق بود: ${e.message}`))
+      .finally(() => {
+        if (roomToChannel.size === 0) {
+          log('warn', 'kick-chat', 'شنود زنده چت Kick (Centrifugo) متصل شد اما هیچ چت‌رومی برای شنود نیست — شناسه چت‌روم هیچ کانالی حل نشده است');
+        } else {
+          log('info', 'kick-chat', 'شنود زنده چت Kick (Centrifugo) متصل شد');
+        }
+      });
     return;
   }
   if (frame.kind === 'subscribe') {
@@ -340,10 +420,15 @@ async function connect() {
 function start() {
   if (started) return;
   started = true;
-  syncAll().catch(() => {});
-  connect();
+  // Resolve rooms BEFORE opening the socket: the old code ran syncAll()
+  // and connect() concurrently, so the first connect usually subscribed
+  // to nothing and only the re-sync in the connect handler (or the 60s
+  // timer) recovered it — when resolution worked at all.
+  syncAll()
+    .catch((e) => log('error', 'kick-chat', `همگام‌سازی اولیه چت ناموفق بود: ${e.message}`))
+    .finally(() => { if (started) connect(); });
   syncTimer = setInterval(() => {
-    syncAll().catch(() => {});
+    syncAll().catch((e) => log('error', 'kick-chat', `همگام‌سازی دوره‌ای چت ناموفق بود: ${e.message}`));
     if (!ws && !connecting) connect();
   }, SYNC_EVERY_MS);
   if (typeof syncTimer.unref === 'function') syncTimer.unref();
@@ -362,6 +447,7 @@ function stop() {
   connected = false;
   confirmedRooms.clear();
   pendingSubscribes.clear();
+  unresolvedChannels.clear();
   // Desired rooms are re-derived from the DB by syncAll() on the next
   // start(); keeping them here would report stale pending rooms.
   roomToChannel.clear();
@@ -373,6 +459,8 @@ function status() {
     connected: Boolean(ws && ws.readyState === WebSocket.OPEN && connected),
     subscribed_rooms: confirmedRooms.size,
     pending_rooms: roomToChannel.size - confirmedRooms.size,
+    wanted_rooms: roomToChannel.size + unresolvedChannels.size,
+    unresolved_channels: [...unresolvedChannels.entries()].map(([channel_id, v]) => ({ channel_id, reason: v.reason })),
   };
 }
 
@@ -381,6 +469,7 @@ module.exports = {
   stop,
   syncAll,
   syncChannel,
+  setChatroomId,
   normalizePusherChat,
   status,
 };

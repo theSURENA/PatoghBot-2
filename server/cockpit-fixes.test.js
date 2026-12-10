@@ -23,7 +23,8 @@ globalThis.fetch = async (url, opts = {}) => {
   return json({});
 };
 
-const { emoteSegments, emoteUrl } = require('../public/js/emotes');
+const { emoteSegments, emoteUrl, buildEmoteNameMap } = require('../public/js/emotes');
+const categories = require('./categories');
 const db = require('./db');
 const session = require('./session');
 const webhooks = require('./webhooks');
@@ -164,3 +165,128 @@ test('چیدمان کاکپیت و حالت امن استریم در تنظیم�
 });
 
 after(() => server.close());
+
+// ---------- ITEM 4 — pin endpoint, end to end (HTTP level) ----------
+test('پین: پین و برداشتن پین روی پیام واقعی کار می‌کند؛ فقط یک پیام پین می‌ماند', async () => {
+  // The layout test above left stream_safe=true; pin needs it off.
+  await api('/settings', { method: 'PUT', body: JSON.stringify({ stream_safe: false }) });
+  db.prepare('INSERT INTO chat_messages (id, channel_id, sender_id, username, content, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run('pin-a', C, 71, 'alice', 'پیام اول', now);
+  db.prepare('INSERT INTO chat_messages (id, channel_id, sender_id, username, content, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run('pin-b', C, 72, 'bob', 'پیام دوم', now);
+  const r1 = await api('/chat/pin-a/pin', { method: 'POST' });
+  assert.equal(r1.status, 200);
+  assert.equal(r1.body.pinned, true);
+  assert.equal(r1.body.message.id, 'pin-a');
+  assert.equal(db.prepare('SELECT pinned FROM chat_messages WHERE id = ?').get('pin-a').pinned, 1);
+  const r2 = await api('/chat/pin-b/pin', { method: 'POST' });
+  assert.equal(r2.body.pinned, true);
+  assert.equal(db.prepare('SELECT pinned FROM chat_messages WHERE id = ?').get('pin-a').pinned, 0);
+  assert.equal(db.prepare('SELECT pinned FROM chat_messages WHERE id = ?').get('pin-b').pinned, 1);
+  const r3 = await api('/chat/pin-b/pin', { method: 'POST' });
+  assert.equal(r3.body.pinned, false);
+  assert.equal(r3.body.message, null);
+  assert.equal(db.prepare('SELECT pinned FROM chat_messages WHERE id = ?').get('pin-b').pinned, 0);
+  const missing = await api('/chat/no-such-msg/pin', { method: 'POST' });
+  assert.equal(missing.status, 404);
+});
+
+test('پین: در حالت نگاه (stream_safe) با 409 رد می‌شود', async () => {
+  await api('/settings', { method: 'PUT', body: JSON.stringify({ stream_safe: true }) });
+  const r = await api('/chat/pin-a/pin', { method: 'POST' });
+  assert.equal(r.status, 409);
+  assert.equal(r.body.error, 'view_only');
+  await api('/settings', { method: 'PUT', body: JSON.stringify({ stream_safe: false }) });
+});
+
+// ---------- ITEM 3 — Kick emotes: real endpoint + bare-name rendering ----------
+test('ایموت: نام خالی ایموت (بدون توکن) با فهرست ایموت‌ها تصویر می‌شود؛ فقط کلمه کامل و با همان بزرگی حروف', () => {
+  const map = buildEmoteNameMap([
+    { id: '37226', name: 'KEKW' },
+    { id: '37228', name: 'PogU' },
+    { id: 'abc', name: 'BadId' },
+    { id: '37226', name: 'KEKW' },
+  ]);
+  assert.equal(map.size, 2); // bad id dropped, duplicate name dropped
+  assert.deepEqual(emoteSegments('hi KEKW there', map), [
+    { text: 'hi ' }, { emote: { id: '37226', name: 'KEKW' } }, { text: ' there' },
+  ]);
+  // Suffix / wrong case stay literal text.
+  assert.deepEqual(emoteSegments('KEKWs and kekw stay', map), [{ text: 'KEKWs and kekw stay' }]);
+  // Token still wins and is not double-matched.
+  assert.deepEqual(emoteSegments('[emote:37228:PogU] KEKW', map), [
+    { emote: { id: '37228', name: 'PogU' } }, { text: ' ' }, { emote: { id: '37226', name: 'KEKW' } },
+  ]);
+  assert.deepEqual(emoteSegments('no emotes here', map), [{ text: 'no emotes here' }]);
+});
+
+// Shape of the LIVE kick.com/emotes/{slug} response (verified 2026-12-11):
+// [channel object with emotes, {name:'Global', emotes}, {name:'Emojis', emotes}].
+// Fixture names/ids are fake demo data.
+const KICK_EMOTES_FIXTURE = [
+  { slug: 'demochan', emotes: [
+    { id: 910001, channel_id: 4242, name: 'DemoCheer', subscribers_only: true },
+    { id: 910002, channel_id: 4242, name: 'DemoWave', subscribers_only: false },
+  ] },
+  { name: 'Global', id: 'Global', emotes: [
+    { id: 910101, channel_id: null, name: 'DemoGlobal', subscribers_only: false },
+  ] },
+  { name: 'Emojis', id: 'Emoji', emotes: [
+    { id: 910201, channel_id: null, name: 'emojiDemo', subscribers_only: false },
+  ] },
+];
+const stubKickEmotes = (seenUrls) => async (url) => {
+  seenUrls.push(String(url));
+  if (String(url).startsWith('https://kick.com/emotes/')) {
+    return { ok: true, status: 200, json: async () => KICK_EMOTES_FIXTURE };
+  }
+  return { ok: false, status: 404, json: async () => ({}) };
+};
+
+test('ایموت: channelEmotes از اندپوینت زنده kick.com/emotes می‌خواند — کانال + گلوبال + ایموجی با اسکوپ درست', async () => {
+  const seen = [];
+  const prev = globalThis.fetch;
+  globalThis.fetch = stubKickEmotes(seen);
+  try {
+    const items = await categories.channelEmotes('demochan');
+    assert.deepEqual(seen, ['https://kick.com/emotes/demochan']);
+    const byName = new Map(items.map((e) => [e.name, e]));
+    assert.equal(byName.get('DemoCheer').scope, 'channel');
+    assert.equal(byName.get('DemoCheer').subscriber_only, true);
+    assert.equal(byName.get('DemoWave').scope, 'channel');
+    assert.equal(byName.get('DemoGlobal').scope, 'global');
+    assert.equal(byName.get('emojiDemo').scope, 'emoji');
+    assert.equal(byName.get('DemoCheer').id, '910001');
+    assert.equal(items.length, 4 + 16); // 4 from Kick + 16 hardcoded fallback
+  } finally {
+    globalThis.fetch = prev;
+  }
+});
+
+test('ایموت: اگر Kick جواب ندهد، فهرست استاندارد برمی‌گردد', async () => {
+  const prev = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
+  try {
+    const items = await categories.channelEmotes('demochan2');
+    assert.equal(items.length, 16);
+    assert.ok(items.some((e) => e.name === 'KEKW' && e.scope === 'global'));
+  } finally {
+    globalThis.fetch = prev;
+  }
+});
+
+test('ایموت: روت /emotes فهرست کامل کانال را برمی‌گرداند', async () => {
+  const seen = [];
+  const prev = globalThis.fetch;
+  globalThis.fetch = stubKickEmotes(seen);
+  try {
+    const r = await api('/emotes');
+    assert.equal(r.status, 200);
+    const names = r.body.items.map((e) => e.name);
+    assert.ok(names.includes('DemoCheer'));
+    assert.ok(names.includes('DemoGlobal'));
+    assert.ok(names.includes('emojiDemo'));
+  } finally {
+    globalThis.fetch = prev;
+  }
+});

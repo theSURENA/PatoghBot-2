@@ -205,10 +205,48 @@ function quota(channel) {
   return { used, limit: planOf(channel.plan).botMessagesPerDay };
 }
 
+// Loud logs are throttled per channel+key so a persistent failure (a
+// wrong bot account, a disabled bot, a failing send) is visible in the
+// logs without one line per chat message. First occurrence always logs.
+const loudLogAt = new Map();
+function logLoudOnce(channelId, key, level, source, message, windowMs = 60e3) {
+  const k = `${channelId}:${key}`;
+  const now = Date.now();
+  if (now - (loudLogAt.get(k) || 0) < windowMs) return;
+  loudLogAt.set(k, now);
+  log(level, source, message, channelId);
+}
+
+// HARD RULE: command replies (and deletes) go out ONLY from the
+// PATOGHbot account, with ONLY the bot's own OAuth token. The stored
+// bot_account row is not trusted on its own — the OAuth callback can
+// store any account the user logs in with. Refuses loudly when the
+// stored account is not PATOGHbot, or is the streamer of this channel.
+function assertBotIdentity(channelId) {
+  const botRow = db.prepare('SELECT kick_user_id, username, access_token FROM bot_account WHERE id = 1').get() || null;
+  const problem = knownBots.botIdentityProblem(botRow, channelId);
+  if (!problem) return;
+  if (problem === 'not_connected') return; // kick.api throws the 409 below
+  const detail = problem === 'is_streamer'
+    ? 'حساب ربات همان حساب استریمر است'
+    : `حساب ربات «${botRow?.username || '؟'}» است، نه PATOGHbot`;
+  logLoudOnce(channelId, `bot_identity:${problem}`, 'error', 'bot',
+    `${detail} — پیام با حساب ربات فرستاده نشد؛ حساب PATOGHbot را در داشبورد دوباره متصل کنید`, 10 * 60e3);
+  throw httpError(409, 'حساب ربات درست متصل نیست — حساب PATOGHbot را در داشبورد دوباره متصل کنید');
+}
+
+// The id to exclude from leaderboards: only the genuine bot account.
+// A misconfigured bot_account (the streamer) must never be excluded
+// from their own channel's leaderboard.
+function botExclusionId() {
+  const row = knownBots.validBotRow(db.prepare('SELECT kick_user_id, username FROM bot_account WHERE id = 1').get() || null);
+  return row ? Number(row.kick_user_id) : -1;
+}
+
 function topChatterOf(channelId) {
   const session = db.prepare('SELECT id FROM stream_sessions WHERE channel_id = ? AND ended_at IS NULL ORDER BY id DESC LIMIT 1').get(channelId);
   if (!session) return null;
-  const botRow = db.prepare('SELECT kick_user_id, username FROM bot_account WHERE id = 1').get() || null;
+  const botRow = knownBots.validBotRow(db.prepare('SELECT kick_user_id, username FROM bot_account WHERE id = 1').get() || null);
   const rows = db.prepare('SELECT kick_user_id, username, message_count FROM session_chatter_stats WHERE session_id = ? AND message_count > 0 ORDER BY message_count DESC, updated_at ASC LIMIT 10').all(session.id);
   const top = rows.find((row) => !knownBots.isKnownBot(row.username, row.kick_user_id, botRow, []));
   return top ? Number(top.kick_user_id) : null;
@@ -218,7 +256,12 @@ function toChatView(r, ctx = null) {
   let rawBadges = [];
   try { rawBadges = JSON.parse(r.badges || '[]'); } catch { rawBadges = []; }
   const safeCtx = ctx && typeof ctx === 'object' && !Array.isArray(ctx) ? ctx : {};
-  const botRow = safeCtx.botRow !== undefined ? safeCtx.botRow : (db.prepare('SELECT kick_user_id, username FROM bot_account WHERE id = 1').get() || null);
+  // Only a genuine bot account may badge anyone as the bot: when the
+  // stored bot_account is the streamer, the raw row would badge the
+  // streamer as 'bot' in the cockpit — the exact identity confusion
+  // reported from the live channel.
+  const rawBotRow = safeCtx.botRow !== undefined ? safeCtx.botRow : (db.prepare('SELECT kick_user_id, username FROM bot_account WHERE id = 1').get() || null);
+  const botRow = knownBots.validBotRowForChannel(rawBotRow, r.channel_id);
   const streamerUsernames = safeCtx.streamerUsernames !== undefined ? safeCtx.streamerUsernames : (getSettings(r.channel_id).streamer_usernames || []);
   const topChatterId = safeCtx.topChatterId !== undefined ? safeCtx.topChatterId : null;
   const knownStreamer = safeCtx.knownStreamer !== undefined ? safeCtx.knownStreamer : isKnownStreamer(r.sender_id, r.username);
@@ -263,6 +306,7 @@ async function say(channelId, content, { as = 'bot', moderatorId = null, replyTo
   if (as === 'bot' && !isBotEnabled(settings)) {
     throw httpError(409, adminStore.isFlagEnabled('kick_chat_bot') ? 'پاتوق‌بات خاموش است' : 'ربات چت توسط مالک سایت موقتاً غیرفعال شده است');
   }
+  if (as === 'bot') assertBotIdentity(channelId);
   const q = quota(channel);
   if (q.used >= q.limit) throw httpError(429, `سقف ${q.limit} پیام روزانه ربات برای پلن شما پر شده است`);
 
@@ -318,6 +362,7 @@ async function say(channelId, content, { as = 'bot', moderatorId = null, replyTo
 const DELETE_SCOPE_ERROR = 'حساب ربات اجازه‌ی حذف پیام ندارد؛ scope «moderation:chat_message:manage» را در اپ Kick فعال کنید و حساب ربات را دوباره متصل کنید.';
 
 async function remove(channelId, messageId, { as = 'bot', moderatorId = null } = {}) {
+  if (as === 'bot') assertBotIdentity(channelId);
   try {
     if (as === 'moderator') {
       const token = await kick.moderatorToken(channelId, moderatorId);
@@ -527,10 +572,11 @@ async function builtinReply(channelId, sender, command, settings, args) {
   }
   if (command === 'rank') {
     if (!user) return `@${sender.username} هنوز امتیازی در این کانال ثبت نشده است`;
+    const botId = botExclusionId();
     const above = db.prepare(`SELECT COUNT(*) AS n FROM users
-      WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1) AND points > ?`).get(channelId, user.points).n;
+      WHERE channel_id = ? AND kick_user_id != ? AND points > ?`).get(channelId, botId, user.points).n;
     const total = db.prepare(`SELECT COUNT(*) AS n FROM users
-      WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1)`).get(channelId).n;
+      WHERE channel_id = ? AND kick_user_id != ?`).get(channelId, botId).n;
     const rank = above + 1;
     const level = points.levelOf(user.experience || 0);
     return `@${sender.username} رتبه #${rank} از ${total} نفر | امتیاز: ${user.points} | سطح ${level}`;
@@ -713,10 +759,11 @@ async function builtinReply(channelId, sender, command, settings, args) {
       ? db.prepare('SELECT username, points, experience, streak_days FROM users WHERE channel_id = ? AND username = ? COLLATE NOCASE').get(channelId, target)
       : (user ? { username: sender.username, points: user.points || 0, experience: user.experience || 0, streak_days: user.streak_days || 0 } : null);
     if (!row) return 'برای این کاربر هنوز امتیازی ثبت نشده است';
+    const botId = botExclusionId();
     const above = db.prepare(`SELECT COUNT(*) AS n FROM users
-      WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1) AND points > ?`).get(channelId, row.points).n;
+      WHERE channel_id = ? AND kick_user_id != ? AND points > ?`).get(channelId, botId, row.points).n;
     const total = db.prepare(`SELECT COUNT(*) AS n FROM users
-      WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1)`).get(channelId).n;
+      WHERE channel_id = ? AND kick_user_id != ?`).get(channelId, botId).n;
     const level = points.levelOf(row.experience || 0);
     return `@${row.username} | امتیاز: ${row.points} (رتبه #${above + 1} از ${total}) | سطح ${level} | استریک: ${row.streak_days || 0} روز`;
   }
@@ -764,11 +811,33 @@ async function maybeExplainNotMod(channelId, settings) {
   return true;
 }
 
+// Command replies go out ONLY via say() with the default as:'bot'
+// (the PATOGHbot token — see assertBotIdentity). A failed send used to
+// bubble up to webhooks.onChat, which logged one warn line; now the
+// failure is logged HERE at error level with the command name and the
+// Kick status, so a dead send path (401/403, no bot token, wrong bot
+// account) is visible in the logs instead of looking like silence.
+// Returns false when the reply could not be sent.
+async function sendReply(channelId, text, commandName) {
+  try {
+    await say(channelId, text);
+    return true;
+  } catch (e) {
+    const status = e.upstreamStatus ? ` (Kick ${e.upstreamStatus})` : e.httpStatus ? ` (${e.httpStatus})` : '';
+    logLoudOnce(channelId, `send_fail:${commandName || 'command'}`, 'error', 'bot',
+      `دستور ${commandName || '؟'}: ارسال جواب ناموفق شد${status}: ${e.message}`);
+    return false;
+  }
+}
+
 async function runCommand(channelId, sender, content) {
   const text = content;
   if (knownBots.isKnownBot(sender?.username, sender?.id, null, sender?.badges)) return;
   const settings = getSettings(channelId);
-  if (!isBotEnabled(settings)) return;
+  if (!isBotEnabled(settings)) {
+    logLoudOnce(channelId, 'gate:disabled', 'warn', 'bot', 'دستور رسید اما ربات خاموش است (bot_enabled=false یا پرچم سراسری kick_chat_bot خاموش)', 10 * 60e3);
+    return;
+  }
   if (!content.startsWith(settings.prefix)) return;
   const parts = content.slice(settings.prefix.length).trim().split(/\s+/);
   const name = (parts.shift() || '').toLowerCase();
@@ -776,12 +845,24 @@ async function runCommand(channelId, sender, content) {
 
   const builtin = BUILTIN_COMMANDS.get(name);
   if (builtin) {
-    if (LOYALTY_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'loyalty')) return;
-    if (RAFFLE_POLL_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'raffles_polls')) return;
-    if (LIVE_RATE_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'live_rates')) return;
+    if (LOYALTY_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'loyalty')) {
+      logLoudOnce(channelId, 'gate:loyalty', 'warn', 'bot', `دستور ${name} رسید اما ویژگی وفاداری خاموش است`, 10 * 60e3);
+      return;
+    }
+    if (RAFFLE_POLL_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'raffles_polls')) {
+      logLoudOnce(channelId, 'gate:raffles_polls', 'warn', 'bot', `دستور ${name} رسید اما ویژگی قرعه‌کشی/نظرسنجی خاموش است`, 10 * 60e3);
+      return;
+    }
+    if (LIVE_RATE_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'live_rates')) {
+      logLoudOnce(channelId, 'gate:live_rates', 'warn', 'bot', `دستور ${name} رسید اما ویژگی نرخ زنده خاموش است`, 10 * 60e3);
+      return;
+    }
     const entryMeta = BUILTIN_CATALOG.find((b) => b.key === builtin);
     const ov = (settings.builtin_overrides && settings.builtin_overrides[builtin]) || {};
-    if (ov.enabled === false) return;
+    if (ov.enabled === false) {
+      logLoudOnce(channelId, `gate:builtin_off:${builtin}`, 'warn', 'bot', `دستور ${name} رسید اما در تنظیمات کانال خاموش شده است`, 10 * 60e3);
+      return;
+    }
     const reqRole = ov.required_role || entryMeta?.role || 'all';
     if (!canUseCommand(channelId, sender, reqRole)) return;
     const cdSec = Number.isInteger(ov.cooldown_sec) ? ov.cooldown_sec : 0;
@@ -798,13 +879,13 @@ async function runCommand(channelId, sender, content) {
       const targetName = String(parts[0] || '').replace(/^@/, '').replace(/[^a-z0-9_]/gi, '').slice(0, 30);
       const amount = Number(parts[1]);
       if (!targetName || !Number.isSafeInteger(amount) || amount < 1 || amount > points.MAX_GIFT) {
-        await say(channelId, `روش استفاده: ${settings.prefix}give @کاربر مقدار (حداکثر ${points.MAX_GIFT} امتیاز)`);
+        await sendReply(channelId, `روش استفاده: ${settings.prefix}give @کاربر مقدار (حداکثر ${points.MAX_GIFT} امتیاز)`, name);
         return;
       }
       const cooldownKey = `${channelId}:${sender.id}`;
       const now = Date.now();
       if (now - (giveCooldowns.get(cooldownKey) || 0) < 60e3) {
-        await say(channelId, `برای انتقال بعدی ${Math.ceil((60e3 - (now - giveCooldowns.get(cooldownKey))) / 1000)} ثانیه صبر کنید`);
+        await sendReply(channelId, `برای انتقال بعدی ${Math.ceil((60e3 - (now - giveCooldowns.get(cooldownKey))) / 1000)} ثانیه صبر کنید`, name);
         return;
       }
       let transfer;
@@ -812,17 +893,17 @@ async function runCommand(channelId, sender, content) {
         transfer = points.transfer(channelId, sender.id, targetName, amount);
       } catch (error) {
         if (!error.httpStatus) throw error;
-        await say(channelId, error.message);
+        await sendReply(channelId, error.message, name);
         return;
       }
       giveCooldowns.set(cooldownKey, now);
-      await say(channelId, `@${transfer.sender}، ${transfer.amount} امتیاز به @${transfer.recipient} منتقل شد`);
+      await sendReply(channelId, `@${transfer.sender}، ${transfer.amount} امتیاز به @${transfer.recipient} منتقل شد`, name);
       return;
     }
     if (builtin === 'buy') {
       const itemId = Number(parts[0]);
       if (!Number.isSafeInteger(itemId) || itemId < 1) {
-        await say(channelId, `برای خرید، شماره‌ی جایزه را وارد کنید؛ مثال: ${settings.prefix}buy 1`);
+        await sendReply(channelId, `برای خرید، شماره‌ی جایزه را وارد کنید؛ مثال: ${settings.prefix}buy 1`, name);
         return;
       }
       let redemption;
@@ -830,15 +911,15 @@ async function runCommand(channelId, sender, content) {
         redemption = rewards.purchase(channelId, sender.id, sender.username, itemId);
       } catch (error) {
         if (!error.httpStatus) throw error;
-        await say(channelId, error.message);
+        await sendReply(channelId, error.message, name);
         return;
       }
-      await say(channelId, `@${sender.username} درخواست «${redemption.name}» ثبت شد؛ هزینه ${redemption.cost_points} امتیاز. برای تحویل، استریمر باید درخواست را بررسی کند.`);
+      await sendReply(channelId, `@${sender.username} درخواست «${redemption.name}» ثبت شد؛ هزینه ${redemption.cost_points} امتیاز. برای تحویل، استریمر باید درخواست را بررسی کند.`, name);
       return;
     }
 
-    const reply = await builtinReply(channelId, sender, builtin, settings, parts);
-    if (reply) await say(channelId, reply);
+    const text = await builtinReply(channelId, sender, builtin, settings, parts);
+    if (text) await sendReply(channelId, text, name);
     return;
   }
 
@@ -853,7 +934,7 @@ async function runCommand(channelId, sender, content) {
   const socialReplies = social.socialCommandReplies(settings);
   if (socialReplies.has(name)) {
     if (await maybeExplainNotMod(channelId, settings)) return;
-    await say(channelId, socialReplies.get(name));
+    await sendReply(channelId, socialReplies.get(name), name);
     return;
   }
 
@@ -872,7 +953,7 @@ async function runCommand(channelId, sender, content) {
     userCooldowns.set(userKey, now);
     db.prepare('UPDATE commands SET uses = uses + 1 WHERE id = ? AND channel_id = ?').run(cmd.id, channelId);
     const count = db.prepare('SELECT uses FROM commands WHERE id = ? AND channel_id = ?').get(cmd.id, channelId)?.uses || 0;
-    await say(channelId, expandCommand(cmd.response, channelId, sender, cmd, count));
+    await sendReply(channelId, expandCommand(cmd.response, channelId, sender, cmd, count), name);
     return;
   }
 
@@ -885,7 +966,7 @@ async function runCommand(channelId, sender, content) {
     cooldowns.set(key, now);
     db.prepare('UPDATE global_commands SET uses = uses + 1 WHERE id = ?').run(globalCmd.id);
     const count = Number(globalCmd.uses || 0) + 1;
-    await say(channelId, expandCommand(globalCmd.response, channelId, sender, globalCmd, count));
+    await sendReply(channelId, expandCommand(globalCmd.response, channelId, sender, globalCmd, count), name);
   }
 }
 

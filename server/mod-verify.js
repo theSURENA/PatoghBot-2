@@ -2,7 +2,8 @@ const db = require('./db');
 const kick = require('./kick');
 const realtime = require('./realtime');
 const { log } = require('./log');
-const { getChannel, getSettings, updateSettings } = require('./channels');
+const knownBots = require('./known-bots');
+const { getChannel, getSettings, updateSettings, setChatroomId } = require('./channels');
 
 const KICK_HEADERS = {
   Accept: 'application/json',
@@ -11,8 +12,16 @@ const KICK_HEADERS = {
   Referer: 'https://kick.com/',
 };
 
+// Only the genuine bot names count as the bot. The stored bot_account
+// row is NOT trusted here: if the streamer logged in with their own
+// account as the "bot account", their own username must never count as
+// the bot (it would mark their own messages as bot messages and report
+// a moderator status the bot never had).
 function candidateBotNames(botRow) {
-  return [...new Set(['patoghbot', botRow?.username].filter(Boolean).map((u) => String(u).trim().toLowerCase()))];
+  const names = [...knownBots.BOT_ACCOUNT_USERNAMES];
+  const valid = knownBots.validBotRow(botRow);
+  if (valid?.username) names.push(String(valid.username).trim().toLowerCase());
+  return [...new Set(names.filter(Boolean))];
 }
 
 function moderatorNameMatches(entry, candidates, botKickId) {
@@ -58,20 +67,29 @@ function checkLocalBotMessages(channelId, candidates, botKickId) {
 }
 
 function persistChatroomId(channelId, rawId) {
-  const cid = Number(rawId);
-  if (Number.isSafeInteger(cid) && cid > 0) {
-    db.prepare('UPDATE channels SET chatroom_id = ? WHERE id = ?').run(cid, channelId);
-    return cid;
-  }
-  return null;
+  return setChatroomId(channelId, rawId);
 }
 
 async function fetchKickJson(url) {
-  const res = await fetch(url, {
-    signal: AbortSignal.timeout(8000),
-    headers: KICK_HEADERS,
-  });
-  if (!res.ok) return null;
+  let res;
+  try {
+    res = await fetch(url, {
+      signal: AbortSignal.timeout(8000),
+      headers: KICK_HEADERS,
+    });
+  } catch (e) {
+    // A failed fetch is never silent: on Fly / datacenter IPs Kick's
+    // website API answers 403 ("Request blocked by security policy"),
+    // which is why chatroom ids and moderator lists never resolve
+    // there. Log the status so the cause is visible instead of a bare
+    // "unknown" moderator status.
+    log('warn', 'connection', `Kick (v2): ${url} — درخواست ناموفق بود: ${e.message}`);
+    return null;
+  }
+  if (!res.ok) {
+    log('warn', 'connection', `Kick (v2): ${url} — HTTP ${res.status}${res.status === 403 ? ' (Kick از IP دیتاسنتر درخواست را رد می‌کند)' : ''}`);
+    return null;
+  }
   return res.json().catch(() => null);
 }
 
@@ -105,16 +123,26 @@ async function verifyModerator(channelId, { force = false } = {}) {
       bot_connected: false,
       bot_username: 'PATOGHbot',
       target_bot: 'PATOGHbot',
+      bot_identity_ok: false,
+      bot_identity_error: 'not_connected',
       subscriptions_ok: false,
       mod_status: 'unknown',
+      chatroom_resolved: false,
       checked_at: Date.now(),
     };
   }
 
   const botRow = db.prepare('SELECT kick_user_id, username, access_token FROM bot_account WHERE id = 1').get();
   const botConnected = !!(botRow?.access_token);
+  const botProblem = knownBots.botIdentityProblem(botRow, channelId);
+  const botIdentityOk = botProblem === null;
+  if (botRow && botProblem && botProblem !== 'not_connected') {
+    log('error', 'connection', botProblem === 'is_streamer'
+      ? 'حساب ربات همان حساب استریمر است — پیام‌های ربات با حساب استریمر فرستاده می‌شوند و دستورهای استریمر نادیده گرفته می‌شوند؛ حساب PATOGHbot را دوباره متصل کنید'
+      : `حساب ربات «${botRow.username}» است، نه PATOGHbot — پیام‌های ربات با حساب اشتباه فرستاده می‌شوند؛ حساب PATOGHbot را دوباره متصل کنید`, channelId);
+  }
   const candidates = candidateBotNames(botRow);
-  const botKickId = botRow?.kick_user_id || null;
+  const botKickId = knownBots.validBotRow(botRow)?.kick_user_id || null;
 
   let subscriptionsOk = false;
   try {
@@ -179,9 +207,12 @@ async function verifyModerator(channelId, { force = false } = {}) {
     bot_connected: botConnected,
     bot_username: botRow?.username || 'PATOGHbot',
     target_bot: 'PATOGHbot',
+    bot_identity_ok: botIdentityOk,
+    bot_identity_error: botIdentityOk ? null : botProblem,
     subscriptions_ok: subscriptionsOk,
     mod_status: modStatus,
     chatroom_id: chatroomId,
+    chatroom_resolved: !!chatroomId,
     checked_at: checkedAt,
   };
 }

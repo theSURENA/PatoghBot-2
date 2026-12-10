@@ -312,6 +312,9 @@
   }
 
   function renderGoal(g) {
+    // A channel with no goal set (or a missing goal payload) must not throw:
+    // render with the default empty goal instead.
+    g = g || {};
     const target = Number(g.target) || 0;
     const cur = Number(g.current) || 0;
     const pct = target > 0 ? Math.min(100, Math.round((cur / target) * 100)) : 0;
@@ -441,7 +444,7 @@
       empty(top, { icon: 'heart', title: 'داده‌ای از برترین‌ها نیست', note: 'پس از دریافت دونیت‌ها، فهرست برترین حامیان اینجا ظاهر می‌شود.' });
     }
 
-    renderGoal(g);
+    renderGoal(d.goal);
     renderSongs(d.songs);
     renderSocial(d.social || []);
     renderMonitor(d.monitor || null);

@@ -257,20 +257,23 @@ test('نشان استریمرهای شناخته‌شده، تاپ چتر زند
   assert.equal(unpinRes.json.pinned, false);
   assert.equal(unpinRes.json.message, null);
 
-  // channelEmotes merges global + channel emotes beyond 120 items
+  // channelEmotes merges channel + Global + Emojis sets from the single
+  // live page endpoint (GET https://kick.com/emotes/{slug} — the old
+  // api/v2 channels emotes and api/v1/emotes/global endpoints 404).
   const realFetch = global.fetch;
   global.fetch = async (url) => {
     const u = String(url);
-    if (u.includes('/emotes/global')) {
+    if (u.includes('kick.com/emotes/')) {
       return {
         ok: true,
-        json: async () => Array.from({ length: 140 }, (_, i) => ({ id: 80000 + i, name: `GlobalEmote${i}` })),
+        json: async () => [
+          { slug: 'main_streamer', emotes: [{ id: 90001, name: 'ChanPog' }] },
+          { name: 'Global', emotes: Array.from({ length: 140 }, (_, i) => ({ id: 80000 + i, name: `GlobalEmote${i}` })) },
+          { name: 'Emojis', emotes: [{ id: 70001, name: 'SmileEmoji' }] },
+        ],
       };
     }
-    return {
-      ok: true,
-      json: async () => [{ id: 1, name: 'ChannelSet', channel_id: C, emotes: [{ id: 90001, name: 'ChanPog' }] }],
-    };
+    return { ok: false, json: async () => [] };
   };
   try {
     const emList = await categories.channelEmotes('main_streamer');

@@ -15,6 +15,11 @@ const { DAY, dayKey, dayStart, getChannel, getSettings, updateSettings, isFeatur
 const WEEK = 7 * DAY;
 const POINT_GAP_MS = 20e3;
 
+// Throttle for the misconfigured-bot-account error in onChat (per
+// channel, 10 minutes): the condition is persistent, the log must not
+// fire on every single chat message.
+const botIdentityWarnedAt = new Map();
+
 // Kick signs each delivery with its RSA key (RSASSA-PKCS1-v1_5 over SHA-256 of "id.timestamp.body").
 // The key is fetched from the API and refreshed once if a signature does not match.
 let keyCache = null;
@@ -116,12 +121,29 @@ function upsertUser(channelId, kickId, username, color, now) {
 
 async function onChat(channel, p) {
   const s = p.sender || {};
-  const botRow = db.prepare('SELECT kick_user_id, username FROM bot_account WHERE id = 1').get();
+  const botRowRaw = db.prepare('SELECT kick_user_id, username, access_token FROM bot_account WHERE id = 1').get();
+  // Only a genuine PATOGHbot account counts as "the bot". When the
+  // stored account is the streamer's own account (or any other account),
+  // the streamer's messages must NOT be dropped as "the bot's own" —
+  // that swallowed the streamer's own !commands entirely — and the
+  // streamer must never be badged as the bot.
+  const botRow = knownBots.validBotRowForChannel(botRowRaw, channel.id);
+  if (botRowRaw && !botRow) {
+    const key = `bot_identity:${channel.id}`;
+    const now = Date.now();
+    if (now - (botIdentityWarnedAt.get(key) || 0) >= 10 * 60e3) {
+      botIdentityWarnedAt.set(key, now);
+      const problem = knownBots.botIdentityProblem(botRowRaw, channel.id);
+      log('error', 'bot', problem === 'is_streamer'
+        ? 'حساب ربات همان حساب استریمر است — پیام‌های استریمر دیگر به‌عنوان پیام ربات نادیده گرفته نمی‌شوند، اما جواب دستورها تا اتصال دوباره‌ی حساب PATOGHbot فرستاده نمی‌شود'
+        : `حساب ربات «${botRowRaw.username || '؟'}» است، نه PATOGHbot — پیام‌های استریمر دیگر به‌عنوان پیام ربات نادیده گرفته نمی‌شوند، اما جواب دستورها تا اتصال دوباره‌ی حساب PATOGHbot فرستاده نمی‌شود`, channel.id);
+    }
+  }
   const rawBadges = (s.identity?.badges || []).map((b) => ({ type: b.type, text: b.text, count: b.count }));
   const senderLower = String(s.username || '').trim().toLowerCase();
   const isPatoghBot = (botRow && Number(s.user_id) === Number(botRow.kick_user_id))
     || senderLower === 'patoghbot'
-    || (botRow?.username && senderLower === String(botRow.username).trim().toLowerCase());
+    || senderLower === 'patoghkickbot';
   if (isPatoghBot && rawBadges.some((b) => String(b.type || '').toLowerCase() === 'moderator')) {
     const cur = getSettings(channel.id);
     if (cur.bot_mod_status !== 'verified') {
