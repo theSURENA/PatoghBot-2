@@ -45,11 +45,14 @@ test('گزارش جلسه‌ی تمام‌شده همه‌ی شمارنده‌ه
   assert.equal(r.donations_total, 25000);
 });
 
-test('نوار هفته ۷ روز برمی‌گرداند و دقیقه‌های زنده‌ی امروز درست است', () => {
+test('نوار هفته ۷ روز برمی‌گرداند و دقیقه‌های زنده‌ی روز جلسه درست است', () => {
   const week = reports.weekStrip(C);
   assert.equal(week.length, 7);
-  const today = week[week.length - 1];
-  assert.equal(today.chat >= 2, true);
-  assert.equal(today.donations_total, 25000);
-  assert.equal(today.minutes > 0, true);
+  // The fixture session is "2h–1h ago": when the suite runs 00:00–02:00
+  // Tehran it falls on the previous Tehran day, so find the bucket that
+  // actually holds it instead of assuming it is always the last one.
+  const day = week.find((d) => d.chat >= 2);
+  assert.ok(day, 'week strip must contain the session day');
+  assert.equal(day.donations_total, 25000);
+  assert.equal(day.minutes > 0, true);
 });
