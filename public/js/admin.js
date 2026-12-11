@@ -1407,8 +1407,10 @@
     const grid = el('div', 'adm-kpi-grid');
     grid.append(
       kpiCard('زنده الان', fmt(counts.live_now || 0), 'استریم فارسی روی کیک'),
-      kpiCard('کل دایرکتوری', fmt(counts.total || 0), 'کیک + توییچ‌فارسی'),
+      kpiCard('کل دایرکتوری', fmt(counts.total || 0), 'همه‌ی استریمرهای فارسی شناخته‌شده'),
+      kpiCard('با کانال کیک', fmt(counts.with_kick_slug || 0), 'اسلاگ کیکشان مشخص است'),
       kpiCard('عضو پاتوق', fmt(counts.registered || 0), 'از دایرکتوری، کانال ثبت‌شده دارند'),
+      kpiCard('لایو در هفته‌ی اخیر', fmt(counts.seen_live_week || 0), 'در ۷ روز گذشته روی کیک زنده دیده شده‌اند'),
     );
     panel.append(grid);
 
@@ -1420,6 +1422,20 @@
     qInput.value = directoryState.q;
     const searchBtn = el('button', 'btn sm primary', 'جستجو');
     searchBtn.type = 'submit';
+    const fullBtn = el('button', 'btn sm primary', 'به‌روزرسانی کامل');
+    fullBtn.type = 'button';
+    fullBtn.addEventListener('click', async () => {
+      fullBtn.disabled = true;
+      fullBtn.textContent = 'در حال به‌روزرسانی کامل...';
+      try {
+        const r = await adminApi('/directory/refresh', { method: 'POST', body: { source: 'full' } });
+        const failed = (r.results || []).filter((x) => !x.ok);
+        toast(failed.length ? 'بعضی منابع در دسترس نبودند؛ داده‌ی قبلی حفظ شد' : 'به‌روزرسانی کامل انجام شد', failed.length > 0);
+      } catch (e) {
+        toast(e.message || 'به‌روزرسانی ناموفق بود', true);
+      }
+      renderDirectory();
+    });
     const refreshBtn = el('button', 'btn sm ghost', 'به‌روزرسانی منابع');
     refreshBtn.type = 'button';
     refreshBtn.addEventListener('click', async () => {
@@ -1434,7 +1450,7 @@
       }
       renderDirectory();
     });
-    bar.append(qInput, searchBtn, refreshBtn);
+    bar.append(qInput, searchBtn, fullBtn, refreshBtn);
     bar.addEventListener('submit', (e) => {
       e.preventDefault();
       directoryState.q = qInput.value.trim();
@@ -1447,7 +1463,10 @@
       const when = st.last_success_at ? `آخرین همگام‌سازی موفق ${ago(st.last_success_at)}` : 'هنوز همگام‌سازی موفقی نداشته';
       return st.last_error ? `${label}: ${when} · خطای اخیر: در دسترس نیست` : `${label}: ${when}`;
     };
-    barCard.append(el('p', 'adm-sub', `${syncLine('کیک', sync.kick)} · ${syncLine('توییچ‌فارسی', sync.twitchfarsi)}`));
+    barCard.append(el('p', 'adm-sub', `${syncLine('کیک', sync.kick)} · ${syncLine('توییچ‌فارسی', sync.twitchfarsi)} · ${syncLine('به‌روزرسانی کامل هفتگی', sync.full)}`));
+    if (counts.profiles_pending > 0) {
+      barCard.append(el('p', 'adm-sub', `در حال تکمیل اطلاعات پروفایل‌ها: ${fmt(counts.profiles_pending)} استریمر در صف بررسی (خودکار، در پس‌زمینه).`));
+    }
     if (sync.kick && sync.kick.last_error) {
       barCard.append(el('p', 'adm-sub', 'منبع کیک در دسترس نیست — آخرین داده‌ی ذخیره‌شده نمایش داده می‌شود.'));
     }
@@ -1500,6 +1519,7 @@
       } else {
         nameTexts.append(el('div', 'adm-sub ltr', d.slug));
       }
+      if (d.tf_followers) nameTexts.append(el('div', 'adm-sub', `${fmt(d.tf_followers)} دنبال‌کننده (توییچ‌فارسی)`));
       nameBox.append(nameTexts);
       nameTd.append(nameBox);
       tr.append(nameTd);

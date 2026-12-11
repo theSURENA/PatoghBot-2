@@ -143,6 +143,9 @@ test('twitchfarsi sync: profile links learned once, kick slug keys the row, sour
   const r = await directory.syncTwitchFarsi({ force: true });
   assert.equal(r.ok, true);
   assert.equal(r.count, 2);
+  // Batch 5: profiles are learned by the enrichment queue, not inline.
+  const en = await directory.enrichProfiles();
+  assert.equal(en.count, 2);
   assert.equal(profileFetches, 2);
 
   const list = directory.listDirectory({});
@@ -156,10 +159,12 @@ test('twitchfarsi sync: profile links learned once, kick slug keys the row, sour
   assert.equal(tfOnly.kick_url, null, 'no kick link invented');
   assert.equal(tfOnly.platform_links.twitch, 'https://twitch.tv/fictional_tf_name');
 
-  // Second sync must not refetch profiles (daily + cached enrichment).
+  // Fresh profiles are not refetched (weekly re-verification only).
   profileFetches = 0;
   const r2 = await directory.syncTwitchFarsi({ force: true });
   assert.equal(r2.ok, true);
+  const en2 = await directory.enrichProfiles();
+  assert.equal(en2.count, 0);
   assert.equal(profileFetches, 0, 'profiles not refetched');
 
   // Kick live appearance merges sources on the same row.

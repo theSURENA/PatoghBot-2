@@ -9,9 +9,16 @@
 //   username/profile_pic, viewer_count, category, title, start_time.
 //   (kick.com/api/v1/livestreams 404s; the browse page HTML ignores the
 //   languages=fa filter in its server render, so the API route is used.)
-// - twitchfarsi.com/streamers → 200 HTML, top cards (rd-ch-card) with
-//   profile links; each profile page links the streamer's platforms
-//   (kick/twitch/instagram/…). Profiles are fetched once per new entry.
+// - twitchfarsi.com/streamers → Livewire component (channels-component,
+//   data.amount cards). POST /livewire/update with updates {amount: N}
+//   returns ALL cards in one response (probed 2026-12-11: amount=8000 →
+//   4,529 unique cards = the whole directory; cards carry follower
+//   counts). Each profile page links the streamer's platforms
+//   (kick/twitch/instagram/…); profiles are enriched in polite background
+//   chunks, prioritised by follower count, re-verified weekly.
+// - Kick completeness: pagination.next_cursor + &after=<cursor> walks
+//   past the top-100 (probed: 108 fa live total). Rows accumulate
+//   forever; absent-from-live only flips is_live off, never deletes.
 //
 // Rate discipline: Kick sync at most every 5 min (DB-backed last-attempt
 // check, so process restarts cannot hammer it), twitchfarsi daily or on
@@ -24,14 +31,21 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const KICK_LIVE_URL = 'https://web.kick.com/api/v1/livestreams?limit=100&sort=viewer_count_desc&language=fa';
 const TF_DIRECTORY_URL = 'https://twitchfarsi.com/streamers';
 const KICK_MIN_INTERVAL_MS = 5 * 60e3;
-const TF_MIN_INTERVAL_MS = 24 * 3600e3;
-const FETCH_TIMEOUT_MS = 12e3;
-const TF_PROFILE_CAP = 25; // max profile pages fetched per twitchfarsi sync
+const WEEK_MS = 7 * 24 * 3600e3;
+const TF_MIN_INTERVAL_MS = WEEK_MS; // full-directory cycle is weekly
+const FULL_MIN_INTERVAL_MS = WEEK_MS;
+const FETCH_TIMEOUT_MS = 30e3; // full twitchfarsi payload is several MB
+const TF_FULL_AMOUNT = 10000; // > whole directory; raised if cap is hit
+const TF_MAX_AMOUNT = 40000;
+const KICK_MAX_PAGES = 10;
+const ENRICH_CHUNK = 60; // profile pages per background chunk
+const ENRICH_INTERVAL_MS = 5 * 60e3;
+const PROFILE_STALE_MS = WEEK_MS;
 const SLUG_RE = /^[a-z0-9_-]{2,40}$/;
 
 let fetchImpl = (...args) => fetch(...args);
 let profileDelayMs = 300;
-const inFlight = { kick: null, twitchfarsi: null };
+const inFlight = { kick: null, twitchfarsi: null, full: null, enrich: null };
 let timers = [];
 
 function cleanSlug(v) {
@@ -43,20 +57,32 @@ function parseJson(text, fallback) {
   try { return JSON.parse(text); } catch { return fallback; }
 }
 
-async function fetchText(url, { json = false } = {}) {
+async function fetchRaw(url, { json = false, method = 'GET', body = null, cookie = '', referer = '' } = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetchImpl(url, {
-      headers: { 'User-Agent': UA, Accept: json ? 'application/json' : 'text/html,application/xhtml+xml' },
-      signal: ctrl.signal,
-      redirect: 'follow',
-    });
+    const headers = { 'User-Agent': UA, Accept: json ? 'application/json' : 'text/html,application/xhtml+xml' };
+    if (body !== null) headers['Content-Type'] = 'application/json';
+    if (cookie) headers.Cookie = cookie;
+    if (referer) headers.Referer = referer;
+    if (method === 'POST') headers['X-Livewire'] = 'true';
+    const res = await fetchImpl(url, { method, headers, body, signal: ctrl.signal, redirect: 'follow' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return await res.text();
+    const text = await res.text();
+    let setCookie = [];
+    try { setCookie = res.headers?.getSetCookie ? res.headers.getSetCookie() : []; } catch { setCookie = []; }
+    return { text, setCookie };
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function fetchText(url, opts = {}) {
+  return (await fetchRaw(url, opts)).text;
+}
+
+function cookieHeader(setCookie) {
+  return (setCookie || []).map((c) => String(c).split(';')[0]).filter(Boolean).join('; ');
 }
 
 // ---------- parsers (pure, unit-tested with fictional fixtures) ----------
@@ -106,15 +132,34 @@ function parseTwitchFarsiDirectory(html) {
     if (!tfSlug || seen.has(tfSlug)) continue;
     seen.add(tfSlug);
     const nameM = /class="nm"[^>]*>([\s\S]*?)<\/div>/.exec(inner);
+    const flM = /class="fl"[^>]*>([\s\S]*?)<\/div>/.exec(inner);
+    const flDigits = flM ? stripTags(flM[1]).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[^0-9]/g, '') : '';
     const imgM = /<img[^>]+class="av"[^>]+src="([^"]+)"/.exec(inner) || /<img[^>]+src="([^"]+)"/.exec(inner);
     entries.push({
       tf_slug: tfSlug,
       display_name: (nameM ? stripTags(nameM[1]) : tfSlug).slice(0, 80) || tfSlug,
       avatar_url: imgM && /^https:\/\//.test(imgM[1]) ? decodeEntities(imgM[1]).slice(0, 500) : null,
       profile_url: `https://twitchfarsi.com/${tfSlug}`,
+      followers: flDigits ? Number(flDigits) : null,
     });
   }
   return entries;
+}
+
+// Livewire v3 bootstrap data from the /streamers page: CSRF token + the
+// channels-component snapshot. Setting data.amount via an update returns
+// that many cards at once — the whole directory in one response.
+function extractLivewire(html) {
+  const text = String(html || '');
+  const csrfM = /<meta name="csrf-token" content="([^"]+)"/.exec(text);
+  let snapshot = '';
+  const snapRe = /wire:snapshot="([^"]+)"/g;
+  let m;
+  while ((m = snapRe.exec(text)) !== null) {
+    const decoded = decodeEntities(m[1]);
+    if (decoded.includes('channels-component')) { snapshot = decoded; break; }
+  }
+  return { csrf: csrfM ? csrfM[1] : '', snapshot };
 }
 
 const PLATFORM_HOSTS = {
@@ -212,7 +257,7 @@ function upsertKickLive(items, now = Date.now()) {
 // One twitchfarsi directory entry (+ optional profile links). Keyed by the
 // Kick slug when known; a row first stored under its twitchfarsi slug is
 // renamed/merged once the Kick slug is learned.
-function upsertTwitchFarsiEntry(entry, profileLinks = {}, now = Date.now()) {
+function upsertTwitchFarsiEntry(entry, profileLinks = {}, now = Date.now(), { profileCheckedAt = null } = {}) {
   const kickSlug = cleanSlug(profileLinks.kick ? String(profileLinks.kick).split('/').pop() : '');
   const links = { twitchfarsi: entry.profile_url, ...profileLinks };
   const tx = db.transaction(() => {
@@ -225,9 +270,12 @@ function upsertTwitchFarsiEntry(entry, profileLinks = {}, now = Date.now()) {
     } else if (row && tfRow && kickSlug !== entry.tf_slug) {
       // Both exist: merge sources/links into the Kick row, drop the dup.
       const mergedLinks = { ...parseJson(tfRow.platform_links, {}), ...parseJson(row.platform_links, {}), ...links };
-      db.prepare('UPDATE directory_streamers SET sources = ?, platform_links = ?, first_seen = MIN(first_seen, ?) WHERE slug = ?')
+      db.prepare(`UPDATE directory_streamers SET sources = ?, platform_links = ?, first_seen = MIN(first_seen, ?),
+          tf_followers = COALESCE(?, tf_followers, ?), profile_checked_at = COALESCE(?, profile_checked_at, ?)
+          WHERE slug = ?`)
         .run(mergeSources({ sources: JSON.stringify([...parseJson(row.sources, []), ...parseJson(tfRow.sources, [])]) }, ['twitchfarsi']),
-          JSON.stringify(mergedLinks), tfRow.first_seen, kickSlug);
+          JSON.stringify(mergedLinks), tfRow.first_seen, entry.followers ?? null, tfRow.tf_followers,
+          profileCheckedAt, tfRow.profile_checked_at, kickSlug);
       db.prepare('DELETE FROM directory_streamers WHERE slug = ?').run(entry.tf_slug);
       return kickSlug;
     } else if (!row) {
@@ -239,15 +287,18 @@ function upsertTwitchFarsiEntry(entry, profileLinks = {}, now = Date.now()) {
       db.prepare(`UPDATE directory_streamers SET
           display_name = CASE WHEN display_name = '' OR display_name = slug THEN ? ELSE display_name END,
           avatar_url = COALESCE(avatar_url, ?), sources = ?, kick_url = COALESCE(?, kick_url),
-          platform_links = ?, updated_at = ? WHERE slug = ?`)
+          platform_links = ?, tf_followers = COALESCE(?, tf_followers),
+          profile_checked_at = COALESCE(?, profile_checked_at), updated_at = ? WHERE slug = ?`)
         .run(entry.display_name, entry.avatar_url, mergeSources(row, ['twitchfarsi']),
-          kickSlug ? `https://kick.com/${kickSlug}` : null, JSON.stringify(mergedLinks), now, slug);
+          kickSlug ? `https://kick.com/${kickSlug}` : null, JSON.stringify(mergedLinks),
+          entry.followers ?? null, profileCheckedAt, now, slug);
     } else {
       db.prepare(`INSERT INTO directory_streamers
-        (slug, display_name, avatar_url, sources, kick_url, platform_links, first_seen, is_live, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)`)
+        (slug, display_name, avatar_url, sources, kick_url, platform_links, first_seen, is_live, tf_followers, profile_checked_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`)
         .run(slug, entry.display_name, entry.avatar_url, JSON.stringify(['twitchfarsi']),
-          kickSlug ? `https://kick.com/${kickSlug}` : null, JSON.stringify(mergedLinks), now, now);
+          kickSlug ? `https://kick.com/${kickSlug}` : null, JSON.stringify(mergedLinks), now,
+          entry.followers ?? null, profileCheckedAt, now);
     }
     return slug;
   });
@@ -316,8 +367,18 @@ async function syncKick({ force = false } = {}) {
       return { ok: true, skipped: true, source: 'kick' };
     }
     try {
-      const text = await fetchText(KICK_LIVE_URL, { json: true });
-      const items = parseKickLivestreams(JSON.parse(text));
+      // Walk the cursor chain so small channels below the top-100 are
+      // included too (after=<next_cursor>, probed 2026-12-11).
+      const bySlug = new Map();
+      let url = KICK_LIVE_URL;
+      for (let page = 0; page < KICK_MAX_PAGES && url; page += 1) {
+        const payload = JSON.parse(await fetchText(url, { json: true }));
+        for (const it of parseKickLivestreams(payload)) bySlug.set(it.slug, it);
+        const cursor = payload?.data?.pagination?.next_cursor;
+        url = cursor ? `${KICK_LIVE_URL}&after=${encodeURIComponent(cursor)}` : '';
+        if (url && profileDelayMs > 0) await new Promise((r) => setTimeout(r, profileDelayMs));
+      }
+      const items = [...bySlug.values()];
       upsertKickLive(items, Date.now());
       recordSync('kick', { ok: true, itemCount: items.length });
       log('info', 'directory', `kick live sync ok: ${items.length} fa streams live`);
@@ -332,9 +393,34 @@ async function syncKick({ force = false } = {}) {
   try { return await run; } finally { inFlight.kick = null; }
 }
 
-function findByProfileUrl(profileUrl) {
-  const rows = db.prepare('SELECT * FROM directory_streamers WHERE instr(platform_links, ?) > 0').all(profileUrl);
-  return rows.find((r) => parseJson(r.platform_links, {}).twitchfarsi === profileUrl) || null;
+// Whole twitchfarsi directory in one Livewire update (amount raised if
+// the cap is hit). Falls back to the first-page cards if Livewire data is
+// missing — partial, but honest, and never destructive.
+async function fetchTwitchFarsiAll() {
+  const page = await fetchRaw(TF_DIRECTORY_URL);
+  const firstPage = parseTwitchFarsiDirectory(page.text);
+  const { csrf, snapshot } = extractLivewire(page.text);
+  if (!csrf || !snapshot) return { entries: firstPage, complete: false };
+  const cookie = cookieHeader(page.setCookie);
+  let amount = TF_FULL_AMOUNT;
+  let snap = snapshot;
+  for (;;) {
+    const body = JSON.stringify({
+      _token: csrf,
+      components: [{ snapshot: snap, updates: { amount }, calls: [] }],
+    });
+    const res = await fetchRaw('https://twitchfarsi.com/livewire/update', {
+      method: 'POST', body, cookie, referer: TF_DIRECTORY_URL, json: true,
+    });
+    const comp = JSON.parse(res.text)?.components?.[0];
+    const entries = parseTwitchFarsiDirectory(comp?.effects?.html || '');
+    if (!entries.length) return { entries: firstPage, complete: false };
+    if (entries.length < amount || amount >= TF_MAX_AMOUNT) {
+      return { entries, complete: entries.length < amount };
+    }
+    snap = comp.snapshot || snap;
+    amount = Math.min(TF_MAX_AMOUNT, amount * 2);
+  }
 }
 
 async function syncTwitchFarsi({ force = false } = {}) {
@@ -346,30 +432,12 @@ async function syncTwitchFarsi({ force = false } = {}) {
       return { ok: true, skipped: true, source: 'twitchfarsi' };
     }
     try {
-      const html = await fetchText(TF_DIRECTORY_URL);
-      const entries = parseTwitchFarsiDirectory(html);
+      const { entries, complete } = await fetchTwitchFarsiAll();
       if (!entries.length) throw new Error('twitchfarsi directory: no cards parsed');
-      let profiles = 0;
-      for (const entry of entries) {
-        let links = {};
-        const known = findByProfileUrl(entry.profile_url) || getRow(entry.tf_slug);
-        const knownLinks = known ? parseJson(known.platform_links, {}) : {};
-        const enriched = known && knownLinks.twitchfarsi === entry.profile_url && Object.keys(knownLinks).length > 1;
-        if (!enriched && profiles < TF_PROFILE_CAP) {
-          profiles += 1;
-          try {
-            const profileHtml = await fetchText(entry.profile_url);
-            links = parseProfileLinks(profileHtml).links;
-          } catch (e) {
-            log('warn', 'directory', `twitchfarsi profile fetch failed (entry kept): ${e.message}`);
-          }
-          if (profileDelayMs > 0) await new Promise((r) => setTimeout(r, profileDelayMs));
-        }
-        upsertTwitchFarsiEntry(entry, links, Date.now());
-      }
+      for (const entry of entries) upsertTwitchFarsiEntry(entry, {}, Date.now());
       recordSync('twitchfarsi', { ok: true, itemCount: entries.length });
-      log('info', 'directory', `twitchfarsi sync ok: ${entries.length} directory entries (${profiles} profiles fetched)`);
-      return { ok: true, source: 'twitchfarsi', count: entries.length, profiles_fetched: profiles };
+      log('info', 'directory', `twitchfarsi sync ok: ${entries.length} directory entries (complete=${complete})`);
+      return { ok: true, source: 'twitchfarsi', count: entries.length, complete };
     } catch (e) {
       recordSync('twitchfarsi', { ok: false, error: e.message });
       log('warn', 'directory', `twitchfarsi sync failed (keeping last-good data): ${e.message}`);
@@ -380,7 +448,90 @@ async function syncTwitchFarsi({ force = false } = {}) {
   try { return await run; } finally { inFlight.twitchfarsi = null; }
 }
 
+// Profile enrichment queue: learn each twitchfarsi entry's platform links
+// (above all its Kick slug) in polite background chunks — never-checked
+// first, biggest channels first, then weekly re-verification of the
+// stalest. A profile with no Kick link is marked checked and shown as
+// «وضعیت نامشخص» — no slug is ever invented.
+function profilesPending(now = Date.now()) {
+  const row = db.prepare(`SELECT COUNT(*) AS n FROM directory_streamers
+    WHERE instr(sources, '"twitchfarsi"') > 0
+      AND (profile_checked_at IS NULL OR profile_checked_at < ?)`).get(now - PROFILE_STALE_MS);
+  return Number(row.n) || 0;
+}
+
+async function enrichProfiles({ limit = ENRICH_CHUNK } = {}) {
+  if (inFlight.enrich) return inFlight.enrich;
+  const run = (async () => {
+    const now = Date.now();
+    const rows = db.prepare(`SELECT * FROM directory_streamers
+      WHERE instr(sources, '"twitchfarsi"') > 0
+        AND (profile_checked_at IS NULL OR profile_checked_at < ?)
+      ORDER BY (profile_checked_at IS NOT NULL) ASC, COALESCE(tf_followers, 0) DESC
+      LIMIT ?`).all(now - PROFILE_STALE_MS, Math.max(1, limit));
+    let checked = 0;
+    let kickFound = 0;
+    for (const row of rows) {
+      const links = parseJson(row.platform_links, {});
+      const profileUrl = links.twitchfarsi || `https://twitchfarsi.com/${row.slug}`;
+      const tfSlug = cleanSlug(profileUrl.split('/').pop()) || row.slug;
+      const entry = {
+        tf_slug: tfSlug,
+        display_name: row.display_name || tfSlug,
+        avatar_url: row.avatar_url,
+        profile_url: profileUrl,
+        followers: row.tf_followers,
+      };
+      try {
+        const html = await fetchText(profileUrl);
+        const found = parseProfileLinks(html).links;
+        upsertTwitchFarsiEntry(entry, found, Date.now(), { profileCheckedAt: Date.now() });
+        checked += 1;
+        if (found.kick) kickFound += 1;
+      } catch (e) {
+        if (/HTTP 404/.test(e.message)) {
+          // Profile gone: mark checked so it leaves the queue until stale.
+          upsertTwitchFarsiEntry(entry, {}, Date.now(), { profileCheckedAt: Date.now() });
+          checked += 1;
+        } else {
+          log('warn', 'directory', `twitchfarsi profile fetch failed (will retry): ${e.message}`);
+        }
+      }
+      if (profileDelayMs > 0) await new Promise((r) => setTimeout(r, profileDelayMs));
+    }
+    if (checked) log('info', 'directory', `profile enrichment: ${checked} checked, ${kickFound} with Kick link, ${profilesPending()} pending`);
+    return { ok: true, source: 'profiles', count: checked, kick_found: kickFound, pending: profilesPending() };
+  })();
+  inFlight.enrich = run;
+  try { return await run; } finally { inFlight.enrich = null; }
+}
+
+// Weekly full-directory cycle: Kick live chain + whole twitchfarsi list +
+// enrichment continues in background chunks. DB-backed guard so restarts
+// cannot re-trigger it; manual admin refresh bypasses with force.
+async function syncFull({ force = false } = {}) {
+  if (inFlight.full) return inFlight.full;
+  const run = (async () => {
+    const now = Date.now();
+    const state = syncState('full');
+    if (!force && state.last_success_at && now - state.last_success_at < FULL_MIN_INTERVAL_MS) {
+      return { ok: true, skipped: true, source: 'full' };
+    }
+    const kick = await syncKick({ force: true });
+    const tf = await syncTwitchFarsi({ force: true });
+    const ok = kick.ok && tf.ok;
+    const total = db.prepare('SELECT COUNT(*) AS n FROM directory_streamers').get().n;
+    recordSync('full', { ok, error: ok ? null : [kick, tf].filter((r) => !r.ok).map((r) => `${r.source}: ${r.error}`).join(' · '), itemCount: total });
+    enrichProfiles().catch(() => {});
+    log('info', 'directory', `full sync ${ok ? 'ok' : 'partial'}: directory total ${total}, profiles pending ${profilesPending()}`);
+    return { ok, source: 'full', count: total, kick, twitchfarsi: tf, profiles_pending: profilesPending() };
+  })();
+  inFlight.full = run;
+  try { return await run; } finally { inFlight.full = null; }
+}
+
 async function syncAll({ force = false, source = 'all' } = {}) {
+  if (source === 'full') return [await syncFull({ force })];
   const results = [];
   if (source === 'all' || source === 'kick') results.push(await syncKick({ force }));
   if (source === 'all' || source === 'twitchfarsi') results.push(await syncTwitchFarsi({ force }));
@@ -398,8 +549,11 @@ function start() {
     timers.push(t);
   };
   const tfLoop = () => {
-    syncTwitchFarsi().catch(() => {});
-    const t = setTimeout(tfLoop, 3600e3);
+    // Weekly full cycle (DB-guarded) + profile enrichment chunks while a
+    // backlog exists. Live status keeps its own 5-minute loop above.
+    syncFull().catch(() => {});
+    enrichProfiles().catch(() => {});
+    const t = setTimeout(tfLoop, ENRICH_INTERVAL_MS);
     t.unref();
     timers.push(t);
   };
@@ -432,6 +586,7 @@ function formatRow(r) {
     first_seen: r.first_seen,
     last_seen_live: r.last_seen_live || null,
     live_checked_at: r.live_checked_at || null,
+    tf_followers: r.tf_followers ?? null,
     registered_channel_id: r.registered_channel_id || null,
     registered_plan: r.registered_plan || null,
   };
@@ -443,22 +598,26 @@ function listDirectory({ q = '', limit = 300 } = {}) {
     SELECT d.*, c.id AS registered_channel_id, c.plan AS registered_plan
     FROM directory_streamers d
     LEFT JOIN channels c ON lower(c.slug) = d.slug
-    ORDER BY d.is_live DESC, COALESCE(d.last_viewers, 0) DESC, d.display_name ASC
+    ORDER BY d.is_live DESC, COALESCE(d.last_viewers, 0) DESC, COALESCE(d.tf_followers, 0) DESC, d.display_name ASC
   `).all();
   const needle = String(q || '').trim().toLowerCase();
   const filtered = needle
     ? rows.filter((r) => `${r.slug} ${r.display_name}`.toLowerCase().includes(needle))
     : rows;
+  const weekAgo = Date.now() - WEEK_MS;
   const counts = {
     live_now: rows.filter((r) => r.is_live).length,
     total: rows.length,
     registered: rows.filter((r) => r.registered_channel_id).length,
+    with_kick_slug: rows.filter((r) => r.kick_url).length,
+    seen_live_week: rows.filter((r) => r.last_seen_live && r.last_seen_live >= weekAgo).length,
+    profiles_pending: profilesPending(),
   };
   return {
     items: filtered.slice(0, n).map(formatRow),
     total: filtered.length,
     counts,
-    sync: { kick: syncState('kick'), twitchfarsi: syncState('twitchfarsi') },
+    sync: { kick: syncState('kick'), twitchfarsi: syncState('twitchfarsi'), full: syncState('full') },
   };
 }
 
@@ -490,6 +649,9 @@ module.exports = {
   stop,
   syncKick,
   syncTwitchFarsi,
+  syncFull,
+  enrichProfiles,
+  profilesPending,
   syncAll,
   listDirectory,
   registeredStats,
@@ -500,11 +662,15 @@ module.exports = {
   parseKickLivestreams,
   parseTwitchFarsiDirectory,
   parseProfileLinks,
+  extractLivewire,
+  fetchTwitchFarsiAll,
   upsertKickLive,
   upsertTwitchFarsiEntry,
   syncState,
   KICK_MIN_INTERVAL_MS,
   TF_MIN_INTERVAL_MS,
+  FULL_MIN_INTERVAL_MS,
+  WEEK_MS,
   // Test hooks (fictional fixtures only).
   _setFetchForTest(fn) { fetchImpl = fn || ((...args) => fetch(...args)); },
   _setProfileDelayForTest(ms) { profileDelayMs = Number(ms) || 0; },

@@ -552,6 +552,8 @@ CREATE TABLE IF NOT EXISTS directory_streamers (
   last_title TEXT,
   is_live INTEGER NOT NULL DEFAULT 0,
   live_checked_at INTEGER,
+  tf_followers INTEGER,
+  profile_checked_at INTEGER,
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS directory_streamers_live ON directory_streamers(is_live DESC, last_viewers DESC);
@@ -574,6 +576,14 @@ CREATE TABLE IF NOT EXISTS api_metrics (
   updated_at INTEGER NOT NULL DEFAULT 0
 );
 `);
+
+// Batch 5 columns for pre-existing directory tables (fresh DBs get them
+// from the CREATE TABLE above).
+for (const col of ['tf_followers INTEGER', 'profile_checked_at INTEGER']) {
+  const name = col.split(' ')[0];
+  const has = db.prepare('PRAGMA table_info(directory_streamers)').all().some((c) => c.name === name);
+  if (!has) db.exec(`ALTER TABLE directory_streamers ADD COLUMN ${col}`);
+}
 
 module.exports = db;
 

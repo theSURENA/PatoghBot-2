@@ -390,7 +390,7 @@ router.get('/api/directory', (req, res) => {
 });
 
 router.post('/api/directory/refresh', wrap(async (req, res) => {
-  const source = ['kick', 'twitchfarsi'].includes(req.body?.source) ? req.body.source : 'all';
+  const source = ['kick', 'twitchfarsi', 'full'].includes(req.body?.source) ? req.body.source : 'all';
   const results = await directory.syncAll({ force: true, source });
   adminStore.recordAudit(req.adminActor, 'directory_refresh', source,
     results.map((r) => `${r.source}: ${r.ok ? `ok (${r.count ?? '—'})` : `failed (${r.error || '?'})`}`).join(' · '),
