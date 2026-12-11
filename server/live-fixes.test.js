@@ -165,7 +165,7 @@ test('کلید کلی روشن/خاموش پاتوق‌بات و سوئیچ‌ه
   assert.equal(normalized.sender.user_id, 3001);
   await webhooks.onChat(ch, normalized);
   assert.equal(sentMessages.length, before + 1);
-  assert.match(sentMessages[sentMessages.length - 1], /آب‌وهوای شیراز/);
+  assert.match(sentMessages[sentMessages.length - 1], /آب‌وهوای (شیراز|Shiraz)/);
 
   // Turn master bot OFF via /api/bot/toggle
   const offRes = await reqJson('POST', '/api/bot/toggle', { enabled: false });

@@ -213,25 +213,37 @@
 
     const exactRedirect = (data?.redirect_uri || fallbackRedirect || `${location.origin}/auth/kick/callback`).replace(/\/+$/, '');
     const list = el('ul', 'oauth-diag-list');
+    // Bot-account errors are not redirect problems: the Redirect URI hint
+    // would only mislead. Connecting PATOGHbot is the owner's job, once,
+    // from the admin panel.
+    const botAccountError = code === 'wrong_bot_account' || code === 'bot_connect_admin_only';
 
     if (data?.provider_side || code === 'invalid_authorization_request' || code === 'invalid_request') {
       list.append(el('li', '', 'اگر این خطا در صفحه‌ی خود Kick (id.kick.com / api.kick.com) نمایش داده شده، مشکل از سایت PatoghBot نیست؛ Kick درخواست را قبل از بازگشت رد کرده است.'));
     }
-    list.append(el('li', '', 'در داشبورد توسعه‌دهنده‌ی Kick (اپلیکیشن PatoghKickBot ← بخش Redirect URIs)، دقیقاً این نشانی بازگشت بدون اسلش انتهایی باید ثبت باشد:'));
+    if (botAccountError) {
+      list.append(el('li', '', code === 'wrong_bot_account'
+        ? 'حساب ربات ذخیره نشد. در صفحه ورود Kick با حساب PATOGHbot وارد شوید (نه حساب استریمر) و دوباره از پنل مدیریت تلاش کنید.'
+        : 'اتصال حساب ربات فقط از پنل مدیریت مالک سایت انجام می‌شود؛ استریمرها نیازی به این کار ندارند.'));
+    } else {
+      list.append(el('li', '', 'در داشبورد توسعه‌دهنده‌ی Kick (اپلیکیشن PatoghKickBot ← بخش Redirect URIs)، دقیقاً این نشانی بازگشت بدون اسلش انتهایی باید ثبت باشد:'));
+    }
     if (data?.state_diag) {
       list.append(el('li', '', `جزئیات بررسی state: ${data.state_diag}`));
     }
     wrap.append(list);
 
-    const uriRow = el('div', 'oauth-diag-uri');
-    uriRow.append(el('code', 'ltr', exactRedirect));
-    const copyBtn = el('button', 'btn sm ghost', 'کپی نشانی بازگشت');
-    copyBtn.type = 'button';
-    copyBtn.addEventListener('click', () => copyText(exactRedirect, 'نشانی Redirect URI'));
-    const connLink = el('a', 'btn sm ghost', 'صفحه اتصال‌ها');
-    connLink.href = '/connections.html';
-    uriRow.append(copyBtn, connLink);
-    wrap.append(uriRow);
+    if (!botAccountError) {
+      const uriRow = el('div', 'oauth-diag-uri');
+      uriRow.append(el('code', 'ltr', exactRedirect));
+      const copyBtn = el('button', 'btn sm ghost', 'کپی نشانی بازگشت');
+      copyBtn.type = 'button';
+      copyBtn.addEventListener('click', () => copyText(exactRedirect, 'نشانی Redirect URI'));
+      const connLink = el('a', 'btn sm ghost', 'صفحه اتصال‌ها');
+      connLink.href = '/connections.html';
+      uriRow.append(copyBtn, connLink);
+      wrap.append(uriRow);
+    }
     return wrap;
   }
 

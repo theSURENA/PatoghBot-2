@@ -1,6 +1,9 @@
 const env = process.env;
 const clean = (v) => String(v || '').trim().replace(/^['"]|['"]$/g, '');
-const isInvalidHost = (u) => /(^|\.)(freemilk\.app|l\.meta\.ai)$/i.test(u);
+// Hosts that must never appear in a generated link: shelved builds and
+// Google-hosted preview domains (a streamer hit a Google region error
+// from an ai.studio link — every link must derive from this site's host).
+const isInvalidHost = (u) => /(^|\.)(freemilk\.app|l\.meta\.ai|ai\.studio)$/i.test(u);
 
 function unwrapRedirectTarget(raw) {
   let current = clean(raw);

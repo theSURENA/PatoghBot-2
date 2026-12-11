@@ -402,6 +402,10 @@
       titleEl.textContent = ch.slug || ch.username || 'کانال';
     }
     $('#tgRoleBadge').textContent = data.permissions?.is_owner ? 'مالک' : 'مادریتور';
+    const warnBar = $('#tgModWarnBar');
+    if (warnBar) {
+      warnBar.hidden = !(data.bot_connected && data.bot_mod_status && data.bot_mod_status !== 'verified');
+    }
   }
 
   async function loadChat() {

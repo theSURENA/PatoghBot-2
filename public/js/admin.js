@@ -663,6 +663,44 @@
     hGrid.append(c1);
     panel.append(hGrid);
 
+    // Bot account: connected ONCE here by the owner; every streamer
+    // shares it. Streamers never see this step anywhere.
+    const botCard = el('div', 'adm-card');
+    botCard.append(el('h3', 'adm-card-title', 'حساب ربات PATOGHbot'));
+    const botAcc = h.kick.bot_account || {};
+    const botKv = el('div', 'adm-kv');
+    botKv.append(
+      el('span', '', 'وضعیت اتصال'),
+      el('strong', '', botAcc.configured ? `متصل: @${botAcc.username}` : 'متصل نیست — استریمرها پیام «ربات در حال آماده‌سازی است» می‌بینند'),
+    );
+    botCard.append(botKv);
+    if (botAcc.configured && botAcc.updated_at) {
+      const updKv = el('div', 'adm-kv');
+      updKv.append(el('span', '', 'آخرین اتصال'), el('strong', '', ago(botAcc.updated_at)));
+      botCard.append(updKv);
+    }
+    botCard.append(el('p', 'adm-sub', 'با حساب PATOGHbot در Kick وارد شوید؛ اگر حساب دیگری وارد شود، چیزی ذخیره نمی‌شود. بعد از اتصال برای برگشت به پنل، کلید مالک را دوباره وارد کنید.'));
+    const botActions = el('div', 'row');
+    const connectBtn = el('button', 'btn sm kick', botAcc.configured ? 'اتصال دوباره حساب ربات' : 'اتصال حساب ربات');
+    connectBtn.type = 'button';
+    const connectModBtn = el('button', 'btn sm ghost', 'اتصال با دسترسی مادریشن');
+    connectModBtn.type = 'button';
+    const startBotConnect = async (scope, btn) => {
+      btn.disabled = true;
+      try {
+        const r = await adminApi('/bot-connect/start', { method: 'POST', body: { scope } });
+        location.href = r.url;
+      } catch (e) {
+        btn.disabled = false;
+        toast(e.message || 'شروع اتصال ناموفق بود', true);
+      }
+    };
+    connectBtn.addEventListener('click', () => startBotConnect('default', connectBtn));
+    connectModBtn.addEventListener('click', () => startBotConnect('moderation', connectModBtn));
+    botActions.append(connectBtn, connectModBtn);
+    botCard.append(botActions);
+    panel.append(botCard);
+
     // Logs card
     const logsCard = el('div', 'adm-card');
     const lHead = el('div', 'adm-sec-head');
@@ -1261,6 +1299,30 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    // Return from the bot-account OAuth flow (token is memory-only, so the
+    // owner lands back on the gate with a clear result note).
+    const params = new URLSearchParams(location.search);
+    if (params.get('auth') === 'bot') {
+      const notice = $('#gateNotice');
+      if (notice) {
+        notice.textContent = 'حساب ربات PATOGHbot با موفقیت متصل شد. برای ادامه، کلید مالک را وارد کنید.';
+        notice.hidden = false;
+      }
+      history.replaceState(null, '', '/admin');
+    } else if (params.get('auth') === 'failed' && /^[a-f0-9]{32}$/i.test(params.get('failure') || '')) {
+      fetch(`/auth/kick/failure/${encodeURIComponent(params.get('failure'))}`, { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const errBox = $('#gateError');
+          if (errBox && d) {
+            errBox.textContent = d.error_description || 'اتصال حساب ربات ناموفق بود.';
+            errBox.hidden = false;
+          }
+        })
+        .catch(() => {});
+      history.replaceState(null, '', '/admin');
+    }
+
     $('#loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const key = $('#adminKeyInput').value.trim();

@@ -24,8 +24,10 @@ async function syncChannel(id) {
     db.prepare('UPDATE channels SET chatroom_id = COALESCE(chatroom_id, ?) WHERE id = ?').run(chatroomId, id);
   }
   if (Number.isFinite(followers) && followers >= 0) {
-    db.prepare('UPDATE channels SET followers_count = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?')
-      .run(Math.round(followers), avatar ? String(avatar).slice(0, 500) : null, id);
+    // followers_updated_at marks the count as really fetched; until then
+    // the dashboard shows «—» instead of a fabricated zero.
+    db.prepare('UPDATE channels SET followers_count = ?, followers_updated_at = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?')
+      .run(Math.round(followers), Date.now(), avatar ? String(avatar).slice(0, 500) : null, id);
   } else if (avatar) {
     db.prepare('UPDATE channels SET avatar_url = COALESCE(avatar_url, ?) WHERE id = ?')
       .run(String(avatar).slice(0, 500), id);

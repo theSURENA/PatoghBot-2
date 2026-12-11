@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=13">
+<link rel="stylesheet" href="/css/app.css?v=14">
 </head>
 <body class="page-monitor">
 <main class="monitor-dock" id="main">
@@ -21,16 +21,40 @@
     </div>
   </div>
   <div class="monitor-body" id="monitorBody" hidden>
-    <header class="monitor-head">
+    <header class="monitor-head" id="monHead">
       <div class="row u-jcb-g16">
         <div>
           <b id="monChannel">—</b>
           <span class="pill" id="monLive">—</span>
         </div>
-        <span class="muted" id="monViewers">—</span>
+        <div class="row u-gap8">
+          <span class="muted" id="monViewers">—</span>
+          <button type="button" class="mon-icon-btn" id="monRefresh" title="به‌روزرسانی" aria-label="به‌روزرسانی">↻</button>
+        </div>
       </div>
-      <p class="u-m600" id="monTitle">—</p>
-      <p class="muted u-m600" id="monCategory">—</p>
+      <div class="mon-title-row">
+        <p class="u-m600" id="monTitle">—</p>
+        <button type="button" class="mon-icon-btn" id="monTitleEdit" title="ویرایش عنوان" aria-label="ویرایش عنوان">✎</button>
+      </div>
+      <div class="mon-edit-row" id="monTitleRow" hidden>
+        <input id="monTitleInput" type="text" maxlength="140" placeholder="عنوان استریم…" autocomplete="off">
+        <button type="button" class="mon-save-btn" id="monTitleSave">ذخیره</button>
+        <button type="button" class="mon-icon-btn" id="monTitleCancel" aria-label="انصراف">✕</button>
+      </div>
+      <div class="mon-title-row">
+        <p class="muted u-m600" id="monCategory">—</p>
+        <button type="button" class="mon-icon-btn" id="monCatEdit" title="تغییر کتگوری" aria-label="تغییر کتگوری">✎</button>
+      </div>
+      <div class="mon-cat-picker" id="monCatPicker" hidden>
+        <input id="monCatSearch" type="text" placeholder="جستجوی کتگوری…" autocomplete="off">
+        <ul class="mon-cat-results" id="monCatResults"></ul>
+        <div class="mon-edit-row" id="monCatConfirm" hidden>
+          <span class="grow" id="monCatSelected"></span>
+          <button type="button" class="mon-save-btn" id="monCatSave">ثبت کتگوری</button>
+          <button type="button" class="mon-icon-btn" id="monCatCancel" aria-label="انصراف">✕</button>
+        </div>
+      </div>
+      <p class="monitor-send-err" id="monErr" hidden></p>
       <div class="goalbar" id="monGoal" hidden>
         <div class="goalbar-fill" id="monGoalFill"></div>
       </div>
@@ -55,8 +79,8 @@
     </div>
   </div>
 </main>
-<script src="/js/common.js?v=9"></script>
+<script src="/js/common.js?v=11"></script>
 <script src="/js/emotes.js?v=9"></script>
-<script src="/js/monitor.js?v=5"></script>
+<script src="/js/monitor.js?v=6"></script>
 </body>
 </html>

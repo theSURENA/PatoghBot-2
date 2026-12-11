@@ -36,7 +36,35 @@
     return card;
   }
 
+  async function renderOwnChannel() {
+    const box = $('#ownChannelBox');
+    if (!box) return;
+    try {
+      const me = await api('/me?optional=1');
+      const own = me?.own_channel;
+      if (!own) { box.hidden = true; return; }
+      box.replaceChildren();
+      const card = el('button', 'chan-card');
+      card.type = 'button';
+      card.setAttribute('aria-label', `ورود به کانال خودم ${own.slug}`);
+      const top = el('div', 'chan-top');
+      top.append(el('b', 'ltr', own.slug), el('span', 'status ok', 'کانال خودم'));
+      const meta = el('div', 'chan-meta');
+      meta.append(el('span', '', 'ورود به داشبورد کانال خودم'));
+      card.append(top, meta);
+      card.addEventListener('click', async () => {
+        try {
+          await api('/moderator/switch', { method: 'POST', body: { slug: own.slug } });
+          location.href = '/dashboard.html';
+        } catch (e) { toast(e.message, true); }
+      });
+      box.append(card);
+      box.hidden = false;
+    } catch { box.hidden = true; }
+  }
+
   async function boot() {
+    renderOwnChannel();
     const list = $('#chanList');
     const empty = $('#chanEmpty');
     list.replaceChildren(el('p', 'muted u-fs14', 'در حال دریافت کانال‌ها…'));

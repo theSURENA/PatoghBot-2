@@ -85,13 +85,17 @@ test('اسکوپ از پاسخ توکن خوانده و ذخیره می‌شود
   tokenScope = 'user:read channel:read channel:write chat:write events:subscribe moderation:ban';
 });
 
-test('/me برای صاحب کانال آماده‌بودن بن و حذف را گزارش می‌کند', async () => {
+test('/me برای صاحب کانال آماده‌بودن بن را گزارش می‌کند؛ حساب ربات فقط bot_connected است', async () => {
   // No scopes stored yet: reconnect needed.
   db.prepare('UPDATE channels SET scopes = NULL WHERE id = ?').run(C);
   db.prepare('UPDATE bot_account SET scopes = NULL WHERE id = 1').run();
   let me = JSON.parse((await request('GET', '/api/me', ownerSession)).body);
   assert.equal(me.moderation_ban_ready, false);
-  assert.equal(me.moderation_delete_ready, false);
+  // 2026-12-11: the bot account is owner/admin-only; streamers see only
+  // bot_connected, never bot internals or a delete-ready action.
+  assert.equal(typeof me.bot_connected, 'boolean');
+  assert.equal('bot' in me, false);
+  assert.equal('moderation_delete_ready' in me, false);
 
   // Scopes without the moderation ones: still not ready.
   db.prepare('UPDATE channels SET scopes = ? WHERE id = ?').run('user:read channel:read', C);
@@ -103,7 +107,6 @@ test('/me برای صاحب کانال آماده‌بودن بن و حذف را
   db.prepare('UPDATE bot_account SET scopes = ? WHERE id = 1').run('user:read moderation:chat_message:manage');
   me = JSON.parse((await request('GET', '/api/me', ownerSession)).body);
   assert.equal(me.moderation_ban_ready, true);
-  assert.equal(me.moderation_delete_ready, true);
 });
 
 test('/me برای مادریتور وضعیت اسکوپ را برنمی‌گرداند', async () => {

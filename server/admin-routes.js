@@ -14,6 +14,7 @@ const notifications = require('./notifications');
 const telegram = require('./telegram');
 const kickChat = require('./kick-chat');
 const donofa = require('./donofa');
+const botConnect = require('./bot-connect');
 
 const router = express.Router();
 const ADMIN_SESSION_TTL_MS = 12 * 3600e3;
@@ -406,6 +407,18 @@ router.get('/api/health', (req, res) => {
       connected_channels: donofaLiveCount,
     },
   });
+});
+
+// Bot-account connection is owner-only: the owner connects PATOGHbot once
+// here and every streamer shares the single global bot_account row. The
+// panel token lives only in page memory, so this returns a one-time
+// ticket URL for the OAuth redirect (see bot-connect.js). Identity
+// validation in the callback still stores only the genuine PATOGHbot.
+router.post('/api/bot-connect/start', (req, res) => {
+  const scope = req.body?.scope === 'moderation' ? 'moderation' : 'default';
+  const ticket = botConnect.createTicket(scope);
+  adminStore.recordAudit(req.adminActor, 'bot_connect_start', 'PATOGHbot', `scope=${scope}`, clientIp(req));
+  res.json({ ok: true, url: `/auth/kick/start?role=bot&ticket=${ticket}` });
 });
 
 router.get('/api/logs', (req, res) => {

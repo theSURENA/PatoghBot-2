@@ -1474,7 +1474,44 @@
 
   // ---------- cockpit data ----------
 
+  function renderBanners(d) {
+    const modBar = $('#modModeBanner');
+    if (modBar) {
+      const isMod = d.role === 'moderator';
+      modBar.hidden = !isMod;
+      if (isMod) {
+        const slugEl = $('#cockpitModTargetSlug');
+        if (slugEl) slugEl.textContent = d.channel?.slug || '';
+        const exitBtn = $('#cockpitExitModBtn');
+        if (exitBtn) {
+          exitBtn.hidden = !d.own_channel;
+          exitBtn.onclick = async () => {
+            try {
+              await requestApi('/moderator/switch', { method: 'POST', body: { slug: d.own_channel.slug } });
+              location.reload();
+            } catch (e) { toast(e.message, true); }
+          };
+        }
+      }
+    }
+    const warnBar = $('#modWarnBanner');
+    if (warnBar) {
+      // Bot not yet a moderator of this channel: one clear action.
+      // If the bot account itself is still being set up by the owner,
+      // stay calm — nothing for the streamer to fix.
+      warnBar.hidden = !(d.bot_connected && d.bot_mod_status && d.bot_mod_status !== 'verified');
+      const copyBtn = $('#copyModCmdBtn');
+      if (copyBtn) {
+        copyBtn.onclick = async () => {
+          try { await navigator.clipboard.writeText('/mod PATOGHbot'); toast('دستور کپی شد'); }
+          catch { toast('/mod PATOGHbot'); }
+        };
+      }
+    }
+  }
+
   function applyAll(d) {
+    renderBanners(d);
     S.settings = d.settings || {};
     S.settingsError = d.settings_error || null;
     S.role = d.role || 'owner';

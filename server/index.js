@@ -143,6 +143,7 @@ try {
   const modVerify = require('./mod-verify');
   const overlay = require('./overlay');
   const monitor = require('./monitor');
+  const stream = require('./stream');
   const bot = require('./bot');
   const { rateLimit } = require('./ratelimit');
   const routes = require('./routes');
@@ -222,6 +223,52 @@ try {
     } catch (e) {
       log('warn', 'server', `monitor send failed: ${e.message}`);
       res.status(502).json({ error: 'send_failed', message: 'ارسال پیام ناموفق بود — اتصال کیک را بررسی کنید' });
+    }
+  });
+  // Monitor title/category edits (2026-12-11): same private token, same
+  // stream.setTitle/setCategory path the cockpit uses (streamer's stored
+  // Kick token, channel:write). Kick rejections surface as a clear
+  // Persian error, never a silent no-op.
+  const monitorWriteLimit = rateLimit({ windowMs: 60e3, max: 20 });
+  app.post('/api/monitor/title', monitorWriteLimit, async (req, res) => {
+    const channelId = monitor.channelIdOfToken(String(req.body?.token || ''));
+    if (!channelId) return res.status(401).json({ error: 'not_authorized', message: 'توکن مانیتور معتبر نیست' });
+    const title = String(req.body?.title || '').trim().slice(0, 140);
+    if (!title) return res.status(400).json({ error: 'empty_title', message: 'عنوان خالی است' });
+    try {
+      const saved = await stream.setTitle(channelId, title);
+      res.json({ ok: true, title: saved });
+    } catch (e) {
+      log('warn', 'server', `monitor title failed: ${e.message}`);
+      res.status(e.httpStatus && e.httpStatus < 500 ? e.httpStatus : 502).json({ error: 'title_failed', message: e.httpStatus && e.httpStatus < 500 ? e.message : 'تغییر عنوان ناموفق بود — کیک درخواست را رد کرد؛ اتصال کیک را بررسی کنید' });
+    }
+  });
+  app.post('/api/monitor/category', monitorWriteLimit, async (req, res) => {
+    const channelId = monitor.channelIdOfToken(String(req.body?.token || ''));
+    if (!channelId) return res.status(401).json({ error: 'not_authorized', message: 'توکن مانیتور معتبر نیست' });
+    const categoryId = Number(req.body?.category_id);
+    if (!Number.isInteger(categoryId) || categoryId < 1) {
+      return res.status(400).json({ error: 'invalid_category', message: 'شناسه کتگوری نامعتبر است' });
+    }
+    try {
+      await stream.setCategory(channelId, categoryId, String(req.body?.name || '').slice(0, 100), null);
+      res.json({ ok: true, category_id: categoryId });
+    } catch (e) {
+      log('warn', 'server', `monitor category failed: ${e.message}`);
+      res.status(e.httpStatus && e.httpStatus < 500 ? e.httpStatus : 502).json({ error: 'category_failed', message: e.httpStatus && e.httpStatus < 500 ? e.message : 'تغییر کتگوری ناموفق بود — کیک درخواست را رد کرد؛ اتصال کیک را بررسی کنید' });
+    }
+  });
+  // Name-only category search for the dock picker (same data as cockpit).
+  app.get('/api/monitor/categories', rateLimit({ windowMs: 60e3, max: 60 }), async (req, res) => {
+    const channelId = monitor.channelIdOfToken(String(req.query.token || ''));
+    if (!channelId) return res.status(401).json({ error: 'not_authorized', message: 'توکن مانیتور معتبر نیست' });
+    try {
+      const items = await categories.search(String(req.query.q || '').slice(0, 100));
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ items: items.map((c) => ({ id: c.id, name: c.name })) });
+    } catch (e) {
+      log('warn', 'server', `monitor categories failed: ${e.message}`);
+      res.status(502).json({ items: [], message: 'جستجوی کتگوری فعلاً در دسترس نیست' });
     }
   });
   app.use('/api/tg', routes.tg);

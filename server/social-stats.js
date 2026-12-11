@@ -36,14 +36,14 @@ function parseYouTubeSubscribers(html) {
 async function fetchOne(platform, rawHandle) {
   const handle = String(rawHandle || '').trim().replace(/^@+/, '');
   if (!handle) {
-    return { platform, handle: '', url: '', available: false, text: 'تنظیم‌نشده', count: null };
+    return { platform, handle: '', url: '', available: false, text: 'تنظیم‌نشده', count: null, fetched_at: null };
   }
   const url = buildUrl(platform, handle);
   const key = `${platform}:${handle.toLowerCase()}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
 
-  let result = { platform, handle, url, available: false, text: 'آمار در دسترس نیست', count: null };
+  let result = { platform, handle, url, available: false, text: 'آمار در دسترس نیست', count: null, fetched_at: Date.now() };
   try {
     if (platform === 'telegram') {
       const res = await fetch(`https://t.me/${encodeURIComponent(handle)}`, {
@@ -61,6 +61,7 @@ async function fetchOne(platform, rawHandle) {
             available: true,
             count,
             text: `${count.toLocaleString('en-US')} عضو`,
+            fetched_at: Date.now(),
           };
         }
       }
@@ -80,6 +81,7 @@ async function fetchOne(platform, rawHandle) {
             available: true,
             count: null,
             text: subText,
+            fetched_at: Date.now(),
           };
         }
       }
@@ -101,6 +103,7 @@ async function fetchOne(platform, rawHandle) {
             available: true,
             count: null,
             text: `${match[1]} دنبال‌کننده`,
+            fetched_at: Date.now(),
           };
         }
       }

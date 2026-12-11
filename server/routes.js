@@ -31,6 +31,8 @@ const adminStore = require('./admin-store');
 const secrets = require('./secrets');
 const social = require('./social');
 const monitor = require('./monitor');
+const botConnect = require('./bot-connect');
+const socialStats = require('./social-stats');
 const { DAY, dayKey, dayStart, getChannel, getSettings, readSettings, updateSettings, parseFeatures, isFeatureEnabled, recordKnownStreamer } = require('./channels');
 
 const auth = express.Router();
@@ -87,7 +89,10 @@ function oauthFailure(res, errorCode, errorDescription, channelId = null, req = 
     res.setHeader('Set-Cookie', qr.clearReturnCookie);
     return res.redirect(`${back}&auth=failed&failure=${id}`);
   }
-  return res.redirect(`/dashboard.html?auth=failed&failure=${id}`);
+  // Bot-account failures belong to the owner: send them back to the admin
+  // panel, never to a streamer page (streamers cannot start that flow).
+  const returnTo = meta.returnTo === '/admin' ? '/admin' : '/dashboard.html';
+  return res.redirect(`${returnTo}?auth=failed&failure=${id}`);
 }
 
 auth.get('/kick/failure/:id', (req, res) => {
@@ -114,11 +119,27 @@ auth.get('/kick/start', authLimit, (req, res) => {
     });
   }
   const role = req.query.role === 'bot' ? 'bot' : req.query.role === 'moderator' ? 'moderator' : 'streamer';
-  const scope = req.query.scope === 'moderation'
+  let scope = req.query.scope === 'moderation'
     ? config.kick.moderationScopes
     : req.query.scope === 'minimal'
       ? config.kick.minimalScopes
       : config.kick.scopes;
+  if (role === 'bot') {
+    // Owner-only: connecting the PATOGHbot account happens once, from the
+    // admin panel, behind a one-time ticket (see bot-connect.js). A
+    // streamer following an old link gets a clear message, not a login
+    // that can only fail with wrong_bot_account.
+    const ticket = botConnect.consumeTicket(String(req.query.ticket || ''));
+    if (!ticket) {
+      return oauthFailure(res, 'bot_connect_admin_only', 'اتصال حساب ربات فقط از پنل مدیریت مالک سایت انجام می‌شود؛ استریمرها نیازی به این کار ندارند.', null, req, {
+        failStage: 'before_authorize',
+        providerSide: false,
+        redirectUri: activeRedirect,
+        returnTo: '/admin',
+      });
+    }
+    scope = ticket.scope === 'moderation' ? config.kick.moderationScopes : config.kick.scopes;
+  }
   try {
     const { url: authUrl, redirect, stateCookie } = kick.authorizeUrl(role, baseUrl(req), scope);
     console.log('[kick-oauth] authorize URL:', authUrl);
@@ -249,6 +270,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
           failStage: 'after_callback_return',
           providerSide: false,
           redirectUri: row.redirect || activeRedirect,
+          returnTo: '/admin',
         });
       }
       db.prepare(`INSERT INTO bot_account (id, kick_user_id, username, access_token, refresh_token, token_expires_at, scopes, updated_at)
@@ -258,7 +280,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
           token_expires_at = excluded.token_expires_at, scopes = excluded.scopes, updated_at = excluded.updated_at`)
         .run(kickId, me.slug, secrets.seal(tokens.access), secrets.seal(tokens.refresh ?? null), tokens.expiresAt, tokens.scope ?? null, Date.now());
       res.setHeader('Set-Cookie', clearOauth);
-      return res.redirect('/dashboard.html?auth=bot');
+      return res.redirect('/admin?auth=bot');
     }
 
     if (row.role === 'moderator') {
@@ -325,6 +347,12 @@ function requireChannel(req, res, next) {
   // require (the FK fix lets such sessions exist; this exemption lets the
   // channel list + pick flow actually run).
   if (req.path.startsWith('/moderator/')) return next();
+  // The login page asks /me?optional=1 to show the active-session card;
+  // a guest gets { authenticated: false } with 200 instead of a 401.
+  if (req.path === '/me' && req.query.optional) {
+    req.optionalMe = true;
+    return next();
+  }
   const sess = session.sessionOf(req);
   if (!sess || sess.role === 'moderator' && sess.channel_id === 0) {
     return res.status(401).json({ error: 'unauthorized', message: 'اول با Kick وارد شوید' });
@@ -353,11 +381,15 @@ function quotaOf(channel) {
 function countersOf(id) {
   const now = Date.now();
   const live = db.prepare('SELECT viewers, started_at, is_live FROM live_state WHERE channel_id = ?').get(id) || {};
+  const chan = db.prepare('SELECT followers_count, followers_updated_at FROM channels WHERE id = ?').get(id) || {};
   const q = (sql, ...args) => db.prepare(sql).get(id, ...args);
   const peak = q('SELECT COALESCE(MAX(viewers), 0) AS n FROM viewer_samples WHERE channel_id = ? AND at >= ?', live.started_at || now).n;
   return {
     live: !!live.is_live,
     viewers: live.viewers || 0,
+    // Real Kick follower count once the poller has fetched it; null (→ «—»)
+    // until then, never an invented zero.
+    followers_count: chan.followers_updated_at ? Number(chan.followers_count) || 0 : null,
     peak_viewers: peak,
     known_viewers: q('SELECT COUNT(*) AS n FROM users WHERE channel_id = ?').n,
     chat_today: q('SELECT COUNT(*) AS n FROM chat_messages WHERE channel_id = ? AND created_at >= ?', dayStart()).n,
@@ -383,10 +415,54 @@ function countOf(table, channelId) {
   return db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE channel_id = ?`).get(channelId).n;
 }
 
+// Identity summary for the login active-session card + dashboard header:
+// who is logged in, their own channel (if any), and the channels they
+// moderate. Followers are null until the poller has really fetched them —
+// never a fabricated zero.
+function channelIdentity(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    slug: row.slug,
+    avatar_url: row.avatar_url || null,
+    followers_count: row.followers_updated_at ? Number(row.followers_count) || 0 : null,
+  };
+}
+
+function identityOf(sess) {
+  if (!sess) return { authenticated: false };
+  const role = sess.role || 'owner';
+  const kickUserId = role === 'moderator' ? sess.kick_user_id : sess.channel_id;
+  const own = kickUserId ? getChannel(kickUserId) : null;
+  const moderatorChannels = kickUserId
+    ? db.prepare('SELECT m.channel_id, c.slug FROM moderators m JOIN channels c ON c.id = m.channel_id WHERE m.kick_user_id = ? ORDER BY c.slug').all(kickUserId)
+    : [];
+  let channel = sess.channel_id ? getChannel(sess.channel_id) : null;
+  if (!channel) channel = own || (moderatorChannels.length ? getChannel(moderatorChannels[0].channel_id) : null);
+  return {
+    authenticated: true,
+    role,
+    channel: channelIdentity(channel),
+    own_channel: channelIdentity(own),
+    moderator_channels: moderatorChannels,
+    avatar_url: own?.avatar_url || channel?.avatar_url || null,
+  };
+}
+
 api.get('/me', (req, res) => {
+  if (req.optionalMe) {
+    const sess = session.sessionOf(req);
+    if (!sess) return res.json({ authenticated: false });
+    session.refreshCookie(req, res);
+    return res.json(identityOf(sess));
+  }
   const c = req.channel;
   const plan = planOf(c.plan);
-  const bot_account = db.prepare('SELECT kick_user_id, username, scopes FROM bot_account WHERE id = 1').get() || null;
+  const bot_account = db.prepare('SELECT access_token FROM bot_account WHERE id = 1').get() || null;
+  // Streamers only ever learn whether the shared bot account is connected;
+  // connecting it is the owner's job in the admin panel.
+  const bot_connected = !!bot_account?.access_token;
+  const identity = identityOf(session.sessionOf(req));
   // NULL/unknown scopes (connected before scopes were recorded) count as NOT
   // ready: the streamer must reconnect once so the new scope is granted.
   const hasScope = (scopes, want) => typeof scopes === 'string' && scopes.split(/\s+/).includes(want);
@@ -395,31 +471,32 @@ api.get('/me', (req, res) => {
     // role, and the live-operation data. Owner-only settings, the full plan
     // catalog (prices/limits), and the bot account's internal id stay out.
     return res.json({
-      channel: { id: c.id, slug: c.slug, plan: plan.id, plan_name: plan.name },
+      ...identity,
+      channel: { ...identity.channel, plan: plan.id, plan_name: plan.name },
       role: req.role,
       plan: { id: plan.id, name: plan.name },
       plans: [],
       settings: {},
       quota: quotaOf(c),
-      bot: bot_account ? { username: bot_account.username } : null,
+      bot_connected,
       donofa_ready: false,
     });
   }
   const settingsRes = readSettings(c.id);
   res.json({
-    channel: { id: c.id, slug: c.slug, plan: plan.id, plan_name: plan.name },
+    ...identity,
+    channel: { ...identity.channel, plan: plan.id, plan_name: plan.name },
     role: req.role,
     plan,
     plans: Object.values(PLANS),
     settings: settingsRes.settings,
     settings_error: settingsRes.error,
     quota: quotaOf(c),
-    bot: bot_account ? { kick_user_id: bot_account.kick_user_id, username: bot_account.username } : null,
+    bot_connected,
     donofa_ready: donofa.hasKey(c.id),
     donofa_status: donofa.statusOf(c.id),
     disabled_global_features: adminStore.disabledFlagKeys(),
     moderation_ban_ready: hasScope(c.scopes, 'moderation:ban'),
-    moderation_delete_ready: hasScope(bot_account?.scopes, 'moderation:chat_message:manage'),
   });
 });
 
@@ -473,13 +550,17 @@ api.delete('/moderators/:kick_user_id', requireOwner, (req, res) => {
   res.json({ ok: true });
 });
 
-// A logged-in moderator lists the channels they moderate and picks one (used by moderator.html).
+// A logged-in user lists the channels they moderate and picks one (used by
+// moderator.html and the dashboard switcher). Owner sessions count too:
+// channels.id is the Kick user id, so an owner moderating elsewhere lists
+// those channels with their own channel alongside.
 api.get('/moderator/channels', (req, res) => {
   const sess = session.sessionOf(req);
-  if (!sess || sess.role !== 'moderator' || !sess.kick_user_id) {
+  const kickUserId = sess?.role === 'moderator' ? sess.kick_user_id : sess?.channel_id;
+  if (!sess || !kickUserId) {
     return res.status(401).json({ error: 'unauthorized', message: 'اول به‌عنوان مادریتور وارد شوید' });
   }
-  const rows = db.prepare('SELECT m.channel_id, c.slug, (m.telegram_user_id IS NOT NULL) AS telegram_linked FROM moderators m JOIN channels c ON c.id = m.channel_id WHERE m.kick_user_id = ? ORDER BY c.slug').all(sess.kick_user_id);
+  const rows = db.prepare('SELECT m.channel_id, c.slug, (m.telegram_user_id IS NOT NULL) AS telegram_linked FROM moderators m JOIN channels c ON c.id = m.channel_id WHERE m.kick_user_id = ? ORDER BY c.slug').all(kickUserId);
   // Round-4 §5 — live state per channel so the moderator sees what is on
   // air before picking a channel; one click enters that channel's cockpit.
   const items = rows.map((r) => {
@@ -492,7 +573,29 @@ api.get('/moderator/channels', (req, res) => {
       category_name: st.category_name || null,
     };
   });
-  res.json({ items });
+  res.json({ items, own_channel: channelIdentity(getChannel(kickUserId)) });
+});
+
+// Switch the active channel by slug (dashboard + cockpit banners): own
+// channel restores the owner session; a moderated channel enters
+// moderator mode. Anything else is refused.
+api.post('/moderator/switch', (req, res) => {
+  const sess = session.sessionOf(req);
+  const kickUserId = sess?.role === 'moderator' ? sess.kick_user_id : sess?.channel_id;
+  if (!sess || !kickUserId) {
+    return res.status(401).json({ error: 'unauthorized', message: 'اول وارد شوید' });
+  }
+  const slug = String(req.body?.slug || '').trim().toLowerCase();
+  const target = slug ? db.prepare('SELECT * FROM channels WHERE slug = ?').get(slug) : null;
+  if (!target) return res.status(404).json({ error: 'not_found', message: 'کانال پیدا نشد' });
+  if (target.id === kickUserId) {
+    res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(target.id, 'owner', null)));
+    return res.json({ ok: true, channel_id: target.id, role: 'owner' });
+  }
+  const ok = db.prepare('SELECT 1 FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(target.id, kickUserId);
+  if (!ok) return res.status(403).json({ error: 'forbidden', message: 'به این کانال دسترسی ندارید' });
+  res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(target.id, 'moderator', kickUserId)));
+  res.json({ ok: true, channel_id: target.id, role: 'moderator' });
 });
 
 api.post('/moderator/pick', (req, res) => {
@@ -735,6 +838,28 @@ api.get('/dashboard', wrap(async (req, res) => {
   });
 }));
 
+// Real social follower/subscriber numbers for the dashboard cards.
+// Telegram + YouTube come from the public pages (cached 10 min in
+// social-stats.js); Instagram/X only when the public meta tag carries a
+// count. Anything else stays available:false — never a fabricated number.
+api.get('/social/stats', requireOwner, wrap(async (req, res) => {
+  const settings = getSettings(req.channel.id);
+  const base = social.socialStats(settings);
+  const fetched = await socialStats.fetchChannelSocialStats(settings.social || {});
+  const items = base.map((n) => {
+    const f = fetched[n.key] || {};
+    return {
+      ...n,
+      followers: typeof f.count === 'number' ? f.count : null,
+      stats_text: f.available ? f.text : null,
+      stats_available: !!f.available,
+      fetched_at: f.fetched_at || null,
+    };
+  });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ items, fetched_at: Date.now() });
+}));
+
 api.get('/reports', requireOwner, (req, res) => {
   const id = req.channel.id;
   res.json({
@@ -744,7 +869,7 @@ api.get('/reports', requireOwner, (req, res) => {
   });
 });
 
-function buildCockpitPayload(channel, role) {
+function buildCockpitPayload(channel, role, moderatorId = null) {
   const id = channel.id;
   const owner = role === 'owner';
   const topChatterId = bot.topChatterOf(id);
@@ -784,11 +909,17 @@ function buildCockpitPayload(channel, role) {
       webhook: heartbeat.statusOf(id),
       donofa: donofaStatus,
     },
+    // Drives the cockpit warning bar: commands stay silent until
+    // PATOGHbot is a moderator in this channel.
+    bot_mod_status: settings.bot_mod_status || 'unknown',
+    bot_connected: !!db.prepare('SELECT access_token FROM bot_account WHERE id = 1').get()?.access_token,
+    // A moderator who also has their own channel can jump back to it.
+    own_channel: !owner && moderatorId ? channelIdentity(getChannel(moderatorId)) : null,
   };
 }
 
 api.get('/cockpit', wrap(async (req, res) => {
-  res.json(buildCockpitPayload(req.channel, req.role));
+  res.json(buildCockpitPayload(req.channel, req.role, req.moderatorId));
 }));
 
 const CHAT_FILTERS = {
@@ -1391,7 +1522,7 @@ api.post('/mod-code', requireOwner, modCodeLimit, (req, res) => {
 api.get('/chat/status', (req, res) => {
   const s = kickChat.status();
   const settings = getSettings(req.channel.id);
-  const botRow = db.prepare('SELECT kick_user_id, username, access_token FROM bot_account WHERE id = 1').get();
+  const botRow = db.prepare('SELECT access_token FROM bot_account WHERE id = 1').get();
   res.json({
     listening: !!s.connected,
     subscribed_rooms: s.subscribed_rooms,
@@ -1399,8 +1530,9 @@ api.get('/chat/status', (req, res) => {
     unresolved_channels: s.unresolved_channels,
     mod_status: settings.bot_mod_status || 'unknown',
     mod_method: settings.bot_mod_method || null,
+    // Owner connects the bot account once in the admin panel; streamers
+    // only see whether it is connected, nothing more.
     bot_connected: !!botRow?.access_token,
-    bot_username: botRow?.username || 'PATOGHbot',
   });
 });
 
@@ -1522,7 +1654,7 @@ function requireTgOwner(req, res, next) {
 }
 
 tg.get('/cockpit', wrap(async (req, res) => {
-  const payload = buildCockpitPayload(req.channel, req.role);
+  const payload = buildCockpitPayload(req.channel, req.role, req.moderatorId);
   const owner = req.role === 'owner';
   res.json({
     ...payload,

@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex,nofollow">
   <title>پنل مدیریت مالک — PatoghBot</title>
   <link rel="icon" type="image/png" href="/img/logo.png">
-  <link rel="stylesheet" href="/css/app.css">
-  <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/app.css?v=14">
+  <link rel="stylesheet" href="/css/admin.css?v=2">
 </head>
 <body class="adm-body">
   <main id="gateView" class="adm-gate">
@@ -23,6 +23,7 @@
       <form id="loginForm" class="adm-gate-form" autocomplete="off">
         <label class="adm-label" for="adminKeyInput">کلید مالک (ADMIN_KEY)</label>
         <input id="adminKeyInput" class="adm-input ltr" type="password" name="admin_key" placeholder="کلید محرمانه مالک را وارد کنید" required autocomplete="current-password">
+        <div id="gateNotice" class="adm-alert ok" role="status" hidden></div>
         <div id="gateError" class="adm-alert bad" role="alert" hidden>دسترسی نداری</div>
         <button id="loginSubmitBtn" class="btn primary full" type="submit">ورود به پنل مالک</button>
       </form>
@@ -84,7 +85,7 @@
     </div>
   </div>
 
-  <script src="/js/common.js"></script>
-  <script src="/js/admin.js"></script>
+  <script src="/js/common.js?v=11"></script>
+  <script src="/js/admin.js?v=2"></script>
 </body>
 </html>

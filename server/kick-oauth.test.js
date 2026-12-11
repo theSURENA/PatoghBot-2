@@ -82,6 +82,7 @@ const express = require('express');
 const db = require('./db');
 const kick = require('./kick');
 const routes = require('./routes');
+const botConnect = require('./bot-connect');
 
 const app = express();
 app.set('trust proxy', true);
@@ -346,7 +347,8 @@ test('Concurrent token refreshes for the same channel share one refresh_token re
 // refuse loudly when it is not PATOGHbot.
 
 test('Bot OAuth callback rejects a non-bot account and stores nothing', async () => {
-  const start = await fetch(`${base}/auth/kick/start?role=bot`, {
+  const ticket = botConnect.createTicket('default');
+  const start = await fetch(`${base}/auth/kick/start?role=bot&ticket=${ticket}`, {
     redirect: 'manual',
     headers: {
       'x-forwarded-host': 'patoghbot-2.fly.dev',
@@ -366,7 +368,7 @@ test('Bot OAuth callback rejects a non-bot account and stores nothing', async ()
   });
   assert.equal(cb.status, 302);
   const loc = cb.headers.get('location');
-  assert.match(loc, /^\/dashboard\.html\?auth=failed&failure=[a-f0-9]{32}$/);
+  assert.match(loc, /^\/admin\?auth=failed&failure=[a-f0-9]{32}$/);
   const failureId = new URL(`http://127.0.0.1${loc}`).searchParams.get('failure');
   const failureRes = await fetch(`${base}/auth/kick/failure/${failureId}`);
   assert.equal(failureRes.status, 200);
@@ -387,7 +389,8 @@ test('Bot OAuth callback stores the genuine PATOGHbot account', async () => {
     return prevFetch(url, opts);
   };
   try {
-    const start = await fetch(`${base}/auth/kick/start?role=bot`, {
+    const ticket = botConnect.createTicket('default');
+    const start = await fetch(`${base}/auth/kick/start?role=bot&ticket=${ticket}`, {
       redirect: 'manual',
       headers: {
         'x-forwarded-host': 'patoghbot-2.fly.dev',
@@ -404,11 +407,39 @@ test('Bot OAuth callback stores the genuine PATOGHbot account', async () => {
       },
     });
     assert.equal(cb.status, 302);
-    assert.equal(cb.headers.get('location'), '/dashboard.html?auth=bot');
+    assert.equal(cb.headers.get('location'), '/admin?auth=bot');
     const row = db.prepare('SELECT * FROM bot_account WHERE id = 1').get();
     assert.equal(row.username, 'patoghbot');
     assert.equal(row.kick_user_id, 999001);
   } finally {
     globalThis.fetch = prevFetch;
   }
+});
+
+
+test('Bot OAuth start without an admin ticket is refused (streamers cannot connect the bot)', async () => {
+  const res = await fetch(`${base}/auth/kick/start?role=bot`, {
+    redirect: 'manual',
+    headers: { 'x-forwarded-host': 'patoghbot-2.fly.dev', 'x-forwarded-proto': 'https' },
+  });
+  assert.equal(res.status, 302);
+  const loc = res.headers.get('location');
+  assert.match(loc, /^\/admin\?auth=failed&failure=[a-f0-9]{32}$/);
+  const failureId = new URL(`http://127.0.0.1${loc}`).searchParams.get('failure');
+  const failureJson = await (await fetch(`${base}/auth/kick/failure/${failureId}`)).json();
+  assert.equal(failureJson.error_code, 'bot_connect_admin_only');
+
+  // A consumed ticket cannot be replayed.
+  const ticket = botConnect.createTicket('default');
+  const first = await fetch(`${base}/auth/kick/start?role=bot&ticket=${ticket}`, {
+    redirect: 'manual',
+    headers: { 'x-forwarded-host': 'patoghbot-2.fly.dev', 'x-forwarded-proto': 'https' },
+  });
+  assert.match(first.headers.get('location'), /^https:\/\/id\.kick\.com\/oauth\/authorize\?/);
+  const replay = await fetch(`${base}/auth/kick/start?role=bot&ticket=${ticket}`, {
+    redirect: 'manual',
+    headers: { 'x-forwarded-host': 'patoghbot-2.fly.dev', 'x-forwarded-proto': 'https' },
+  });
+  const replayLoc = replay.headers.get('location');
+  assert.match(replayLoc, /^\/admin\?auth=failed&failure=[a-f0-9]{32}$/);
 });

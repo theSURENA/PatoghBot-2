@@ -26,16 +26,22 @@ function activeToken() {
 
 function miniAppUrl() {
   const explicit = String(process.env.TELEGRAM_MINI_APP_URL || config.telegram.miniAppUrl || '').trim().replace(/^['"]|['"]$/g, '');
-  const candidate = explicit || (config.publicUrl ? `${config.publicUrl}/cockpit-tg.html` : '');
-  if (!candidate) return '';
-  try {
-    const parsed = new URL(candidate);
-    if (!['http:', 'https:'].includes(parsed.protocol)) return '';
-    if (/(^|\.)(freemilk\.app|l\.meta\.ai)$/i.test(parsed.hostname)) return '';
-    return parsed.toString();
-  } catch {
-    return '';
-  }
+  // A Google-hosted (ai.studio) or shelved-build URL in the env is treated
+  // as unset: a streamer hit a Google region error from such a link, so
+  // the Mini App URL always derives from this site's own host instead.
+  const badHost = (u) => /(^|\.)(freemilk\.app|l\.meta\.ai|ai\.studio)$/i.test(u);
+  const usable = (candidate) => {
+    if (!candidate) return '';
+    try {
+      const parsed = new URL(candidate);
+      if (!['http:', 'https:'].includes(parsed.protocol)) return '';
+      if (badHost(parsed.hostname)) return '';
+      return parsed.toString();
+    } catch {
+      return '';
+    }
+  };
+  return usable(explicit) || usable(config.publicUrl ? `${config.publicUrl}/cockpit-tg.html` : '');
 }
 
 async function configureMenuButton() {

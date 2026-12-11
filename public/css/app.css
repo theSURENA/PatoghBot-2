@@ -1707,6 +1707,49 @@ body.page-tg .cmsg .mtime{font-size:12px}
 .monitor-send-row button{flex:none;min-height:40px;padding:8px 16px;border:0;border-radius:var(--r-sm);background:#B5F23D;color:#0B0D10;font-weight:700;font-size:var(--fs-3);cursor:pointer}
 .monitor-send-row button:disabled{opacity:.5;cursor:default}
 .monitor-send-err{margin:0;color:var(--amber);font-size:var(--fs-2)}
+/* Dock header controls: refresh, title edit, category picker (2026-12-11). */
+.mon-title-row{display:flex;align-items:center;gap:6px}
+.mon-title-row p{flex:1;min-width:0;margin:0}
+.mon-icon-btn{flex:none;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:linear-gradient(155deg,rgba(255,255,255,.065) 0%,rgba(255,255,255,.018) 100%),var(--glass-bg);-webkit-backdrop-filter:blur(26px) saturate(175%);backdrop-filter:blur(26px) saturate(175%);box-shadow:var(--glass-specular);color:var(--muted);font-size:14px;cursor:pointer}
+.mon-icon-btn:hover{color:var(--text)}
+.mon-icon-btn.spin{animation:monSpin .7s var(--ease)}
+@keyframes monSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.mon-edit-row{display:flex;gap:8px;align-items:center}
+.mon-edit-row input{flex:1;min-width:0;min-height:36px;padding:6px 10px;border-radius:var(--r-sm);border:1px solid rgba(255,255,255,.45);background:var(--glass-bg);color:var(--text);font-size:15px}
+.mon-edit-row input:focus{outline:2px solid #B5F23D;outline-offset:1px}
+.mon-save-btn{flex:none;min-height:36px;padding:6px 14px;border:0;border-radius:var(--r-sm);background:#B5F23D;color:#0B0D10;font-weight:700;font-size:var(--fs-3);cursor:pointer}
+.mon-save-btn:disabled{opacity:.5;cursor:default}
+.mon-cat-picker{display:flex;flex-direction:column;gap:6px}
+.mon-cat-picker>input{min-height:36px;padding:6px 10px;border-radius:var(--r-sm);border:1px solid rgba(255,255,255,.45);background:var(--glass-bg);color:var(--text);font-size:15px}
+.mon-cat-picker>input:focus{outline:2px solid #B5F23D;outline-offset:1px}
+.mon-cat-results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:180px;overflow-y:auto}
+.mon-cat-item{width:100%;text-align:start;padding:7px 10px;border-radius:var(--r-sm);border:1px solid var(--glass-border-strong);background:rgba(255,255,255,.04);color:var(--text);font-size:var(--fs-3);cursor:pointer}
+.mon-cat-item:hover{border-color:#B5F23D}
+.mon-cat-none{padding:4px 2px;font-size:var(--fs-2)}
+/* New-donation surge: a strong lime wash fills the whole header for a few
+   seconds when a donation lands while the dock is open, then settles into
+   the calmer .fresh card state. Reduced motion: no surge at all. */
+.monitor-head{overflow:hidden}
+.monitor-head.donation-surge{animation:donSurge 5.5s var(--ease) both}
+.monitor-head.donation-surge::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 0%,rgba(181,242,61,.55) 45%,rgba(181,242,61,.85) 55%,transparent 100%);background-size:250% 100%;animation:donSurgeWash 5.5s var(--ease) both}
+.monitor-head.donation-surge .mon-donation{animation:donSurgeCard 5.5s var(--ease) both}
+@keyframes donSurge{0%{box-shadow:0 0 0 0 rgba(181,242,61,0),var(--shadow-card)}12%{box-shadow:0 0 42px 6px rgba(181,242,61,.65),var(--shadow-card)}55%{box-shadow:0 0 30px 4px rgba(181,242,61,.45),var(--shadow-card)}100%{box-shadow:var(--shadow-card),var(--glass-specular)}}
+@keyframes donSurgeWash{0%{background-position:120% 0;opacity:0}10%{opacity:1}45%{background-position:0 0;opacity:.9}100%{background-position:-60% 0;opacity:0}}
+@keyframes donSurgeCard{0%{transform:scale(1)}10%{transform:scale(1.035)}22%{transform:scale(1)}34%{transform:scale(1.025)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion: reduce){
+  .monitor-head.donation-surge,.monitor-head.donation-surge::after,.monitor-head.donation-surge .mon-donation,.mon-icon-btn.spin{animation:none}
+  .monitor-head.donation-surge::after{opacity:0}
+}
+/* Dashboard connection status: small and muted by default; only a step
+   that still needs action stands out (2026-12-11). */
+.dash-conn-grid{gap:6px}
+.dash-conn-grid .status{justify-content:flex-start;padding:4px 10px;font-size:12px;opacity:.72}
+.dash-conn-grid .status.ok{background:transparent;border-color:var(--glass-border);color:var(--muted)}
+.dash-conn-grid .status.ok i{box-shadow:none}
+.dash-conn-grid .status:not(.ok){opacity:1}
+.dash-meta .status.ok{background:transparent;border-color:var(--glass-border);color:var(--muted)}
+.dash-meta .status.ok i{box-shadow:none}
+.social-fetched{font-size:var(--fs-1)}
 
 /* ---- Push B (دور چهارم، UI) — بدون بازطراحی؛ فقط اصلاح‌های فهرست‌شده ---- */
 

@@ -394,6 +394,7 @@ for (const [table, col] of [
   ['channels', 'chatroom_id INTEGER'],
   ['channels', 'avatar_url TEXT'],
   ['channels', 'followers_count INTEGER NOT NULL DEFAULT 0'],
+  ['channels', 'followers_updated_at INTEGER'],
 ]) {
   const name = col.split(' ')[0];
   const has = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === name);

@@ -164,7 +164,8 @@ test('GET /api/chat/status وضعیت زنده چت و مادریتور را م�
   assert.equal(typeof r.body.listening, 'boolean');
   assert.equal(r.body.mod_status, 'verified');
   assert.equal(r.body.bot_connected, true);
-  assert.equal(r.body.bot_username, 'PATOGHbot');
+  // 2026-12-11: streamers see bot_connected only, no bot internals.
+  assert.equal('bot_username' in r.body, false);
 });
 
 test('GET /api/chat/status بدون ورود 401 می‌دهد', async () => {

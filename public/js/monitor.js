@@ -89,6 +89,7 @@
     var donationKey = last ? (last.donor + '|' + last.amount + '|' + last.created_at) : null;
     if (donationKey && donationKey !== lastDonationKey) {
       // A new donation just landed — light the card up so it is obvious.
+      var arrivedWhileOpen = lastDonationKey !== null;
       lastDonationKey = donationKey;
       donationCard.classList.add('fresh');
       donationNew.hidden = false;
@@ -96,6 +97,17 @@
         donationCard.classList.remove('fresh');
         donationNew.hidden = true;
       }, DONATION_FRESH_MS);
+      if (arrivedWhileOpen) {
+        // Strong lime surge across the whole header for a few seconds so
+        // the streamer cannot miss it mid-game; settles into .fresh.
+        var head = document.getElementById('monHead');
+        if (head) {
+          head.classList.remove('donation-surge');
+          void head.offsetWidth; // restart the animation on back-to-back donations
+          head.classList.add('donation-surge');
+          setTimeout(function () { head.classList.remove('donation-surge'); }, 5500);
+        }
+      }
     }
     var now = Date.now();
     var chat = d.chat || [];
@@ -182,6 +194,113 @@
   }
   sendBtn.addEventListener('click', send);
   input.addEventListener('keydown', function (e) { if (e.key === 'Enter') send(); });
+
+  // Header controls: manual refresh, title edit, category picker — all
+  // behind the same private token, through the cockpit's own server path.
+  var monErr = document.getElementById('monErr');
+  function showErr(msg) {
+    if (!monErr) return;
+    monErr.textContent = msg || '';
+    monErr.hidden = !msg;
+  }
+  function postJson(path, payload) {
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ token: token }, payload)),
+      cache: 'no-store',
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error(d.message || 'درخواست ناموفق بود');
+        return d;
+      });
+    });
+  }
+
+  var refreshBtn = document.getElementById('monRefresh');
+  if (refreshBtn) refreshBtn.addEventListener('click', function () {
+    refreshBtn.classList.add('spin');
+    tick();
+    setTimeout(function () { refreshBtn.classList.remove('spin'); }, 700);
+  });
+
+  var titleRow = document.getElementById('monTitleRow');
+  var titleInput = document.getElementById('monTitleInput');
+  var titleSave = document.getElementById('monTitleSave');
+  document.getElementById('monTitleEdit').addEventListener('click', function () {
+    titleInput.value = document.getElementById('monTitle').textContent === '—' ? '' : document.getElementById('monTitle').textContent;
+    titleRow.hidden = false;
+    titleInput.focus();
+    titleInput.select();
+  });
+  document.getElementById('monTitleCancel').addEventListener('click', function () { titleRow.hidden = true; showErr(''); });
+  function saveTitle() {
+    var title = titleInput.value.trim().slice(0, 140);
+    if (!title) { showErr('عنوان خالی است'); return; }
+    titleSave.disabled = true;
+    showErr('');
+    postJson('/api/monitor/title', { title: title })
+      .then(function () { titleRow.hidden = true; tick(); })
+      .catch(function (e) { showErr(e.message); })
+      .finally(function () { titleSave.disabled = false; });
+  }
+  titleSave.addEventListener('click', saveTitle);
+  titleInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') saveTitle(); });
+
+  var catPicker = document.getElementById('monCatPicker');
+  var catSearch = document.getElementById('monCatSearch');
+  var catResults = document.getElementById('monCatResults');
+  var catConfirm = document.getElementById('monCatConfirm');
+  var catSelected = document.getElementById('monCatSelected');
+  var catSave = document.getElementById('monCatSave');
+  var pickedCategory = null;
+  var catSearchTimer = 0;
+  document.getElementById('monCatEdit').addEventListener('click', function () {
+    catPicker.hidden = !catPicker.hidden;
+    if (!catPicker.hidden) catSearch.focus();
+  });
+  document.getElementById('monCatCancel').addEventListener('click', function () {
+    catPicker.hidden = true;
+    catConfirm.hidden = true;
+    pickedCategory = null;
+    showErr('');
+  });
+  catSearch.addEventListener('input', function () {
+    clearTimeout(catSearchTimer);
+    var q = catSearch.value.trim();
+    if (q.length < 3) { catResults.innerHTML = ''; return; }
+    catSearchTimer = setTimeout(function () {
+      fetch('/api/monitor/categories?token=' + encodeURIComponent(token) + '&q=' + encodeURIComponent(q), { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+        .then(function (d) {
+          catResults.innerHTML = (d.items || []).map(function (c) {
+            return '<li><button type="button" class="mon-cat-item" data-id="' + esc(c.id) + '" data-name="' + esc(c.name) + '">' + esc(c.name) + '</button></li>';
+          }).join('') || '<li class="muted mon-cat-none">کتگوری‌ای پیدا نشد</li>';
+          Array.prototype.forEach.call(catResults.querySelectorAll('.mon-cat-item'), function (btn) {
+            btn.addEventListener('click', function () {
+              pickedCategory = { id: Number(btn.getAttribute('data-id')), name: btn.getAttribute('data-name') };
+              catSelected.textContent = 'کتگوری تازه: ' + pickedCategory.name;
+              catConfirm.hidden = false;
+            });
+          });
+        })
+        .catch(function () { catResults.innerHTML = '<li class="muted mon-cat-none">جستجو ناموفق بود</li>'; });
+    }, 350);
+  });
+  catSave.addEventListener('click', function () {
+    if (!pickedCategory) return;
+    catSave.disabled = true;
+    showErr('');
+    postJson('/api/monitor/category', { category_id: pickedCategory.id, name: pickedCategory.name })
+      .then(function () {
+        catPicker.hidden = true;
+        catConfirm.hidden = true;
+        pickedCategory = null;
+        tick();
+      })
+      .catch(function (e) { showErr(e.message); })
+      .finally(function () { catSave.disabled = false; });
+  });
 
   tick();
   setInterval(tick, 5000);

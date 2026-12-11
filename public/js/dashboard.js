@@ -466,6 +466,9 @@
     renderGoal(d.goal);
     renderSongs(d.songs);
     renderSocial(d.social || []);
+    if (!demoMode && (d.social || []).some((n) => n.handle)) {
+      api('/social/stats').then((r) => { if (r?.items) renderSocial(r.items); }).catch(() => {});
+    }
     renderMonitor(d.monitor || null);
     if (d.quota) $('#quota').textContent = `${toFa(d.quota.used)} از ${toFa(d.quota.limit)} پیام امروز`;
   }
@@ -694,8 +697,15 @@
     }
   }
 
-  // Social links (round-4 §9): the server never invents follower counts —
-  // every network shows its link (or «ثبت نشده») and «آمار در دسترس نیست».
+  // Social links (round-4 §9): real follower/subscriber numbers come from
+  // /social/stats (Telegram/YouTube public pages, cached server-side);
+  // anything unavailable shows «آمار در دسترس نیست» — never invented.
+  function socialValueText(n) {
+    if (typeof n.followers === 'number') return `${fmt(n.followers)} دنبال‌کننده`;
+    if (n.stats_available && n.stats_text) return n.stats_text;
+    return null;
+  }
+
   function renderSocial(list) {
     const box = $('#socialList');
     const grid = $('#dashSocialGrid');
@@ -715,7 +725,8 @@
         } else {
           info.append(el('div', 'muted', 'آیدی ثبت نشده — دستوری ساخته نمی‌شود.'));
         }
-        info.append(el('div', 'muted', typeof n.followers === 'number' ? `${fmt(n.followers)} دنبال‌کننده` : 'آمار دنبال‌کننده در دسترس نیست.'));
+        info.append(el('div', 'muted', socialValueText(n) || 'آمار دنبال‌کننده در دسترس نیست.'));
+        if (n.fetched_at) info.append(el('div', 'muted social-fetched', `آمار گرفته‌شده ${ago(n.fetched_at)}`));
         box.append(line(info, el('small', 'muted', n.handle ? `@${n.handle}` : '—')));
       });
       if (!box.children.length) {
@@ -728,11 +739,12 @@
         const card = el('article', 'social-stat-card');
         const head = el('div', 'social-stat-head');
         head.append(el('span', '', n.label), el('span', 'ltr', n.handle ? `@${n.handle}` : 'ثبت نشده'));
-        const val = el('b', '', typeof n.followers === 'number' ? `${fmt(n.followers)} دنبال‌کننده` : 'آمار در دسترس نیست');
+        const val = el('b', '', socialValueText(n) || 'آمار در دسترس نیست');
         const note = el('small', '', n.url
           ? `دستورها: ${(n.commands || []).map((c) => `!${c}`).join('، ')}`
           : 'برای ساخت دستور چت آیدی را ثبت کنید');
         card.append(head, val, note);
+        if (n.fetched_at) card.append(el('small', 'muted social-fetched', `آمار گرفته‌شده ${ago(n.fetched_at)}`));
         grid.append(card);
       });
       if (!grid.children.length) {
@@ -811,27 +823,19 @@
       $('#notice').textContent = msgs[notice];
     }
 
+    // Only the streamer's own moderation scope is theirs to fix; the bot
+    // account is connected once by the site owner in the admin panel.
     const scopeNotice = $('#scopeNotice');
-    if (scopeNotice && me.role === 'owner' && (me.moderation_ban_ready === false || (me.bot && me.moderation_delete_ready === false))) {
+    if (scopeNotice && me.role === 'owner' && me.moderation_ban_ready === false) {
       scopeNotice.hidden = false;
       scopeNotice.className = 'notice';
       scopeNotice.replaceChildren();
-      if (me.moderation_ban_ready === false) {
-        scopeNotice.append(document.createTextNode('برای فعال‌کردن بن و تایم‌اوت مستقیم از کاکپیت، در صورت فعال‌بودن moderation:ban در اپ Kick با دسترسی مادریشن وارد شوید. '));
-        const a = document.createElement('a');
-        a.className = 'btn sm';
-        a.href = '/auth/kick/start?role=streamer&scope=moderation';
-        a.textContent = 'اتصال با دسترسی مادریشن';
-        scopeNotice.append(a);
-      }
-      if (me.bot && me.moderation_delete_ready === false) {
-        scopeNotice.append(document.createTextNode(' برای حذف پیام توسط ربات، حساب ربات را با دسترسی مادریشن متصل کنید. '));
-        const b = document.createElement('a');
-        b.className = 'btn sm ghost';
-        b.href = '/auth/kick/start?role=bot&scope=moderation';
-        b.textContent = 'اتصال ربات با دسترسی مادریشن';
-        scopeNotice.append(b);
-      }
+      scopeNotice.append(document.createTextNode('برای فعال‌کردن بن و تایم‌اوت مستقیم از کاکپیت، در صورت فعال‌بودن moderation:ban در اپ Kick با دسترسی مادریشن وارد شوید. '));
+      const a = document.createElement('a');
+      a.className = 'btn sm';
+      a.href = '/auth/kick/start?role=streamer&scope=moderation';
+      a.textContent = 'اتصال با دسترسی مادریشن';
+      scopeNotice.append(a);
     }
     $('#chName').textContent = me.channel.slug;
     if ($('#chAvatarWrap')) {
@@ -846,7 +850,7 @@
       }
     }
     initWorkspaceTabs();
-    setStatus($('#botState'), !!me.bot, me.bot ? `ربات: ${me.bot.username}` : 'ربات هنوز وصل نیست');
+    setStatus($('#botState'), me.bot_connected ? 'ok' : '', me.bot_connected ? 'ربات: متصل' : 'ربات در حال آماده‌سازی است');
     applyDonofaStatus(me.donofa_status, me.donofa_ready);
     $('#quota').textContent = `${toFa(me.quota.used)} از ${toFa(me.quota.limit)} پیام امروز`;
     if (me.role === 'owner') {

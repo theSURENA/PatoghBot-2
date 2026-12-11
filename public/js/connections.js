@@ -209,20 +209,15 @@
     if (scopeNotice) {
       scopeNotice.replaceChildren();
       const needBan = me?.role === 'owner' && me.moderation_ban_ready === false;
-      const needDelete = me?.role === 'owner' && !!me.bot && me.moderation_delete_ready === false;
-      scopeNotice.hidden = !needBan && !needDelete;
+      // The bot account is connected once by the site owner in the admin
+      // panel — streamers never see that step or an action for it.
+      scopeNotice.hidden = !needBan;
       scopeNotice.className = 'notice u-mt10';
       if (needBan) {
         scopeNotice.append(document.createTextNode('برای بن و تایم‌اوت مستقیم از کاکپیت، ابتدا «moderation:ban» را در اپ Kick فعال کرده و با دسترسی مادریشن وارد شوید. '));
         const a = el('a', 'btn sm', 'اتصال با دسترسی مادریشن');
         a.href = '/auth/kick/start?role=streamer&scope=moderation';
         scopeNotice.append(a);
-      }
-      if (needDelete) {
-        scopeNotice.append(document.createTextNode(' برای حذف پیام توسط ربات، حساب ربات را با دسترسی مادریشن متصل کنید. '));
-        const b = el('a', 'btn sm ghost', 'اتصال ربات با دسترسی مادریشن');
-        b.href = '/auth/kick/start?role=bot&scope=moderation';
-        scopeNotice.append(b);
       }
     }
 
@@ -333,7 +328,9 @@
             applyModVisual('verified');
             if (me.settings) me.settings.bot_mod_status = 'verified';
           }
-          if (!cs.bot_connected) setStatus('#chatLiveStatus', 'bad', 'حساب ربات متصل نیست');
+          const readyNote = $('#botReadyNote');
+          if (readyNote) readyNote.hidden = !!cs.bot_connected;
+          if (!cs.bot_connected) setStatus('#chatLiveStatus', '', 'ربات در حال آماده‌سازی است');
           else if (cs.listening) setStatus('#chatLiveStatus', 'ok', 'در چت هستم');
           else setStatus('#chatLiveStatus', 'retry', 'شنود چت وصل نیست — دوباره بررسی کنید');
         } catch {
