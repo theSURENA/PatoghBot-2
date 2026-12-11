@@ -842,36 +842,31 @@
       $('#chAvatarWrap').replaceChildren(avatarNode(me.avatar_url || me.own_channel?.avatar_url || me.channel?.avatar_url, me.channel.slug, 'user-avatar'));
     }
     $('#planName').textContent = me.plan.name;
+    // Item G: moderators see everything operational; only the short
+    // owner-only list (marked data-owner-only) stays hidden for them.
     if (me.role === 'moderator') {
       document.querySelectorAll('[data-owner-only]').forEach((n) => { n.hidden = true; });
-      const tabs = document.querySelector('.tabs');
-      if (tabs) {
-        tabs.querySelectorAll('a[data-owner-only], a[href="#personality"], a[href="#plans-sec"], a[href="#donations"]').forEach((a) => a.remove());
-      }
     }
     initWorkspaceTabs();
     setStatus($('#botState'), me.bot_connected ? 'ok' : '', me.bot_connected ? 'ربات: متصل' : 'ربات در حال آماده‌سازی است');
     applyDonofaStatus(me.donofa_status, me.donofa_ready);
     $('#quota').textContent = `${toFa(me.quota.used)} از ${toFa(me.quota.limit)} پیام امروز`;
-    if (me.role === 'owner') {
-      if (me.settings_error) renderSettingsError(me.settings_error);
-      else fillSettings(me.settings);
-      renderPlans(me.plans, me.plan.id);
-    }
+    if (me.settings_error) renderSettingsError(me.settings_error);
+    else fillSettings(me.settings);
+    if (me.plans?.length) renderPlans(me.plans, me.plan.id);
 
-    const ownerTasks = me.role === 'owner'
-      ? [
-          loadDonationSettings(),
-          loadModerators(),
-          loadRewards(),
-          loadOverlay(),
-          loadReports(),
-          Promise.all([
-            api('/telegram').catch(() => null),
-            fetch('/api/status', { cache: 'no-store' }).then((r) => r.json()).catch(() => ({})),
-          ]).then(([tgRes, st]) => renderDashTgQuick(tgRes, st?.telegram_ready !== false)),
-        ]
-      : [];
+    const ownerTasks = [
+      loadDonationSettings(),
+      ...(me.role === 'moderator' ? [] : [loadModerators()]),
+      loadRewards(),
+      loadOverlay(),
+      loadReports(),
+      loadHistory(),
+      Promise.all([
+        api('/telegram').catch(() => null),
+        fetch('/api/status', { cache: 'no-store' }).then((r) => r.json()).catch(() => ({})),
+      ]).then(([tgRes, st]) => renderDashTgQuick(tgRes, st?.telegram_ready !== false)),
+    ];
     await Promise.all([loadDashboard(), loadCommands(), loadBuiltins(), loadTimers(), loadRafflesAndPolls(), loadModChannels(me.channel.slug), ...ownerTasks]);
     PB.guardSoon();
     connect();
@@ -1049,6 +1044,24 @@
       list.append(row);
     });
     empty(list, { icon: 'clock', title: 'هنوز استریمی ثبت نشده', note: 'بعد از اولین استریم متصل، گزارش هر جلسه اینجا ذخیره می‌شود.' });
+  }
+
+  async function loadHistory() {
+    const box = $('#historyList');
+    if (!box || demoMode) return;
+    try {
+      const d = await api('/history');
+      box.replaceChildren();
+      (d.items || []).forEach((h) => {
+        const row = el('div', 'lrow');
+        const info = el('div', 'grow');
+        info.append(el('span', '', h.details || h.action));
+        info.append(el('small', 'muted u-ms8', `· ${h.actor || '—'} (${h.actor_role_label || h.actor_role})`));
+        row.append(info, el('small', 'muted', `${ago(h.created_at)} · ${new Date(h.created_at).toLocaleString('fa-IR')}`));
+        box.append(row);
+      });
+      empty(box, { icon: 'shield', title: 'هنوز تغییری ثبت نشده', note: 'ورودها و تغییر تنظیمات اینجا دیده می‌شود.' });
+    } catch { /* history is best-effort */ }
   }
 
   async function loadReports() {
@@ -1287,6 +1300,21 @@
     });
   });
   $('#rewardCancel')?.addEventListener('click', resetRewardForm);
+
+  $('#pointsAdjustForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      const r = await api('/points/adjust', {
+        method: 'POST',
+        body: { username: $('#pointsUser').value.trim(), delta: Number($('#pointsDelta').value) },
+      });
+      toast(`امتیاز ${r.username}: ${r.applied > 0 ? '+' : ''}${fmt(r.applied)} (موجودی: ${fmt(r.points)})`);
+      e.target.reset();
+      await Promise.all([loadDashboard(), loadHistory()]);
+    });
+  });
+
+  $('#refreshHistoryBtn')?.addEventListener('click', () => run(loadHistory));
 
   $('#modForm')?.addEventListener('submit', (e) => {
     e.preventDefault();

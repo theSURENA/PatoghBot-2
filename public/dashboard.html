@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=14">
+<link rel="stylesheet" href="/css/app.css?v=15">
 </head>
 <body class="page-dashboard">
 <a class="skip" href="#app">رفتن به داشبورد</a>
@@ -88,14 +88,15 @@
           <a href="#timers">تایمرها</a>
           <a href="#points">امتیاز و فروشگاه</a>
           <a href="#channelpoints">چنل‌پوینت‌ها</a>
-          <a href="#donations" data-owner-only>دونیت و هدف</a>
-          <a href="#reports" data-owner-only>گزارش و نمودارها</a>
+          <a href="#donations">دونیت و هدف</a>
+          <a href="#reports">گزارش و نمودارها</a>
           <a href="#songs">صف آهنگ</a>
-          <a href="#personality" data-owner-only>شخصیت ربات</a>
-          <a href="#social" data-owner-only>شبکه‌های اجتماعی و مانیتور</a>
+          <a href="#personality">شخصیت ربات</a>
+          <a href="#social">شبکه‌های اجتماعی و مانیتور</a>
           <a href="#moderators-sec" data-owner-only>مادریتورها</a>
           <a href="#plans-sec" data-owner-only>پلن</a>
-          <a href="#overlays" data-owner-only>هشدارهای OBS</a>
+          <a href="#overlays">هشدارهای OBS</a>
+          <a href="#history">تاریخچه تغییرات</a>
           <a href="/smart.html">پاتوق باهوش</a>
         </nav>
 
@@ -122,7 +123,7 @@
             <a class="btn sm kick" id="setupJumpBtn" href="/connections.html">ادامه راه‌اندازی</a>
           </div>
 
-          <section class="card bot-power-card u-mt10" id="botPowerCard" data-owner-only>
+          <section class="card bot-power-card u-mt10" id="botPowerCard">
             <div class="row between">
               <div>
                 <h2 class="u-fs-h4-m0">وضعیت کلی پاتوق‌بات</h2>
@@ -192,7 +193,7 @@
               </div>
               <div class="event-feed u-mt10" id="dashEvents"></div>
             </section>
-            <section class="card" id="dashSocialCard" data-owner-only>
+            <section class="card" id="dashSocialCard">
               <div class="row between">
                 <h3 class="u-m0">شبکه‌های اجتماعی و آمار</h3>
                 <button class="btn sm ghost" id="refreshSocialBtn" type="button">به‌روزرسانی آمار</button>
@@ -201,7 +202,7 @@
               <div class="social-stat-grid" id="dashSocialGrid"></div>
             </section>
           </div>
-          <section class="card u-mt14" id="overviewGoalCard" data-owner-only>
+          <section class="card u-mt14" id="overviewGoalCard">
             <div class="row between">
               <div>
                 <h3 class="u-m0">هدف دونیت فعال</h3>
@@ -226,7 +227,7 @@
             <div class="card"><h3>لیدربورد</h3><div id="leaderboard"></div></div>
             <div class="card"><h3>برگشتند (۲۴ ساعت)</h3><div id="returning"></div></div>
             <div class="card"><h3>مدتی نیامدند</h3><div id="absent"></div></div>
-            <div class="card" data-owner-only>
+            <div class="card">
               <h3>فروشگاه امتیازی</h3>
               <div id="rewardList"></div>
               <form class="stack u-mt12" id="rewardForm">
@@ -240,7 +241,16 @@
               </form>
               <p class="muted u-fs13">جایزه‌ها با امتیاز چت خریداری می‌شوند؛ درخواست‌ها برای تحویل دستی هستند و پرداخت پولی ندارند.</p>
             </div>
-            <div class="card" data-owner-only><h3>درخواست‌های خرید</h3><div id="redemptionList"></div></div>
+            <div class="card"><h3>درخواست‌های خرید</h3><div id="redemptionList"></div></div>
+            <div class="card">
+              <h3>مدیریت امتیاز بیننده</h3>
+              <form class="stack" id="pointsAdjustForm">
+                <input id="pointsUser" maxlength="30" placeholder="نام کاربری Kick بیننده" required>
+                <input id="pointsDelta" type="number" step="1" placeholder="مقدار تغییر؛ مثبت برای افزودن، منفی برای کم‌کردن" required>
+                <button class="btn sm" type="submit">اعمال تغییر امتیاز</button>
+              </form>
+              <p class="muted u-fs13">موجودی از صفر کمتر نمی‌شود و تغییر در تاریخچه تغییرات ثبت می‌شود.</p>
+            </div>
           </div>
         </section>
 
@@ -254,7 +264,7 @@
           </div>
         </section>
 
-        <section class="dsec" id="reports" data-owner-only hidden>
+        <section class="dsec" id="reports" hidden>
           <h2>گزارش و نمودار استریم‌ها</h2>
           <div class="rep-highlights" id="reportHighlights"></div>
           <div class="cols">
@@ -270,7 +280,7 @@
           </div>
         </section>
 
-        <section class="dsec" id="donations" data-owner-only hidden>
+        <section class="dsec" id="donations" hidden>
           <div class="dsec-head">
             <h2>دونیت و هدف</h2>
             <button class="btn sm ghost" id="syncDonofaBtn" type="button">همگام‌سازی فوری دونوفا</button>
@@ -295,7 +305,7 @@
             </div>
             <div class="card"><h3>آخرین دونیت‌ها</h3><div id="donationsList"></div></div>
             <div class="card"><h3>برترین دونیت‌ها</h3><div id="top"></div></div>
-            <div class="card" data-owner-only>
+            <div class="card">
               <h3>تنظیمات هدف و تشکر</h3>
               <form class="stack" id="donGoalForm">
                 <input id="goalTitleIn" maxlength="100" placeholder="عنوان هدف (خالی = هدف دونوفا)">
@@ -407,7 +417,7 @@
           </div>
         </section>
 
-        <section class="dsec" id="personality" data-owner-only hidden>
+        <section class="dsec" id="personality" hidden>
           <h2>شخصیت ربات و فیلترها</h2>
           <div class="cols">
             <div class="card">
@@ -449,7 +459,7 @@
               </form>
               <div class="row u-mt14">
                 <button class="btn sm ghost" id="exportSettings" type="button">گرفتن نسخه‌ی تنظیمات</button>
-                <button class="btn sm ghost" id="importSettingsBtn" type="button">واردکردن فایل</button>
+                <button class="btn sm ghost" id="importSettingsBtn" type="button" data-owner-only>واردکردن فایل</button>
                 <input id="settingsImport" type="file" accept="application/json,.json" hidden>
               </div>
               <p class="muted u-fs13">فایل شامل تنظیمات، دستورها و تایمرهاست؛ کلیدها و توکن‌ها صادر نمی‌شوند. واردکردن، همین سه بخش را جایگزین می‌کند.</p>
@@ -461,7 +471,7 @@
           </div>
         </section>
 
-        <section class="dsec" id="social" data-owner-only hidden>
+        <section class="dsec" id="social" hidden>
           <h2>شبکه‌های اجتماعی و مانیتور</h2>
           <div class="cols">
             <div class="card">
@@ -476,7 +486,7 @@
               <p class="muted u-fs13">فقط آیدی را بنویسید، بدون @ و بدون نشانی کامل. با ذخیره، دستورهای چت به‌صورت خودکار ساخته می‌شوند: <bdi>!insta</bdi> و <bdi>!اینستا</bdi>، <bdi>!x</bdi> و <bdi>!ایکس</bdi>، <bdi>!telegram</bdi> و <bdi>!تلگرام</bdi>، <bdi>!youtube</bdi> و <bdi>!یوتیوب</bdi> — فقط برای شبکه‌هایی که آیدی دارند.</p>
               <div id="socialList"></div>
             </div>
-            <div class="card">
+            <div class="card" data-owner-only>
               <h3>مانیتور خصوصی OBS</h3>
               <p>مانیتور، پنل خصوصی استریمر است؛ روی استریم دیده نمی‌شود و فقط در داک مرورگر OBS باز می‌شود. پیوند آن فقط خواندنی است و کلید دسترسی کانال شماست؛ آن را عمومی نکنید.</p>
               <div class="row">
@@ -492,6 +502,15 @@
           </div>
         </section>
 
+        <section class="dsec" id="history" hidden>
+          <div class="dsec-head">
+            <h2>تاریخچه تغییرات</h2>
+            <button class="btn sm ghost" id="refreshHistoryBtn" type="button">به‌روزرسانی</button>
+          </div>
+          <p class="muted">چه کسی وارد شد و چه چیزی را تغییر داد — صاحب کانال، مادریتورها و ادمین سایت. آخرین ۱۰۰ مورد.</p>
+          <div class="card"><div id="historyList"></div></div>
+        </section>
+
         <section class="dsec" id="moderators-sec" data-owner-only hidden>
           <h2>مادریتورها</h2>
           <div class="cols">
@@ -505,7 +524,7 @@
                 <input id="modName" maxlength="30" placeholder="نام کاربری Kick مادریتور" required>
                 <button class="btn sm" type="submit">افزودن</button>
               </form>
-              <p class="muted u-fs13">مادریتور با حساب Kick خودش وارد می‌شود، فقط این کانال را می‌بیند و پیام‌هایش در چت با نام خودش فرستاده می‌شود. تنظیمات، کلید دونوفا و اتصال تلگرام فقط برای شما باز است.</p>
+              <p class="muted u-fs13">مادریتور با حساب Kick خودش وارد می‌شود و تقریباً همه‌ی بخش‌های عملیاتی داشبورد و کاکپیت را دارد؛ پیام‌هایش در چت با نام خودش فرستاده می‌شود. فقط کلید Donofa، اتصال/قطع تلگرام و Kick، مدیریت فهرست مادریتورها، پیوند مانیتور و پلن فقط برای صاحب کانال است. همه‌ی کارهای مادریتور در «تاریخچه تغییرات» ثبت می‌شود.</p>
             </div>
           </div>
         </section>
@@ -520,7 +539,7 @@
           </div>
         </section>
 
-        <section class="dsec" id="overlays" data-owner-only hidden>
+        <section class="dsec" id="overlays" hidden>
           <h2>هشدارهای OBS</h2>
           <div class="cols">
             <div class="card">
@@ -542,9 +561,9 @@
   </div>
 </main>
 
-<script src="/js/common.js?v=11"></script>
-<script src="/js/dashboard.js?v=11"></script>
-<script src="/js/support-chat.js?v=2"></script>
+<script src="/js/common.js?v=12"></script>
+<script src="/js/dashboard.js?v=12"></script>
+<script src="/js/support-chat.js?v=3"></script>
 <script src="/js/notifications.js?v=1"></script>
 </body>
 </html>

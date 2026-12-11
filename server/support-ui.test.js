@@ -14,7 +14,7 @@ const htmlPages = ['index.html', 'dashboard.html', 'cockpit.html'].map(
 );
 
 test('widget uses the site tokens', () => {
-  for (const token of ['#B5F23D', '#0B0D10', '#14181d', 'rgba(255,255,255,.12)']) {
+  for (const token of ['var(--g)', 'var(--bg)', 'var(--glass-elevated)', 'var(--glass-border)', 'var(--text)', 'var(--muted)', 'var(--shadow-float)', 'var(--shadow-green)']) {
     assert.ok(src.includes(token), 'missing site token ' + token);
   }
 });
@@ -32,10 +32,10 @@ test('panel sizing uses dvh, never vh', () => {
 });
 
 test('typography and radius match the site tokens (--fs-3/--fs-4/--r-lg)', () => {
-  assert.ok(src.includes("borderRadius: '16px'"), 'panel radius must be 16px (--r-lg)');
+  assert.ok(src.includes("borderRadius: 'var(--r-lg)'"), 'panel radius must be --r-lg');
   assert.ok(src.includes("borderRadius: '14px'"), 'bubbles radius must be 14px');
-  assert.ok(src.includes("fontSize: '15px'"), 'header title must be 15px (--fs-4)');
-  assert.ok(src.includes("fontSize: '14px'"), 'body/bubbles/input must be 14px (--fs-3)');
+  assert.ok(src.includes("fontSize: 'var(--fs-4)'"), 'header title must be --fs-4');
+  assert.ok(src.includes("fontSize: 'var(--fs-3)'"), 'body/bubbles must be --fs-3');
   assert.ok(src.includes("lineHeight: '1.7'"), 'bubble line-height must be 1.7');
 });
 
@@ -65,7 +65,7 @@ test('long words/URLs wrap inside bubbles', () => {
 
 test('pages load the bumped widget version', () => {
   for (const html of htmlPages) {
-    assert.ok(html.includes('/js/support-chat.js?v=2'), 'page must reference support-chat.js?v=2');
-    assert.ok(!html.includes('/js/support-chat.js?v=1'), 'stale ?v=1 reference remains');
+    assert.ok(html.includes('/js/support-chat.js?v=3'), 'page must reference support-chat.js?v=3');
+    assert.ok(!html.includes('/js/support-chat.js?v=2'), 'stale ?v=2 reference remains');
   }
 });

@@ -15,6 +15,9 @@ const telegram = require('./telegram');
 const kickChat = require('./kick-chat');
 const donofa = require('./donofa');
 const botConnect = require('./bot-connect');
+const session = require('./session');
+const audit = require('./audit');
+const bugReports = require('./bug-reports');
 
 const router = express.Router();
 const ADMIN_SESSION_TTL_MS = 12 * 3600e3;
@@ -182,6 +185,7 @@ router.get('/api/overview', (req, res) => {
     },
     api_usage: apiMetrics,
     support_open: openQuestions,
+    bug_reports_open: bugReports.openCount(),
     errors_24h: recentErrors24h,
     system: {
       db_ok: dbOk,
@@ -280,6 +284,7 @@ router.patch('/api/streamers/:id/plan', (req, res) => {
   if (!ch) throw httpError(404, 'استریمر پیدا نشد');
   db.prepare('UPDATE channels SET plan = ? WHERE id = ?').run(plan, id);
   adminStore.recordAudit(req.adminActor, 'streamer_plan_change', `${ch.slug} (#${id})`, `${ch.plan} -> ${plan}`, clientIp(req));
+  audit.record(id, 'ادمین سایت', 'admin', 'plan_change', `تغییر پلن کانال به ${plan}`);
   res.json({ ok: true, channel_id: id, plan, plan_details: planOf(plan) });
 });
 
@@ -292,6 +297,7 @@ router.patch('/api/streamers/:id/bot', (req, res) => {
   const next = updateSettings(id, { bot_enabled: enabled });
   realtime.publish(id, 'settings', next);
   adminStore.recordAudit(req.adminActor, 'streamer_bot_toggle', `${ch.slug} (#${id})`, enabled ? 'روشن شد' : 'خاموش شد', clientIp(req));
+  audit.record(id, 'ادمین سایت', 'admin', 'bot_toggle', enabled ? 'روشن کردن ربات از پنل ادمین' : 'خاموش کردن ربات از پنل ادمین');
   res.json({ ok: true, channel_id: id, bot_enabled: next.bot_enabled });
 });
 
@@ -312,7 +318,55 @@ router.patch('/api/streamers/:id/feature', (req, res) => {
     `${feature} => ${req.body.enabled ? 'فعال' : 'غیرفعال'}`,
     clientIp(req),
   );
+  audit.record(id, 'ادمین سایت', 'admin', 'feature_toggle', `قابلیت ${feature}: ${req.body.enabled ? 'فعال' : 'غیرفعال'} (پنل ادمین)`);
   res.json({ ok: true, channel_id: id, feature, enabled: req.body.enabled, admin_disabled_features: next.admin_disabled_features });
+});
+
+// ---------- 2b. Admin view-as + bug reports ----------
+
+// Enter a streamer's dashboard/cockpit as admin (item C). Creates a normal
+// session row with role 'admin' bound to the target channel and sets it as
+// the pb_session cookie; the browser's own streamer session (if any) is
+// stashed in pb_prev_session and restored on exit (POST /api/view-as/exit).
+// Entry is audit-logged in the channel's own history and the admin audit.
+router.post('/api/streamers/:id/view-as', (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const ch = getChannel(id);
+  if (!ch) throw httpError(404, 'استریمر پیدا نشد');
+  const target = req.body?.target === 'cockpit' ? '/cockpit.html' : '/dashboard.html';
+  const cookies = [];
+  const prevToken = (() => {
+    const header = req.headers.cookie || '';
+    for (const part of header.split(';')) {
+      const i = part.indexOf('=');
+      if (i > 0 && part.slice(0, i).trim() === 'pb_session') return decodeURIComponent(part.slice(i + 1).trim());
+    }
+    return null;
+  })();
+  const prevRow = prevToken
+    ? db.prepare("SELECT token FROM sessions WHERE token = ? AND role != 'admin' AND expires_at > ?").get(prevToken, Date.now())
+    : null;
+  if (prevRow) {
+    cookies.push(`pb_prev_session=${prevToken}; Path=/; HttpOnly; ${session.cookieAttrs(req)}; Max-Age=${session.TTL_MS / 1000}`);
+  }
+  cookies.push(session.setCookie(req, session.createSession(id, 'admin', null)));
+  res.setHeader('Set-Cookie', cookies);
+  adminStore.recordAudit(req.adminActor, 'admin_view_as', `${ch.slug} (#${id})`, `ورود به ${target === '/cockpit.html' ? 'کاکپیت' : 'داشبورد'} کانال`, clientIp(req));
+  audit.record(id, 'ادمین سایت', 'admin', 'admin_view_enter', 'ورود ادمین به داشبورد/کاکپیت کانال');
+  res.json({ ok: true, channel_id: id, slug: ch.slug, redirect: target });
+});
+
+// !باگ reports from chat (item A): list + resolve, admin-only.
+router.get('/api/bug-reports', (req, res) => {
+  const status = ['open', 'resolved'].includes(req.query.status) ? req.query.status : '';
+  res.json({ items: bugReports.listReports({ status, limit: req.query.limit }), open_count: bugReports.openCount() });
+});
+
+router.post('/api/bug-reports/:id/resolve', (req, res) => {
+  const id = Number(req.params.id) || 0;
+  if (!bugReports.resolveReport(id, req.adminActor)) throw httpError(404, 'گزارش پیدا نشد یا قبلاً حل شده است');
+  adminStore.recordAudit(req.adminActor, 'bug_report_resolve', `#${id}`, 'علامت‌گذاری گزارش باگ به‌عنوان حل‌شده', clientIp(req));
+  res.json({ ok: true, open_count: bugReports.openCount() });
 });
 
 // ---------- 3. Global Feature Flags ----------

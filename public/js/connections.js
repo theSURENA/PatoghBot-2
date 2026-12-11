@@ -191,7 +191,7 @@
     const me = real?.me || null;
     const isMod = me?.role === 'moderator';
 
-    if (me && !isMod && real?.setup) {
+    if (me && real?.setup) {
       renderWizard(real.setup);
     } else {
       renderWizard(null);
@@ -269,14 +269,6 @@
       const chatTestBtn0 = $('#chatTestBtn');
       if (chatTestBtn0) chatTestBtn0.disabled = true;
       setStatus('#chatLiveStatus', '', 'ابتدا با Kick وارد شوید');
-    } else if (isMod) {
-      setStatus('#modStatus', 'ok', 'شما با دسترسی مادریتور وارد شده‌اید');
-      $('#modNote').textContent = 'بررسی ربات فقط برای صاحب کانال است.';
-      if (modVerifyBtn) modVerifyBtn.disabled = true;
-      if (modVerifiedBadge) modVerifiedBadge.hidden = true;
-      if (modGuideWrap) modGuideWrap.hidden = true;
-      const chatTestBtn0 = $('#chatTestBtn');
-      if (chatTestBtn0) chatTestBtn0.disabled = true;
     } else {
       if (modVerifyBtn) modVerifyBtn.disabled = false;
       const stored = me.settings?.bot_mod_status;
@@ -372,7 +364,7 @@
         chatroomLink.href = `https://kick.com/api/v2/channels/${encodeURIComponent(chatSlug)}`;
         chatroomLink.textContent = `kick.com/api/v2/channels/${chatSlug}`;
       }
-      if (chatroomSaveBtn && (!me || isMod)) chatroomSaveBtn.disabled = true;
+      if (chatroomSaveBtn && !me) chatroomSaveBtn.disabled = true;
       const renderChatroomNote = (cs) => {
         if (!chatroomNote) return;
         const id = cs?.chatroom_id;
@@ -507,16 +499,15 @@
     const hasDonofaKey = !!me?.donofa_ready;
     const dStat = me?.donofa_status || null;
     const dSync = $('#donofaSyncNote');
-    if (isMod) {
-      setStatus('#donofaStatus', '', 'تنظیمات Donofa فقط برای صاحب کانال نمایش داده می‌شود');
-      if (dSync) dSync.textContent = '';
-    } else if (!me) {
+    if (!me) {
       setStatus('#donofaStatus', '', 'برای ثبت کلید ابتدا وارد شوید');
       if (dSync) dSync.textContent = 'آخرین بررسی: —';
     } else if (!hasDonofaKey) {
       setStatus('#donofaStatus', '', 'قطع / ثبت نشده');
-      if (dSync) dSync.textContent = 'کلید Donofa هنوز ثبت نشده است.';
-      renderDonofaForm();
+      if (dSync) dSync.textContent = isMod
+        ? 'کلید Donofa هنوز ثبت نشده است؛ ثبت کلید فقط برای صاحب کانال است.'
+        : 'کلید Donofa هنوز ثبت نشده است.';
+      if (!isMod) renderDonofaForm();
     } else {
       if (dStat?.status === 'disconnected') {
         setStatus('#donofaStatus', 'down', 'قطع');
@@ -557,7 +548,9 @@
         } catch (e) { PB.toast(e.message, true); }
       });
       const row = el('div', 'row');
-      row.append(syncNow, replace, remove);
+      // Key replace/remove stays owner-only; sync is operational.
+      if (isMod) row.append(syncNow);
+      else row.append(syncNow, replace, remove);
       donofaAction.append(row);
     }
 
@@ -570,8 +563,6 @@
       if (tgMeta) tgMeta.textContent = 'متغیر TELEGRAM_BOT_TOKEN در سرور تنظیم نشده است.';
     } else if (!me) {
       setStatus('#telegramStatus', '', 'برای اتصال تلگرام وارد شوید');
-    } else if (isMod) {
-      setStatus('#telegramStatus', '', 'فقط برای صاحب کانال');
     } else {
       if (tg?.linked) {
         stopTgPoll();
@@ -618,7 +609,8 @@
       refreshBtn.type = 'button';
       refreshBtn.addEventListener('click', load);
 
-      telegramAction.append(connectBtn);
+      // Connect/disconnect stays owner-only; moderators see status + test.
+      if (!isMod) telegramAction.append(connectBtn);
       if (tg?.linked) {
         const testBtn = el('button', 'btn sm ghost', 'پیام آزمایشی بفرست');
         testBtn.type = 'button';
@@ -643,7 +635,8 @@
           PB.toast('اتصال تلگرام قطع شد');
           await load();
         });
-        telegramAction.append(testBtn, unlinkBtn);
+        if (isMod) telegramAction.append(testBtn);
+        else telegramAction.append(testBtn, unlinkBtn);
       }
       telegramAction.append(refreshBtn);
     }
@@ -667,7 +660,7 @@
       me = await PB.api('/me');
       const [tgRes, setupRes] = await Promise.all([
         PB.api('/telegram').catch(() => null),
-        me.role === 'owner' ? PB.api('/setup').catch(() => null) : Promise.resolve(null),
+        PB.api('/setup').catch(() => null),
       ]);
       tg = tgRes;
       setup = setupRes;

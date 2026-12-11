@@ -290,7 +290,7 @@
     $('#tgStatFollows').textContent = fmt(c.follows || 0);
     $('#tgStatSubs').textContent = fmt(c.subs || 0);
 
-    const owner = Boolean(data.permissions?.is_owner);
+    const owner = true; // item G: linked moderators operate the Mini App too
     $('#tgDonofaCard').hidden = !owner;
     $('#tgModStatusNote').hidden = owner;
     if (owner) {
@@ -339,7 +339,6 @@
   }
 
   async function loadOwnerCategories(q = '') {
-    if (!data?.permissions?.is_owner) return;
     try {
       if (q.trim().length >= 3) {
         const r = await tgApi(`/categories/search?q=${encodeURIComponent(q.trim())}`);
@@ -355,7 +354,7 @@
   }
 
   function renderActionsTab() {
-    const owner = Boolean(data.permissions?.is_owner);
+    const owner = true; // item G: linked moderators operate the Mini App too
     $('#tgOwnerTitleCard').hidden = !owner;
     $('#tgOwnerCategoryCard').hidden = !owner;
     $('#tgOwnerBotCard').hidden = !owner;
@@ -450,13 +449,13 @@
           } else if (msg.type === 'live') {
             data.status = { ...(data.status || {}), ...(msg.data || {}) };
             renderStatusAndDonations();
-          } else if (msg.type === 'goal' && data.permissions?.is_owner) {
+          } else if (msg.type === 'goal') {
             data.goal = msg.data || data.goal;
             renderStatusAndDonations();
-          } else if (msg.type === 'donation' && data.permissions?.is_owner) {
+          } else if (msg.type === 'donation') {
             data.donations = [msg.data, ...(data.donations || [])].slice(0, 10);
             renderStatusAndDonations();
-          } else if (msg.type === 'settings' && data.permissions?.is_owner) {
+          } else if (msg.type === 'settings') {
             data.settings = { ...(data.settings || {}), ...(msg.data || {}) };
             renderActionsTab();
           }
@@ -480,7 +479,7 @@
       renderChat(data.chat || []);
       renderStatusAndDonations();
       renderActionsTab();
-      if (data.permissions?.is_owner) loadOwnerCategories();
+      loadOwnerCategories();
       if (!emotes.length) loadEmotes();
       connectWs();
       // Re-expand once the app is actually on screen (see expandTelegram).

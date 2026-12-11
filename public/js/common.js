@@ -503,11 +503,32 @@
       if (head.querySelector('.user-pill')) return;
       const pill = el('a', 'user-pill');
       pill.href = '/dashboard.html';
-      pill.title = me.role === 'moderator' ? `حالت مادریتور: @${me.channel.slug}` : `حساب @${me.channel.slug}`;
+      pill.title = me.role === 'admin'
+        ? `حالت ادمین: @${me.channel.slug}`
+        : me.role === 'moderator' ? `حالت مادریتور: @${me.channel.slug}` : `حساب @${me.channel.slug}`;
       const avatar = avatarNode(me.avatar_url || me.own_channel?.avatar_url, me.channel.slug, 'user-avatar');
       const handle = el('span', 'ltr', `@${me.channel.slug}`);
       pill.append(avatar, handle);
       if (me.role === 'moderator') pill.append(el('span', 'user-role-tag', 'ماد'));
+      if (me.role === 'admin') pill.append(el('span', 'user-role-tag admin', 'ادمین'));
+      if (me.view_as && !document.querySelector('.admin-view-banner')) {
+        const banner = el('div', 'admin-view-banner');
+        banner.append(el('span', '', `حالت ادمین — مشاهده کانال @${me.view_as.slug} · پیام چت از کاکپیت با نام استریمر فرستاده می‌شود`));
+        const exit = el('button', 'btn sm', 'خروج از حالت ادمین');
+        exit.type = 'button';
+        exit.addEventListener('click', async () => {
+          exit.disabled = true;
+          let dest = '/dashboard.html';
+          try {
+            const r = await fetch('/api/view-as/exit', { method: 'POST', credentials: 'same-origin' });
+            const d = await r.json().catch(() => ({}));
+            if (d.redirect) dest = d.redirect;
+          } catch { /* still leave */ }
+          location.href = dest;
+        });
+        banner.append(exit);
+        document.body.prepend(banner);
+      }
 
       const loginBtn = head.querySelector('a[href^="/auth/kick/start"]');
       if (loginBtn) {

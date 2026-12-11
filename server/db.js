@@ -513,6 +513,31 @@ CREATE TABLE IF NOT EXISTS admin_broadcasts (
   actor TEXT NOT NULL DEFAULT 'مالک سایت',
   created_at INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS bug_reports (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  channel_slug TEXT NOT NULL DEFAULT '',
+  sender_id INTEGER,
+  sender_username TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  context TEXT NOT NULL DEFAULT '[]',
+  stream_state TEXT NOT NULL DEFAULT '{}',
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'resolved')),
+  created_at INTEGER NOT NULL,
+  resolved_at INTEGER,
+  resolved_by TEXT
+);
+CREATE INDEX IF NOT EXISTS bug_reports_status ON bug_reports(status, id DESC);
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  actor TEXT NOT NULL DEFAULT '',
+  actor_role TEXT NOT NULL DEFAULT 'owner',
+  action TEXT NOT NULL,
+  details TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS audit_log_channel ON audit_log(channel_id, id DESC);
 CREATE TABLE IF NOT EXISTS api_metrics (
   day TEXT PRIMARY KEY,
   total_requests INTEGER NOT NULL DEFAULT 0,

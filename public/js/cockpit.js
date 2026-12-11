@@ -1543,8 +1543,8 @@
     renderCockpitEngage(d.active_raffle, d.active_poll);
     applyStreamSafe();
     applyLayout();
-    $('#muteBtn').hidden = S.role === 'moderator';
-    $('#safeRow').hidden = S.role === 'moderator';
+    $('#muteBtn').hidden = false;
+    $('#safeRow').hidden = false;
     countUp($('#myPoints'), d.self.points);
     countUp($('#hDon'), d.counters.donations_total);
     countUp($('#kFollows'), d.counters.follows);
@@ -1564,7 +1564,6 @@
   // ---------- customizable layout + stream-safe ----------
 
   const PANELS = { goal: '#sheetGoal', category: '#sheetCat', status: '#sheetStatus', control: '#sheetControl' };
-  const LAYOUT_KEY = 'pb_layout';
 
   function currentLayout() {
     const l = S.settings?.cockpit_layout || {};
@@ -1572,7 +1571,7 @@
   }
 
   function applyLayout() {
-    const l = S.role === 'moderator' ? loadLocalLayout() : currentLayout();
+    const l = currentLayout();
     Object.entries(PANELS).forEach(([id, sel]) => {
       const node = $(sel);
       if (node) node.hidden = l.hidden.includes(id);
@@ -1582,18 +1581,8 @@
     $('#chatWide').checked = !!l.chat_wide;
   }
 
-  function loadLocalLayout() {
-    try {
-      const l = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}');
-      return { hidden: Array.isArray(l.hidden) ? l.hidden : [], chat_wide: l.chat_wide === true };
-    } catch { return { hidden: [], chat_wide: false }; }
-  }
 
   function saveLayout(layout) {
-    if (S.role === 'moderator') {
-      localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
-      return;
-    }
     if (S.settingsError) {
       toast('تنظیمات بارگذاری نشده؛ اول صفحه را تازه‌سازی کنید', true);
       return;

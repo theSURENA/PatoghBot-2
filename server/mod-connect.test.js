@@ -185,9 +185,9 @@ test('POST /api/chat/test پیام تست می‌فرستد و وضعیت ماد
   assert.match(chatCalls[chatCalls.length - 1].body.content, /PatoghBot به چت وصل شد/);
 });
 
-test('POST /api/chat/test فقط برای صاحب کانال است', async () => {
+test('POST /api/chat/test برای صاحب کانال و مادریتور باز است، مهمان نه', async () => {
   const noAuth = await request('POST', '/api/chat/test', null, {});
   assert.equal(noAuth.status, 401);
   const asMod = await request('POST', '/api/chat/test', modToken, {});
-  assert.equal(asMod.status, 403);
+  assert.equal(asMod.status, 200);
 });

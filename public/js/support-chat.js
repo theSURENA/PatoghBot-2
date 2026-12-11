@@ -7,10 +7,17 @@
   'use strict';
   if (document.getElementById('pb-support-root')) return;
 
-  var ACCENT = '#B5F23D';
-  var BG = '#0B0D10';
-  var SURFACE = '#14181d';
-  var BORDER = 'rgba(255,255,255,.12)';
+  // Site design tokens (public/css/app.css :root) — referenced, not copied,
+  // so the widget always matches the whole site UI.
+  var ACCENT = 'var(--g)';
+  var ACCENT_GRADIENT = 'linear-gradient(180deg,#C4F857 0%,#B5F23D 55%,#9AD824 100%)';
+  var INK = 'var(--g-ink)';
+  var BG = 'var(--bg)';
+  var SURFACE = 'var(--glass-elevated)';
+  var BORDER = 'var(--glass-border)';
+  var TEXT = 'var(--text)';
+  var MUTED = 'var(--muted)';
+  var FONT = 'inherit';
 
   function st(el, styles) {
     for (var k in styles) el.style[k] = styles[k];
@@ -38,7 +45,7 @@
 
   var root = el('div');
   root.id = 'pb-support-root';
-  st(root, { position: 'fixed', zIndex: '9999', insetInlineEnd: '16px', bottom: '16px', direction: 'rtl', fontFamily: 'inherit' });
+  st(root, { position: 'fixed', zIndex: '70', insetInlineEnd: 'calc(16px + env(safe-area-inset-left))', bottom: 'calc(16px + env(safe-area-inset-bottom))', direction: 'rtl', fontFamily: 'inherit' });
 
   // دکمه شناور
   var fab = el('button');
@@ -46,10 +53,11 @@
   fab.setAttribute('aria-label', 'چت پشتیبانی');
   fab.setAttribute('aria-expanded', 'false');
   st(fab, {
-    display: 'flex', alignItems: 'center', gap: '8px', border: 'none', cursor: 'pointer',
-    background: ACCENT, color: '#0B0D10', fontWeight: '700', fontSize: '15px',
-    padding: '12px 18px', borderRadius: '999px',
-    boxShadow: '0 8px 24px rgba(0,0,0,.45)',
+    display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer',
+    background: ACCENT_GRADIENT, color: INK, fontFamily: FONT, fontWeight: '900', fontSize: 'var(--fs-4)',
+    minHeight: '44px', padding: '10px 18px', borderRadius: '999px',
+    border: '1px solid rgba(255,255,255,.28)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,.55), var(--shadow-green)',
   });
   // آیکون چت SVG (سایت همه‌جا SVG استفاده می‌کند، نه ایموجی)
   var fabIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -75,11 +83,14 @@
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'چت پشتیبانی پاتوق‌بات');
   st(panel, {
-    display: 'none', position: 'absolute', bottom: '64px', insetInlineEnd: '0',
+    display: 'none', position: 'absolute', bottom: '56px', insetInlineEnd: '0',
     width: 'min(360px, calc(100vw - 32px))', maxHeight: 'min(520px, calc(100dvh - 100px))',
-    flexDirection: 'column', overflow: 'hidden', borderRadius: '16px',
-    background: BG, color: '#f2f2f2', border: '1px solid ' + BORDER,
-    boxShadow: '0 16px 48px rgba(0,0,0,.55)',
+    flexDirection: 'column', overflow: 'hidden', borderRadius: 'var(--r-lg)',
+    background: 'linear-gradient(155deg,rgba(255,255,255,.055),rgba(255,255,255,.015)), var(--glass-elevated)',
+    color: TEXT, border: '1px solid ' + BORDER,
+    boxShadow: 'var(--shadow-float), var(--glass-specular)',
+    backdropFilter: 'blur(26px) saturate(175%)',
+    WebkitBackdropFilter: 'blur(26px) saturate(175%)',
   });
 
   var head = el('div');
@@ -89,34 +100,35 @@
   var titleBox = el('div');
   st(titleBox, { flex: '1', minWidth: '0' });
   var title = el('strong', 'پشتیبانی پاتوق‌بات');
-  st(title, { display: 'block', fontSize: '15px' });
+  st(title, { display: 'block', fontSize: 'var(--fs-4)', fontWeight: '900' });
   var sub = el('small', 'دستیار هوشمند — معمولاً فوری جواب می‌دهد');
-  st(sub, { color: '#9aa3ad', fontSize: '12px' });
+  st(sub, { color: MUTED, fontSize: 'var(--fs-2)' });
   titleBox.appendChild(title); titleBox.appendChild(sub);
   var closeBtn = el('button', '✕');
   closeBtn.type = 'button';
   closeBtn.setAttribute('aria-label', 'بستن چت');
-  st(closeBtn, { background: 'transparent', border: 'none', color: '#f2f2f2', fontSize: '16px', cursor: 'pointer', padding: '0', width: '32px', height: '32px', minWidth: '32px', minHeight: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: '0' });
+  st(closeBtn, { background: 'rgba(255,255,255,.06)', border: '1px solid ' + BORDER, borderRadius: 'var(--r-sm)', color: TEXT, fontFamily: FONT, fontSize: '14px', cursor: 'pointer', padding: '0', width: '32px', height: '32px', minWidth: '32px', minHeight: '32px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: '0' });
   head.appendChild(dot); head.appendChild(titleBox); head.appendChild(closeBtn);
 
   var log = el('div');
   log.setAttribute('aria-live', 'polite');
-  st(log, { flex: '1', overflowY: 'auto', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px', minHeight: '180px' });
+  st(log, { flex: '1', overflowY: 'auto', overscrollBehavior: 'contain', scrollbarWidth: 'thin', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px', minHeight: '180px' });
 
   var form = el('form');
-  st(form, { display: 'flex', gap: '8px', padding: '10px', borderTop: '1px solid ' + BORDER, background: SURFACE });
+  st(form, { display: 'flex', gap: '8px', padding: '10px', borderTop: '1px solid var(--line)', background: 'rgba(255,255,255,.03)' });
   var input = el('input');
   input.type = 'text';
   input.placeholder = 'سوالت را بنویس…';
   input.maxLength = 500;
   input.setAttribute('aria-label', 'متن سوال');
   st(input, {
-    flex: '1', minWidth: '0', border: '1px solid ' + BORDER, borderRadius: '999px',
-    background: BG, color: '#f2f2f2', padding: '10px 14px', fontSize: '14px', outline: 'none',
+    flex: '1', minWidth: '0', minHeight: '44px', border: '1px solid ' + BORDER, borderRadius: '999px',
+    background: 'rgba(6,10,8,.68)', color: TEXT, fontFamily: FONT, padding: '10px 14px', fontSize: '16px', outline: 'none',
+    boxShadow: 'inset 0 1px 2px rgba(0,0,0,.32)',
   });
   var send = el('button', 'ارسال');
   send.type = 'submit';
-  st(send, { border: 'none', cursor: 'pointer', background: ACCENT, color: '#0B0D10', fontWeight: '700', fontSize: '14px', padding: '10px 16px', borderRadius: '999px' });
+  st(send, { cursor: 'pointer', background: ACCENT_GRADIENT, color: INK, fontFamily: FONT, fontWeight: '900', fontSize: 'var(--fs-3)', minHeight: '44px', padding: '10px 16px', borderRadius: '999px', border: '1px solid rgba(255,255,255,.28)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,.55), var(--shadow-green)' });
   form.appendChild(input); form.appendChild(send);
 
   panel.appendChild(head); panel.appendChild(log); panel.appendChild(form);
@@ -131,10 +143,10 @@
   function bubble(text, mine) {
     var b = el('div', esc(text));
     st(b, {
-      maxWidth: '85%', padding: '9px 12px', borderRadius: '14px', fontSize: '14px',
-      lineHeight: '1.7', whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+      maxWidth: '85%', padding: '9px 12px', borderRadius: '14px', fontSize: 'var(--fs-3)',
+      lineHeight: '1.7', whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere', minWidth: '0',
       alignSelf: mine ? 'flex-start' : 'flex-end',
-      background: mine ? ACCENT : SURFACE, color: mine ? '#0B0D10' : '#f2f2f2',
+      background: mine ? ACCENT_GRADIENT : 'rgba(255,255,255,.045)', color: mine ? INK : TEXT,
       border: mine ? 'none' : '1px solid ' + BORDER,
     });
     log.appendChild(b);
@@ -147,14 +159,14 @@
   function typingBubble() {
     var b = el('div');
     st(b, {
-      maxWidth: '85%', padding: '9px 12px', borderRadius: '14px', fontSize: '14px',
+      maxWidth: '85%', padding: '9px 12px', borderRadius: '14px', fontSize: 'var(--fs-3)',
       lineHeight: '1.7', alignSelf: 'flex-end', display: 'flex', gap: '5px', alignItems: 'center',
-      background: SURFACE, color: '#f2f2f2', border: '1px solid ' + BORDER,
+      background: 'rgba(255,255,255,.045)', color: TEXT, border: '1px solid ' + BORDER,
     });
     var dots = [];
     for (var i = 0; i < 3; i++) {
       var d = el('span');
-      st(d, { width: '7px', height: '7px', borderRadius: '50%', background: '#9aa3ad', opacity: '0.3', display: 'inline-block' });
+      st(d, { width: '7px', height: '7px', borderRadius: '50%', background: MUTED, opacity: '0.3', display: 'inline-block' });
       b.appendChild(d);
       dots.push(d);
     }

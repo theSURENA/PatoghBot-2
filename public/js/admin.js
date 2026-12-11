@@ -19,6 +19,7 @@
     broadcast: () => $('#panelBroadcast'),
     notifications: () => $('#panelNotifications'),
     support: () => $('#panelSupport'),
+    bugs: () => $('#panelBugs'),
     plans: () => $('#panelPlans'),
   };
 
@@ -49,7 +50,7 @@
   async function adminApi(path, opts = {}) {
     const init = {
       method: opts.method || 'GET',
-      credentials: 'omit',
+      credentials: opts.credentials || 'omit',
       headers: {},
     };
     if (adminToken) init.headers.Authorization = `Bearer ${adminToken}`;
@@ -348,7 +349,26 @@
         renderStreamers();
       });
 
-      acts.append(botBtn, featBtn);
+      const dashBtn = el('button', 'btn sm ghost', 'داشبورد');
+      dashBtn.type = 'button';
+      dashBtn.title = 'ورود به داشبورد این کانال در حالت ادمین';
+      dashBtn.addEventListener('click', async () => {
+        const r = await adminApi(`/streamers/${s.id}/view-as`, {
+          method: 'POST', body: { target: 'dashboard' }, credentials: 'same-origin',
+        });
+        location.href = r.redirect || '/dashboard.html';
+      });
+      const cockpitBtn = el('button', 'btn sm ghost', 'کاکپیت');
+      cockpitBtn.type = 'button';
+      cockpitBtn.title = 'ورود به کاکپیت این کانال در حالت ادمین';
+      cockpitBtn.addEventListener('click', async () => {
+        const r = await adminApi(`/streamers/${s.id}/view-as`, {
+          method: 'POST', body: { target: 'cockpit' }, credentials: 'same-origin',
+        });
+        location.href = r.redirect || '/cockpit.html';
+      });
+
+      acts.append(botBtn, featBtn, dashBtn, cockpitBtn);
       actTd.append(acts);
       tr.append(actTd);
       tbody.append(tr);
@@ -1277,6 +1297,84 @@
     panel.append(grid);
   }
 
+  // ---------- Bug reports (!باگ from chat) ----------
+
+  let bugsState = { status: 'open' };
+
+  function updateBugsBadge(openCount) {
+    const btn = $('#bugsTabBtn');
+    if (btn) btn.textContent = openCount > 0 ? `گزارش‌های باگ (${toFa(openCount)})` : 'گزارش‌های باگ';
+  }
+
+  async function renderBugs() {
+    const panel = PANELS.bugs();
+    clearNode(panel);
+    const head = el('div', 'adm-sec-head');
+    head.append(el('h2', '', 'گزارش‌های باگ'));
+    panel.append(head);
+
+    const filterCard = el('div', 'adm-card');
+    const bar = el('div', 'adm-toolbar');
+    [['open', 'باز'], ['resolved', 'حل‌شده'], ['', 'همه']].forEach(([val, lbl]) => {
+      const b = el('button', `btn sm ${bugsState.status === val ? 'primary' : 'ghost'}`, lbl);
+      b.type = 'button';
+      b.addEventListener('click', () => { bugsState.status = val; renderBugs(); });
+      bar.append(b);
+    });
+    filterCard.append(bar);
+    panel.append(filterCard);
+
+    const data = await adminApi(`/bug-reports?status=${encodeURIComponent(bugsState.status)}&limit=100`);
+    updateBugsBadge(data.open_count || 0);
+    const listCard = el('div', 'adm-card');
+    if (!data.items.length) {
+      listCard.append(el('p', 'adm-sub', 'گزارشی در این وضعیت نیست. بیننده‌ها با دستور !باگ در چت گزارش می‌فرستند.'));
+      panel.append(listCard);
+      return;
+    }
+    data.items.forEach((r) => {
+      const box = el('div', 'adm-drawer-box');
+      const top = el('div', 'adm-row-actions');
+      top.append(
+        el('strong', 'ltr', `@${r.channel_slug}`),
+        el('span', 'adm-sub', `گزارش‌دهنده: ${r.sender_username}`),
+        el('span', `adm-tag ${r.status === 'open' ? 'bad' : 'ok'}`, r.status === 'open' ? 'باز' : 'حل‌شده'),
+        el('span', 'adm-sub', new Date(r.created_at).toLocaleString('fa-IR')),
+      );
+      box.append(top);
+      if (r.note) box.append(el('p', '', `توضیح: ${r.note}`));
+      const st = r.stream_state || {};
+      box.append(el('p', 'adm-sub',
+        st.is_live
+          ? `هنگام گزارش: زنده · ${st.title || '—'} · ${st.category_name || '—'} · ${fmt(st.viewers || 0)} بیننده`
+          : 'هنگام گزارش: آفلاین'));
+      const details = el('details');
+      details.append(el('summary', '', `زمینه‌ی چت (${toFa((r.context || []).length)} پیام)`));
+      const ctx = el('div', 'adm-bug-context');
+      (r.context || []).forEach((m) => {
+        const line = el('div', 'adm-bug-line');
+        line.append(el('b', 'ltr', `${m.username}: `), el('span', '', m.content));
+        ctx.append(line);
+      });
+      details.append(ctx);
+      box.append(details);
+      if (r.status === 'open') {
+        const resolveBtn = el('button', 'btn sm primary', 'حل شد');
+        resolveBtn.type = 'button';
+        resolveBtn.addEventListener('click', async () => {
+          await adminApi(`/bug-reports/${r.id}/resolve`, { method: 'POST' });
+          toast('گزارش باگ حل‌شده علامت خورد');
+          renderBugs();
+        });
+        box.append(resolveBtn);
+      } else if (r.resolved_at) {
+        box.append(el('p', 'adm-sub', `حل‌شده در ${new Date(r.resolved_at).toLocaleString('fa-IR')}${r.resolved_by ? ` توسط ${r.resolved_by}` : ''}`));
+      }
+      listCard.append(box);
+    });
+    panel.append(listCard);
+  }
+
   async function renderTab(tab) {
     activeTab = tab;
     $$('.adm-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
@@ -1292,6 +1390,7 @@
       else if (tab === 'broadcast') await renderBroadcast();
       else if (tab === 'notifications') await renderNotifications();
       else if (tab === 'support') await renderSupport();
+      else if (tab === 'bugs') await renderBugs();
       else if (tab === 'plans') await renderPlans();
     } catch (e) {
       if (e.status !== 403) toast(e.message || 'خطا در بارگذاری بخش', true);
@@ -1335,6 +1434,9 @@
         adminToken = res.token || '';
         $('#adminKeyInput').value = '';
         showShell(res.actor || 'مالک سایت');
+        adminApi('/bug-reports?status=open&limit=1')
+          .then((d) => updateBugsBadge(d.open_count || 0))
+          .catch(() => {});
         await renderTab('overview');
       } catch (err) {
         errBox.textContent = err.message || 'دسترسی نداری';

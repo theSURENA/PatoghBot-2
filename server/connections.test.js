@@ -99,49 +99,44 @@ test('کلید خالی برای Donofa ذخیره نمی‌شود', async () =>
 
 
 
-test('نشست مادریتور تنظیمات، Donofa و داده‌های مالی صاحب کانال را نمی‌بیند', async () => {
+test('نشست مادریتور دسترسی عملیاتی کامل دارد ولی کلید Donofa را نمی‌بیند و نمی‌تواند عوض کند', async () => {
   donofa.saveKey(A, 'private-moderator-key');
   db.prepare('INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at) VALUES (?, ?, ?, ?, ?, ?)')
     .run(A, 'moderator-private-donation', 'private-donor', 5000, 'private message', now);
   const me = await request('GET', '/api/me', moderatorSession);
   assert.equal(me.status, 200);
-  assert.deepEqual(JSON.parse(me.body).settings, {});
-  assert.equal(JSON.parse(me.body).donofa_ready, false);
-  assert.equal(me.body.includes('private-moderator-key'), false);
+  assert.ok(JSON.parse(me.body).settings && typeof JSON.parse(me.body).settings === 'object');
+  assert.equal(JSON.parse(me.body).donofa_ready, true);
+  assert.equal(me.body.includes('private-moderator-key'), false, 'key value never leaks');
 
   const key = await request('PUT', '/api/donofa/key', moderatorSession, { api_key: 'not-allowed' });
-  assert.equal(key.status, 403);
+  assert.equal(key.status, 403, 'Donofa key entry stays owner-only');
   const backup = await request('GET', '/api/settings/export', moderatorSession);
-  assert.equal(backup.status, 403);
+  assert.equal(backup.status, 200);
   const reports = await request('GET', '/api/reports', moderatorSession);
-  assert.equal(reports.status, 403);
+  assert.equal(reports.status, 200);
   const dashboard = await request('GET', '/api/dashboard', moderatorSession);
   assert.equal(dashboard.status, 200);
   const data = JSON.parse(dashboard.body);
-  assert.equal(Object.hasOwn(data.counters, 'donations_total'), false);
-  assert.equal(data.donations.length, 0);
-  assert.deepEqual(data.goal, { title: null, target: 0, current: 0 });
-  assert.equal(dashboard.body.includes('private-donor'), false);
-  assert.equal(dashboard.body.includes('private message'), false);
+  assert.equal(data.counters.donations_total, 5000);
+  assert.equal(data.donations.length, 1);
 
   const cockpit = await request('GET', '/api/cockpit', moderatorSession);
   assert.equal(cockpit.status, 200);
   const live = JSON.parse(cockpit.body);
-  assert.equal(live.donations.length, 0);
-  assert.deepEqual(live.goal, { title: null, target: 0, current: 0 });
+  assert.equal(live.donations.length, 1);
 });
 
-test('مادریتور در /me فقط کانال، نقش و داده‌ی عملیات زنده را می‌بیند', async () => {
+test('مادریتور در /me داده‌ی عملیاتی کامل می‌بیند ولی فهرست پلن‌ها را نه', async () => {
   const res = await request('GET', '/api/me', moderatorSession);
   assert.equal(res.status, 200);
   const me = JSON.parse(res.body);
   assert.equal(me.role, 'moderator');
   assert.equal(me.channel.slug, 'parham');
   assert.equal(me.channel.id, 3001);
-  assert.deepEqual(Object.keys(me.plan).sort(), ['id', 'name']);
-  assert.deepEqual(me.plans, []);
-  assert.deepEqual(me.settings, {});
-  assert.equal(me.donofa_ready, false);
+  assert.deepEqual(me.plans, [], 'plan catalog (billing) stays owner-only');
+  assert.ok(me.settings && typeof me.settings === 'object');
+  assert.equal(me.donofa_ready, true);
   assert.ok(me.quota && Number.isFinite(me.quota.limit), 'quota stays: live-operation data');
   if (me.bot) assert.deepEqual(Object.keys(me.bot), ['username']);
 });

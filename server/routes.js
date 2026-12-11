@@ -33,6 +33,8 @@ const social = require('./social');
 const monitor = require('./monitor');
 const botConnect = require('./bot-connect');
 const socialStats = require('./social-stats');
+const audit = require('./audit');
+const points = require('./points');
 const { DAY, dayKey, dayStart, getChannel, getSettings, readSettings, updateSettings, parseFeatures, isFeatureEnabled, recordKnownStreamer } = require('./channels');
 
 const auth = express.Router();
@@ -299,6 +301,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
           .run(me.slug, secrets.seal(tokens.access), secrets.seal(tokens.refresh ?? null), tokens.expiresAt, c.channel_id, kickId);
       }
       if (chans.length === 1) {
+        audit.record(chans[0].channel_id, me.slug, 'moderator', 'login', 'ورود مادریتور با حساب Kick');
         res.setHeader('Set-Cookie', [session.setCookie(req, session.createSession(chans[0].channel_id, 'moderator', kickId)), clearOauth]);
         return res.redirect('/dashboard.html?auth=ok');
       }
@@ -314,6 +317,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
         scopes = excluded.scopes`)
       .run(kickId, me.slug, me.slug, secrets.seal(tokens.access), secrets.seal(tokens.refresh ?? null), tokens.expiresAt, tokens.scope ?? null, Date.now());
     recordKnownStreamer(kickId, me.slug, me.slug);
+    audit.record(kickId, me.slug, 'owner', 'login', 'ورود صاحب کانال با حساب Kick');
     kick.ensureSubscriptions(kickId).catch((e) => log('warn', 'kick', `اشتراک وب‌هوک: ${e.message}`, kickId));
     modVerify.verifyModerator(kickId).catch((e) => log('warn', 'connection', `بررسی مادریتور هنگام ورود: ${e.message}`, kickId));
     kickChat.syncChannel(kickId).catch(() => {});
@@ -367,10 +371,34 @@ function requireChannel(req, res, next) {
 }
 api.use(requireChannel);
 
-// Owner-only: a moderator must never see or change another streamer's keys, settings or money.
+// Owner-only is now a SHORT list (item G): moderators have near-owner
+// operational access. What stays owner-only: Donofa API key (secret/money),
+// Kick/Telegram connect-disconnect, moderator list management (privilege
+// escalation), monitor-dock token (the link posts as the streamer),
+// pairing codes, and bulk settings import (wipes commands/timers).
+// Admin view-as sessions pass too — that is their purpose.
 function requireOwner(req, res, next) {
-  if (req.role !== 'owner') return res.status(403).json({ error: 'forbidden', message: 'این بخش فقط برای صاحب کانال است' });
+  if (req.role !== 'owner' && req.role !== 'admin') {
+    return res.status(403).json({ error: 'forbidden', message: 'این بخش فقط برای صاحب کانال است' });
+  }
   next();
+}
+
+// Who is acting, for the channel change history (item D). Moderator and
+// admin actions must be attributable in the streamer's dashboard.
+function actorOf(req) {
+  if (req.role === 'admin') return { actor: 'ادمین سایت', role: 'admin' };
+  if (req.role === 'moderator') {
+    const row = req.moderatorId
+      ? db.prepare('SELECT username FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(req.channel.id, req.moderatorId)
+      : null;
+    return { actor: row?.username || `مادریتور ${req.moderatorId || ''}`.trim(), role: 'moderator' };
+  }
+  return { actor: req.channel?.slug || 'صاحب کانال', role: 'owner' };
+}
+function auditReq(req, action, details = '') {
+  const a = actorOf(req);
+  audit.record(req.channel.id, a.actor, a.role, action, details);
 }
 
 function quotaOf(channel) {
@@ -432,7 +460,7 @@ function channelIdentity(row) {
 function identityOf(sess) {
   if (!sess) return { authenticated: false };
   const role = sess.role || 'owner';
-  const kickUserId = role === 'moderator' ? sess.kick_user_id : sess.channel_id;
+  const kickUserId = role === 'moderator' ? sess.kick_user_id : role === 'admin' ? null : sess.channel_id;
   const own = kickUserId ? getChannel(kickUserId) : null;
   const moderatorChannels = kickUserId
     ? db.prepare('SELECT m.channel_id, c.slug FROM moderators m JOIN channels c ON c.id = m.channel_id WHERE m.kick_user_id = ? ORDER BY c.slug').all(kickUserId)
@@ -442,6 +470,7 @@ function identityOf(sess) {
   return {
     authenticated: true,
     role,
+    view_as: role === 'admin' && channel ? { slug: channel.slug } : null,
     channel: channelIdentity(channel),
     own_channel: channelIdentity(own),
     moderator_channels: moderatorChannels,
@@ -466,29 +495,16 @@ api.get('/me', (req, res) => {
   // NULL/unknown scopes (connected before scopes were recorded) count as NOT
   // ready: the streamer must reconnect once so the new scope is granted.
   const hasScope = (scopes, want) => typeof scopes === 'string' && scopes.split(/\s+/).includes(want);
-  if (req.role === 'moderator') {
-    // A moderator only needs to know which channel they are working on, their
-    // role, and the live-operation data. Owner-only settings, the full plan
-    // catalog (prices/limits), and the bot account's internal id stay out.
-    return res.json({
-      ...identity,
-      channel: { ...identity.channel, plan: plan.id, plan_name: plan.name },
-      role: req.role,
-      plan: { id: plan.id, name: plan.name },
-      plans: [],
-      settings: {},
-      quota: quotaOf(c),
-      bot_connected,
-      donofa_ready: false,
-    });
-  }
+  // Moderators get the full operational payload (item G); only the plan
+  // catalog (billing) stays owner/admin-only.
   const settingsRes = readSettings(c.id);
   res.json({
     ...identity,
     channel: { ...identity.channel, plan: plan.id, plan_name: plan.name },
     role: req.role,
+    view_as: req.role === 'admin' ? { slug: c.slug } : null,
     plan,
-    plans: Object.values(PLANS),
+    plans: req.role === 'moderator' ? [] : Object.values(PLANS),
     settings: settingsRes.settings,
     settings_error: settingsRes.error,
     quota: quotaOf(c),
@@ -496,7 +512,7 @@ api.get('/me', (req, res) => {
     donofa_ready: donofa.hasKey(c.id),
     donofa_status: donofa.statusOf(c.id),
     disabled_global_features: adminStore.disabledFlagKeys(),
-    moderation_ban_ready: hasScope(c.scopes, 'moderation:ban'),
+    moderation_ban_ready: req.role === 'moderator' ? false : hasScope(c.scopes, 'moderation:ban'),
   });
 });
 
@@ -530,6 +546,7 @@ api.post('/moderators', requireOwner, wrap(async (req, res) => {
   const found = await kickUserIdOf(username);
   db.prepare('INSERT INTO moderators (channel_id, kick_user_id, username, added_at) VALUES (?, ?, ?, ?) ON CONFLICT(channel_id, kick_user_id) DO NOTHING')
     .run(req.channel.id, found.id, found.slug, Date.now());
+  auditReq(req, 'moderator_add', `افزودن مادریتور ${found.slug}`);
   res.json({ ok: true, kick_user_id: found.id, username: found.slug });
 }));
 
@@ -547,6 +564,7 @@ api.delete('/moderators/:kick_user_id', requireOwner, (req, res) => {
   const kid = Number(req.params.kick_user_id);
   db.prepare('DELETE FROM moderators WHERE channel_id = ? AND kick_user_id = ?').run(req.channel.id, kid);
   db.prepare('DELETE FROM sessions WHERE channel_id = ? AND role = ? AND kick_user_id = ?').run(req.channel.id, 'moderator', kid);
+  auditReq(req, 'moderator_remove', `حذف مادریتور ${kid}`);
   res.json({ ok: true });
 });
 
@@ -592,37 +610,49 @@ api.post('/moderator/switch', (req, res) => {
     res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(target.id, 'owner', null)));
     return res.json({ ok: true, channel_id: target.id, role: 'owner' });
   }
-  const ok = db.prepare('SELECT 1 FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(target.id, kickUserId);
+  const ok = db.prepare('SELECT username FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(target.id, kickUserId);
   if (!ok) return res.status(403).json({ error: 'forbidden', message: 'به این کانال دسترسی ندارید' });
+  audit.record(target.id, ok.username || '', 'moderator', 'enter_channel', 'ورود به کانال به‌عنوان مادریتور');
   res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(target.id, 'moderator', kickUserId)));
   res.json({ ok: true, channel_id: target.id, role: 'moderator' });
 });
 
 api.post('/moderator/pick', (req, res) => {
+  // Owner sessions count too (item B): a streamer logged in with their own
+  // account enters a channel they moderate without a second login —
+  // channels.id is the Kick user id.
   const sess = session.sessionOf(req);
-  if (!sess || sess.role !== 'moderator' || !sess.kick_user_id) {
-    return res.status(401).json({ error: 'unauthorized', message: 'اول به‌عنوان مادریتور وارد شوید' });
+  const kickUserId = sess?.role === 'moderator' ? sess.kick_user_id : sess?.role === 'admin' ? null : sess?.channel_id;
+  if (!sess || !kickUserId) {
+    return res.status(401).json({ error: 'unauthorized', message: 'اول وارد شوید' });
   }
   const channelId = Number(req.body.channel_id);
-  const ok = db.prepare('SELECT 1 FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, sess.kick_user_id);
+  if (channelId === kickUserId) {
+    res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(channelId, 'owner', null)));
+    return res.json({ ok: true, channel_id: channelId, role: 'owner' });
+  }
+  const ok = db.prepare('SELECT 1 FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickUserId);
   if (!ok) return res.status(403).json({ error: 'forbidden', message: 'به این کانال دسترسی ندارید' });
-  res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(channelId, 'moderator', sess.kick_user_id)));
-  res.json({ ok: true, channel_id: channelId });
+  const meRow = db.prepare('SELECT username FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickUserId);
+  audit.record(channelId, meRow?.username || '', 'moderator', 'enter_channel', 'ورود به کانال به‌عنوان مادریتور');
+  res.setHeader('Set-Cookie', session.setCookie(req, session.createSession(channelId, 'moderator', kickUserId)));
+  res.json({ ok: true, channel_id: channelId, role: 'moderator' });
 });
 
 api.post('/moderator/telegram-link', wrap(async (req, res) => {
   const sess = session.sessionOf(req);
-  if (!sess || sess.role !== 'moderator' || !sess.kick_user_id) {
-    return res.status(401).json({ error: 'unauthorized', message: 'اول به‌عنوان مادریتور وارد شوید' });
+  const kickUserId = sess?.role === 'moderator' ? sess.kick_user_id : sess?.role === 'admin' ? null : sess?.channel_id;
+  if (!sess || !kickUserId) {
+    return res.status(401).json({ error: 'unauthorized', message: 'اول وارد شوید' });
   }
-  const reqCh = Number(req.body?.channel_id) || sess.channel_id || 0;
+  const reqCh = Number(req.body?.channel_id) || (sess.role === 'moderator' ? sess.channel_id : 0) || 0;
   const row = reqCh
-    ? db.prepare('SELECT channel_id FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(reqCh, sess.kick_user_id)
-    : db.prepare('SELECT channel_id FROM moderators WHERE kick_user_id = ? ORDER BY added_at ASC LIMIT 1').get(sess.kick_user_id);
+    ? db.prepare('SELECT channel_id FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(reqCh, kickUserId)
+    : db.prepare('SELECT channel_id FROM moderators WHERE kick_user_id = ? ORDER BY added_at ASC LIMIT 1').get(kickUserId);
   if (!row) return res.status(403).json({ error: 'forbidden', message: 'به این کانال دسترسی ندارید' });
   const username = await telegram.botUsername();
   if (!username) throw httpError(503, 'ربات تلگرام در دسترس نیست');
-  const code = telegram.createLinkCode(row.channel_id, { role: 'moderator', kickUserId: sess.kick_user_id });
+  const code = telegram.createLinkCode(row.channel_id, { role: 'moderator', kickUserId });
   res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code });
 }));
 
@@ -642,7 +672,7 @@ api.get('/telegram', (req, res) => {
   });
 });
 
-api.post('/telegram/test', requireOwner, wrap(async (req, res) => {
+api.post('/telegram/test', wrap(async (req, res) => {
   if (!adminStore.isFlagEnabled('telegram_bot')) {
     throw httpError(503, 'ربات تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است');
   }
@@ -651,6 +681,7 @@ api.post('/telegram/test', requireOwner, wrap(async (req, res) => {
 
 api.delete('/telegram', requireOwner, (req, res) => {
   telegram.unlink(req.channel.id);
+  auditReq(req, 'telegram_unlink', 'قطع اتصال تلگرام');
   res.json({ ok: true });
 });
 
@@ -716,18 +747,20 @@ function setupWizardFor(channel) {
   return { steps, completedCount, totalCount, percent, complete: completedCount === totalCount, nextStep };
 }
 
-api.get('/setup', requireOwner, (req, res) => {
+api.get('/setup', (req, res) => {
   res.json(setupWizardFor(req.channel));
 });
 
-api.get('/overlay/token', requireOwner, (req, res) => res.json(overlay.status(req.channel.id)));
-api.post('/overlay/token', requireOwner, (req, res) => {
+api.get('/overlay/token', (req, res) => res.json(overlay.status(req.channel.id)));
+api.post('/overlay/token', (req, res) => {
   const token = overlay.rotate(req.channel.id);
+  auditReq(req, 'overlay_token', 'ساخت/چرخش لینک اورلی OBS');
   res.setHeader('Cache-Control', 'no-store');
   res.json({ url: `/overlay.html#${token}` });
 });
-api.delete('/overlay/token', requireOwner, (req, res) => {
+api.delete('/overlay/token', (req, res) => {
   overlay.revoke(req.channel.id);
+  auditReq(req, 'overlay_token', 'حذف لینک اورلی OBS');
   res.json({ ok: true });
 });
 
@@ -737,26 +770,35 @@ api.delete('/overlay/token', requireOwner, (req, res) => {
 api.get('/monitor/token', requireOwner, (req, res) => res.json(monitor.status(req.channel.id)));
 api.post('/monitor/token', requireOwner, (req, res) => {
   const token = monitor.rotate(req.channel.id);
+  auditReq(req, 'monitor_token', 'ساخت/چرخش لینک مانیتور OBS');
   res.setHeader('Cache-Control', 'no-store');
   res.json({ url: `/monitor.html?token=${token}` });
 });
 api.delete('/monitor/token', requireOwner, (req, res) => {
   monitor.revoke(req.channel.id);
+  auditReq(req, 'monitor_token', 'حذف لینک مانیتور OBS');
   res.json({ ok: true });
 });
 
-api.get('/rewards', requireOwner, (req, res) => res.json(rewards.list(req.channel.id)));
-api.post('/rewards', requireOwner, (req, res) => res.json({ ok: true, id: rewards.create(req.channel.id, req.body || {}) }));
-api.patch('/rewards/:id', requireOwner, (req, res) => {
+api.get('/rewards', (req, res) => res.json(rewards.list(req.channel.id)));
+api.post('/rewards', (req, res) => {
+  const id = rewards.create(req.channel.id, req.body || {});
+  auditReq(req, 'reward_create', `ساخت جایزه فروشگاه: ${str(req.body?.name, 60)}`);
+  res.json({ ok: true, id });
+});
+api.patch('/rewards/:id', (req, res) => {
   rewards.update(req.channel.id, Number(req.params.id) || 0, req.body || {});
+  auditReq(req, 'reward_update', `ویرایش جایزه فروشگاه #${req.params.id}`);
   res.json({ ok: true });
 });
-api.delete('/rewards/:id', requireOwner, (req, res) => {
+api.delete('/rewards/:id', (req, res) => {
   rewards.disable(req.channel.id, Number(req.params.id) || 0);
+  auditReq(req, 'reward_delete', `حذف جایزه فروشگاه #${req.params.id}`);
   res.json({ ok: true });
 });
-api.post('/rewards/redemptions/:id/status', requireOwner, (req, res) => {
+api.post('/rewards/redemptions/:id/status', (req, res) => {
   rewards.setRedemptionStatus(req.channel.id, Number(req.params.id) || 0, req.body?.status);
+  auditReq(req, 'redemption_status', `تغییر وضعیت درخواست خرید #${req.params.id} به ${str(req.body?.status, 20)}`);
   res.json({ ok: true });
 });
 
@@ -767,6 +809,7 @@ api.put('/donofa/key', requireOwner, donofaKeyLimit, wrap(async (req, res) => {
   if (apiKey.length > 512) throw httpError(400, 'کلید Donofa بیش از اندازه بلند است');
   await donofa.verifyKey(apiKey);
   donofa.saveKey(req.channel.id, apiKey);
+  auditReq(req, 'donofa_key', 'ثبت کلید Donofa');
   await Promise.race([
     donofa.sync(req.channel.id).catch((e) => log('warn', 'donofa', e.message, req.channel.id)),
     new Promise((resolve) => setTimeout(resolve, 3500)),
@@ -776,10 +819,11 @@ api.put('/donofa/key', requireOwner, donofaKeyLimit, wrap(async (req, res) => {
 
 api.delete('/donofa/key', requireOwner, donofaKeyLimit, (req, res) => {
   donofa.deleteKey(req.channel.id);
+  auditReq(req, 'donofa_key', 'حذف کلید Donofa');
   res.json({ ok: true });
 });
 
-api.post('/donofa/sync', requireOwner, wrap(async (req, res) => {
+api.post('/donofa/sync', wrap(async (req, res) => {
   const id = req.channel.id;
   if (!donofa.hasKey(id)) throw httpError(409, 'ابتدا کلید Donofa را ثبت کنید');
   await donofa.sync(id);
@@ -807,7 +851,7 @@ api.post('/telegram/link', requireOwner, wrap(async (req, res) => {
 api.get('/dashboard', wrap(async (req, res) => {
   const id = req.channel.id;
   const now = Date.now();
-  const owner = req.role === 'owner';
+  const owner = true; // moderators see the full dashboard (item G)
   const counters = countersOf(id);
   if (!owner) {
     delete counters.donations_count;
@@ -842,7 +886,7 @@ api.get('/dashboard', wrap(async (req, res) => {
 // Telegram + YouTube come from the public pages (cached 10 min in
 // social-stats.js); Instagram/X only when the public meta tag carries a
 // count. Anything else stays available:false — never a fabricated number.
-api.get('/social/stats', requireOwner, wrap(async (req, res) => {
+api.get('/social/stats', wrap(async (req, res) => {
   const settings = getSettings(req.channel.id);
   const base = social.socialStats(settings);
   const fetched = await socialStats.fetchChannelSocialStats(settings.social || {});
@@ -860,7 +904,7 @@ api.get('/social/stats', requireOwner, wrap(async (req, res) => {
   res.json({ items, fetched_at: Date.now() });
 }));
 
-api.get('/reports', requireOwner, (req, res) => {
+api.get('/reports', (req, res) => {
   const id = req.channel.id;
   res.json({
     sessions: reports.reportsOf(id),
@@ -871,7 +915,7 @@ api.get('/reports', requireOwner, (req, res) => {
 
 function buildCockpitPayload(channel, role, moderatorId = null) {
   const id = channel.id;
-  const owner = role === 'owner';
+  const owner = true; // moderators get the full cockpit (item G)
   const topChatterId = bot.topChatterOf(id);
   const chat = db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 150')
     .all(id).reverse().map((row) => bot.toChatView(row, { topChatterId }));
@@ -914,7 +958,8 @@ function buildCockpitPayload(channel, role, moderatorId = null) {
     bot_mod_status: settings.bot_mod_status || 'unknown',
     bot_connected: !!db.prepare('SELECT access_token FROM bot_account WHERE id = 1').get()?.access_token,
     // A moderator who also has their own channel can jump back to it.
-    own_channel: !owner && moderatorId ? channelIdentity(getChannel(moderatorId)) : null,
+    own_channel: role === 'moderator' && moderatorId ? channelIdentity(getChannel(moderatorId)) : null,
+    view_as: role === 'admin' ? { slug: channel.slug } : null,
   };
 }
 
@@ -954,22 +999,26 @@ api.post('/chat/say', wrap(async (req, res) => {
   const replyTo = str(req.body.reply_to_message_id, 64) || null;
   if (replyTo) opts.replyTo = replyTo;
   const id = await bot.say(req.channel.id, str(req.body.text, 500), opts);
+  if (req.role === 'admin') auditReq(req, 'chat_say', `ارسال پیام در چت به‌نام استریمر: ${str(req.body.text, 80)}`);
   res.json({ ok: true, id });
 }));
 
 api.post('/chat/:id/delete', requireNotViewOnly, wrap(async (req, res) => {
   await bot.remove(req.channel.id, str(req.params.id, 64), req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : {});
+  if (req.role !== 'owner') auditReq(req, 'chat_delete', 'حذف پیام از چت');
   res.json({ ok: true });
 }));
 
 api.post('/moderation/bans', requireNotViewOnly, wrap(async (req, res) => {
   const body = req.body || {};
   await moderation.ban(req.channel.id, body.user_id, { duration: body.duration, reason: body.reason }, req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : {});
+  if (req.role !== 'owner') auditReq(req, 'chat_ban', `بن/تایم‌اوت کاربر ${body.user_id}`);
   res.json({ ok: true });
 }));
 
 api.delete('/moderation/bans', requireNotViewOnly, wrap(async (req, res) => {
   await moderation.unban(req.channel.id, req.body?.user_id, req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : {});
+  if (req.role !== 'owner') auditReq(req, 'chat_unban', `رفع بن کاربر ${req.body?.user_id}`);
   res.json({ ok: true });
 }));
 
@@ -1004,20 +1053,22 @@ api.post('/chat/:id/pin', requireNotViewOnly, (req, res) => {
   res.json({ ok: true, pinned: pin, message: view });
 });
 
-api.post('/bot/mute', requireOwner, (req, res) => {
+api.post('/bot/mute', (req, res) => {
   const settings = updateSettings(req.channel.id, { muted: req.body.muted === true });
+  auditReq(req, 'bot_mute', settings.muted ? 'بی‌صدا کردن ربات' : 'خروج ربات از حالت بی‌صدا');
   realtime.publish(req.channel.id, 'settings', settings);
   res.json({ ok: true, muted: settings.muted, bot_enabled: settings.bot_enabled });
 });
 
-api.post('/bot/toggle', requireOwner, (req, res) => {
+api.post('/bot/toggle', (req, res) => {
   const enabled = req.body?.enabled !== false;
   const settings = updateSettings(req.channel.id, { bot_enabled: enabled });
+  auditReq(req, 'bot_toggle', enabled ? 'روشن کردن ربات' : 'خاموش کردن ربات');
   realtime.publish(req.channel.id, 'settings', settings);
   res.json({ ok: true, bot_enabled: settings.bot_enabled, muted: settings.muted });
 });
 
-api.put('/settings', requireOwner, (req, res) => {
+api.put('/settings', (req, res) => {
   const b = req.body || {};
   const patch = {};
   if (b.prefix !== undefined) {
@@ -1049,11 +1100,16 @@ api.put('/settings', requireOwner, (req, res) => {
   }
   if (b.moderation_filters !== undefined) patch.moderation_filters = parseFilters(b.moderation_filters, getSettings(req.channel.id).moderation_filters);
   const settings = updateSettings(req.channel.id, patch);
+  const changed = Object.keys(patch);
+  if (changed.length) {
+    auditReq(req, changed.includes('social') ? 'social_edit' : 'settings_edit',
+      changed.includes('social') ? 'ویرایش آیدی شبکه‌های اجتماعی' : `ویرایش تنظیمات: ${changed.join('، ')}`);
+  }
   realtime.publish(req.channel.id, 'settings', settings);
   res.json(settings);
 });
 
-api.get('/settings/export', requireOwner, (req, res) => {
+api.get('/settings/export', (req, res) => {
   const s = getSettings(req.channel.id);
   const commands = db.prepare('SELECT name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, required_role, live_only FROM commands WHERE channel_id = ? ORDER BY id')
     .all(req.channel.id).map((c) => ({ ...c, aliases: parseAliases(c.aliases), enabled: !!c.enabled, live_only: !!c.live_only }));
@@ -1174,17 +1230,20 @@ api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
     return next;
   });
   const nextSettings = apply();
+  auditReq(req, 'settings_import', 'وارد کردن فایل تنظیمات (جایگزینی دستورها و تایمرها)');
   realtime.publish(id, 'settings', nextSettings);
   res.json({ ok: true, settings: nextSettings, commands: commands.length, timers: timers.length });
 });
 
 api.post('/stream/title', wrap(async (req, res) => {
   const title = await stream.setTitle(req.channel.id, req.body.title);
+  auditReq(req, 'stream_title', `تغییر عنوان استریم: ${str(title, 80)}`);
   res.json({ ok: true, title });
 }));
 
 api.post('/stream/category', wrap(async (req, res) => {
   await stream.setCategory(req.channel.id, req.body.category_id, req.body.name, req.body.thumb);
+  auditReq(req, 'stream_category', `تغییر کتگوری استریم: ${str(req.body.name, 60)}`);
   res.json({ ok: true });
 }));
 
@@ -1208,7 +1267,7 @@ api.get('/commands/builtins', (req, res) => {
   res.json({ items: bot.builtinCatalogFor(req.channel.id) });
 });
 
-api.put('/commands/builtins/:key', requireOwner, (req, res) => {
+api.put('/commands/builtins/:key', (req, res) => {
   const key = str(req.params.key, 30).toLowerCase();
   const entry = bot.BUILTIN_CATALOG.find((b) => b.key === key);
   if (!entry) throw httpError(404, 'دستور داخلی پیدا نشد');
@@ -1225,6 +1284,7 @@ api.put('/commands/builtins/:key', requireOwner, (req, res) => {
     [key]: { enabled, cooldown_sec: cooldown, required_role: role },
   };
   const updated = updateSettings(req.channel.id, { builtin_overrides: nextOverrides });
+  auditReq(req, 'command_toggle', `دستور داخلی «${entry.name}»: ${enabled ? 'روشن' : 'خاموش'}`);
   realtime.publish(req.channel.id, 'settings', updated);
   const item = bot.builtinCatalogFor(req.channel.id).find((b) => b.key === key);
   res.json({ ok: true, item });
@@ -1341,6 +1401,7 @@ api.post('/commands', (req, res) => {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     id, name, response, JSON.stringify(aliases), cooldown, userCooldown, role, body.live_only === true ? 1 : 0, Date.now(),
   );
+  auditReq(req, 'command_create', `ساخت دستور سفارشی !${name}`);
   res.json({ ok: true });
 });
 
@@ -1352,6 +1413,7 @@ api.patch('/commands/:id', (req, res) => {
   const body = req.body || {};
   if (Object.keys(body).length === 1 && typeof body.enabled === 'boolean') {
     db.prepare('UPDATE commands SET enabled = ? WHERE id = ? AND channel_id = ?').run(body.enabled ? 1 : 0, id, channelId);
+    auditReq(req, 'command_toggle', `دستور !${current.name}: ${body.enabled ? 'روشن' : 'خاموش'}`);
     return res.json({ ok: true });
   }
 
@@ -1383,11 +1445,14 @@ api.patch('/commands/:id', (req, res) => {
     WHERE id = ? AND channel_id = ?`).run(
     name, response, JSON.stringify(aliases), enabled ? 1 : 0, cooldown, userCooldown, role, liveOnly ? 1 : 0, id, channelId,
   );
+  auditReq(req, 'command_edit', `ویرایش دستور سفارشی !${name}`);
   res.json({ ok: true });
 });
 
 api.delete('/commands/:id', (req, res) => {
+  const row = db.prepare('SELECT name FROM commands WHERE id = ? AND channel_id = ?').get(Number(req.params.id) || 0, req.channel.id);
   db.prepare('DELETE FROM commands WHERE id = ? AND channel_id = ?').run(Number(req.params.id) || 0, req.channel.id);
+  if (row) auditReq(req, 'command_delete', `حذف دستور سفارشی !${row.name}`);
   res.json({ ok: true });
 });
 
@@ -1406,6 +1471,7 @@ api.post('/timers', (req, res) => {
   if (!name || !message) throw httpError(400, 'نام و متن تایمر لازم است');
   if (countOf('timers', id) >= planOf(req.channel.plan).timers) throw httpError(409, 'به سقف تایمرهای پلن خود رسیده‌اید');
   db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec) VALUES (?, ?, ?, ?)').run(id, name, message, interval);
+  auditReq(req, 'timer_create', `ساخت تایمر «${name}»`);
   res.json({ ok: true });
 });
 
@@ -1425,11 +1491,14 @@ api.patch('/timers/:id', (req, res) => {
   if (typeof enabled !== 'boolean') throw httpError(400, 'وضعیت روشن/خاموش تایمر معتبر نیست');
   db.prepare('UPDATE timers SET name = ?, message = ?, interval_sec = ?, enabled = ? WHERE id = ? AND channel_id = ?')
     .run(name, message, intervalValue, enabled ? 1 : 0, id, channelId);
+  auditReq(req, 'timer_edit', `ویرایش تایمر «${name}» (${enabled ? 'روشن' : 'خاموش'})`);
   res.json({ ok: true });
 });
 
 api.delete('/timers/:id', (req, res) => {
+  const row = db.prepare('SELECT name FROM timers WHERE id = ? AND channel_id = ?').get(Number(req.params.id) || 0, req.channel.id);
   db.prepare('DELETE FROM timers WHERE id = ? AND channel_id = ?').run(Number(req.params.id) || 0, req.channel.id);
+  if (row) auditReq(req, 'timer_delete', `حذف تایمر «${row.name}»`);
   res.json({ ok: true });
 });
 
@@ -1456,7 +1525,7 @@ api.post('/songs/:id/status', (req, res) => {
   res.json({ ok: true });
 });
 
-api.get('/donations', requireOwner, (req, res) => {
+api.get('/donations', (req, res) => {
   res.json({ items: recentDonations(req.channel.id, 100) });
 });
 
@@ -1467,6 +1536,7 @@ api.post('/donofa/key', requireOwner, donofaKeyLimit, wrap(async (req, res) => {
   if (!key) throw httpError(400, 'کلید Donofa خالی است');
   await donofa.verifyKey(key);
   donofa.saveKey(req.channel.id, key);
+  auditReq(req, 'donofa_key', 'ثبت کلید Donofa');
   await Promise.race([
     donofa.sync(req.channel.id).catch((e) => log('warn', 'donofa', e.message, req.channel.id)),
     new Promise((resolve) => setTimeout(resolve, 3500)),
@@ -1475,11 +1545,11 @@ api.post('/donofa/key', requireOwner, donofaKeyLimit, wrap(async (req, res) => {
 }));
 
 // Donation goal override + thanks text + minimum alert amount. goal_target 0 means "use the Donofa goal".
-api.get('/donations/settings', requireOwner, (req, res) => {
+api.get('/donations/settings', (req, res) => {
   res.json(donofa.getSettings(req.channel.id));
 });
 
-api.put('/donations/settings', requireOwner, (req, res) => {
+api.put('/donations/settings', (req, res) => {
   const b = req.body || {};
   const patch = {};
   if (b.goal_title !== undefined) patch.goal_title = str(b.goal_title, 100) || null;
@@ -1494,14 +1564,16 @@ api.put('/donations/settings', requireOwner, (req, res) => {
     if (!Number.isInteger(m) || m < 0 || m > 1e12) throw httpError(400, 'حداقل مبلغ هشدار نامعتبر است');
     patch.min_alert_amount = m;
   }
-  res.json(donofa.saveSettings(req.channel.id, patch));
+  const saved = donofa.saveSettings(req.channel.id, patch);
+  auditReq(req, 'donation_settings', 'ویرایش تنظیمات دونیت و هدف');
+  res.json(saved);
 });
 
 // BotRix-style connect check. Kick's public API has no "list moderators" endpoint, so the
 // moderator check is best-effort: the bot account + webhook subscriptions are verified
 // exactly, and the moderator list is read from Kick's own site data when it is reachable.
 // An inconclusive moderator check returns 'unknown' — never a false yes.
-api.post('/connection/verify', requireOwner, wrap(async (req, res) => {
+api.post('/connection/verify', wrap(async (req, res) => {
   res.json(await modVerify.verifyModerator(req.channel.id, { force: req.body?.force === true }));
 }));
 
@@ -1542,7 +1614,7 @@ api.get('/chat/status', (req, res) => {
 // their own browser (where Kick answers) and pastes it here. Stored via
 // kickChat.setChatroomId, which persists it and subscribes immediately,
 // so the room does not wait for the next 60s sync.
-api.post('/chat/chatroom', requireOwner, wrap(async (req, res) => {
+api.post('/chat/chatroom', wrap(async (req, res) => {
   const id = Number(String(req.body?.chatroom_id ?? '').trim());
   if (!Number.isSafeInteger(id) || id <= 0) {
     return res.status(400).json({ error: 'invalid_chatroom_id', message: 'شناسه چت‌روم باید یک عدد معتبر باشد' });
@@ -1551,6 +1623,7 @@ api.post('/chat/chatroom', requireOwner, wrap(async (req, res) => {
   if (!cid) {
     return res.status(400).json({ error: 'invalid_chatroom_id', message: 'شناسه چت‌روم ثبت نشد' });
   }
+  auditReq(req, 'chatroom_set', 'ثبت شناسه چت‌روم کانال');
   res.json({ ok: true, chatroom_id: cid, ...kickChat.status() });
 }));
 
@@ -1558,11 +1631,53 @@ api.post('/chat/chatroom', requireOwner, wrap(async (req, res) => {
 // with its own account. Seeing it in chat proves the bot is connected; the bot's
 // own message coming back through the chat feed also self-verifies its moderator
 // badge, so the status is re-checked right after sending.
-api.post('/chat/test', requireOwner, wrap(async (req, res) => {
+api.post('/chat/test', wrap(async (req, res) => {
   const id = await bot.say(req.channel.id, 'سلام! PatoghBot به چت وصل شد — اگر این پیام را می‌بینید، اتصال ربات به چت کار می‌کند.', { as: 'bot' });
   const v = await modVerify.verifyModerator(req.channel.id, { force: true }).catch(() => null);
   res.json({ ok: true, id, mod_status: v?.mod_status || getSettings(req.channel.id).bot_mod_status || 'unknown' });
 }));
+
+// ---------- change history (item D) + points management + admin view-as exit ----------
+
+api.get('/history', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ items: audit.list(req.channel.id, 100) });
+});
+
+api.post('/points/adjust', (req, res) => {
+  const result = points.adjustPoints(req.channel.id, req.body?.username, Number(req.body?.delta),
+    `تغییر امتیاز از داشبورد توسط ${actorOf(req).actor}`);
+  auditReq(req, 'points_adjust',
+    `${result.applied > 0 ? '+' : ''}${result.applied} امتیاز برای ${result.username} (موجودی: ${result.points})`);
+  res.json({ ok: true, ...result });
+});
+
+// Exit admin view-as: drop the view-as session, restore the browser's own
+// streamer session if one was stashed on entry (pb_prev_session, set by
+// admin-routes), else clear the cookie. Lands back on /admin.
+api.post('/view-as/exit', (req, res) => {
+  if (req.role !== 'admin') return res.status(403).json({ error: 'forbidden', message: 'حالت ادمین فعال نیست' });
+  auditReq(req, 'admin_view_exit', 'خروج ادمین از داشبورد/کاکپیت کانال');
+  session.deleteSession(req);
+  const cookies = [];
+  const prev = readCookie(req, 'pb_prev_session');
+  const prevRow = prev
+    ? db.prepare('SELECT token FROM sessions WHERE token = ? AND expires_at > ?').get(prev, Date.now())
+    : null;
+  cookies.push(prevRow ? session.setCookie(req, prev) : session.clearCookie(req));
+  cookies.push(`pb_prev_session=; Path=/; HttpOnly; ${session.cookieAttrs(req)}; Max-Age=0`);
+  res.setHeader('Set-Cookie', cookies);
+  res.json({ ok: true, redirect: '/admin' });
+});
+
+function readCookie(req, name) {
+  const header = req.headers.cookie || '';
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0 && part.slice(0, i).trim() === name) return decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return null;
+}
 
 // Public Help / FAQ & support question endpoints (no LLM — matches owner-curated FAQ and logs gaps)
 function publicHelpArticles(req, res) {
@@ -1646,11 +1761,20 @@ function requireTgChannel(req, res, next) {
 }
 tg.use(requireTgChannel);
 
-function requireTgOwner(req, res, next) {
-  if (req.role !== 'owner') {
-    return res.status(403).json({ error: 'forbidden', message: 'این تغییر فقط برای صاحب کانال مجاز است' });
+// Item G: linked moderators use the Mini App operationally (title,
+// category, bot mute, Donofa sync) exactly like the web cockpit.
+function tgActor(req) {
+  if (req.role === 'moderator') {
+    const row = req.moderatorId
+      ? db.prepare('SELECT username FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(req.channel.id, req.moderatorId)
+      : null;
+    return { actor: row?.username || 'مادریتور', role: 'moderator' };
   }
-  next();
+  return { actor: req.channel?.slug || 'صاحب کانال', role: 'owner' };
+}
+function auditTg(req, action, details = '') {
+  const a = tgActor(req);
+  audit.record(req.channel.id, a.actor, a.role, action, details);
 }
 
 tg.get('/cockpit', wrap(async (req, res) => {
@@ -1662,10 +1786,10 @@ tg.get('/cockpit', wrap(async (req, res) => {
     channels: req.tgChannels,
     permissions: {
       is_owner: owner,
-      can_edit_title: owner,
-      can_edit_category: owner,
-      can_view_donations: owner,
-      can_mute_bot: owner,
+      can_edit_title: true,
+      can_edit_category: true,
+      can_view_donations: true,
+      can_mute_bot: true,
       can_pin: true,
       can_chat: true,
     },
@@ -1674,9 +1798,6 @@ tg.get('/cockpit', wrap(async (req, res) => {
 
 tg.get('/chat', (req, res) => {
   const filterKey = req.query.filter;
-  if (filterKey === 'donations' && req.role !== 'owner') {
-    return res.json({ items: [] });
-  }
   const topChatterId = bot.topChatterOf(req.channel.id);
   const where = Object.hasOwn(CHAT_FILTERS, filterKey) ? CHAT_FILTERS[filterKey] : '';
   const rows = db.prepare(`SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0 ${where} ORDER BY created_at DESC LIMIT 150`)
@@ -1728,30 +1849,32 @@ tg.get('/emotes', wrap(async (req, res) => {
   res.json({ items: await categories.channelEmotes(req.channel.slug) });
 }));
 
-// Strictly owner-only Mini App routes (moderators receive 403 Forbidden).
-tg.post('/stream/title', requireTgOwner, wrap(async (req, res) => {
+// Operational Mini App routes — owner and linked moderators alike (item G).
+tg.post('/stream/title', wrap(async (req, res) => {
   const title = await stream.setTitle(req.channel.id, req.body?.title);
+  auditTg(req, 'stream_title', `تغییر عنوان استریم از تلگرام: ${str(title, 80)}`);
   res.json({ ok: true, title });
 }));
 
-tg.post('/stream/category', requireTgOwner, wrap(async (req, res) => {
+tg.post('/stream/category', wrap(async (req, res) => {
   await stream.setCategory(req.channel.id, req.body?.category_id, req.body?.name, req.body?.thumb);
+  auditTg(req, 'stream_category', `تغییر کتگوری استریم از تلگرام: ${str(req.body?.name, 60)}`);
   res.json({ ok: true });
 }));
 
-tg.get('/categories/search', requireTgOwner, wrap(async (req, res) => {
+tg.get('/categories/search', wrap(async (req, res) => {
   res.json({ items: await categories.search(str(req.query.q, 100)) });
 }));
 
-tg.get('/categories/defaults', requireTgOwner, wrap(async (req, res) => {
+tg.get('/categories/defaults', wrap(async (req, res) => {
   res.json(await categories.defaults(req.channel.id));
 }));
 
-tg.post('/categories/favorite', requireTgOwner, (req, res) => {
+tg.post('/categories/favorite', (req, res) => {
   res.json(categories.toggleFavorite(req.channel.id, req.body || {}));
 });
 
-tg.post('/donofa/sync', requireTgOwner, wrap(async (req, res) => {
+tg.post('/donofa/sync', wrap(async (req, res) => {
   const id = req.channel.id;
   if (!donofa.hasKey(id)) throw httpError(409, 'ابتدا کلید Donofa را در پنل وب ثبت کنید');
   await donofa.sync(id);
@@ -1764,8 +1887,9 @@ tg.post('/donofa/sync', requireTgOwner, wrap(async (req, res) => {
   });
 }));
 
-tg.post('/bot/mute', requireTgOwner, (req, res) => {
+tg.post('/bot/mute', (req, res) => {
   const settings = updateSettings(req.channel.id, { muted: req.body?.muted === true });
+  auditTg(req, 'bot_mute', settings.muted ? 'بی‌صدا کردن ربات از تلگرام' : 'خروج ربات از حالت بی‌صدا (تلگرام)');
   realtime.publish(req.channel.id, 'settings', settings);
   res.json({ ok: true, muted: settings.muted, bot_enabled: settings.bot_enabled });
 });

@@ -26,7 +26,7 @@
     card.addEventListener('click', async () => {
       card.disabled = true;
       try {
-        await api('/moderator/pick', { method: 'POST', body: { channel_id: c.channel_id } });
+        await api('/moderator/switch', { method: 'POST', body: { slug: c.slug } });
         location.href = '/cockpit.html?auth=ok';
       } catch (e) {
         toast(e.message, true);

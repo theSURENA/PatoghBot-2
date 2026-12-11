@@ -109,9 +109,9 @@ test('/me برای صاحب کانال آماده‌بودن بن را گزار�
   assert.equal(me.moderation_ban_ready, true);
 });
 
-test('/me برای مادریتور وضعیت اسکوپ را برنمی‌گرداند', async () => {
+test('/me برای مادریتور اسکوپ صاحب کانال را آماده نشان نمی‌دهد', async () => {
   const res = await request('GET', '/api/me', moderatorSession);
   const me = JSON.parse(res.body);
-  assert.equal('moderation_ban_ready' in me, false);
+  assert.equal(me.moderation_ban_ready, false);
   assert.equal('moderation_delete_ready' in me, false);
 });

@@ -205,7 +205,7 @@ test('Mini App API rejects browser cookies/missing initData, enforces isolation,
     });
     assert.equal(titleOk.status, 200);
 
-    // 4. Linked Moderator opens Channel 1111 with restricted access
+    // 4. Linked Moderator opens Channel 1111 with near-owner access
     const modInit = signInitData({ id: 83003, first_name: 'Ali' });
     const modRes = await fetch(`${base}/api/tg/cockpit`, {
       headers: { 'X-Telegram-Init-Data': modInit },
@@ -215,8 +215,9 @@ test('Mini App API rejects browser cookies/missing initData, enforces isolation,
     assert.equal(modData.channel.id, 1111);
     assert.equal(modData.role, 'moderator');
     assert.equal(modData.permissions.is_owner, false);
-    assert.equal(modData.donations.length, 0);
-    assert.equal(modData.goal.target, 0);
+    assert.equal(modData.permissions.can_edit_title, true);
+    assert.equal(modData.donations.length, 1);
+    assert.equal(modData.goal.target, 1000000);
 
     // Moderator can pin a message
     const pinOk = await fetch(`${base}/api/tg/chat/msg-111/pin`, {
@@ -225,24 +226,30 @@ test('Mini App API rejects browser cookies/missing initData, enforces isolation,
     });
     assert.equal(pinOk.status, 200);
 
-    // Moderator CANNOT edit title, category, mute, or sync Donofa
+    // Moderator CAN edit title, category, mute, and sync Donofa (item G)
     for (const [method, endpoint, payload] of [
-      ['POST', '/api/tg/stream/title', { title: 'تغییر غیرمجاز' }],
+      ['POST', '/api/tg/stream/title', { title: 'عنوان از مادریتور' }],
       ['POST', '/api/tg/stream/category', { category_id: 1, name: 'Just Chatting' }],
       ['POST', '/api/tg/bot/mute', { muted: true }],
-      ['POST', '/api/tg/donofa/sync', {}],
+      ['POST', '/api/tg/bot/mute', { muted: false }],
     ]) {
-      const denied = await fetch(`${base}${endpoint}`, {
+      const allowed = await fetch(`${base}${endpoint}`, {
         method,
         headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': modInit },
         body: JSON.stringify(payload),
       });
-      assert.equal(denied.status, 403, `${endpoint} must return 403 for moderator`);
+      assert.equal(allowed.status, 200, `${endpoint} must work for moderator`);
     }
+    const syncRes = await fetch(`${base}/api/tg/donofa/sync`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Telegram-Init-Data': modInit },
+      body: JSON.stringify({}),
+    });
+    assert.notEqual(syncRes.status, 403, 'donofa sync must not be owner-gated for moderator');
   });
 });
 
-test('/ws-tg enforces initData auth and filters owner-only realtime events from moderators', async () => {
+test('/ws-tg enforces initData auth; moderators receive realtime events too', async () => {
   const srv = app.listen(0, '127.0.0.1');
   await new Promise((r) => srv.once('listening', r));
   realtime.attach(srv);
@@ -285,7 +292,7 @@ test('/ws-tg enforces initData auth and filters owner-only realtime events from 
     await new Promise((r) => setTimeout(r, 60));
 
     assert.deepEqual(ownerEvents.map((e) => e.type), ['donation', 'goal', 'chat']);
-    assert.deepEqual(modEvents.map((e) => e.type), ['chat']);
+    assert.deepEqual(modEvents.map((e) => e.type), ['donation', 'goal', 'chat']);
 
     wsOwner.close();
     wsMod.close();

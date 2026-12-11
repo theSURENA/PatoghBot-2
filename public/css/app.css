@@ -1112,7 +1112,8 @@ body.chat-wide .cockpit{grid-template-columns:minmax(0,2.5fr) minmax(270px,310px
   .bottombar button{flex:1;min-height:44px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-size:var(--fs-2);font-weight:900;cursor:pointer}
   .bottombar button.on{border-color:var(--g-line);background:var(--g-soft);color:#ECFCCB}
   .page-cockpit #pb-support-root{bottom:calc(66px + env(safe-area-inset-bottom))!important;inset-inline-end:12px!important}
-  .page-cockpit #pb-support-root>button{padding:8px 13px!important;font-size:13px!important}
+  .page-cockpit #pb-support-root>button{padding:8px 14px!important;font-size:var(--fs-2)!important;min-height:44px!important}
+  .page-cockpit #pb-support-root>section{max-height:min(520px,calc(100dvh - 160px - env(safe-area-inset-bottom)))!important}
 }
 @media (max-width:680px){
   :root{--pad:14px;--gap:10px}
@@ -1849,3 +1850,13 @@ body.page-tg .tg-sheet b,body.page-tg .tg-sheet p{overflow-wrap:anywhere}
 
 /* چنل‌پوینت‌ها (به‌زودی): فقط نمایش، بدون عملکرد. */
 .soon-card{opacity:.75}
+
+/* حالت ادمین (مشاهده کانال استریمر از پنل مالک): نوار چسبان بالای صفحه. */
+.admin-view-banner{
+  position:sticky;top:0;z-index:1200;display:flex;align-items:center;justify-content:space-between;
+  gap:12px;flex-wrap:wrap;padding:10px var(--pad);
+  background:linear-gradient(155deg,rgba(251,191,36,.16),rgba(14,18,22,.92));
+  border-bottom:1px solid rgba(251,191,36,.45);color:var(--text);
+  font-size:var(--fs-3);font-weight:700;backdrop-filter:blur(18px) saturate(160%);
+}
+.user-role-tag.admin{background:rgba(251,191,36,.18);color:var(--amber);border-color:rgba(251,191,36,.45)}

@@ -144,4 +144,29 @@ function transfer(channelId, senderId, recipientName, amount) {
   return movePoints();
 }
 
-module.exports = { MAX_GIFT, levelOf, transfer, getBalance, awardPoints, getHistory, topUsers, leaderboard, LEADERBOARD_KINDS };
+// Dashboard points management (owner / moderator / admin): add or remove
+// points for a known chatter by username. Balance never goes below zero;
+// the journal records the delta actually applied.
+function adjustPoints(channelId, username, delta, note = '') {
+  const name = String(username || '').trim().replace(/^@/, '').slice(0, 30);
+  if (!name) throw httpError(400, 'نام کاربری لازم است');
+  if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 1000000) {
+    throw httpError(400, 'مقدار تغییر امتیاز باید عدد صحیح غیرصفر (حداکثر ۱٬۰۰۰٬۰۰۰) باشد');
+  }
+  const user = db.prepare('SELECT kick_user_id, username, points FROM users WHERE channel_id = ? AND username = ? COLLATE NOCASE')
+    .get(channelId, name);
+  if (!user) throw httpError(404, 'این کاربر هنوز در این کانال امتیازی ندارد');
+  const applied = delta > 0 ? delta : -Math.min(user.points, -delta);
+  if (applied !== 0) {
+    const now = Date.now();
+    db.transaction(() => {
+      db.prepare('UPDATE users SET points = points + ? WHERE channel_id = ? AND kick_user_id = ?')
+        .run(applied, channelId, user.kick_user_id);
+      db.prepare('INSERT INTO point_transactions (channel_id, kick_user_id, delta, type, note, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(channelId, user.kick_user_id, applied, 'admin_grant', String(note || '').slice(0, 200), now);
+    })();
+  }
+  return { username: user.username, applied, points: user.points + applied };
+}
+
+module.exports = { MAX_GIFT, levelOf, transfer, getBalance, awardPoints, adjustPoints, getHistory, topUsers, leaderboard, LEADERBOARD_KINDS };

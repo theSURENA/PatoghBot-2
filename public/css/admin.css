@@ -616,3 +616,18 @@
     padding: 14px;
   }
 }
+
+/* گزارش‌های باگ: زمینه‌ی چت */
+.adm-bug-context {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, .03);
+  max-height: 320px;
+  overflow-y: auto;
+}
+.adm-bug-line { font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }

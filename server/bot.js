@@ -17,6 +17,7 @@ const funData = require('./data/fun.json');
 const rafflesPolls = require('./raffles-polls');
 const social = require('./social');
 const adminStore = require('./admin-store');
+const bugReports = require('./bug-reports');
 
 // The bot account sends and deletes chat as a moderator the streamer added in their own chat.
 const cooldowns = new Map();
@@ -120,6 +121,7 @@ const BUILTIN_CATALOG = [
   { key: 'rps', name: 'سنگ', aliases: ['rps'], role: 'all', category: 'تعامل و سرگرمی', description: 'سنگ، کاغذ، قیچی با ربات', example: '!سنگ سنگ' },
   { key: 'roll', name: 'تاس', aliases: ['roll', 'تاس'], role: 'all', category: 'تعامل و سرگرمی', description: 'تاس تصادفی بین ۱ تا عدد دلخواه (پیش‌فرض ۱۰۰)', example: '!تاس 100' },
   { key: 'gamble', name: 'شرط', aliases: ['gamble', 'شرط'], role: 'all', category: 'تعامل و سرگرمی', description: 'شرط امتیازی با تاس ۱ تا ۱۰۰ (حداکثر ۱۰۰۰)', example: '!شرط 10' },
+  { key: 'bug', name: 'باگ', aliases: ['bug', 'گزارش'], role: 'all', category: 'عمومی', description: 'گزارش باگ به تیم پاتوق‌بات با زمینه‌ی چت (برای هر بیننده)', example: '!باگ دستور دلار جواب نمی‌ده' },
   { key: 'user', name: 'کاربر', aliases: ['user', 'profile', 'پروفایل'], role: 'all', category: 'وفاداری', description: 'کارت پروفایل: امتیاز، رتبه، سطح و استریک', example: '!کاربر @user' },
 ];
 
@@ -772,6 +774,11 @@ async function builtinReply(channelId, sender, command, settings, args) {
     return items.length
       ? `فروشگاه امتیازی: ${items.map((item) => `${item.id}. ${item.name} — ${item.cost_points} امتیاز`).join(' | ')}`.slice(0, 500)
       : 'فروشگاه امتیازی فعلاً خالی است';
+  }
+  if (command === 'bug') {
+    const r = bugReports.createReport(channelId, sender, args.join(' '));
+    if (!r.ok) return `@${sender.username} گزارش قبلی‌ات ثبت شده؛ برای گزارش بعدی ${r.retryAfterSec} ثانیه صبر کن 🙏`;
+    return `@${sender.username} ثبت شد، ممنون 🙏 گزارش باگت با زمینه‌ی چت برای تیم پاتوق‌بات فرستاده شد.`;
   }
   if (command === 'commands') {
     const catalog = builtinCatalogFor(channelId).filter((b) => {

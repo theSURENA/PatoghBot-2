@@ -5,7 +5,7 @@ const { verifyInitData, resolveTelegramAccess } = require('./telegram-webapp');
 
 // One WebSocket per logged-in cockpit or Telegram Mini App tab.
 const clients = new Set();
-const OWNER_ONLY_EVENTS = new Set(['donation', 'goal', 'settings']);
+// Item G: moderators receive donation/goal/settings events too.
 
 function parseTgWsAuth(req) {
   const header = String(req.headers['sec-websocket-protocol'] || '');
@@ -84,7 +84,6 @@ function publish(channelId, type, data) {
   const msg = JSON.stringify({ type, data, at: Date.now() });
   for (const c of clients) {
     if (c.channelId !== channelId || c.ws.readyState !== 1) continue;
-    if (c.role === 'moderator' && OWNER_ONLY_EVENTS.has(type)) continue;
     c.ws.send(msg);
   }
 }
