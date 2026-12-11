@@ -70,6 +70,14 @@
   function ago(ts) {
     return (window.PB && window.PB.ago) ? window.PB.ago(ts) : '';
   }
+  // Chat/donation clock: the streamer's own device time (common.js clock
+  // passes no fixed timeZone), never server/VPN time.
+  function clock(ts) {
+    return (window.PB && window.PB.clock) ? window.PB.clock(ts) : '';
+  }
+  function dateTimeText(ts) {
+    return (window.PB && window.PB.dateTimeText) ? window.PB.dateTimeText(ts) : '';
+  }
 
   function emoteNameMap() {
     if (emoteCache.list !== emotes) {
@@ -139,7 +147,9 @@
     document.getElementById('monDonation').textContent = last
       ? 'آخرین دونیت: ' + last.donor + ' — ' + fa(last.amount) + ' تومان' + (last.message ? ' — ' + last.message : '')
       : 'هنوز دونیتی ثبت نشده است';
-    document.getElementById('monDonationAgo').textContent = last && last.created_at ? ago(last.created_at) : '';
+    document.getElementById('monDonationAgo').textContent = last
+      ? (last.created_at && last.time_known !== 0
+        ? ago(last.created_at) + ' · ' + dateTimeText(last.created_at) : 'زمان نامشخص') : '';
     var donationKey = last ? (last.donor + '|' + last.amount + '|' + last.created_at) : null;
     if (donationKey && donationKey !== lastDonationKey) {
       // A new donation just landed — light the card up so it is obvious.
@@ -179,7 +189,8 @@
         var reply = m.reply_to_username
           ? '<div class="reply-to">' + esc('در پاسخ به ' + m.reply_to_username + ': ') + '<span>' + esc(m.reply_to_content || '') + '</span></div>'
           : '';
-        return '<li class="cmsg' + fresh + '">' + reply + '<div class="meta">' + badgesHtml(m) + '<b class="who" data-color="' + esc(m.color || '#fff') + '">' + esc(m.username) + '</b></div><span class="text">' + renderContent(m.content) + '</span></li>';
+        var mtime = m.created_at ? '<span class="mtime num">' + esc(clock(m.created_at)) + '</span>' : '';
+        return '<li class="cmsg' + fresh + '">' + reply + '<div class="meta">' + badgesHtml(m) + '<b class="who" data-color="' + esc(m.color || '#fff') + '">' + esc(m.username) + '</b>' + mtime + '</div><span class="text">' + renderContent(m.content) + '</span></li>';
       }).join('');
     }
     Array.prototype.forEach.call(chatEl.querySelectorAll('.who'), function (el) {

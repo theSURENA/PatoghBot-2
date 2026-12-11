@@ -1,5 +1,5 @@
 (function () {
-  const { $, $$, el, api, toast, fmt, toFa, ago, freshnessText, countUp, ring, avatarNode, emptyState, skeletonList, formatKickOAuthFailure } = PB;
+  const { $, $$, el, api, toast, fmt, toFa, ago, clock, dateText, dateTimeText, freshnessText, countUp, ring, avatarNode, emptyState, skeletonList, formatKickOAuthFailure } = PB;
   let prefix = '!';
   let debounce = 0;
   let editingCommandId = null;
@@ -413,12 +413,57 @@
     const box = $('#plans');
     box.replaceChildren();
     plans.forEach((p) => {
-      const price = p.priceToman == null ? 'به‌زودی اعلام می‌شود' : `${fmt(p.priceToman)} تومان`;
+      const price = p.priceToman == null ? 'به‌زودی اعلام می‌شود' : p.priceToman === 0 ? 'رایگان' : `${fmt(p.priceToman)} تومان`;
       box.append(line(
         el('span', '', `${p.name}${p.id === currentId ? ' (فعلی)' : ''}`),
         el('span', p.priceToman == null ? 'muted' : 'num', price),
       ));
     });
+  }
+
+  // Plan card (batch 7 item 5): current plan, days remaining until expiry
+  // (expiry date formatted device-locally via PB.dateText — no fixed
+  // timeZone), «بدون تاریخ پایان» for Free / no-expiry, and the one-time
+  // verified-streamer free Pro month claim. Owner-only section; the server
+  // re-checks eligibility on POST /plan/claim-pro.
+  let planState = null;
+  function renderPlanState(state) {
+    planState = state || null;
+    const box = $('#planState');
+    const btn = $('#claimProBtn');
+    const note = $('#claimProNote');
+    if (!box) return;
+    box.replaceChildren();
+    if (!state) {
+      box.append(el('p', 'muted', 'اطلاعات پلن در دسترس نیست.'));
+      if (btn) btn.hidden = true;
+      if (note) note.textContent = '';
+      return;
+    }
+    const name = state.expired
+      ? `${state.plan_name} (منقضی شده — پلن فعلی: ${state.effective_plan_name})`
+      : state.effective_plan_name;
+    box.append(line(el('span', '', 'پلن فعلی'), el('b', '', name)));
+    if (state.expires_at && !state.expired) {
+      const days = el('span', 'plan-days', `${toFa(state.days_remaining)} روز مانده`);
+      box.append(line(el('span', '', 'مانده تا پایان پلن'), days));
+      box.append(line(el('span', '', 'تاریخ پایان'), el('span', '', dateText(state.expires_at))));
+    } else if (state.expired) {
+      box.append(line(el('span', '', 'تاریخ پایان'), el('span', '', `${dateText(state.expires_at)} — گذشته است`)));
+    } else {
+      box.append(line(el('span', '', 'تاریخ پایان'), el('span', 'muted', 'بدون تاریخ پایان')));
+    }
+    const claim = state.claim || {};
+    if (btn) btn.hidden = !claim.eligible;
+    if (note) {
+      note.textContent = claim.eligible
+        ? 'استریم شما تایید شده است؛ یک ماه پرو رایگان برای این کانال آماده دریافت است (فقط یک بار).'
+        : claim.reason === 'already_claimed'
+          ? 'ماه رایگان پرو قبلاً برای این کانال فعال شده است.'
+          : claim.reason === 'not_streamed'
+            ? 'ماه رایگان پرو پس از تایید اولین استریم این کانال فعال می‌شود.'
+            : 'استریمرهایی که استریم‌کردنشان تایید شود، یک ماه پرو رایگان می‌گیرند.';
+    }
   }
 
   function renderGoal(g) {
@@ -442,14 +487,6 @@
       meta.hidden = !bits.length;
     }
     $('#goalTitle').textContent = g.title || 'هدف دونیت';
-    // Donofa account label (server adds owner_label to the goal payload):
-    // show it when present, silently skip when absent.
-    const ownerEl = $('#goalOwnerLabel');
-    if (ownerEl) {
-      const label = typeof g.owner_label === 'string' ? g.owner_label.trim() : '';
-      ownerEl.textContent = label ? `حساب دونوفا: ${label}` : '';
-      ownerEl.hidden = !label;
-    }
     if (unconfigured) {
       // Explicit no-key state: «—», never a real-looking 0/0.
       ['#goalAmt', '#goalTarget', '#ovGoalAmt', '#ovGoalTarget'].forEach((sel) => {
@@ -502,7 +539,21 @@
     }
   }
 
-  function renderCounters(c) {
+  function renderCounters(c, donationsSource) {
+    // Public-fallback counters are sums of the latest slice only — the
+    // KPI labels must say so instead of implying an all-time total.
+    const donLabels = {
+      donations_count: donationsSource === 'public' ? 'تعداد دونیت (آخرین‌ها)' : 'تعداد دونیت',
+      donations_total: donationsSource === 'public' ? 'جمع آخرین دونیت‌ها (تومان)' : 'جمع دونیت (تومان)',
+    };
+    Object.entries(donLabels).forEach(([k, label]) => {
+      const small = $(`[data-k="${k}"]`)?.closest('.kpi')?.querySelector('small');
+      if (small) small.textContent = label;
+      const kpi = $(`[data-k="${k}"]`)?.closest('.kpi');
+      if (kpi) kpi.title = donationsSource === 'public'
+        ? 'از صفحه عمومی دونوفا — فقط آخرین دونیت‌های نمایش‌داده‌شده؛ برای آمار کامل کلید دونوفا رو ثبت کن'
+        : '';
+    });
     $$('[data-k]').forEach((n) => {
       const val = c[n.dataset.k];
       if (val === null || val === undefined) {
@@ -542,7 +593,7 @@
 
   async function loadDashboard() {
     const d = await api('/dashboard');
-    renderCounters(d.counters);
+    renderCounters(d.counters, d.donations_source);
     renderSetupReminder(d.setup);
     if ($('#dashUpdated')) $('#dashUpdated').textContent = freshnessText(d.fetched_at || Date.now());
     if (d.donofa_status) applyDonofaStatus(d.donofa_status, d.donofa_status.configured);
@@ -577,7 +628,8 @@
     }
     d.donations.forEach((x) => {
       const who = el('span', 'sensitive', `${x.donor}${x.message ? ` — ${x.message}` : ''}`);
-      if (x.created_at) who.append(el('small', 'muted don-date', ` · ${ago(x.created_at)}`));
+      who.append(el('small', 'muted don-date', x.created_at && x.time_known !== 0
+        ? ` · ${ago(x.created_at)} · ${dateTimeText(x.created_at)}` : ' · زمان نامشخص'));
       dons.append(line(who, el('span', 'num sensitive', `${fmt(x.amount)} تومان`)));
     });
     empty(dons, d.donations_source === 'unconfigured' ? {
@@ -596,6 +648,9 @@
 
     const top = $('#top');
     top.replaceChildren();
+    if (d.top_source === 'public' && (d.top || []).length) {
+      top.append(el('small', 'muted donofa-source-note', 'از صفحه عمومی دونوفا (آخرین دونیت‌ها) — برای لیست کامل کلید دونوفا رو ثبت کن'));
+    }
     (d.top || []).forEach((x) => top.append(line(el('span', 'sensitive', x.name), el('span', 'num sensitive', `${fmt(x.amount)} تومان`))));
     if (d.donofa_status?.top_error) {
       empty(top, {
@@ -611,7 +666,7 @@
       empty(top, { icon: 'heart', title: 'داده‌ای از برترین‌ها نیست', note: 'پس از دریافت دونیت‌ها، فهرست برترین حامیان اینجا ظاهر می‌شود.' });
     }
 
-    renderDashEvents(d.donations || []);
+    renderDashEvents(d.events || []);
     renderGoal(d.goal);
     renderSongs(d.songs);
     renderSocial(d.social || []);
@@ -718,6 +773,7 @@
         { key: 'donate', name: 'دونیت', category: 'استریم', description: 'اطلاعات حمایت مالی و پیشرفت هدف', example: '!دونیت', enabled: true, required_role: 'all' },
         { key: 'clip', name: 'کلیپ', category: 'استریم', description: 'نشانی کانال و ثبت لحظه برای ساخت کلیپ', example: '!کلیپ', enabled: true, required_role: 'all' },
         { key: 'timer', name: 'تایمر', category: 'ابزار', description: 'یادآور خودکار در چت پس از N دقیقه', example: '!تایمر 5 استراحت کوتاه', enabled: true, required_role: 'moderator' },
+        { key: 'shoutout', name: 'so', category: 'استریم', description: 'معرفی یک استریمر دیگر در چت با پیوند کانالش', example: '!so @username', enabled: true, required_role: 'moderator' },
         { key: 'enter', name: 'شرکت', category: 'تعامل و سرگرمی', description: 'ثبت‌نام در قرعه‌کشی فعال کانال', example: '!شرکت', enabled: true, required_role: 'all' },
         { key: 'vote', name: 'رای', category: 'تعامل و سرگرمی', description: 'ثبت رأی در نظرسنجی زنده', example: '!رای 1', enabled: true, required_role: 'all' },
         { key: 'rafflecmd', name: 'قرعه‌کشی', category: 'تعامل و سرگرمی', description: 'وضعیت یا مدیریت قرعه‌کشی زنده', example: '!قرعه‌کشی', enabled: true, required_role: 'all' },
@@ -832,13 +888,22 @@
     $('#overlayRevoke').disabled = !data.enabled;
   }
 
-  function renderDashEvents(donations) {
+  // Real events only (server feed): donations + sub/sub-gift/follow/
+  // renew/raid with true times. Demo rows (donor-shaped) still render.
+  function renderDashEvents(events) {
     const box = $('#dashEvents');
     if (!box) return;
     box.replaceChildren();
-    (donations || []).slice(0, 6).forEach((x) => {
-      const row = el('div', 'ev ev-don');
-      row.append(el('span', 'sensitive', `دونیت ${x.donor} · ${fmt(x.amount)} تومان${x.message ? ` — ${x.message}` : ''}${x.created_at ? ` · ${ago(x.created_at)}` : ''}`));
+    const LABEL = { donation: 'دونیت', sub: 'ساب', gift: 'ساب هدیه', follow: 'فالو', renew: 'تمدید ساب', raid: 'رید' };
+    (events || []).slice(0, 8).forEach((x) => {
+      const type = x.type || 'donation';
+      const who = x.username || x.donor || 'ناشناس';
+      const at = x.at ?? x.created_at;
+      const amount = type === 'donation' ? ` · ${fmt(x.amount)} تومان`
+        : (x.amount > 1 ? ` ×${toFa(x.amount)}` : '');
+      const when = at && x.time_known !== 0 ? ` · ${ago(at)} · ${dateTimeText(at)}` : ' · زمان نامشخص';
+      const row = el('div', `ev ${type === 'donation' ? 'ev-don' : (type === 'sub' || type === 'gift' ? 'ev-sub' : '')}`);
+      row.append(el('span', 'sensitive', `${LABEL[type] || type} ${who}${amount}${x.message ? ` — ${x.message}` : ''}${when}`));
       box.append(row);
     });
     if (!box.children.length) {
@@ -1028,6 +1093,7 @@
     if (me.settings_error) renderSettingsError(me.settings_error);
     else fillSettings(me.settings);
     if (me.plans?.length) renderPlans(me.plans, me.plan.id);
+    renderPlanState(me.plan_state || null);
 
     const ownerTasks = [
       loadDonationSettings(),
@@ -1158,7 +1224,7 @@
       if (hl.peak_session) {
         c2.append(
           el('b', 'bignum num', `${fmt(hl.peak_session.peak_viewers)} بیننده`),
-          el('div', 'muted small', toFa(new Date(hl.peak_session.started_at).toLocaleDateString('fa-IR'))),
+          el('div', 'muted small', `${dateText(hl.peak_session.started_at)} · ${clock(hl.peak_session.started_at)}`),
         );
       } else c2.append(el('small', 'muted', 'استریمی در ۷ روز اخیر ثبت نشده'));
 
@@ -1204,7 +1270,7 @@
       const dur = `${toFa(Math.floor(r.duration_sec / 3600))}س ${toFa(Math.floor((r.duration_sec % 3600) / 60))}د`;
       const info = el('div', 'grow');
       info.append(
-        el('b', '', `${toFa(new Date(r.started_at).toLocaleDateString('fa-IR'))} ${toFa(new Date(r.started_at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }))}${r.live ? ' (زنده)' : ''} — ${dur}`),
+        el('b', '', `${dateTimeText(r.started_at)}${r.live ? ' (زنده)' : ''} — ${dur}`),
         el('div', 'muted', `اوج ${toFa(r.peak_viewers)} · میانگین ${toFa(r.avg_viewers)} · ${toFa(r.chat)} پیام از ${toFa(r.chatters)} نفر · ${toFa(r.follows)} فالو · ${toFa(r.subs)} ساب · ${toFa(r.donations)} دونیت (${fmt(r.donations_total)} تومان)`),
       );
       if (r.top_chatters?.length || r.top_donor) {
@@ -1231,7 +1297,7 @@
         const info = el('div', 'grow');
         info.append(el('span', '', h.details || h.action));
         info.append(el('small', 'muted u-ms8', `· ${h.actor || '—'} (${h.actor_role_label || h.actor_role})`));
-        row.append(info, el('small', 'muted', `${ago(h.created_at)} · ${new Date(h.created_at).toLocaleString('fa-IR')}`));
+        row.append(info, el('small', 'muted', `${ago(h.created_at)} · ${dateTimeText(h.created_at)}`));
         box.append(row);
       });
       empty(box, { icon: 'shield', title: 'هنوز تغییری ثبت نشده', note: 'ورودها و تغییر تنظیمات اینجا دیده می‌شود.' });
@@ -1684,6 +1750,19 @@
     }
   }));
 
+  $('#claimProBtn')?.addEventListener('click', () => run(async () => {
+    const btn = $('#claimProBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const r = await api('/plan/claim-pro', { method: 'POST' });
+      renderPlanState(r.plan_state || null);
+      if (r.plan_state) $('#planName').textContent = r.plan_state.effective_plan_name;
+      toast('یک ماه پرو رایگان برای کانال شما فعال شد');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }));
+
   $('#logoutBtn')?.addEventListener('click', () => run(async () => {
     await api('/logout', { method: 'POST' });
     location.href = '/dashboard.html';
@@ -1762,6 +1841,11 @@
       { id: 'pro', name: 'پرو', priceToman: null },
       { id: 'ultra', name: 'الترا', priceToman: null },
     ], 'pro');
+    renderPlanState({
+      plan: 'pro', plan_name: 'پرو', effective_plan: 'pro', effective_plan_name: 'پرو (پیش‌نمایش)',
+      expired: false, expires_at: Date.now() + 18 * 86400e3, days_remaining: 18,
+      pro_claimed_at: null, claim: { eligible: false, reason: 'demo' },
+    });
 
     renderCounters({
       live: true, viewers: 348, followers_count: 1420, peak_viewers: 412, known_viewers: 1890, chat_today: 1245,

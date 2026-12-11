@@ -30,6 +30,41 @@
     }, 8000);
   }
 
+  const faNum = (n) => Number(n || 0).toLocaleString('fa-IR');
+
+  // Goal bar + recent donations (batch 7). Times render device-locally
+  // via PB.dateTimeText (no fixed timeZone); amounts in تومان.
+  function renderGoal(data) {
+    const card = document.getElementById('overlayGoal');
+    if (!card) return;
+    const g = data.goal || {};
+    const target = Number(g.target) || 0;
+    const current = Number(g.current) || 0;
+    const recent = Array.isArray(data.recent_donations) ? data.recent_donations : [];
+    const unconfigured = data.donations_source === 'unconfigured' && !g.custom;
+    if (unconfigured || (target <= 0 && !recent.length)) { card.hidden = true; return; }
+    card.hidden = false;
+    document.getElementById('overlayGoalTitle').textContent = g.title || 'هدف دونیت';
+    const pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
+    document.getElementById('overlayGoalNums').textContent = target > 0
+      ? `${faNum(current)} از ${faNum(target)} تومان (${faNum(pct)}٪)`
+      : `${faNum(current)} تومان`;
+    document.getElementById('overlayGoalFill').style.width = `${pct}%`;
+    const note = document.getElementById('overlayGoalNote');
+    note.textContent = data.donations_source === 'public'
+      ? 'از صفحه عمومی دونوفا — برای لیست کامل کلید دونوفا رو ثبت کن'
+      : (g.stale ? 'داده هدف دونوفا قدیمی است' : '');
+    note.hidden = !note.textContent;
+    const list = document.getElementById('overlayRecent');
+    list.replaceChildren(...recent.slice(0, 3).map((d) => {
+      const li = document.createElement('li');
+      const when = d.created_at && d.time_known !== 0 && window.PB && PB.dateTimeText
+        ? ` · ${PB.dateTimeText(d.created_at)}` : ' · زمان نامشخص';
+      li.textContent = `${d.donor || 'ناشناس'} — ${faNum(d.amount)} تومان${when}`;
+      return li;
+    }));
+  }
+
   async function poll() {
     if (!token || busy) return;
     busy = true;
@@ -49,8 +84,13 @@
         `دونیت از ${donation.donor || 'ناشناس'} · ${Number(donation.amount || 0).toLocaleString('fa-IR')} تومان`,
         donation.message || '',
       ));
-      if (data.donofa_status && !data.donofa_status.configured) {
+      renderGoal(data);
+      if (data.donofa_status && !data.donofa_status.configured && data.donations_source !== 'public') {
         state.textContent = 'کلید دونوفا ثبت نشده — هشدار دونیت فعال نیست.';
+        state.hidden = false;
+      } else if (data.donations_source === 'public') {
+        // Public fallback shows goal/recent, but alerts need the key.
+        state.textContent = 'از صفحه عمومی دونوفا — هشدار لحظه‌ای دونیت با ثبت کلید دونوفا فعال می‌شود.';
         state.hidden = false;
       } else {
         state.hidden = true;

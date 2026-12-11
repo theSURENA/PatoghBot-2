@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { $, $$, el, fmt, toFa, clock, toast } = PB;
+  const { $, $$, el, fmt, toFa, clock, dateTimeText, toast } = PB;
   const LOCK_MSG = 'این کاکپیت فقط از داخل تلگرام باز می‌شود';
 
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -308,15 +308,20 @@
       const current = Number(g.current) || 0;
       const pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
       $('#tgGoalTitle').textContent = g.title || 'هدف دونیت';
-      // Donofa account label (server adds owner_label to the goal payload):
-      // show it when present, silently skip when absent.
-      const ownerLabel = typeof g.owner_label === 'string' ? g.owner_label.trim() : '';
-      if (ownerLabel) $('#tgGoalTitle').textContent = `${g.title || 'هدف دونیت'} · ${ownerLabel}`;
       const unconfigured = g.source === 'unconfigured' && !g.custom;
       $('#tgGoalNums').textContent = unconfigured ? 'کلید دونوفا ثبت نشده'
         : (target > 0 ? `${fmt(current)} از ${fmt(target)} تومان` : `${fmt(current)} تومان`);
       $('#tgGoalPct').textContent = unconfigured ? '—' : `${toFa(pct)}٪`;
       $('#tgGoalBar').style.width = `${pct}%`;
+      const tgGoalNote = $('#tgGoalNote');
+      if (tgGoalNote) {
+        const bits = [];
+        if (g.source === 'public') bits.push('از صفحه عمومی دونوفا — برای لیست کامل کلید دونوفا رو ثبت کن');
+        if (g.fetched_at && PB.ago) bits.push(`گرفته‌شده ${PB.ago(g.fetched_at)}${g.stale ? ' · قدیمی' : ''}`);
+        if (g.scope_mismatch) bits.push('جمع لیست ثبت‌شده با پیشرفت هدف فرق دارد');
+        tgGoalNote.textContent = bits.join(' · ');
+        tgGoalNote.hidden = !bits.length;
+      }
 
       const dList = $('#tgDonationsList');
       dList.replaceChildren();
@@ -332,10 +337,27 @@
       items.slice(0, 6).forEach((d) => {
         const r = el('div', 'lrow');
         const who = el('b', '', d.donor);
-        if (d.created_at && PB.ago) who.append(el('small', 'muted', ` · ${PB.ago(d.created_at)}`));
+        if (d.message) who.append(el('small', 'muted', ` — ${d.message}`));
+        who.append(el('small', 'muted', d.created_at && d.time_known !== 0 && PB.ago
+          ? ` · ${PB.ago(d.created_at)} · ${dateTimeText(d.created_at)}` : ' · زمان نامشخص'));
         r.append(who, el('span', 'num', `${fmt(d.amount)} تومان`));
         dList.append(r);
       });
+      // Latest real events (donation/sub/sub-gift/follow/renew/raid),
+      // same server feed as dashboard/cockpit.
+      const evList = $('#tgEventsList');
+      if (evList) {
+        evList.replaceChildren();
+        const LABEL = { donation: 'دونیت', sub: 'ساب', gift: 'ساب هدیه', follow: 'فالو', renew: 'تمدید ساب', raid: 'رید' };
+        (data.events || []).slice(0, 8).forEach((e) => {
+          const at = e.at ?? e.created_at;
+          const amount = e.type === 'donation' ? ` · ${fmt(e.amount)} تومان`
+            : (e.amount > 1 ? ` ×${toFa(e.amount)}` : '');
+          const when = at && e.time_known !== 0 && PB.ago ? ` · ${PB.ago(at)}` : ' · زمان نامشخص';
+          evList.append(el('small', 'muted', `${LABEL[e.type] || e.type}: ${e.username || 'ناشناس'}${amount}${when}`));
+        });
+        if (!evList.children.length) evList.append(el('small', 'muted', 'هنوز رویدادی ثبت نشده است.'));
+      }
     }
   }
 

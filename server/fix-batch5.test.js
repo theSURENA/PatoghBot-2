@@ -87,7 +87,7 @@ test('twitchfarsi full fetch: one Livewire update returns the whole directory', 
   assert.match(cookieSent, /fictional_session=xyz/);
   const list = directory.listDirectory({});
   assert.equal(list.counts.total, 3);
-  assert.equal(list.items.find((i) => i.slug === 'fictional_alpha').tf_followers, 12345);
+  assert.equal(list.items.find((i) => i.slug === 'fictional_alpha').tf_followers, undefined, 'twitch stats never leave the server (batch 7)');
 });
 
 test('enrichment queue: learns kick slug, marks checked, no refetch while fresh', async () => {
@@ -177,6 +177,14 @@ test('weekly full sync: guard blocks re-run within 7 days, force bypasses', asyn
         ok: true, status: 200,
         text: async () => JSON.stringify({ components: [{ snapshot: '{}', effects: { html: TF_ALL_HTML } }] }),
       };
+    }
+    if (url === 'https://twitchfarsi.com/online-streamers') {
+      return { ok: true, status: 200, text: async () => `<article class="rd-card">
+        <a class="rd-thumb-link" href="https://kick.com/fictional_big_one"></a>
+        <span class="rd-watching">10 بیننده</span>
+        <a class="av" href="https://twitchfarsi.com/fictional_big_one"><img src="https://example.com/a.png"></a>
+        <div class="ch"><a href="https://twitchfarsi.com/fictional_big_one">FictionalBigOne</a></div>
+      </article>` };
     }
     return { ok: true, status: 200, text: async () => PROFILE_NO_KICK };
   });

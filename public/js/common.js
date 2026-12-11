@@ -24,8 +24,31 @@
   const toFa = (s) => String(s).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
   const fmt = (n) => toFa(Math.round(Number(n) || 0).toLocaleString('en-US'));
 
+  // ---- device-local time (batch 7) ----
+  // Every timestamp the server sends is epoch ms; the browser formats it
+  // in the VIEWER's own device timezone. No fixed timeZone option is ever
+  // passed (no Tehran, no UTC), so a VPN exit location can never change
+  // the clock a streamer sees on their phone/PC — only the device zone can.
+  // toEpochMs also accepts epoch seconds and ISO strings defensively; a
+  // naive "YYYY-MM-DD HH:mm:ss" string is read as UTC (source zone), never
+  // as device-local, so it cannot shift by the viewer's offset.
+  function toEpochMs(ts) {
+    if (ts === null || ts === undefined || ts === '') return NaN;
+    if (typeof ts === 'number' || /^\d{9,16}$/.test(String(ts).trim())) {
+      const n = Number(ts);
+      if (!Number.isFinite(n) || n <= 0) return NaN;
+      return n < 1e12 ? n * 1000 : n; // epoch seconds -> ms
+    }
+    const s = String(ts).trim();
+    const naive = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)$/.exec(s);
+    const parsed = Date.parse(naive ? `${naive[1]}T${naive[2]}Z` : s);
+    return Number.isFinite(parsed) ? parsed : NaN;
+  }
+
   function ago(ts) {
-    const m = Math.max(0, Math.round((Date.now() - Number(ts)) / 60000));
+    const at = toEpochMs(ts);
+    if (!Number.isFinite(at)) return '';
+    const m = Math.max(0, Math.round((Date.now() - at) / 60000));
     if (m < 1) return 'همین حالا';
     if (m < 60) return `${toFa(m)} دقیقه پیش`;
     const h = Math.round(m / 60);
@@ -33,10 +56,27 @@
     return `${toFa(Math.round(h / 24))} روز پیش`;
   }
 
-  const clock = (ts) => new Date(Number(ts)).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+  // Device-local HH:MM (fa-IR digits/calendar, device timezone).
+  const clock = (ts) => {
+    const at = toEpochMs(ts);
+    return Number.isFinite(at)
+      ? new Date(at).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' })
+      : '—';
+  };
+  // Device-local date, and date + time, for donation/history rows.
+  const dateText = (ts) => {
+    const at = toEpochMs(ts);
+    return Number.isFinite(at) ? new Date(at).toLocaleDateString('fa-IR') : '—';
+  };
+  const dateTimeText = (ts) => {
+    const at = toEpochMs(ts);
+    return Number.isFinite(at)
+      ? `${new Date(at).toLocaleDateString('fa-IR')} ${clock(at)}`
+      : '—';
+  };
 
   function freshnessText(ts) {
-    const n = Number(ts);
+    const n = toEpochMs(ts);
     if (!Number.isFinite(n) || n <= 0) return 'آخرین به‌روزرسانی: —';
     if (Math.abs(Date.now() - n) < 25000) return 'آخرین به‌روزرسانی: همین حالا';
     return `آخرین به‌روزرسانی: ${clock(n)}`;
@@ -552,7 +592,7 @@
   });
 
   window.PB = {
-    $, $$, el, fmt, toFa, ago, clock, freshnessText, colorFor, avatarNode,
+    $, $$, el, fmt, toFa, ago, clock, dateText, dateTimeText, toEpochMs, freshnessText, colorFor, avatarNode,
     api, toast, copyText, countUp, ring, reduce, reveal,
     emptyState, skeletonList, formatKickOAuthFailure,
     loadFeatures, guardSoon,

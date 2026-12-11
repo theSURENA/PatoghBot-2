@@ -315,6 +315,40 @@
         renderStreamers();
       });
       planTd.append(pSel);
+      // Plan expiry + grant/revoke (batch 7 item 5). Dates are device-local.
+      const ps = s.plan_state || {};
+      const expiryText = ps.expired
+        ? `منقضی شده (${new Date(ps.expires_at).toLocaleDateString('fa-IR')}) — فعلی: ${planLabel(ps.effective_plan)}`
+        : ps.expires_at
+          ? `${fmt(ps.days_remaining)} روز مانده — تا ${new Date(ps.expires_at).toLocaleDateString('fa-IR')}`
+          : 'بدون تاریخ پایان';
+      planTd.append(el('div', 'adm-sub', expiryText));
+      if (s.pro_claimed_at) planTd.append(el('div', 'adm-sub', 'ماه رایگان پرو دریافت شده'));
+      const grantRow = el('div', 'adm-row-actions');
+      const daysIn = el('input', 'adm-input adm-input-sm');
+      daysIn.type = 'number';
+      daysIn.min = '1';
+      daysIn.max = '3650';
+      daysIn.value = '30';
+      daysIn.setAttribute('aria-label', 'تعداد روز پرو');
+      const grantBtn = el('button', 'btn sm ghost', 'اعطای پرو');
+      grantBtn.type = 'button';
+      grantBtn.addEventListener('click', async () => {
+        const days = Number(daysIn.value);
+        if (!Number.isSafeInteger(days) || days < 1 || days > 3650) { toast('تعداد روز معتبر نیست', true); return; }
+        await adminApi(`/streamers/${s.id}/plan`, { method: 'PATCH', body: { plan: 'pro', days } });
+        toast(`پرو ${fmt(days)} روزه برای ${s.username} فعال شد`);
+        renderStreamers();
+      });
+      const revokeBtn = el('button', 'btn sm ghost', 'بازگشت به رایگان');
+      revokeBtn.type = 'button';
+      revokeBtn.addEventListener('click', async () => {
+        await adminApi(`/streamers/${s.id}/plan`, { method: 'PATCH', body: { plan: 'free' } });
+        toast(`پلن ${s.username} به رایگان برگشت`);
+        renderStreamers();
+      });
+      grantRow.append(daysIn, grantBtn, revokeBtn);
+      planTd.append(grantRow);
       tr.append(planTd);
 
       const connTd = el('td');
@@ -1385,10 +1419,19 @@
   function sourceLabel(sources) {
     const hasKick = (sources || []).includes('kick');
     const hasTf = (sources || []).includes('twitchfarsi');
-    if (hasKick && hasTf) return 'کیک + توییچ‌فارسی';
+    if (hasKick && hasTf) return 'کیک + فهرست فارسی';
     if (hasKick) return 'کیک';
-    if (hasTf) return 'توییچ‌فارسی';
+    if (hasTf) return 'فهرست فارسی';
     return '—';
+  }
+
+  function etaText(minutes) {
+    const m = Math.max(0, Math.round(Number(minutes) || 0));
+    if (!m) return '';
+    if (m < 60) return `حدود ${fmt(m)} دقیقه`;
+    const h = Math.floor(m / 60);
+    const rest = m % 60;
+    return rest ? `حدود ${fmt(h)} ساعت و ${fmt(rest)} دقیقه` : `حدود ${fmt(h)} ساعت`;
   }
 
   async function renderDirectory() {
@@ -1396,7 +1439,7 @@
     clearNode(panel);
     const head = el('div', 'adm-sec-head');
     head.append(el('h2', '', 'استریمرهای فارسی کیک'));
-    head.append(el('p', 'adm-sub', 'لیست زنده‌ی استریم‌های فارسی کیک + دایرکتوری توییچ‌فارسی. فقط در پنل ادمین دیده می‌شود.'));
+    head.append(el('p', 'adm-sub', 'استریم‌های فارسی کیک + فهرست زنده‌ی فارسی و دایرکتوری استریمرهای فارسی. «تایید شده» یعنی کانال کیک مشخص است. فقط در پنل ادمین دیده می‌شود.'));
     panel.append(head);
 
     const params = new URLSearchParams({ q: directoryState.q, limit: '300' });
@@ -1407,8 +1450,9 @@
     const grid = el('div', 'adm-kpi-grid');
     grid.append(
       kpiCard('زنده الان', fmt(counts.live_now || 0), 'استریم فارسی روی کیک'),
+      kpiCard('تایید شده', fmt(counts.verified ?? counts.with_kick_slug ?? 0), 'کانال کیکشان مشخص است'),
+      kpiCard('وضعیت نامشخص', fmt(counts.unknown || 0), 'هنوز کانال کیکشان پیدا نشده'),
       kpiCard('کل دایرکتوری', fmt(counts.total || 0), 'همه‌ی استریمرهای فارسی شناخته‌شده'),
-      kpiCard('با کانال کیک', fmt(counts.with_kick_slug || 0), 'اسلاگ کیکشان مشخص است'),
       kpiCard('عضو پاتوق', fmt(counts.registered || 0), 'از دایرکتوری، کانال ثبت‌شده دارند'),
       kpiCard('لایو در هفته‌ی اخیر', fmt(counts.seen_live_week || 0), 'در ۷ روز گذشته روی کیک زنده دیده شده‌اند'),
     );
@@ -1463,9 +1507,26 @@
       const when = st.last_success_at ? `آخرین همگام‌سازی موفق ${ago(st.last_success_at)}` : 'هنوز همگام‌سازی موفقی نداشته';
       return st.last_error ? `${label}: ${when} · خطای اخیر: در دسترس نیست` : `${label}: ${when}`;
     };
-    barCard.append(el('p', 'adm-sub', `${syncLine('کیک', sync.kick)} · ${syncLine('توییچ‌فارسی', sync.twitchfarsi)} · ${syncLine('به‌روزرسانی کامل هفتگی', sync.full)}`));
-    if (counts.profiles_pending > 0) {
-      barCard.append(el('p', 'adm-sub', `در حال تکمیل اطلاعات پروفایل‌ها: ${fmt(counts.profiles_pending)} استریمر در صف بررسی (خودکار، در پس‌زمینه).`));
+    barCard.append(el('p', 'adm-sub', `${syncLine('کیک', sync.kick)} · ${syncLine('فهرست زنده‌ی فارسی', sync.tf_live)} · ${syncLine('دایرکتوری فارسی', sync.twitchfarsi)} · ${syncLine('به‌روزرسانی کامل هفتگی', sync.full)}`));
+    const enr = counts.enrichment || {};
+    if ((enr.pending || counts.profiles_pending || 0) > 0) {
+      const totalProfiles = (enr.checked || 0) + (enr.pending || 0);
+      const pct = totalProfiles ? Math.min(100, Math.round(((enr.checked || 0) / totalProfiles) * 100)) : 0;
+      const prog = el('div', 'adm-dir-progress');
+      const track = el('div', 'adm-dir-progress-track');
+      const fill = el('div', 'adm-dir-progress-fill');
+      fill.style.width = `${pct}%`;
+      track.append(fill);
+      prog.append(track);
+      const eta = etaText(enr.eta_minutes);
+      prog.append(el('p', 'adm-sub',
+        `بررسی پروفایل‌ها برای پیدا کردن کانال کیک: ${fmt(enr.checked || 0)} بررسی‌شده، ${fmt(enr.pending || 0)} در صف`
+        + (eta ? ` · زمان تقریبی باقی‌مانده با نرخ فعلی: ${eta}` : '')
+        + (enr.backoff_until ? ' · به‌خاطر محدودیت منبع، موقتاً مکث کرده است' : '')
+        + ' (خودکار، در پس‌زمینه)'));
+      barCard.append(prog);
+    } else if (counts.total > 0) {
+      barCard.append(el('p', 'adm-sub', 'بررسی پروفایل‌ها کامل است؛ کانال کیک همه‌ی استریمرهای شناخته‌شده بررسی شده است.'));
     }
     if (sync.kick && sync.kick.last_error) {
       barCard.append(el('p', 'adm-sub', 'منبع کیک در دسترس نیست — آخرین داده‌ی ذخیره‌شده نمایش داده می‌شود.'));
@@ -1519,7 +1580,9 @@
       } else {
         nameTexts.append(el('div', 'adm-sub ltr', d.slug));
       }
-      if (d.tf_followers) nameTexts.append(el('div', 'adm-sub', `${fmt(d.tf_followers)} دنبال‌کننده (توییچ‌فارسی)`));
+      if (!d.kick_url && d.profile_checked_at) {
+        nameTexts.append(el('div', 'adm-sub', 'بررسی شده — کانال کیک پیدا نشد'));
+      }
       nameBox.append(nameTexts);
       nameTd.append(nameBox);
       tr.append(nameTd);
@@ -1527,8 +1590,12 @@
       const statusTd = el('td');
       if (d.is_live) {
         statusTd.append(el('span', 'adm-tag bad', `● LIVE · ${fmt(d.viewers || 0)} بیننده`));
+        statusTd.append(el('div', 'adm-sub', 'تایید شده'));
       } else if (d.kick_url) {
-        statusTd.append(el('span', 'adm-tag', 'آفلاین'));
+        statusTd.append(el('span', 'adm-tag ok', 'تایید شده'));
+        statusTd.append(el('div', 'adm-sub', d.last_viewers
+          ? `آفلاین · ${fmt(d.last_viewers)} بیننده در آخرین استریم`
+          : 'آفلاین'));
       } else {
         statusTd.append(el('span', 'adm-tag warn', 'وضعیت نامشخص'));
       }

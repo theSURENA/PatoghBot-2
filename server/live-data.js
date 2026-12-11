@@ -132,7 +132,9 @@ async function fetchWeather(rawCity) {
 async function replyCurrency(kind) {
   try {
     const r = await fetchMarketRates();
-    const stamp = `به‌روزرسانی ${tehranTimeText(r.updatedAt)}`;
+    // Shared chat text cannot be per-viewer device time; label the zone
+    // explicitly so nobody reads it as their own clock (batch 7).
+    const stamp = `به‌روزرسانی ${tehranTimeText(r.updatedAt)} به وقت تهران`;
     if (kind === 'usd') {
       return r.usd ? `نرخ لحظه‌ای دلار: ${formatNum(r.usd)} تومان (${stamp})` : 'نرخ دلار فعلاً در دسترس نیست';
     }

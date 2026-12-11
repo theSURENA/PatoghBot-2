@@ -6,7 +6,7 @@ const timers = require('./timers');
 const categories = require('./categories');
 const realtime = require('./realtime');
 const { log } = require('./log');
-const { DAY, isBotEnabled, isFeatureEnabled, getSettings } = require('./channels');
+const { DAY, isBotEnabled, isFeatureEnabled, getSettings, parseKickTime } = require('./channels');
 
 const EVERY_MS = 15e3;
 
@@ -42,7 +42,7 @@ async function syncChannel(id) {
     category_name: c.category?.name ?? null,
     category_thumb: categories.imageUrl(c.category?.thumbnail),
     viewers,
-    started_at: live && c.stream?.start_time ? Date.parse(c.stream.start_time) || undefined : undefined,
+    started_at: live && c.stream?.start_time ? parseKickTime(c.stream.start_time) || undefined : undefined,
   });
 
   if (live) {

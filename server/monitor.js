@@ -67,7 +67,7 @@ async function data(token) {
         ...directory.guestFields(r.username, { senderId: r.sender_id, ownerId: channelId, ownerSlug: ch.slug }) };
     });
   const lastDonation = donofa.hasKey(channelId)
-    ? db.prepare('SELECT donor, amount, message, created_at, goal_id FROM donations WHERE channel_id = ? ORDER BY created_at DESC, id DESC LIMIT 1').get(channelId) || null
+    ? db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT 1').get(channelId) || null
     : (pub?.donations?.[0] || null);
   return {
     channel: { slug: ch.slug, username: ch.username },

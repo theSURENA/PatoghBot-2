@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=18">
+<link rel="stylesheet" href="/css/app.css?v=19">
 </head>
 <body class="page-dashboard">
 <a class="skip" href="#app">رفتن به داشبورد</a>
@@ -22,6 +22,7 @@
     <a href="/cockpit.html">کاکپیت زنده</a>
     <a href="/connections.html">اتصال‌ها</a>
     <a href="/qr.html">ورود با QR</a>
+    <a href="/pricing.html">قیمت‌ها</a>
     <a href="/docs.html">راهنما</a>
   </nav>
   <div class="grow"></div>
@@ -295,7 +296,6 @@
                 </div>
                 <div class="grow">
                   <small id="goalTitle">هدف دونیت</small>
-                  <small class="goal-owner" id="goalOwnerLabel" hidden></small>
                   <div><b class="bignum sensitive" id="goalAmt">—</b> <small>از</small> <b class="bignum sensitive" id="goalTarget">—</b> <small>تومان</small></div>
                   <div class="goal-bar-wrap" aria-hidden="true"><div class="goal-bar" id="dashGoalBar"></div></div>
                   <div class="goal-remain-line"><span>مانده تا هدف</span><b class="num sensitive" id="goalRemain">—</b></div>
@@ -521,11 +521,20 @@
         </section>
 
         <section class="dsec" id="plans-sec" data-owner-only hidden>
-          <h2>پلن‌ها</h2>
+          <h2>پلن من</h2>
           <div class="cols">
+            <div class="card plan-state-card">
+              <div id="planState"></div>
+              <div class="row u-mt12">
+                <button class="btn sm kick" id="claimProBtn" type="button" hidden>دریافت یک ماه پرو رایگان</button>
+                <a class="btn sm ghost" href="/pricing.html">صفحه قیمت‌ها</a>
+              </div>
+              <p class="muted u-fs13" id="claimProNote"></p>
+            </div>
             <div class="card">
+              <h3>پلن‌ها</h3>
               <div id="plans"></div>
-              <p class="muted u-fs13">تغییر پلن هنوز به پرداخت وصل نیست.</p>
+              <p class="muted u-fs13">قیمت‌ها هنوز تعیین نشده‌اند و پرداخت فعال نیست؛ پلن فعلی و تاریخ پایانش همین‌جا ثبت و نمایش داده می‌شود.</p>
             </div>
           </div>
         </section>
@@ -552,8 +561,8 @@
   </div>
 </main>
 
-<script src="/js/common.js?v=12"></script>
-<script src="/js/dashboard.js?v=14"></script>
+<script src="/js/common.js?v=13"></script>
+<script src="/js/dashboard.js?v=17"></script>
 <script src="/js/support-chat.js?v=3"></script>
 <script src="/js/notifications.js?v=1"></script>
 </body>

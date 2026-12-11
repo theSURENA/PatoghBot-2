@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS channels (
   slug TEXT NOT NULL,
   username TEXT NOT NULL,
   plan TEXT NOT NULL DEFAULT 'free',
+  plan_expires_at INTEGER,
+  pro_claimed_at INTEGER,
   access_token TEXT,
   refresh_token TEXT,
   token_expires_at INTEGER,
@@ -398,7 +400,13 @@ for (const [table, col] of [
   ['channels', 'avatar_url TEXT'],
   ['channels', 'followers_count INTEGER NOT NULL DEFAULT 0'],
   ['channels', 'followers_updated_at INTEGER'],
+  // Batch 7 item 5: plan expiry + one-time verified-streamer Pro claim.
+  ['channels', 'plan_expires_at INTEGER'],
+  ['channels', 'pro_claimed_at INTEGER'],
   ['donations', 'goal_id TEXT'],
+  // 0 = the source carried no donation timestamp; created_at is 0 then and
+  // the UI says «زمان نامشخص» instead of showing the fetch/connect time.
+  ['donations', 'time_known INTEGER NOT NULL DEFAULT 1'],
   ['donofa_keys', 'last_backfill_at INTEGER NOT NULL DEFAULT 0'],
 ]) {
   const name = col.split(' ')[0];
@@ -588,7 +596,8 @@ CREATE TABLE IF NOT EXISTS directory_sync_state (
   last_attempt_at INTEGER,
   last_success_at INTEGER,
   last_error TEXT,
-  item_count INTEGER NOT NULL DEFAULT 0
+  item_count INTEGER NOT NULL DEFAULT 0,
+  backoff_until INTEGER
 );
 CREATE TABLE IF NOT EXISTS api_metrics (
   day TEXT PRIMARY KEY,
@@ -609,6 +618,11 @@ for (const col of ['tf_followers INTEGER', 'profile_checked_at INTEGER']) {
   const name = col.split(' ')[0];
   const has = db.prepare('PRAGMA table_info(directory_streamers)').all().some((c) => c.name === name);
   if (!has) db.exec(`ALTER TABLE directory_streamers ADD COLUMN ${col}`);
+}
+// Batch 7: rate-limit backoff for the profile enrichment queue.
+{
+  const has = db.prepare('PRAGMA table_info(directory_sync_state)').all().some((c) => c.name === 'backoff_until');
+  if (!has) db.exec('ALTER TABLE directory_sync_state ADD COLUMN backoff_until INTEGER');
 }
 
 module.exports = db;

@@ -180,9 +180,9 @@ try {
   app.post('/webhooks/kick', express.raw({ type: '*/*', limit: '256kb' }), webhooks.handle);
   app.use('/api/settings/import', express.json({ limit: '4mb' }));
   app.use(express.json({ limit: '32kb' }));
-  app.get('/api/overlay/events', rateLimit({ windowMs: 60e3, max: 120 }), (req, res) => {
+  app.get('/api/overlay/events', rateLimit({ windowMs: 60e3, max: 120 }), async (req, res) => {
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') || '');
-    const result = match ? overlay.data(match[1], req.query.events, req.query.donations) : null;
+    const result = match ? await overlay.data(match[1], req.query.events, req.query.donations).catch(() => null) : null;
     if (!result) return res.status(401).json({ error: 'not_authorized' });
     res.setHeader('Cache-Control', 'no-store');
     res.json(result);

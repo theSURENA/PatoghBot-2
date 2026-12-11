@@ -1,5 +1,5 @@
 (function () {
-  const { $, $$, el, api, toast, fmt, toFa, ago, clock, freshnessText, colorFor, countUp, ring, emptyState, guardSoon } = PB;
+  const { $, $$, el, api, toast, fmt, toFa, ago, clock, dateTimeText, freshnessText, colorFor, countUp, ring, emptyState, guardSoon } = PB;
 
   const MAX_ROWS = 400;
   const KNOWN_BOTS = new Set(['botrix', 'kickbot', 'patoghbot', 'patoghkickbot', 'streamelements', 'nightbot']);
@@ -1015,14 +1015,6 @@
       remainEl.textContent = unconfigured ? 'کلید دونوفا ثبت نشده'
         : (remain === null ? '—' : (remain === 0 ? 'تکمیل شد ✓' : `${fmt(remain)} تومان`));
     }
-    // Donofa account label (server adds owner_label to the goal payload):
-    // show it when present, silently skip when absent.
-    const ownerEl = $('#goalOwnerLabel');
-    if (ownerEl) {
-      const label = typeof g.owner_label === 'string' ? g.owner_label.trim() : '';
-      ownerEl.textContent = label ? `حساب دونوفا: ${label}` : '';
-      ownerEl.hidden = !label;
-    }
 
     if (S.lastGoalPct !== null && target > 0 && pct > S.lastGoalPct) {
       const crossed = [100, 75, 50, 25].find((m) => S.lastGoalPct < m && pct >= m);
@@ -1058,13 +1050,18 @@
     node.append(nameEl, document.createTextNode(' · '), el('span', 'num', `${fmt(d.amount)} تومان`));
     if (d.message) node.append(el('span', 'muted', ` — ${d.message}`));
     const at = d.created_at || d.at;
-    if (at) node.append(el('small', 'muted', ` · ${ago(at)}`));
+    node.append(el('small', 'muted', at && d.time_known !== 0
+      ? ` · ${ago(at)} · ${dateTimeText(at)}` : ' · زمان نامشخص'));
     if (S.donationsSource === 'public') node.append(el('small', 'muted', ' · از صفحه عمومی دونوفا'));
   }
 
-  const EVENT_LABEL = { follow: 'فالو', sub: 'ساب', renew: 'تمدید', gift: 'ساب هدیه', reward: 'ریدیم', ban: 'بن', kicks: 'KICKs', donation: 'دونیت' };
-  const eventText = (e) => `${EVENT_LABEL[e.type] || e.type}: ${e.username}${e.type === 'donation' ? ` · ${fmt(e.amount)} تومان` : (e.amount > 1 ? ` ×${toFa(e.amount)}` : '')}`;
-  const eventCls = (e) => (e.type === 'donation' ? 'ev ev-don' : (e.type === 'sub' || e.type === 'gift' ? 'ev ev-sub' : (e.type === 'ban' ? 'ev ev-ban' : 'ev')));
+  const EVENT_LABEL = { follow: 'فالو', sub: 'ساب', renew: 'تمدید ساب', gift: 'ساب هدیه', raid: 'رید', donation: 'دونیت' };
+  const eventText = (e) => {
+    const at = e.at ?? e.created_at;
+    const when = at && e.time_known !== 0 ? ` · ${ago(at)}` : ' · زمان نامشخص';
+    return `${EVENT_LABEL[e.type] || e.type}: ${e.username}${e.type === 'donation' ? ` · ${fmt(e.amount)} تومان` : (e.amount > 1 ? ` ×${toFa(e.amount)}` : '')}${e.message ? ` — ${e.message}` : ''}${when}`;
+  };
+  const eventCls = (e) => (e.type === 'donation' ? 'ev ev-don' : (e.type === 'sub' || e.type === 'gift' ? 'ev ev-sub' : 'ev'));
 
   function renderEvents(list) {
     $('#events').replaceChildren(...list.slice(0, 10).map((e) => el('div', eventCls(e), eventText(e))));
@@ -1593,6 +1590,11 @@
     } else {
       countUp($('#hDon'), d.counters.donations_total);
     }
+    // Public-fallback total is the latest slice only — label it as such.
+    const hDonLabel = $('#hDon')?.parentElement?.querySelector('small');
+    if (hDonLabel) hDonLabel.textContent = d.donations_source === 'public' ? 'دونیت (آخرین‌ها)' : 'دونیت';
+    if ($('#hDon')) $('#hDon').title = d.donations_source === 'public'
+      ? 'از صفحه عمومی دونوفا — فقط آخرین دونیت‌ها؛ برای آمار کامل کلید دونوفا رو ثبت کن' : '';
     countUp($('#kFollows'), d.counters.follows);
     countUp($('#hFollows'), d.counters.follows);
     countUp($('#kSubs'), d.counters.subs);
@@ -1705,6 +1707,7 @@
         return;
       case 'donation':
         renderLastDonation(d);
+        addEvent({ type: 'donation', username: d.donor, amount: d.amount, message: d.message, at: d.created_at || d.at, time_known: d.time_known });
         flashGoalCard();
         updateFreshness('don', Date.now());
         toast(`دونیت ${fmt(d.amount)} تومان از ${d.donor}`);
@@ -1714,7 +1717,8 @@
         updateFreshness('don', Date.now());
         return;
       case 'event':
-        addEvent(d);
+        // Same feed rules as the server list: no ban/reward/KICKs rows.
+        if (EVENT_LABEL[d.type]) addEvent(d);
         updateFreshness('pulse', Date.now());
         return;
       case 'counters': return scheduleRefresh();

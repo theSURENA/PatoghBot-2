@@ -5,7 +5,7 @@ const express = require('express');
 const config = require('./config');
 const db = require('./db');
 const adminStore = require('./admin-store');
-const { DEFAULT_PLANS, planOf } = require('./plans');
+const { DEFAULT_PLANS, planOf, planStateOf, grantPro, revokeToFree } = require('./plans');
 const { getChannel, getSettings, updateSettings, setChannelAdminFeature, dayKey, dayStart } = require('./channels');
 const { rateLimit } = require('./ratelimit');
 const { httpError } = require('./errors');
@@ -227,6 +227,9 @@ function formatStreamerRow(row, todayStart, todayKey) {
     slug: row.slug,
     username: row.username,
     plan: DEFAULT_PLANS[row.plan] ? row.plan : 'free',
+    plan_expires_at: row.plan_expires_at || null,
+    pro_claimed_at: row.pro_claimed_at || null,
+    plan_state: planStateOf(row),
     kick_connected: Boolean(row.access_token),
     telegram_linked: Boolean(row.tg_chat_id),
     donofa_configured: Boolean(row.donofa_hint_src),
@@ -254,7 +257,7 @@ router.get('/api/streamers', (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
 
   const rows = db.prepare(`
-    SELECT c.id, c.slug, c.username, c.plan, c.access_token, c.settings, c.created_at,
+    SELECT c.id, c.slug, c.username, c.plan, c.plan_expires_at, c.pro_claimed_at, c.access_token, c.settings, c.created_at,
       ls.is_live, ls.title AS live_title, ls.category_name, ls.viewers,
       tl.chat_id AS tg_chat_id,
       dk.api_key AS donofa_hint_src,
@@ -295,10 +298,21 @@ router.patch('/api/streamers/:id/plan', (req, res) => {
   if (!DEFAULT_PLANS[plan]) throw httpError(400, 'پلن نامعتبر است');
   const ch = getChannel(id);
   if (!ch) throw httpError(404, 'استریمر پیدا نشد');
-  db.prepare('UPDATE channels SET plan = ? WHERE id = ?').run(plan, id);
-  adminStore.recordAudit(req.adminActor, 'streamer_plan_change', `${ch.slug} (#${id})`, `${ch.plan} -> ${plan}`, clientIp(req));
-  audit.record(id, 'ادمین سایت', 'admin', 'plan_change', `تغییر پلن کانال به ${plan}`);
-  res.json({ ok: true, channel_id: id, plan, plan_details: planOf(plan) });
+  // Batch 7 item 5: granting Pro sets an expiry (+30 days by default, or a
+  // custom `days`); revoking to Free clears it. Ultra stays a legacy
+  // no-expiry assignment until that plan is actually launched.
+  let state;
+  if (plan === 'pro') state = grantPro(id, req.body?.days === undefined ? 30 : Number(req.body.days));
+  else if (plan === 'free') state = revokeToFree(id);
+  else {
+    db.prepare('UPDATE channels SET plan = ?, plan_expires_at = NULL WHERE id = ?').run(plan, id);
+    state = planStateOf(getChannel(id));
+  }
+  adminStore.recordAudit(req.adminActor, 'streamer_plan_change', `${ch.slug} (#${id})`,
+    `${ch.plan} -> ${plan}${state.expires_at ? ` (expires ${new Date(state.expires_at).toISOString()})` : ''}`, clientIp(req));
+  audit.record(id, 'ادمین سایت', 'admin', 'plan_change',
+    plan === 'pro' ? 'فعال‌سازی پلن پرو توسط ادمین سایت' : `تغییر پلن کانال به ${plan} توسط ادمین سایت`);
+  res.json({ ok: true, channel_id: id, plan, plan_details: planOf(plan), plan_state: state });
 });
 
 router.patch('/api/streamers/:id/bot', (req, res) => {
@@ -725,10 +739,17 @@ router.post('/plan', requireAdmin, (req, res) => {
   const plan = str(req.body?.plan, 10);
   if (!DEFAULT_PLANS[plan]) throw httpError(400, 'پلن نامعتبر است');
   const chId = Number(req.body?.channel_id) || 0;
-  const r = db.prepare('UPDATE channels SET plan = ? WHERE id = ?').run(plan, chId);
-  if (!r.changes) throw httpError(404, 'کانال پیدا نشد');
+  if (!getChannel(chId)) throw httpError(404, 'کانال پیدا نشد');
+  let state;
+  if (plan === 'pro') state = grantPro(chId, req.body?.days === undefined ? 30 : Number(req.body.days));
+  else if (plan === 'free') state = revokeToFree(chId);
+  else {
+    db.prepare('UPDATE channels SET plan = ?, plan_expires_at = NULL WHERE id = ?').run(plan, chId);
+    state = planStateOf(getChannel(chId));
+  }
   adminStore.recordAudit(req.adminActor, 'streamer_plan_change', `#${chId}`, `-> ${plan}`, clientIp(req));
-  res.json({ ok: true });
+  audit.record(chId, 'ادمین سایت', 'admin', 'plan_change', `تغییر پلن کانال به ${plan} توسط ادمین سایت`);
+  res.json({ ok: true, plan_state: state });
 });
 
 module.exports = router;

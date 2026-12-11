@@ -29,7 +29,7 @@ function cursor(value) {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
-function data(token, eventCursorValue, donationCursorValue) {
+async function data(token, eventCursorValue, donationCursorValue) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const channelId = db.prepare('SELECT channel_id FROM overlay_tokens WHERE token_hash = ?').get(hashToken(token))?.channel_id;
   if (!channelId) return null;
@@ -38,17 +38,41 @@ function data(token, eventCursorValue, donationCursorValue) {
   const donationCursor = cursor(donationCursorValue);
   const eventMax = db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM events WHERE channel_id = ?').get(channelId).id;
   const donationMax = db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM donations WHERE channel_id = ?').get(channelId).id;
-  const events = eventCursor === null ? [] : db.prepare('SELECT id, type, username, amount, created_at FROM events WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 10').all(channelId, eventCursor);
-  const donations = donationCursor === null ? [] : db.prepare('SELECT id, donor, amount, message, created_at FROM donations WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 10').all(channelId, donationCursor);
+  // Alerts fire only for genuinely fresh rows: a backfill/connect ingest
+  // inserts OLD donations under new ids, and those must never pop as
+  // «new donation» alerts. Scan past them (cursor still advances).
+  const freshSince = Date.now() - 15 * 60e3;
+  const eventScan = eventCursor === null ? [] : db.prepare('SELECT id, type, username, amount, created_at FROM events WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, eventCursor);
+  const events = eventScan.filter((e) => ['follow', 'sub', 'renew', 'gift', 'raid', 'kicks'].includes(e.type)
+    && e.created_at >= freshSince).slice(0, 10);
+  const donationScan = donationCursor === null ? [] : db.prepare('SELECT id, donor, amount, message, created_at, time_known FROM donations WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, donationCursor);
+  const donations = donationScan.filter((d) => d.time_known && d.created_at >= freshSince).slice(0, 10);
+  // Goal + recent list on the overlay too (batch 7): with a key from the
+  // stored rows, without a key from the labeled public-page fallback
+  // (never ingested, and it never fires alerts — alerts stay key-only,
+  // since the public slice cannot prove a donation is new).
+  const pub = donofa.hasKey(channelId) ? null : await donofa.publicDonations(channelId).catch(() => null);
+  const goal = donofa.goalFor(channelId);
   const donofaStatus = donofa.statusOf(channelId);
+  const recentDonations = donofa.hasKey(channelId)
+    ? db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT 5').all(channelId)
+    : (pub?.donations || []).slice(0, 5);
   return {
     // Explicit unconfigured state: without a Donofa key there will never
     // be donation alerts, and the overlay page says so instead of silence.
     donofa_status: { configured: donofaStatus.configured, status: donofaStatus.status },
+    donations_source: donofa.hasKey(channelId) ? 'donofa' : (pub ? 'public' : 'unconfigured'),
+    donofa_public: pub ? { label: pub.label, fetched_at: pub.fetched_at, stale: pub.stale } : null,
+    goal: {
+      title: goal.title, target: goal.target, current: goal.current,
+      source: goal.source, configured: goal.configured, custom: goal.custom,
+      fetched_at: goal.fetched_at, stale: goal.stale,
+    },
+    recent_donations: recentDonations,
     events,
     donations,
-    event_cursor: events.at(-1)?.id ?? (eventCursor === null ? eventMax : eventCursor),
-    donation_cursor: donations.at(-1)?.id ?? (donationCursor === null ? donationMax : donationCursor),
+    event_cursor: eventScan.at(-1)?.id ?? (eventCursor === null ? eventMax : eventCursor),
+    donation_cursor: donationScan.at(-1)?.id ?? (donationCursor === null ? donationMax : donationCursor),
   };
 }
 

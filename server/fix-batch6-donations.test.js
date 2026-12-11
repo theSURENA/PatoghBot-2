@@ -383,7 +383,7 @@ test('تعویض کلید روی سوکت زنده، سابسکرایب حساب
 
 // ---------- (1)(9) routes: no-key counters, public label, moderator view ----------
 
-test('داشبورد/کاکپیت: بدون کلید شمارنده‌ها null و منبع عمومی برچسب‌دار است؛ مادریتور دونیت را می‌بیند', async () => {
+test('داشبورد/کاکپیت: بدون کلید شمارنده‌ها جمع برش عمومی برچسب‌دار است؛ مادریتور دونیت را می‌بیند', async () => {
   const express = require('express');
   const session = require('./session');
   const routes = require('./routes');
@@ -413,8 +413,11 @@ test('داشبورد/کاکپیت: بدون کلید شمارنده‌ها null 
       : realFetch(url, opts));
     const dash = await get('/api/dashboard', ownerPub);
     assert.equal(dash.status, 200);
-    assert.equal(dash.json.counters.donations_count, null);
-    assert.equal(dash.json.counters.donations_total, null);
+    // Batch 7: counters = sums of the labeled public latest slice
+    // (PubFanA 50000 + PubFanB 25000), source-tagged, never an all-time total.
+    assert.equal(dash.json.counters.donations_count, 2);
+    assert.equal(dash.json.counters.donations_total, 75000);
+    assert.equal(dash.json.counters.donations_source, 'public');
     assert.equal(dash.json.donations_source, 'public');
     assert.match(dash.json.donofa_public.label, /صفحه عمومی دونوفا/);
     assert.equal(dash.json.donations[0].donor, 'PubFanA');
@@ -423,7 +426,7 @@ test('داشبورد/کاکپیت: بدون کلید شمارنده‌ها null 
 
     const cockpit = await get('/api/cockpit', ownerPub);
     assert.equal(cockpit.json.donations_source, 'public');
-    assert.equal(cockpit.json.counters.donations_total, null);
+    assert.equal(cockpit.json.counters.donations_total, 75000);
 
     // Moderator visibility decision: full donation view, key stays hidden.
     const modDash = await get('/api/dashboard', modKey);
@@ -452,7 +455,7 @@ test('مانیتور و اورلی حالت بدون کلید را صریح می
     assert.equal(data.last_donation, null);
 
     const otoken = overlay.rotate(6111);
-    const odata = overlay.data(otoken, null, null);
+    const odata = await overlay.data(otoken, null, null);
     assert.deepEqual(odata.donofa_status, { configured: false, status: 'unconfigured' });
   } finally { globalThis.fetch = realFetch; }
 });
@@ -480,13 +483,13 @@ test('رابط‌ها حالت بدون کلید، برچسب عمومی، تا�
   assert.match(botSrc, /کلید دونوفا برای این کانال ثبت نشده، پس پیشرفت هدف دونیت در دسترس نیست/);
   assert.match(botSrc, /از صفحه عمومی دونوفا/);
   // Asset versions bumped for every changed asset.
-  assert.match(read('public/dashboard.html'), /dashboard\.js\?v=14/);
-  assert.match(read('public/dashboard.html'), /app\.css\?v=18/);
-  assert.match(read('public/cockpit.html'), /cockpit\.js\?v=14/);
-  assert.match(read('public/monitor.html'), /monitor\.js\?v=8/);
-  assert.match(read('public/overlay.html'), /overlay\.js\?v=6/);
+  assert.match(read('public/dashboard.html'), /dashboard\.js\?v=17/);
+  assert.match(read('public/dashboard.html'), /app\.css\?v=19/);
+  assert.match(read('public/cockpit.html'), /cockpit\.js\?v=16/);
+  assert.match(read('public/monitor.html'), /monitor\.js\?v=10/);
+  assert.match(read('public/overlay.html'), /overlay\.js\?v=8/);
   assert.match(read('public/connections.html'), /connections\.js\?v=13/);
-  assert.match(read('public/cockpit-tg.html'), /cockpit-tg\.js\?v=14/);
+  assert.match(read('public/cockpit-tg.html'), /cockpit-tg\.js\?v=16/);
   // Polish: monitor dock says «کلید دونوفا ثبت نشده» once (donation-area
   // note), not in the goal line and donation title too.
   assert.equal((mon.match(/کلید دونوفا ثبت نشده/g) || []).length, 1);

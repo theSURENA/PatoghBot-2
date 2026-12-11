@@ -121,6 +121,9 @@ function saveKey(channelId, apiKey) {
     ON CONFLICT(channel_id) DO UPDATE SET api_key = excluded.api_key, updated_at = excluded.updated_at,
       last_backfill_at = CASE WHEN donofa_keys.api_key = excluded.api_key THEN donofa_keys.last_backfill_at ELSE 0 END`)
     .run(channelId, next, Date.now());
+  // Single source of truth: with a key, only key sync feeds the list —
+  // drop any cached public-page slice so it can never linger beside it.
+  publicCache.delete(channelId);
   const s = stateOf(channelId);
   if (replaced || !prev) {
     // A new account must never inherit the old account's goal/top/errors,
@@ -141,6 +144,7 @@ function saveKey(channelId, apiKey) {
 }
 
 function deleteKey(channelId) {
+  publicCache.delete(channelId);
   db.prepare('DELETE FROM donofa_keys WHERE channel_id = ?').run(channelId);
   // Deleting the key purges the stored donation rows and goal cache too —
   // the UI confirm text says so explicitly. Nothing stale may linger and
@@ -252,21 +256,27 @@ function normalizeDonation(raw) {
   if (!(amount > 0)) return null;
   const donorRaw = d.donorName ?? d.donor_name ?? d.name
     ?? (typeof d.donor === 'string' ? d.donor : d.donor?.name ?? d.donor?.username)
-    ?? d.username ?? d.user?.name ?? d.user?.username ?? d.payer ?? 'ناشناس';
+    ?? d.username ?? d.user?.name ?? d.user?.username ?? d.payer ?? d.payer_name ?? 'ناشناس';
   const donor = String(donorRaw || 'ناشناس').slice(0, 100);
-  const message = d.message ?? d.text ?? d.comment;
-  const at = parseDonationTime(d.createdAt ?? d.created_at ?? d.paidAt ?? d.paid_at ?? d.date ?? d.time ?? d.timestamp);
+  const message = d.message ?? d.text ?? d.comment ?? d.description ?? d.note ?? d.body;
+  const at = parseDonationTime(d.createdAt ?? d.created_at ?? d.paidAt ?? d.paid_at
+    ?? d.donatedAt ?? d.donated_at ?? d.date ?? d.time ?? d.timestamp ?? d.datetime ?? d.created);
   const goalIdRaw = d.goalId ?? d.goal_id ?? (d.goal && typeof d.goal === 'object' ? d.goal.id : d.goal);
-  const idRaw = d.id ?? d.uuid ?? d.donate_id ?? d.donation_id ?? d.transaction_id ?? d.ref;
+  const idRaw = d.id ?? d.uuid ?? d.donate_id ?? d.donateId ?? d.donation_id ?? d.transaction_id ?? d.ref;
+  const hasRealId = !(idRaw === undefined || idRaw === null || idRaw === '');
   return {
     donor,
     amount,
     message: message ? String(message).slice(0, 300) : null,
     at,
     goalId: goalIdRaw === undefined || goalIdRaw === null || goalIdRaw === '' ? null : String(goalIdRaw),
-    externalId: idRaw === undefined || idRaw === null || idRaw === ''
+    hasRealId,
+    externalId: !hasRealId
       // Stable fallback key — same donation re-polled every minute maps to
       // the same row. (No Date.now() in here: that re-inserted forever.)
+      // NOTE: this hash differs from the real Donofa id, and from the hash
+      // of the same donation seen with its message/time — ingest() therefore
+      // fuzzy-matches id-less rows instead of trusting this key alone.
       ? `h:${crypto.createHash('sha256').update(`${donor}|${amount}|${message || ''}|${at || ''}`).digest('hex')}`
       : String(idRaw),
   };
@@ -383,30 +393,111 @@ async function top(channelId) {
   }
 }
 
-// A donation is stored once by its Donofa id (or the stable hash fallback);
-// a repeat with corrected amount/message updates the row instead of being
-// swallowed. Live alerts/thanks fire only for genuinely new rows.
+// ---------- cross-path dedupe ----------
+// The same donation reaches us through several paths (WS, /donates/last
+// poll, /donates backfill) and the payload shapes differ: one path may
+// carry the real Donofa id + true time + message while another carries
+// none of those. Keying rows only by external_id then stored the same
+// donation twice — once stamped with the fetch/connect time and no
+// message (the 2026-12-11 live bug: a reversed block of «۳ ساعت پیش»
+// duplicates above the true rows). So ingest fuzzy-matches whenever at
+// least one side lacks a real id; two different REAL ids are always two
+// donations (genuine repeats by the same donor for the same amount
+// survive).
+const donorKey = (v) => String(v || '').trim().toLowerCase();
+const msgKey = (v) => String(v || '').trim();
+const isHashId = (id) => String(id || '').startsWith('h:');
+const messageCompatible = (a, b) => !msgKey(a) || !msgKey(b) || msgKey(a) === msgKey(b);
+const FUZZY_NEAR_MS = 10 * 60e3;
+// Same donor+amount+identical non-empty message within 12h, one side
+// id-less: one donation (a naive-vs-UTC parse shift is ~3.5h).
+const FUZZY_MSG_MS = 12 * 3600e3;
+
+function fuzzyCandidate(rows, n, knownAt) {
+  const cands = rows.filter((c) => {
+    if (c.external_id === n.externalId) return false;
+    if (donorKey(c.donor) !== donorKey(n.donor) || c.amount !== n.amount) return false;
+    if (!messageCompatible(c.message, n.message)) return false;
+    // Both sides carry a real Donofa id and they differ → distinct.
+    if (n.hasRealId && !isHashId(c.external_id)) return false;
+    const cKnown = c.time_known && c.created_at > 0;
+    if (!knownAt || !cKnown) return true; // one side has no true time to disagree
+    const dt = Math.abs(c.created_at - knownAt);
+    if (dt <= FUZZY_NEAR_MS) return true;
+    return dt <= FUZZY_MSG_MS && msgKey(c.message) && msgKey(c.message) === msgKey(n.message);
+  });
+  // Prefer an exact message match, then a known-time row, then the newest.
+  cands.sort((a, b) => {
+    const score = (c) => (msgKey(c.message) && msgKey(c.message) === msgKey(n.message) ? 4 : 0)
+      + (c.time_known && c.created_at > 0 ? 2 : 0) + (!isHashId(c.external_id) ? 1 : 0);
+    return score(b) - score(a) || (b.created_at || 0) - (a.created_at || 0) || b.id - a.id;
+  });
+  return cands[0] || null;
+}
+
+// Richest-row merge: a message is never overwritten by an empty one, a
+// true time is never overwritten by fetch time, a real id replaces a
+// hash id. Returns the merged field set for the kept row.
+function mergeFields(kept, incoming) {
+  const message = msgKey(incoming.message).length > msgKey(kept.message).length
+    ? incoming.message : kept.message;
+  const donor = kept.donor && kept.donor !== 'ناشناس' ? kept.donor : incoming.donor;
+  return {
+    donor,
+    amount: incoming.amount,
+    message: message || null,
+    created_at: incoming.at || kept.created_at || 0,
+    time_known: incoming.at ? 1 : (kept.time_known && kept.created_at > 0 ? 1 : 0),
+    goal_id: incoming.goalId || kept.goal_id || null,
+    external_id: isHashId(kept.external_id) && incoming.hasRealId ? incoming.externalId : kept.external_id,
+  };
+}
+
+// A donation is stored once. A source with no timestamp is stored as
+// time-unknown (created_at 0, time_known 0) — never stamped with the
+// fetch/connect time, which made old donations look brand new and, via
+// id-DESC ordering of the equal stamps, reversed. The one exception is
+// the live socket: arrival there IS the event time. Live alerts/thanks
+// fire only for genuinely new rows, never for a merged duplicate.
 function ingest(channelId, raw, live, opts = {}) {
   const n = normalizeDonation(raw);
   if (!n) return { skipped: true };
-  const at = n.at || Date.now();
-  const existing = db.prepare('SELECT donor, amount, message, created_at, goal_id FROM donations WHERE channel_id = ? AND external_id = ?')
-    .get(channelId, n.externalId);
-  db.prepare(`INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at, goal_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(channel_id, external_id) DO UPDATE SET
-      donor = excluded.donor, amount = excluded.amount, message = excluded.message,
-      created_at = CASE WHEN ? THEN excluded.created_at ELSE donations.created_at END,
-      goal_id = COALESCE(excluded.goal_id, donations.goal_id)`)
-    .run(channelId, n.externalId, n.donor, n.amount, n.message, at, n.goalId, n.at ? 1 : 0);
-  const inserted = !existing;
-  const changed = inserted || existing.amount !== n.amount || existing.message !== n.message || existing.donor !== n.donor;
+  const knownAt = n.at || (live ? Date.now() : null);
+  const rows = db.prepare('SELECT * FROM donations WHERE channel_id = ? AND amount = ?').all(channelId, n.amount);
+  // Exact id match regardless of amount, so a corrected amount updates
+  // the row instead of colliding with the UNIQUE constraint.
+  const exact = db.prepare('SELECT * FROM donations WHERE channel_id = ? AND external_id = ?')
+    .get(channelId, n.externalId) || null;
+  const target = exact || fuzzyCandidate(rows, n, knownAt);
+  let inserted = false;
+  let changed = false;
+  let at = knownAt || 0;
+  if (target) {
+    const merged = mergeFields(target, { ...n, at: knownAt });
+    at = merged.created_at;
+    changed = merged.donor !== target.donor || merged.amount !== target.amount
+      || merged.message !== target.message || merged.created_at !== target.created_at
+      || merged.time_known !== target.time_known || merged.external_id !== target.external_id
+      || merged.goal_id !== target.goal_id;
+    if (changed) {
+      db.prepare(`UPDATE donations SET donor = ?, amount = ?, message = ?, created_at = ?,
+        time_known = ?, goal_id = ?, external_id = ? WHERE id = ?`)
+        .run(merged.donor, merged.amount, merged.message, merged.created_at,
+          merged.time_known, merged.goal_id, merged.external_id, target.id);
+    }
+  } else {
+    db.prepare(`INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at, goal_id, time_known)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(channelId, n.externalId, n.donor, n.amount, n.message, knownAt || 0, n.goalId, knownAt ? 1 : 0);
+    inserted = true;
+    changed = true;
+  }
   if (!changed) return { duplicate: true };
   const s = stateOf(channelId);
   if (live) {
     s.lastSyncAt = Math.max(s.lastSyncAt, Date.now());
     s.errors.ws = null;
-    realtime.publish(channelId, 'donation', { donor: n.donor, amount: n.amount, message: n.message, at, created_at: at });
+    realtime.publish(channelId, 'donation', { donor: n.donor, amount: n.amount, message: n.message, at, created_at: at, time_known: at ? 1 : 0 });
     if (inserted) {
       // Automatic thanks, only when bot + donofa_thanks are enabled and amount clears threshold.
       const ds = getSettings(channelId);
@@ -421,7 +512,104 @@ function ingest(channelId, raw, live, opts = {}) {
     realtime.publish(channelId, 'counters', {});
     scheduleGoalRefresh(channelId);
   }
-  return { inserted, updated: !inserted };
+  return { inserted, updated: !inserted, merged: !!target && !exact };
+}
+
+// Cleanup for rows duplicated before the fuzzy ingest existed. A
+// fetch-stamped re-ingest shows up as a tight cluster (many rows stamped
+// within seconds at connect) whose members each have a richer
+// counterpart (same donor+amount, compatible message) at a far-away
+// true time. Those cluster rows merge into their counterparts; plain
+// id-less/unknown-time duplicates merge by the same rules as ingest.
+// Idempotent; logs how many rows were removed per channel.
+function dedupeDonations(onlyChannelId = null) {
+  const channelIds = onlyChannelId
+    ? [onlyChannelId]
+    : db.prepare('SELECT DISTINCT channel_id FROM donations').all().map((r) => r.channel_id);
+  const perChannel = {};
+  let removedTotal = 0;
+  for (const channelId of channelIds) {
+    let removed = 0;
+    // Fetch-batch suspects are snapshotted once, before any merge: as
+    // duplicates are removed the cluster shrinks below the detection
+    // threshold and the rest would escape.
+    const suspects = new Set();
+    {
+      const rows = db.prepare('SELECT * FROM donations WHERE channel_id = ? ORDER BY id').all(channelId);
+      const counterpartOf = (row) => rows.filter((c) => c.id !== row.id
+        && donorKey(c.donor) === donorKey(row.donor) && c.amount === row.amount
+        && messageCompatible(c.message, row.message)
+        && (!(c.time_known && c.created_at > 0) || !(row.time_known && row.created_at > 0)
+          || Math.abs(c.created_at - row.created_at) > 3600e3));
+      // >=4 known-time rows inside 15s, at least 3 of them poorer than a
+      // far-away counterpart.
+      const timed = rows.filter((r) => r.time_known && r.created_at > 0)
+        .sort((a, b) => a.created_at - b.created_at);
+      for (let i = 0; i < timed.length; i += 1) {
+        const win = timed.filter((r) => r.created_at >= timed[i].created_at
+          && r.created_at - timed[i].created_at <= 15e3);
+        if (win.length < 4) continue;
+        const poor = win.filter((r) => counterpartOf(r).some((c) => msgKey(c.message) && !msgKey(r.message)
+          || (!isHashId(c.external_id) && isHashId(r.external_id)) || !msgKey(r.message)));
+        if (poor.length >= 3) poor.forEach((r) => suspects.add(r.id));
+      }
+    }
+    for (;;) {
+      const rows = db.prepare('SELECT * FROM donations WHERE channel_id = ? ORDER BY id').all(channelId);
+      if (rows.length < 2) break;
+      const richness = (r) => (msgKey(r.message) ? 4 : 0) + (!isHashId(r.external_id) ? 2 : 0)
+        + (r.time_known && r.created_at > 0 ? 1 : 0) - (suspects.has(r.id) ? 10 : 0);
+      let mergedPair = null;
+      outer: for (const a of rows) {
+        for (const b of rows) {
+          if (b.id <= a.id) continue;
+          if (donorKey(a.donor) !== donorKey(b.donor) || a.amount !== b.amount) continue;
+          if (!messageCompatible(a.message, b.message)) continue;
+          const aKnown = a.time_known && a.created_at > 0;
+          const bKnown = b.time_known && b.created_at > 0;
+          const dt = aKnown && bKnown ? Math.abs(a.created_at - b.created_at) : null;
+          const oneHash = isHashId(a.external_id) || isHashId(b.external_id);
+          const suspectPair = (suspects.has(a.id) && !suspects.has(b.id))
+            || (suspects.has(b.id) && !suspects.has(a.id));
+          const mergeable = suspectPair
+            || (oneHash && dt === null)
+            || (oneHash && dt <= FUZZY_NEAR_MS)
+            || (oneHash && dt <= FUZZY_MSG_MS && msgKey(a.message) && msgKey(a.message) === msgKey(b.message));
+          if (mergeable) { mergedPair = [a, b]; break outer; }
+        }
+      }
+      if (!mergedPair) break;
+      const [a, b] = mergedPair;
+      const kept = richness(a) >= richness(b) ? a : b;
+      const gone = kept === a ? b : a;
+      const merged = mergeFields(kept, {
+        donor: gone.donor, amount: gone.amount, message: gone.message,
+        at: suspects.has(gone.id) ? null : (gone.time_known && gone.created_at > 0 ? gone.created_at : null),
+        goalId: gone.goal_id, hasRealId: !isHashId(gone.external_id), externalId: gone.external_id,
+      });
+      // A suspect's stamp is fetch time, never the true time; if the kept
+      // row is the suspect side's counterpart its own time already won.
+      if (suspects.has(kept.id) && gone.time_known && gone.created_at > 0) {
+        merged.created_at = gone.created_at;
+        merged.time_known = 1;
+      }
+      db.transaction(() => {
+        db.prepare(`UPDATE donations SET donor = ?, amount = ?, message = ?, created_at = ?,
+          time_known = ?, goal_id = ?, external_id = ? WHERE id = ?`)
+          .run(merged.donor, merged.amount, merged.message, merged.created_at,
+            merged.time_known, merged.goal_id, merged.external_id, kept.id);
+        db.prepare('DELETE FROM donations WHERE id = ?').run(gone.id);
+      })();
+      removed += 1;
+    }
+    if (removed) {
+      perChannel[channelId] = removed;
+      removedTotal += removed;
+      log('info', 'donofa', `پاک‌سازی دونیت‌های تکراری: ${removed} ردیف تکراری حذف شد`, channelId);
+      realtime.publish(channelId, 'counters', {});
+    }
+  }
+  return { removed: removedTotal, perChannel };
 }
 
 // A goal event off the live socket carries the goal itself: apply it
@@ -590,10 +778,10 @@ function parsePublicPage(html) {
     seen.add(n.externalId);
     donations.push({
       donor: n.donor, amount: n.amount, message: n.message,
-      created_at: n.at || 0, goal_id: n.goalId,
+      created_at: n.at || 0, time_known: n.at ? 1 : 0, goal_id: n.goalId,
     });
   }
-  donations.sort((a, b) => b.created_at - a.created_at);
+  donations.sort((a, b) => (b.time_known - a.time_known) || (b.created_at - a.created_at));
   const goals = [];
   for (const m of text.matchAll(/"targetAmount"\s*:/g)) {
     const obj = flatObjectAt(text, m.index);
@@ -673,18 +861,6 @@ const publicCached = (channelId) => {
   return { ...cached.data, stale: Date.now() - cached.at >= PUBLIC_TTL_MS };
 };
 
-// Whose Donofa account this goal belongs to. The v2 goal payload carries no
-// account/channel name, so when the API does not name the account the label
-// falls back to the streamer's channel name plus the fact that it comes
-// from their own key — never another streamer's key.
-function ownerLabel(channelId) {
-  const s = stateOf(channelId);
-  if (s.ownerName) return s.ownerName;
-  const row = db.prepare('SELECT slug, username FROM channels WHERE id = ?').get(channelId);
-  const name = row?.username || row?.slug || `channel-${channelId}`;
-  return hasKey(channelId) ? `${name} — کلید دونوفای خودش` : `${name} — کلید دونوفا ثبت نشده`;
-}
-
 function goalFor(channelId) {
   const s = stateOf(channelId);
   const configured = hasKey(channelId);
@@ -706,7 +882,6 @@ function goalFor(channelId) {
     goal = { title: 'هدف دونیت', target: 0, current: local.s, source: 'unconfigured', fetched_at: 0, stale: false };
   }
   goal.configured = configured;
-  goal.owner_label = ownerLabel(channelId);
   goal.donations_count_local = local.n;
   goal.donations_total_local = local.s;
   // Goal progress (Donofa) and the stored list have different scopes; when
@@ -778,8 +953,10 @@ async function sync(channelId, opts = {}) {
   if (!hasKey(channelId)) return;
   connect(channelId);
   await refreshGoal(channelId);
-  await pollLast(channelId);
+  // Backfill (full shape) before the last-poll, so a poorer poll shape
+  // merges into the true rows instead of landing first as duplicates.
   await backfill(channelId, { force: !!opts.forceBackfill });
+  await pollLast(channelId);
   stateOf(channelId).lastReconcileAt = Date.now();
 }
 
@@ -794,13 +971,15 @@ function fallbackTick() {
     s.lastReconcileAt = Date.now();
     (async () => {
       await refreshGoal(id);
-      await pollLast(id);
       await backfill(id);
+      await pollLast(id);
     })().catch((e) => log('warn', 'donofa', e.message, id));
   }
 }
 
 function start() {
+  // Collapse duplicates stored before cross-path dedupe existed.
+  try { dedupeDonations(); } catch (e) { log('warn', 'donofa', `پاک‌سازی دونیت تکراری: ${e.message}`); }
   fallbackTick();
   setInterval(fallbackTick, FALLBACK_MS).unref();
 }
@@ -814,5 +993,5 @@ module.exports = {
   start, sync, goalFor, top, saveKey, deleteKey, hasKey, verifyKey, ingest,
   getSettings, saveSettings, statusOf, normalizeKey, backfill, publicDonations,
   parsePublicPage, normalizeDonation, parseAmount, parseDonationTime,
-  PUBLIC_LABEL, _setWsClient, _clearPublicCache,
+  PUBLIC_LABEL, dedupeDonations, _setWsClient, _clearPublicCache,
 };

@@ -203,7 +203,7 @@ test('وقتی .com در دسترس نیست، همان درخواست به .ir 
   }
 });
 
-test('شکل واقعی هدف دونوفا (goal/total/progress) خوانده می‌شود و owner_label دارد', async () => {
+test('شکل واقعی هدف دونوفا (goal/total/progress) خوانده می‌شود و برچسب حساب ندارد', async () => {
   const F = 3003;
   insert.run(F, 'goalshape', 'goalshape', 'token-F', now + 3600e3, now);
   donofa.saveKey(F, 'donofa-key-F');
@@ -225,15 +225,15 @@ test('شکل واقعی هدف دونوفا (goal/total/progress) خوانده �
     assert.equal(g.target, 1000000);
     assert.equal(g.current, 250000);
     assert.equal(g.source, 'donofa');
-    assert.equal(g.owner_label, 'goalshape — کلید دونوفای خودش');
+    assert.equal(g.owner_label, undefined, 'owner label removed (user: not needed)');
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM donations WHERE channel_id = ?').get(F).n, 1);
   } finally {
     globalThis.fetch = realFetch;
   }
 });
 
-test('owner_label کانال بدون کلید، محلی بودن را می‌گوید', () => {
-  assert.equal(donofa.goalFor(C).owner_label, 'nokey — کلید دونوفا ثبت نشده');
+test('هدف کانال بدون کلید هم برچسب حساب ندارد', () => {
+  assert.equal(donofa.goalFor(C).owner_label, undefined);
 });
 
 test('با سوکت وصل پولینگ فوری نیست (فقط تطبیق کند ۵ دقیقه‌ای)؛ با سوکت قطع پولینگ انجام می‌شود', async () => {

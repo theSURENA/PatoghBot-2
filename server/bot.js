@@ -5,7 +5,7 @@ const realtime = require('./realtime');
 const { log } = require('./log');
 const { httpError } = require('./errors');
 const { dayKey, getChannel, getSettings, isBotEnabled, isFeatureEnabled, isKnownStreamer } = require('./channels');
-const { planOf } = require('./plans');
+const { planOfChannel } = require('./plans');
 const rewards = require('./rewards');
 const points = require('./points');
 const knownBots = require('./known-bots');
@@ -104,6 +104,7 @@ const BUILTIN_CATALOG = [
   { key: 'viewers', name: 'بیننده', aliases: ['بینندگان', 'viewers'], role: 'all', category: 'استریم', description: 'تعداد بینندگان فعلی استریم', example: '!بیننده' },
   { key: 'uptime', name: 'uptime', aliases: [], role: 'all', category: 'استریم', description: 'مدت زمان سپری‌شده از شروع استریم', example: '!uptime' },
   { key: 'timer', name: 'تایمر', aliases: ['timer', 'یادآور'], role: 'moderator', category: 'ابزار', description: 'یادآور خودکار در چت پس از N دقیقه (برای ماد و استریمر)', example: '!تایمر 5 استراحت کوتاه' },
+  { key: 'shoutout', name: 'so', aliases: ['شات‌اوت', 'شاتاوت', 'shoutout'], role: 'moderator', category: 'استریم', description: 'معرفی یک استریمر دیگر در چت با پیوند کانالش (فقط ماد و استریمر)', example: '!so @username' },
   { key: 'enter', name: 'شرکت', aliases: ['enter'], role: 'all', category: 'تعامل و سرگرمی', description: 'ثبت‌نام در قرعه‌کشی فعال کانال', example: '!شرکت' },
   { key: 'vote', name: 'رای', aliases: ['رأی', 'vote'], role: 'all', category: 'تعامل و سرگرمی', description: 'ثبت رأی در نظرسنجی زنده با شماره گزینه', example: '!رای 1' },
   { key: 'rafflecmd', name: 'قرعه‌کشی', aliases: ['قرعه', 'raffle'], role: 'all', category: 'تعامل و سرگرمی', description: 'وضعیت قرعه‌کشی یا مدیریت شروع/برنده‌کشی توسط مادریتور', example: '!قرعه‌کشی جایزه' },
@@ -206,7 +207,7 @@ function builtinCatalogFor(channelId) {
 
 function quota(channel) {
   const used = db.prepare('SELECT bot_messages FROM usage WHERE channel_id = ? AND day = ?').get(channel.id, dayKey())?.bot_messages || 0;
-  return { used, limit: planOf(channel.plan).botMessagesPerDay };
+  return { used, limit: planOfChannel(channel).botMessagesPerDay };
 }
 
 // Loud logs are throttled per channel+key so a persistent failure (a
@@ -535,12 +536,58 @@ function handleRaffleCommand(channelId, sender, settings, args) {
   return `قرعه‌کشی فعال: «${active.title}» (${active.entries_count} شرکت‌کننده) — برای شرکت بنویسید: ${settings.prefix}شرکت`;
 }
 
+
+// !so shoutout (batch 7 item 4): mods + broadcaster only (enforced here as
+// well as by the catalog role, so a dashboard role override cannot open it
+// to viewers). One shoutout per channel per 30s. Directory-known targets
+// get their last category/title and live state; unknown-but-valid slugs
+// still get a plain shoutout with the channel link.
+const SHOUTOUT_COOLDOWN_MS = 30e3;
+const shoutoutAt = new Map();
+const SHOUTOUT_SLUG_RE = /^[a-z0-9_]{3,25}$/;
+
+function shoutoutReply(channelId, sender, settings, args) {
+  if (!canUseCommand(channelId, sender, 'moderator')) return null;
+  const slug = String(args[0] || '').trim().replace(/^@/, '').toLowerCase();
+  if (!SHOUTOUT_SLUG_RE.test(slug)) {
+    return `@${sender.username} روش استفاده: ${settings.prefix}so @username`;
+  }
+  const now = Date.now();
+  const waitMs = SHOUTOUT_COOLDOWN_MS - (now - (shoutoutAt.get(channelId) || 0));
+  if (waitMs > 0) {
+    return `@${sender.username} شات‌اوت بعدی ${Math.ceil(waitMs / 1000)} ثانیه دیگر ممکن است.`;
+  }
+  shoutoutAt.set(channelId, now);
+  const link = `kick.com/${slug}`;
+  // Only directory rows with a known Kick slug describe this Kick channel;
+  // a twitchfarsi-only row (kick_url NULL) may be a different slug entirely.
+  const dir = db.prepare(`SELECT display_name, is_live, last_viewers, last_category, last_title
+    FROM directory_streamers WHERE slug = ? AND kick_url IS NOT NULL`).get(slug);
+  if (!dir) {
+    return `یه سر به کانال @${slug} بزنید و فالوش کنید: ${link}`;
+  }
+  const display = String(dir.display_name || slug).trim() || slug;
+  const bits = [`امروز مهمون داریم: ${display} (@${slug})`];
+  if (dir.is_live) {
+    bits.push(`همین حالا زنده است${Number(dir.last_viewers) > 0 ? ` با ${Number(dir.last_viewers)} بیننده` : ''}`);
+  }
+  const category = String(dir.last_category || '').trim();
+  const title = String(dir.last_title || '').trim();
+  if (category) bits.push(`کتگوری: ${category}`);
+  if (title) bits.push(`«${title.slice(0, 120)}»`);
+  bits.push(`فالوش کنید: ${link}`);
+  return bits.join(' | ').slice(0, 500);
+}
+
 async function builtinReply(channelId, sender, command, settings, args) {
   const channel = getChannel(channelId);
   const user = db.prepare('SELECT points, experience, streak_days, watch_tickets, watch_progress_ms FROM users WHERE channel_id = ? AND kick_user_id = ?').get(channelId, sender.id);
   const state = db.prepare('SELECT is_live, title, category_name, viewers, started_at FROM live_state WHERE channel_id = ?').get(channelId) || {};
   const live = !!state.is_live;
 
+  if (command === 'shoutout') {
+    return shoutoutReply(channelId, sender, settings, args);
+  }
   if (['usd', 'eur', 'fx', 'coin', 'gold', 'usdt', 'btc', 'eth'].includes(command)) {
     return rates.replyRate(command);
   }
@@ -1007,4 +1054,4 @@ async function runCommand(channelId, sender, content) {
   }
 }
 
-module.exports = { say, remove, runCommand, toChatView, topChatterOf, BUILTIN_CATALOG, builtinCatalogFor, funFor, NOT_MOD_EXPLAIN_MS, NOT_MOD_EXPLAIN_TEXT };
+module.exports = { say, remove, runCommand, toChatView, topChatterOf, BUILTIN_CATALOG, builtinCatalogFor, funFor, NOT_MOD_EXPLAIN_MS, NOT_MOD_EXPLAIN_TEXT, SHOUTOUT_COOLDOWN_MS };

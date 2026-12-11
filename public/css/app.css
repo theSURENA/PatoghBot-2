@@ -1884,3 +1884,28 @@ body.page-tg .tg-sheet b,body.page-tg .tg-sheet p{overflow-wrap:anywhere}
 .goal-meta[hidden]{display:none}
 .donofa-source-note{display:block;font-size:12px;line-height:1.7;margin-bottom:6px}
 .don-date{font-size:11px;white-space:nowrap}
+
+/* Pricing page (batch 7 item 5): period toggle structure, claim banner,
+   comparison table. No prices exist yet — placeholders only. */
+.pricing-claim,.pricing-smart{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px;margin-bottom:18px}
+.pricing-claim{border-color:var(--g-line);background:linear-gradient(155deg,rgba(181,242,61,.12),rgba(255,255,255,.02)),var(--glass-elevated)}
+.pricing-claim h2,.pricing-smart h2{margin:0 0 6px;font-size:var(--fs-4)}
+.pricing-claim p,.pricing-smart p{margin:0;max-width:62ch;line-height:1.8}
+.period-toggle{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 8px}
+.period-btn{display:inline-flex;align-items:center;gap:8px}
+.period-btn.on{border-color:var(--g-line);background:var(--g-soft);color:#ECFCCB}
+.period-badge{font-size:var(--fs-1);font-weight:900;color:var(--g-text);border:1px solid var(--g-line);border-radius:999px;padding:1px 8px}
+.period-note{margin:0 0 16px;font-size:var(--fs-2)}
+.pricing-plans .price,.pricing-plans>.plan:first-child .price{visibility:visible}
+.pricing-plans .period-line{margin:-4px 0 0;font-size:var(--fs-2)}
+.pricing-compare{margin-top:clamp(28px,4vw,44px)}
+.pricing-table td:nth-child(2),.pricing-table td:nth-child(3){text-align:center}
+.pricing-table th:nth-child(2),.pricing-table th:nth-child(3){text-align:center}
+.pricing-smart{margin-top:18px}
+.plan-state-card .plan-days{font-size:var(--fs-5);font-weight:900;color:var(--g-text)}
+@media (max-width:680px){
+  .pricing-claim,.pricing-smart{flex-direction:column;align-items:stretch}
+  .pricing-claim .btn,.pricing-smart .btn{min-height:44px;justify-content:center}
+  .period-toggle .period-btn{flex:1 1 30%;min-height:44px;justify-content:center}
+  .pricing-table th,.pricing-table td{padding:9px 8px}
+}

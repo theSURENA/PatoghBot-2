@@ -10,10 +10,11 @@ const knownBots = require('./known-bots');
 const { log } = require('./log');
 const { normalize } = require('./persian');
 const { moderationReasons } = require('./moderation-filter');
-const { DAY, dayKey, dayStart, getChannel, getSettings, updateSettings, isFeatureEnabled, recordKnownStreamer, isKnownStreamer } = require('./channels');
+const { DAY, dayKey, dayStart, parseKickTime, getChannel, getSettings, updateSettings, isFeatureEnabled, recordKnownStreamer, isKnownStreamer } = require('./channels');
 
 const WEEK = 7 * DAY;
 const POINT_GAP_MS = 20e3;
+
 
 // Throttle for the misconfigured-bot-account error in onChat (per
 // channel, 10 minutes): the condition is persistent, the log must not
@@ -109,6 +110,11 @@ async function dispatch(type, p) {
 
 function addEvent(channelId, type, username, amount = 0) {
   const at = Date.now();
+  // Exact repeat within 10s = a redelivery the message-id guard missed,
+  // not two events. (Processed-webhook ids already dedupe the normal path.)
+  const dup = db.prepare('SELECT 1 FROM events WHERE channel_id = ? AND type = ? AND username = ? AND amount = ? AND created_at >= ?')
+    .get(channelId, type, username, amount, at - 10e3);
+  if (dup) return;
   db.prepare('INSERT INTO events (channel_id, type, username, amount, created_at) VALUES (?, ?, ?, ?, ?)').run(channelId, type, username, amount, at);
   realtime.publish(channelId, 'event', { type, username, amount, at });
 }
@@ -170,7 +176,7 @@ async function onChat(channel, p) {
   const content = fullContent.slice(0, 500);
   const filtersActive = isFeatureEnabled(settings, 'filters');
   const reasons = isExternalBot || !filtersActive ? [] : moderationReasons(fullContent, settings.banned_words, settings.moderation_filters);
-  const createdAt = Date.parse(p.created_at) || now;
+  const createdAt = parseKickTime(p.created_at) || now;
   if (!isExternalBot && filtersActive && settings.moderation_filters.duplicates) {
     const previous = db.prepare('SELECT content FROM chat_messages WHERE channel_id = ? AND sender_id = ? AND created_at >= ? AND created_at <= ? ORDER BY created_at DESC LIMIT 1')
       .get(channel.id, s.user_id, createdAt - 15000, createdAt);
@@ -339,7 +345,7 @@ async function onStatus(channel, p) {
   stream.setState(channel.id, {
     is_live: live,
     title: p.title || null,
-    started_at: live ? Date.parse(p.started_at) || Date.now() : null,
+    started_at: live ? parseKickTime(p.started_at) || Date.now() : null,
     viewers: live ? undefined : 0,
   });
   const settings = getSettings(channel.id);
@@ -353,4 +359,4 @@ async function onStatus(channel, p) {
   }
 }
 
-module.exports = { handle, verifyWithPem, onChat, onStatus, onStreamStatus: onStatus };
+module.exports = { handle, verifyWithPem, onChat, onStatus, onStreamStatus: onStatus, parseKickTime };

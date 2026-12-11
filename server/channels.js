@@ -39,6 +39,25 @@ const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', ye
 const dayKey = (ts = Date.now()) => dayFormat.format(new Date(ts));
 const dayStart = (ts = Date.now()) => Date.parse(`${dayKey(ts)}T00:00:00+03:30`);
 
+// Kick timestamps -> epoch ms (batch 7). Kick sends ISO with an offset
+// ("2026-12-11T17:26:56+00:00"); a naive "YYYY-MM-DD HH:mm:ss" must be
+// read as UTC (Kick's source zone), never as this server's local zone
+// (FRA) — Date.parse on a naive string would shift the stored epoch by
+// the server offset and every client would then show a wrong chat clock,
+// however correctly it formats in the viewer's device timezone. Clients
+// always receive epoch ms and format device-locally.
+function parseKickTime(v) {
+  if (v === null || v === undefined || v === '') return NaN;
+  if (typeof v === 'number' || /^\d{9,16}$/.test(String(v).trim())) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n <= 0) return NaN;
+    return n < 1e12 ? n * 1000 : n;
+  }
+  const str = String(v).trim();
+  const naive = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)$/.exec(str);
+  return Date.parse(naive ? `${naive[1]}T${naive[2]}Z` : str);
+}
+
 function parseFeatures(raw, fallback = DEFAULT_FEATURES) {
   const base = { ...DEFAULT_FEATURES, ...(fallback || {}) };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
@@ -218,6 +237,7 @@ module.exports = {
   DEFAULT_FEATURES,
   dayKey,
   dayStart,
+  parseKickTime,
   parseFeatures,
   normalizeSocial,
   isBotEnabled,

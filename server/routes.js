@@ -19,7 +19,7 @@ const { rateLimit } = require('./ratelimit');
 const { httpError } = require('./errors');
 const { parseFilters } = require('./moderation-filter');
 const { log } = require('./log');
-const { PLANS, planOf } = require('./plans');
+const { PLANS, planOfChannel, planStateOf, claimPro } = require('./plans');
 const qr = require('./qr');
 const oauthState = require('./oauth-state');
 const rafflesPolls = require('./raffles-polls');
@@ -403,10 +403,10 @@ function auditReq(req, action, details = '') {
 
 function quotaOf(channel) {
   const used = db.prepare('SELECT bot_messages FROM usage WHERE channel_id = ? AND day = ?').get(channel.id, dayKey())?.bot_messages || 0;
-  return { used, limit: planOf(channel.plan).botMessagesPerDay };
+  return { used, limit: planOfChannel(channel).botMessagesPerDay };
 }
 
-function countersOf(id) {
+function countersOf(id, donView = null) {
   const now = Date.now();
   const live = db.prepare('SELECT viewers, started_at, is_live FROM live_state WHERE channel_id = ?').get(id) || {};
   const chan = db.prepare('SELECT followers_count, followers_updated_at FROM channels WHERE id = ?').get(id) || {};
@@ -425,10 +425,12 @@ function countersOf(id) {
     follows: q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'follow'").n,
     subs: q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'sub'").n,
     gifted_subs: q("SELECT COALESCE(SUM(amount), 0) AS n FROM events WHERE channel_id = ? AND type = 'gift'").n,
-    // No Donofa key → no donation numbers at all (null renders «—»),
-    // never a real-looking 0/0 for a channel that simply is not connected.
-    donations_count: donofa.hasKey(id) ? q('SELECT COUNT(*) AS n FROM donations WHERE channel_id = ?').n : null,
-    donations_total: donofa.hasKey(id) ? q('SELECT COALESCE(SUM(amount), 0) AS n FROM donations WHERE channel_id = ?').n : null,
+    // Donation counters (batch 7): with a key they are the stored-list
+    // sums; without a key but with the public-page fallback they are the
+    // sums of that labeled latest slice (donations_source says so and the
+    // UI relabels the KPIs «آخرین‌ها») — never presented as an all-time
+    // total. No key and no public data → null («—»), never a fake 0/0.
+    ...donationCounters(id, donView),
     points_total: q('SELECT COALESCE(SUM(points), 0) AS n FROM users WHERE channel_id = ?').n,
     watch_tickets: q('SELECT COALESCE(SUM(watch_tickets), 0) AS n FROM users WHERE channel_id = ?').n,
     returning_24h: q('SELECT COUNT(*) AS n FROM users WHERE channel_id = ? AND returned_at >= ?', now - DAY).n,
@@ -436,8 +438,75 @@ function countersOf(id) {
   };
 }
 
+// Counters + top donors derived from one donation view, so dashboard,
+// cockpit and Mini App can never disagree with the list they sit beside.
+function donationCounters(id, donView) {
+  if (donofa.hasKey(id)) {
+    const row = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS s FROM donations WHERE channel_id = ?').get(id);
+    return { donations_count: row.n, donations_total: row.s, donations_source: 'donofa' };
+  }
+  const slice = donView?.donations_source === 'public'
+    ? (donView.donofa_public?.donations || donView.donations || []) : null;
+  if (slice) {
+    return {
+      donations_count: slice.length,
+      donations_total: slice.reduce((sum, d) => sum + (Number(d.amount) || 0), 0),
+      donations_source: 'public',
+    };
+  }
+  return { donations_count: null, donations_total: null, donations_source: 'unconfigured' };
+}
+
+// Top donors from the public latest slice (no key): aggregated from the
+// same labeled slice the list shows, so the card is never an empty
+// «کلید ثبت نشده» beside a populated donation list.
+function publicTop(donView) {
+  const slice = donView?.donofa_public?.donations || donView?.donations || [];
+  const byDonor = new Map();
+  for (const d of slice) {
+    const name = String(d.donor || 'ناشناس');
+    byDonor.set(name, (byDonor.get(name) || 0) + (Number(d.amount) || 0));
+  }
+  return [...byDonor.entries()]
+    .map(([name, amount]) => ({ name, amount }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 10);
+}
+
+// Newest first by TRUE donation time; time-unknown rows (source carried
+// no timestamp) sort last instead of posing as brand new.
 const recentDonations = (id, limit) =>
-  db.prepare('SELECT donor, amount, message, created_at, goal_id FROM donations WHERE channel_id = ? ORDER BY created_at DESC, id DESC LIMIT ?').all(id, limit);
+  db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT ?').all(id, limit);
+
+// «آخرین رویدادها»: only real events — donations from the same view as
+// the donation list (stored rows with a key, labeled public slice
+// without), plus stored Kick webhook events (follow/sub/renew/sub-gift/
+// raid). Ban/reward/KICKs rows stay out of this feed. Newest first by
+// true time, unknown-time donations last, exact repeats within 10s
+// collapsed. Nothing demo/seeded ever reaches a real channel here.
+const EVENT_FEED_TYPES = ['follow', 'sub', 'renew', 'gift', 'raid'];
+function recentEvents(id, donView, limit = 20) {
+  const donations = donView?.donations_source === 'public'
+    ? (donView.donofa_public?.donations || donView.donations || [])
+    : donofa.hasKey(id) ? recentDonations(id, limit) : [];
+  const donEvents = donations.map((d) => ({
+    type: 'donation', username: d.donor, amount: d.amount, message: d.message || null,
+    at: d.time_known === 0 ? 0 : (d.created_at || 0), time_known: d.time_known === 0 ? 0 : 1,
+  }));
+  const kickEvents = db.prepare(`SELECT type, username, amount, created_at AS at, 1 AS time_known
+    FROM events WHERE channel_id = ? AND type IN (${EVENT_FEED_TYPES.map(() => '?').join(',')})
+    ORDER BY created_at DESC, id DESC LIMIT ?`).all(id, ...EVENT_FEED_TYPES, limit);
+  const merged = [...donEvents, ...kickEvents]
+    .sort((a, b) => (b.time_known - a.time_known) || (b.at - a.at));
+  const out = [];
+  for (const e of merged) {
+    const dup = out.some((o) => o.type === e.type && o.username === e.username
+      && o.amount === e.amount && e.at && o.at && Math.abs(o.at - e.at) <= 10e3);
+    if (!dup) out.push(e);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
 
 // Donation view for dashboard/cockpit: stored rows when a key exists;
 // otherwise the labeled public-page slice (never ingested), or an explicit
@@ -505,7 +574,7 @@ api.get('/me', (req, res) => {
     return res.json(identityOf(sess));
   }
   const c = req.channel;
-  const plan = planOf(c.plan);
+  const plan = planOfChannel(c);
   const bot_account = db.prepare('SELECT access_token FROM bot_account WHERE id = 1').get() || null;
   // Streamers only ever learn whether the shared bot account is connected;
   // connecting it is the owner's job in the admin panel.
@@ -523,6 +592,9 @@ api.get('/me', (req, res) => {
     role: req.role,
     view_as: req.role === 'admin' ? { slug: c.slug } : null,
     plan,
+    // Billing state (expiry countdown + free-month claim) is owner-only;
+    // moderators only see the effective plan name in the header chip.
+    plan_state: req.role === 'moderator' ? null : planStateOf(c),
     plans: req.role === 'moderator' ? [] : Object.values(PLANS),
     settings: settingsRes.settings,
     settings_error: settingsRes.error,
@@ -533,6 +605,15 @@ api.get('/me', (req, res) => {
     disabled_global_features: adminStore.disabledFlagKeys(),
     moderation_ban_ready: req.role === 'moderator' ? false : hasScope(c.scopes, 'moderation:ban'),
   });
+});
+
+// ---------- plan: verified-streamer free Pro month (batch 7 item 5) ----------
+// Owner-only (billing): moderators cannot claim. Eligibility is decided
+// server-side in plans.claimPro; the dashboard button is only a shortcut.
+api.post('/plan/claim-pro', requireOwner, (req, res) => {
+  const state = claimPro(req.channel.id);
+  auditReq(req, 'pro_claim', 'فعال‌سازی ماه رایگان پرو برای استریمر تاییدشده');
+  res.json({ ok: true, plan_state: state });
 });
 
 // ---------- moderators: the streamer adds them by username; they log in with their own Kick account ----------
@@ -881,13 +962,15 @@ api.get('/dashboard', wrap(async (req, res) => {
   const now = Date.now();
   // Moderators see the full dashboard incl. donations (batch-2 near-owner
   // policy, item G); only key management is owner-only.
-  const counters = countersOf(id);
   const donView = await donationView(id, 20);
+  const counters = countersOf(id, donView);
   let donofaTopError = null;
-  const topList = await donofa.top(id).catch((e) => {
-    donofaTopError = e.message || 'خطا در ارتباط با Donofa';
-    return [];
-  });
+  const topList = donView.donations_source === 'public'
+    ? publicTop(donView)
+    : await donofa.top(id).catch((e) => {
+      donofaTopError = e.message || 'خطا در ارتباط با Donofa';
+      return [];
+    });
   res.json({
     fetched_at: Date.now(),
     counters,
@@ -899,8 +982,10 @@ api.get('/dashboard', wrap(async (req, res) => {
     donations: donView.donations,
     donations_source: donView.donations_source,
     donofa_public: donView.donofa_public,
+    events: recentEvents(id, donView, 20),
     goal: donofa.goalFor(id),
     top: topList,
+    top_source: donView.donations_source,
     donofa_status: { ...donofa.statusOf(id), top_error: donofaTopError },
     quota: quotaOf(req.channel),
     active_raffle: rafflesPolls.activeRaffle(id),
@@ -964,8 +1049,8 @@ async function buildCockpitPayload(channel, role, moderatorId = null) {
     .all(id).reverse().map((row) => bot.toChatView(row, { topChatterId }));
   const pinned = db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND pinned = 1 AND deleted = 0 ORDER BY created_at DESC LIMIT 1').get(id);
   const self = db.prepare('SELECT points, streak_days FROM users WHERE channel_id = ? AND kick_user_id = ?').get(id, id);
-  const counters = countersOf(id);
   const donView = await donationView(id, 10);
+  const counters = countersOf(id, donView);
   const settingsRes = readSettings(id);
   const settings = settingsRes.settings;
   const donofaStatus = donofa.statusOf(id);
@@ -980,7 +1065,7 @@ async function buildCockpitPayload(channel, role, moderatorId = null) {
     donations: donView.donations,
     donations_source: donView.donations_source,
     donofa_public: donView.donofa_public,
-    events: db.prepare('SELECT type, username, amount, created_at AS at FROM events WHERE channel_id = ? ORDER BY id DESC LIMIT 20').all(id),
+    events: recentEvents(id, donView, 20),
     goal: donofa.goalFor(id),
     self: { points: self?.points || 0, streak_days: self?.streak_days || 0 },
     quota: quotaOf(channel),
@@ -1174,7 +1259,7 @@ api.get('/settings/export', (req, res) => {
 const settingsImportLimit = rateLimit({ windowMs: 60e3, max: 5 });
 api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
   const body = req.body || {};
-  const plan = planOf(req.channel.plan);
+  const plan = planOfChannel(req.channel);
   if (body.format !== 'patoghbot-settings' || body.version !== 1) throw httpError(400, 'ساختار یا نسخه‌ی فایل تنظیمات پشتیبانی نمی‌شود');
   if (!body.settings || typeof body.settings !== 'object' || Array.isArray(body.settings)) throw httpError(400, 'بخش تنظیمات فایل معتبر نیست');
   if (!Array.isArray(body.commands) || !Array.isArray(body.timers)) throw httpError(400, 'فهرست دستورها یا تایمرها معتبر نیست');
@@ -1408,7 +1493,7 @@ api.get('/commands', (req, res) => {
     .map((row) => ({ ...row, aliases: parseAliases(row.aliases), live_only: !!row.live_only }));
   res.json({
     items: query ? rows.filter((row) => `${row.name} ${row.aliases.join(' ')}`.toLocaleLowerCase().includes(query)) : rows,
-    limit: planOf(req.channel.plan).commands,
+    limit: planOfChannel(req.channel).commands,
   });
 });
 
@@ -1420,7 +1505,7 @@ api.post('/commands', (req, res) => {
   if (!COMMAND_NAME.test(name)) throw httpError(400, 'نام دستور فقط حروف، عدد و _ (حداکثر ۳۰ نویسه)');
   if (!response) throw httpError(400, 'پاسخ دستور خالی است');
   if (name === 'امتیاز') throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
-  if (countOf('commands', id) >= planOf(req.channel.plan).commands) throw httpError(409, 'به سقف دستورهای پلن خود رسیده‌اید');
+  if (countOf('commands', id) >= planOfChannel(req.channel).commands) throw httpError(409, 'به سقف دستورهای پلن خود رسیده‌اید');
 
   const aliasInput = body.aliases === undefined ? [] : body.aliases;
   if (!Array.isArray(aliasInput) || aliasInput.length > 10) throw httpError(400, 'حداکثر ۱۰ نام جایگزین برای هر دستور ثبت کنید');
@@ -1501,7 +1586,7 @@ api.delete('/commands/:id', (req, res) => {
 api.get('/timers', (req, res) => {
   res.json({
     items: db.prepare('SELECT id, name, message, interval_sec, enabled FROM timers WHERE channel_id = ? ORDER BY id').all(req.channel.id),
-    limit: planOf(req.channel.plan).timers,
+    limit: planOfChannel(req.channel).timers,
   });
 });
 
@@ -1511,7 +1596,7 @@ api.post('/timers', (req, res) => {
   const message = str(req.body.message, 400);
   const interval = Math.max(60, Math.min(Number(req.body.interval_sec) || 900, 86400));
   if (!name || !message) throw httpError(400, 'نام و متن تایمر لازم است');
-  if (countOf('timers', id) >= planOf(req.channel.plan).timers) throw httpError(409, 'به سقف تایمرهای پلن خود رسیده‌اید');
+  if (countOf('timers', id) >= planOfChannel(req.channel).timers) throw httpError(409, 'به سقف تایمرهای پلن خود رسیده‌اید');
   db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec) VALUES (?, ?, ?, ?)').run(id, name, message, interval);
   auditReq(req, 'timer_create', `ساخت تایمر «${name}»`);
   res.json({ ok: true });
