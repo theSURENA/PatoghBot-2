@@ -18,7 +18,7 @@ const support = require('./support');
 function stubGemini(replyText, { status = 200 } = {}) {
   return async (url, opts) => {
     // کلید هرگز نباید در URL یا بدنه لاگ شود؛ اینجا فقط ساختار چک می‌شود.
-    assert.ok(String(url).startsWith('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent'));
+    assert.match(String(url), /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-[a-z0-9.-]+:generateContent/);
     const body = JSON.parse(opts.body);
     assert.ok(String(body.contents[0].parts[0].text).length > 0);
     return {
@@ -142,6 +142,55 @@ test('خطای Gemini جواب جایگزین می‌دهد و سوال را ث�
   assert.equal(res.json.answered, false);
   assert.match(res.json.reply, /مشکلی در ارتباط/);
   assert.ok(res.json.question_id);
+});
+
+// --- زنجیره مدل: 404 روی مدل اول، موفقیت روی مدل دوم ---
+test('مدل اول 404 بدهد، مدل دوم جواب می‌دهد', async () => {
+  const tried = [];
+  const fetchImpl = async (url) => {
+    const model = String(url).match(/models\/([^:]+):generateContent/)[1];
+    tried.push(model);
+    if (tried.length === 1) return { ok: false, status: 404, json: async () => ({}) };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ candidates: [{ content: { parts: [{ text: 'جواب از مدل دوم' }] } }] }),
+    };
+  };
+  const result = await support.askGemini('سوال تستی', { fetchImpl, key: 'test-key-never-real' });
+  assert.equal(result.ok, true);
+  assert.equal(result.reply, 'جواب از مدل دوم');
+  assert.equal(tried.length, 2);
+  assert.equal(tried[0], support.GEMINI_MODELS[0]);
+  assert.equal(result.model, tried[1]);
+  const status = support.getSupportStatus();
+  assert.equal(status.last_error.model, tried[0]);
+  assert.equal(status.last_error.status, 404);
+  assert.equal(status.last_ok.model, tried[1]);
+});
+
+test('همه مدل‌ها خطا بدهند: جواب جایگزین و سقف تلاش‌ها رعایت می‌شود', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls += 1;
+    return { ok: false, status: 429, json: async () => ({}) };
+  };
+  const result = await support.askGemini('سوال تستی', { fetchImpl, key: 'test-key-never-real' });
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 429);
+  assert.match(result.reply, /مشکلی در ارتباط/);
+  assert.equal(calls, support.GEMINI_MODELS.length);
+});
+
+test('بدون کلید askGemini هیچ فراخوانی نمی‌کند', async () => {
+  let calls = 0;
+  const result = await support.askGemini('سوال تستی', {
+    fetchImpl: async () => { calls += 1; throw new Error('should not be called'); },
+    key: '',
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.noKey, true);
+  assert.equal(calls, 0);
 });
 
 // --- rate limit: یازدهمین درخواست در یک دقیقه 429 ---

@@ -19,6 +19,7 @@ const session = require('./session');
 const audit = require('./audit');
 const bugReports = require('./bug-reports');
 const directory = require('./streamer-directory');
+const support = require('./support');
 
 const router = express.Router();
 const ADMIN_SESSION_TTL_MS = 12 * 3600e3;
@@ -503,6 +504,7 @@ router.get('/api/health', (req, res) => {
       configured_channels: donofaTotal,
       connected_channels: donofaLiveCount,
     },
+    support: support.getSupportStatus(),
   });
 });
 
