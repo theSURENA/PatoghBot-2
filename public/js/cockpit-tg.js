@@ -312,17 +312,28 @@
       // show it when present, silently skip when absent.
       const ownerLabel = typeof g.owner_label === 'string' ? g.owner_label.trim() : '';
       if (ownerLabel) $('#tgGoalTitle').textContent = `${g.title || 'هدف دونیت'} · ${ownerLabel}`;
-      $('#tgGoalNums').textContent = target > 0 ? `${fmt(current)} از ${fmt(target)} تومان` : `${fmt(current)} تومان`;
-      $('#tgGoalPct').textContent = `${toFa(pct)}٪`;
+      const unconfigured = g.source === 'unconfigured' && !g.custom;
+      $('#tgGoalNums').textContent = unconfigured ? 'کلید دونوفا ثبت نشده'
+        : (target > 0 ? `${fmt(current)} از ${fmt(target)} تومان` : `${fmt(current)} تومان`);
+      $('#tgGoalPct').textContent = unconfigured ? '—' : `${toFa(pct)}٪`;
       $('#tgGoalBar').style.width = `${pct}%`;
 
       const dList = $('#tgDonationsList');
       dList.replaceChildren();
       const items = data.donations || [];
-      if (!items.length) dList.append(el('small', 'muted', 'دونیتی ثبت نشده یا Donofa متصل نیست.'));
+      if (data.donations_source === 'public') {
+        dList.append(el('small', 'muted', 'از صفحه عمومی دونوفا — برای لیست کامل کلید دونوفا رو ثبت کن'));
+      }
+      if (!items.length) {
+        dList.append(el('small', 'muted', data.donations_source === 'unconfigured'
+          ? 'کلید دونوفا ثبت نشده'
+          : 'هنوز دونیتی ثبت نشده است.'));
+      }
       items.slice(0, 6).forEach((d) => {
         const r = el('div', 'lrow');
-        r.append(el('b', '', d.donor), el('span', 'num', `${fmt(d.amount)} تومان`));
+        const who = el('b', '', d.donor);
+        if (d.created_at && PB.ago) who.append(el('small', 'muted', ` · ${PB.ago(d.created_at)}`));
+        r.append(who, el('span', 'num', `${fmt(d.amount)} تومان`));
         dList.append(r);
       });
     }

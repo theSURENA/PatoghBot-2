@@ -41,6 +41,10 @@ test('روی باز شدن سوکت، کانال user.<کلید خام> سابس
   assert.equal(FakeSocket.instances[0].url, 'wss://ws.donofa.com/app/AF5Ed2JK');
   assert.equal(client.status(1), 'connecting');
   FakeSocket.instances[0].emit('open');
+  // Open is not connected — only subscription_succeeded proves the feed.
+  assert.equal(client.status(1), 'connecting');
+  assert.equal(client.isConnected(1), false);
+  FakeSocket.instances[0].emit('message', JSON.stringify({ event: 'pusher:subscription_succeeded', channel: 'user.key-abc', data: '{}' }));
   assert.equal(client.status(1), 'connected');
   assert.equal(client.isConnected(1), true);
   const sub = JSON.parse(FakeSocket.instances[0].sent[0]);
@@ -120,6 +124,7 @@ test('قطع سوکت باعث اتصال دوباره می‌شود', async () 
   client.connect(6, 'key-r');
   const first = FakeSocket.instances[0];
   first.emit('open');
+  first.emit('message', JSON.stringify({ event: 'pusher:subscription_succeeded', channel: 'user.key-r', data: '{}' }));
   assert.equal(client.isConnected(6), true);
   first.emit('close');
   assert.equal(client.status(6), 'reconnecting');
@@ -127,6 +132,7 @@ test('قطع سوکت باعث اتصال دوباره می‌شود', async () 
   assert.equal(FakeSocket.instances.length, 2);
   const second = FakeSocket.instances[1];
   second.emit('open');
+  second.emit('message', JSON.stringify({ event: 'pusher:subscription_succeeded', channel: 'user.key-r', data: '{}' }));
   assert.equal(client.isConnected(6), true);
   assert.ok(events.status.some(([, s]) => s === 'reconnecting'));
   client.disconnect(6);

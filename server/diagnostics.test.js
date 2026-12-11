@@ -55,12 +55,12 @@ test('channels.readSettings reports error on corrupt JSON and refuses silent ove
 });
 
 test('donofa.statusOf tracks unconfigured, connected, and disconnected health', () => {
-  assert.deepEqual(donofa.statusOf(C), {
-    configured: false,
-    status: 'unconfigured',
-    last_sync_at: 0,
-    error: null,
-  });
+  const unconfigured = donofa.statusOf(C);
+  assert.equal(unconfigured.configured, false);
+  assert.equal(unconfigured.status, 'unconfigured');
+  assert.equal(unconfigured.last_sync_at, 0);
+  assert.equal(unconfigured.error, null);
+  assert.deepEqual(unconfigured.errors, { goal: null, list: null, top: null, ws: null });
 
   donofa.saveKey(C, 'diag-donofa-key');
   const reconnecting = donofa.statusOf(C);

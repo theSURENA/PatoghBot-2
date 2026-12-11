@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 const config = require('./config');
+const social = require('./social');
 
 fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
 
@@ -192,6 +193,7 @@ CREATE TABLE IF NOT EXISTS donations (
   amount INTEGER NOT NULL,
   message TEXT,
   created_at INTEGER NOT NULL,
+  goal_id TEXT,
   UNIQUE (channel_id, external_id)
 );
 CREATE TABLE IF NOT EXISTS events (
@@ -303,7 +305,8 @@ CREATE TABLE IF NOT EXISTS telegram_link_codes (
 CREATE TABLE IF NOT EXISTS donofa_keys (
   channel_id INTEGER PRIMARY KEY,
   api_key TEXT NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  last_backfill_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS donation_settings (
   channel_id INTEGER PRIMARY KEY,
@@ -395,11 +398,34 @@ for (const [table, col] of [
   ['channels', 'avatar_url TEXT'],
   ['channels', 'followers_count INTEGER NOT NULL DEFAULT 0'],
   ['channels', 'followers_updated_at INTEGER'],
+  ['donations', 'goal_id TEXT'],
+  ['donofa_keys', 'last_backfill_at INTEGER NOT NULL DEFAULT 0'],
 ]) {
   const name = col.split(' ')[0];
   const has = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === name);
   if (!has) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col}`);
 }
+
+// Social accounts migration: legacy settings.social held one bare string per
+// platform ({ instagram: 'name' }); it is now a list of { label, handle }
+// per platform (plus Discord). Rewrite stored settings once, losslessly —
+// normalizeSocial also runs on every read, so this only makes the stored
+// shape match; a row that fails to parse is left untouched.
+try {
+  const rows = db.prepare('SELECT id, settings FROM channels').all();
+  const rewrite = db.prepare('UPDATE channels SET settings = ? WHERE id = ?');
+  for (const row of rows) {
+    try {
+      const stored = JSON.parse(row.settings || '{}');
+      if (!stored || typeof stored !== 'object' || Array.isArray(stored)) continue;
+      const next = social.normalizeSocial(stored.social);
+      if (JSON.stringify(stored.social ?? null) !== JSON.stringify(next)) {
+        stored.social = next;
+        rewrite.run(JSON.stringify(stored), row.id);
+      }
+    } catch { /* leave the row as-is; readSettings already fails soft */ }
+  }
+} catch { /* channels table shape differs; read-time normalization covers it */ }
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS known_streamers (

@@ -1,5 +1,5 @@
 (function () {
-  const { $, $$, el, api, toast, fmt, toFa, clock, freshnessText, colorFor, countUp, ring, emptyState, guardSoon } = PB;
+  const { $, $$, el, api, toast, fmt, toFa, ago, clock, freshnessText, colorFor, countUp, ring, emptyState, guardSoon } = PB;
 
   const MAX_ROWS = 400;
   const KNOWN_BOTS = new Set(['botrix', 'kickbot', 'patoghbot', 'patoghkickbot', 'streamelements', 'nightbot']);
@@ -991,19 +991,29 @@
   }
 
   function renderGoal(g) {
+    g = g || {};
+    const unconfigured = g.source === 'unconfigured' && !g.custom;
     const target = Number(g.target) || 0;
     const cur = Number(g.current) || 0;
     const pct = target > 0 ? Math.min(100, Math.round((cur / target) * 100)) : 0;
-    countUp($('#goalAmt'), cur);
-    countUp($('#goalTarget'), target);
-    $('#goalPct').textContent = target > 0 ? `${toFa(pct)}٪` : '—';
-    ring($('#ringBar'), pct);
-    if ($('#goalBar')) $('#goalBar').style.width = `${pct}%`;
+    if (unconfigured) {
+      ['#goalAmt', '#goalTarget'].forEach((sel) => {
+        const n = $(sel);
+        if (n) { n.textContent = '—'; delete n.dataset.v; }
+      });
+    } else {
+      countUp($('#goalAmt'), cur);
+      countUp($('#goalTarget'), target);
+    }
+    $('#goalPct').textContent = !unconfigured && target > 0 ? `${toFa(pct)}٪` : '—';
+    ring($('#ringBar'), unconfigured ? 0 : pct);
+    if ($('#goalBar')) $('#goalBar').style.width = `${unconfigured ? 0 : pct}%`;
     if ($('#goalTitleTag')) $('#goalTitleTag').textContent = g.title || 'دونوفا';
     const remainEl = $('#goalRemainCockpit');
     if (remainEl) {
       const remain = target > 0 ? Math.max(0, target - cur) : null;
-      remainEl.textContent = remain === null ? '—' : (remain === 0 ? 'تکمیل شد ✓' : `${fmt(remain)} تومان`);
+      remainEl.textContent = unconfigured ? 'کلید دونوفا ثبت نشده'
+        : (remain === null ? '—' : (remain === 0 ? 'تکمیل شد ✓' : `${fmt(remain)} تومان`));
     }
     // Donofa account label (server adds owner_label to the goal payload):
     // show it when present, silently skip when absent.
@@ -1021,23 +1031,35 @@
     if (target > 0) S.lastGoalPct = pct;
 
     const dStat = S.connections?.donofa;
-    if (dStat?.configured && dStat.status === 'disconnected') {
+    if (g.source === 'public') {
+      $('#goalNote').textContent = `از صفحه عمومی دونوفا — برای لیست کامل کلید دونوفا رو ثبت کن${g.fetched_at ? ` · گرفته‌شده ${ago(g.fetched_at)}${g.stale ? ' · قدیمی' : ''}` : ''}`;
+    } else if (unconfigured) {
+      $('#goalNote').textContent = 'کلید دونوفا ثبت نشده';
+    } else if (dStat?.configured && dStat.status === 'disconnected') {
       $('#goalNote').textContent = dStat.error || 'دونوفا قطع است';
     } else if (dStat?.configured && dStat.status === 'reconnecting') {
       $('#goalNote').textContent = 'در حال اتصال دوباره به Donofa…';
+    } else if (g.source === 'donofa') {
+      $('#goalNote').textContent = `از Donofa${g.fetched_at ? ` · گرفته‌شده ${ago(g.fetched_at)}${g.stale ? ' · قدیمی' : ''}` : ''}${g.scope_mismatch ? ' · جمع لیست ثبت‌شده با پیشرفت هدف فرق دارد' : ''}`;
     } else {
-      $('#goalNote').textContent = g.source === 'donofa' ? 'از Donofa' : 'پس از اتصال Donofa نمایش داده می‌شود';
+      $('#goalNote').textContent = 'در حال دریافت هدف از Donofa…';
     }
   }
 
   function renderLastDonation(d) {
     const node = $('#lastDon');
     node.replaceChildren();
-    if (!d) { node.textContent = 'هنوز دونیتی نیست'; return; }
+    if (!d) {
+      node.textContent = S.donationsSource === 'unconfigured' ? 'کلید دونوفا ثبت نشده' : 'هنوز دونیتی نیست';
+      return;
+    }
     const nameEl = el('b', '', d.donor);
     nameEl.dir = 'auto';
     node.append(nameEl, document.createTextNode(' · '), el('span', 'num', `${fmt(d.amount)} تومان`));
     if (d.message) node.append(el('span', 'muted', ` — ${d.message}`));
+    const at = d.created_at || d.at;
+    if (at) node.append(el('small', 'muted', ` · ${ago(at)}`));
+    if (S.donationsSource === 'public') node.append(el('small', 'muted', ' · از صفحه عمومی دونوفا'));
   }
 
   const EVENT_LABEL = { follow: 'فالو', sub: 'ساب', renew: 'تمدید', gift: 'ساب هدیه', reward: 'ریدیم', ban: 'بن', kicks: 'KICKs', donation: 'دونیت' };
@@ -1536,6 +1558,7 @@
     S.samples = d.samples;
     S.conn = d.connection;
     S.connections = d.connections || null;
+    S.donationsSource = d.donations_source || null;
     S.donors = new Set(d.donations.map((x) => String(x.donor || '').toLowerCase()));
 
     const errBox = $('#cockpitSettingsErr');
@@ -1564,7 +1587,12 @@
     $('#muteBtn').hidden = false;
     $('#safeRow').hidden = false;
     countUp($('#myPoints'), d.self.points);
-    countUp($('#hDon'), d.counters.donations_total);
+    if (d.counters.donations_total === null || d.counters.donations_total === undefined) {
+      const hDon = $('#hDon');
+      if (hDon) { hDon.textContent = '—'; delete hDon.dataset.v; }
+    } else {
+      countUp($('#hDon'), d.counters.donations_total);
+    }
     countUp($('#kFollows'), d.counters.follows);
     countUp($('#hFollows'), d.counters.follows);
     countUp($('#kSubs'), d.counters.subs);

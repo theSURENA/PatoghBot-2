@@ -183,8 +183,9 @@ function builtinCatalogFor(channelId) {
       required_role: ov.required_role || item.role || 'all',
     };
   });
-  // Round-4 §9 — social commands exist only while the streamer saved that
-  // network's id; they appear in !راهنما and the dashboard automatically.
+  // Social commands exist only while the streamer saved an account on that
+  // network (several per platform list in one reply); they appear in
+  // !راهنما and the dashboard automatically.
   for (const s of social.socialCommandsFor(settings)) {
     items.push({
       key: s.key,
@@ -192,7 +193,7 @@ function builtinCatalogFor(channelId) {
       aliases: s.commands,
       role: 'all',
       category: 'شبکه‌های اجتماعی',
-      description: `${s.label} استریمر: ${s.url}`,
+      description: `${s.label} استریمر: ${s.accounts.map((a) => a.url || `@${a.handle}`).join(' | ')}`,
       example: `!${s.commands[0]}`,
       prefix,
       enabled: true,
@@ -622,19 +623,25 @@ async function builtinReply(channelId, sender, command, settings, args) {
     const donofa = require('./donofa');
     const g = donofa.goalFor(channelId);
     const hasDonofa = donofa.hasKey(channelId);
-    if (command === 'goal') {
-      if (!g.target) return `${g.title}: تا الان ${formatToman(g.current)} تومان جمع شده است (سقف هدف تنظیم نشده).`;
-      const pct = Math.min(100, Math.round((g.current / g.target) * 100));
-      return `${g.title}: ${formatToman(g.current)} از ${formatToman(g.target)} تومان (${pct}٪)`;
+    if (!hasDonofa && g.source !== 'public' && !g.custom) {
+      // Honest no-key state — never «۰ تومان جمع شده» for an unconnected
+      // channel. Warm the public-page cache for the next ask.
+      donofa.publicDonations(channelId).catch(() => {});
+      if (command === 'goal') return 'کلید دونوفا برای این کانال ثبت نشده، پس پیشرفت هدف دونیت در دسترس نیست.';
+      return `حمایت از ${channel?.username || 'کانال'} از طریق صفحه دونیت کانال در Donofa انجام می‌شود (کلید دونوفا در پاتوق‌بات ثبت نشده است).`;
     }
-    if (!hasDonofa && !g.target) {
-      return `حمایت از ${channel?.username || 'کانال'} از طریق صفحه دونیت کانال در Kick / Donofa انجام می‌شود.`;
+    const sourceNote = g.source === 'public' ? ' (از صفحه عمومی دونوفا)'
+      : (!hasDonofa && g.custom ? ' (هدف دستی، بدون اتصال دونوفا)' : '');
+    if (command === 'goal') {
+      if (!g.target) return `${g.title}: تا الان ${formatToman(g.current)} تومان جمع شده است (سقف هدف تنظیم نشده).${sourceNote}`;
+      const pct = Math.min(100, Math.round((g.current / g.target) * 100));
+      return `${g.title}: ${formatToman(g.current)} از ${formatToman(g.target)} تومان (${pct}٪)${sourceNote}`;
     }
     if (g.target > 0) {
       const pct = Math.min(100, Math.round((g.current / g.target) * 100));
-      return `حمایت از ${channel?.username || 'کانال'} | هدف «${g.title}»: ${formatToman(g.current)} از ${formatToman(g.target)} تومان (${pct}٪)`;
+      return `حمایت از ${channel?.username || 'کانال'} | هدف «${g.title}»: ${formatToman(g.current)} از ${formatToman(g.target)} تومان (${pct}٪)${sourceNote}`;
     }
-    return `حمایت از ${channel?.username || 'کانال'} | مجموع ثبت‌شده: ${formatToman(g.current)} تومان`;
+    return `حمایت از ${channel?.username || 'کانال'} | مجموع ثبت‌شده: ${formatToman(g.current)} تومان${sourceNote}`;
   }
   if (command === 'clip') {
     const chUrl = channel?.slug ? `https://kick.com/${channel.slug}` : '';
@@ -959,8 +966,8 @@ async function runCommand(channelId, sender, content) {
   // dispatcher.
   try { const cc = require('./custom-commands'); const r = cc.match(text); if (r) return r; } catch {}
 
-  // Round-4 §9 — social commands (!اینستا/!insta, !ایکس/!x, !تلگرام,
-  // !یوتیوب): built from the streamer's saved ids; silent when unset.
+  // Social commands (!اینستا/!insta, !ایکس/!x, !تلگرام, !یوتیوب,
+  // !دیسکورد/discord): built from the saved accounts; silent when unset.
   const socialReplies = social.socialCommandReplies(settings);
   if (socialReplies.has(name)) {
     if (await maybeExplainNotMod(channelId, settings)) return;

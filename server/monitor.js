@@ -51,7 +51,11 @@ async function data(token) {
   const ch = db.prepare('SELECT slug, username FROM channels WHERE id = ?').get(channelId);
   if (!ch) return null;
   const st = db.prepare('SELECT * FROM live_state WHERE channel_id = ?').get(channelId) || {};
+  // No key → labeled public-page fallback (or explicit unconfigured state);
+  // the dock must never show a silently-wrong empty donation card.
+  const pub = donofa.hasKey(channelId) ? null : await donofa.publicDonations(channelId).catch(() => null);
   const goal = donofa.goalFor(channelId);
+  const donofaStatus = donofa.statusOf(channelId);
   const emotes = await categories.channelEmotes(ch.slug).catch(() => []);
   const chat = db.prepare(`SELECT id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, created_at
     FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 30`)
@@ -62,14 +66,23 @@ async function data(token) {
         // «استریمر مهمان» guest-streamer badge fields (owner excluded).
         ...directory.guestFields(r.username, { senderId: r.sender_id, ownerId: channelId, ownerSlug: ch.slug }) };
     });
-  const lastDonation = db.prepare('SELECT donor, amount, message, created_at FROM donations WHERE channel_id = ? ORDER BY created_at DESC LIMIT 1').get(channelId) || null;
+  const lastDonation = donofa.hasKey(channelId)
+    ? db.prepare('SELECT donor, amount, message, created_at, goal_id FROM donations WHERE channel_id = ? ORDER BY created_at DESC, id DESC LIMIT 1').get(channelId) || null
+    : (pub?.donations?.[0] || null);
   return {
     channel: { slug: ch.slug, username: ch.username },
     live: !!st.is_live,
     title: st.title || null,
     category_name: st.category_name || null,
     viewers: st.viewers || 0,
-    goal: { title: goal.title, target: goal.target, current: goal.current },
+    goal: {
+      title: goal.title, target: goal.target, current: goal.current,
+      source: goal.source, configured: goal.configured, custom: goal.custom,
+      fetched_at: goal.fetched_at, stale: goal.stale, scope_mismatch: goal.scope_mismatch,
+    },
+    donofa_status: donofaStatus,
+    donofa_public: pub,
+    donations_source: donofa.hasKey(channelId) ? 'donofa' : (pub ? 'public' : 'unconfigured'),
     last_donation: lastDonation,
     emotes,
     chat,

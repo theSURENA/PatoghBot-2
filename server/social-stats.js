@@ -1,13 +1,22 @@
 // Follower/member counts for the streamer's social handles.
 // Best-effort public sources only; never fabricate a number — when every
 // source fails the result stays available:false («آمار در دسترس نیست»).
-// Sources (probed 2026-12-11):
-//   telegram  t.me page extra (exact)
-//   youtube   subscriberCountText on the channel page (rounded text)
+// Sources (probed from the dev VM 2026-12-11; the production IP may be
+// treated differently by each platform, hence stale-on-error caching):
+//   telegram  t.me page extra (exact) — verified working
+//   youtube   channel-page subtitle «@handle • 12.3M subscribers» (rounded;
+//             the old subscriberCountText field is gone from most pages,
+//             kept as a fallback) — fixed 2026-12-11
 //   x         syndication.twitter.com timeline embed __NEXT_DATA__
-//             followers_count (exact; 30 req/15min/IP, hence long cache)
-//   instagram web_profile_info (exact, but datacenter IPs usually 429),
-//             then a best-effort public mirror page (rounded text)
+//             followers_count (exact; 30 req/15min/IP, hence long cache),
+//             then the server-rendered profile page verified_followers
+//             count (rounded) when syndication rate-limits (429 observed
+//             from the dev VM) — fallback added 2026-12-11
+//   instagram web_profile_info (exact, but datacenter IPs usually 429 —
+//             observed), then a best-effort public mirror page (rounded
+//             text, verified working)
+//   discord   public invite API approximate_member_count (no auth) —
+//             verified working; username-only accounts have no count
 const SUCCESS_TTL_MS = 6 * 3600e3;
 const FAILURE_TTL_MS = 5 * 60e3;
 const cache = new Map();
@@ -27,6 +36,7 @@ function buildUrl(platform, rawHandle) {
     if (/^(channel\/|c\/|user\/)/i.test(handle)) return `https://www.youtube.com/${handle}`;
     return `https://www.youtube.com/@${handle}`;
   }
+  if (platform === 'discord') return `https://discord.gg/${handle}`;
   return '';
 }
 
@@ -37,11 +47,41 @@ function parseTelegramExtra(html) {
   return Number.isFinite(num) && num >= 0 ? num : null;
 }
 
-function parseYouTubeSubscribers(html) {
-  const m = /"subscriberCountText":\{"(?:simpleText|accessibility":\{[^}]+\},"simpleText)":"([^"]+)"/.exec(html)
-    || /"subscriberCountText":\{"simpleText":"([^"]+)"/.exec(html);
+function parseYouTubeSubscribers(html, handle = '') {
+  const text = String(html || '');
+  const clean = (v) => String(v).trim().replace(/\s*subscribers?$/i, ' مشترک');
+  // Current channel header: "subtitle":{"content":"@handle • 12.3M subscribers"}
+  // (with bidi marks around the parts). Anchor to the requested handle when
+  // known so a recommended channel's subtitle is never picked up; for
+  // channel/<id> handles the first subtitle is the channel's own header.
+  const bare = String(handle || '').replace(/^@/, '');
+  if (bare && !/^(channel|c|user)\//i.test(bare)) {
+    const esc = bare.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const anchored = new RegExp(`"subtitle":\{"content":"[^"]*?@${esc}[^"]*?([0-9][0-9.,]*\\s*[KMB]? subscribers?)`, 'i').exec(text);
+    if (anchored) return clean(anchored[1]);
+  } else {
+    const first = /"subtitle":\{"content":"[^"]*?([0-9][0-9.,]*\s*[KMB]? subscribers?)"/.exec(text);
+    if (first) return clean(first[1]);
+  }
+  const m = /"subscriberCountText":\{"(?:simpleText|accessibility":\{[^}]+\},"simpleText)":"([^"]+)"/.exec(text)
+    || /"subscriberCountText":\{"simpleText":"([^"]+)"/.exec(text);
   if (!m) return null;
-  return String(m[1]).trim();
+  return clean(m[1]);
+}
+
+// Server-rendered X profile page: the verified_followers link carries the
+// rounded count («1.2M»). Anchored to the requested handle in the href.
+function parseXProfileFollowers(html, handle) {
+  const esc = String(handle || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!esc) return null;
+  const m = new RegExp(`href="/${esc}/(?:verified_)?followers"[\\s\\S]{0,800}?>([0-9][0-9.,]*\\s*[KMB]?)</span>`, 'i').exec(String(html || ''));
+  return m ? m[1].replace(/\s+/g, '') : null;
+}
+
+// Discord public invite payload -> approximate member count (or null).
+function parseDiscordInvite(data) {
+  const count = data && data.approximate_member_count;
+  return Number.isFinite(count) && count >= 0 ? Math.round(count) : null;
 }
 
 function ok(platform, handle, url, count, text) {
@@ -87,10 +127,10 @@ async function fetchX(handle, url) {
       headers: HEADERS,
       signal: AbortSignal.timeout(6000),
     });
-    if (!res.ok) return null;
+    if (!res.ok) throw new Error(`syndication ${res.status}`);
     const html = await res.text();
     const script = /<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/.exec(html);
-    if (!script) return null;
+    if (!script) throw new Error('syndication shape');
     const data = JSON.parse(script[1]);
     const entries = data?.props?.pageProps?.timeline?.entries || [];
     for (const entry of entries) {
@@ -101,17 +141,49 @@ async function fetchX(handle, url) {
         return ok('x', handle, url, count, `${count.toLocaleString('en-US')} دنبال‌کننده`);
       }
     }
+    throw new Error('syndication no user');
+  } catch { /* fall through to the profile page */ }
+  // Syndication rate-limits shared/datacenter IPs hard (429); the public
+  // profile page is server-rendered with a rounded follower count.
+  try {
+    const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(6000) });
+    if (!res.ok) return null;
+    const rounded = parseXProfileFollowers(await res.text(), handle);
+    if (rounded) return ok('x', handle, url, null, `${rounded} دنبال‌کننده`);
   } catch { /* unavailable */ }
   return null;
 }
 
-async function fetchOne(platform, rawHandle) {
-  const handle = String(rawHandle || '').trim().replace(/^@+/, '');
+async function fetchDiscordInvite(code, url) {
+  if (!/^[A-Za-z0-9-]{2,32}$/.test(code)) return null;
+  try {
+    const res = await fetch(`https://discord.com/api/v9/invites/${encodeURIComponent(code)}?with_counts=true`, {
+      headers: { ...HEADERS, Accept: 'application/json' },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    const count = parseDiscordInvite(await res.json().catch(() => null));
+    if (count !== null) return ok('discord', code, url, count, `${count.toLocaleString('en-US')} عضو`);
+  } catch { /* unavailable */ }
+  return null;
+}
+
+// rawAccount: a bare handle string, or a stored account { handle, kind }
+// (Discord kind 'user' has no public count and is never fetched).
+async function fetchOne(platform, rawAccount) {
+  const account = rawAccount && typeof rawAccount === 'object' ? rawAccount : { handle: rawAccount };
+  const handle = String(account.handle || '').trim().replace(/^@+/, '');
+  if (platform === 'discord' && account.kind === 'user') {
+    return {
+      platform, handle, url: /^\d{5,25}$/.test(handle) ? `https://discord.com/users/${handle}` : '',
+      available: false, text: 'آمار در دسترس نیست', count: null, fetched_at: null,
+    };
+  }
   if (!handle) {
     return { platform, handle: '', url: '', available: false, text: 'تنظیم‌نشده', count: null, fetched_at: null };
   }
   const url = buildUrl(platform, handle);
-  const key = `${platform}:${handle.toLowerCase()}`;
+  const key = `${platform}:${account.kind || ''}:${handle.toLowerCase()}`;
   const hit = cache.get(key);
   if (hit) {
     const ttl = hit.value.available ? SUCCESS_TTL_MS : FAILURE_TTL_MS;
@@ -135,13 +207,15 @@ async function fetchOne(platform, rawHandle) {
         signal: AbortSignal.timeout(4500),
       });
       if (res.ok) {
-        const subText = parseYouTubeSubscribers(await res.text());
+        const subText = parseYouTubeSubscribers(await res.text(), handle);
         if (subText) result = ok(platform, handle, url, null, subText);
       }
     } else if (platform === 'instagram') {
       result = await fetchInstagram(handle, url);
     } else if (platform === 'x') {
       result = await fetchX(handle, url);
+    } else if (platform === 'discord') {
+      result = await fetchDiscordInvite(handle, url);
     }
   } catch {}
 
@@ -157,9 +231,18 @@ async function fetchOne(platform, rawHandle) {
   return result;
 }
 
+// Returns { platform: [result per account, same order as stored] }.
+// Accounts of one platform are fetched sequentially (rate limits), the
+// platforms in parallel. Legacy single-string values are accepted.
 async function fetchChannelSocialStats(social = {}) {
-  const platforms = ['instagram', 'x', 'telegram', 'youtube'];
-  const entries = await Promise.all(platforms.map(async (p) => [p, await fetchOne(p, social?.[p] || '')]));
+  const platforms = ['instagram', 'x', 'telegram', 'youtube', 'discord'];
+  const entries = await Promise.all(platforms.map(async (p) => {
+    const raw = social?.[p];
+    const list = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    const results = [];
+    for (const account of list) results.push(await fetchOne(p, account));
+    return [p, results];
+  }));
   return Object.fromEntries(entries);
 }
 
@@ -172,4 +255,8 @@ module.exports = {
   fetchOne,
   fetchChannelSocialStats,
   clearCache,
+  parseTelegramExtra,
+  parseYouTubeSubscribers,
+  parseXProfileFollowers,
+  parseDiscordInvite,
 };

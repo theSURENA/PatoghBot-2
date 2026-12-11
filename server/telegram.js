@@ -307,7 +307,9 @@ async function handle(chatId, text, meta = {}) {
           `عنوان: ${s.title || '—'}`,
           `کتگوری: ${s.category_name || '—'}`,
           `بیننده: ${s.viewers}`,
-          `هدف دونیت: ${g.current} از ${g.target}`,
+          g.source === 'unconfigured' && !g.custom
+            ? 'هدف دونیت: کلید دونوفا ثبت نشده'
+            : `هدف دونیت: ${g.current} از ${g.target}${g.source === 'public' ? ' (از صفحه عمومی دونوفا)' : ''}${g.stale ? ' (قدیمی)' : ''}`,
         ].join('\n'));
       }
       case '/title': {

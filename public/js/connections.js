@@ -128,8 +128,8 @@
       submit.disabled = true;
       submit.textContent = 'در حال بررسی و همگام‌سازی…';
       try {
-        await PB.api('/donofa/key', { method: 'PUT', body: { api_key: input.value.trim() } });
-        PB.toast('کلید Donofa ذخیره و همگام‌سازی شد');
+        const saved = await PB.api('/donofa/key', { method: 'PUT', body: { api_key: input.value.trim() } });
+        PB.toast(saved?.warning || 'کلید Donofa ذخیره و همگام‌سازی شد');
         await load();
       } catch (e) {
         submit.disabled = false;
@@ -504,9 +504,10 @@
       if (dSync) dSync.textContent = 'آخرین بررسی: —';
     } else if (!hasDonofaKey) {
       setStatus('#donofaStatus', '', 'قطع / ثبت نشده');
-      if (dSync) dSync.textContent = isMod
+      if (dSync) dSync.textContent = (isMod
         ? 'کلید Donofa هنوز ثبت نشده است؛ ثبت کلید فقط برای صاحب کانال است.'
-        : 'کلید Donofa هنوز ثبت نشده است.';
+        : 'کلید Donofa هنوز ثبت نشده است.')
+        + (dStat?.public?.available ? ' فعلاً از صفحه عمومی دونوفا نمایش داده می‌شود.' : '');
       if (!isMod) renderDonofaForm();
     } else {
       if (dStat?.status === 'disconnected') {
@@ -540,7 +541,7 @@
       const remove = el('button', 'btn sm danger', 'قطع و پاک‌کردن کلید');
       remove.type = 'button';
       remove.addEventListener('click', async () => {
-        if (!window.confirm('کلید Donofa این کانال از سرور پاک شود؟')) return;
+        if (!window.confirm('کلید Donofa این کانال از سرور پاک شود؟ لیست دونیت‌های ثبت‌شده و هدف ذخیره‌شده هم پاک می‌شوند.')) return;
         try {
           await PB.api('/donofa/key', { method: 'DELETE' });
           PB.toast('کلید Donofa حذف شد');

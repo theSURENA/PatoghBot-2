@@ -11,6 +11,8 @@
   let demoPoll = null;
   let demoBotEnabled = true;
   let dashTgPollTimer = 0;
+  let lastDonofaStatus = null;
+  let lastDonationsSource = null;
 
   const run = (fn) => Promise.resolve().then(fn).catch((e) => toast(e.message, true));
   const line = (left, right) => {
@@ -144,9 +146,14 @@
   function applyDonofaStatus(dStat, hasKey) {
     const node = $('#donofaState');
     const syncNote = $('#donofaSyncNoteDash');
+    lastDonofaStatus = dStat || null;
     if (!hasKey) {
-      setStatus(node, '', 'Donofa: متصل نشده');
-      if (syncNote) syncNote.textContent = 'برای همگام‌سازی دونیت‌ها، کلید Donofa را در صفحه اتصال‌ها ثبت کنید.';
+      setStatus(node, '', 'کلید دونوفا ثبت نشده');
+      if (syncNote) {
+        syncNote.textContent = dStat?.public?.available
+          ? 'از صفحه عمومی دونوفا — برای لیست کامل کلید دونوفا رو ثبت کن'
+          : 'کلید دونوفا ثبت نشده؛ برای همگام‌سازی دونیت‌ها، کلید را در صفحه اتصال‌ها ثبت کنید.';
+      }
       return;
     }
     if (dStat?.status === 'disconnected') {
@@ -157,7 +164,12 @@
       if (syncNote) syncNote.textContent = dStat.error ? `در حال تلاش دوباره (${dStat.error})` : 'در حال همگام‌سازی با Donofa…';
     } else {
       setStatus(node, 'ok', 'Donofa: وصل');
-      if (syncNote) syncNote.textContent = dStat?.last_sync_at ? freshnessText(dStat.last_sync_at) : 'کلید Donofa ذخیره شده است.';
+      if (syncNote) {
+        const stale = dStat?.goal_stale ? ' · داده هدف قدیمی است' : '';
+        syncNote.textContent = (dStat?.goal_fetched_at
+          ? `هدف گرفته‌شده ${ago(dStat.goal_fetched_at)}`
+          : (dStat?.last_sync_at ? freshnessText(dStat.last_sync_at) : 'کلید Donofa ذخیره شده است.')) + stale;
+      }
     }
   }
 
@@ -292,11 +304,109 @@
     $('#filterRepeated').checked = !!filters.repeated;
     $('#filterDuplicates').checked = !!filters.duplicates;
     $('#maxMessageLength').value = filters.max_message_length || 0;
-    const soc = s.social || {};
-    if ($('#socInstagram')) $('#socInstagram').value = soc.instagram || '';
-    if ($('#socX')) $('#socX').value = soc.x || '';
-    if ($('#socTelegram')) $('#socTelegram').value = soc.telegram || '';
-    if ($('#socYoutube')) $('#socYoutube').value = soc.youtube || '';
+    renderSocialForm(s.social || {});
+  }
+
+  // Social accounts: several per platform, first one is the primary.
+  // Discord rows round-trip through a form that keeps invite vs username
+  // apart: discord.gg/<code> for invites, @<name> for usernames.
+  const SOCIAL_PLATFORMS = [
+    { key: 'instagram', label: 'اینستاگرام', placeholder: 'نام کاربری اینستاگرام' },
+    { key: 'x', label: 'ایکس', placeholder: 'نام کاربری ایکس' },
+    { key: 'telegram', label: 'تلگرام', placeholder: 'آیدی کانال یا گروه تلگرام' },
+    { key: 'youtube', label: 'یوتیوب', placeholder: 'هندل یوتیوب، مثلاً channelname' },
+    { key: 'discord', label: 'دیسکورد', placeholder: 'لینک دعوت سرور (discord.gg/…) یا @نام‌کاربری' },
+  ];
+  const MAX_SOCIAL_ACCOUNTS = 5;
+
+  function socialAccountsOf(social, key) {
+    const raw = social ? social[key] : null;
+    const list = Array.isArray(raw) ? raw : raw ? [{ label: '', handle: raw }] : [];
+    return list.filter((a) => a && a.handle);
+  }
+
+  function socialHandleInputValue(key, account) {
+    if (key !== 'discord') return account.handle || '';
+    if (account.kind === 'user') {
+      return /^\d{5,25}$/.test(account.handle) ? `discord.com/users/${account.handle}` : `@${account.handle}`;
+    }
+    return `discord.gg/${account.handle}`;
+  }
+
+  function socialAccountRow(platform, account) {
+    const row = el('div', 'social-account-row');
+    row.dataset.platform = platform.key;
+    const label = el('input', 'social-account-label');
+    label.maxLength = 30;
+    label.placeholder = 'برچسب (اختیاری) — مثلاً اصلی';
+    label.value = account.label || '';
+    label.setAttribute('aria-label', `برچسب حساب ${platform.label}`);
+    const handle = el('input', 'social-account-handle ltr');
+    handle.maxLength = 120;
+    handle.dir = 'ltr';
+    handle.autocomplete = 'off';
+    handle.placeholder = platform.placeholder;
+    handle.value = account.handle ? socialHandleInputValue(platform.key, account) : '';
+    handle.setAttribute('aria-label', `حساب ${platform.label}`);
+    const remove = actBtn('حذف', () => {
+      const block = row.closest('.social-platform');
+      row.remove();
+      if (block && !block.querySelector('.social-account-row')) {
+        block.querySelector('.social-account-rows').append(socialAccountRow(platform, {}));
+      }
+      refreshSocialAddButtons();
+    }, 'danger');
+    row.append(label, handle, remove);
+    return row;
+  }
+
+  function refreshSocialAddButtons() {
+    $$('.social-platform').forEach((block) => {
+      const add = block.querySelector('.social-add-btn');
+      if (add) add.disabled = block.querySelectorAll('.social-account-row').length >= MAX_SOCIAL_ACCOUNTS;
+    });
+  }
+
+  function renderSocialForm(social) {
+    const box = $('#socialAccounts');
+    if (!box) return;
+    box.replaceChildren();
+    SOCIAL_PLATFORMS.forEach((platform) => {
+      const block = el('div', 'social-platform');
+      block.dataset.platform = platform.key;
+      const head = el('div', 'row between');
+      head.append(el('b', 'u-fs13', platform.label));
+      const add = actBtn('افزودن حساب', () => {
+        const rows = block.querySelector('.social-account-rows');
+        if (rows.querySelectorAll('.social-account-row').length >= MAX_SOCIAL_ACCOUNTS) return;
+        rows.append(socialAccountRow(platform, {}));
+        refreshSocialAddButtons();
+      });
+      add.classList.add('social-add-btn');
+      head.append(add);
+      const rows = el('div', 'social-account-rows stack');
+      const accounts = socialAccountsOf(social, platform.key);
+      (accounts.length ? accounts : [{}]).forEach((a) => rows.append(socialAccountRow(platform, a)));
+      block.append(head, rows);
+      box.append(block);
+    });
+    refreshSocialAddButtons();
+  }
+
+  function collectSocial() {
+    const out = {};
+    SOCIAL_PLATFORMS.forEach((platform) => {
+      out[platform.key] = [];
+      $$(`.social-account-row[data-platform="${platform.key}"]`).forEach((row) => {
+        const handle = row.querySelector('.social-account-handle').value.trim();
+        if (!handle) return;
+        out[platform.key].push({
+          label: row.querySelector('.social-account-label').value.trim(),
+          handle,
+        });
+      });
+    });
+    return out;
   }
 
   function renderPlans(plans, currentId) {
@@ -315,11 +425,22 @@
     // A channel with no goal set (or a missing goal payload) must not throw:
     // render with the default empty goal instead.
     g = g || {};
+    const unconfigured = g.source === 'unconfigured' && !g.custom;
     const target = Number(g.target) || 0;
     const cur = Number(g.current) || 0;
     const pct = target > 0 ? Math.min(100, Math.round((cur / target) * 100)) : 0;
     const remain = target > 0 ? Math.max(0, target - cur) : null;
-    const remainText = remain === null ? 'هدفی تنظیم نشده' : (remain === 0 ? 'هدف تکمیل شد ✓' : `${fmt(remain)} تومان`);
+    const remainText = unconfigured ? 'کلید دونوفا ثبت نشده'
+      : (remain === null ? 'هدفی تنظیم نشده' : (remain === 0 ? 'هدف تکمیل شد ✓' : `${fmt(remain)} تومان`));
+    const meta = $('#goalMeta');
+    if (meta) {
+      const bits = [];
+      if (g.source === 'public') bits.push('از صفحه عمومی دونوفا — برای لیست کامل کلید دونوفا رو ثبت کن');
+      if (g.fetched_at) bits.push(`گرفته‌شده ${ago(g.fetched_at)}${g.stale ? ' · قدیمی' : ''}`);
+      if (g.scope_mismatch) bits.push('پیشرفت هدف از دونوفاست؛ لیست، آخرین دونیت‌های ثبت‌شده است و جمعش ممکن است با هدف فرق کند');
+      meta.textContent = bits.join(' · ');
+      meta.hidden = !bits.length;
+    }
     $('#goalTitle').textContent = g.title || 'هدف دونیت';
     // Donofa account label (server adds owner_label to the goal payload):
     // show it when present, silently skip when absent.
@@ -329,18 +450,26 @@
       ownerEl.textContent = label ? `حساب دونوفا: ${label}` : '';
       ownerEl.hidden = !label;
     }
-    countUp($('#goalAmt'), cur);
-    countUp($('#goalTarget'), target);
-    $('#goalPct').textContent = target > 0 ? `${toFa(pct)}٪` : '—';
-    ring($('#ringBar'), pct);
-    if ($('#dashGoalBar')) $('#dashGoalBar').style.width = `${pct}%`;
+    if (unconfigured) {
+      // Explicit no-key state: «—», never a real-looking 0/0.
+      ['#goalAmt', '#goalTarget', '#ovGoalAmt', '#ovGoalTarget'].forEach((sel) => {
+        const n = $(sel);
+        if (n) { n.textContent = '—'; delete n.dataset.v; }
+      });
+    } else {
+      countUp($('#goalAmt'), cur);
+      countUp($('#goalTarget'), target);
+    }
+    $('#goalPct').textContent = !unconfigured && target > 0 ? `${toFa(pct)}٪` : '—';
+    ring($('#ringBar'), unconfigured ? 0 : pct);
+    if ($('#dashGoalBar')) $('#dashGoalBar').style.width = `${unconfigured ? 0 : pct}%`;
     if ($('#goalRemain')) $('#goalRemain').textContent = remainText;
 
     if ($('#ovGoalTitle')) $('#ovGoalTitle').textContent = g.title || 'هدف دونیت';
-    if ($('#ovGoalAmt')) countUp($('#ovGoalAmt'), cur);
-    if ($('#ovGoalTarget')) countUp($('#ovGoalTarget'), target);
-    if ($('#ovGoalPct')) $('#ovGoalPct').textContent = target > 0 ? `${toFa(pct)}٪` : '—';
-    if ($('#ovGoalBar')) $('#ovGoalBar').style.width = `${pct}%`;
+    if (!unconfigured && $('#ovGoalAmt')) countUp($('#ovGoalAmt'), cur);
+    if (!unconfigured && $('#ovGoalTarget')) countUp($('#ovGoalTarget'), target);
+    if ($('#ovGoalPct')) $('#ovGoalPct').textContent = !unconfigured && target > 0 ? `${toFa(pct)}٪` : '—';
+    if ($('#ovGoalBar')) $('#ovGoalBar').style.width = `${unconfigured ? 0 : pct}%`;
     if ($('#ovGoalRemain')) $('#ovGoalRemain').textContent = remainText;
   }
 
@@ -383,6 +512,13 @@
       }
       countUp(n, val);
     });
+    // Kick followers freshness: when the poller last really fetched it.
+    const fk = $('[data-k="followers_count"]')?.closest('.kpi');
+    if (fk) {
+      fk.title = c.followers_updated_at
+        ? `فالوئرهای کیک — آمار گرفته‌شده ${ago(c.followers_updated_at)}`
+        : 'فالوئرهای کیک هنوز از کیک گرفته نشده است';
+    }
     const lb = $('#liveBtn');
     if (lb) lb.hidden = !c.live;
   }
@@ -433,13 +569,24 @@
     d.absent.forEach((u) => ab.append(line(el('span', '', u.username), el('small', '', ago(u.last_seen)))));
     empty(ab, { icon: 'users', title: 'بینندهٔ غایبی نیست', note: 'افرادی که بیش از ۳ روز پیام نداده‌اند اینجا فهرست می‌شوند.' });
 
+    lastDonationsSource = d.donations_source || null;
     const dons = $('#donationsList');
     dons.replaceChildren();
-    d.donations.forEach((x) => dons.append(line(
-      el('span', 'sensitive', `${x.donor}${x.message ? ` — ${x.message}` : ''}`),
-      el('span', 'num sensitive', `${fmt(x.amount)} تومان`),
-    )));
-    empty(dons, {
+    if (d.donations_source === 'public' && d.donations.length) {
+      dons.append(el('small', 'muted donofa-source-note', 'از صفحه عمومی دونوفا — برای لیست کامل کلید دونوفا رو ثبت کن'));
+    }
+    d.donations.forEach((x) => {
+      const who = el('span', 'sensitive', `${x.donor}${x.message ? ` — ${x.message}` : ''}`);
+      if (x.created_at) who.append(el('small', 'muted don-date', ` · ${ago(x.created_at)}`));
+      dons.append(line(who, el('span', 'num sensitive', `${fmt(x.amount)} تومان`)));
+    });
+    empty(dons, d.donations_source === 'unconfigured' ? {
+      icon: 'heart',
+      title: 'کلید دونوفا ثبت نشده',
+      note: 'بدون کلید، لیست دونیت‌ها در دسترس نیست. کلید Donofa را در صفحه اتصال‌ها ثبت کنید.',
+      ctaText: 'ثبت کلید Donofa',
+      ctaHref: '/connections.html#donofa',
+    } : {
       icon: 'heart',
       title: 'هنوز دونیتی ثبت نشده',
       note: 'دونیت‌ها از سرویس Donofa با کلید کانال شما دریافت می‌شوند.',
@@ -458,6 +605,8 @@
         ctaText: 'صفحه اتصال‌ها',
         ctaHref: '/connections.html',
       });
+    } else if (d.donofa_status && !d.donofa_status.configured) {
+      empty(top, { icon: 'heart', title: 'کلید دونوفا ثبت نشده', note: 'برترین حامیان فقط با کلید Donofa خوانده می‌شود.' });
     } else {
       empty(top, { icon: 'heart', title: 'داده‌ای از برترین‌ها نیست', note: 'پس از دریافت دونیت‌ها، فهرست برترین حامیان اینجا ظاهر می‌شود.' });
     }
@@ -466,7 +615,7 @@
     renderGoal(d.goal);
     renderSongs(d.songs);
     renderSocial(d.social || []);
-    if (!demoMode && (d.social || []).some((n) => n.handle)) {
+    if (!demoMode && (d.social || []).some((n) => (n.accounts || []).length || n.handle)) {
       api('/social/stats').then((r) => { if (r?.items) renderSocial(r.items); }).catch(() => {});
     }
     renderMonitor(d.monitor || null);
@@ -689,7 +838,7 @@
     box.replaceChildren();
     (donations || []).slice(0, 6).forEach((x) => {
       const row = el('div', 'ev ev-don');
-      row.append(el('span', 'sensitive', `دونیت ${x.donor} · ${fmt(x.amount)} تومان${x.message ? ` — ${x.message}` : ''}`));
+      row.append(el('span', 'sensitive', `دونیت ${x.donor} · ${fmt(x.amount)} تومان${x.message ? ` — ${x.message}` : ''}${x.created_at ? ` · ${ago(x.created_at)}` : ''}`));
       box.append(row);
     });
     if (!box.children.length) {
@@ -697,13 +846,19 @@
     }
   }
 
-  // Social links (round-4 §9): real follower/subscriber numbers come from
-  // /social/stats (Telegram/YouTube public pages, cached server-side);
-  // anything unavailable shows «آمار در دسترس نیست» — never invented.
-  function socialValueText(n) {
-    if (typeof n.followers === 'number') return `${fmt(n.followers)} دنبال‌کننده`;
-    if (n.stats_available && n.stats_text) return n.stats_text;
+  // Social links: real follower/subscriber/member numbers come from
+  // /social/stats per account; anything unavailable shows
+  // «آمار در دسترس نیست» — never invented.
+  function socialValueText(a) {
+    if (a.stats_available && a.stats_text) return a.stats_text;
+    if (typeof a.followers === 'number') return `${fmt(a.followers)} دنبال‌کننده`;
     return null;
+  }
+
+  function socialAccountsForRender(n) {
+    if (Array.isArray(n.accounts) && n.accounts.length) return n.accounts;
+    if (n.handle) return [{ label: '', handle: n.handle, url: n.url, followers: n.followers, stats_text: n.stats_text, stats_available: n.stats_available, fetched_at: n.fetched_at }];
+    return [];
   }
 
   function renderSocial(list) {
@@ -712,48 +867,67 @@
     if (box) {
       box.replaceChildren();
       (list || []).forEach((n) => {
-        const info = el('div', 'grow');
-        const label = el('b', '', n.label);
-        info.append(label);
-        if (n.url) {
-          const a = el('a', 'ltr', n.url);
-          a.href = n.url;
-          a.target = '_blank';
-          a.rel = 'noopener noreferrer';
-          info.append(el('div', 'muted', `دستورها: ${(n.commands || []).map((c) => `!${c}`).join('، ')}`));
-          info.append(a);
-        } else {
-          info.append(el('div', 'muted', 'آیدی ثبت نشده — دستوری ساخته نمی‌شود.'));
+        const accounts = socialAccountsForRender(n);
+        if (!accounts.length) {
+          const info = el('div', 'grow');
+          info.append(el('b', '', n.label));
+          info.append(el('div', 'muted', 'حسابی ثبت نشده — دستوری ساخته نمی‌شود.'));
+          box.append(line(info, el('small', 'muted', '—')));
+          return;
         }
-        info.append(el('div', 'muted', socialValueText(n) || 'آمار دنبال‌کننده در دسترس نیست.'));
-        if (n.fetched_at) info.append(el('div', 'muted social-fetched', `آمار گرفته‌شده ${ago(n.fetched_at)}`));
-        box.append(line(info, el('small', 'muted', n.handle ? `@${n.handle}` : '—')));
+        accounts.forEach((a) => {
+          const info = el('div', 'grow');
+          info.append(el('b', '', a.label ? `${n.label} — ${a.label}` : n.label));
+          if (a.url) {
+            const link = el('a', 'ltr social-url', a.url);
+            link.href = a.url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            info.append(link);
+          }
+          info.append(el('div', 'muted', `دستورها: ${(n.commands || []).map((c) => `!${c}`).join('، ')}`));
+          const value = socialValueText(a);
+          info.append(el('div', 'muted', value || 'آمار در دسترس نیست.'));
+          if (value && a.fetched_at) info.append(el('div', 'muted social-fetched', `آمار گرفته‌شده ${ago(a.fetched_at)}`));
+          box.append(line(info, el('small', 'muted ltr', `@${a.handle}`)));
+        });
       });
-      if (!box.children.length) {
-        box.append(el('p', 'empty', 'شبکه‌ای ثبت نشده است.'));
-      }
+      if (!box.children.length) box.append(el('p', 'empty', 'شبکه‌ای ثبت نشده است.'));
     }
     if (grid) {
       grid.replaceChildren();
       (list || []).forEach((n) => {
-        const card = el('article', 'social-stat-card');
-        const head = el('div', 'social-stat-head');
-        head.append(el('span', '', n.label), el('span', 'ltr', n.handle ? `@${n.handle}` : 'ثبت نشده'));
-        const val = el('b', '', socialValueText(n) || 'آمار در دسترس نیست');
-        const note = el('small', '', n.url
-          ? `دستورها: ${(n.commands || []).map((c) => `!${c}`).join('، ')}`
-          : 'برای ساخت دستور چت آیدی را ثبت کنید');
-        card.append(head, val, note);
-        if (n.fetched_at) card.append(el('small', 'muted social-fetched', `آمار گرفته‌شده ${ago(n.fetched_at)}`));
-        grid.append(card);
+        const accounts = socialAccountsForRender(n);
+        if (!accounts.length) {
+          const card = el('article', 'social-stat-card');
+          const head = el('div', 'social-stat-head');
+          head.append(el('span', '', n.label), el('span', '', 'ثبت نشده'));
+          card.append(head, el('b', '', 'آمار در دسترس نیست'),
+            el('small', '', 'برای ساخت دستور چت و دیدن آمار، حساب را ثبت کنید'));
+          grid.append(card);
+          return;
+        }
+        accounts.forEach((a) => {
+          const card = el('article', 'social-stat-card');
+          const head = el('div', 'social-stat-head');
+          head.append(
+            el('span', '', a.label ? `${n.label} — ${a.label}` : n.label),
+            el('span', 'ltr', `@${a.handle}`),
+          );
+          const value = socialValueText(a);
+          const val = el('b', '', value || 'آمار در دسترس نیست');
+          const note = el('small', '', `دستورها: ${(n.commands || []).map((c) => `!${c}`).join('، ')}`);
+          card.append(head, val, note);
+          if (value && a.fetched_at) card.append(el('small', 'muted social-fetched', `آمار گرفته‌شده ${ago(a.fetched_at)}`));
+          grid.append(card);
+        });
       });
-      if (!grid.children.length) {
-        grid.append(el('p', 'empty', 'شبکه‌ای ثبت نشده است.'));
-      }
+      if (!grid.children.length) grid.append(el('p', 'empty', 'شبکه‌ای ثبت نشده است.'));
     }
   }
 
-  // Private OBS monitor (§13): read-only token link, never shown on stream.
+  // Private OBS monitor (§13): write-capable token link (chat send +
+  // title/category edit), never shown on stream.
   function renderMonitor(m) {
     const statusEl = $('#monitorStatus');
     const revokeBtn = $('#monitorRevoke');
@@ -1384,12 +1558,6 @@
             duplicates: $('#filterDuplicates').checked,
             max_message_length: Number($('#maxMessageLength').value),
           },
-          social: {
-            instagram: $('#socInstagram')?.value.trim() || '',
-            x: $('#socX')?.value.trim() || '',
-            telegram: $('#socTelegram')?.value.trim() || '',
-            youtube: $('#socYoutube')?.value.trim() || '',
-          },
         },
       });
       fillSettings(s);
@@ -1470,17 +1638,10 @@
       if (demoMode) { toast('ذخیره آیدی در پیش‌نمایش انجام شد'); return; }
       const s = await api('/settings', {
         method: 'PUT',
-        body: {
-          social: {
-            instagram: $('#socInstagram').value.trim(),
-            x: $('#socX').value.trim(),
-            telegram: $('#socTelegram').value.trim(),
-            youtube: $('#socYoutube').value.trim(),
-          },
-        },
+        body: { social: collectSocial() },
       });
       fillSettings(s);
-      toast('آیدی شبکه‌های اجتماعی ذخیره شد');
+      toast('حساب‌های شبکه‌های اجتماعی ذخیره شد');
       await loadDashboard();
     });
   });
@@ -1687,10 +1848,18 @@
     loadBuiltins();
     loadRafflesAndPolls();
     renderSocial([
-      { key: 'instagram', label: 'اینستاگرام', handle: 'patoghdemo', url: 'https://instagram.com/patoghdemo', commands: ['insta', 'اینستا'], followers: null, stats_available: false },
-      { key: 'x', label: 'ایکس', handle: '', url: null, commands: ['x', 'ایکس'], followers: null, stats_available: false },
-      { key: 'telegram', label: 'تلگرام', handle: 'patoghdemo', url: 'https://t.me/patoghdemo', commands: ['telegram', 'تلگرام'], followers: null, stats_available: false },
-      { key: 'youtube', label: 'یوتیوب', handle: '', url: null, commands: ['youtube', 'یوتیوب'], followers: null, stats_available: false },
+      { key: 'instagram', label: 'اینستاگرام', commands: ['insta', 'اینستا'], accounts: [
+        { label: 'اصلی', handle: 'patoghdemo', url: 'https://instagram.com/patoghdemo', followers: null, stats_available: false },
+        { label: 'دوم', handle: 'patoghdemo.two', url: 'https://instagram.com/patoghdemo.two', followers: null, stats_available: false },
+      ] },
+      { key: 'x', label: 'ایکس', commands: ['x', 'ایکس'], accounts: [] },
+      { key: 'telegram', label: 'تلگرام', commands: ['telegram', 'تلگرام'], accounts: [
+        { label: '', handle: 'patoghdemo', url: 'https://t.me/patoghdemo', followers: null, stats_available: false },
+      ] },
+      { key: 'youtube', label: 'یوتیوب', commands: ['youtube', 'یوتیوب'], accounts: [] },
+      { key: 'discord', label: 'دیسکورد', commands: ['discord', 'دیسکورد'], accounts: [
+        { label: '', handle: 'patoghdemo', kind: 'invite', url: 'https://discord.gg/patoghdemo', followers: null, stats_available: false },
+      ] },
     ]);
     renderMonitor(null);
     $('#overlayStatus').textContent = 'در حالت پیش‌نمایش، ساخت پیوند واقعی پس از ورود با Kick فعال می‌شود.';

@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const db = require('./db');
+const donofa = require('./donofa');
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -39,7 +40,11 @@ function data(token, eventCursorValue, donationCursorValue) {
   const donationMax = db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM donations WHERE channel_id = ?').get(channelId).id;
   const events = eventCursor === null ? [] : db.prepare('SELECT id, type, username, amount, created_at FROM events WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 10').all(channelId, eventCursor);
   const donations = donationCursor === null ? [] : db.prepare('SELECT id, donor, amount, message, created_at FROM donations WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 10').all(channelId, donationCursor);
+  const donofaStatus = donofa.statusOf(channelId);
   return {
+    // Explicit unconfigured state: without a Donofa key there will never
+    // be donation alerts, and the overlay page says so instead of silence.
+    donofa_status: { configured: donofaStatus.configured, status: donofaStatus.status },
     events,
     donations,
     event_cursor: events.at(-1)?.id ?? (eventCursor === null ? eventMax : eventCursor),

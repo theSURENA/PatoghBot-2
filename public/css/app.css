@@ -699,8 +699,9 @@ details[open] p{animation:fadeUp .24s var(--ease) both}
 }
 .mod-mode-bar{border:1px solid var(--g-line);background:rgba(181,242,61,.11);color:#ECFCCB}
 .mod-warn-bar{border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.10);color:#FEF3C7}
-.goal-remain-line{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:var(--fs-2);color:var(--muted);padding-top:4px;border-top:1px solid var(--line)}
-.goal-remain-line b{color:var(--g-text);font-size:var(--fs-3)}
+.goal-remain-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;font-size:var(--fs-2);color:var(--muted);padding-top:4px;border-top:1px solid var(--line)}
+.goal-remain-line>span{white-space:nowrap}
+.goal-remain-line b{color:var(--g-text);font-size:var(--fs-3);margin-inline-start:auto;overflow-wrap:anywhere}
 .smart-promo-card{
   display:flex;flex-direction:column;gap:8px;padding:12px;
   border:1px solid var(--g-line);border-radius:var(--r-md);
@@ -1758,6 +1759,16 @@ body.page-tg .cmsg .mtime{font-size:12px}
 .dash-meta .status.ok{background:transparent;border-color:var(--glass-border);color:var(--muted)}
 .dash-meta .status.ok i{box-shadow:none}
 .social-fetched{font-size:var(--fs-1)}
+/* Social list URL on its own line under the platform heading (the .ltr
+   inline-block otherwise runs into short labels like «تلگرام»). */
+.social-url{display:block;overflow-wrap:anywhere}
+
+/* Social accounts editor: several accounts per platform (label + handle). */
+.social-platform{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--glass-border);border-radius:var(--r-md);background:rgba(255,255,255,.025)}
+.social-account-rows{gap:8px}
+.social-account-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:8px;align-items:center}
+.social-account-row input{min-width:0;width:100%}
+@media (max-width:560px){.social-account-row{grid-template-columns:minmax(0,1fr) auto}.social-account-row .social-account-label{grid-column:1/-1}}
 
 /* ---- Push B (دور چهارم، UI) — بدون بازطراحی؛ فقط اصلاح‌های فهرست‌شده ---- */
 
@@ -1867,3 +1878,9 @@ body.page-tg .tg-sheet b,body.page-tg .tg-sheet p{overflow-wrap:anywhere}
   font-size:var(--fs-3);font-weight:700;backdrop-filter:blur(18px) saturate(160%);
 }
 .user-role-tag.admin{background:rgba(251,191,36,.18);color:var(--amber);border-color:rgba(251,191,36,.45)}
+
+/* Donofa honesty states: public-page label, stale goal, donation dates. */
+.goal-meta{display:block;font-size:12px;line-height:1.7;margin-top:4px;overflow-wrap:anywhere}
+.goal-meta[hidden]{display:none}
+.donofa-source-note{display:block;font-size:12px;line-height:1.7;margin-bottom:6px}
+.don-date{font-size:11px;white-space:nowrap}

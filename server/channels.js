@@ -1,6 +1,7 @@
 const db = require('./db');
 const adminStore = require('./admin-store');
 const { DEFAULT_FILTERS, parseFilters } = require('./moderation-filter');
+const socialModule = require('./social');
 
 const DAY = 86400e3;
 const DEFAULT_FEATURES = {
@@ -23,12 +24,13 @@ const DEFAULT_SETTINGS = {
   admin_disabled_features: [],
   stream_safe: false,
   streamer_usernames: [],
-  // Round-4 §9 — social ids (bare handles, no URLs); empty means unset.
-  social: { instagram: '', x: '', telegram: '', youtube: '' },
+  // Social accounts: a list of { label, handle } per platform (first =
+  // primary); empty list means unset. Legacy single strings migrate via
+  // social.normalizeSocial (see server/social.js).
+  social: { instagram: [], x: [], telegram: [], youtube: [], discord: [] },
   cockpit_layout: { hidden: [], chat_wide: false },
   moderation_filters: DEFAULT_FILTERS,
   builtin_overrides: {},
-  social: { instagram: '', x: '', telegram: '', youtube: '' },
   bot_proof_sent_at: 0,
 };
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' });
@@ -74,41 +76,9 @@ function publicChannel(row) {
   return { id: row.id, slug: row.slug, username: row.username, plan: row.plan };
 }
 
-function normalizeSocialHandle(platform, raw) {
-  let s = String(raw || '').trim().slice(0, 140);
-  if (!s) return '';
-  if (/^https?:\/\//i.test(s)) {
-    try {
-      const u = new URL(s);
-      s = u.pathname.replace(/^\/+|\/+$/g, '');
-      if (platform === 'x' || platform === 'instagram' || platform === 'telegram') {
-        s = s.split('/')[0] || '';
-      }
-    } catch {}
-  }
-  s = s.replace(/^@+/, '').replace(/\s+/g, '');
-  if (platform === 'telegram') s = s.replace(/^t\.me\//i, '').replace(/^telegram\.me\//i, '');
-  if (platform === 'instagram') s = s.replace(/^instagram\.com\//i, '');
-  if (platform === 'x') s = s.replace(/^(x|twitter)\.com\//i, '');
-  if (platform === 'youtube') s = s.replace(/^youtube\.com\//i, '');
-  return s.slice(0, 60);
-}
-
-function normalizeSocial(raw, fallback = { instagram: '', x: '', telegram: '', youtube: '' }) {
-  const base = {
-    instagram: fallback?.instagram || '',
-    x: fallback?.x || '',
-    telegram: fallback?.telegram || '',
-    youtube: fallback?.youtube || '',
-  };
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
-  return {
-    instagram: raw.instagram === undefined ? base.instagram : normalizeSocialHandle('instagram', raw.instagram),
-    x: raw.x === undefined ? base.x : normalizeSocialHandle('x', raw.x),
-    telegram: raw.telegram === undefined ? base.telegram : normalizeSocialHandle('telegram', raw.telegram),
-    youtube: raw.youtube === undefined ? base.youtube : normalizeSocialHandle('youtube', raw.youtube),
-  };
-}
+// Social shape/migration lives in social.js (list per platform, legacy
+// single string -> one-element list). Kept exported for existing callers.
+const normalizeSocial = socialModule.normalizeSocial;
 
 function readSettings(id) {
   const row = db.prepare('SELECT settings FROM channels WHERE id = ?').get(id);
@@ -119,7 +89,7 @@ function readSettings(id) {
         features: { ...DEFAULT_FEATURES },
         admin_disabled_features: [],
         moderation_filters: parseFilters(undefined),
-        social: { ...DEFAULT_SETTINGS.social },
+        social: socialModule.normalizeSocial(null),
       },
       error: 'کانال پیدا نشد',
     };
@@ -133,7 +103,7 @@ function readSettings(id) {
           features: { ...DEFAULT_FEATURES },
           admin_disabled_features: [],
           moderation_filters: parseFilters(undefined),
-          social: { ...DEFAULT_SETTINGS.social },
+          social: socialModule.normalizeSocial(null),
         },
         error: 'ساختار تنظیمات ذخیره شده معتبر نیست',
       };
@@ -141,7 +111,6 @@ function readSettings(id) {
     const merged = {
       ...DEFAULT_SETTINGS,
       ...stored,
-      social: { ...DEFAULT_SETTINGS.social, ...(stored.social && typeof stored.social === 'object' ? stored.social : {}) },
       features: parseFeatures(stored.features),
       admin_disabled_features: parseAdminDisabled(stored.admin_disabled_features),
       moderation_filters: parseFilters(stored.moderation_filters),
@@ -165,7 +134,7 @@ function readSettings(id) {
         features: { ...DEFAULT_FEATURES },
         admin_disabled_features: [],
         moderation_filters: parseFilters(undefined),
-        social: { ...DEFAULT_SETTINGS.social },
+        social: socialModule.normalizeSocial(null),
       },
       error: 'تنظیمات بارگذاری نشد، دوباره تلاش کنید',
     };

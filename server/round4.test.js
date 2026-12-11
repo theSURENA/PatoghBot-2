@@ -70,7 +70,13 @@ test('social: cleanHandle accepts bare ids, strips @ and URLs, rejects junk', ()
   assert.throws(() => social.cleanHandle('bad handle!'), /معتبر نیست/);
   assert.throws(() => social.cleanHandle('a'.repeat(61)), /معتبر نیست/);
   const cleaned = social.cleanSocial({ instagram: '@a', x: 'https://x.com/b', telegram: '', youtube: 'c' });
-  assert.deepEqual(cleaned, { instagram: 'a', x: 'b', telegram: '', youtube: 'c' });
+  assert.deepEqual(cleaned, {
+    instagram: [{ label: '', handle: 'a' }],
+    x: [{ label: '', handle: 'b' }],
+    telegram: [],
+    youtube: [{ label: '', handle: 'c' }],
+    discord: [],
+  });
 });
 
 test('social: links and command replies only exist for saved ids; followers never invented', () => {

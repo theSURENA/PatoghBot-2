@@ -1,5 +1,6 @@
-// Round-4 §13 — private OBS monitor dock (read-only data + chat send,
-// both behind the per-channel token). Polls /api/monitor/data every 5s.
+// Round-4 §13 — private OBS monitor dock (write-capable: chat send +
+// title/category edit, behind the per-channel token). Polls
+// /api/monitor/data every 5s.
 // Shows nothing without a valid token.
 // The dock is the streamer's own chat view: it always sits on the latest
 // message, marks fresh messages for a few seconds, shows replies and
@@ -104,12 +105,27 @@
     document.getElementById('monTitle').textContent = d.title || '—';
     document.getElementById('monCategory').textContent = d.category_name ? 'کتگوری: ' + d.category_name : '';
     var goal = d.goal || {};
-    var hasGoal = goal.target > 0;
+    var unconfigured = goal.source === 'unconfigured' && !goal.custom;
+    var noteEl = document.getElementById('monDonofaNote');
+    if (noteEl) {
+      var note = '';
+      if (d.donations_source === 'public') note = 'از صفحه عمومی دونوفا — برای لیست کامل کلید دونوفا رو ثبت کن';
+      // The one no-key note for the whole dock (goal line and donation
+      // title stay generic instead of repeating it).
+      else if (unconfigured) note = 'کلید دونوفا ثبت نشده — دونیت و هدف نمایش داده نمی‌شود';
+      else if (goal.stale) note = 'داده هدف دونوفا قدیمی است' + (goal.fetched_at ? ' · گرفته‌شده ' + ago(goal.fetched_at) : '');
+      else if (goal.fetched_at) note = 'هدف گرفته‌شده ' + ago(goal.fetched_at);
+      noteEl.textContent = note;
+      noteEl.hidden = !note;
+    }
+    var hasGoal = goal.target > 0 && !unconfigured;
     var pct = hasGoal ? Math.min(100, Math.round((goal.current || 0) / goal.target * 100)) : 0;
     var remain = hasGoal ? Math.max(0, goal.target - (goal.current || 0)) : 0;
     document.getElementById('monGoal').hidden = !hasGoal;
     document.getElementById('monGoalFill').style.width = pct + '%';
-    document.getElementById('monGoalText').textContent = hasGoal
+    var goalTextEl = document.getElementById('monGoalText');
+    goalTextEl.hidden = unconfigured && !hasGoal;
+    goalTextEl.textContent = hasGoal
       ? (goal.title ? goal.title + ' — ' : '') + fa(goal.current || 0) + ' از ' + fa(goal.target) + ' تومان (' + fa(pct) + '٪)'
       : 'هدفی ثبت نشده است';
     var remainEl = document.getElementById('monGoalRemain');

@@ -102,7 +102,7 @@ test('تشکر خودکار فقط برای دونیت زنده بالای حد�
 });
 
 test('کلید درست تأیید می‌شود و کلید غلط رد می‌شود', async () => {
-  assert.equal(await donofa.verifyKey('good-key'), true);
+  assert.deepEqual(await donofa.verifyKey('good-key'), { ok: true, warning: null });
   const realFetch = globalThis.fetch;
   globalThis.fetch = async () => ({ ok: false, status: 401, json: async () => ({}) });
   try {
@@ -142,7 +142,7 @@ test('تأیید کلید با پیشوند هم هدر تمیز می‌فرست
   };
   try {
     seen.length = 0;
-    assert.equal(await donofa.verifyKey('Api good-key-2'), true);
+    assert.equal((await donofa.verifyKey('Api good-key-2')).ok, true);
     assert.deepEqual(seen.map((c) => c.auth), ['Api good-key-2']);
   } finally {
     globalThis.fetch = realFetch;
@@ -153,7 +153,7 @@ test('خطاهای دونوفا پیام فارسی روشن می‌دهند، �
   const cases = [
     [2005, 404, /هدفی/],
     [2006, 429, /محدودیت نرخ/],
-    [2007, 403, /معتبر نیست/],
+    [2007, 403, /پلن/], // 403 = plan/API-access limit, not a wrong key
   ];
   const realFetch = globalThis.fetch;
   for (const [ch, status, re] of cases) {
@@ -233,10 +233,10 @@ test('شکل واقعی هدف دونوفا (goal/total/progress) خوانده �
 });
 
 test('owner_label کانال بدون کلید، محلی بودن را می‌گوید', () => {
-  assert.equal(donofa.goalFor(C).owner_label, 'nokey — محلی، بدون دونوفا');
+  assert.equal(donofa.goalFor(C).owner_label, 'nokey — کلید دونوفا ثبت نشده');
 });
 
-test('پولینگ فقط وقتی سوکت وصل نیست انجام می‌شود؛ با سوکت وصل هیچ پولینگی نیست', async () => {
+test('با سوکت وصل پولینگ فوری نیست (فقط تطبیق کند ۵ دقیقه‌ای)؛ با سوکت قطع پولینگ انجام می‌شود', async () => {
   const realFetch = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = async () => {

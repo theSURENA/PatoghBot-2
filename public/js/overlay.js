@@ -45,8 +45,16 @@
       eventCursor = data.event_cursor;
       donationCursor = data.donation_cursor;
       data.events.forEach((event) => show(eventTitle(event.type), `${event.username || 'ناشناس'}${event.amount ? ` · ${event.amount}` : ''}`));
-      data.donations.forEach((donation) => show(`دونیت از ${donation.donor || 'ناشناس'} · ${donation.amount}`, donation.message || ''));
-      state.hidden = true;
+      data.donations.forEach((donation) => show(
+        `دونیت از ${donation.donor || 'ناشناس'} · ${Number(donation.amount || 0).toLocaleString('fa-IR')} تومان`,
+        donation.message || '',
+      ));
+      if (data.donofa_status && !data.donofa_status.configured) {
+        state.textContent = 'کلید دونوفا ثبت نشده — هشدار دونیت فعال نیست.';
+        state.hidden = false;
+      } else {
+        state.hidden = true;
+      }
     } catch (error) {
       state.textContent = error.message;
       state.hidden = false;

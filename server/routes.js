@@ -418,14 +418,17 @@ function countersOf(id) {
     // Real Kick follower count once the poller has fetched it; null (→ «—»)
     // until then, never an invented zero.
     followers_count: chan.followers_updated_at ? Number(chan.followers_count) || 0 : null,
+    followers_updated_at: chan.followers_updated_at || null,
     peak_viewers: peak,
     known_viewers: q('SELECT COUNT(*) AS n FROM users WHERE channel_id = ?').n,
     chat_today: q('SELECT COUNT(*) AS n FROM chat_messages WHERE channel_id = ? AND created_at >= ?', dayStart()).n,
     follows: q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'follow'").n,
     subs: q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'sub'").n,
     gifted_subs: q("SELECT COALESCE(SUM(amount), 0) AS n FROM events WHERE channel_id = ? AND type = 'gift'").n,
-    donations_count: q('SELECT COUNT(*) AS n FROM donations WHERE channel_id = ?').n,
-    donations_total: q('SELECT COALESCE(SUM(amount), 0) AS n FROM donations WHERE channel_id = ?').n,
+    // No Donofa key → no donation numbers at all (null renders «—»),
+    // never a real-looking 0/0 for a channel that simply is not connected.
+    donations_count: donofa.hasKey(id) ? q('SELECT COUNT(*) AS n FROM donations WHERE channel_id = ?').n : null,
+    donations_total: donofa.hasKey(id) ? q('SELECT COALESCE(SUM(amount), 0) AS n FROM donations WHERE channel_id = ?').n : null,
     points_total: q('SELECT COALESCE(SUM(points), 0) AS n FROM users WHERE channel_id = ?').n,
     watch_tickets: q('SELECT COALESCE(SUM(watch_tickets), 0) AS n FROM users WHERE channel_id = ?').n,
     returning_24h: q('SELECT COUNT(*) AS n FROM users WHERE channel_id = ? AND returned_at >= ?', now - DAY).n,
@@ -434,7 +437,23 @@ function countersOf(id) {
 }
 
 const recentDonations = (id, limit) =>
-  db.prepare('SELECT donor, amount, message, created_at FROM donations WHERE channel_id = ? ORDER BY created_at DESC LIMIT ?').all(id, limit);
+  db.prepare('SELECT donor, amount, message, created_at, goal_id FROM donations WHERE channel_id = ? ORDER BY created_at DESC, id DESC LIMIT ?').all(id, limit);
+
+// Donation view for dashboard/cockpit: stored rows when a key exists;
+// otherwise the labeled public-page slice (never ingested), or an explicit
+// unconfigured empty state. Moderators see the full donation view — the
+// batch-2 near-owner policy: a moderator running the stream needs the same
+// donation picture as the owner. Only the key itself stays owner-only.
+async function donationView(id, limit) {
+  if (donofa.hasKey(id)) {
+    return { donations: recentDonations(id, limit), donations_source: 'donofa', donofa_public: null };
+  }
+  const pub = await donofa.publicDonations(id).catch(() => null);
+  if (pub) {
+    return { donations: pub.donations.slice(0, limit), donations_source: 'public', donofa_public: pub };
+  }
+  return { donations: [], donations_source: 'unconfigured', donofa_public: null };
+}
 
 const songQueue = (id) =>
   db.prepare("SELECT id, title, requested_by, status FROM songs WHERE channel_id = ? AND status IN ('queued', 'playing') ORDER BY id").all(id);
@@ -803,19 +822,28 @@ api.post('/rewards/redemptions/:id/status', (req, res) => {
 });
 
 const donofaKeyLimit = rateLimit({ windowMs: 60e3, max: 5 });
-api.put('/donofa/key', requireOwner, donofaKeyLimit, wrap(async (req, res) => {
+// One key-save path for PUT and POST: same length rule (reject >512, never
+// truncate), same verification, same response. Owner-only: a moderator must
+// never see or change another streamer's key (see requireOwner).
+async function saveDonofaKey(req, res) {
   const apiKey = String(req.body?.api_key ?? '').trim();
   if (!apiKey) throw httpError(400, 'کلید Donofa را وارد کنید');
-  if (apiKey.length > 512) throw httpError(400, 'کلید Donofa بیش از اندازه بلند است');
-  await donofa.verifyKey(apiKey);
+  if (donofa.normalizeKey(apiKey).length > 512) throw httpError(400, 'کلید Donofa بیش از اندازه بلند است');
+  const verified = await donofa.verifyKey(apiKey);
   donofa.saveKey(req.channel.id, apiKey);
   auditReq(req, 'donofa_key', 'ثبت کلید Donofa');
   await Promise.race([
     donofa.sync(req.channel.id).catch((e) => log('warn', 'donofa', e.message, req.channel.id)),
     new Promise((resolve) => setTimeout(resolve, 3500)),
   ]);
-  res.json({ ok: true });
-}));
+  res.json({
+    ok: true,
+    has_key: true,
+    warning: verified?.warning || null,
+    donofa_status: donofa.statusOf(req.channel.id),
+  });
+}
+api.put('/donofa/key', requireOwner, donofaKeyLimit, wrap(saveDonofaKey));
 
 api.delete('/donofa/key', requireOwner, donofaKeyLimit, (req, res) => {
   donofa.deleteKey(req.channel.id);
@@ -826,7 +854,7 @@ api.delete('/donofa/key', requireOwner, donofaKeyLimit, (req, res) => {
 api.post('/donofa/sync', wrap(async (req, res) => {
   const id = req.channel.id;
   if (!donofa.hasKey(id)) throw httpError(409, 'ابتدا کلید Donofa را ثبت کنید');
-  await donofa.sync(id);
+  await donofa.sync(id, { forceBackfill: true });
   const topList = await donofa.top(id).catch(() => []);
   res.json({
     ok: true,
@@ -851,53 +879,67 @@ api.post('/telegram/link', requireOwner, wrap(async (req, res) => {
 api.get('/dashboard', wrap(async (req, res) => {
   const id = req.channel.id;
   const now = Date.now();
-  const owner = true; // moderators see the full dashboard (item G)
+  // Moderators see the full dashboard incl. donations (batch-2 near-owner
+  // policy, item G); only key management is owner-only.
   const counters = countersOf(id);
-  if (!owner) {
-    delete counters.donations_count;
-    delete counters.donations_total;
-  }
+  const donView = await donationView(id, 20);
   let donofaTopError = null;
-  const topList = owner ? await donofa.top(id).catch((e) => {
+  const topList = await donofa.top(id).catch((e) => {
     donofaTopError = e.message || 'خطا در ارتباط با Donofa';
     return [];
-  }) : [];
+  });
   res.json({
     fetched_at: Date.now(),
     counters,
-    setup: owner ? setupWizardFor(req.channel) : null,
+    setup: setupWizardFor(req.channel),
     leaderboard: db.prepare('SELECT username, points, experience, CAST(experience / 100 AS INTEGER) + 1 AS level, streak_days, watch_tickets, watch_minutes FROM users WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1) ORDER BY points DESC LIMIT 10').all(id),
     returning: db.prepare('SELECT username, returned_at FROM users WHERE channel_id = ? AND returned_at >= ? ORDER BY returned_at DESC LIMIT 10').all(id, now - DAY),
     absent: db.prepare('SELECT username, last_seen FROM users WHERE channel_id = ? AND last_seen > 0 AND last_seen < ? ORDER BY last_seen ASC LIMIT 10').all(id, now - 3 * DAY),
     songs: songQueue(id),
-    donations: owner ? recentDonations(id, 20) : [],
-    goal: owner ? donofa.goalFor(id) : { title: null, target: 0, current: 0 },
+    donations: donView.donations,
+    donations_source: donView.donations_source,
+    donofa_public: donView.donofa_public,
+    goal: donofa.goalFor(id),
     top: topList,
-    donofa_status: owner ? { ...donofa.statusOf(id), top_error: donofaTopError } : null,
+    donofa_status: { ...donofa.statusOf(id), top_error: donofaTopError },
     quota: quotaOf(req.channel),
     active_raffle: rafflesPolls.activeRaffle(id),
     active_poll: rafflesPolls.activePoll(id),
-    social: owner ? social.socialStats(getSettings(id)) : [],
-    monitor: owner ? monitor.status(id) : null,
+    social: social.socialStats(getSettings(id)),
+    monitor: monitor.status(id),
   });
 }));
 
-// Real social follower/subscriber numbers for the dashboard cards.
-// Telegram + YouTube come from the public pages (cached 10 min in
-// social-stats.js); Instagram/X only when the public meta tag carries a
-// count. Anything else stays available:false — never a fabricated number.
+// Real social follower/subscriber/member numbers for the dashboard cards,
+// fetched per account (several accounts per platform are supported) from
+// public sources in social-stats.js. Anything a source cannot answer stays
+// available:false («آمار در دسترس نیست») — never a fabricated number.
+// Owner and moderators both reach this (no requireOwner), like the rest of
+// the dashboard payload.
 api.get('/social/stats', wrap(async (req, res) => {
   const settings = getSettings(req.channel.id);
   const base = social.socialStats(settings);
   const fetched = await socialStats.fetchChannelSocialStats(settings.social || {});
   const items = base.map((n) => {
-    const f = fetched[n.key] || {};
+    const results = Array.isArray(fetched[n.key]) ? fetched[n.key] : [];
+    const accounts = n.accounts.map((a, i) => {
+      const f = results[i] || {};
+      return {
+        ...a,
+        followers: typeof f.count === 'number' ? f.count : null,
+        stats_text: f.available ? f.text : null,
+        stats_available: !!f.available,
+        fetched_at: f.fetched_at || null,
+      };
+    });
+    const primary = accounts[0] || {};
     return {
       ...n,
-      followers: typeof f.count === 'number' ? f.count : null,
-      stats_text: f.available ? f.text : null,
-      stats_available: !!f.available,
-      fetched_at: f.fetched_at || null,
+      accounts,
+      followers: primary.followers ?? null,
+      stats_text: primary.stats_text ?? null,
+      stats_available: !!primary.stats_available,
+      fetched_at: primary.fetched_at ?? null,
     };
   });
   res.setHeader('Cache-Control', 'no-store');
@@ -913,22 +955,20 @@ api.get('/reports', (req, res) => {
   });
 });
 
-function buildCockpitPayload(channel, role, moderatorId = null) {
+async function buildCockpitPayload(channel, role, moderatorId = null) {
   const id = channel.id;
-  const owner = true; // moderators get the full cockpit (item G)
+  // Moderators get the full cockpit incl. donations (batch-2 near-owner
+  // policy, item G); only key management is owner-only.
   const topChatterId = bot.topChatterOf(id);
   const chat = db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 150')
     .all(id).reverse().map((row) => bot.toChatView(row, { topChatterId }));
   const pinned = db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND pinned = 1 AND deleted = 0 ORDER BY created_at DESC LIMIT 1').get(id);
   const self = db.prepare('SELECT points, streak_days FROM users WHERE channel_id = ? AND kick_user_id = ?').get(id, id);
   const counters = countersOf(id);
-  if (!owner) {
-    delete counters.donations_count;
-    delete counters.donations_total;
-  }
+  const donView = await donationView(id, 10);
   const settingsRes = readSettings(id);
   const settings = settingsRes.settings;
-  const donofaStatus = owner ? donofa.statusOf(id) : { configured: false, status: 'unconfigured', last_sync_at: 0, error: null };
+  const donofaStatus = donofa.statusOf(id);
   return {
     fetched_at: Date.now(),
     channel: { id: channel.id, slug: channel.slug, username: channel.username },
@@ -937,12 +977,14 @@ function buildCockpitPayload(channel, role, moderatorId = null) {
     chat,
     pinned: pinned ? bot.toChatView(pinned, { topChatterId }) : null,
     samples: db.prepare('SELECT at, viewers FROM viewer_samples WHERE channel_id = ? AND at >= ? ORDER BY at').all(id, Date.now() - 30 * 60e3),
-    donations: owner ? recentDonations(id, 10) : [],
+    donations: donView.donations,
+    donations_source: donView.donations_source,
+    donofa_public: donView.donofa_public,
     events: db.prepare('SELECT type, username, amount, created_at AS at FROM events WHERE channel_id = ? ORDER BY id DESC LIMIT 20').all(id),
-    goal: owner ? donofa.goalFor(id) : { title: null, target: 0, current: 0 },
+    goal: donofa.goalFor(id),
     self: { points: self?.points || 0, streak_days: self?.streak_days || 0 },
     quota: quotaOf(channel),
-    settings: owner ? settings : { stream_safe: settings.stream_safe, cockpit_layout: settings.cockpit_layout },
+    settings,
     settings_error: settingsRes.error,
     role,
     songs: songQueue(id),
@@ -964,7 +1006,7 @@ function buildCockpitPayload(channel, role, moderatorId = null) {
 }
 
 api.get('/cockpit', wrap(async (req, res) => {
-  res.json(buildCockpitPayload(req.channel, req.role, req.moderatorId));
+  res.json(await buildCockpitPayload(req.channel, req.role, req.moderatorId));
 }));
 
 const CHAT_FILTERS = {
@@ -1525,24 +1567,14 @@ api.post('/songs/:id/status', (req, res) => {
   res.json({ ok: true });
 });
 
-api.get('/donations', (req, res) => {
-  res.json({ items: recentDonations(req.channel.id, 100) });
-});
-
-// Donofa key: per streamer, stored server-side only, verified against Donofa before saving.
-// Owner-only: a moderator must never see or change another streamer's key (see requireOwner).
-api.post('/donofa/key', requireOwner, donofaKeyLimit, wrap(async (req, res) => {
-  const key = str(req.body.api_key, 200);
-  if (!key) throw httpError(400, 'کلید Donofa خالی است');
-  await donofa.verifyKey(key);
-  donofa.saveKey(req.channel.id, key);
-  auditReq(req, 'donofa_key', 'ثبت کلید Donofa');
-  await Promise.race([
-    donofa.sync(req.channel.id).catch((e) => log('warn', 'donofa', e.message, req.channel.id)),
-    new Promise((resolve) => setTimeout(resolve, 3500)),
-  ]);
-  res.json({ ok: true, has_key: true, donofa_status: donofa.statusOf(req.channel.id) });
+api.get('/donations', wrap(async (req, res) => {
+  const view = await donationView(req.channel.id, 100);
+  res.json({ items: view.donations, source: view.donations_source, donofa_public: view.donofa_public });
 }));
+
+// Donofa key: per streamer, stored server-side only, verified against
+// Donofa before saving. Same handler as PUT (see saveDonofaKey).
+api.post('/donofa/key', requireOwner, donofaKeyLimit, wrap(saveDonofaKey));
 
 // Donation goal override + thanks text + minimum alert amount. goal_target 0 means "use the Donofa goal".
 api.get('/donations/settings', (req, res) => {
@@ -1778,7 +1810,7 @@ function auditTg(req, action, details = '') {
 }
 
 tg.get('/cockpit', wrap(async (req, res) => {
-  const payload = buildCockpitPayload(req.channel, req.role, req.moderatorId);
+  const payload = await buildCockpitPayload(req.channel, req.role, req.moderatorId);
   const owner = req.role === 'owner';
   res.json({
     ...payload,
@@ -1877,7 +1909,7 @@ tg.post('/categories/favorite', (req, res) => {
 tg.post('/donofa/sync', wrap(async (req, res) => {
   const id = req.channel.id;
   if (!donofa.hasKey(id)) throw httpError(409, 'ابتدا کلید Donofa را در پنل وب ثبت کنید');
-  await donofa.sync(id);
+  await donofa.sync(id, { forceBackfill: true });
   res.json({
     ok: true,
     synced_at: Date.now(),

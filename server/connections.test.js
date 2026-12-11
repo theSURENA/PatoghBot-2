@@ -72,7 +72,9 @@ test('کلید Donofa فقط برای کانال نشست ذخیره می‌شو
   const secret = 'donofa-secret-for-channel-A';
   const saved = await request('PUT', '/api/donofa/key', sessions[A], { api_key: secret });
   assert.equal(saved.status, 200);
-  assert.deepEqual(JSON.parse(saved.body), { ok: true });
+  const savedJson = JSON.parse(saved.body);
+  assert.equal(savedJson.ok, true);
+  assert.equal(savedJson.has_key, true);
   assert.equal(saved.body.includes(secret), false);
   assert.equal(db.prepare('SELECT api_key FROM donofa_keys WHERE channel_id = ?').get(A).api_key, secret);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM donofa_keys WHERE channel_id = ?').get(B).n, 0);
