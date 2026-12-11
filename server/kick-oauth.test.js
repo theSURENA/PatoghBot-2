@@ -133,16 +133,16 @@ test('Kick OAuth start builds exact PKCE S256 authorization URL with exact param
   assert.equal(u.searchParams.get('code_challenge'), expectedChallenge);
 });
 
-test('Unwraps l.meta.ai KICK_REDIRECT_URI wrapper to exact patoghbot.ai.studio callback without trailing slash and strips subscriptions:read', async () => {
+test('Unwraps l.meta.ai KICK_REDIRECT_URI wrapper to exact patoghbot-2.fly.dev callback without trailing slash and strips subscriptions:read', async () => {
   const prevRedirect = process.env.KICK_REDIRECT_URI;
   const prevScopes = process.env.KICK_SCOPES;
-  process.env.KICK_REDIRECT_URI = 'https://l.meta.ai/?u=https%3A%2F%2Fpatoghbot.ai.studio%2Fauth%2Fkick%2Fcallback%2F&h=AUCQQrTest';
+  process.env.KICK_REDIRECT_URI = 'https://l.meta.ai/?u=https%3A%2F%2Fpatoghbot-2.fly.dev%2Fauth%2Fkick%2Fcallback%2F&h=AUCQQrTest';
   process.env.KICK_SCOPES = 'user:read channel:read channel:write chat:write subscriptions:read events:subscribe';
 
   delete require.cache[require.resolve('./config')];
   const freshConfig = require('./config');
   try {
-    assert.equal(freshConfig.kick.redirectUri, 'https://patoghbot.ai.studio/auth/kick/callback');
+    assert.equal(freshConfig.kick.redirectUri, 'https://patoghbot-2.fly.dev/auth/kick/callback');
     assert.equal(freshConfig.kick.scopes, 'user:read channel:read channel:write chat:write events:subscribe');
   } finally {
     if (prevRedirect === undefined) delete process.env.KICK_REDIRECT_URI;
@@ -159,12 +159,12 @@ test('Kick OAuth callback exchanges long authorization codes per exact Kick toke
   const start = await fetch(`${base}/auth/kick/start?role=streamer`, {
     redirect: 'manual',
     headers: {
-      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-host': 'patoghbot-2.fly.dev',
       'x-forwarded-proto': 'https',
     },
   });
   const authUrl = new URL(start.headers.get('location'));
-  assert.equal(authUrl.searchParams.get('redirect_uri'), 'https://patoghbot.ai.studio/auth/kick/callback');
+  assert.equal(authUrl.searchParams.get('redirect_uri'), 'https://patoghbot-2.fly.dev/auth/kick/callback');
   const state = authUrl.searchParams.get('state');
   const saved = db.prepare('SELECT * FROM oauth_states WHERE state = ?').get(state);
   const longCode = `kick_code_${'x'.repeat(720)}`;
@@ -172,7 +172,7 @@ test('Kick OAuth callback exchanges long authorization codes per exact Kick toke
   const cb = await fetch(`${base}/auth/kick/callback?code=${encodeURIComponent(longCode)}&state=${encodeURIComponent(state)}`, {
     redirect: 'manual',
     headers: {
-      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-host': 'patoghbot-2.fly.dev',
       'x-forwarded-proto': 'https',
     },
   });
@@ -200,7 +200,7 @@ test('Kick OAuth callback exchanges long authorization codes per exact Kick toke
   assert.equal(body.get('code'), longCode);
   assert.equal(body.get('client_id'), 'client-test-id');
   assert.equal(body.get('client_secret'), 'client-test-secret');
-  assert.equal(body.get('redirect_uri'), 'https://patoghbot.ai.studio/auth/kick/callback');
+  assert.equal(body.get('redirect_uri'), 'https://patoghbot-2.fly.dev/auth/kick/callback');
   assert.equal(body.get('code_verifier'), saved.verifier);
 
   // State is single-use: replaying callback fails cleanly.
@@ -220,7 +220,7 @@ test('Kick OAuth start seals the login state into a signed pb_oauth cookie', asy
   const start = await fetch(`${base}/auth/kick/start?role=streamer`, {
     redirect: 'manual',
     headers: {
-      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-host': 'patoghbot-2.fly.dev',
       'x-forwarded-proto': 'https',
     },
   });
@@ -236,7 +236,7 @@ test('Kick OAuth start seals the login state into a signed pb_oauth cookie', asy
   assert.ok(data, 'pb_oauth must unseal with the server secret');
   assert.equal(data.state, authUrl.searchParams.get('state'));
   assert.equal(data.role, 'streamer');
-  assert.equal(data.redirect, 'https://patoghbot.ai.studio/auth/kick/callback');
+  assert.equal(data.redirect, 'https://patoghbot-2.fly.dev/auth/kick/callback');
 });
 
 test('Kick OAuth callback succeeds from the pb_oauth cookie alone when the SQLite row is gone (another instance)', async () => {
@@ -244,7 +244,7 @@ test('Kick OAuth callback succeeds from the pb_oauth cookie alone when the SQLit
   const start = await fetch(`${base}/auth/kick/start?role=streamer`, {
     redirect: 'manual',
     headers: {
-      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-host': 'patoghbot-2.fly.dev',
       'x-forwarded-proto': 'https',
     },
   });
@@ -264,7 +264,7 @@ test('Kick OAuth callback succeeds from the pb_oauth cookie alone when the SQLit
     redirect: 'manual',
     headers: {
       Cookie: `pb_oauth=${encodeURIComponent(raw)}`,
-      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-host': 'patoghbot-2.fly.dev',
       'x-forwarded-proto': 'https',
     },
   });
@@ -283,7 +283,7 @@ test('Tampered pb_oauth cookie is rejected when the SQLite row is gone', async (
   const start = await fetch(`${base}/auth/kick/start?role=streamer`, {
     redirect: 'manual',
     headers: {
-      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-host': 'patoghbot-2.fly.dev',
       'x-forwarded-proto': 'https',
     },
   });
@@ -349,7 +349,7 @@ test('Bot OAuth callback rejects a non-bot account and stores nothing', async ()
   const start = await fetch(`${base}/auth/kick/start?role=bot`, {
     redirect: 'manual',
     headers: {
-      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-host': 'patoghbot-2.fly.dev',
       'x-forwarded-proto': 'https',
     },
   });
@@ -360,7 +360,7 @@ test('Bot OAuth callback rejects a non-bot account and stores nothing', async ()
   const cb = await fetch(`${base}/auth/kick/callback?code=kick_code_bot_wrong&state=${encodeURIComponent(state)}`, {
     redirect: 'manual',
     headers: {
-      'x-forwarded-host': 'patoghbot.ai.studio',
+      'x-forwarded-host': 'patoghbot-2.fly.dev',
       'x-forwarded-proto': 'https',
     },
   });
@@ -390,7 +390,7 @@ test('Bot OAuth callback stores the genuine PATOGHbot account', async () => {
     const start = await fetch(`${base}/auth/kick/start?role=bot`, {
       redirect: 'manual',
       headers: {
-        'x-forwarded-host': 'patoghbot.ai.studio',
+        'x-forwarded-host': 'patoghbot-2.fly.dev',
         'x-forwarded-proto': 'https',
       },
     });
@@ -399,7 +399,7 @@ test('Bot OAuth callback stores the genuine PATOGHbot account', async () => {
     const cb = await fetch(`${base}/auth/kick/callback?code=kick_code_bot_ok&state=${encodeURIComponent(state)}`, {
       redirect: 'manual',
       headers: {
-        'x-forwarded-host': 'patoghbot.ai.studio',
+        'x-forwarded-host': 'patoghbot-2.fly.dev',
         'x-forwarded-proto': 'https',
       },
     });

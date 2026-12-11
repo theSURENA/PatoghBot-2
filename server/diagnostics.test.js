@@ -91,19 +91,19 @@ test('Kick OAuth failure records fail_stage, provider_side, redirect_uri, and st
   // 1) Provider-side error returned on callback query
   const providerCb = await fetch(`${base}/auth/kick/callback?error=access_denied&error_description=User%20canceled`, {
     redirect: 'manual',
-    headers: { 'x-forwarded-host': 'patoghbot.ai.studio', 'x-forwarded-proto': 'https' },
+    headers: { 'x-forwarded-host': 'patoghbot-2.fly.dev', 'x-forwarded-proto': 'https' },
   });
   assert.equal(providerCb.status, 302);
   const providerFailId = new URL(`http://127.0.0.1${providerCb.headers.get('location')}`).searchParams.get('failure');
   const providerDetail = await (await fetch(`${base}/auth/kick/failure/${providerFailId}`)).json();
   assert.equal(providerDetail.provider_side, true);
   assert.equal(providerDetail.fail_stage, 'at_kick_authorize');
-  assert.equal(providerDetail.redirect_uri, 'https://patoghbot.ai.studio/auth/kick/callback');
+  assert.equal(providerDetail.redirect_uri, 'https://patoghbot-2.fly.dev/auth/kick/callback');
 
   // 2) Missing state in callback query
   const missingStateCb = await fetch(`${base}/auth/kick/callback?code=abc`, {
     redirect: 'manual',
-    headers: { 'x-forwarded-host': 'patoghbot.ai.studio', 'x-forwarded-proto': 'https' },
+    headers: { 'x-forwarded-host': 'patoghbot-2.fly.dev', 'x-forwarded-proto': 'https' },
   });
   const missingFailId = new URL(`http://127.0.0.1${missingStateCb.headers.get('location')}`).searchParams.get('failure');
   const missingDetail = await (await fetch(`${base}/auth/kick/failure/${missingFailId}`)).json();
@@ -115,7 +115,7 @@ test('Kick OAuth failure records fail_stage, provider_side, redirect_uri, and st
   // 3) Missing stored state (no cookie, unknown state param)
   const storedMissingCb = await fetch(`${base}/auth/kick/callback?code=abc&state=unknownstate123`, {
     redirect: 'manual',
-    headers: { 'x-forwarded-host': 'patoghbot.ai.studio', 'x-forwarded-proto': 'https' },
+    headers: { 'x-forwarded-host': 'patoghbot-2.fly.dev', 'x-forwarded-proto': 'https' },
   });
   const storedFailId = new URL(`http://127.0.0.1${storedMissingCb.headers.get('location')}`).searchParams.get('failure');
   const storedDetail = await (await fetch(`${base}/auth/kick/failure/${storedFailId}`)).json();
