@@ -2,16 +2,19 @@
 //
 // This is NOT a scene overlay and must NEVER appear on the live stream:
 // it is a private panel the streamer opens as an OBS Custom Browser Dock.
-// Access is a per-channel read-only token (never a Kick token, never a
+// Access is a per-channel private token (never a Kick token, never a
 // Donofa key, never in a URL that the stream sees): the dashboard issues
 // it, the streamer pastes the private link once into the dock, and the
-// monitor page shows only public-safe live data — chat, viewers, category,
-// title, goal progress and the last donation. Without a valid token the
-// endpoint and the page show nothing.
+// monitor page shows live data — chat (with badges, incl. the
+// «استریمر مهمان» guest badge), viewers, category, title, goal progress
+// and the last donation. The link is write-capable (chat send + title/
+// category edit as the streamer), so it must stay private and rotatable.
+// Without a valid token the endpoint and the page show nothing.
 const crypto = require('crypto');
 const db = require('./db');
 const donofa = require('./donofa');
 const categories = require('./categories');
+const directory = require('./streamer-directory');
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -55,7 +58,9 @@ async function data(token) {
     .all(channelId).reverse().map((r) => {
       let badges = [];
       try { badges = JSON.parse(r.badges || '[]'); } catch { badges = []; }
-      return { id: r.id, username: r.username, color: r.color, badges, content: r.content, reply_to_id: r.reply_to_id || null, reply_to_username: r.reply_to_username || null, reply_to_content: r.reply_to_content || null, created_at: r.created_at };
+      return { id: r.id, username: r.username, color: r.color, badges, content: r.content, reply_to_id: r.reply_to_id || null, reply_to_username: r.reply_to_username || null, reply_to_content: r.reply_to_content || null, created_at: r.created_at,
+        // «استریمر مهمان» guest-streamer badge fields (owner excluded).
+        ...directory.guestFields(r.username, { senderId: r.sender_id, ownerId: channelId, ownerSlug: ch.slug }) };
     });
   const lastDonation = db.prepare('SELECT donor, amount, message, created_at FROM donations WHERE channel_id = ? ORDER BY created_at DESC LIMIT 1').get(channelId) || null;
   return {

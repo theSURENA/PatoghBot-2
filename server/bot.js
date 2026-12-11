@@ -18,6 +18,7 @@ const rafflesPolls = require('./raffles-polls');
 const social = require('./social');
 const adminStore = require('./admin-store');
 const bugReports = require('./bug-reports');
+const directory = require('./streamer-directory');
 
 // The bot account sends and deletes chat as a moderator the streamer added in their own chat.
 const cooldowns = new Map();
@@ -254,6 +255,18 @@ function topChatterOf(channelId) {
   return top ? Number(top.kick_user_id) : null;
 }
 
+// Channel slug cache for the guest-streamer owner check (slugs rarely
+// change; a stale entry only affects the «استریمر مهمان» badge).
+const channelSlugCache = new Map();
+function channelSlugOf(channelId) {
+  const id = Number(channelId);
+  if (!Number.isSafeInteger(id) || id <= 0) return '';
+  if (!channelSlugCache.has(id)) {
+    channelSlugCache.set(id, String(getChannel(id)?.slug || '').toLowerCase());
+  }
+  return channelSlugCache.get(id);
+}
+
 function toChatView(r, ctx = null) {
   let rawBadges = [];
   try { rawBadges = JSON.parse(r.badges || '[]'); } catch { rawBadges = []; }
@@ -267,13 +280,22 @@ function toChatView(r, ctx = null) {
   const streamerUsernames = safeCtx.streamerUsernames !== undefined ? safeCtx.streamerUsernames : (getSettings(r.channel_id).streamer_usernames || []);
   const topChatterId = safeCtx.topChatterId !== undefined ? safeCtx.topChatterId : null;
   const knownStreamer = safeCtx.knownStreamer !== undefined ? safeCtx.knownStreamer : isKnownStreamer(r.sender_id, r.username);
+  // «استریمر مهمان»: a Persian Kick streamer from the directory visiting
+  // this chat (never the channel owner). In-memory lookup, no DB query.
+  const guest = directory.guestFields(r.username, {
+    senderId: r.sender_id,
+    ownerId: r.channel_id,
+    ownerSlug: safeCtx.channelSlug !== undefined ? safeCtx.channelSlug : channelSlugOf(r.channel_id),
+  });
   const isTopChatter = !!(topChatterId && Number(r.sender_id) === Number(topChatterId));
   const badges = knownBots.normalizeBadges(rawBadges, {
     channelId: r.channel_id,
     senderId: r.sender_id,
     username: r.username,
     streamerUsernames,
-    knownStreamer,
+    // A guest streamer gets the «استریمر مهمان» pill instead of the plain
+    // broadcaster badge — never both.
+    knownStreamer: guest.guest_streamer ? false : knownStreamer,
     isTopChatter,
     botRow,
   });
@@ -283,6 +305,7 @@ function toChatView(r, ctx = null) {
     username: r.username,
     color: r.color,
     badges,
+    ...guest,
     content: r.content,
     reply_to_id: r.reply_to_id || null,
     reply_to_username: r.reply_to_username || null,

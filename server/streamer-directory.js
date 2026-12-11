@@ -205,6 +205,7 @@ function upsertKickLive(items, now = Date.now()) {
     }
   });
   tx();
+  refreshGuestIndex();
   return items.length;
 }
 
@@ -250,7 +251,58 @@ function upsertTwitchFarsiEntry(entry, profileLinks = {}, now = Date.now()) {
     }
     return slug;
   });
-  return tx();
+  const slug = tx();
+  refreshGuestIndex();
+  return slug;
+}
+
+// ---------- guest-streamer badge index («استریمر مهمان») ----------
+// Cockpit + dock chat mark senders who are themselves Persian Kick
+// streamers (directory rows with a known Kick slug) with a guest badge.
+// Lookup must be free per chat message, so the directory is mirrored in
+// memory: slug -> { live, viewers }. Refreshed at startup and after every
+// sync/upsert; a failed refresh keeps the previous index.
+let guestIndex = new Map();
+
+function refreshGuestIndex() {
+  try {
+    const rows = db.prepare(
+      'SELECT slug, is_live, last_viewers FROM directory_streamers WHERE kick_url IS NOT NULL',
+    ).all();
+    const next = new Map();
+    for (const r of rows) {
+      const slug = cleanSlug(r.slug);
+      if (slug) next.set(slug, { live: Boolean(r.is_live), viewers: Number(r.last_viewers) || 0 });
+    }
+    guestIndex = next;
+  } catch (e) {
+    log('warn', 'directory', `guest badge index refresh failed (keeping previous): ${e.message}`);
+  }
+  return guestIndex.size;
+}
+
+function guestInfo(username) {
+  const slug = cleanSlug(String(username || '').replace(/^@/, ''));
+  if (!slug) return null;
+  const hit = guestIndex.get(slug);
+  return hit ? { slug, live: hit.live, viewers: hit.viewers } : null;
+}
+
+// Chat-payload fields for one sender. The channel owner is never a guest
+// in their own chat (matched by Kick user id and by slug); moderators who
+// stream elsewhere still get the badge.
+function guestFields(username, { senderId = null, ownerId = null, ownerSlug = '' } = {}) {
+  const off = { guest_streamer: false, guest_live: false, guest_viewers: null, guest_slug: null };
+  if (senderId !== null && ownerId !== null && Number(senderId) > 0 && Number(senderId) === Number(ownerId)) return off;
+  const info = guestInfo(username);
+  if (!info) return off;
+  if (ownerSlug && info.slug === cleanSlug(ownerSlug)) return off;
+  return {
+    guest_streamer: true,
+    guest_live: info.live,
+    guest_viewers: info.live ? info.viewers : null,
+    guest_slug: info.slug,
+  };
 }
 
 // ---------- sync ----------
@@ -336,6 +388,7 @@ async function syncAll({ force = false, source = 'all' } = {}) {
 }
 
 function start() {
+  refreshGuestIndex();
   if (String(process.env.PATOGH_DIRECTORY_SYNC || '').toLowerCase() === 'off') return;
   const kickLoop = () => {
     syncKick().catch(() => {});
@@ -429,6 +482,9 @@ function registeredStats() {
   return { registered, streamers, never_streamed: registered - streamers };
 }
 
+// Warm the guest index at load so chat badges work before the first sync.
+refreshGuestIndex();
+
 module.exports = {
   start,
   stop,
@@ -437,6 +493,9 @@ module.exports = {
   syncAll,
   listDirectory,
   registeredStats,
+  guestInfo,
+  guestFields,
+  refreshGuestIndex,
   EVER_STREAMED_SQL,
   parseKickLivestreams,
   parseTwitchFarsiDirectory,

@@ -28,6 +28,44 @@
     });
   }
   function fa(n) { return Number(n || 0).toLocaleString('fa-IR'); }
+
+  // Chat badges in the dock — same labels/classes as the cockpit, plus the
+  // «استریمر مهمان» guest pill (a visiting Persian Kick streamer).
+  var BADGE_META = {
+    broadcaster: { cls: 'broadcaster', label: 'استریمر' },
+    moderator: { cls: 'mod', label: 'مادریشن' },
+    vip: { cls: 'vip', label: 'VIP' },
+    subscriber: { cls: 'sub', label: 'ساب' },
+    sub_gifter: { cls: 'sub_gifter', label: 'هدیه ساب' },
+    founder: { cls: 'og', label: 'بنیان‌گذار' },
+    og: { cls: 'og', label: 'OG' },
+    verified: { cls: 'verified', label: 'تأییدشده' },
+    staff: { cls: 'staff', label: 'تیم Kick' },
+    top_chatter: { cls: 'top_chatter', label: 'تاپ چتر' },
+    bot: { cls: 'bot', label: 'ربات' },
+  };
+  var MIC_SVG = '<svg class="badge-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>';
+
+  function badgesHtml(m) {
+    var out = '';
+    if (m.guest_streamer) {
+      var slug = String(m.guest_slug || m.username || '').toLowerCase();
+      var tip = 'استریمر مهمان — kick.com/' + slug
+        + (m.guest_live ? ' · الان در کانال خودش زنده است' + (m.guest_viewers ? ' (' + fa(m.guest_viewers) + ' بیننده)' : '') : '');
+      out += '<span class="badge guest" title="' + esc(tip) + '">' + MIC_SVG + 'استریمر مهمان'
+        + (m.guest_live ? '<span class="guest-live-dot"></span>' : '') + '</span>';
+    }
+    var seen = {};
+    (Array.isArray(m.badges) ? m.badges : []).slice(0, 4).forEach(function (b) {
+      var type = String(typeof b === 'string' ? b : (b && b.type) || '').toLowerCase();
+      var meta = BADGE_META[type];
+      if (!meta || seen[type]) return;
+      seen[type] = true;
+      var count = (b && typeof b === 'object' && Number(b.count) > 1) ? ' ' + fa(b.count) : '';
+      out += '<span class="badge ' + meta.cls + '">' + esc(meta.label + count) + '</span>';
+    });
+    return out;
+  }
   function ago(ts) {
     return (window.PB && window.PB.ago) ? window.PB.ago(ts) : '';
   }
@@ -125,7 +163,7 @@
         var reply = m.reply_to_username
           ? '<div class="reply-to">' + esc('در پاسخ به ' + m.reply_to_username + ': ') + '<span>' + esc(m.reply_to_content || '') + '</span></div>'
           : '';
-        return '<li class="cmsg' + fresh + '">' + reply + '<span class="who" data-color="' + esc(m.color || '#fff') + '">' + esc(m.username) + '</span><span class="text">' + renderContent(m.content) + '</span></li>';
+        return '<li class="cmsg' + fresh + '">' + reply + '<div class="meta">' + badgesHtml(m) + '<b class="who" data-color="' + esc(m.color || '#fff') + '">' + esc(m.username) + '</b></div><span class="text">' + renderContent(m.content) + '</span></li>';
       }).join('');
     }
     Array.prototype.forEach.call(chatEl.querySelectorAll('.who'), function (el) {

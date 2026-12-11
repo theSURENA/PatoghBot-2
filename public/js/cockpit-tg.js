@@ -208,9 +208,18 @@
       const row = el('div', `cmsg${m.flagged ? ' flagged' : ''}${m.is_command ? ' cmd' : ''}`);
       row.dataset.id = m.id;
       const meta = el('div', 'meta');
+      if (m.guest_streamer) {
+        // «استریمر مهمان» — visiting Persian Kick streamer (directory).
+        const guest = el('span', 'badge guest', 'استریمر مهمان');
+        if (m.guest_live) guest.append(el('span', 'guest-live-dot'));
+        guest.title = `استریمر مهمان — kick.com/${String(m.guest_slug || m.username || '').toLowerCase()}`;
+        meta.append(guest);
+      }
       (m.badges || []).slice(0, 4).forEach((b) => {
         const lbl = badgeText(b.type);
-        if (lbl) meta.append(el('span', `badge ${b.type}`, lbl));
+        // CSS variants use short class names (mod/sub), like the cockpit.
+        const cls = { moderator: 'mod', subscriber: 'sub' }[b.type] || b.type;
+        if (lbl) meta.append(el('span', `badge ${cls}`, lbl));
       });
       const who = el('b', 'who', m.username);
       if (m.color && HEX_COLOR.test(m.color)) who.style.color = m.color;

@@ -561,6 +561,13 @@ details[open] p{animation:fadeUp .24s var(--ease) both}
 .badge.bot{background:rgba(255,255,255,.1);color:#E5ECE7}
 .badge.broadcaster{border-color:rgba(248,113,113,.24);background:rgba(220,38,38,.2);color:#FECACA}
 .badge.top_chatter{border-color:rgba(251,191,36,.44);background:linear-gradient(135deg,rgba(245,158,11,.26),rgba(234,179,8,.16));color:#FEF08A}
+/* «استریمر مهمان» — a visiting Persian Kick streamer from the directory.
+   Filled lime-gradient pill, deliberately louder than mod/sub badges so
+   the host spots a fellow streamer in chat at a glance (cockpit + dock). */
+.badge.guest{border-color:rgba(181,242,61,.65);border-radius:999px;background:linear-gradient(135deg,#D9FF7A 0%,var(--g) 55%,#7ED321 100%);color:#16210A;padding:1px 8px;box-shadow:0 0 10px rgba(181,242,61,.35),inset 0 1px 0 rgba(255,255,255,.55)}
+.badge.guest .guest-live-dot{width:6px;height:6px;border-radius:50%;background:#D92D20;flex:none;animation:guestLivePulse 1.6s ease-in-out infinite}
+@keyframes guestLivePulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.badge.guest .guest-live-dot{animation:none}}
 .acts{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
 .cmsg:not(.open) .acts{display:none}
 @media (hover:hover){.cmsg:hover .acts{display:flex}}

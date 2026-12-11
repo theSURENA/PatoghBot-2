@@ -128,7 +128,7 @@
         { id: 'd2', sender_id: 102, username: 'Sara', color: '#C084FC', badges: [{ type: 'vip' }, { type: 'subscriber', count: 6 }], content: 'امشب کیفیت تصویر و صدا خیلی خفنه! KEKW', created_at: now - 160e3, is_command: false, flagged: false, pinned: false },
         { id: 'd3', sender_id: 103, username: 'DemoFan', color: '#38BDF8', badges: [{ type: 'subscriber', count: 3 }], content: '!امتیاز', created_at: now - 125e3, is_command: true, flagged: false, pinned: false },
         { id: 'd4', sender_id: 999, username: 'PatoghBot', color: '#4ADE80', badges: [{ type: 'bot' }], content: 'DemoFan — امتیاز: ۱٬۲۸۰ | سطح: ۱۳ | استریک: ۶ شب', created_at: now - 123e3, is_command: false, flagged: false, pinned: false, reply_to_username: 'DemoFan', reply_to_content: '!امتیاز' },
-        { id: 'd5', sender_id: 104, username: 'Ali_Playz', color: '#34D399', badges: [{ type: 'og' }], content: 'بریم سراغ چالش بعدی؟ همه آماده‌ان 🔥 [emote:37226:KEKW]', created_at: now - 75e3, is_command: false, flagged: false, pinned: false },
+        { id: 'd5', sender_id: 104, username: 'Ali_Playz', color: '#34D399', badges: [{ type: 'og' }], guest_streamer: true, guest_live: true, guest_viewers: 128, guest_slug: 'ali_playz', content: 'بریم سراغ چالش بعدی؟ همه آماده‌ان 🔥 [emote:37226:KEKW]', created_at: now - 75e3, is_command: false, flagged: false, pinned: false },
         { id: 'd6', sender_id: 105, username: 'Guest99', color: '#FBBF24', badges: [], content: 'بیایید این لینک رو ببینید https://example-promo.test', created_at: now - 35e3, is_command: false, flagged: true, flag_reason: 'پیوند خارج از فهرست مجاز', pinned: false },
       ],
       timers: [
@@ -613,7 +613,7 @@
     if (KNOWN_BOTS.has(uname)) return true;
     return (m?.badges || []).some((b) => badgeType(b) === 'bot');
   };
-  const isImportant = (m) => !!m.flagged || (m.badges || []).some((b) => IMPORTANT.includes(badgeType(b)));
+  const isImportant = (m) => !!m.flagged || !!m.guest_streamer || (m.badges || []).some((b) => IMPORTANT.includes(badgeType(b)));
 
   function badgeSvg(pathD) {
     const ns = 'http://www.w3.org/2000/svg';
@@ -660,6 +660,21 @@
     });
   }
 
+  // «استریمر مهمان» pill: a visiting Persian Kick streamer (directory).
+  // Filled lime gradient so the host spots a fellow streamer instantly;
+  // a red dot means they are live on their own channel right now.
+  function guestBadgeNode(m) {
+    if (!m || Array.isArray(m) || !m.guest_streamer) return null;
+    const span = el('span', 'badge guest');
+    span.append(badgeSvg('M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3'));
+    span.append(document.createTextNode('استریمر مهمان'));
+    if (m.guest_live) span.append(el('span', 'guest-live-dot'));
+    const slug = String(m.guest_slug || m.username || '').toLowerCase();
+    span.title = `استریمر مهمان — kick.com/${slug}`
+      + (m.guest_live ? ` · الان در کانال خودش زنده است${m.guest_viewers ? ` (${toFa(m.guest_viewers)} بیننده)` : ''}` : '');
+    return span;
+  }
+
   function badgeNodes(mOrList) {
     const rawList = Array.isArray(mOrList) ? mOrList : (mOrList?.badges || []);
     const list = [...rawList];
@@ -667,7 +682,7 @@
     if (uname && KNOWN_BOTS.has(uname) && !list.some((b) => badgeType(b) === 'bot')) {
       list.unshift({ type: 'bot' });
     }
-    return list.map((b) => {
+    const nodes = list.map((b) => {
       const type = badgeType(b);
       const known = BADGE_META[type];
       const text = known ? known.label : (typeof b === 'object' && b ? b.text : '');
@@ -678,6 +693,9 @@
       span.append(document.createTextNode(text + (count > 1 ? ` ${toFa(count)}` : '')));
       return span;
     }).filter(Boolean);
+    const guest = guestBadgeNode(mOrList);
+    if (guest) nodes.unshift(guest);
+    return nodes;
   }
 
   function passes(m) {
