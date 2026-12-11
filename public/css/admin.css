@@ -631,3 +631,18 @@
   overflow-y: auto;
 }
 .adm-bug-line { font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+
+/* دایرکتوری استریمرهای کیک */
+.adm-dir-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.adm-dir-avatar {
+  width: 38px; height: 38px; border-radius: 50%; object-fit: cover; flex: 0 0 auto;
+  border: 1px solid var(--line-strong); background: rgba(255, 255, 255, .05);
+}
+.adm-dir-avatar-empty {
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--muted); font-weight: 800;
+}
+.adm-dir-link { text-decoration: none; }
+.adm-dir-link:hover { text-decoration: underline; }
+.adm-dir-title { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-dir-live-row td { background: rgba(248, 113, 113, .05); }

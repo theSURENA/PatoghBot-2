@@ -538,6 +538,30 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS audit_log_channel ON audit_log(channel_id, id DESC);
+CREATE TABLE IF NOT EXISTS directory_streamers (
+  slug TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL DEFAULT '',
+  avatar_url TEXT,
+  sources TEXT NOT NULL DEFAULT '[]',
+  kick_url TEXT,
+  platform_links TEXT NOT NULL DEFAULT '{}',
+  first_seen INTEGER NOT NULL,
+  last_seen_live INTEGER,
+  last_viewers INTEGER,
+  last_category TEXT,
+  last_title TEXT,
+  is_live INTEGER NOT NULL DEFAULT 0,
+  live_checked_at INTEGER,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS directory_streamers_live ON directory_streamers(is_live DESC, last_viewers DESC);
+CREATE TABLE IF NOT EXISTS directory_sync_state (
+  source TEXT PRIMARY KEY,
+  last_attempt_at INTEGER,
+  last_success_at INTEGER,
+  last_error TEXT,
+  item_count INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS api_metrics (
   day TEXT PRIMARY KEY,
   total_requests INTEGER NOT NULL DEFAULT 0,

@@ -148,6 +148,7 @@ try {
   const { rateLimit } = require('./ratelimit');
   const routes = require('./routes');
   const adminRoutes = require('./admin-routes');
+  const streamerDirectory = require('./streamer-directory');
   const support = require('./support');
   const notifications = require('./notifications');
   const adminStore = require('./admin-store');
@@ -287,6 +288,10 @@ try {
     poller.start();
     heartbeat.start();
     kickChat.start();
+    // Persian streamer directory (admin panel): Kick fa live list every
+    // ~5 min, twitchfarsi daily; DB last-attempt guards prevent hammering
+    // either source across restarts. PATOGH_DIRECTORY_SYNC=off disables.
+    streamerDirectory.start();
     // §1: re-check moderator status on every server start, then every 30 minutes,
     // so a /mod given after login is picked up without a manual check.
     modVerify.verifyAllModerators().catch((e) => log('warn', 'server', `بررسی مادریتور هنگام استارت: ${e.message}`));

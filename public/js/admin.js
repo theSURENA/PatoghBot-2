@@ -13,6 +13,7 @@
   const PANELS = {
     overview: () => $('#panelOverview'),
     streamers: () => $('#panelStreamers'),
+    directory: () => $('#panelDirectory'),
     flags: () => $('#panelFlags'),
     commands: () => $('#panelCommands'),
     health: () => $('#panelHealth'),
@@ -164,8 +165,8 @@
     const d = await adminApi('/overview');
     const grid = el('div', 'adm-kpi-grid');
     grid.append(
-      kpiCard('کل استریمرها', fmt(d.streamers.total), `متصل به Kick: ${fmt(d.streamers.kick_connected)}`),
-      kpiCard('استریمرهای زنده الان', fmt(d.streamers.live_now), `بینندگان زنده: ${fmt(d.streamers.live_viewers)}`),
+      kpiCard('استریمرهای واقعی پاتوق', fmt(d.streamers.actual_streamers ?? d.streamers.total), `حساب ثبت‌شده: ${fmt(d.streamers.registered ?? d.streamers.total)} · بدون استریم: ${fmt(d.streamers.never_streamed || 0)}`),
+      kpiCard('زنده الان (پاتوق / کیک فارسی)', `${fmt(d.streamers.live_now)} / ${fmt(d.streamers.directory_live_now || 0)}`, `بینندگان کانال‌های پاتوق: ${fmt(d.streamers.live_viewers)} · دایرکتوری: ${fmt(d.streamers.directory_total || 0)} استریمر`),
       kpiCard('پیام چت امروز', fmt(d.activity_today.chat_messages), `پیام ربات امروز: ${fmt(d.activity_today.bot_messages)}`),
       kpiCard('دونیت امروز', fmt(d.activity_today.donations_count), `${fmt(d.activity_today.donations_amount)} تومان`),
       kpiCard('درخواست API امروز', fmt(d.api_usage.today.total_requests), `خطای سرور: ${fmt(d.api_usage.today.error_requests)}`),
@@ -218,6 +219,7 @@
     clearNode(panel);
     const head = el('div', 'adm-sec-head');
     head.append(el('h2', '', 'مدیریت استریمرها'));
+    head.append(el('p', 'adm-sub', 'حسابی که فقط وارد شده و استریم نکرده، «بدون استریم» علامت می‌خورد و در شمار استریمرها نمی‌آید.'));
     panel.append(head);
 
     if (!flagsCache.length) {
@@ -295,6 +297,7 @@
 
       const nameTd = el('td');
       nameTd.append(el('strong', 'ltr', s.username || s.slug));
+      nameTd.append(el('span', `adm-tag ${s.ever_streamed ? 'ok' : 'warn'}`, s.ever_streamed ? 'استریمر' : 'بدون استریم'));
       nameTd.append(el('div', 'adm-sub ltr', `#${s.id} · پیام امروز: ${fmt(s.messages_today)}`));
       tr.append(nameTd);
 
@@ -1375,6 +1378,163 @@
     panel.append(listCard);
   }
 
+  // ---------- Persian streamer directory (استریمرهای کیک) ----------
+
+  let directoryState = { q: '' };
+
+  function sourceLabel(sources) {
+    const hasKick = (sources || []).includes('kick');
+    const hasTf = (sources || []).includes('twitchfarsi');
+    if (hasKick && hasTf) return 'کیک + توییچ‌فارسی';
+    if (hasKick) return 'کیک';
+    if (hasTf) return 'توییچ‌فارسی';
+    return '—';
+  }
+
+  async function renderDirectory() {
+    const panel = PANELS.directory();
+    clearNode(panel);
+    const head = el('div', 'adm-sec-head');
+    head.append(el('h2', '', 'استریمرهای فارسی کیک'));
+    head.append(el('p', 'adm-sub', 'لیست زنده‌ی استریم‌های فارسی کیک + دایرکتوری توییچ‌فارسی. فقط در پنل ادمین دیده می‌شود.'));
+    panel.append(head);
+
+    const params = new URLSearchParams({ q: directoryState.q, limit: '300' });
+    const data = await adminApi(`/directory?${params.toString()}`);
+    const counts = data.counts || {};
+    const sync = data.sync || {};
+
+    const grid = el('div', 'adm-kpi-grid');
+    grid.append(
+      kpiCard('زنده الان', fmt(counts.live_now || 0), 'استریم فارسی روی کیک'),
+      kpiCard('کل دایرکتوری', fmt(counts.total || 0), 'کیک + توییچ‌فارسی'),
+      kpiCard('عضو پاتوق', fmt(counts.registered || 0), 'از دایرکتوری، کانال ثبت‌شده دارند'),
+    );
+    panel.append(grid);
+
+    const barCard = el('div', 'adm-card');
+    const bar = el('form', 'adm-toolbar');
+    const qInput = el('input', 'adm-input');
+    qInput.type = 'search';
+    qInput.placeholder = 'جستجو با نام یا اسلاگ...';
+    qInput.value = directoryState.q;
+    const searchBtn = el('button', 'btn sm primary', 'جستجو');
+    searchBtn.type = 'submit';
+    const refreshBtn = el('button', 'btn sm ghost', 'به‌روزرسانی منابع');
+    refreshBtn.type = 'button';
+    refreshBtn.addEventListener('click', async () => {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = 'در حال به‌روزرسانی...';
+      try {
+        const r = await adminApi('/directory/refresh', { method: 'POST', body: { source: 'all' } });
+        const failed = (r.results || []).filter((x) => !x.ok);
+        toast(failed.length ? 'بعضی منابع در دسترس نبودند؛ داده‌ی قبلی حفظ شد' : 'دایرکتوری به‌روز شد', failed.length > 0);
+      } catch (e) {
+        toast(e.message || 'به‌روزرسانی ناموفق بود', true);
+      }
+      renderDirectory();
+    });
+    bar.append(qInput, searchBtn, refreshBtn);
+    bar.addEventListener('submit', (e) => {
+      e.preventDefault();
+      directoryState.q = qInput.value.trim();
+      renderDirectory();
+    });
+    barCard.append(bar);
+
+    const syncLine = (label, st) => {
+      if (!st || !st.last_attempt_at) return `${label}: هنوز همگام نشده`;
+      const when = st.last_success_at ? `آخرین همگام‌سازی موفق ${ago(st.last_success_at)}` : 'هنوز همگام‌سازی موفقی نداشته';
+      return st.last_error ? `${label}: ${when} · خطای اخیر: در دسترس نیست` : `${label}: ${when}`;
+    };
+    barCard.append(el('p', 'adm-sub', `${syncLine('کیک', sync.kick)} · ${syncLine('توییچ‌فارسی', sync.twitchfarsi)}`));
+    if (sync.kick && sync.kick.last_error) {
+      barCard.append(el('p', 'adm-sub', 'منبع کیک در دسترس نیست — آخرین داده‌ی ذخیره‌شده نمایش داده می‌شود.'));
+    }
+    panel.append(barCard);
+
+    const listCard = el('div', 'adm-card');
+    if (!data.items.length) {
+      listCard.append(el('p', 'adm-sub', directoryState.q
+        ? 'استریمری با این جستجو پیدا نشد.'
+        : 'هنوز داده‌ای نیست؛ «به‌روزرسانی منابع» را بزنید یا منتظر همگام‌سازی خودکار بمانید.'));
+      panel.append(listCard);
+      return;
+    }
+    const wrap = el('div', 'adm-table-wrap');
+    const tbl = el('table', 'adm-table');
+    const thead = el('thead');
+    const hrow = el('tr');
+    ['استریمر', 'وضعیت', 'دسته‌بندی / عنوان', 'منبع', 'آخرین استریم'].forEach((h) => hrow.append(el('th', '', h)));
+    thead.append(hrow);
+    tbl.append(thead);
+    const tbody = el('tbody');
+    data.items.forEach((d) => {
+      const tr = el('tr');
+      if (d.is_live) tr.className = 'adm-dir-live-row';
+
+      const nameTd = el('td');
+      const nameBox = el('div', 'adm-dir-name');
+      if (d.avatar_url) {
+        const img = el('img', 'adm-dir-avatar');
+        img.src = d.avatar_url;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        img.addEventListener('error', () => { img.style.visibility = 'hidden'; });
+        nameBox.append(img);
+      } else {
+        nameBox.append(el('span', 'adm-dir-avatar adm-dir-avatar-empty', '؟'));
+      }
+      const nameTexts = el('div');
+      const titleLine = el('div', 'adm-row-actions');
+      titleLine.append(el('strong', 'ltr', d.display_name || d.slug));
+      if (d.registered_channel_id) titleLine.append(el('span', 'adm-tag ok', 'عضو پاتوق'));
+      nameTexts.append(titleLine);
+      if (d.kick_url) {
+        const a = el('a', 'adm-sub ltr adm-dir-link', `kick.com/${d.slug}`);
+        a.href = d.kick_url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        nameTexts.append(a);
+      } else {
+        nameTexts.append(el('div', 'adm-sub ltr', d.slug));
+      }
+      nameBox.append(nameTexts);
+      nameTd.append(nameBox);
+      tr.append(nameTd);
+
+      const statusTd = el('td');
+      if (d.is_live) {
+        statusTd.append(el('span', 'adm-tag bad', `● LIVE · ${fmt(d.viewers || 0)} بیننده`));
+      } else if (d.kick_url) {
+        statusTd.append(el('span', 'adm-tag', 'آفلاین'));
+      } else {
+        statusTd.append(el('span', 'adm-tag warn', 'وضعیت نامشخص'));
+      }
+      tr.append(statusTd);
+
+      const catTd = el('td');
+      catTd.append(el('div', '', d.category || '—'));
+      if (d.title) catTd.append(el('div', 'adm-sub adm-dir-title', d.title));
+      tr.append(catTd);
+
+      const srcTd = el('td');
+      srcTd.append(el('span', 'adm-tag', sourceLabel(d.sources)));
+      tr.append(srcTd);
+
+      const seenTd = el('td');
+      seenTd.append(el('span', '', d.is_live ? 'همین الان' : (d.last_seen_live ? ago(d.last_seen_live) : '—')));
+      tr.append(seenTd);
+
+      tbody.append(tr);
+    });
+    tbl.append(tbody);
+    wrap.append(tbl);
+    listCard.append(wrap);
+    panel.append(listCard);
+  }
+
   async function renderTab(tab) {
     activeTab = tab;
     $$('.adm-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
@@ -1384,6 +1544,7 @@
     try {
       if (tab === 'overview') await renderOverview();
       else if (tab === 'streamers') await renderStreamers();
+      else if (tab === 'directory') await renderDirectory();
       else if (tab === 'flags') await renderFlags();
       else if (tab === 'commands') await renderCommands();
       else if (tab === 'health') await renderHealth();

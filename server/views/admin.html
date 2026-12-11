@@ -7,7 +7,7 @@
   <title>پنل مدیریت مالک — PatoghBot</title>
   <link rel="icon" type="image/png" href="/img/logo.png">
   <link rel="stylesheet" href="/css/app.css?v=15">
-  <link rel="stylesheet" href="/css/admin.css?v=3">
+  <link rel="stylesheet" href="/css/admin.css?v=4">
 </head>
 <body class="adm-body">
   <main id="gateView" class="adm-gate">
@@ -50,6 +50,7 @@
       <nav class="adm-nav" aria-label="بخش‌های پنل مدیریت">
         <button type="button" class="adm-tab active" data-tab="overview">نمای کلی</button>
         <button type="button" class="adm-tab" data-tab="streamers">استریمرها</button>
+        <button type="button" class="adm-tab" data-tab="directory">استریمرهای کیک</button>
         <button type="button" class="adm-tab" data-tab="flags">قابلیت‌های سراسری</button>
         <button type="button" class="adm-tab" data-tab="commands">دستورهای سراسری</button>
         <button type="button" class="adm-tab" data-tab="health">سلامت و لاگ‌ها</button>
@@ -63,6 +64,7 @@
       <section class="adm-main" aria-live="polite">
         <div id="panelOverview" class="adm-panel"></div>
         <div id="panelStreamers" class="adm-panel" hidden></div>
+        <div id="panelDirectory" class="adm-panel" hidden></div>
         <div id="panelFlags" class="adm-panel" hidden></div>
         <div id="panelCommands" class="adm-panel" hidden></div>
         <div id="panelHealth" class="adm-panel" hidden></div>
@@ -88,6 +90,6 @@
   </div>
 
   <script src="/js/common.js?v=12"></script>
-  <script src="/js/admin.js?v=3"></script>
+  <script src="/js/admin.js?v=4"></script>
 </body>
 </html>

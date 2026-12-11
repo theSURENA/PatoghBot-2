@@ -18,6 +18,7 @@ const botConnect = require('./bot-connect');
 const session = require('./session');
 const audit = require('./audit');
 const bugReports = require('./bug-reports');
+const directory = require('./streamer-directory');
 
 const router = express.Router();
 const ADMIN_SESSION_TTL_MS = 12 * 3600e3;
@@ -147,6 +148,10 @@ router.get('/api/overview', (req, res) => {
   }
 
   const totalStreamers = db.prepare('SELECT COUNT(*) AS n FROM channels').get().n;
+  // A bare login is not a streamer: count only channels with evidence of
+  // streaming (recorded session / live state / public directory presence).
+  const regStats = directory.registeredStats();
+  const dirCounts = directory.listDirectory({ limit: 1 }).counts;
   const connectedKick = db.prepare('SELECT COUNT(*) AS n FROM channels WHERE access_token IS NOT NULL').get().n;
   const liveNow = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(viewers), 0) AS viewers FROM live_state WHERE is_live = 1').get();
   const chatToday = db.prepare('SELECT COUNT(*) AS n FROM chat_messages WHERE created_at >= ?').get(start).n;
@@ -167,6 +172,12 @@ router.get('/api/overview', (req, res) => {
     fetched_at: Date.now(),
     streamers: {
       total: totalStreamers,
+      registered: regStats.registered,
+      actual_streamers: regStats.streamers,
+      never_streamed: regStats.never_streamed,
+      directory_live_now: dirCounts.live_now,
+      directory_total: dirCounts.total,
+      directory_registered: dirCounts.registered,
       kick_connected: connectedKick,
       live_now: Number(liveNow.n) || 0,
       live_viewers: Number(liveNow.viewers) || 0,
@@ -221,6 +232,7 @@ function formatStreamerRow(row, todayStart, todayKey) {
     donofa_configured: Boolean(row.donofa_hint_src),
     donofa_hint: adminStore.maskSecret(row.donofa_hint_src).hint,
     is_live: Boolean(row.is_live),
+    ever_streamed: Boolean(row.ever_streamed),
     title: row.live_title || '',
     category_name: row.category_name || '',
     viewers: Number(row.viewers) || 0,
@@ -245,7 +257,8 @@ router.get('/api/streamers', (req, res) => {
     SELECT c.id, c.slug, c.username, c.plan, c.access_token, c.settings, c.created_at,
       ls.is_live, ls.title AS live_title, ls.category_name, ls.viewers,
       tl.chat_id AS tg_chat_id,
-      dk.api_key AS donofa_hint_src
+      dk.api_key AS donofa_hint_src,
+      CASE WHEN ${directory.EVER_STREAMED_SQL} THEN 1 ELSE 0 END AS ever_streamed
     FROM channels c
     LEFT JOIN live_state ls ON ls.channel_id = c.id
     LEFT JOIN telegram_links tl ON tl.channel_id = c.id
@@ -273,7 +286,7 @@ router.get('/api/streamers', (req, res) => {
   const tKey = dayKey();
   const items = filtered.slice(startIdx, startIdx + limit).map((r) => formatStreamerRow(r, tStart, tKey));
 
-  res.json({ items, total, page: curPage, limit, pages });
+  res.json({ items, total, page: curPage, limit, pages, counts: directory.registeredStats() });
 });
 
 router.patch('/api/streamers/:id/plan', (req, res) => {
@@ -368,6 +381,22 @@ router.post('/api/bug-reports/:id/resolve', (req, res) => {
   adminStore.recordAudit(req.adminActor, 'bug_report_resolve', `#${id}`, 'علامت‌گذاری گزارش باگ به‌عنوان حل‌شده', clientIp(req));
   res.json({ ok: true, open_count: bugReports.openCount() });
 });
+
+// ---------- 2c. Persian streamer directory (استریمرهای کیک) ----------
+
+// Public directory (Kick fa live list + twitchfarsi), admin-only view.
+router.get('/api/directory', (req, res) => {
+  res.json(directory.listDirectory({ q: str(req.query.q, 80), limit: req.query.limit }));
+});
+
+router.post('/api/directory/refresh', wrap(async (req, res) => {
+  const source = ['kick', 'twitchfarsi'].includes(req.body?.source) ? req.body.source : 'all';
+  const results = await directory.syncAll({ force: true, source });
+  adminStore.recordAudit(req.adminActor, 'directory_refresh', source,
+    results.map((r) => `${r.source}: ${r.ok ? `ok (${r.count ?? '—'})` : `failed (${r.error || '?'})`}`).join(' · '),
+    clientIp(req));
+  res.json({ ok: results.every((r) => r.ok), results, ...directory.listDirectory({}) });
+}));
 
 // ---------- 3. Global Feature Flags ----------
 
