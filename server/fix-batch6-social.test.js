@@ -294,8 +294,8 @@ test('dashboard UI: multi-account editor, Discord, asset versions', () => {
   assert.match(html, /!دیسکورد/);
   assert.equal(html.includes('id="setInstagram"'), false, 'dead duplicate social inputs removed');
   assert.equal(html.includes('id="socInstagram"'), false);
-  assert.match(html, /app\.css\?v=19/);
-  assert.match(html, /dashboard\.js\?v=17/);
+  assert.match(html, /app\.css\?v=20/);
+  assert.match(html, /dashboard\.js\?v=18/);
   assert.match(js, /collectSocial/);
   assert.match(js, /key: 'discord'/);
   assert.match(js, /social-add-btn/);

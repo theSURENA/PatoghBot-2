@@ -7,6 +7,7 @@ const bot = require('./bot');
 const modPairCode = require('./mod-pair-code');
 const telegram = require('./telegram');
 const knownBots = require('./known-bots');
+const channelPoints = require('./channel-points');
 const { log } = require('./log');
 const { normalize } = require('./persian');
 const { moderationReasons } = require('./moderation-filter');
@@ -99,13 +100,27 @@ async function dispatch(type, p) {
       const n = Array.isArray(p.giftees) ? p.giftees.length : 1;
       return addEvent(channel.id, 'gift', p.gifter?.is_anonymous ? 'ناشناس' : p.gifter?.username || 'ناشناس', n);
     }
-    case 'channel.reward.redemption.updated': return addEvent(channel.id, 'reward', p.redeemer?.username || 'ناشناس');
+    case 'channel.reward.redemption.updated': return onRewardRedemption(channel, p);
     case 'moderation.banned': return addEvent(channel.id, 'ban', p.banned_user?.username || 'ناشناس');
     case 'kicks.gifted': return addEvent(channel.id, 'kicks', p.sender?.username || 'ناشناس', Number(p.gift?.amount) || 0);
     case 'livestream.status.updated': return onStatus(channel, p);
     case 'livestream.metadata.updated': return onMetadata(channel, p);
     default: return undefined;
   }
+}
+
+// Kick channel-point redemption: store the full history row (idempotent
+// upsert — the same redemption fires pending, then accepted/rejected)
+// and keep the lightweight event feed row. A payload without a
+// redemption id still feeds the event, it just cannot be queued.
+function onRewardRedemption(channel, p) {
+  try {
+    channelPoints.storeWebhookRedemption(channel.id, p);
+  } catch (e) {
+    log('warn', 'webhook', `ذخیره درخواست چنل‌پوینت ناموفق بود: ${e.message}`, channel.id);
+  }
+  addEvent(channel.id, 'reward', p.redeemer?.username || 'ناشناس');
+  realtime.publish(channel.id, 'channel_points', { at: Date.now() });
 }
 
 function addEvent(channelId, type, username, amount = 0) {
@@ -359,4 +374,4 @@ async function onStatus(channel, p) {
   }
 }
 
-module.exports = { handle, verifyWithPem, onChat, onStatus, onStreamStatus: onStatus, parseKickTime };
+module.exports = { handle, verifyWithPem, onChat, onStatus, onStreamStatus: onStatus, parseKickTime, dispatch, onRewardRedemption };

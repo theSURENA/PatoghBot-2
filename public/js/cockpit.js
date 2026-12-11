@@ -1484,6 +1484,115 @@
     });
   }
 
+  // ---------- Kick channel points quick view (batch 8) ----------
+  // Injected sheet (cockpit.html untouched): pending count + latest
+  // pending requests with accept/reject, refreshed with the cockpit,
+  // on the channel_points realtime event, and every 30s.
+  let cpPending = [];
+  let cpScopeOk = true;
+  let cpPollTimer = 0;
+
+  function ensureCpSheet() {
+    let sheet = $('#sheetChannelPoints');
+    if (sheet) return sheet;
+    const rail = $('#rail');
+    if (!rail) return null;
+    sheet = el('section', 'sheet cp-sheet');
+    sheet.id = 'sheetChannelPoints';
+    const head = el('h3');
+    head.append(el('span', '', 'چنل‌پوینت‌ها'));
+    const badge = el('span', 'chip cp-count-badge', '۰');
+    badge.id = 'cpCockpitCount';
+    const link = el('a', 'btn sm ghost', 'مدیریت کامل');
+    link.href = '/dashboard.html#channelpoints';
+    head.append(badge, link);
+    const body = el('div', 'cp-cockpit-body');
+    body.id = 'cpCockpitBody';
+    sheet.append(head, body);
+    const goal = $('#sheetGoal');
+    if (goal?.nextSibling) rail.insertBefore(sheet, goal.nextSibling);
+    else rail.append(sheet);
+    return sheet;
+  }
+
+  function renderCpCockpit() {
+    const sheet = ensureCpSheet();
+    if (!sheet) return;
+    const body = $('#cpCockpitBody');
+    const badge = $('#cpCockpitCount');
+    if (badge) {
+      badge.textContent = toFa(cpPending.length);
+      badge.classList.toggle('on', cpPending.length > 0);
+    }
+    body.replaceChildren();
+    if (!cpScopeOk) {
+      body.append(el('p', 'muted u-fs13-m0', 'دسترسی چنل‌پوینت Kick فعال نیست؛ از داشبورد، بخش چنل‌پوینت‌ها راه فعال‌سازی را ببینید.'));
+      return;
+    }
+    if (!cpPending.length) {
+      body.append(el('p', 'muted u-fs13-m0', S.demo ? 'صف نمایشی خالی است.' : 'درخواست چنل‌پوینتی در صف نیست.'));
+      return;
+    }
+    cpPending.slice(0, 3).forEach((r) => {
+      const row = el('div', 'cp-cockpit-row');
+      const info = el('div', 'grow');
+      info.append(
+        el('b', '', `${r.username || 'ناشناس'} · ${r.reward_title || 'جایزه'}`),
+        el('small', 'muted', `${r.input ? `${r.input} · ` : ''}${r.redeemed_at ? `${ago(r.redeemed_at)} · ${dateTimeText(r.redeemed_at)}` : ''}`),
+      );
+      const acts = el('div', 'row cp-cockpit-acts');
+      const decide = (decision) => async () => {
+        if (S.demo) {
+          cpPending = cpPending.filter((x) => x.id !== r.id);
+          renderCpCockpit();
+          toast(decision === 'accept' ? 'درخواست در پیش‌نمایش تأیید شد' : 'درخواست در پیش‌نمایش رد شد');
+          return;
+        }
+        if (decision === 'reject' && !confirm(`درخواست «${r.reward_title}» از ${r.username} رد شود؟ امتیاز به بیننده برمی‌گردد.`)) return;
+        await requestApi(`/channel-points/redemptions/${encodeURIComponent(r.id)}/${decision}`, { method: 'POST' });
+        toast(decision === 'accept' ? 'درخواست تأیید شد' : 'درخواست رد شد');
+        await loadCpCockpit();
+      };
+      const accept = el('button', 'btn sm kick', 'تأیید');
+      accept.type = 'button';
+      accept.addEventListener('click', () => run(decide('accept')));
+      const reject = el('button', 'btn sm danger', 'رد');
+      reject.type = 'button';
+      reject.addEventListener('click', () => run(decide('reject')));
+      acts.append(accept, reject);
+      row.append(info, acts);
+      body.append(row);
+    });
+    if (cpPending.length > 3) {
+      body.append(el('small', 'muted', `و ${toFa(cpPending.length - 3)} درخواست دیگر در صف — از داشبورد مدیریت کنید.`));
+    }
+  }
+
+  async function loadCpCockpit() {
+    ensureCpSheet();
+    if (S.demo) {
+      if (!cpPending.length && !loadCpCockpit.demoSeeded) {
+        loadCpCockpit.demoSeeded = true;
+        cpPending = [
+          { id: 'demo-redemption-1', reward_title: 'انتخاب آهنگ بعدی (نمایشی)', username: 'DemoViewer', input: 'آهنگ نمونه‌ی نمایشی', status: 'pending', redeemed_at: Date.now() - 4 * 60e3 },
+          { id: 'demo-redemption-2', reward_title: 'هایدریت (نمایشی)', username: 'SampleFan', input: '', status: 'pending', redeemed_at: Date.now() - 12 * 60e3 },
+        ];
+      }
+      cpScopeOk = true;
+      renderCpCockpit();
+      return;
+    }
+    try {
+      const d = await requestApi('/channel-points');
+      cpPending = d.pending || [];
+      cpScopeOk = d.scope_ok !== false;
+    } catch {
+      // Quick view must never break the cockpit; keep the last state.
+    }
+    renderCpCockpit();
+    if (!cpPollTimer) cpPollTimer = setInterval(() => { if (!document.hidden) loadCpCockpit(); }, 30000);
+  }
+
   async function loadApproval() {
     const d = await requestApi('/chat?filter=mod');
     const box = $('#approvalList');
@@ -1655,6 +1764,7 @@
     setStage('ready');
     applyAll(d);
     guardSoon();
+    loadCpCockpit();
   }
 
   function scheduleRefresh() {
@@ -1731,6 +1841,7 @@
         applyStreamSafe();
         applyLayout();
         return;
+      case 'channel_points': return loadCpCockpit();
       case 'songs': return renderSongs(d);
       case 'raffle': return renderCockpitEngage(d, S.activePoll);
       case 'poll': return renderCockpitEngage(S.activeRaffle, d);

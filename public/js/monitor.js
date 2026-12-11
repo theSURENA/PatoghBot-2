@@ -190,7 +190,8 @@
           ? '<div class="reply-to">' + esc('در پاسخ به ' + m.reply_to_username + ': ') + '<span>' + esc(m.reply_to_content || '') + '</span></div>'
           : '';
         var mtime = m.created_at ? '<span class="mtime num">' + esc(clock(m.created_at)) + '</span>' : '';
-        return '<li class="cmsg' + fresh + '">' + reply + '<div class="meta">' + badgesHtml(m) + '<b class="who" data-color="' + esc(m.color || '#fff') + '">' + esc(m.username) + '</b>' + mtime + '</div><span class="text">' + renderContent(m.content) + '</span></li>';
+        return '<li class="cmsg' + fresh + '" data-mid="' + esc(m.id == null ? '' : m.id) + '" data-user="' + esc(m.username || '') + '" data-text="' + esc(String(m.content || '').slice(0, 120)) + '">' + reply + '<div class="meta">' + badgesHtml(m) + '<b class="who" data-color="' + esc(m.color || '#fff') + '">' + esc(m.username) + '</b>' + mtime
+          + '<button type="button" class="mon-reply-btn" title="پاسخ به این پیام" aria-label="پاسخ به این پیام">↩ پاسخ</button></div><span class="text">' + renderContent(m.content) + '</span></li>';
       }).join('');
     }
     Array.prototype.forEach.call(chatEl.querySelectorAll('.who'), function (el) {
@@ -224,12 +225,84 @@
   var sendBtn = document.getElementById('monSendBtn');
   var sendErr = document.getElementById('monSendErr');
   var sending = false;
+  var replyTo = null; // { id, username, text } — dock reply target
+  var replyBar = document.getElementById('monReplyBar');
+  var replyText = document.getElementById('monReplyText');
+  function openComposer() {
+    row.hidden = false;
+    toggle.setAttribute('aria-expanded', 'true');
+    input.focus();
+  }
+  function setReply(target) {
+    replyTo = target;
+    if (replyBar) replyBar.hidden = !target;
+    if (target && replyText) {
+      replyText.textContent = 'در پاسخ به ' + target.username + ': ' + target.text;
+    }
+    if (target) openComposer();
+  }
+  var replyCancel = document.getElementById('monReplyCancel');
+  if (replyCancel) replyCancel.addEventListener('click', function () { setReply(null); input.focus(); });
+  // Reply buttons are re-rendered every poll — delegate from the list.
+  chatEl.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('.mon-reply-btn') : null;
+    if (!btn) return;
+    var li = btn.closest('.cmsg');
+    if (!li || !li.getAttribute('data-mid')) return;
+    setReply({
+      id: li.getAttribute('data-mid'),
+      username: li.getAttribute('data-user') || '',
+      text: li.getAttribute('data-text') || '',
+    });
+  });
   toggle.addEventListener('click', function () {
     var open = row.hidden;
     row.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
     if (open) input.focus();
   });
+
+  // Emote picker: channel + global Kick emotes (server payload, cached),
+  // inserted as [emote:id:name] tokens exactly like the cockpit.
+  var emoteBtn = document.getElementById('monEmoteBtn');
+  var emotePop = document.getElementById('monEmotePop');
+  var emoteGrid = document.getElementById('monEmoteGrid');
+  var emoteSearch = document.getElementById('monEmoteSearch');
+  var emoteNone = document.getElementById('monEmoteNone');
+  function renderEmoteGrid() {
+    if (!emoteGrid) return;
+    var q = (emoteSearch && emoteSearch.value || '').trim().toLowerCase();
+    var url = (window.PB && window.PB.emoteUrl) || null;
+    var list = (emotes || []).filter(function (em) {
+      return !q || String(em.name || '').toLowerCase().indexOf(q) !== -1;
+    }).slice(0, 240);
+    emoteGrid.innerHTML = list.map(function (em) {
+      return '<button type="button" class="mon-emote-pick" data-id="' + esc(em.id) + '" data-name="' + esc(em.name) + '" title="' + esc(em.name) + '">'
+        + (url ? '<img src="' + esc(url(em.id)) + '" alt="' + esc(em.name) + '" loading="lazy">' : esc(em.name))
+        + '</button>';
+    }).join('');
+    if (emoteNone) emoteNone.hidden = list.length > 0;
+  }
+  if (emoteBtn && emotePop) {
+    emoteBtn.addEventListener('click', function () {
+      var open = emotePop.hidden;
+      emotePop.hidden = !open;
+      emoteBtn.setAttribute('aria-expanded', String(open));
+      if (open) { renderEmoteGrid(); if (emoteSearch) emoteSearch.focus(); }
+    });
+    if (emoteSearch) emoteSearch.addEventListener('input', renderEmoteGrid);
+    if (emoteGrid) emoteGrid.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.mon-emote-pick') : null;
+      if (!btn) return;
+      var token = '[emote:' + btn.getAttribute('data-id') + ':' + btn.getAttribute('data-name') + '] ';
+      var start = input.selectionStart == null ? input.value.length : input.selectionStart;
+      var end = input.selectionEnd == null ? start : input.selectionEnd;
+      input.value = (input.value.slice(0, start) + token + input.value.slice(end)).slice(0, 500);
+      input.focus();
+      var pos = Math.min(500, start + token.length);
+      try { input.setSelectionRange(pos, pos); } catch (err) { /* older engines */ }
+    });
+  }
   function send() {
     var text = input.value.trim();
     if (!text || sending) return;
@@ -239,13 +312,15 @@
     fetch('/api/monitor/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: token, text: text }),
+      body: JSON.stringify({ token: token, text: text, reply_to_message_id: replyTo ? replyTo.id : undefined }),
       cache: 'no-store',
     })
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
         if (!res.ok) throw new Error((res.d && res.d.message) || 'ارسال ناموفق بود');
         input.value = '';
+        setReply(null);
+        if (emotePop) { emotePop.hidden = true; if (emoteBtn) emoteBtn.setAttribute('aria-expanded', 'false'); }
         tick();
       })
       .catch(function (e) {

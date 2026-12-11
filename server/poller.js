@@ -10,6 +10,51 @@ const { DAY, isBotEnabled, isFeatureEnabled, getSettings, parseKickTime } = requ
 
 const EVERY_MS = 15e3;
 
+// The official /public/v1/channels payload carries NO followers_count
+// (verified against the live API shape), so the dashboard KPI stayed «—»
+// forever. The public channel page payload (kick.com/api/v2/channels/
+// <slug>, same source the directory/emotes already use) does carry
+// followers_count (as a string). Fetch it at most every 10 min per
+// channel, only when the official payload lacked the count; on failure
+// (datacenter IPs sometimes 403) keep the honest «—» and retry later.
+const publicFollowersAt = new Map();
+const PUBLIC_FOLLOWERS_EVERY_MS = 10 * 60e3;
+
+function parsePublicFollowers(data) {
+  const n = Number(data?.followers_count ?? data?.followersCount);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+}
+
+async function fetchPublicFollowers(slug, fetchImpl = fetch) {
+  const clean = String(slug || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  if (!clean) return null;
+  const res = await fetchImpl(`https://kick.com/api/v2/channels/${encodeURIComponent(clean)}`, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', Accept: 'application/json' },
+    signal: AbortSignal.timeout(6000),
+  });
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  const count = parsePublicFollowers(data);
+  if (count === null) return null;
+  return {
+    count,
+    chatroomId: Number(data?.chatroom?.id) || null,
+    avatar: data?.user?.profile_pic || data?.user?.profile_picture || null,
+  };
+}
+
+async function syncPublicFollowers(id) {
+  const last = publicFollowersAt.get(id) || 0;
+  if (Date.now() - last < PUBLIC_FOLLOWERS_EVERY_MS) return;
+  publicFollowersAt.set(id, Date.now());
+  const ch = db.prepare('SELECT slug FROM channels WHERE id = ?').get(id);
+  if (!ch?.slug) return;
+  const got = await fetchPublicFollowers(ch.slug).catch(() => null);
+  if (!got) return;
+  db.prepare('UPDATE channels SET followers_count = ?, followers_updated_at = ?, avatar_url = COALESCE(?, avatar_url), chatroom_id = COALESCE(chatroom_id, ?) WHERE id = ?')
+    .run(got.count, Date.now(), got.avatar ? String(got.avatar).slice(0, 500) : null, got.chatroomId, id);
+}
+
 // Reads each connected streamer's live state from Kick, records a viewer sample for the chart,
 // and sends the due timer messages while the stream is live.
 async function syncChannel(id) {
@@ -28,9 +73,13 @@ async function syncChannel(id) {
     // the dashboard shows «—» instead of a fabricated zero.
     db.prepare('UPDATE channels SET followers_count = ?, followers_updated_at = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?')
       .run(Math.round(followers), Date.now(), avatar ? String(avatar).slice(0, 500) : null, id);
-  } else if (avatar) {
-    db.prepare('UPDATE channels SET avatar_url = COALESCE(avatar_url, ?) WHERE id = ?')
-      .run(String(avatar).slice(0, 500), id);
+  } else {
+    if (avatar) {
+      db.prepare('UPDATE channels SET avatar_url = COALESCE(avatar_url, ?) WHERE id = ?')
+        .run(String(avatar).slice(0, 500), id);
+    }
+    // Official payload has no follower count — public page fallback.
+    await syncPublicFollowers(id).catch((e) => log('warn', 'poll-followers', e.message, id));
   }
 
   const live = !!c.stream?.is_live;
@@ -95,4 +144,4 @@ function start() {
   setInterval(tick, EVERY_MS).unref();
 }
 
-module.exports = { start, flushReminders, runTimers };
+module.exports = { start, flushReminders, runTimers, parsePublicFollowers, fetchPublicFollowers, syncPublicFollowers };

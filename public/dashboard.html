@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=19">
+<link rel="stylesheet" href="/css/app.css?v=20">
 </head>
 <body class="page-dashboard">
 <a class="skip" href="#app">رفتن به داشبورد</a>
@@ -256,11 +256,49 @@
         </section>
 
         <section class="dsec" id="channelpoints" hidden>
-          <h2>چنل‌پوینت‌ها</h2>
-          <div class="cols">
-            <div class="card soon-card" data-feature="channel-points">
-              <h3>مدیریت چنل‌پوینت‌ها</h3>
-              <p>ساخت و مدیریت جایزه‌های چنل‌پوینت Kick و اتصال آن‌ها به دستورها و فروشگاه امتیازی، به‌زودی اضافه می‌شود. این بخش فعلاً نمایشی است و عملکردی ندارد.</p>
+          <div class="dsec-head">
+            <h2>چنل‌پوینت‌های Kick</h2>
+            <button class="btn sm ghost" id="cpRefreshBtn" type="button">تازه‌سازی</button>
+          </div>
+          <p class="muted u-fs13">جایزه‌های بومی چنل‌پوینت Kick و صف درخواست‌های بینندگان — جدا از فروشگاه امتیازی پاتوق.</p>
+          <div class="notice cp-scope-banner" id="cpScopeBanner" hidden></div>
+          <div class="notice bad" id="cpError" hidden></div>
+          <div class="cp-stats" id="cpStats"></div>
+          <div class="card cp-queue-card">
+            <div class="row between">
+              <h3 class="u-m0">صف درخواست‌ها <span class="chip" id="cpPendingCount">۰</span></h3>
+              <small class="muted" id="cpFetchedAt"></small>
+            </div>
+            <div id="cpQueue" class="cp-queue"></div>
+          </div>
+          <div class="cols u-mt14">
+            <div class="card">
+              <h3>جایزه‌ها</h3>
+              <div id="cpRewardList" class="cp-rewards"></div>
+              <p class="muted u-fs13">Kick فقط اجازه‌ی ویرایش و حذف جایزه‌هایی را به هر اپ می‌دهد که همان اپ ساخته باشد؛ جایزه‌های ساخته‌شده در داشبورد خود Kick اینجا دیده می‌شوند اما ممکن است ویرایششان از اینجا ممکن نباشد.</p>
+            </div>
+            <div class="card" id="cpFormCard">
+              <h3 id="cpFormTitle">ساخت جایزه‌ی چنل‌پوینت</h3>
+              <form class="stack" id="cpForm">
+                <input id="cpTitle" maxlength="50" placeholder="عنوان جایزه (حداکثر ۵۰ حرف)" required>
+                <input id="cpDescription" maxlength="200" placeholder="توضیحات (اختیاری، حداکثر ۲۰۰ حرف)">
+                <input id="cpCost" type="number" min="1" step="1" placeholder="هزینه به چنل‌پوینت" required>
+                <label class="cp-field">رنگ جایزه
+                  <input id="cpColor" type="color" value="#B5F23D">
+                </label>
+                <label class="cp-check"><input id="cpInputRequired" type="checkbox"> بیننده باید متن وارد کند</label>
+                <label class="cp-check"><input id="cpSkipQueue" type="checkbox"> بدون صف، خودکار تأیید شود</label>
+                <label class="cp-check"><input id="cpEnabled" type="checkbox" checked> فعال باشد</label>
+                <div class="row">
+                  <button class="btn sm" id="cpSubmit" type="submit">ساخت جایزه</button>
+                  <button class="btn sm ghost" id="cpCancel" type="button" hidden>لغو ویرایش</button>
+                </div>
+              </form>
+              <p class="muted u-fs13">صدای هر جایزه از فهرست جایزه‌ها تنظیم می‌شود؛ نام صدا ذخیره می‌شود تا لایه‌ی هشدار OBS آن را پخش کند.</p>
+            </div>
+            <div class="card">
+              <h3>آخرین درخواست‌ها</h3>
+              <div id="cpRecent"></div>
             </div>
           </div>
         </section>
@@ -562,7 +600,7 @@
 </main>
 
 <script src="/js/common.js?v=13"></script>
-<script src="/js/dashboard.js?v=17"></script>
+<script src="/js/dashboard.js?v=18"></script>
 <script src="/js/support-chat.js?v=3"></script>
 <script src="/js/notifications.js?v=1"></script>
 </body>

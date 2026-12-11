@@ -52,7 +52,13 @@ const kickRedirectUri = cleanUrlOverride(rawKickRedirectOverride);
 const kickRedirectOverrideInvalid = Boolean(rawKickRedirectOverride && !kickRedirectUri);
 
 const DEFAULT_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe';
-const MODERATION_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban';
+// Channel-points scopes ride the opt-in full-access login (scope=moderation)
+// only: the default login must keep working before the Kick developer portal
+// has channel:rewards:* enabled for the app, so they are deliberately NOT in
+// DEFAULT_SCOPES. After enabling them in the portal, one re-login through the
+// full-access link grants them (dashboard channel-points banner links there).
+const REWARDS_SCOPES = 'channel:rewards:read channel:rewards:write';
+const MODERATION_SCOPES = `user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban ${REWARDS_SCOPES}`;
 const MINIMAL_SCOPES = 'user:read channel:read';
 
 module.exports = {
@@ -76,6 +82,7 @@ module.exports = {
     scopes: sanitizeScopes(clean(env.KICK_SCOPES)) || DEFAULT_SCOPES,
     basicScopes: DEFAULT_SCOPES,
     moderationScopes: MODERATION_SCOPES,
+    rewardsScopes: REWARDS_SCOPES,
     minimalScopes: MINIMAL_SCOPES,
   },
   donofa: {

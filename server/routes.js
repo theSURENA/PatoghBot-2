@@ -15,6 +15,7 @@ const telegram = require('./telegram');
 const overlay = require('./overlay');
 const moderation = require('./moderation');
 const rewards = require('./rewards');
+const channelPoints = require('./channel-points');
 const { rateLimit } = require('./ratelimit');
 const { httpError } = require('./errors');
 const { parseFilters } = require('./moderation-filter');
@@ -902,6 +903,53 @@ api.post('/rewards/redemptions/:id/status', (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- Kick channel points (batch 8) ----------
+// Native Kick rewards, not the Patogh points shop above. Permission
+// matrix (batch-2 operational rule): moderators run the queue
+// (accept/reject), toggle/pause rewards and set the sound mapping —
+// that is live-stream operations. Creating, editing fields of, or
+// deleting a reward changes the channel economy and is owner-only.
+api.get('/channel-points', wrap(async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(await channelPoints.overview(req.channel.id));
+}));
+api.post('/channel-points/rewards', requireOwner, wrap(async (req, res) => {
+  const reward = await channelPoints.createReward(req.channel.id, req.body || {});
+  auditReq(req, 'channel_reward_create', `ساخت جایزه چنل‌پوینت: ${reward.title} (${reward.cost})`);
+  res.json({ ok: true, reward });
+}));
+api.patch('/channel-points/rewards/:id', wrap(async (req, res) => {
+  const body = req.body || {};
+  const toggleOnly = Object.keys(body).length > 0
+    && Object.keys(body).every((k) => ['enabled', 'is_enabled', 'is_paused'].includes(k));
+  if (!toggleOnly && req.role !== 'owner' && req.role !== 'admin') {
+    return res.status(403).json({ error: 'forbidden', message: 'ویرایش جایزه چنل‌پوینت فقط برای صاحب کانال است؛ مادریتور می‌تواند آن را روشن/خاموش کند' });
+  }
+  const reward = await channelPoints.updateReward(req.channel.id, req.params.id, body);
+  auditReq(req, 'channel_reward_update', `${toggleOnly ? 'روشن/خاموش‌کردن' : 'ویرایش'} جایزه چنل‌پوینت ${str(req.params.id, 40)}`);
+  res.json({ ok: true, reward });
+}));
+api.delete('/channel-points/rewards/:id', requireOwner, wrap(async (req, res) => {
+  await channelPoints.deleteReward(req.channel.id, req.params.id);
+  auditReq(req, 'channel_reward_delete', `حذف جایزه چنل‌پوینت ${str(req.params.id, 40)}`);
+  res.json({ ok: true });
+}));
+api.post('/channel-points/redemptions/:id/accept', wrap(async (req, res) => {
+  const result = await channelPoints.decideRedemption(req.channel.id, req.params.id, 'accept');
+  auditReq(req, 'channel_redemption_accept', `تأیید درخواست چنل‌پوینت ${str(req.params.id, 40)}`);
+  res.json(result);
+}));
+api.post('/channel-points/redemptions/:id/reject', wrap(async (req, res) => {
+  const result = await channelPoints.decideRedemption(req.channel.id, req.params.id, 'reject');
+  auditReq(req, 'channel_redemption_reject', `رد درخواست چنل‌پوینت ${str(req.params.id, 40)}`);
+  res.json(result);
+}));
+api.put('/channel-points/rewards/:id/sound', (req, res) => {
+  const sound = channelPoints.setSound(req.channel.id, req.params.id, req.body?.sound_key);
+  auditReq(req, 'channel_reward_sound', `صدای جایزه چنل‌پوینت ${str(req.params.id, 40)}: ${sound || 'حذف شد'}`);
+  res.json({ ok: true, sound });
+});
+
 const donofaKeyLimit = rateLimit({ windowMs: 60e3, max: 5 });
 // One key-save path for PUT and POST: same length rule (reject >512, never
 // truncate), same verification, same response. Owner-only: a moderator must
@@ -1014,6 +1062,7 @@ api.get('/social/stats', wrap(async (req, res) => {
         followers: typeof f.count === 'number' ? f.count : null,
         stats_text: f.available ? f.text : null,
         stats_available: !!f.available,
+        stats_reason: f.reason || null,
         fetched_at: f.fetched_at || null,
       };
     });
@@ -1024,6 +1073,7 @@ api.get('/social/stats', wrap(async (req, res) => {
       followers: primary.followers ?? null,
       stats_text: primary.stats_text ?? null,
       stats_available: !!primary.stats_available,
+      stats_reason: primary.stats_reason ?? null,
       fetched_at: primary.fetched_at ?? null,
     };
   });

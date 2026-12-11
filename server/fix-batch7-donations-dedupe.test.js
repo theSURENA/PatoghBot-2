@@ -265,11 +265,11 @@ test('owner label gone from UI; public-fallback label kept; assets bumped', () =
     assert.doesNotMatch(read(rel), /owner_label|goalOwnerLabel|حساب دونوفا:/, rel);
   }
   assert.match(read('server/donofa.js'), /از صفحه عمومی دونوفا/);
-  assert.match(read('public/dashboard.html'), /dashboard\.js\?v=17/);
-  assert.match(read('public/cockpit.html'), /cockpit\.js\?v=16/);
+  assert.match(read('public/dashboard.html'), /dashboard\.js\?v=18/);
+  assert.match(read('public/cockpit.html'), /cockpit\.js\?v=17/);
   assert.match(read('public/cockpit-tg.html'), /cockpit-tg\.js\?v=16/);
   assert.match(read('public/cockpit-tg.html'), /tgEventsList/);
-  assert.match(read('public/monitor.html'), /monitor\.js\?v=10/);
+  assert.match(read('public/monitor.html'), /monitor\.js\?v=11/);
   assert.match(read('public/overlay.html'), /overlay\.js\?v=8/);
   // Unknown-time honesty on every donation surface.
   for (const rel of ['public/js/dashboard.js', 'public/js/cockpit.js', 'public/js/cockpit-tg.js',

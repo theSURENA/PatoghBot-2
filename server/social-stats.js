@@ -177,6 +177,7 @@ async function fetchOne(platform, rawAccount) {
     return {
       platform, handle, url: /^\d{5,25}$/.test(handle) ? `https://discord.com/users/${handle}` : '',
       available: false, text: 'آمار در دسترس نیست', count: null, fetched_at: null,
+      reason: 'برای یوزرنیم شخصی دیسکورد آمار عمومی وجود ندارد — لینک دعوت سرور را بگذارید تا تعداد عضوها نمایش داده شود',
     };
   }
   if (!handle) {
@@ -225,7 +226,10 @@ async function fetchOne(platform, rawAccount) {
       cache.set(key, { at: Date.now(), value: hit.value });
       return hit.value;
     }
-    result = { platform, handle, url, available: false, text: 'آمار در دسترس نیست', count: null, fetched_at: Date.now() };
+    result = {
+      platform, handle, url, available: false, text: 'آمار در دسترس نیست', count: null, fetched_at: Date.now(),
+      reason: 'منبع آمار پاسخ نداد — ممکن است از آی‌پی سرور محدود شده باشد یا آیدی پیدا نشود؛ چند دقیقه دیگر دوباره تلاش کنید',
+    };
   }
   cache.set(key, { at: Date.now(), value: result });
   return result;

@@ -625,5 +625,32 @@ for (const col of ['tf_followers INTEGER', 'profile_checked_at INTEGER']) {
   if (!has) db.exec('ALTER TABLE directory_sync_state ADD COLUMN backoff_until INTEGER');
 }
 
-module.exports = db;
+// Batch 8: Kick native channel points. History is webhook-fed (and merged
+// from the Kick redemptions API); reward definitions stay on Kick, only
+// the local sound mapping is ours. kick_redemption_id is Kick's ULID.
+db.exec(`
+CREATE TABLE IF NOT EXISTS channel_point_redemptions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  kick_redemption_id TEXT NOT NULL,
+  reward_id TEXT NOT NULL DEFAULT '',
+  reward_title TEXT NOT NULL DEFAULT '',
+  username TEXT NOT NULL DEFAULT '',
+  user_id INTEGER,
+  input TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected')),
+  redeemed_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (channel_id, kick_redemption_id)
+);
+CREATE INDEX IF NOT EXISTS channel_point_redemptions_channel ON channel_point_redemptions(channel_id, status, redeemed_at DESC);
+CREATE TABLE IF NOT EXISTS channel_points_sounds (
+  channel_id INTEGER NOT NULL,
+  reward_id TEXT NOT NULL,
+  sound_key TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (channel_id, reward_id)
+);
+`);
 
+module.exports = db;

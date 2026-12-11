@@ -13,6 +13,9 @@
   let dashTgPollTimer = 0;
   let lastDonofaStatus = null;
   let lastDonationsSource = null;
+  let socialStatsState = 'idle'; // idle | loading | done | error
+  let lastSocialList = [];
+  let socialStatsError = null;
 
   const run = (fn) => Promise.resolve().then(fn).catch((e) => toast(e.message, true));
   const line = (left, right) => {
@@ -671,7 +674,7 @@
     renderSongs(d.songs);
     renderSocial(d.social || []);
     if (!demoMode && (d.social || []).some((n) => (n.accounts || []).length || n.handle)) {
-      api('/social/stats').then((r) => { if (r?.items) renderSocial(r.items); }).catch(() => {});
+      loadSocialStats();
     }
     renderMonitor(d.monitor || null);
     if (d.quota) $('#quota').textContent = `${toFa(d.quota.used)} از ${toFa(d.quota.limit)} پیام امروز`;
@@ -882,6 +885,247 @@
     empty(redemptions, { icon: 'trophy', title: 'درخواست خریدی نیست', note: 'درخواست‌های خرید با امتیاز چت اینجا برای تحویل دستی می‌آیند.' });
   }
 
+  // ---------- Kick channel points (batch 8) ----------
+  let cpData = null;
+  let editingCpRewardId = null;
+  let dashRole = 'owner';
+
+  function demoChannelPoints() {
+    const now = Date.now();
+    return {
+      demo: true, scope_ok: true, scope_read: true, scope_write: true, guidance: null, error: null,
+      fetched_at: now,
+      rewards: [
+        { id: 'demo-reward-1', title: 'هایدریت (نمایشی)', description: 'یک لیوان آب بخور', cost: 500, enabled: true, is_paused: false, background_color: '#B5F23D', is_user_input_required: false, should_redemptions_skip_request_queue: false, can_manage: true, sound: 'ding' },
+        { id: 'demo-reward-2', title: 'انتخاب آهنگ بعدی (نمایشی)', description: 'نام آهنگ را بنویس', cost: 2500, enabled: true, is_paused: false, background_color: '#60A5FA', is_user_input_required: true, should_redemptions_skip_request_queue: false, can_manage: true, sound: null },
+        { id: 'demo-reward-3', title: 'هایلایت لحظه (نمایشی)', description: '', cost: 10000, enabled: false, is_paused: false, background_color: '#C084FC', is_user_input_required: false, should_redemptions_skip_request_queue: true, can_manage: true, sound: null },
+      ],
+      pending: [
+        { id: 'demo-redemption-1', reward_id: 'demo-reward-2', reward_title: 'انتخاب آهنگ بعدی (نمایشی)', username: 'DemoViewer', input: 'آهنگ نمونه‌ی نمایشی', status: 'pending', redeemed_at: now - 4 * 60e3 },
+        { id: 'demo-redemption-2', reward_id: 'demo-reward-1', reward_title: 'هایدریت (نمایشی)', username: 'SampleFan', input: '', status: 'pending', redeemed_at: now - 12 * 60e3 },
+      ],
+      recent: [
+        { id: 'demo-redemption-3', reward_id: 'demo-reward-1', reward_title: 'هایدریت (نمایشی)', username: 'DemoViewer', input: '', status: 'accepted', redeemed_at: now - 42 * 60e3 },
+      ],
+      stats: {
+        today: 7, week: 23, pending_stored: 2,
+        top_rewards: [{ title: 'هایدریت (نمایشی)', n: 11 }, { title: 'انتخاب آهنگ بعدی (نمایشی)', n: 8 }],
+        top_redeemers: [{ username: 'DemoViewer', n: 5 }, { username: 'SampleFan', n: 4 }],
+      },
+      sounds: { 'demo-reward-1': 'ding' },
+    };
+  }
+
+  const CP_SOUND_OPTIONS = [
+    ['', 'بدون صدا'], ['ding', 'دینگ'], ['pop', 'پاپ'], ['coin', 'سکه'],
+    ['fanfare', 'فانفار'], ['alert', 'هشدار'], ['chime', 'زنگوله'],
+  ];
+  const CP_STATUS_FA = { pending: 'در صف', accepted: 'تأییدشده', rejected: 'ردشده' };
+
+  function resetCpForm() {
+    editingCpRewardId = null;
+    $('#cpForm')?.reset();
+    if ($('#cpColor')) $('#cpColor').value = '#B5F23D';
+    if ($('#cpEnabled')) $('#cpEnabled').checked = true;
+    if ($('#cpFormTitle')) $('#cpFormTitle').textContent = 'ساخت جایزه‌ی چنل‌پوینت';
+    if ($('#cpSubmit')) $('#cpSubmit').textContent = 'ساخت جایزه';
+    if ($('#cpCancel')) $('#cpCancel').hidden = true;
+  }
+
+  function editCpReward(r) {
+    editingCpRewardId = r.id;
+    $('#cpTitle').value = r.title || '';
+    $('#cpDescription').value = r.description || '';
+    $('#cpCost').value = r.cost ?? '';
+    $('#cpColor').value = r.background_color || '#B5F23D';
+    $('#cpInputRequired').checked = !!r.is_user_input_required;
+    $('#cpSkipQueue').checked = !!r.should_redemptions_skip_request_queue;
+    $('#cpEnabled').checked = r.enabled !== false;
+    $('#cpFormTitle').textContent = `ویرایش «${r.title}»`;
+    $('#cpSubmit').textContent = 'ذخیره تغییرات';
+    $('#cpCancel').hidden = false;
+    location.hash = 'channelpoints';
+    $('#cpTitle').focus({ preventScroll: true });
+  }
+
+  async function decideCp(redemption, decision) {
+    if (demoMode) {
+      cpData.pending = cpData.pending.filter((x) => x.id !== redemption.id);
+      cpData.recent = [{ ...redemption, status: decision === 'accept' ? 'accepted' : 'rejected' }, ...cpData.recent];
+      renderChannelPoints(cpData);
+      toast(decision === 'accept' ? 'درخواست در پیش‌نمایش تأیید شد' : 'درخواست در پیش‌نمایش رد شد');
+      return;
+    }
+    if (decision === 'reject' && !confirm(`درخواست «${redemption.reward_title}» از ${redemption.username} رد شود؟ چنل‌پوینت‌ها به بیننده برمی‌گردد.`)) return;
+    await api(`/channel-points/redemptions/${encodeURIComponent(redemption.id)}/${decision}`, { method: 'POST' });
+    toast(decision === 'accept' ? 'درخواست تأیید شد' : 'درخواست رد شد و امتیاز برگشت');
+    await loadChannelPoints();
+  }
+
+  function renderChannelPoints(d) {
+    cpData = d;
+    const banner = $('#cpScopeBanner');
+    const errBox = $('#cpError');
+    const statsBox = $('#cpStats');
+    const queue = $('#cpQueue');
+    const list = $('#cpRewardList');
+    const recent = $('#cpRecent');
+    if (!queue || !list) return;
+
+    if (banner) {
+      banner.hidden = !!d.scope_ok;
+      banner.replaceChildren();
+      if (!d.scope_ok) {
+        banner.append(el('b', '', 'دسترسی چنل‌پوینت Kick هنوز فعال نیست. '));
+        banner.append(document.createTextNode(
+          'مالک اپ باید در پنل توسعه‌دهنده‌ی Kick (Developer Portal) دو دسترسی channel:rewards:read و channel:rewards:write را برای اپ فعال کند؛ '
+          + 'بعد استریمر یک‌بار با دکمه‌ی زیر دوباره وارد شود تا دسترسی تازه روی حسابش ثبت شود. تا آن موقع جایزه‌ای از Kick خوانده نمی‌شود و چیزی ساختگی نمایش داده نمی‌شود.',
+        ));
+        const a = el('a', 'btn sm', 'ورود دوباره با دسترسی کامل Kick');
+        a.href = '/auth/kick/start?role=streamer&scope=moderation';
+        banner.append(el('div', 'u-mt10'), a);
+      }
+    }
+    if (errBox) {
+      errBox.hidden = !d.error;
+      errBox.textContent = d.error || '';
+    }
+    if ($('#cpFetchedAt')) {
+      $('#cpFetchedAt').textContent = d.demo ? 'داده‌ی نمایشی' : (d.fetched_at ? freshnessText(d.fetched_at) : '');
+    }
+    if ($('#cpPendingCount')) $('#cpPendingCount').textContent = toFa((d.pending || []).length);
+    // Moderators run queue/toggle/sound; create/edit/delete is owner-only.
+    if ($('#cpFormCard')) $('#cpFormCard').hidden = dashRole === 'moderator';
+
+    if (statsBox) {
+      statsBox.replaceChildren();
+      const st = d.stats || {};
+      const card = (label, value, note) => {
+        const c = el('div', 'cp-stat');
+        c.append(el('small', 'muted', label), el('b', 'num', value));
+        if (note) c.append(el('small', 'muted', note));
+        return c;
+      };
+      statsBox.append(
+        card('درخواست امروز', toFa(st.today || 0)),
+        card('درخواست ۷ روز اخیر', toFa(st.week || 0)),
+        card('در صف انتظار', toFa((d.pending || []).length)),
+        card('محبوب‌ترین جایزه (هفته)', st.top_rewards?.[0] ? `${st.top_rewards[0].title} · ${toFa(st.top_rewards[0].n)} بار` : '—'),
+        card('فعال‌ترین بیننده (هفته)', st.top_redeemers?.[0] ? `${st.top_redeemers[0].username} · ${toFa(st.top_redeemers[0].n)} بار` : '—'),
+      );
+    }
+
+    queue.replaceChildren();
+    (d.pending || []).forEach((r) => {
+      const row = el('div', 'cp-queue-row');
+      const info = el('div', 'grow');
+      info.append(
+        el('b', '', `${r.username || 'ناشناس'} · ${r.reward_title || 'جایزه'}`),
+        el('div', 'muted', r.input ? `متن بیننده: ${r.input}` : 'بدون متن'),
+        el('small', 'muted', r.redeemed_at ? `${ago(r.redeemed_at)} · ${dateTimeText(r.redeemed_at)}` : 'زمان نامشخص'),
+      );
+      const acts = el('div', 'cp-queue-acts');
+      const accept = actBtn('تأیید', () => decideCp(r, 'accept'), 'kick cp-big-btn');
+      const reject = actBtn('رد و بازپرداخت', () => decideCp(r, 'reject'), 'danger cp-big-btn');
+      acts.append(accept, reject);
+      row.append(info, acts);
+      queue.append(row);
+    });
+    empty(queue, d.scope_ok
+      ? { icon: 'trophy', title: 'صف درخواست خالی است', note: 'وقتی بیننده‌ای جایزه‌ی چنل‌پوینت بگیرد، درخواستش اینجا برای تأیید یا رد می‌آید.' }
+      : { icon: 'trophy', title: 'صف در دسترس نیست', note: 'پس از فعال‌شدن دسترسی چنل‌پوینت در Kick و ورود دوباره، صف درخواست‌ها اینجا دیده می‌شود.' });
+
+    list.replaceChildren();
+    (d.rewards || []).forEach((r) => {
+      const row = el('div', 'cp-reward');
+      const dot = el('span', 'cp-dot');
+      dot.style.background = r.background_color || 'var(--g)';
+      const info = el('div', 'grow');
+      const flags = [
+        r.enabled ? 'فعال' : 'خاموش',
+        r.is_paused ? 'متوقف' : '',
+        r.is_user_input_required ? 'متن لازم دارد' : '',
+        r.should_redemptions_skip_request_queue ? 'بدون صف' : '',
+        r.can_manage === false ? 'ساخته‌ی اپ دیگر' : '',
+      ].filter(Boolean).join(' · ');
+      info.append(
+        el('b', '', `${r.title} · ${fmt(r.cost || 0)} چنل‌پوینت`),
+        el('div', 'muted', r.description || 'بدون توضیحات'),
+        el('small', 'muted', flags),
+      );
+      const soundSel = el('select', 'cp-sound');
+      soundSel.setAttribute('aria-label', `صدای جایزه ${r.title}`);
+      const opts = [...CP_SOUND_OPTIONS];
+      if (r.sound && !opts.some(([v]) => v === r.sound)) opts.push([r.sound, r.sound]);
+      opts.forEach(([value, label]) => {
+        const o = el('option', '', label);
+        o.value = value;
+        if ((r.sound || '') === value) o.selected = true;
+        soundSel.append(o);
+      });
+      soundSel.addEventListener('change', () => run(async () => {
+        if (demoMode) { r.sound = soundSel.value || null; toast('صدا در پیش‌نمایش ذخیره شد'); return; }
+        await api(`/channel-points/rewards/${encodeURIComponent(r.id)}/sound`, { method: 'PUT', body: { sound_key: soundSel.value } });
+        toast(soundSel.value ? 'صدای جایزه ذخیره شد' : 'صدای جایزه حذف شد');
+      }));
+      const acts = el('div', 'row cp-reward-acts');
+      acts.append(
+        toggle(r.enabled, async (enabled) => {
+          if (demoMode) { r.enabled = enabled; renderChannelPoints(cpData); return; }
+          await api(`/channel-points/rewards/${encodeURIComponent(r.id)}`, { method: 'PATCH', body: { enabled } });
+          await loadChannelPoints();
+        }),
+        soundSel,
+      );
+      if (dashRole !== 'moderator') {
+        acts.append(
+          actBtn('ویرایش', () => editCpReward(r)),
+          actBtn('حذف', async () => {
+            if (!confirm(`جایزه‌ی «${r.title}» از Kick حذف شود؟`)) return;
+            if (demoMode) {
+              cpData.rewards = cpData.rewards.filter((x) => x.id !== r.id);
+              renderChannelPoints(cpData);
+              toast('جایزه در پیش‌نمایش حذف شد');
+              return;
+            }
+            await api(`/channel-points/rewards/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
+            if (editingCpRewardId === r.id) resetCpForm();
+            toast('جایزه حذف شد');
+            await loadChannelPoints();
+          }, 'danger'),
+        );
+      }
+      row.append(dot, info, acts);
+      list.append(row);
+    });
+    empty(list, d.scope_ok
+      ? { icon: 'trophy', title: 'هنوز جایزه‌ی چنل‌پوینتی نیست', note: 'اولین جایزه را از فرم کنار بسازید تا بینندگان با چنل‌پوینت Kick بگیرندش.' }
+      : { icon: 'trophy', title: 'جایزه‌ها خوانده نمی‌شوند', note: 'دسترسی channel:rewards:read/write هنوز روی حساب استریمر نیست.' });
+
+    if (recent) {
+      recent.replaceChildren();
+      (d.recent || []).slice(0, 12).forEach((r) => {
+        const info = el('div', 'grow');
+        info.append(
+          el('span', '', `${r.username || 'ناشناس'} · ${r.reward_title || 'جایزه'}`),
+          el('small', 'muted u-ms8', `· ${CP_STATUS_FA[r.status] || r.status}${r.redeemed_at ? ` · ${dateTimeText(r.redeemed_at)}` : ''}`),
+        );
+        recent.append(line(info, el('small', 'muted', r.input || '')));
+      });
+      empty(recent, { icon: 'clock', title: 'درخواستی ثبت نشده', note: 'تاریخچه‌ی درخواست‌های چنل‌پوینت از وب‌هوک Kick اینجا جمع می‌شود.' });
+    }
+  }
+
+  async function loadChannelPoints() {
+    if (demoMode) { renderChannelPoints(demoChannelPoints()); return; }
+    try {
+      renderChannelPoints(await api('/channel-points'));
+    } catch (e) {
+      const errBox = $('#cpError');
+      if (errBox) { errBox.hidden = false; errBox.textContent = e.message || 'گرفتن چنل‌پوینت‌ها ناموفق بود'; }
+    }
+  }
+
   async function loadOverlay() {
     const data = await api('/overlay/token');
     $('#overlayStatus').textContent = data.enabled ? 'پیوند فعال است؛ برای نمایش دوباره، پیوند تازه بسازید.' : 'اورلی خاموش است';
@@ -922,11 +1166,50 @@
 
   function socialAccountsForRender(n) {
     if (Array.isArray(n.accounts) && n.accounts.length) return n.accounts;
-    if (n.handle) return [{ label: '', handle: n.handle, url: n.url, followers: n.followers, stats_text: n.stats_text, stats_available: n.stats_available, fetched_at: n.fetched_at }];
+    if (n.handle) return [{ label: '', handle: n.handle, url: n.url, followers: n.followers, stats_text: n.stats_text, stats_available: n.stats_available, stats_reason: n.stats_reason || null, fetched_at: n.fetched_at }];
     return [];
   }
 
+  // Unavailable social stats: show the server's reason (stats_reason)
+  // and a retry that re-calls /social/stats; while fetching, show a
+  // loading line instead of flashing «آمار در دسترس نیست».
+  function socialUnavailableNode(a, compact = false) {
+    const wrap = el('div', 'social-unavailable');
+    if (socialStatsState === 'loading') {
+      wrap.append(el(compact ? 'small' : 'div', 'muted social-loading', 'در حال گرفتن آمار…'));
+      return wrap;
+    }
+    wrap.append(el(compact ? 'small' : 'div', 'muted', demoMode ? 'آمار در پیش‌نمایش در دسترس نیست.' : 'آمار در دسترس نیست.'));
+    const reason = a?.stats_reason || socialStatsError;
+    if (reason && !demoMode) wrap.append(el('small', 'muted social-reason', reason));
+    if (!demoMode) {
+      const retry = el('button', 'btn sm ghost social-retry', 'تلاش دوباره');
+      retry.type = 'button';
+      retry.addEventListener('click', () => run(loadSocialStats));
+      wrap.append(retry);
+    }
+    return wrap;
+  }
+
+  async function loadSocialStats() {
+    if (demoMode || socialStatsState === 'loading') return;
+    socialStatsState = 'loading';
+    socialStatsError = null;
+    renderSocial(lastSocialList);
+    try {
+      const r = await api('/social/stats');
+      socialStatsState = 'done';
+      if (r?.items) renderSocial(r.items);
+      else renderSocial(lastSocialList);
+    } catch (e) {
+      socialStatsState = 'error';
+      socialStatsError = e.message || 'گرفتن آمار شبکه‌های اجتماعی ناموفق بود';
+      renderSocial(lastSocialList);
+    }
+  }
+
   function renderSocial(list) {
+    lastSocialList = list || [];
     const box = $('#socialList');
     const grid = $('#dashSocialGrid');
     if (box) {
@@ -952,7 +1235,8 @@
           }
           info.append(el('div', 'muted', `دستورها: ${(n.commands || []).map((c) => `!${c}`).join('، ')}`));
           const value = socialValueText(a);
-          info.append(el('div', 'muted', value || 'آمار در دسترس نیست.'));
+          if (value) info.append(el('div', 'muted', value));
+          else info.append(socialUnavailableNode(a));
           if (value && a.fetched_at) info.append(el('div', 'muted social-fetched', `آمار گرفته‌شده ${ago(a.fetched_at)}`));
           box.append(line(info, el('small', 'muted ltr', `@${a.handle}`)));
         });
@@ -980,9 +1264,9 @@
             el('span', 'ltr', `@${a.handle}`),
           );
           const value = socialValueText(a);
-          const val = el('b', '', value || 'آمار در دسترس نیست');
           const note = el('small', '', `دستورها: ${(n.commands || []).map((c) => `!${c}`).join('، ')}`);
-          card.append(head, val, note);
+          if (value) card.append(head, el('b', '', value), note);
+          else card.append(head, socialUnavailableNode(a, true), note);
           if (value && a.fetched_at) card.append(el('small', 'muted social-fetched', `آمار گرفته‌شده ${ago(a.fetched_at)}`));
           grid.append(card);
         });
@@ -1076,6 +1360,7 @@
       a.textContent = 'اتصال با دسترسی مادریشن';
       scopeNotice.append(a);
     }
+    dashRole = me.role || 'owner';
     $('#chName').textContent = me.channel.slug;
     if ($('#chAvatarWrap')) {
       $('#chAvatarWrap').replaceChildren(avatarNode(me.avatar_url || me.own_channel?.avatar_url || me.channel?.avatar_url, me.channel.slug, 'user-avatar'));
@@ -1099,6 +1384,7 @@
       loadDonationSettings(),
       ...(me.role === 'moderator' ? [] : [loadModerators()]),
       loadRewards(),
+      loadChannelPoints(),
       loadOverlay(),
       loadReports(),
       loadHistory(),
@@ -1541,6 +1827,43 @@
   });
   $('#rewardCancel')?.addEventListener('click', resetRewardForm);
 
+  $('#cpRefreshBtn')?.addEventListener('click', () => run(loadChannelPoints));
+  $('#cpCancel')?.addEventListener('click', resetCpForm);
+  $('#cpForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      const body = {
+        title: $('#cpTitle').value.trim(),
+        description: $('#cpDescription').value.trim(),
+        cost: Number($('#cpCost').value),
+        background_color: $('#cpColor').value,
+        is_user_input_required: $('#cpInputRequired').checked,
+        should_redemptions_skip_request_queue: $('#cpSkipQueue').checked,
+        enabled: $('#cpEnabled').checked,
+      };
+      if (demoMode) {
+        if (editingCpRewardId) {
+          const r = cpData.rewards.find((x) => x.id === editingCpRewardId);
+          if (r) Object.assign(r, body);
+          toast('جایزه در پیش‌نمایش ویرایش شد');
+        } else {
+          cpData.rewards.push({ id: `demo-reward-${Date.now()}`, is_paused: false, can_manage: true, sound: null, ...body });
+          toast('جایزه در پیش‌نمایش ساخته شد');
+        }
+        resetCpForm();
+        renderChannelPoints(cpData);
+        return;
+      }
+      const id = editingCpRewardId;
+      await api(id ? `/channel-points/rewards/${encodeURIComponent(id)}` : '/channel-points/rewards', {
+        method: id ? 'PATCH' : 'POST', body,
+      });
+      resetCpForm();
+      toast(id ? 'جایزه ویرایش شد' : 'جایزه ساخته شد');
+      await loadChannelPoints();
+    });
+  });
+
   $('#pointsAdjustForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
     run(async () => {
@@ -1780,6 +2103,8 @@
         if (m.type === 'counters') {
           clearTimeout(debounce);
           debounce = setTimeout(() => run(loadDashboard), 300);
+        } else if (m.type === 'channel_points') {
+          run(loadChannelPoints);
         } else if (m.type === 'songs') {
           renderSongs(m.data);
         } else if (m.type === 'raffle' || m.type === 'poll') {
@@ -1946,6 +2271,7 @@
       ] },
     ]);
     renderMonitor(null);
+    renderChannelPoints(demoChannelPoints());
     $('#overlayStatus').textContent = 'در حالت پیش‌نمایش، ساخت پیوند واقعی پس از ورود با Kick فعال می‌شود.';
     PB.guardSoon();
   }

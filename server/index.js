@@ -218,8 +218,11 @@ try {
     if (!channelId) return res.status(401).json({ error: 'not_authorized', message: 'توکن مانیتور معتبر نیست' });
     const text = String(req.body?.text || '').trim().slice(0, 500);
     if (!text) return res.status(400).json({ error: 'empty_text', message: 'متن پیام خالی است' });
+    // Reply support: same reply_to_message_id mechanism as cockpit send;
+    // bot.say only honours it when the message belongs to this channel.
+    const replyTo = String(req.body?.reply_to_message_id || '').trim().slice(0, 64) || null;
     try {
-      const id = await bot.say(channelId, text, { as: 'channel' });
+      const id = await bot.say(channelId, text, { as: 'channel', replyTo });
       res.json({ ok: true, id });
     } catch (e) {
       log('warn', 'server', `monitor send failed: ${e.message}`);
