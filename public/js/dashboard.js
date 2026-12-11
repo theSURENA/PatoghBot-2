@@ -1,5 +1,5 @@
 (function () {
-  const { $, $$, el, api, toast, fmt, toFa, ago, freshnessText, countUp, ring, emptyState, skeletonList, formatKickOAuthFailure } = PB;
+  const { $, $$, el, api, toast, fmt, toFa, ago, freshnessText, countUp, ring, avatarNode, emptyState, skeletonList, formatKickOAuthFailure } = PB;
   let prefix = '!';
   let debounce = 0;
   let editingCommandId = null;
@@ -318,6 +318,8 @@
     const target = Number(g.target) || 0;
     const cur = Number(g.current) || 0;
     const pct = target > 0 ? Math.min(100, Math.round((cur / target) * 100)) : 0;
+    const remain = target > 0 ? Math.max(0, target - cur) : null;
+    const remainText = remain === null ? 'هدفی تنظیم نشده' : (remain === 0 ? 'هدف تکمیل شد ✓' : `${fmt(remain)} تومان`);
     $('#goalTitle').textContent = g.title || 'هدف دونیت';
     // Donofa account label (server adds owner_label to the goal payload):
     // show it when present, silently skip when absent.
@@ -332,6 +334,14 @@
     $('#goalPct').textContent = target > 0 ? `${toFa(pct)}٪` : '—';
     ring($('#ringBar'), pct);
     if ($('#dashGoalBar')) $('#dashGoalBar').style.width = `${pct}%`;
+    if ($('#goalRemain')) $('#goalRemain').textContent = remainText;
+
+    if ($('#ovGoalTitle')) $('#ovGoalTitle').textContent = g.title || 'هدف دونیت';
+    if ($('#ovGoalAmt')) countUp($('#ovGoalAmt'), cur);
+    if ($('#ovGoalTarget')) countUp($('#ovGoalTarget'), target);
+    if ($('#ovGoalPct')) $('#ovGoalPct').textContent = target > 0 ? `${toFa(pct)}٪` : '—';
+    if ($('#ovGoalBar')) $('#ovGoalBar').style.width = `${pct}%`;
+    if ($('#ovGoalRemain')) $('#ovGoalRemain').textContent = remainText;
   }
 
   function renderSetupReminder(setup) {
@@ -364,7 +374,15 @@
   }
 
   function renderCounters(c) {
-    $$('[data-k]').forEach((n) => countUp(n, c[n.dataset.k] || 0));
+    $$('[data-k]').forEach((n) => {
+      const val = c[n.dataset.k];
+      if (val === null || val === undefined) {
+        n.textContent = '—';
+        delete n.dataset.v;
+        return;
+      }
+      countUp(n, val);
+    });
     const lb = $('#liveBtn');
     if (lb) lb.hidden = !c.live;
   }
@@ -444,6 +462,7 @@
       empty(top, { icon: 'heart', title: 'داده‌ای از برترین‌ها نیست', note: 'پس از دریافت دونیت‌ها، فهرست برترین حامیان اینجا ظاهر می‌شود.' });
     }
 
+    renderDashEvents(d.donations || []);
     renderGoal(d.goal);
     renderSongs(d.songs);
     renderSocial(d.social || []);
@@ -661,31 +680,64 @@
     $('#overlayRevoke').disabled = !data.enabled;
   }
 
+  function renderDashEvents(donations) {
+    const box = $('#dashEvents');
+    if (!box) return;
+    box.replaceChildren();
+    (donations || []).slice(0, 6).forEach((x) => {
+      const row = el('div', 'ev ev-don');
+      row.append(el('span', 'sensitive', `دونیت ${x.donor} · ${fmt(x.amount)} تومان${x.message ? ` — ${x.message}` : ''}`));
+      box.append(row);
+    });
+    if (!box.children.length) {
+      empty(box, { icon: 'heart', title: 'هنوز رویدادی ثبت نشده', note: 'دونیت‌ها و رویدادهای زنده اینجا نمایش داده می‌شوند.' });
+    }
+  }
+
   // Social links (round-4 §9): the server never invents follower counts —
   // every network shows its link (or «ثبت نشده») and «آمار در دسترس نیست».
   function renderSocial(list) {
     const box = $('#socialList');
-    if (!box) return;
-    box.replaceChildren();
-    (list || []).forEach((n) => {
-      const info = el('div', 'grow');
-      const label = el('b', '', n.label);
-      info.append(label);
-      if (n.url) {
-        const a = el('a', 'ltr', n.url);
-        a.href = n.url;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        info.append(el('div', 'muted', `دستورها: ${(n.commands || []).map((c) => `!${c}`).join('، ')}`));
-        info.append(a);
-      } else {
-        info.append(el('div', 'muted', 'آیدی ثبت نشده — دستوری ساخته نمی‌شود.'));
+    const grid = $('#dashSocialGrid');
+    if (box) {
+      box.replaceChildren();
+      (list || []).forEach((n) => {
+        const info = el('div', 'grow');
+        const label = el('b', '', n.label);
+        info.append(label);
+        if (n.url) {
+          const a = el('a', 'ltr', n.url);
+          a.href = n.url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          info.append(el('div', 'muted', `دستورها: ${(n.commands || []).map((c) => `!${c}`).join('، ')}`));
+          info.append(a);
+        } else {
+          info.append(el('div', 'muted', 'آیدی ثبت نشده — دستوری ساخته نمی‌شود.'));
+        }
+        info.append(el('div', 'muted', typeof n.followers === 'number' ? `${fmt(n.followers)} دنبال‌کننده` : 'آمار دنبال‌کننده در دسترس نیست.'));
+        box.append(line(info, el('small', 'muted', n.handle ? `@${n.handle}` : '—')));
+      });
+      if (!box.children.length) {
+        box.append(el('p', 'empty', 'شبکه‌ای ثبت نشده است.'));
       }
-      info.append(el('div', 'muted', 'آمار دنبال‌کننده در دسترس نیست.'));
-      box.append(line(info, el('small', 'muted', n.handle ? `@${n.handle}` : '—')));
-    });
-    if (!box.children.length) {
-      box.append(el('p', 'empty', 'شبکه‌ای ثبت نشده است.'));
+    }
+    if (grid) {
+      grid.replaceChildren();
+      (list || []).forEach((n) => {
+        const card = el('article', 'social-stat-card');
+        const head = el('div', 'social-stat-head');
+        head.append(el('span', '', n.label), el('span', 'ltr', n.handle ? `@${n.handle}` : 'ثبت نشده'));
+        const val = el('b', '', typeof n.followers === 'number' ? `${fmt(n.followers)} دنبال‌کننده` : 'آمار در دسترس نیست');
+        const note = el('small', '', n.url
+          ? `دستورها: ${(n.commands || []).map((c) => `!${c}`).join('، ')}`
+          : 'برای ساخت دستور چت آیدی را ثبت کنید');
+        card.append(head, val, note);
+        grid.append(card);
+      });
+      if (!grid.children.length) {
+        grid.append(el('p', 'empty', 'شبکه‌ای ثبت نشده است.'));
+      }
     }
   }
 
@@ -782,6 +834,9 @@
       }
     }
     $('#chName').textContent = me.channel.slug;
+    if ($('#chAvatarWrap')) {
+      $('#chAvatarWrap').replaceChildren(avatarNode(me.avatar_url || me.own_channel?.avatar_url || me.channel?.avatar_url, me.channel.slug, 'user-avatar'));
+    }
     $('#planName').textContent = me.plan.name;
     if (me.role === 'moderator') {
       document.querySelectorAll('[data-owner-only]').forEach((n) => { n.hidden = true; });
@@ -813,9 +868,39 @@
           ]).then(([tgRes, st]) => renderDashTgQuick(tgRes, st?.telegram_ready !== false)),
         ]
       : [];
-    await Promise.all([loadDashboard(), loadCommands(), loadBuiltins(), loadTimers(), loadRafflesAndPolls(), ...ownerTasks]);
+    await Promise.all([loadDashboard(), loadCommands(), loadBuiltins(), loadTimers(), loadRafflesAndPolls(), loadModChannels(me.channel.slug), ...ownerTasks]);
     PB.guardSoon();
     connect();
+  }
+
+  async function loadModChannels(currentSlug) {
+    const card = $('#dashModChannelsCard');
+    const list = $('#dashModChannels');
+    if (!card || !list || demoMode) return;
+    try {
+      const d = await api('/moderator/channels');
+      const items = (d?.items || []).filter((c) => c.slug && c.slug !== currentSlug);
+      if (!items.length) {
+        card.hidden = true;
+        return;
+      }
+      card.hidden = false;
+      list.replaceChildren(...items.map((c) => {
+        const btn = el('button', 'chan-card');
+        btn.type = 'button';
+        const top = el('div', 'chan-top');
+        top.append(el('b', 'ltr', `@${c.slug}`), el('span', `status ${c.is_live ? 'ok' : ''}`, c.is_live ? 'زنده' : 'آفلاین'));
+        btn.append(top);
+        if (c.stream_title) btn.append(el('div', 'chan-title', c.stream_title));
+        btn.addEventListener('click', () => run(async () => {
+          await api('/moderator/switch', { method: 'POST', body: { slug: c.slug } });
+          location.reload();
+        }));
+        return btn;
+      }));
+    } catch {
+      card.hidden = true;
+    }
   }
 
   function initWorkspaceTabs() {
@@ -1391,6 +1476,21 @@
     toast('پیوند مانیتور لغو شد');
   }));
 
+  $('#refreshSocialBtn')?.addEventListener('click', () => run(async () => {
+    if (demoMode) {
+      toast('آمار شبکه‌های اجتماعی به‌روز شد');
+      return;
+    }
+    const btn = $('#refreshSocialBtn');
+    btn.disabled = true;
+    try {
+      await loadDashboard();
+      toast('شبکه‌های اجتماعی به‌روز شد');
+    } finally {
+      btn.disabled = false;
+    }
+  }));
+
   $('#logoutBtn')?.addEventListener('click', () => run(async () => {
     await api('/logout', { method: 'POST' });
     location.href = '/dashboard.html';
@@ -1428,6 +1528,7 @@
     $('#notice').hidden = false;
     $('#notice').textContent = 'پیش‌نمایش داشبورد فعال است — داده‌ها نمایشی هستند و از کانال واقعی نمی‌آیند.';
     $('#chName').textContent = 'PatoghDemo';
+    if ($('#chAvatarWrap')) $('#chAvatarWrap').replaceChildren(avatarNode(null, 'PatoghDemo', 'user-avatar'));
     $('#planName').textContent = 'پرو (پیش‌نمایش)';
     if ($('#dashUpdated')) $('#dashUpdated').textContent = 'پیش‌نمایش — دادهٔ واقعی نیست';
     initWorkspaceTabs();
@@ -1470,7 +1571,7 @@
     ], 'pro');
 
     renderCounters({
-      live: true, viewers: 348, peak_viewers: 412, known_viewers: 1890, chat_today: 1245,
+      live: true, viewers: 348, followers_count: 1420, peak_viewers: 412, known_viewers: 1890, chat_today: 1245,
       watch_tickets: 642, follows: 1420, subs: 68, gifted_subs: 19, donations_count: 14,
       donations_total: 2450000, returning_24h: 84, absent_3d: 29,
     });
@@ -1490,11 +1591,16 @@
       p.append(el('b', '', `${toFa(i + 1)}. ${u.username}`), el('small', '', `سطح ${toFa(u.level)} · XP ${toFa(u.experience)} · استریک ${toFa(u.streak_days)} شب`));
       lb.append(line(p, el('span', 'num', `${fmt(u.points)} امتیاز`)));
     });
+    const demoDonations = [
+      { donor: 'DemoFan', amount: 350000, message: 'خسته نباشی سلطان!' },
+      { donor: 'Niloofar', amount: 200000, message: 'به عشق بچه‌های چت' },
+    ];
+    renderDashEvents(demoDonations);
     const dons = $('#donationsList');
-    dons.replaceChildren(
-      line(el('span', 'sensitive', 'DemoFan — خسته نباشی سلطان!'), el('span', 'num sensitive', `${fmt(350000)} تومان`)),
-      line(el('span', 'sensitive', 'Niloofar — به عشق بچه‌های چت'), el('span', 'num sensitive', `${fmt(200000)} تومان`)),
-    );
+    dons.replaceChildren(...demoDonations.map((x) => line(
+      el('span', 'sensitive', `${x.donor} — ${x.message}`),
+      el('span', 'num sensitive', `${fmt(x.amount)} تومان`),
+    )));
     const cmds = $('#cmdList');
     cmds.replaceChildren(
       line(el('div', '', '!دیسکورد — لینک سرور دیسکورد'), el('small', 'muted', '۱۲۴ بار')),

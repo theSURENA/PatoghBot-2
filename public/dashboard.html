@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>داشبورد | PatoghBot</title>
-<meta name="theme-color" content="#050807">
+<meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=9">
+<link rel="stylesheet" href="/css/app.css?v=13">
 </head>
 <body class="page-dashboard">
 <a class="skip" href="#app">رفتن به داشبورد</a>
@@ -27,7 +27,6 @@
   <div class="grow"></div>
   <div class="row">
     <a class="btn sm kick" href="/cockpit.html">کاکپیت زنده</a>
-    <button class="btn sm ghost" id="logoutBtn" type="button" hidden>خروج</button>
   </div>
 </header>
 
@@ -52,6 +51,10 @@
   <section class="card stack" id="dashSkeleton" hidden aria-label="در حال بارگذاری داشبورد"></section>
 
   <div id="app" hidden>
+    <div class="mod-mode-bar u-mt8" id="dashModModeBar" hidden>
+      <span>شما اکنون در <b>حالت مادریتوری</b> کانال <bdi class="ltr" id="dashModTargetSlug">—</bdi> هستید (با توکن و هویت خودتان).</span>
+      <button class="btn sm ghost" id="dashExitModBtn" type="button">بازگشت به کانال خودم</button>
+    </div>
     <div class="notice" id="notice" hidden></div>
     <div class="notice bad" id="scopeNotice" hidden></div>
 
@@ -62,7 +65,10 @@
             <small>کانال متصل</small>
             <span class="chip on" id="planName">—</span>
           </div>
-          <h1 class="ltr" id="chName">—</h1>
+          <div class="dash-profile-row">
+            <div id="chAvatarWrap"></div>
+            <h1 class="ltr" id="chName">—</h1>
+          </div>
           <div class="dash-meta">
             <span class="status" id="botState"><i></i><span>—</span></span>
             <span class="status" id="donofaState"><i></i><span>—</span></span>
@@ -72,6 +78,7 @@
             <a class="btn sm" id="liveBtn" href="/cockpit.html" hidden>کاکپیت لایو — زنده</a>
             <a class="btn sm ghost" href="/connections.html">مرکز اتصال‌ها</a>
             <a class="btn sm ghost" href="/auth/kick/start?role=bot">اتصال حساب ربات</a>
+            <button class="btn sm ghost" id="modLogoutBtn" type="button" hidden>خروج از حساب</button>
           </div>
         </div>
 
@@ -90,7 +97,14 @@
           <a href="#moderators-sec" data-owner-only>مادریتورها</a>
           <a href="#plans-sec" data-owner-only>پلن</a>
           <a href="#overlays" data-owner-only>هشدارهای OBS</a>
+          <a href="/smart.html">پاتوق باهوش</a>
         </nav>
+
+        <div class="smart-promo-card">
+          <div class="row between"><b>پاتوق باهوش</b><span class="badge ok">آینده</span></div>
+          <small class="muted">ابزارهای هوشمند آینده PatoghBot در حال ساخت</small>
+          <a class="btn sm ghost" href="/smart.html">مشاهده بخش</a>
+        </div>
       </aside>
 
       <div class="dash-main">
@@ -128,6 +142,7 @@
           </div>
           <div class="kpis" id="counters">
             <div class="kpi"><small>بیننده‌ی لحظه‌ای</small><b class="num" data-k="viewers">—</b></div>
+            <div class="kpi"><small>فالوئرهای کیک</small><b class="num" data-k="followers_count">—</b></div>
             <div class="kpi"><small>اوج بیننده (این استریم)</small><b class="num" data-k="peak_viewers">—</b></div>
             <div class="kpi"><small>بیننده‌های شناخته‌شده</small><b class="num" data-k="known_viewers">—</b></div>
             <div class="kpi"><small>پیام چت امروز</small><b class="num" data-k="chat_today">—</b></div>
@@ -144,12 +159,12 @@
           <section class="card u-mt14" id="dashConnCard">
             <div class="row between">
               <div>
-                <h3 class="u-m0">اتصال‌ها و سلامت سرویس</h3>
-                <p class="muted u-m600">Kick، مادریتور PATOGHbot، تلگرام و کلید Donofa را یک‌جا مدیریت و آزمایش کنید.</p>
+                <h3 class="u-m0">وضعیت اتصال‌ها و سلامت سرویس</h3>
+                <p class="muted u-m600">Kick، حضور PATOGHbot در چت و مادریتور شدن، تلگرام و کلید Donofa را یک‌جا ببینید.</p>
               </div>
               <a class="btn sm kick" href="/connections.html">مدیریت اتصال‌ها</a>
             </div>
-            <div class="row u-mt10" id="dashConnChips"></div>
+            <div class="dash-conn-grid" id="dashConnChips"></div>
             <div class="tg-quick-connect" id="dashTgQuick" data-owner-only>
               <div class="row u-gap8">
                 <span class="status" id="dashTgBadge"><i></i><span>تلگرام متصل نیست</span></span>
@@ -158,6 +173,51 @@
               <div class="row u-gap8" id="dashTgActions"></div>
             </div>
           </section>
+
+          <section class="card u-mt14" id="dashModChannelsCard" hidden>
+            <div class="row between">
+              <div>
+                <h3 class="u-m0">کانال‌هایی که مادریتورشان هستید</h3>
+                <p class="muted u-m600">بدون نیاز به ورود دوباره، با نام و توکن خودتان وارد حالت مادریتوری این کانال‌ها شوید.</p>
+              </div>
+              <a class="btn sm ghost" href="/moderator.html">فهرست کامل</a>
+            </div>
+            <div class="mod-switch-list" id="dashModChannels"></div>
+          </section>
+
+          <div class="cols u-mt14">
+            <section class="card" id="dashEventsCard">
+              <div class="row between">
+                <h3 class="u-m0">آخرین رویدادها</h3>
+                <small class="muted">فالو، ساب و دونیت</small>
+              </div>
+              <div class="event-feed u-mt10" id="dashEvents"></div>
+            </section>
+            <section class="card" id="dashSocialCard" data-owner-only>
+              <div class="row between">
+                <h3 class="u-m0">شبکه‌های اجتماعی و آمار</h3>
+                <button class="btn sm ghost" id="refreshSocialBtn" type="button">به‌روزرسانی آمار</button>
+              </div>
+              <small class="muted">دستورهای ۲۴/۷ در چت: <bdi class="ltr">!اینستا</bdi>، <bdi class="ltr">!ایکس</bdi>، <bdi class="ltr">!تلگرام</bdi>، <bdi class="ltr">!یوتیوب</bdi></small>
+              <div class="social-stat-grid" id="dashSocialGrid"></div>
+            </section>
+          </div>
+          <section class="card u-mt14" id="overviewGoalCard" data-owner-only>
+            <div class="row between">
+              <div>
+                <h3 class="u-m0">هدف دونیت فعال</h3>
+                <small class="muted" id="ovGoalTitle">هدف دونیت</small>
+              </div>
+              <a class="btn sm ghost" href="#donations">تنظیم هدف و دونوفا</a>
+            </div>
+            <div class="row between u-mt10">
+              <div><b class="bignum sensitive" id="ovGoalAmt">—</b> <small class="muted">از</small> <b class="bignum sensitive" id="ovGoalTarget">—</b> <small class="muted">تومان</small></div>
+              <b class="u-c-g num" id="ovGoalPct">—</b>
+            </div>
+            <div class="goal-bar-wrap" aria-hidden="true"><div class="goal-bar" id="ovGoalBar"></div></div>
+            <div class="goal-remain-line"><span>مانده تا هدف</span><b class="num sensitive" id="ovGoalRemain">—</b></div>
+          </section>
+
           <p class="data-note">بلیت تماشا از حضور در چت تخمین زده می‌شود؛ آمار رسمی زمان تماشای Kick نیست.</p>
         </section>
 
@@ -229,6 +289,7 @@
                   <small class="goal-owner" id="goalOwnerLabel" hidden></small>
                   <div><b class="bignum sensitive" id="goalAmt">—</b> <small>از</small> <b class="bignum sensitive" id="goalTarget">—</b> <small>تومان</small></div>
                   <div class="goal-bar-wrap" aria-hidden="true"><div class="goal-bar" id="dashGoalBar"></div></div>
+                  <div class="goal-remain-line"><span>مانده تا هدف</span><b class="num sensitive" id="goalRemain">—</b></div>
                   <small class="muted" id="donofaSyncNoteDash"></small>
                 </div>
               </div>
@@ -361,6 +422,13 @@
                 <input id="setStreamers" placeholder="نام کاربری استریمرهای اضافه، با کاما جدا شوند (مثلاً هم‌استریمر)">
                 <label class="row u-g8-aic"><input class="u-w-auto" id="setStreamSafe" type="checkbox"> حالت امن استریم — نام و مبلغ دونیت‌ها محو شود</label>
                 <div class="stack u-mt8">
+                  <b class="u-fs13">شبکه‌های اجتماعی (دستورهای خودکار ۲۴ ساعته)</b>
+                  <input id="setInstagram" class="ltr" maxlength="80" placeholder="اینستاگرام (مثلاً @username یا لینک) — دستور !اینستا">
+                  <input id="setX" class="ltr" maxlength="80" placeholder="ایکس / توییتر (مثلاً @username) — دستور !ایکس">
+                  <input id="setTelegramSocial" class="ltr" maxlength="80" placeholder="کانال تلگرام (مثلاً @channel) — دستور !تلگرام">
+                  <input id="setYoutube" class="ltr" maxlength="100" placeholder="یوتیوب (مثلاً @handle یا آدرس کانال) — دستور !یوتیوب">
+                </div>
+                <div class="stack u-mt8">
                   <b class="u-fs13">کلید بخش‌های خودکار پاتوق‌بات</b>
                   <div class="feat-toggles-grid">
                     <label class="feat-toggle-row"><span>خوش‌آمدگویی شروع استریم</span><input id="featGreeting" type="checkbox" checked></label>
@@ -386,6 +454,10 @@
                 <input id="settingsImport" type="file" accept="application/json,.json" hidden>
               </div>
               <p class="muted u-fs13">فایل شامل تنظیمات، دستورها و تایمرهاست؛ کلیدها و توکن‌ها صادر نمی‌شوند. واردکردن، همین سه بخش را جایگزین می‌کند.</p>
+              <div class="danger-zone">
+                <span class="muted u-fs13">برای خروج از حساب Kick خود روی این دکمه بزنید:</span>
+                <button class="btn sm danger" id="logoutBtn" type="button" hidden>خروج از حساب</button>
+              </div>
             </div>
           </div>
         </section>
@@ -471,8 +543,8 @@
   </div>
 </main>
 
-<script src="/js/common.js?v=9"></script>
-<script src="/js/dashboard.js?v=9"></script>
+<script src="/js/common.js?v=10"></script>
+<script src="/js/dashboard.js?v=10"></script>
 <script src="/js/support-chat.js?v=2"></script>
 <script src="/js/notifications.js?v=1"></script>
 </body>

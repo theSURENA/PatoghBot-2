@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ورود | PatoghBot</title>
-<meta name="theme-color" content="#050807">
+<meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=9">
+<link rel="stylesheet" href="/css/app.css?v=13">
 </head>
 <body class="page-dashboard">
 <header class="site-head glass">
@@ -26,40 +26,92 @@
 </header>
 
 <main class="wrap-dash">
-  <div class="notice bad" id="loginError" hidden></div>
+  <div class="login-hub">
+    <div class="notice bad" id="loginError" hidden></div>
 
-  <section class="card login-card">
-    <img src="/img/logo.png" alt="PatoghBot" width="280" height="150">
-    <h1 class="u-fs-h3-m0">ورود به PatoghBot</h1>
-    <p class="u-m0">روش ورود خودتان را انتخاب کنید؛ همه‌ی روش‌ها به همان حساب و کانال می‌رسند.</p>
+    <section class="card login-card login-hub-card">
+      <div class="login-hub-head">
+        <div class="row">
+          <img src="/img/logo.png" alt="PatoghBot" width="180" height="96">
+          <div>
+            <h1 class="u-fs-h3-m0">هاب ورود و حساب PatoghBot</h1>
+            <p class="muted u-m0 small">با اکانت استریمر، مادریتور، QR یا حساب ربات وارد شوید و بین حساب‌ها جابه‌جا شوید.</p>
+          </div>
+        </div>
+        <span class="badge ok">OAuth 2.1 امن</span>
+      </div>
 
-    <div class="login-options">
-      <a class="btn lg kick login-opt" href="/auth/kick/start?role=streamer">
-        <span class="grow"><b>ورود با Kick — استریمر</b><small>با حساب Kick خودتان وارد شوید و کانال، دستورها، تایمرها و ربات را مدیریت کنید.</small></span>
-      </a>
-      <a class="btn lg ghost login-opt" href="/auth/kick/start?role=moderator">
-        <span class="grow"><b>ورود به‌عنوان مادریتور</b><small>با حساب Kick خودتان وارد می‌شوید و فقط کانال‌هایی را می‌بینید که استریمر شما را اضافه کرده است.</small></span>
-      </a>
-      <a class="btn lg ghost login-opt" href="/qr.html">
-        <span class="grow"><b>ورود با QR کد</b><small>کد روی صفحه را با گوشی اسکن کنید؛ برای ورود از موبایل مناسب است.</small></span>
-      </a>
-      <a class="btn lg ghost login-opt" href="/auth/kick/start?role=bot">
-        <span class="grow"><b>اتصال حساب ربات</b><small>حساب جداگانه‌ای که پیام‌های ربات (PATOGHbot) با نام آن در چت فرستاده می‌شود.</small></span>
-      </a>
-    </div>
+      <section class="login-active-card" id="loginActiveSession" hidden>
+        <div class="row">
+          <div class="login-active-user grow">
+            <span id="loginActiveAvatar"></span>
+            <div>
+              <div class="row">
+                <b class="ltr" id="loginActiveSlug">@—</b>
+                <span class="badge ok" id="loginActiveRole">استریمر</span>
+              </div>
+              <small class="muted">نشست شما هم‌اکنون فعال و ذخیره شده است.</small>
+            </div>
+          </div>
+          <button class="btn sm ghost" id="loginToggleOther" type="button" aria-expanded="false" aria-controls="loginMethodsWrap">ورود با حساب یا روش دیگر</button>
+        </div>
+        <div class="row">
+          <a class="btn sm kick" href="/dashboard.html">داشبورد</a>
+          <a class="btn sm ghost" href="/cockpit.html">کاکپیت زنده</a>
+          <a class="btn sm ghost" id="loginModLink" href="/moderator.html" hidden>انتخاب کانال مادریتور</a>
+          <button class="btn sm danger" id="loginLogoutBtn" type="button">خروج از حساب</button>
+        </div>
+      </section>
 
-    <div class="login-divider">روش‌های دیگر</div>
+      <div class="stack" id="loginMethodsWrap">
+        <div class="login-method-grid">
+          <article class="login-method primary">
+            <div>
+              <h3><span>ورود با Kick — استریمر</span><span class="badge ok">اصلی</span></h3>
+              <p class="muted">مدیریت کامل کانال، دستورها، تایمرها، دونیت‌ها، وضعیت ربات و امتیازها با اکانت Kick خودتان.</p>
+            </div>
+            <a class="btn kick" href="/auth/kick/start?role=streamer">ورود به‌عنوان استریمر</a>
+          </article>
 
-    <div class="row u-flex-jcc">
-      <a class="btn sm ghost" href="/connections.html#telegram">کاکپیت تلگرام (مینی‌اپ)</a>
-      <a class="btn sm ghost" href="/dashboard.html?demo=1">مشاهده پیش‌نمایش داشبورد</a>
-      <a class="btn sm ghost" href="/connections.html">تنظیم Callback</a>
-    </div>
-    <p class="muted u-fs14-m0">کاکپیت تلگرام فقط از داخل تلگرام باز می‌شود؛ از دکمه‌ی ربات در تلگرام وارد شوید. پیش‌نمایش با داده‌ی نمایشی است و چیزی را تغییر نمی‌دهد.</p>
-  </section>
+          <article class="login-method">
+            <div>
+              <h3><span>ورود به‌عنوان مادریتور</span><span class="badge">ماد</span></h3>
+              <p class="muted">با اکانت خودتان وارد شوید و فقط کانال‌هایی را مدیریت کنید که استریمر شما را مادریتور کرده است.</p>
+            </div>
+            <a class="btn ghost" href="/auth/kick/start?role=moderator">ورود مادریتور</a>
+          </article>
+
+          <article class="login-method">
+            <div>
+              <h3><span>ورود با QR کد</span><span class="badge">سریع</span></h3>
+              <p class="muted">کد روی دسکتاپ را با گوشی اسکن کنید تا بدون تایپ رمز روی کامپیوتر وارد شوید.</p>
+            </div>
+            <a class="btn ghost" href="/qr.html">باز کردن صفحه QR</a>
+          </article>
+
+          <article class="login-method">
+            <div>
+              <h3><span>اتصال حساب ربات (PATOGHbot)</span><span class="badge">ربات</span></h3>
+              <p class="muted">فقط برای اتصال اکانت اختصاصی PATOGHbot به‌عنوان فرستنده پاسخ دستورها در چت.</p>
+            </div>
+            <a class="btn ghost" href="/auth/kick/start?role=bot">اتصال حساب ربات</a>
+          </article>
+        </div>
+
+        <div class="login-divider">ابزارها و پیش‌نمایش</div>
+
+        <div class="row u-flex-jcc">
+          <a class="btn sm ghost" href="/connections.html#telegram">کاکپیت تلگرام (مینی‌اپ)</a>
+          <a class="btn sm ghost" href="/dashboard.html?demo=1">پیش‌نمایش داشبورد</a>
+          <a class="btn sm ghost" href="/connections.html">اتصال‌ها و Callback</a>
+        </div>
+        <p class="muted login-sub-note">کاکپیت تلگرام از داخل ربات تلگرام باز می‌شود. حالت پیش‌نمایش تنها با داده‌های نمایشی است و تغییری روی حساب واقعی ایجاد نمی‌کند.</p>
+      </div>
+    </section>
+  </div>
 </main>
 
-<script src="/js/common.js?v=9"></script>
-<script src="/js/login.js?v=9"></script>
+<script src="/js/common.js?v=10"></script>
+<script src="/js/login.js?v=10"></script>
 </body>
 </html>

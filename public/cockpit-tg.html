@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>کاکپیت تلگرام | PatoghBot</title>
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#050807">
+<meta name="theme-color" content="#07090B">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=9">
+<link rel="stylesheet" href="/css/app.css?v=13">
 </head>
 <body class="page-tg">
 
@@ -35,7 +35,9 @@
     <div class="tg-head-meta">
       <span id="tgRoleBadge"></span>
       <span class="num" id="tgViewersCount">۰ بیننده</span>
-      <button class="tg-icon-btn" id="tgRefreshBtn" type="button" aria-label="به‌روزرسانی">↻</button>
+      <button class="tg-icon-btn" id="tgRefreshBtn" type="button" aria-label="به‌روزرسانی">
+        <svg class="tg-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
     </div>
   </header>
 
@@ -53,6 +55,10 @@
         <button class="tg-btn-ghost" id="tgUnpinBtn" type="button">برداشتن</button>
       </div>
 
+      <div class="mod-warn-bar" id="tgModWarnBar" hidden>
+        <span class="grow" id="tgModWarnText"></span>
+      </div>
+
       <div class="tg-chat-list" id="tgChatList" aria-live="polite"></div>
 
       <div class="tg-composer">
@@ -66,7 +72,9 @@
           <div class="emote-pop-grid" id="tgEmotePopGrid"></div>
         </div>
         <form class="tg-composer-row" id="tgChatForm">
-          <button class="tg-icon-btn" id="tgEmoteBtn" type="button" aria-label="انتخاب ایموت" aria-expanded="false">☺</button>
+          <button class="tg-icon-btn" id="tgEmoteBtn" type="button" aria-label="انتخاب ایموت" aria-expanded="false">
+            <svg class="tg-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+          </button>
           <input id="tgChatText" dir="auto" maxlength="500" placeholder="پیام به چت زنده…" autocomplete="off" aria-label="متن پیام">
           <button class="tg-send-btn" id="tgSendBtn" type="submit">ارسال</button>
         </form>
@@ -176,7 +184,7 @@
 </div>
 
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="/js/common.js?v=9"></script>
+<script src="/js/common.js?v=10"></script>
 <script src="/js/emotes.js?v=9"></script>
 <script src="/js/cockpit-tg.js?v=10"></script>
 </body>

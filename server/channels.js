@@ -28,6 +28,8 @@ const DEFAULT_SETTINGS = {
   cockpit_layout: { hidden: [], chat_wide: false },
   moderation_filters: DEFAULT_FILTERS,
   builtin_overrides: {},
+  social: { instagram: '', x: '', telegram: '', youtube: '' },
+  bot_proof_sent_at: 0,
 };
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' });
 
@@ -72,11 +74,53 @@ function publicChannel(row) {
   return { id: row.id, slug: row.slug, username: row.username, plan: row.plan };
 }
 
+function normalizeSocialHandle(platform, raw) {
+  let s = String(raw || '').trim().slice(0, 140);
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      s = u.pathname.replace(/^\/+|\/+$/g, '');
+      if (platform === 'x' || platform === 'instagram' || platform === 'telegram') {
+        s = s.split('/')[0] || '';
+      }
+    } catch {}
+  }
+  s = s.replace(/^@+/, '').replace(/\s+/g, '');
+  if (platform === 'telegram') s = s.replace(/^t\.me\//i, '').replace(/^telegram\.me\//i, '');
+  if (platform === 'instagram') s = s.replace(/^instagram\.com\//i, '');
+  if (platform === 'x') s = s.replace(/^(x|twitter)\.com\//i, '');
+  if (platform === 'youtube') s = s.replace(/^youtube\.com\//i, '');
+  return s.slice(0, 60);
+}
+
+function normalizeSocial(raw, fallback = { instagram: '', x: '', telegram: '', youtube: '' }) {
+  const base = {
+    instagram: fallback?.instagram || '',
+    x: fallback?.x || '',
+    telegram: fallback?.telegram || '',
+    youtube: fallback?.youtube || '',
+  };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  return {
+    instagram: raw.instagram === undefined ? base.instagram : normalizeSocialHandle('instagram', raw.instagram),
+    x: raw.x === undefined ? base.x : normalizeSocialHandle('x', raw.x),
+    telegram: raw.telegram === undefined ? base.telegram : normalizeSocialHandle('telegram', raw.telegram),
+    youtube: raw.youtube === undefined ? base.youtube : normalizeSocialHandle('youtube', raw.youtube),
+  };
+}
+
 function readSettings(id) {
   const row = db.prepare('SELECT settings FROM channels WHERE id = ?').get(id);
   if (!row) {
     return {
-      settings: { ...DEFAULT_SETTINGS, features: { ...DEFAULT_FEATURES }, admin_disabled_features: [], moderation_filters: parseFilters(undefined) },
+      settings: {
+        ...DEFAULT_SETTINGS,
+        features: { ...DEFAULT_FEATURES },
+        admin_disabled_features: [],
+        moderation_filters: parseFilters(undefined),
+        social: { ...DEFAULT_SETTINGS.social },
+      },
       error: 'کانال پیدا نشد',
     };
   }
@@ -84,7 +128,13 @@ function readSettings(id) {
     const stored = JSON.parse(row.settings || '{}');
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
       return {
-        settings: { ...DEFAULT_SETTINGS, features: { ...DEFAULT_FEATURES }, admin_disabled_features: [], moderation_filters: parseFilters(undefined) },
+        settings: {
+          ...DEFAULT_SETTINGS,
+          features: { ...DEFAULT_FEATURES },
+          admin_disabled_features: [],
+          moderation_filters: parseFilters(undefined),
+          social: { ...DEFAULT_SETTINGS.social },
+        },
         error: 'ساختار تنظیمات ذخیره شده معتبر نیست',
       };
     }
@@ -95,6 +145,7 @@ function readSettings(id) {
       features: parseFeatures(stored.features),
       admin_disabled_features: parseAdminDisabled(stored.admin_disabled_features),
       moderation_filters: parseFilters(stored.moderation_filters),
+      social: normalizeSocial(stored.social),
     };
     if (stored.bot_enabled !== undefined && stored.muted === undefined) {
       merged.muted = stored.bot_enabled === false;
@@ -109,7 +160,13 @@ function readSettings(id) {
     return { settings: merged, error: null };
   } catch {
     return {
-      settings: { ...DEFAULT_SETTINGS, features: { ...DEFAULT_FEATURES }, admin_disabled_features: [], moderation_filters: parseFilters(undefined) },
+      settings: {
+        ...DEFAULT_SETTINGS,
+        features: { ...DEFAULT_FEATURES },
+        admin_disabled_features: [],
+        moderation_filters: parseFilters(undefined),
+        social: { ...DEFAULT_SETTINGS.social },
+      },
       error: 'تنظیمات بارگذاری نشد، دوباره تلاش کنید',
     };
   }
@@ -128,6 +185,9 @@ function updateSettings(id, patch) {
   }
   if (cleanPatch.admin_disabled_features !== undefined) {
     cleanPatch.admin_disabled_features = parseAdminDisabled(cleanPatch.admin_disabled_features);
+  }
+  if (cleanPatch.social !== undefined) {
+    cleanPatch.social = normalizeSocial(cleanPatch.social, current.settings.social);
   }
   if (cleanPatch.bot_enabled !== undefined) {
     cleanPatch.bot_enabled = cleanPatch.bot_enabled === true;
@@ -190,6 +250,7 @@ module.exports = {
   dayKey,
   dayStart,
   parseFeatures,
+  normalizeSocial,
   isBotEnabled,
   isFeatureEnabled,
   getChannel,

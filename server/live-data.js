@@ -152,9 +152,9 @@ async function replyCurrency(kind) {
     if (r.usd) parts.push(`دلار: ${formatNum(r.usd)}`);
     if (r.eur) parts.push(`یورو: ${formatNum(r.eur)}`);
     if (r.sekee) parts.push(`سکه امامی: ${formatNum(r.sekee)}`);
-    return parts.length ? `نرخ بازار (تومان) — ${parts.join(' | ')} (${stamp})` : 'دریافت نرخ لحظه‌ای فعلاً ممکن نشد';
+    return parts.length ? `نرخ بازار (تومان) — ${parts.join(' | ')} (${stamp})` : 'در حال حاضر نرخ ارز و طلا در دسترس نیست.';
   } catch {
-    return 'دریافت نرخ لحظه‌ای فعلاً ممکن نشد؛ کمی بعد دوباره تلاش کنید.';
+    return 'نرخ لحظه‌ای ارز و طلا در دسترس نیست.';
   }
 }
 
@@ -164,7 +164,7 @@ async function replyWeather(cityArg) {
     if (w.notFound) return `شهری با نام «${w.query}» پیدا نشد؛ نام شهر را دقیق‌تر بنویسید.`;
     return `آب‌وهوای ${w.name}: ${w.condition} · دما ${w.tempC}°C · رطوبت ${w.humidity}% · باد ${w.windKmh} km/h`;
   } catch {
-    return 'دریافت وضعیت آب‌وهوا فعلاً ممکن نشد؛ کمی بعد دوباره تلاش کنید.';
+    return 'اطلاعات آب‌وهوا در دسترس نیست.';
   }
 }
 

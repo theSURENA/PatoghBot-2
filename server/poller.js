@@ -18,8 +18,17 @@ async function syncChannel(id) {
   if (!c) return;
 
   const chatroomId = Number(c.chatroom?.id ?? c.chatroom_id);
+  const avatar = c.user?.profile_picture || c.profile_picture || null;
+  const followers = Number(c.followers_count ?? c.followersCount);
   if (Number.isSafeInteger(chatroomId) && chatroomId > 0) {
     db.prepare('UPDATE channels SET chatroom_id = COALESCE(chatroom_id, ?) WHERE id = ?').run(chatroomId, id);
+  }
+  if (Number.isFinite(followers) && followers >= 0) {
+    db.prepare('UPDATE channels SET followers_count = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?')
+      .run(Math.round(followers), avatar ? String(avatar).slice(0, 500) : null, id);
+  } else if (avatar) {
+    db.prepare('UPDATE channels SET avatar_url = COALESCE(avatar_url, ?) WHERE id = ?')
+      .run(String(avatar).slice(0, 500), id);
   }
 
   const live = !!c.stream?.is_live;

@@ -42,7 +42,7 @@
     mode: 'mod',
     filter: 'all',
     query: '',
-    size: localStorage.getItem(KEYS.size) || 'md',
+    size: localStorage.getItem(KEYS.size) || 'lg',
     ts: localStorage.getItem(KEYS.ts) !== '0',
     settings: {},
     settingsError: null,
@@ -982,6 +982,11 @@
     ring($('#ringBar'), pct);
     if ($('#goalBar')) $('#goalBar').style.width = `${pct}%`;
     if ($('#goalTitleTag')) $('#goalTitleTag').textContent = g.title || 'دونوفا';
+    const remainEl = $('#goalRemainCockpit');
+    if (remainEl) {
+      const remain = target > 0 ? Math.max(0, target - cur) : null;
+      remainEl.textContent = remain === null ? '—' : (remain === 0 ? 'تکمیل شد ✓' : `${fmt(remain)} تومان`);
+    }
     // Donofa account label (server adds owner_label to the goal payload):
     // show it when present, silently skip when absent.
     const ownerEl = $('#goalOwnerLabel');
@@ -1707,7 +1712,7 @@
   }
 
   function setSize(size) {
-    S.size = SIZES[size] ? size : 'md';
+    S.size = SIZES[size] ? size : 'lg';
     localStorage.setItem(KEYS.size, S.size);
     $('#chatList').style.fontSize = SIZES[S.size];
     $$('#sizeSeg [data-size]').forEach((b) => b.classList.toggle('on', b.dataset.size === S.size));

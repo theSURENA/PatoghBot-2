@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>کاکپیت زنده | PatoghBot</title>
-<meta name="theme-color" content="#050807">
+<meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=9">
+<link rel="stylesheet" href="/css/app.css?v=13">
 </head>
 <body class="page-cockpit">
 <a class="skip" href="#chatList">رفتن به چت</a>
@@ -60,6 +60,14 @@
     <button class="btn sm ghost" id="demoDonBtn" type="button">شبیه‌سازی دونیت</button>
     <a class="btn sm ghost" href="/qr.html">ورود با QR</a>
     <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود با Kick</a>
+  </div>
+</div>
+
+<div class="mod-mode-bar" id="modModeBanner" hidden>
+  <span>در حال مادریتوری کانال <b id="cockpitModTargetSlug">—</b></span>
+  <div class="row u-gap8">
+    <a class="btn sm ghost" href="/moderator.html">تغییر کانال</a>
+    <button class="btn sm ghost" id="cockpitExitModBtn" type="button" hidden>بازگشت به کانال خودم</button>
   </div>
 </div>
 
@@ -119,13 +127,21 @@
       <input class="u-mw280" id="chatSearch" placeholder="جست‌وجو در چت" autocomplete="off">
       <div class="seg" id="sizeSeg" role="group" aria-label="اندازه‌ی متن چت">
         <button type="button" data-size="sm" aria-label="اندازه کوچک" title="کوچک">ک</button>
-        <button type="button" data-size="md" class="on" aria-label="اندازه متوسط" title="متوسط">م</button>
-        <button type="button" data-size="lg" aria-label="اندازه بزرگ" title="بزرگ">ب</button>
+        <button type="button" data-size="md" aria-label="اندازه متوسط" title="متوسط">م</button>
+        <button type="button" data-size="lg" class="on" aria-label="اندازه بزرگ" title="بزرگ">ب</button>
         <button type="button" data-size="xl" aria-label="اندازه خیلی بزرگ" title="خیلی بزرگ">خ</button>
       </div>
       <button class="btn sm ghost" id="tsBtn" type="button" aria-pressed="true">ساعت</button>
       <span class="freshness" id="chatUpdated">آخرین به‌روزرسانی: —</span>
       <span class="status" id="chatState"><i></i><span>در حال بارگذاری…</span></span>
+    </div>
+
+    <div class="mod-warn-bar" id="modWarnBanner" hidden>
+      <span class="grow" id="modWarnText">ربات PATOGHbot هنوز مادریتور کانال نیست و دستورهای چت جواب نمی‌دهند.</span>
+      <div class="row u-gap8">
+        <button class="btn sm ghost" id="modWarnCopy" type="button">کپی /mod PATOGHbot</button>
+        <a class="btn sm kick" href="/connections.html#bot-mod">اتصال به چت</a>
+      </div>
     </div>
 
     <div class="pinbar" id="pinned" hidden>
@@ -182,6 +198,7 @@
         </div>
       </div>
       <div class="goal-bar-wrap" aria-hidden="true"><div class="goal-bar" id="goalBar"></div></div>
+      <div class="goal-remain-line"><span>مانده تا هدف</span><b class="num sensitive" id="goalRemainCockpit">—</b></div>
       <div class="milestone-badge" id="goalMilestone" hidden></div>
       <div class="lrow"><span class="muted">آخرین دونیت</span><span id="lastDon" class="sensitive">—</span></div>
       <span class="freshness" id="donUpdated">آخرین به‌روزرسانی: —</span>
@@ -316,8 +333,8 @@
     </div>
     <label for="modReason">دلیل (اختیاری)</label>
     <input id="modReason" maxlength="100" autocomplete="off" placeholder="دلیل اقدام">
-    <p class="mod-note">برای استفاده، scope «moderation:ban» را در اپ Kick فعال کنید و با حساب استریمر دوباره وارد شوید.</p>
-    <a class="mod-reauth" href="/auth/kick/start?role=streamer&scope=moderation">اتصال با دسترسی مادریشن</a>
+    <p class="mod-note">برای استفاده از بن و تایم‌اوت، مجوز مادریشن حساب Kick شما باید فعال باشد.</p>
+    <a class="mod-reauth" href="/auth/kick/start?role=streamer">ورود دوباره با Kick</a>
     <div class="row mod-actions">
       <button class="btn sm ghost" id="modCancel" type="button">لغو</button>
       <button class="btn sm" id="modSubmit" type="submit">تأیید</button>
@@ -331,9 +348,9 @@
   <button data-panel="drawer" type="button">کنترل</button>
 </nav>
 
-<script src="/js/common.js?v=9"></script>
+<script src="/js/common.js?v=10"></script>
 <script src="/js/emotes.js?v=9"></script>
-<script src="/js/cockpit.js?v=9"></script>
+<script src="/js/cockpit.js?v=10"></script>
 <script src="/js/support-chat.js?v=2"></script>
 </body>
 </html>

@@ -26,6 +26,7 @@
     return n;
   }
 
+  if (new URLSearchParams(location.search).get('demo') === '1') return;
   var nameEl = document.getElementById('chName');
   if (!nameEl || document.getElementById('pb-notif-bell')) return;
 

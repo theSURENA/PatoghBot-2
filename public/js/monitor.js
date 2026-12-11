@@ -61,16 +61,24 @@
     document.getElementById('monChannel').textContent = d.channel.username || d.channel.slug || '—';
     var live = document.getElementById('monLive');
     live.textContent = d.live ? '● زنده' : 'آفلاین';
+    live.className = 'livepill' + (d.live ? ' on' : '');
     document.getElementById('monViewers').textContent = d.live ? fa(d.viewers) + ' بیننده' : '';
     document.getElementById('monTitle').textContent = d.title || '—';
     document.getElementById('monCategory').textContent = d.category_name ? 'کتگوری: ' + d.category_name : '';
     var goal = d.goal || {};
-    var pct = goal.target > 0 ? Math.min(100, Math.round((goal.current || 0) / goal.target * 100)) : 0;
-    document.getElementById('monGoal').hidden = !(goal.target > 0);
+    var hasGoal = goal.target > 0;
+    var pct = hasGoal ? Math.min(100, Math.round((goal.current || 0) / goal.target * 100)) : 0;
+    var remain = hasGoal ? Math.max(0, goal.target - (goal.current || 0)) : 0;
+    document.getElementById('monGoal').hidden = !hasGoal;
     document.getElementById('monGoalFill').style.width = pct + '%';
-    document.getElementById('monGoalText').textContent = goal.target > 0
+    document.getElementById('monGoalText').textContent = hasGoal
       ? (goal.title ? goal.title + ' — ' : '') + fa(goal.current || 0) + ' از ' + fa(goal.target) + ' تومان (' + fa(pct) + '٪)'
       : 'هدفی ثبت نشده است';
+    var remainEl = document.getElementById('monGoalRemain');
+    if (remainEl) {
+      remainEl.hidden = !hasGoal;
+      remainEl.innerHTML = hasGoal ? (remain > 0 ? 'مانده تا هدف: <b>' + fa(remain) + ' تومان</b>' : '<b>هدف کامل شد</b>') : '';
+    }
     var last = d.last_donation;
     var donationCard = document.getElementById('monDonationCard');
     var donationNew = document.getElementById('monDonationNew');

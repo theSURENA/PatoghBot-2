@@ -177,7 +177,7 @@ test('دستورهای زنده بازار و آب‌وهوا با fetch شبی�
     liveData.clearCachesForTest();
     global.fetch = async () => ({ ok: false, status: 503 });
     const failMsg = await liveData.replyCurrency('usd');
-    assert.ok(failMsg.includes('ممکن نشد'));
+    assert.ok(failMsg.includes('در دسترس نیست'));
   } finally {
     global.fetch = realFetch;
   }

@@ -236,29 +236,137 @@
   }
 
   let revealIO = null;
-  function reveal() {
-    const items = $$('.reveal:not(.in)');
+  let revealSweepBound = false;
+  let revealSweepRaf = 0;
+
+  function markRevealed(node, delayMs = 0) {
+    if (!node || node.classList.contains('in')) return;
+    if (delayMs > 0) node.style.setProperty('--reveal-delay', `${delayMs}ms`);
+    else node.style.removeProperty('--reveal-delay');
+    node.classList.add('in');
+    if (revealIO) revealIO.unobserve(node);
+
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      node.classList.add('reveal-done');
+      node.style.removeProperty('--reveal-delay');
+    };
+    node.addEventListener('transitionend', (ev) => {
+      if (ev.target === node && (ev.propertyName === 'transform' || ev.propertyName === 'opacity')) finish();
+    }, { once: true });
+    setTimeout(finish, delayMs + 760);
+  }
+
+  function sweepSkippedReveals() {
+    revealSweepRaf = 0;
+    const pending = $$('.reveal:not(.in)').filter((n) => !n.closest('[hidden]'));
+    if (!pending.length) return;
+    const vh = window.innerHeight || 800;
+    const entering = [];
+    for (const node of pending) {
+      const rect = node.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) continue;
+      if (rect.bottom <= 0) {
+        // Skipped above viewport during a fast jump/scroll: unlock immediately without delay.
+        markRevealed(node, 0);
+      } else if (rect.top < vh * 0.96) {
+        entering.push(node);
+      }
+    }
+    if (!entering.length) return;
+    entering.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+    const containerCounts = new WeakMap();
+    entering.forEach((node) => {
+      const parent = node.parentElement || document.body;
+      const idx = containerCounts.get(parent) || 0;
+      containerCounts.set(parent, idx + 1);
+      markRevealed(node, Math.min(idx * 60, 320));
+    });
+  }
+
+  function scheduleRevealSweep() {
+    if (revealSweepRaf) return;
+    revealSweepRaf = requestAnimationFrame(sweepSkippedReveals);
+  }
+
+  function reveal(root = document, opts = {}) {
+    const items = $$('.reveal:not(.in)', root).filter((n) => !n.closest('[hidden]'));
     if (!items.length) return;
     if (reduce() || !('IntersectionObserver' in window)) {
-      items.forEach((n) => n.classList.add('in'));
+      items.forEach((n) => {
+        n.classList.add('in', 'reveal-done');
+        n.style.removeProperty('--reveal-delay');
+      });
       return;
     }
     if (!revealIO) {
       revealIO = new IntersectionObserver((entries) => {
-        entries.forEach((e) => {
+        const entering = [];
+        for (const e of entries) {
           if (e.isIntersecting) {
-            e.target.classList.add('in');
+            entering.push(e.target);
             revealIO.unobserve(e.target);
+          } else if (e.boundingClientRect && e.boundingClientRect.bottom <= 0) {
+            markRevealed(e.target, 0);
           }
+        }
+        if (!entering.length) return;
+        entering.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+        const containerCounts = new WeakMap();
+        entering.forEach((node) => {
+          const parent = node.parentElement || document.body;
+          const idx = containerCounts.get(parent) || 0;
+          containerCounts.set(parent, idx + 1);
+          markRevealed(node, Math.min(idx * 65, 360));
         });
-      }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
+      }, { threshold: 0.05, rootMargin: '0px 0px -36px 0px' });
     }
+    if (!revealSweepBound) {
+      revealSweepBound = true;
+      addEventListener('scroll', scheduleRevealSweep, { passive: true });
+      addEventListener('resize', scheduleRevealSweep, { passive: true });
+      addEventListener('hashchange', () => setTimeout(scheduleRevealSweep, 80), { passive: true });
+    }
+
     const vh = window.innerHeight || 800;
+    const animateVisible = Boolean(opts.animateVisible);
+    const foldRatio = animateVisible ? 1.02 : 0.94;
+    const immediate = [];
     items.forEach((n) => {
       const rect = n.getBoundingClientRect();
-      if (rect.top < vh * 0.96 && rect.bottom > 0) n.classList.add('in');
-      else revealIO.observe(n);
+      if (rect.width === 0 && rect.height === 0) return;
+      if (rect.bottom <= 0) {
+        markRevealed(n, 0);
+      } else if (rect.top < vh * foldRatio) {
+        immediate.push(n);
+      } else {
+        revealIO.observe(n);
+      }
     });
+
+    if (immediate.length) {
+      const triggerVisible = () => {
+        const containerCounts = new WeakMap();
+        immediate.forEach((node) => {
+          if (node.closest('[hidden]')) return;
+          if (animateVisible) {
+            const parent = node.parentElement || document.body;
+            const idx = containerCounts.get(parent) || 0;
+            containerCounts.set(parent, idx + 1);
+            markRevealed(node, Math.min(idx * 55, 320));
+          } else {
+            node.classList.add('in', 'reveal-done');
+          }
+        });
+      };
+      if (animateVisible) {
+        requestAnimationFrame(() => requestAnimationFrame(triggerVisible));
+      } else {
+        triggerVisible();
+      }
+    }
   }
 
   function stickyHeader() {
@@ -351,6 +459,55 @@
     });
   }
 
+  function avatarNode(url, name, cls = 'user-avatar') {
+    const clean = String(url || '').trim();
+    const label = String(name || '?').trim();
+    const initial = (label[0] || '?').toUpperCase();
+    if (clean && /^https?:\/\//i.test(clean)) {
+      const img = el('img', cls);
+      img.src = clean;
+      img.alt = label;
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', () => {
+        img.replaceWith(el('span', `${cls}-fallback`, initial));
+      });
+      return img;
+    }
+    return el('span', `${cls}-fallback`, initial);
+  }
+
+  async function renderHeaderIdentity() {
+    if (document.body.classList.contains('page-tg')) return;
+    if (document.body.classList.contains('adm-body')) return;
+    if (new URLSearchParams(location.search).get('demo') === '1') return;
+    const head = $('.site-head');
+    if (!head) return;
+    try {
+      const res = await fetch('/api/me?optional=1', { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) return;
+      const me = await res.json().catch(() => null);
+      if (!me?.channel?.slug) return;
+      if (head.querySelector('.user-pill')) return;
+      const pill = el('a', 'user-pill');
+      pill.href = '/dashboard.html';
+      pill.title = me.role === 'moderator' ? `حالت مادریتور: @${me.channel.slug}` : `حساب @${me.channel.slug}`;
+      const avatar = avatarNode(me.avatar_url || me.own_channel?.avatar_url, me.channel.slug, 'user-avatar');
+      const handle = el('span', 'ltr', `@${me.channel.slug}`);
+      pill.append(avatar, handle);
+      if (me.role === 'moderator') pill.append(el('span', 'user-role-tag', 'ماد'));
+
+      const loginBtn = head.querySelector('a[href^="/auth/kick/start"]');
+      if (loginBtn) {
+        loginBtn.replaceWith(pill);
+      } else {
+        const rightGroup = head.querySelector('.row:last-child, a[href="/cockpit.html"]:last-child');
+        if (rightGroup && rightGroup.parentElement === head) head.insertBefore(pill, rightGroup);
+        else head.append(pill);
+      }
+    } catch { /* guest session */ }
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     reveal();
     stickyHeader();
@@ -358,10 +515,11 @@
     setupKickIframeSafety();
     setupKickLoginGuard();
     guardSoon();
+    renderHeaderIdentity();
   });
 
   window.PB = {
-    $, $$, el, fmt, toFa, ago, clock, freshnessText, colorFor,
+    $, $$, el, fmt, toFa, ago, clock, freshnessText, colorFor, avatarNode,
     api, toast, copyText, countUp, ring, reduce, reveal,
     emptyState, skeletonList, formatKickOAuthFailure,
     loadFeatures, guardSoon,

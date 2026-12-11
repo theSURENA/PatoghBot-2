@@ -147,8 +147,10 @@ async function onChat(channel, p) {
   if (isPatoghBot && rawBadges.some((b) => String(b.type || '').toLowerCase() === 'moderator')) {
     const cur = getSettings(channel.id);
     if (cur.bot_mod_status !== 'verified') {
-      const updated = updateSettings(channel.id, { bot_mod_status: 'verified', bot_verified_at: Date.now() });
+      const at = Date.now();
+      const updated = updateSettings(channel.id, { bot_mod_status: 'verified', bot_verified_at: at });
       realtime.publish(channel.id, 'settings', updated);
+      realtime.publish(channel.id, 'mod_state', { status: 'verified', source: 'webhook_chat', at });
     }
   }
   if (botRow && s.user_id === botRow.kick_user_id) return;

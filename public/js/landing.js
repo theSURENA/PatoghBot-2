@@ -78,12 +78,22 @@
     seeAll.textContent = label;
     seeAll.addEventListener('click', () => {
       const open = extra.hidden;
-      extra.hidden = !open;
-      seeAll.textContent = open ? 'بستن' : label;
-      seeAll.setAttribute('aria-expanded', String(open));
-      PB.reveal();
+      if (open) {
+        extra.hidden = false;
+        seeAll.textContent = 'بستن';
+        seeAll.setAttribute('aria-expanded', 'true');
+        PB.reveal(extra, { animateVisible: true });
+      } else {
+        extra.hidden = true;
+        $$('.reveal', extra).forEach((n) => {
+          n.classList.remove('in', 'reveal-done');
+          n.style.removeProperty('--reveal-delay');
+        });
+        seeAll.textContent = label;
+        seeAll.setAttribute('aria-expanded', 'false');
+      }
     });
-    PB.reveal();
+    PB.reveal(box, { animateVisible: true });
     PB.guardSoon();
   }
 
@@ -117,6 +127,7 @@
       if (grid) grid.hidden = true;
       if (emptyBox) {
         emptyBox.hidden = false;
+        emptyBox.classList.add('reveal');
         emptyBox.replaceChildren(PB.emptyState({
           icon: 'plug',
           title: 'هنوز استریمر متصلی نیست',
@@ -124,12 +135,15 @@
           ctaText: 'ورود با Kick',
           ctaHref: '/auth/kick/start?role=streamer',
         }));
+        PB.reveal(emptyBox.parentElement || document, { animateVisible: true });
       }
       return;
     }
     if (emptyBox) emptyBox.hidden = true;
-    if (grid) grid.hidden = false;
-    PB.reveal();
+    if (grid) {
+      grid.hidden = false;
+      PB.reveal(grid, { animateVisible: true });
+    }
   }
 
   async function statusDot() {
@@ -156,18 +170,6 @@
       if (!res.ok || !d.items?.length) throw new Error('empty');
       box.replaceChildren(...d.items.slice(0, 4).map((c) => {
         const b = el('div', 'catcard');
-        if (c.thumbnail) {
-          const img = el('img');
-          img.src = c.thumbnail;
-          img.alt = '';
-          img.loading = 'lazy';
-          img.width = 116;
-          img.height = 155;
-          img.addEventListener('error', () => img.replaceWith(el('div', 'img-err', c.name)));
-          b.append(img);
-        } else {
-          b.append(el('div', 'img-err', c.name));
-        }
         b.append(el('b', '', c.name));
         if (typeof c.viewers === 'number' && c.viewers > 0) b.append(el('small', 'num', fmt(c.viewers)));
         return b;
@@ -258,7 +260,7 @@
         const msg = buildChatMsg(EXTRA_CHAT[streamIdx % EXTRA_CHAT.length]);
         streamIdx += 1;
         box.append(msg);
-        while (box.children.length > 5) box.firstElementChild?.remove();
+        while (box.children.length > 4) box.firstElementChild?.remove();
         box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
         if (typing) typing.classList.remove('active');
       }, 650);

@@ -34,6 +34,8 @@ export const channels = pgTable('channels', {
   settings: text('settings').notNull().default('{}'),
   scopes: text('scopes'),
   chatroomId: bigint('chatroom_id', { mode: 'number' }),
+  avatarUrl: text('avatar_url'),
+  followersCount: integer('followers_count').notNull().default(0),
   ownerUid: text('owner_uid').references(() => users.uid, { onDelete: 'set null' }),
   createdAt: bigint('created_at', { mode: 'number' }).notNull(),
 });

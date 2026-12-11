@@ -4,16 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>مانیتور خصوصی | PatoghBot</title>
-<meta name="theme-color" content="#050807">
+<meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=12">
+<link rel="stylesheet" href="/css/app.css?v=13">
 </head>
 <body class="page-monitor">
 <main class="monitor-dock" id="main">
   <div class="monitor-empty" id="monitorEmpty">
-    <h1 class="u-fs-h4-m0">مانیتور خصوصی</h1>
-    <p class="muted">برای دیدن مانیتور، لینک خصوصی داشبورد را باز کنید. بدون توکن معتبر چیزی نمایش داده نمی‌شود.</p>
+    <span class="pill">OBS Dock</span>
+    <h1 class="u-fs-h4-m0">مانیتور خصوصی استریم</h1>
+    <p class="muted">برای دیدن وضعیت زنده، دونیت و چت استریم، لینک خصوصی خودتان را از بخش «داشبورد / اتصال‌ها» کپی و در OBS اضافه کنید.</p>
+    <div class="row u-mt8">
+      <a class="btn sm kick" href="/dashboard.html">رفتن به داشبورد</a>
+      <a class="btn sm ghost" href="/login.html">ورود به حساب</a>
+    </div>
   </div>
   <div class="monitor-body" id="monitorBody" hidden>
     <header class="monitor-head">
@@ -29,7 +34,10 @@
       <div class="goalbar" id="monGoal" hidden>
         <div class="goalbar-fill" id="monGoalFill"></div>
       </div>
-      <p class="muted u-m600" id="monGoalText">—</p>
+      <div class="mon-goal-row">
+        <p class="muted u-m600" id="monGoalText">—</p>
+        <span id="monGoalRemain" hidden></span>
+      </div>
       <div class="mon-donation" id="monDonationCard">
         <span class="mon-donation-new" id="monDonationNew" hidden>دونیت تازه</span>
         <p class="u-m600" id="monDonation">—</p>
@@ -49,6 +57,6 @@
 </main>
 <script src="/js/common.js?v=9"></script>
 <script src="/js/emotes.js?v=9"></script>
-<script src="/js/monitor.js?v=4"></script>
+<script src="/js/monitor.js?v=5"></script>
 </body>
 </html>

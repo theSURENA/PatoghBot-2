@@ -33,8 +33,8 @@ const B = 2002;
 const C = 2003;
 const now = Date.now();
 const insert = db.prepare('INSERT INTO channels (id, slug, username, access_token, token_expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)');
-insert.run(A, 'parham', 'parham', 'token-A', now + 3600e3, now);
-insert.run(B, 'shimizu', 'shimizu', 'token-B', now + 3600e3, now);
+insert.run(A, 'streamer-a', 'streamer-a', 'token-A', now + 3600e3, now);
+insert.run(B, 'streamer-b', 'streamer-b', 'token-B', now + 3600e3, now);
 insert.run(C, 'nokey', 'nokey', 'token-C', now + 3600e3, now);
 
 donofa.saveKey(A, 'donofa-key-A-123');
