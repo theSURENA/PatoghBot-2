@@ -143,6 +143,7 @@ try {
   const modVerify = require('./mod-verify');
   const overlay = require('./overlay');
   const monitor = require('./monitor');
+  const bot = require('./bot');
   const { rateLimit } = require('./ratelimit');
   const routes = require('./routes');
   const adminRoutes = require('./admin-routes');
@@ -198,11 +199,30 @@ try {
   // Round-4 §13 — private OBS monitor data: token only, no login, so the
   // OBS browser dock (no session cookie) can read it. Registered before the
   // /api router, whose requireChannel would reject a cookieless request.
-  app.get('/api/monitor/data', rateLimit({ windowMs: 60e3, max: 120 }), (req, res) => {
-    const result = monitor.data(String(req.query.token || ''));
+  app.get('/api/monitor/data', rateLimit({ windowMs: 60e3, max: 120 }), async (req, res) => {
+    const result = await monitor.data(String(req.query.token || ''));
     if (!result) return res.status(401).json({ error: 'not_authorized', message: 'توکن مانیتور معتبر نیست' });
     res.setHeader('Cache-Control', 'no-store');
     res.json(result);
+  });
+  // Monitor chat send (2026-12-11): the streamer's private dock can post
+  // in chat as the channel, with the same private token that reads the
+  // dock — no session cookie in OBS. The link IS the key: anyone holding
+  // it can post as the streamer, so it must stay private; the dashboard
+  // can rotate/revoke it. Rate-limited hard (a dock is one typist) and
+  // capped at 500 chars, like /chat/say.
+  app.post('/api/monitor/send', rateLimit({ windowMs: 60e3, max: 20 }), async (req, res) => {
+    const channelId = monitor.channelIdOfToken(String(req.body?.token || ''));
+    if (!channelId) return res.status(401).json({ error: 'not_authorized', message: 'توکن مانیتور معتبر نیست' });
+    const text = String(req.body?.text || '').trim().slice(0, 500);
+    if (!text) return res.status(400).json({ error: 'empty_text', message: 'متن پیام خالی است' });
+    try {
+      const id = await bot.say(channelId, text, { as: 'channel' });
+      res.json({ ok: true, id });
+    } catch (e) {
+      log('warn', 'server', `monitor send failed: ${e.message}`);
+      res.status(502).json({ error: 'send_failed', message: 'ارسال پیام ناموفق بود — اتصال کیک را بررسی کنید' });
+    }
   });
   app.use('/api/tg', routes.tg);
   app.use('/api', routes.api);

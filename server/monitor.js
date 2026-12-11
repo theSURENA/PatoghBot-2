@@ -11,6 +11,7 @@
 const crypto = require('crypto');
 const db = require('./db');
 const donofa = require('./donofa');
+const categories = require('./categories');
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -39,13 +40,16 @@ function channelIdOfToken(token) {
 }
 
 // Read-only snapshot for the dock. No tokens, keys or secrets in here.
-function data(token) {
+// Async: the emote list comes from categories.channelEmotes (cached 5 min
+// per slug on the server), so the 5s dock poll never hammers kick.com.
+async function data(token) {
   const channelId = channelIdOfToken(token);
   if (!channelId) return null;
   const ch = db.prepare('SELECT slug, username FROM channels WHERE id = ?').get(channelId);
   if (!ch) return null;
   const st = db.prepare('SELECT * FROM live_state WHERE channel_id = ?').get(channelId) || {};
   const goal = donofa.goalFor(channelId);
+  const emotes = await categories.channelEmotes(ch.slug).catch(() => []);
   const chat = db.prepare(`SELECT id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, created_at
     FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 30`)
     .all(channelId).reverse().map((r) => {
@@ -62,6 +66,7 @@ function data(token) {
     viewers: st.viewers || 0,
     goal: { title: goal.title, target: goal.target, current: goal.current },
     last_donation: lastDonation,
+    emotes,
     chat,
     fetched_at: Date.now(),
   };

@@ -1577,22 +1577,35 @@ body.page-tg .cmsg .mtime{font-size:12px}
   .smart-hero .row{justify-content:center}
 }
 
-/* Private OBS monitor dock (§13): compact, dark, read-only. */
-.page-monitor{background:var(--bg);color:var(--text);min-height:100dvh}
-.monitor-dock{max-width:720px;margin:0 auto;padding:clamp(8px,1.5vh,16px);min-height:100dvh;display:flex;flex-direction:column}
+/* Private OBS monitor dock (§13): compact, dark, read-only data.
+   Fixed full-height layout — the page itself never scrolls, so the
+   header can never slide away no matter how much chat piles up; only
+   the chat list scrolls, and it always sits on the latest message.
+   Liquid glass: the site's own glass system (the .card recipe —
+   translucent dark fill, heavy frost, specular top edge, soft shadow),
+   with the docs' brighter 1px rim (liquidglass.onemorethink.dev, Card
+   optics: white at 45%) so the glass reads in a small dark dock. */
+.page-monitor{background:var(--bg);color:var(--text);height:100dvh;overflow:hidden}
+.monitor-dock{max-width:720px;margin:0 auto;padding:clamp(8px,1.5vh,16px);height:100dvh;display:flex;flex-direction:column}
 .monitor-empty{text-align:center;padding:48px 16px}
-.monitor-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:clamp(6px,1vh,12px)}
+.monitor-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:clamp(6px,1vh,10px)}
+.monitor-head{flex:none;position:sticky;top:0;z-index:5;display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--r-md);background:linear-gradient(155deg,rgba(255,255,255,.065) 0%,rgba(255,255,255,.018) 100%),var(--glass-bg);-webkit-backdrop-filter:blur(26px) saturate(175%);backdrop-filter:blur(26px) saturate(175%);border:1px solid rgba(255,255,255,.45);box-shadow:var(--shadow-card),var(--glass-specular)}
 .monitor-body .pill{border:1px solid var(--g-line);border-radius:999px;padding:2px 10px;font-size:var(--fs-2);color:var(--g-text)}
 .monitor-body #monChannel{font-size:var(--fs-4)}
 .monitor-body #monTitle{margin:0;color:var(--text);font-size:var(--fs-4)}
 .monitor-body #monDonation{margin:0;color:var(--text);font-size:var(--fs-3)}
-.goalbar{height:10px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
+.goalbar{height:8px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden}
 .goalbar-fill{height:100%;width:0;background:var(--g);border-radius:999px;transition:width .4s var(--ease)}
+.mon-donation{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 10px;border-radius:var(--r-sm);background:linear-gradient(155deg,rgba(255,255,255,.065) 0%,rgba(255,255,255,.018) 100%),var(--glass-bg);border:1px solid var(--glass-border-strong);-webkit-backdrop-filter:blur(26px) saturate(175%);backdrop-filter:blur(26px) saturate(175%);box-shadow:var(--glass-specular)}
+.mon-donation-new{font-size:10px;font-weight:700;color:#0B0D10;background:#B5F23D;border-radius:999px;padding:1px 7px}
+.mon-donation.fresh{border-color:#B5F23D;animation:donPulse 10s var(--ease) both}
+@keyframes donPulse{0%{box-shadow:0 0 0 2px rgba(181,242,61,.55),var(--shadow-card)}100%{box-shadow:var(--shadow-card),var(--glass-specular)}}
+@media (prefers-reduced-motion: reduce){.mon-donation.fresh{animation:none}}
 /* Chat rows reuse the cockpit .cmsg look: bold per-user name, #ECF1ED text,
    1.85 line-height, subtle row dividers — sized up for a dock read at a glance.
    The chat fills the dock (no fixed height cap, no dead space below it) and
    its type scales with the dock, so resizing the OBS source stays readable. */
-.monitor-chat{list-style:none;margin:0;padding:10px 12px;display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;border:1px solid var(--glass-border);border-radius:var(--r-md);background:rgba(4,7,5,.56);font-size:16px;scrollbar-color:rgba(255,255,255,.16) transparent;scrollbar-width:thin}
+.monitor-chat{list-style:none;margin:0;padding:10px 12px;display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;border:1px solid rgba(255,255,255,.45);border-radius:var(--r-md);background:linear-gradient(155deg,rgba(255,255,255,.065) 0%,rgba(255,255,255,.018) 100%),var(--glass-bg);-webkit-backdrop-filter:blur(26px) saturate(175%);backdrop-filter:blur(26px) saturate(175%);box-shadow:var(--shadow-card),var(--glass-specular);font-size:16px;scrollbar-color:rgba(255,255,255,.16) transparent;scrollbar-width:thin}
 .monitor-chat::-webkit-scrollbar{width:6px}
 .monitor-chat::-webkit-scrollbar-thumb{border-radius:999px;background:rgba(255,255,255,.16)}
 .monitor-chat .cmsg{padding:6px 0 10px}
@@ -1603,7 +1616,16 @@ body.page-tg .cmsg .mtime{font-size:12px}
 .monitor-chat .cmsg.fresh{background:linear-gradient(90deg,rgba(181,242,61,.13),transparent 78%);border-inline-start:2px solid #B5F23D;padding-inline-start:8px}
 .monitor-chat .cmsg.fresh .who::after{content:'جدید';font-size:10px;font-weight:700;color:#0B0D10;background:#B5F23D;border-radius:999px;padding:1px 7px;margin-inline-start:7px;vertical-align:2px}
 .monitor-chat-empty{border-bottom:0}
-.monitor-note{font-size:var(--fs-2)}
+/* Chat send: a tiny collapsed composer — a small button until the streamer
+   needs it, then a compact input row. Sends as the channel. */
+.monitor-send{flex:none;display:flex;flex-direction:column;gap:6px}
+.monitor-send-toggle{align-self:flex-start;min-height:36px;padding:4px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:linear-gradient(155deg,rgba(255,255,255,.065) 0%,rgba(255,255,255,.018) 100%),var(--glass-bg);-webkit-backdrop-filter:blur(26px) saturate(175%);backdrop-filter:blur(26px) saturate(175%);box-shadow:var(--glass-specular);color:var(--text);font-size:var(--fs-3);cursor:pointer}
+.monitor-send-row{display:flex;gap:8px}
+.monitor-send-row input{flex:1;min-width:0;min-height:40px;padding:8px 12px;border-radius:var(--r-sm);border:1px solid rgba(255,255,255,.45);background:var(--glass-bg);color:var(--text);font-size:15px}
+.monitor-send-row input:focus{outline:2px solid #B5F23D;outline-offset:1px}
+.monitor-send-row button{flex:none;min-height:40px;padding:8px 16px;border:0;border-radius:var(--r-sm);background:#B5F23D;color:#0B0D10;font-weight:700;font-size:var(--fs-3);cursor:pointer}
+.monitor-send-row button:disabled{opacity:.5;cursor:default}
+.monitor-send-err{margin:0;color:var(--amber);font-size:var(--fs-2)}
 
 /* ---- Push B (دور چهارم، UI) — بدون بازطراحی؛ فقط اصلاح‌های فهرست‌شده ---- */
 

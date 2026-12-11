@@ -29,7 +29,7 @@ test('monitor chat: cockpit .cmsg rows — dividers, #ECF1ED text, 1.85 line-hei
 test('monitor chat: dock-sized text — dynamic clamp sizes, chat surface', () => {
   assert.match(appCss, /\.monitor-chat \.cmsg \.who\{font-size:clamp\(13px,1\.8vh,15px\)/);
   assert.match(appCss, /\.monitor-chat \.cmsg \.text\{font-size:clamp\(14px,2vh,16px\);line-height:1\.85\}/);
-  assert.match(appCss, /\.monitor-chat\{[^}]*padding:10px 12px[^}]*border:1px solid var\(--glass-border\)[^}]*border-radius:var\(--r-md\)[^}]*background:rgba\(4,7,5,\.56\)/);
+  assert.match(appCss, /\.monitor-chat\{[^}]*padding:10px 12px[^}]*border:1px solid rgba\(255,255,255,\.45\)[^}]*border-radius:var\(--r-md\)[^}]*background:linear-gradient\(155deg,rgba\(255,255,255,\.065\) 0%,rgba\(255,255,255,\.018\) 100%\),var\(--glass-bg\)/);
 });
 
 test('monitor header: channel/title/donation use site tokens, not bare defaults', () => {
@@ -59,14 +59,14 @@ test('overlay + monitor behavior unchanged: polls, dismiss, cap, token gate', ()
 });
 
 // Asset version bumps for every changed asset.
-test('asset versions bumped: overlay ?v=5, monitor app.css ?v=11, monitor.js ?v=3', () => {
+test('asset versions bumped: overlay ?v=5, monitor app.css ?v=12, monitor.js ?v=4', () => {
   assert.match(overlayHtml, /\/css\/app\.css\?v=5/);
   assert.match(overlayHtml, /\/css\/overlay\.css\?v=5/);
   assert.match(overlayHtml, /\/js\/overlay\.js\?v=5/);
-  assert.match(monitorHtml, /\/css\/app\.css\?v=11/);
-  assert.match(monitorHtml, /\/js\/monitor\.js\?v=3/);
+  assert.match(monitorHtml, /\/css\/app\.css\?v=12/);
+  assert.match(monitorHtml, /\/js\/monitor\.js\?v=4/);
   assert.doesNotMatch(overlayHtml, /app\.css\?v=4|overlay\.css\?v=4|overlay\.js\?v=4/);
-  assert.doesNotMatch(monitorHtml, /app\.css\?v=10|monitor\.js\?v=2/);
+  assert.doesNotMatch(monitorHtml, /app\.css\?v=11|monitor\.js\?v=3/);
 });
 
 // Privacy: no real personal data in any sample/demo text in the owned files.

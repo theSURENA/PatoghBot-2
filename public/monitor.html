@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#050807">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=11">
+<link rel="stylesheet" href="/css/app.css?v=12">
 </head>
 <body class="page-monitor">
 <main class="monitor-dock" id="main">
@@ -16,25 +16,39 @@
     <p class="muted">برای دیدن مانیتور، لینک خصوصی داشبورد را باز کنید. بدون توکن معتبر چیزی نمایش داده نمی‌شود.</p>
   </div>
   <div class="monitor-body" id="monitorBody" hidden>
-    <div class="row u-jcb-g16">
-      <div>
-        <b id="monChannel">—</b>
-        <span class="pill" id="monLive">—</span>
+    <header class="monitor-head">
+      <div class="row u-jcb-g16">
+        <div>
+          <b id="monChannel">—</b>
+          <span class="pill" id="monLive">—</span>
+        </div>
+        <span class="muted" id="monViewers">—</span>
       </div>
-      <span class="muted" id="monViewers">—</span>
-    </div>
-    <p class="u-m600" id="monTitle">—</p>
-    <p class="muted u-m600" id="monCategory">—</p>
-    <div class="goalbar" id="monGoal" hidden>
-      <div class="goalbar-fill" id="monGoalFill"></div>
-    </div>
-    <p class="muted u-m600" id="monGoalText">—</p>
-    <p class="u-m600" id="monDonation">—</p>
+      <p class="u-m600" id="monTitle">—</p>
+      <p class="muted u-m600" id="monCategory">—</p>
+      <div class="goalbar" id="monGoal" hidden>
+        <div class="goalbar-fill" id="monGoalFill"></div>
+      </div>
+      <p class="muted u-m600" id="monGoalText">—</p>
+      <div class="mon-donation" id="monDonationCard">
+        <span class="mon-donation-new" id="monDonationNew" hidden>دونیت تازه</span>
+        <p class="u-m600" id="monDonation">—</p>
+        <span class="muted" id="monDonationAgo"></span>
+      </div>
+    </header>
     <ul class="monitor-chat" id="monChat"></ul>
-    <p class="muted monitor-note">مانیتور خصوصی استریمر است؛ روی استریم نمایش داده نمی‌شود.</p>
+    <div class="monitor-send">
+      <button type="button" class="monitor-send-toggle" id="monSendToggle" aria-expanded="false">＋ چت</button>
+      <div class="monitor-send-row" id="monSendRow" hidden>
+        <input id="monSendInput" type="text" maxlength="500" placeholder="پیام در چت…" autocomplete="off">
+        <button type="button" id="monSendBtn">ارسال</button>
+      </div>
+      <p class="monitor-send-err" id="monSendErr" hidden></p>
+    </div>
   </div>
 </main>
 <script src="/js/common.js?v=9"></script>
-<script src="/js/monitor.js?v=3"></script>
+<script src="/js/emotes.js?v=9"></script>
+<script src="/js/monitor.js?v=4"></script>
 </body>
 </html>

@@ -18,6 +18,17 @@ const demoData = require('./demo-data');
 const db = require('./db');
 const monitor = require('./monitor');
 
+// monitor.data is async and loads the emote list from kick.com/emotes/<slug>
+// (cached 5 min, 5s timeout). Stub that one endpoint so the monitor tests
+// never touch the network; everything else keeps the real fetch.
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, ...rest) => {
+  if (String(url).includes('/emotes/')) {
+    return { ok: true, json: async () => ([{ slug: 'testchan', emotes: [{ id: '111', name: 'KEKW' }] }]) };
+  }
+  return realFetch(url, ...rest);
+};
+
 test('secrets: seal/open round-trip, tamper throws, legacy plaintext passes through', () => {
   assert.equal(secrets.active(), true);
   const sealed = secrets.seal('tok_abc123');
@@ -82,7 +93,7 @@ test('social: links and command replies only exist for saved ids; followers neve
   assert.deepEqual(cmds.map((c) => c.key).sort(), ['social_instagram', 'social_telegram']);
 });
 
-test('monitor: rotate/status/data/revoke, wrong token gives nothing', () => {
+test('monitor: rotate/status/data/revoke, wrong token gives nothing', async () => {
   db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)').run(4242, 'testchan', 'testchan', Date.now());
   db.prepare(`INSERT INTO live_state (channel_id, is_live, title, category_name, viewers, started_at, updated_at)
     VALUES (?, 1, ?, ?, ?, ?, ?)`).run(4242, 'تست زنده', 'Just Chatting', 12, Date.now(), Date.now());
@@ -90,7 +101,7 @@ test('monitor: rotate/status/data/revoke, wrong token gives nothing', () => {
   const token = monitor.rotate(4242);
   assert.match(token, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(monitor.status(4242).enabled, true);
-  const snap = monitor.data(token);
+  const snap = await monitor.data(token);
   assert.ok(snap, 'valid token returns a snapshot');
   assert.equal(snap.channel.slug, 'testchan');
   assert.equal(snap.live, true);
@@ -98,7 +109,7 @@ test('monitor: rotate/status/data/revoke, wrong token gives nothing', () => {
   assert.equal(snap.viewers, 12);
   assert.equal(snap.goal.target, 0);
   assert.equal(JSON.stringify(snap).includes('tok_'), false, 'snapshot must never contain a token');
-  assert.equal(monitor.data('not-a-valid-token'), null);
+  assert.equal(await monitor.data('not-a-valid-token'), null);
   // Tamper the last char, but pick a replacement that is guaranteed to
   // differ: a 32-byte token is 43 base64url chars and the last char only
   // carries 4 significant bits, so ~1 in 16 tokens already end in 'A' —
@@ -106,10 +117,10 @@ test('monitor: rotate/status/data/revoke, wrong token gives nothing', () => {
   // "wrong" token would still return the snapshot (same class of flake
   // as the secrets tamper test fixed in 1406f0de).
   const wrongToken = token.slice(0, -1) + (token.endsWith('A') ? 'B' : 'A');
-  assert.equal(monitor.data(wrongToken), null, 'wrong token gives nothing');
+  assert.equal(await monitor.data(wrongToken), null, 'wrong token gives nothing');
   monitor.revoke(4242);
   assert.equal(monitor.status(4242).enabled, false);
-  assert.equal(monitor.data(token), null, 'revoked token gives nothing');
+  assert.equal(await monitor.data(token), null, 'revoked token gives nothing');
 });
 
 test('demo-data: one deterministic dataset, same values on every build', () => {
