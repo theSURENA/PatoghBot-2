@@ -13,7 +13,9 @@
 // duration sanity window.
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-const INNERTUBE_KEY = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
+// Innertube web-client calls work without a key (verified live
+// 2026-12-12); no key is hardcoded or derived — secret scanners
+// flag YouTube's public web-client key literal as a false positive.
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
 function parseVideoId(input) {
@@ -156,7 +158,7 @@ function rendererToItem(vr, rank) {
 }
 
 async function innertubeSearch(query, fetchImpl) {
-  const res = await fetchImpl(`https://www.youtube.com/youtubei/v1/search?key=${INNERTUBE_KEY}`, {
+  const res = await fetchImpl('https://www.youtube.com/youtubei/v1/search', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'User-Agent': UA, 'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8' },
     body: JSON.stringify({
@@ -205,7 +207,7 @@ async function search(query, { fetchImpl = globalThis.fetch, maxDurationSec = 60
 async function videoInfo(videoId, { fetchImpl = globalThis.fetch } = {}) {
   if (!VIDEO_ID.test(videoId || '')) return { ok: false, error: 'bad_id' };
   try {
-    const res = await fetchImpl(`https://www.youtube.com/youtubei/v1/player?key=${INNERTUBE_KEY}`, {
+    const res = await fetchImpl('https://www.youtube.com/youtubei/v1/player', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
       body: JSON.stringify({

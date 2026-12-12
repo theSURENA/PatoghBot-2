@@ -15,6 +15,7 @@ const heartbeat = require('./heartbeat');
 const realtime = require('./realtime');
 const telegram = require('./telegram');
 const overlay = require('./overlay');
+const widgets = require('./widgets');
 const moderation = require('./moderation');
 const rewards = require('./rewards');
 const channelPoints = require('./channel-points');
@@ -882,6 +883,54 @@ api.delete('/overlay/token', (req, res) => {
   overlay.revoke(req.channel.id);
   auditReq(req, 'overlay_token', 'حذف لینک اورلی OBS');
   res.json({ ok: true });
+});
+
+// Batch 15 part 1 — Studio widgets. Same access as the overlay token:
+// owner + moderators of the active channel (requireChannel already
+// scoped req.channel); every query in widgets.js is channel-scoped, so
+// another channel's widget id is a plain 404. Raw Browser Source token
+// is returned only by create/duplicate/rotate; list/get are masked.
+api.get('/widgets', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ widgets: widgets.list(req.channel.id), types: widgets.TYPES });
+});
+api.post('/widgets', (req, res) => {
+  const out = widgets.create(req.channel.id, req.body?.config || req.body || {});
+  auditReq(req, 'widget_create', `ساخت ویجت «${out.widget.name}» (${out.widget.type})`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(201).json(out);
+});
+api.get('/widgets/:id', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ widget: widgets.get(req.channel.id, req.params.id) });
+});
+api.patch('/widgets/:id', (req, res) => {
+  const widget = widgets.update(req.channel.id, req.params.id, req.body || {});
+  auditReq(req, 'widget_update', `ویرایش ویجت «${widget.name}» (${widget.type})`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ widget });
+});
+api.delete('/widgets/:id', (req, res) => {
+  const out = widgets.remove(req.channel.id, req.params.id);
+  auditReq(req, 'widget_delete', `حذف ویجت ${str(req.params.id, 40)}`);
+  res.json(out);
+});
+api.post('/widgets/:id/duplicate', (req, res) => {
+  const out = widgets.duplicate(req.channel.id, req.params.id);
+  auditReq(req, 'widget_duplicate', `کپی ویجت «${out.widget.name}» (${out.widget.type})`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(201).json(out);
+});
+api.post('/widgets/:id/rotate-token', (req, res) => {
+  const out = widgets.rotate(req.channel.id, req.params.id);
+  auditReq(req, 'widget_token', `چرخش توکن ویجت «${out.widget.name}» (${out.widget.type})`);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(out);
+});
+api.post('/widgets/:id/test', (req, res) => {
+  const out = widgets.testEvent(req.channel.id, req.params.id, str(req.body?.type, 40) || null);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(out);
 });
 
 // Round-4 §13 — private OBS monitor token (read-only, per channel). The

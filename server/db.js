@@ -755,4 +755,32 @@ CREATE TABLE IF NOT EXISTS queue_entries (
 );
 `);
 
+
+// Batch 15 part 1: Studio widget instances. Config is the versioned
+// WidgetConfig JSON (token stripped); the Browser Source token lives
+// only as a sha256 hash + last-4 hint, shown once at create/rotate.
+db.exec(`
+CREATE TABLE IF NOT EXISTS widget_instances (
+  id TEXT PRIMARY KEY,
+  channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  name TEXT NOT NULL,
+  config TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  token_hint TEXT NOT NULL DEFAULT '',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS widget_instances_channel ON widget_instances(channel_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS widget_test_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  widget_id TEXT,
+  event_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS widget_test_events_channel ON widget_test_events(channel_id, id);
+`);
+
 module.exports = db;

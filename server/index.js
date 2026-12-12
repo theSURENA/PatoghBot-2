@@ -17,7 +17,11 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   const scriptSrc = req.path === '/cockpit-tg.html' ? "script-src 'self' https://telegram.org" : "script-src 'self'";
-  res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; style-src 'self'; connect-src 'self' wss: ws:; font-src 'self'; base-uri 'self'; form-action 'self'`);
+  const isWidgetPage = req.path === '/widgets' || req.path.startsWith('/widgets/') || req.path.startsWith('/widget/');
+  const styleSrc = isWidgetPage ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
+  const fontSrc = isWidgetPage ? "font-src 'self' https://fonts.gstatic.com" : "font-src 'self'";
+  const mediaSrc = isWidgetPage ? "media-src 'self' https: data:; " : '';
+  res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws:; ${fontSrc}; ${mediaSrc}base-uri 'self'; form-action 'self'`);
   next();
 });
 
@@ -115,6 +119,26 @@ app.get('/api/status', (req, res) => {
   });
 });
 
+// Batch 15 part 1: /widgets (gallery + editor) needs the same session as
+// the dashboard; moderators with a picked channel count too. A moderator
+// who has not picked a channel yet goes to the moderator picker, a guest
+// to login. Registered before static so the SPA shell is never served
+// unauthenticated; hashed assets are public by design (see above).
+app.use((req, res, next) => {
+  if (req.method !== 'GET') return next();
+  const isShell = req.path === '/widgets' || req.path === '/widgets/' || req.path === '/widgets/index.html'
+    || /^\/widgets\/[A-Za-z0-9_-]+$/.test(req.path);
+  if (!isShell) return next();
+  let sess = null;
+  try { sess = require('./session').sessionOf(req); } catch { sess = null; }
+  if (!sess) return res.redirect('/login.html?next=%2Fwidgets');
+  if (!sess.channel_id) return res.redirect('/moderator.html');
+  if (req.path !== '/widgets' && req.path !== '/widgets/') {
+    return res.sendFile(path.join(__dirname, '..', 'public', 'widgets', 'index.html'));
+  }
+  return next();
+});
+
 // Static files are mounted before the modules load, so the landing page works even if the backend fails.
 // HTML, CSS and JS revalidate on every load so a deploy is visible at once; fonts stay cached.
 app.use(express.static(path.join(__dirname, '..', 'public'), {
@@ -181,6 +205,8 @@ try {
   app.use('/api/settings/import', express.json({ limit: '4mb' }));
   // Redeem-action media upload: base64 JSON, caps enforced in redeem-actions.
   app.use('/api/channel-points/media', express.json({ limit: '12mb' }));
+  // Widget configs carry design + custom CSS; capped again in widgets.js.
+  app.use('/api/widgets', express.json({ limit: '256kb' }));
   app.use(express.json({ limit: '32kb' }));
   app.get('/api/overlay/events', rateLimit({ windowMs: 60e3, max: 120 }), async (req, res) => {
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') || '');
@@ -314,6 +340,28 @@ try {
       log('warn', 'server', `monitor categories failed: ${e.message}`);
       res.status(502).json({ items: [], message: 'جستجوی کتگوری فعلاً در دسترس نیست' });
     }
+  });
+  // Batch 15 part 1: OBS Browser Source renderer. Public page (no
+  // session in OBS), transparent; data endpoints are token-only and the
+  // token must belong to a widget of the requested type.
+  const widgetsModule = require('./widgets');
+  app.get('/widget/:type', (req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, '..', 'public', 'widgets', 'index.html'));
+  });
+  app.get('/api/widget-render/config', rateLimit({ windowMs: 60e3, max: 300 }), (req, res) => {
+    const out = widgetsModule.renderConfig(String(req.query.token || ''), String(req.query.type || ''));
+    if (!out) return res.status(401).json({ error: 'not_authorized', message: 'لینک ویجت معتبر نیست' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(out);
+  });
+  app.get('/api/widget-render/events', rateLimit({ windowMs: 60e3, max: 900 }), async (req, res) => {
+    const out = await widgetsModule.renderEvents(
+      String(req.query.token || ''), String(req.query.type || ''), String(req.query.cursor || ''),
+    ).catch(() => null);
+    if (!out) return res.status(401).json({ error: 'not_authorized', message: 'لینک ویجت معتبر نیست' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(out);
   });
   app.use('/api/tg', routes.tg);
   app.use('/api', routes.api);

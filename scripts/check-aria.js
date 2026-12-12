@@ -11,7 +11,17 @@ const features = JSON.parse(fs.readFileSync(path.join(pub, 'features.json'), 'ut
 const known = new Set(features.map((f) => f.id));
 const failures = [];
 
-for (const file of fs.readdirSync(pub).filter((f) => f.endsWith('.html'))) {
+// OBS browser-source pages render overlays only; guardSoon/common.js do not apply.
+const OVERLAY_PAGES = new Set(['overlay.html', 'redeem-overlay.html', 'song-player.html']);
+// Batch 15: public/widgets/index.html is the React SPA shell (gallery /
+// editor behind session auth, OBS renderer at /widget/<type>). It is not
+// a features.json page and must not load common.js/guardSoon; it lives in
+// a subdirectory, so the top-level scan below never sees it. Assert it
+// exists so the exemption cannot silently cover a missing bundle.
+if (!fs.existsSync(path.join(pub, 'widgets', 'index.html'))) {
+  failures.push('widgets/index.html: built widget SPA bundle is missing (run npm run build in widgets-src)');
+}
+for (const file of fs.readdirSync(pub).filter((f) => f.endsWith('.html') && !OVERLAY_PAGES.has(f))) {
   const html = fs.readFileSync(path.join(pub, file), 'utf8');
   if (!html.includes('/js/common.js')) failures.push(`${file}: common.js is not loaded, so guardSoon never runs`);
   for (const [, id] of html.matchAll(/data-feature="([^"]+)"/g)) {
