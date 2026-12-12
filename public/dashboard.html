@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=22">
+<link rel="stylesheet" href="/css/app.css?v=23">
 </head>
 <body class="page-dashboard">
 <a class="skip" href="#app">رفتن به داشبورد</a>
@@ -290,12 +290,73 @@
             </div>
             <div id="cpQueue" class="cp-queue"></div>
           </div>
-          <div class="cols u-mt14">
-            <div class="card">
-              <h3>جایزه‌ها</h3>
-              <div id="cpRewardList" class="cp-rewards"></div>
-              <p class="muted u-fs13">Kick فقط اجازه‌ی ویرایش و حذف جایزه‌هایی را به هر اپ می‌دهد که همان اپ ساخته باشد؛ جایزه‌های ساخته‌شده در داشبورد خود Kick اینجا دیده می‌شوند اما ممکن است ویرایششان از اینجا ممکن نباشد.</p>
+          <div class="card u-mt14">
+            <div class="row between">
+              <h3 class="u-m0">جایزه‌ها و اکشن‌هایشان</h3>
+              <small class="muted">روی هر جایزه بزن تا اکشنش را بسازی و پیش‌نمایش ببینی</small>
             </div>
+            <div id="cpRewardList" class="cp-chat-list"></div>
+            <p class="muted u-fs13">Kick فقط اجازه‌ی ویرایش و حذف جایزه‌هایی را به هر اپ می‌دهد که همان اپ ساخته باشد؛ جایزه‌های ساخته‌شده در داشبورد خود Kick اینجا دیده می‌شوند اما ممکن است ویرایششان از اینجا ممکن نباشد. اکشن‌ها مال پاتوق‌اند و برای همه‌ی جایزه‌ها کار می‌کنند.</p>
+          </div>
+
+          <div class="card cp-editor" id="cpEditor" hidden>
+            <div class="row between">
+              <h3 class="u-m0" id="cpEditorTitle">اکشن‌های جایزه</h3>
+              <button class="btn sm ghost" id="cpEditorClose" type="button">بستن</button>
+            </div>
+            <div class="cp-editor-grid">
+              <div class="cp-builder">
+                <div class="row cp-builder-top">
+                  <label class="cp-field">زمان پخش
+                    <select id="cpTrigger">
+                      <option value="arrival">همان لحظه‌ی گرفتن جایزه</option>
+                      <option value="accept">فقط بعد از تأیید درخواست</option>
+                    </select>
+                  </label>
+                  <label class="cp-field">فاصله بین دو جایزه (ثانیه)
+                    <input id="cpGap" type="number" min="0" max="10" step="0.2" value="0.8">
+                  </label>
+                </div>
+                <div id="cpSteps" class="cp-steps"></div>
+                <div class="row cp-add-row" id="cpAddRow" role="group" aria-label="افزودن اکشن"></div>
+                <div class="row u-mt12">
+                  <button class="btn sm" id="cpSaveActions" type="button">ذخیره اکشن‌ها</button>
+                  <button class="btn sm ghost" id="cpPreviewBtn" type="button">▶ پیش‌نمایش</button>
+                  <button class="btn sm ghost" id="cpTestOverlayBtn" type="button">ارسال تست به اورلی</button>
+                </div>
+                <p class="muted u-fs13">متغیرهای متن: <span class="ltr">{user}</span> نام بیننده، <span class="ltr">{reward}</span> نام جایزه، <span class="ltr">{input}</span> متن بیننده، <span class="ltr">{cost}</span> هزینه.</p>
+              </div>
+              <div class="cp-preview-wrap">
+                <div class="cp-preview-head">
+                  <b>پیش‌نمایش روی استریم</b>
+                  <small class="muted">دقیقاً همان چیزی که بیننده می‌بیند</small>
+                </div>
+                <div class="cp-preview" id="cpPreview">
+                  <div class="cp-preview-fake">
+                    <span class="cp-preview-live">LIVE</span>
+                    <span class="cp-preview-game">🎮 صحنه‌ی نمونه‌ی استریم</span>
+                  </div>
+                  <div class="redeem-stage" id="cpPreviewStage"></div>
+                </div>
+                <div class="row cp-preview-sample">
+                  <input id="cpSampleUser" maxlength="30" value="بیننده‌ی نمونه" aria-label="نام نمونه بیننده">
+                  <input id="cpSampleInput" maxlength="80" value="متن نمونه‌ی بیننده" aria-label="متن نمونه بیننده">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card u-mt14">
+            <h3>لینک اورلی چنل‌پوینت برای OBS</h3>
+            <p class="muted u-fs13">این لینک را به‌عنوان Browser Source در OBS بگذار تا اکشن‌ها روی استریم پخش شوند. لینک خصوصی است؛ در چت نفرستش. ساخت لینک تازه، لینک قبلی اورلی هشدارها را هم باطل می‌کند.</p>
+            <div class="row">
+              <button class="btn sm" id="cpOverlayCreate" type="button">ساخت لینک اورلی</button>
+              <input id="cpOverlayUrl" class="ltr grow" readonly hidden aria-label="لینک اورلی چنل‌پوینت">
+              <button class="btn sm ghost" id="cpOverlayCopy" type="button" hidden>کپی لینک</button>
+            </div>
+          </div>
+
+          <div class="cols u-mt14">
             <div class="card" id="cpFormCard">
               <h3 id="cpFormTitle">ساخت جایزه‌ی چنل‌پوینت</h3>
               <form class="stack" id="cpForm">
@@ -313,11 +374,11 @@
                   <button class="btn sm ghost" id="cpCancel" type="button" hidden>لغو ویرایش</button>
                 </div>
               </form>
-              <p class="muted u-fs13">صدای هر جایزه از فهرست جایزه‌ها تنظیم می‌شود؛ نام صدا ذخیره می‌شود تا لایه‌ی هشدار OBS آن را پخش کند.</p>
             </div>
             <div class="card">
-              <h3>آخرین درخواست‌ها</h3>
+              <h3>آخرین درخواست‌ها و اجرای اکشن‌ها</h3>
               <div id="cpRecent"></div>
+              <div id="cpRuns" class="cp-runs"></div>
             </div>
           </div>
         </section>
@@ -658,7 +719,8 @@
 </main>
 
 <script src="/js/common.js?v=13"></script>
-<script src="/js/dashboard.js?v=19"></script>
+<script src="/js/redeem-render.js?v=1"></script>
+<script src="/js/dashboard.js?v=20"></script>
 <script src="/js/support-chat.js?v=3"></script>
 <script src="/js/notifications.js?v=2"></script>
 </body>

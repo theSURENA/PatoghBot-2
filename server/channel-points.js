@@ -27,6 +27,7 @@ const db = require('./db');
 const kick = require('./kick');
 const { httpError } = require('./errors');
 const { parseKickTime, dayStart, DAY } = require('./channels');
+const redeemActions = require('./redeem-actions');
 
 const READ_SCOPE = 'channel:rewards:read';
 const WRITE_SCOPE = 'channel:rewards:write';
@@ -333,6 +334,7 @@ async function deleteReward(channelId, rewardId) {
   if (!id) throw httpError(400, 'شناسه‌ی جایزه لازم است');
   await call(channelId, `${BASE}/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'حذف جایزه');
   db.prepare('DELETE FROM channel_points_sounds WHERE channel_id = ? AND reward_id = ?').run(channelId, id);
+  redeemActions.deleteAction(channelId, id);
   return { ok: true, id };
 }
 
@@ -367,6 +369,17 @@ async function decideRedemption(channelId, redemptionId, decision) {
     throw e;
   }
   const status = decision === 'accept' ? 'accepted' : 'rejected';
+  if (decision === 'accept') {
+    const row = db.prepare('SELECT * FROM channel_point_redemptions WHERE channel_id = ? AND kick_redemption_id = ?').get(channelId, id);
+    if (row) {
+      try {
+        redeemActions.runForRedemption(channelId, {
+          id, reward_id: row.reward_id, reward_title: row.reward_title,
+          username: row.username, input: row.input, status,
+        }, 'accept');
+      } catch (e) { /* action failure never blocks the decision */ }
+    }
+  }
   // Reflect locally at once; the webhook will confirm the same state.
   const existing = db.prepare('SELECT * FROM channel_point_redemptions WHERE channel_id = ? AND kick_redemption_id = ?').get(channelId, id);
   if (existing) {
@@ -394,6 +407,8 @@ async function overview(channelId) {
     recent: storedRedemptions(channelId, { limit: 20 }),
     stats: statsOf(channelId),
     sounds: soundsOf(channelId),
+    actions: redeemActions.actionsOf(channelId),
+    action_runs: redeemActions.recentRuns(channelId),
     fetched_at: Date.now(),
     error: null,
   };
@@ -457,6 +472,13 @@ function demoData(now = Date.now()) {
       top_redeemers: [{ username: 'DemoViewer', n: 5 }, { username: 'SampleFan', n: 4 }],
     },
     sounds: { 'demo-reward-1': 'ding' },
+    actions: {
+      'demo-reward-1': { version: 1, trigger: 'arrival', gap_ms: 800, steps: [
+        { id: 's1', type: 'sound', enabled: true, delay_ms: 0, duration_ms: 3000, volume: 0.9, position: 'center', size: 'md', animation_in: 'pop', animation_out: 'fade', source: { kind: 'builtin', value: 'ding' }, template: '', style: { font_size: 40, color: '#FFFFFF', outline_color: '#0B0D10', outline_width: 3, bg: '#0B0D10' }, url: '' },
+        { id: 's2', type: 'text', enabled: true, delay_ms: 200, duration_ms: 5000, volume: 0.9, position: 'center', size: 'md', animation_in: 'pop', animation_out: 'fade', source: null, template: '{user} جایزه‌ی {reward} را گرفت!', style: { font_size: 44, color: '#B5F23D', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' }, url: '' },
+      ] },
+    },
+    action_runs: [],
     fetched_at: now,
     error: null,
   };

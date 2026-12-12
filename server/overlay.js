@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const db = require('./db');
 const donofa = require('./donofa');
+const redeemActions = require('./redeem-actions');
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -29,7 +30,7 @@ function cursor(value) {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
-async function data(token, eventCursorValue, donationCursorValue) {
+async function data(token, eventCursorValue, donationCursorValue, redeemCursorValue) {
   if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const channelId = db.prepare('SELECT channel_id FROM overlay_tokens WHERE token_hash = ?').get(hashToken(token))?.channel_id;
   if (!channelId) return null;
@@ -51,6 +52,7 @@ async function data(token, eventCursorValue, donationCursorValue) {
   // stored rows, without a key from the labeled public-page fallback
   // (never ingested, and it never fires alerts — alerts stay key-only,
   // since the public slice cannot prove a donation is new).
+  const redeemSlice = redeemActions.runsAfter(channelId, cursor(redeemCursorValue), freshSince);
   const pub = donofa.hasKey(channelId) ? null : await donofa.publicDonations(channelId).catch(() => null);
   const goal = donofa.goalFor(channelId);
   const donofaStatus = donofa.statusOf(channelId);
@@ -71,6 +73,8 @@ async function data(token, eventCursorValue, donationCursorValue) {
     recent_donations: recentDonations,
     events,
     donations,
+    redeem_runs: redeemSlice.runs,
+    redeem_cursor: redeemSlice.cursor,
     event_cursor: eventScan.at(-1)?.id ?? (eventCursor === null ? eventMax : eventCursor),
     donation_cursor: donationScan.at(-1)?.id ?? (donationCursor === null ? donationMax : donationCursor),
   };

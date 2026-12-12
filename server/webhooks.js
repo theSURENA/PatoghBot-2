@@ -8,6 +8,7 @@ const modPairCode = require('./mod-pair-code');
 const telegram = require('./telegram');
 const knownBots = require('./known-bots');
 const channelPoints = require('./channel-points');
+const redeemActions = require('./redeem-actions');
 const { log } = require('./log');
 const { normalize } = require('./persian');
 const { moderationReasons } = require('./moderation-filter');
@@ -118,6 +119,24 @@ function onRewardRedemption(channel, p) {
     channelPoints.storeWebhookRedemption(channel.id, p);
   } catch (e) {
     log('warn', 'webhook', `ذخیره درخواست چنل‌پوینت ناموفق بود: ${e.message}`, channel.id);
+  }
+  // Redeem action chain (batch 11): arrival trigger plays now; accept
+  // trigger plays when the status arrives accepted (skip-queue rewards)
+  // or later via decideRedemption. Dedupe inside runForRedemption.
+  try {
+    const status = String(p.status || 'pending').toLowerCase();
+    const reward = p.reward || {};
+    redeemActions.runForRedemption(channel.id, {
+      id: String(p.id ?? p.redemption_id ?? ''),
+      reward_id: String(reward.id ?? ''),
+      reward_title: String(reward.title ?? ''),
+      username: p.redeemer?.username || 'ناشناس',
+      input: String(p.user_input ?? ''),
+      cost: Number.isFinite(Number(reward.cost)) ? Number(reward.cost) : null,
+      status,
+    }, status === 'accepted' || status === 'fulfilled' ? 'accept' : 'arrival');
+  } catch (e) {
+    log('warn', 'webhook', `اجرای اکشن چنل‌پوینت ناموفق بود: ${e.message}`, channel.id);
   }
   addEvent(channel.id, 'reward', p.redeemer?.username || 'ناشناس');
   realtime.publish(channel.id, 'channel_points', { at: Date.now() });

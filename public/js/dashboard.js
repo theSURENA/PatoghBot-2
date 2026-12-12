@@ -1102,6 +1102,11 @@
         top_redeemers: [{ username: 'DemoViewer', n: 5 }, { username: 'SampleFan', n: 4 }],
       },
       sounds: { 'demo-reward-1': 'ding' },
+      actions: { 'demo-reward-1': { version: 1, trigger: 'arrival', gap_ms: 800, steps: [
+        { id: 's1', type: 'sound', enabled: true, delay_ms: 0, duration_ms: 3000, volume: 0.9, position: 'center', size: 'md', animation_in: 'pop', animation_out: 'fade', source: { kind: 'builtin', value: 'ding' }, template: '', style: { font_size: 40, color: '#FFFFFF', outline_color: '#0B0D10', outline_width: 3, bg: '#0B0D10' }, url: '' },
+        { id: 's2', type: 'text', enabled: true, delay_ms: 200, duration_ms: 5000, volume: 0.9, position: 'center', size: 'md', animation_in: 'pop', animation_out: 'fade', source: null, template: '{user} جایزه‌ی {reward} را گرفت!', style: { font_size: 44, color: '#B5F23D', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' }, url: '' },
+      ] } },
+      action_runs: [],
     };
   }
 
@@ -1225,10 +1230,13 @@
 
     list.replaceChildren();
     (d.rewards || []).forEach((r) => {
-      const row = el('div', 'cp-reward');
-      const dot = el('span', 'cp-dot');
-      dot.style.background = r.background_color || 'var(--g)';
-      const info = el('div', 'grow');
+      const row = el('div', `cp-chat-row${cpEditorRewardId === r.id ? ' selected' : ''}`);
+      row.setAttribute('role', 'button');
+      row.setAttribute('tabindex', '0');
+      row.setAttribute('aria-label', `اکشن‌های جایزه ${r.title}`);
+      const avatar = el('span', 'cp-avatar', (r.title || '؟').trim().charAt(0) || '؟');
+      avatar.style.background = r.background_color || 'var(--g)';
+      const main = el('div', 'cp-chat-main');
       const flags = [
         r.enabled ? 'فعال' : 'خاموش',
         r.is_paused ? 'متوقف' : '',
@@ -1236,35 +1244,22 @@
         r.should_redemptions_skip_request_queue ? 'بدون صف' : '',
         r.can_manage === false ? 'ساخته‌ی اپ دیگر' : '',
       ].filter(Boolean).join(' · ');
-      info.append(
-        el('b', '', `${r.title} · ${fmt(r.cost || 0)} چنل‌پوینت`),
-        el('div', 'muted', r.description || 'بدون توضیحات'),
-        el('small', 'muted', flags),
+      const action = (d.actions || {})[r.id];
+      const summary = action?.steps?.length
+        ? action.steps.filter((x) => x.enabled !== false).map((x) => CP_TYPE_FA[x.type] || x.type).join(' ← ')
+        : 'بدون اکشن — بزن و بساز';
+      main.append(
+        el('b', '', r.title),
+        el('span', 'muted', r.description || flags),
+        el('span', 'cp-action-summary', `🎬 ${summary}`),
       );
-      const soundSel = el('select', 'cp-sound');
-      soundSel.setAttribute('aria-label', `صدای جایزه ${r.title}`);
-      const opts = [...CP_SOUND_OPTIONS];
-      if (r.sound && !opts.some(([v]) => v === r.sound)) opts.push([r.sound, r.sound]);
-      opts.forEach(([value, label]) => {
-        const o = el('option', '', label);
-        o.value = value;
-        if ((r.sound || '') === value) o.selected = true;
-        soundSel.append(o);
-      });
-      soundSel.addEventListener('change', () => run(async () => {
-        if (demoMode) { r.sound = soundSel.value || null; toast('صدا در پیش‌نمایش ذخیره شد'); return; }
-        await api(`/channel-points/rewards/${encodeURIComponent(r.id)}/sound`, { method: 'PUT', body: { sound_key: soundSel.value } });
-        toast(soundSel.value ? 'صدای جایزه ذخیره شد' : 'صدای جایزه حذف شد');
-      }));
       const acts = el('div', 'row cp-reward-acts');
-      acts.append(
-        toggle(r.enabled, async (enabled) => {
-          if (demoMode) { r.enabled = enabled; renderChannelPoints(cpData); return; }
-          await api(`/channel-points/rewards/${encodeURIComponent(r.id)}`, { method: 'PATCH', body: { enabled } });
-          await loadChannelPoints();
-        }),
-        soundSel,
-      );
+      acts.append(el('span', 'cp-cost-pill num', `${fmt(r.cost || 0)} امتیاز`));
+      acts.append(toggle(r.enabled, async (enabled) => {
+        if (demoMode) { r.enabled = enabled; renderChannelPoints(cpData); return; }
+        await api(`/channel-points/rewards/${encodeURIComponent(r.id)}`, { method: 'PATCH', body: { enabled } });
+        await loadChannelPoints();
+      }));
       if (dashRole !== 'moderator') {
         acts.append(
           actBtn('ویرایش', () => editCpReward(r)),
@@ -1278,12 +1273,16 @@
             }
             await api(`/channel-points/rewards/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
             if (editingCpRewardId === r.id) resetCpForm();
+            if (cpEditorRewardId === r.id) closeCpEditor();
             toast('جایزه حذف شد');
             await loadChannelPoints();
           }, 'danger'),
         );
       }
-      row.append(dot, info, acts);
+      acts.addEventListener('click', (e) => e.stopPropagation());
+      row.append(avatar, main, acts);
+      row.addEventListener('click', () => openCpEditor(r));
+      row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCpEditor(r); } });
       list.append(row);
     });
     empty(list, d.scope_ok
@@ -1302,6 +1301,239 @@
       });
       empty(recent, { icon: 'clock', title: 'درخواستی ثبت نشده', note: 'تاریخچه‌ی درخواست‌های چنل‌پوینت از وب‌هوک Kick اینجا جمع می‌شود.' });
     }
+    const runsBox = $('#cpRuns');
+    if (runsBox) {
+      runsBox.replaceChildren();
+      (d.action_runs || []).slice(0, 8).forEach((runRow) => {
+        runsBox.append(el('small', 'muted',
+          `🎬 ${runRow.reward_title || 'جایزه'} · ${runRow.username || ''} · ${runRow.status === 'skipped_paused' ? 'پخش نشد (ربات خاموش)' : 'پخش شد'}${runRow.created_at ? ` · ${dateTimeText(runRow.created_at)}` : ''}`));
+      });
+    }
+  }
+
+  // ---- Batch 11: redeem action builder + preview ----
+  const CP_TYPE_FA = {
+    sound: '🔊 صدا', video: '🎬 ویدئو', image: '🖼 عکس/GIF', text: '💬 متن روی استریم',
+    tts: '🗣 خواندن با صدا', chat: '⌨️ پیام در چت', webhook: '🔗 وب‌هوک',
+  };
+  const CP_POS_FA = {
+    center: 'وسط', top: 'بالا', bottom: 'پایین', 'top-start': 'بالا راست',
+    'top-end': 'بالا چپ', 'bottom-start': 'پایین راست', 'bottom-end': 'پایین چپ',
+  };
+  const CP_ANIM_FA = { fade: 'محو', slide: 'سرخوردن', pop: 'پاپ', bounce: 'پرش', none: 'بدون انیمیشن' };
+  let cpEditorRewardId = null;
+  let cpEditorReward = null;
+  let cpDraft = null; // {trigger, gap_ms, steps[]}
+
+  const cpDefaultStep = (type) => ({
+    id: `step-${Date.now()}-${Math.floor(Math.random() * 1e4)}`,
+    type, enabled: true, delay_ms: 0,
+    duration_ms: type === 'sound' ? 3000 : 6000, volume: 0.9,
+    position: 'center', size: 'md', animation_in: 'pop', animation_out: 'fade',
+    source: type === 'sound' ? { kind: 'builtin', value: 'ding' }
+      : ['video', 'image'].includes(type) ? { kind: 'url', value: '' } : null,
+    template: type === 'text' ? '{user} جایزه‌ی {reward} را گرفت!'
+      : type === 'tts' ? '{input}' : type === 'chat' ? '🎉 {user} جایزه‌ی {reward} را گرفت!' : '',
+    style: { font_size: 44, color: '#B5F23D', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' },
+    url: '',
+  });
+
+  function openCpEditor(reward) {
+    cpEditorRewardId = reward.id;
+    cpEditorReward = reward;
+    const saved = (cpData?.actions || {})[reward.id];
+    cpDraft = saved
+      ? JSON.parse(JSON.stringify(saved))
+      : { version: 1, trigger: 'arrival', gap_ms: 800, steps: [cpDefaultStep('text')] };
+    $('#cpEditorTitle').textContent = `اکشن‌های «${reward.title}»`;
+    $('#cpTrigger').value = cpDraft.trigger || 'arrival';
+    $('#cpGap').value = (cpDraft.gap_ms ?? 800) / 1000;
+    $('#cpEditor').hidden = false;
+    renderCpSteps();
+    renderChannelPoints(cpData);
+    $('#cpEditor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function closeCpEditor() {
+    cpEditorRewardId = null; cpEditorReward = null; cpDraft = null;
+    const box = $('#cpEditor'); if (box) box.hidden = true;
+    if (cpData) renderChannelPoints(cpData);
+  }
+
+  function cpField(label, control) {
+    const l = el('label', '', label);
+    l.append(control);
+    return l;
+  }
+  function cpSelect(options, value, onChange) {
+    const sel = el('select');
+    options.forEach(([v, label]) => {
+      const o = el('option', '', label); o.value = v;
+      if (String(value) === String(v)) o.selected = true;
+      sel.append(o);
+    });
+    sel.addEventListener('change', () => onChange(sel.value));
+    return sel;
+  }
+  function cpNum(value, min, max, step, onChange) {
+    const input = el('input');
+    input.type = 'number'; input.min = min; input.max = max; input.step = step; input.value = value;
+    input.addEventListener('input', () => onChange(Number(input.value)));
+    return input;
+  }
+  function cpText(value, placeholder, onChange, maxLength = 300) {
+    const input = el('input');
+    input.value = value || ''; input.placeholder = placeholder; input.maxLength = maxLength;
+    input.addEventListener('input', () => onChange(input.value));
+    return input;
+  }
+
+  function renderCpSteps() {
+    const box = $('#cpSteps');
+    const addRow = $('#cpAddRow');
+    if (!box || !cpDraft) return;
+    box.replaceChildren();
+    cpDraft.steps.forEach((step, i) => {
+      const card = el('div', 'cp-step');
+      const head = el('div', 'cp-step-head');
+      head.append(el('b', '', `${toFa(i + 1)}. ${CP_TYPE_FA[step.type] || step.type}`));
+      const up = actBtn('↑', () => { [cpDraft.steps[i - 1], cpDraft.steps[i]] = [cpDraft.steps[i], cpDraft.steps[i - 1]]; renderCpSteps(); });
+      up.disabled = i === 0; up.setAttribute('aria-label', 'بالا بردن اکشن');
+      const down = actBtn('↓', () => { [cpDraft.steps[i + 1], cpDraft.steps[i]] = [cpDraft.steps[i], cpDraft.steps[i + 1]]; renderCpSteps(); });
+      down.disabled = i === cpDraft.steps.length - 1; down.setAttribute('aria-label', 'پایین بردن اکشن');
+      head.append(
+        toggle(step.enabled !== false, (on) => { step.enabled = on; }),
+        up, down,
+        actBtn('حذف', () => { cpDraft.steps.splice(i, 1); renderCpSteps(); }, 'danger'),
+      );
+      card.append(head);
+      const grid = el('div', 'cp-step-grid');
+
+      if (['sound', 'video', 'image'].includes(step.type)) {
+        const kindOptions = step.type === 'sound'
+          ? [['builtin', 'صدای داخلی'], ['url', 'لینک صدا'], ['upload', 'آپلود فایل']]
+          : [['url', 'لینک'], ['upload', 'آپلود فایل']];
+        grid.append(cpField('منبع', cpSelect(kindOptions, step.source?.kind || 'url', (kind) => {
+          step.source = { kind, value: kind === 'builtin' ? 'ding' : '' };
+          renderCpSteps();
+        })));
+        if (step.source?.kind === 'builtin') {
+          grid.append(cpField('صدا', cpSelect(CP_SOUND_OPTIONS.filter(([v]) => v), step.source.value,
+            (v) => { step.source.value = v; })));
+        } else if (step.source?.kind === 'url') {
+          const urlInput = cpText(step.source.value, 'https://…', (v) => { step.source.value = v; }, 600);
+          urlInput.dir = 'ltr';
+          grid.append(cpField('لینک فایل (https)', urlInput));
+        } else {
+          const file = el('input');
+          file.type = 'file';
+          file.accept = step.type === 'image' ? 'image/png,image/jpeg,image/gif,image/webp'
+            : step.type === 'sound' ? 'audio/*' : 'video/mp4,video/webm';
+          const status = el('small', 'muted', step.source?.value ? 'فایل آپلود شده ✓' : 'هنوز فایلی نیست');
+          file.addEventListener('change', () => run(async () => {
+            const f = file.files?.[0];
+            if (!f) return;
+            const cap = step.type === 'video' ? 8 : 2;
+            if (f.size > cap * 1024 * 1024) { toast(`حجم فایل زیاد است؛ حداکثر ${toFa(cap)} مگابایت`, true); return; }
+            status.textContent = 'در حال آپلود…';
+            const dataUrl = await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result);
+              reader.onerror = reject;
+              reader.readAsDataURL(f);
+            });
+            if (demoMode) { status.textContent = 'آپلود در پیش‌نمایش فعال نیست'; return; }
+            const r = await api('/channel-points/media', {
+              method: 'POST',
+              body: { kind: step.type, mime: f.type, name: f.name, data_base64: String(dataUrl).split(',')[1] },
+            });
+            step.source = { kind: 'upload', value: r.media.id };
+            status.textContent = 'فایل آپلود شد ✓';
+            toast('فایل آپلود شد');
+          }));
+          const wrap = el('label', '', 'فایل');
+          wrap.append(file, status);
+          grid.append(wrap);
+        }
+      }
+      if (['text', 'tts', 'chat'].includes(step.type)) {
+        grid.append(cpField('متن', cpText(step.template, '{user} …', (v) => { step.template = v; })));
+      }
+      if (step.type === 'webhook') {
+        const urlInput = cpText(step.url, 'https://example.com/hook', (v) => { step.url = v; }, 600);
+        urlInput.dir = 'ltr';
+        grid.append(cpField('آدرس وب‌هوک (https)', urlInput));
+      }
+      grid.append(
+        cpField('تأخیر (ثانیه)', cpNum((step.delay_ms || 0) / 1000, 0, 30, 0.1, (v) => { step.delay_ms = Math.round(v * 1000); })),
+        cpField('مدت نمایش (ثانیه)', cpNum((step.duration_ms || 6000) / 1000, 0.5, 60, 0.5, (v) => { step.duration_ms = Math.round(v * 1000); })),
+      );
+      if (['sound', 'video', 'tts'].includes(step.type)) {
+        grid.append(cpField('صدا (٪)', cpNum(Math.round((step.volume ?? 0.9) * 100), 0, 100, 5, (v) => { step.volume = v / 100; })));
+      }
+      if (['text', 'tts', 'image', 'video'].includes(step.type)) {
+        grid.append(
+          cpField('جای روی صفحه', cpSelect(Object.entries(CP_POS_FA), step.position, (v) => { step.position = v; })),
+          cpField('انیمیشن ورود', cpSelect(Object.entries(CP_ANIM_FA), step.animation_in, (v) => { step.animation_in = v; })),
+          cpField('انیمیشن خروج', cpSelect(Object.entries(CP_ANIM_FA), step.animation_out, (v) => { step.animation_out = v; })),
+        );
+      }
+      if (['image', 'video'].includes(step.type)) {
+        grid.append(cpField('اندازه', cpSelect(
+          [['sm', 'کوچک'], ['md', 'متوسط'], ['lg', 'بزرگ'], ['full', 'تمام‌صفحه']],
+          step.size, (v) => { step.size = v; })));
+      }
+      if (['text', 'tts'].includes(step.type)) {
+        step.style = step.style || { font_size: 44, color: '#B5F23D', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' };
+        const color = el('input'); color.type = 'color'; color.value = step.style.color;
+        color.addEventListener('input', () => { step.style.color = color.value; });
+        const bg = el('input'); bg.type = 'color'; bg.value = step.style.bg;
+        bg.addEventListener('input', () => { step.style.bg = bg.value; });
+        grid.append(
+          cpField('اندازه فونت', cpNum(step.style.font_size, 14, 120, 2, (v) => { step.style.font_size = v; })),
+          cpField('رنگ متن', color),
+          cpField('رنگ پس‌زمینه', bg),
+          cpField('ضخامت دورخط', cpNum(step.style.outline_width, 0, 12, 1, (v) => { step.style.outline_width = v; })),
+        );
+      }
+      card.append(grid);
+      box.append(card);
+    });
+    if (!cpDraft.steps.length) {
+      box.append(el('p', 'muted', 'اکشنی نیست؛ از دکمه‌های پایین یکی اضافه کن. بدون اکشن، گرفتن این جایزه روی استریم چیزی نشان نمی‌دهد.'));
+    }
+    if (addRow) {
+      addRow.replaceChildren(...Object.entries(CP_TYPE_FA).map(([type, label]) =>
+        actBtn(`+ ${label}`, () => {
+          if (cpDraft.steps.length >= 12) { toast('حداکثر ۱۲ اکشن برای هر جایزه', true); return; }
+          cpDraft.steps.push(cpDefaultStep(type));
+          renderCpSteps();
+        })));
+    }
+  }
+
+  function cpDraftPayload() {
+    return {
+      version: 1,
+      trigger: $('#cpTrigger')?.value || 'arrival',
+      gap_ms: Math.round(Number($('#cpGap')?.value || 0.8) * 1000),
+      steps: cpDraft.steps,
+    };
+  }
+
+  async function previewCpActions() {
+    const stage = $('#cpPreviewStage');
+    if (!stage || !cpDraft || !window.PBRedeem) return;
+    stage.replaceChildren();
+    const payload = {
+      ...cpDraftPayload(),
+      username: $('#cpSampleUser')?.value.trim() || 'بیننده‌ی نمونه',
+      reward_title: cpEditorReward?.title || 'جایزه',
+      input: $('#cpSampleInput')?.value.trim() || '',
+      cost: cpEditorReward?.cost ?? null,
+      steps: cpDraft.steps.filter((s) => !['chat', 'webhook'].includes(s.type)),
+    };
+    await window.PBRedeem.playChain(stage, payload);
+    toast('پیش‌نمایش تمام شد؛ دقیقاً همین روی استریم پخش می‌شود');
   }
 
   async function loadChannelPoints() {
@@ -2025,6 +2257,45 @@
   $('#rewardCancel')?.addEventListener('click', resetRewardForm);
 
   $('#cpRefreshBtn')?.addEventListener('click', () => run(loadChannelPoints));
+  $('#cpEditorClose')?.addEventListener('click', closeCpEditor);
+  $('#cpPreviewBtn')?.addEventListener('click', () => run(previewCpActions));
+  $('#cpSaveActions')?.addEventListener('click', () => run(async () => {
+    if (!cpEditorRewardId || !cpDraft) return;
+    const payload = cpDraftPayload();
+    if (demoMode) {
+      cpData.actions = cpData.actions || {};
+      cpData.actions[cpEditorRewardId] = payload;
+      renderChannelPoints(cpData);
+      toast('اکشن‌ها در پیش‌نمایش ذخیره شد');
+      return;
+    }
+    const r = await api(`/channel-points/rewards/${encodeURIComponent(cpEditorRewardId)}/actions`,
+      { method: 'PUT', body: payload });
+    cpDraft = r.action;
+    toast('اکشن‌های جایزه ذخیره شد 🎬');
+    await loadChannelPoints();
+  }));
+  $('#cpTestOverlayBtn')?.addEventListener('click', () => run(async () => {
+    if (!cpEditorRewardId) return;
+    if (demoMode) { toast('تست اورلی در پیش‌نمایش فعال نیست؛ پیش‌نمایش را ببین'); return; }
+    await api(`/channel-points/rewards/${encodeURIComponent(cpEditorRewardId)}/actions/test`,
+      { method: 'POST', body: { reward_title: cpEditorReward?.title || '' } });
+    toast('تست به اورلی فرستاده شد؛ اگر OBS باز است الان پخش می‌شود');
+  }));
+  $('#cpOverlayCreate')?.addEventListener('click', () => run(async () => {
+    if (demoMode) { toast('ساخت لینک در پیش‌نمایش فعال نیست'); return; }
+    if (!confirm('لینک تازه ساخته شود؟ لینک قبلی اورلی (هشدارها و چنل‌پوینت) باطل می‌شود.')) return;
+    const r = await api('/overlay/token', { method: 'POST' });
+    const url = `${location.origin}/redeem-overlay.html#${String(r.url).split('#')[1] || ''}`;
+    const input = $('#cpOverlayUrl');
+    input.value = url; input.hidden = false;
+    $('#cpOverlayCopy').hidden = false;
+    toast('لینک اورلی چنل‌پوینت ساخته شد');
+  }));
+  $('#cpOverlayCopy')?.addEventListener('click', () => run(async () => {
+    await navigator.clipboard.writeText($('#cpOverlayUrl').value);
+    toast('لینک کپی شد');
+  }));
   $('#cpCancel')?.addEventListener('click', resetCpForm);
   $('#cpForm')?.addEventListener('submit', (e) => {
     e.preventDefault();

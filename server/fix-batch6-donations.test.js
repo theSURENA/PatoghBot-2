@@ -483,8 +483,8 @@ test('رابط‌ها حالت بدون کلید، برچسب عمومی، تا�
   assert.match(botSrc, /کلید دونوفا برای این کانال ثبت نشده، پس پیشرفت هدف دونیت در دسترس نیست/);
   assert.match(botSrc, /از صفحه عمومی دونوفا/);
   // Asset versions bumped for every changed asset.
-  assert.match(read('public/dashboard.html'), /dashboard\.js\?v=19/);
-  assert.match(read('public/dashboard.html'), /app\.css\?v=22/);
+  assert.match(read('public/dashboard.html'), /dashboard\.js\?v=20/);
+  assert.match(read('public/dashboard.html'), /app\.css\?v=23/);
   assert.match(read('public/cockpit.html'), /cockpit\.js\?v=17/);
   assert.match(read('public/monitor.html'), /monitor\.js\?v=11/);
   assert.match(read('public/overlay.html'), /overlay\.js\?v=8/);

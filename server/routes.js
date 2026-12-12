@@ -16,6 +16,7 @@ const overlay = require('./overlay');
 const moderation = require('./moderation');
 const rewards = require('./rewards');
 const channelPoints = require('./channel-points');
+const redeemActions = require('./redeem-actions');
 const { rateLimit } = require('./ratelimit');
 const { httpError } = require('./errors');
 const { parseFilters } = require('./moderation-filter');
@@ -952,6 +953,27 @@ api.post('/channel-points/redemptions/:id/reject', wrap(async (req, res) => {
   auditReq(req, 'channel_redemption_reject', `رد درخواست چنل‌پوینت ${str(req.params.id, 40)}`);
   res.json(result);
 }));
+// Redeem action chains (batch 11): moderators may edit actions (live ops,
+// like the sound mapping); media upload same. Test fires to the overlay.
+api.get('/channel-points/rewards/:id/actions', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, action: redeemActions.getAction(req.channel.id, req.params.id) });
+});
+api.put('/channel-points/rewards/:id/actions', (req, res) => {
+  const action = redeemActions.setAction(req.channel.id, req.params.id, req.body || {});
+  auditReq(req, 'channel_reward_actions', `اکشن‌های جایزه چنل‌پوینت ${str(req.params.id, 40)}: ${action.steps.length} اکشن`);
+  res.json({ ok: true, action });
+});
+api.post('/channel-points/rewards/:id/actions/test', (req, res) => {
+  const run = redeemActions.testRun(req.channel.id, req.params.id, str(req.body?.reward_title, 120));
+  auditReq(req, 'channel_reward_action_test', `تست اکشن جایزه چنل‌پوینت ${str(req.params.id, 40)}`);
+  res.json({ ok: true, run });
+});
+api.post('/channel-points/media', (req, res) => {
+  const media = redeemActions.saveMedia(req.channel.id, req.body || {});
+  auditReq(req, 'channel_reward_media', `آپلود فایل اکشن چنل‌پوینت (${media.kind}، ${media.size} بایت)`);
+  res.json({ ok: true, media });
+});
 api.put('/channel-points/rewards/:id/sound', (req, res) => {
   const sound = channelPoints.setSound(req.channel.id, req.params.id, req.body?.sound_key);
   auditReq(req, 'channel_reward_sound', `صدای جایزه چنل‌پوینت ${str(req.params.id, 40)}: ${sound || 'حذف شد'}`);
