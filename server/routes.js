@@ -20,6 +20,7 @@ const moderation = require('./moderation');
 const rewards = require('./rewards');
 const channelPoints = require('./channel-points');
 const redeemActions = require('./redeem-actions');
+const donationGif = require('./donation-gif');
 const { rateLimit } = require('./ratelimit');
 const { httpError } = require('./errors');
 const { parseFilters } = require('./moderation-filter');
@@ -1032,6 +1033,33 @@ api.post('/channel-points/media', (req, res) => {
   const media = redeemActions.saveMedia(req.channel.id, req.body || {});
   auditReq(req, 'channel_reward_media', `آپلود فایل اکشن چنل‌پوینت (${media.kind}، ${media.size} بایت)`);
   res.json({ ok: true, media });
+});
+// Donation GIF rules (batch 18): amount-range alert chains played on
+// the same redeem overlay. Moderators may edit (live ops, like redeem
+// actions); media upload reuses POST /channel-points/media above.
+api.get('/donation-gif/rules', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, rules: donationGif.list(req.channel.id) });
+});
+api.post('/donation-gif/rules', (req, res) => {
+  const rule = donationGif.create(req.channel.id, req.body || {});
+  auditReq(req, 'donation_gif_create', `ساخت قانون گیف دونیت از ${rule.min_amount} تومان${rule.max_amount ? ` تا ${rule.max_amount} تومان` : ' به بالا'}`);
+  res.status(201).json({ ok: true, rule });
+});
+api.patch('/donation-gif/rules/:id', (req, res) => {
+  const rule = donationGif.update(req.channel.id, req.params.id, req.body || {});
+  auditReq(req, 'donation_gif_update', `ویرایش قانون گیف دونیت #${rule.id} (از ${rule.min_amount} تومان${rule.max_amount ? ` تا ${rule.max_amount} تومان` : ' به بالا'}، ${rule.enabled ? 'فعال' : 'خاموش'})`);
+  res.json({ ok: true, rule });
+});
+api.delete('/donation-gif/rules/:id', (req, res) => {
+  donationGif.remove(req.channel.id, req.params.id);
+  auditReq(req, 'donation_gif_delete', `حذف قانون گیف دونیت #${str(req.params.id, 20)}`);
+  res.json({ ok: true });
+});
+api.post('/donation-gif/rules/:id/test', (req, res) => {
+  const run = donationGif.testRun(req.channel.id, req.params.id);
+  auditReq(req, 'donation_gif_test', `تست قانون گیف دونیت #${str(req.params.id, 20)}`);
+  res.json({ ok: true, run });
 });
 api.put('/channel-points/rewards/:id/sound', (req, res) => {
   const sound = channelPoints.setSound(req.channel.id, req.params.id, req.body?.sound_key);

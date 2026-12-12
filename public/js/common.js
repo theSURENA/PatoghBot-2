@@ -529,6 +529,37 @@
     return el('span', `${cls}-fallback`, initial);
   }
 
+  // Batch 18 — chatroom auto-resolve. Kick's website API
+  // (kick.com/api/v2) answers 403 to datacenter IPs, so the server on
+  // Fly can never resolve a channel's chatroom_id itself (3 of 4
+  // channels sat chatroom_unresolved, chat listener silent). The
+  // streamer's own browser CAN: Kick reflects the Origin in CORS, so
+  // this fetch succeeds from here. Once per page, fully silent: any
+  // failure (guest, moderator without rights, Kick down) just leaves
+  // the manual paste path on the connections page as the fallback.
+  let chatroomResolveTried = false;
+  async function autoResolveChatroom() {
+    if (chatroomResolveTried) return;
+    chatroomResolveTried = true;
+    try {
+      if (document.body.classList.contains('page-tg')) return;
+      if (['/monitor.html', '/overlay.html', '/redeem-overlay.html'].includes(location.pathname)) return;
+      if (new URLSearchParams(location.search).get('demo') === '1') return;
+      const status = await api('/chat/status').catch(() => null);
+      if (!status || status.chatroom_id) return; // guest, or already resolved
+      const me = await fetch('/api/me?optional=1', { credentials: 'same-origin', cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const slug = String(me?.channel?.slug || '');
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(slug)) return;
+      const room = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}/chatroom`, {
+        headers: { Accept: 'application/json' },
+      }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      const id = Number(room?.id ?? room?.chatroom_id ?? room?.data?.id ?? room?.chatroom?.id);
+      if (!Number.isSafeInteger(id) || id <= 0) return;
+      await api('/chat/chatroom', { method: 'POST', body: { chatroom_id: id } }).catch(() => null);
+    } catch { /* silent by design */ }
+  }
+
   async function renderHeaderIdentity() {
     if (document.body.classList.contains('page-tg')) return;
     if (document.body.classList.contains('adm-body')) return;
@@ -589,6 +620,7 @@
     setupKickLoginGuard();
     guardSoon();
     renderHeaderIdentity();
+    autoResolveChatroom();
   });
 
   window.PB = {

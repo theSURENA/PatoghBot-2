@@ -279,13 +279,13 @@ test('with key (mocked Donofa API): backfill, goal, counters and list sums agree
 });
 
 test('asset versions bumped for changed files', () => {
-  assert.match(read('public/dashboard.html'), /dashboard\.js\?v=25/);
-  assert.match(read('public/cockpit.html'), /cockpit\.js\?v=18/);
+  assert.match(read('public/dashboard.html'), /dashboard\.js\?v=26/);
+  assert.match(read('public/cockpit.html'), /cockpit\.js\?v=19/);
   assert.match(read('public/cockpit-tg.html'), /cockpit-tg\.js\?v=16/);
   assert.match(read('public/monitor.html'), /monitor\.js\?v=11/);
   assert.match(read('public/overlay.html'), /overlay\.js\?v=8/);
   assert.match(read('public/overlay.html'), /overlay\.css\?v=7/);
   for (const rel of ['public/dashboard.html', 'public/cockpit.html', 'public/cockpit-tg.html', 'public/monitor.html', 'public/overlay.html']) {
-    assert.match(read(rel), /common\.js\?v=13/, rel);
+    assert.match(read(rel), /common\.js\?v=14/, rel);
   }
 });

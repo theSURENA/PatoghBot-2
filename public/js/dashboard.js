@@ -29,6 +29,25 @@
     box.append(emptyState(opts));
   };
 
+  // Batch 18: each donation is its own separated card row — name +
+  // source badge + amount + date on the head line, the donor's message
+  // on its own line below the name.
+  function donationCard(x) {
+    const card = el('div', 'don-card');
+    const head = el('div', 'don-card-head');
+    head.append(
+      el('b', 'sensitive don-card-name', x.donor || 'ناشناس'),
+      el('span', `badge don-src${x.source === 'reymit' ? ' don-src-reymit' : ''}`,
+        x.source === 'reymit' ? 'ریمیت' : 'دونوفا'),
+      el('span', 'num sensitive don-card-amount', `${fmt(x.amount)} تومان`),
+      el('small', 'muted don-card-date', x.created_at && x.time_known !== 0
+        ? `${ago(x.created_at)} · ${dateTimeText(x.created_at)}` : 'زمان نامشخص'),
+    );
+    card.append(head);
+    if (x.message) card.append(el('p', 'don-card-msg sensitive', x.message));
+    return card;
+  }
+
   // ---- Batch 10: top donators (3/5/10 × all/month/week) ----
   let topDonLimit = 5;
   let topDonPeriod = 'all';
@@ -993,12 +1012,7 @@
     if (d.donations_source === 'public' && d.donations.length) {
       dons.append(el('small', 'muted donofa-source-note', 'از صفحه عمومی دونوفا — برای لیست کامل کلید دونوفا رو ثبت کن'));
     }
-    d.donations.forEach((x) => {
-      const who = el('span', 'sensitive', `${x.donor}${x.source === 'reymit' ? ' (ریمیت)' : ''}${x.message ? ` — ${x.message}` : ''}`);
-      who.append(el('small', 'muted don-date', x.created_at && x.time_known !== 0
-        ? ` · ${ago(x.created_at)} · ${dateTimeText(x.created_at)}` : ' · زمان نامشخص'));
-      dons.append(line(who, el('span', 'num sensitive', `${fmt(x.amount)} تومان`)));
-    });
+    d.donations.forEach((x) => dons.append(donationCard(x)));
     empty(dons, d.donations_source === 'unconfigured' ? {
       icon: 'heart',
       title: 'کلید دونوفا ثبت نشده',
@@ -1715,11 +1729,356 @@
     }
   }
 
-  async function loadOverlay() {
-    const data = await api('/overlay/token');
-    $('#overlayStatus').textContent = data.enabled ? 'پیوند فعال است؛ برای نمایش دوباره، پیوند تازه بسازید.' : 'اورلی خاموش است';
-    $('#overlayRevoke').disabled = !data.enabled;
+  // ---- Batch 18: donation GIF rules (amount-range alerts) ----
+  // The form builds media+sound+text+tts(+chat/webhook) steps in the
+  // redeem-actions config shape; extra steps of an existing rule that
+  // the form does not model are preserved untouched on save.
+  let dgRules = [];
+  let dgEditingId = null;
+  let dgMediaUpload = null; // { kind, id }
+  let dgSoundUpload = null; // { id }
+  let dgExtraSteps = [];
+  const DG_DEFAULT_TEXT = '{name} {amount} تومان دونیت کرد!';
+  const dgRangeText = (r) => (r.max_amount
+    ? `از ${fmt(r.min_amount)} تا ${fmt(r.max_amount)} تومان`
+    : `از ${fmt(r.min_amount)} تومان به بالا`);
+  const dgSummary = (r) => (r.config?.steps || [])
+    .filter((s) => s.enabled !== false)
+    .map((s) => CP_TYPE_FA[s.type] || s.type).join(' ← ') || 'بدون اکشن';
+
+  function renderDgRules() {
+    const box = $('#dgRuleList');
+    if (!box) return;
+    box.replaceChildren();
+    dgRules.forEach((r) => {
+      const row = el('div', 'dg-rule-row');
+      const main = el('div', 'dg-rule-main');
+      main.append(
+        el('b', 'num', dgRangeText(r)),
+        el('span', 'muted', `🎬 ${dgSummary(r)}${r.enabled ? '' : ' · خاموش'}`),
+      );
+      const acts = el('div', 'row dg-rule-acts');
+      acts.append(
+        toggle(r.enabled, async (on) => {
+          if (demoMode) { r.enabled = on; renderDgRules(); return; }
+          await api(`/donation-gif/rules/${r.id}`, { method: 'PATCH', body: { enabled: on } });
+          await loadDonationGif();
+        }),
+        actBtn('تست روی اورلی', async () => {
+          if (demoMode) { toast('تست اورلی در پیش‌نمایش فعال نیست؛ پیش‌نمایش را ببین'); return; }
+          await api(`/donation-gif/rules/${r.id}/test`, { method: 'POST' });
+          toast('تست گیف دونیت به اورلی فرستاده شد؛ اگر OBS باز است الان پخش می‌شود');
+        }),
+        actBtn('ویرایش', () => openDgEditor(r)),
+        actBtn('حذف', async () => {
+          if (!confirm(`قانون «${dgRangeText(r)}» حذف شود؟`)) return;
+          if (demoMode) { dgRules = dgRules.filter((x) => x.id !== r.id); renderDgRules(); return; }
+          await api(`/donation-gif/rules/${r.id}`, { method: 'DELETE' });
+          if (dgEditingId === r.id) closeDgEditor();
+          toast('قانون گیف دونیت حذف شد');
+          await loadDonationGif();
+        }, 'danger'),
+      );
+      row.append(main, acts);
+      box.append(row);
+    });
+    empty(box, {
+      icon: 'heart',
+      title: 'هنوز قانونی برای گیف دونیت نیست',
+      note: 'با «قانون تازه» برای یک بازه‌ی مبلغ، گیف و صدا و متن هشدار دونیت را بساز.',
+    });
   }
+
+  async function loadDonationGif() {
+    if (demoMode) {
+      dgRules = [{
+        id: 'demo-dg-1', min_amount: 50000, max_amount: null, enabled: true,
+        config: { version: 1, trigger: 'arrival', gap_ms: 800, steps: [
+          { id: 's1', type: 'sound', enabled: true, source: { kind: 'builtin', value: 'fanfare' } },
+          { id: 's2', type: 'text', enabled: true, template: DG_DEFAULT_TEXT },
+        ] },
+      }];
+      renderDgRules();
+      if ($('#dgOverlayStatus')) $('#dgOverlayStatus').textContent = 'در حالت پیش‌نمایش، ساخت لینک واقعی پس از ورود با Kick فعال می‌شود.';
+      return;
+    }
+    try {
+      const [d, ov] = await Promise.all([
+        api('/donation-gif/rules'),
+        api('/overlay/token').catch(() => null),
+      ]);
+      dgRules = d.rules || [];
+      renderDgRules();
+      if (ov && $('#dgOverlayStatus')) {
+        $('#dgOverlayStatus').textContent = ov.enabled
+          ? 'لینک اورلی فعال است؛ برای نمایش دوباره، لینک تازه بساز.'
+          : 'لینک اورلی هنوز ساخته نشده است.';
+      }
+    } catch (e) {
+      const box = $('#dgRuleList');
+      if (box) box.replaceChildren(el('p', 'muted', e.message || 'گرفتن قانون‌های گیف دونیت ناموفق بود'));
+    }
+  }
+
+  function dgSyncVisibility() {
+    const mediaType = $('#dgMediaType')?.value;
+    if ($('#dgMediaUrlWrap')) $('#dgMediaUrlWrap').hidden = mediaType === 'none';
+    if ($('#dgMediaFileWrap')) $('#dgMediaFileWrap').hidden = mediaType === 'none';
+    const kind = $('#dgSoundKind')?.value;
+    if ($('#dgSoundBuiltinWrap')) $('#dgSoundBuiltinWrap').hidden = kind !== 'builtin';
+    if ($('#dgSoundUrlWrap')) $('#dgSoundUrlWrap').hidden = kind !== 'url';
+    if ($('#dgSoundFileWrap')) $('#dgSoundFileWrap').hidden = kind !== 'upload';
+  }
+
+  const dgSample = () => ({
+    name: $('#dgSampleName')?.value.trim() || 'حامی نمونه',
+    amount: Number($('#dgSampleAmount')?.value) || 0,
+    message: $('#dgSampleMessage')?.value.trim() || '',
+  });
+  const dgRenderTemplate = (tpl) => {
+    const s = dgSample();
+    return String(tpl || '')
+      .replaceAll('{name}', s.name).replaceAll('{user}', s.name)
+      .replaceAll('{amount}', fmt(s.amount)).replaceAll('{message}', s.message)
+      .replace(/\s+/g, ' ').trim();
+  };
+  function dgUpdatePreviewText() {
+    const box = $('#dgPreviewText');
+    if (!box) return;
+    const parts = [];
+    if ($('#dgTextOn')?.checked && $('#dgTextTemplate')?.value.trim()) {
+      parts.push(dgRenderTemplate($('#dgTextTemplate').value));
+    }
+    if ($('#dgTtsOn')?.checked && $('#dgTtsTemplate')?.value.trim()) {
+      parts.push(`🔊 ${dgRenderTemplate($('#dgTtsTemplate').value)}`);
+    }
+    box.textContent = parts.join(' · ') || 'متن هشدار اینجا دیده می‌شود…';
+  }
+
+  function openDgEditor(rule) {
+    dgEditingId = rule?.id ?? null;
+    dgMediaUpload = null;
+    dgSoundUpload = null;
+    dgExtraSteps = [];
+    $('#dgEditorTitle').textContent = rule ? `ویرایش قانون «${dgRangeText(rule)}»` : 'قانون تازه‌ی گیف دونیت';
+    $('#dgMin').value = rule ? rule.min_amount : '';
+    $('#dgMax').value = rule?.max_amount ?? '';
+    $('#dgEnabled').checked = rule ? !!rule.enabled : true;
+    const steps = rule?.config?.steps || [];
+    const used = new Set();
+    const take = (types) => {
+      const s = steps.find((x) => types.includes(x.type) && !used.has(x));
+      if (s) used.add(s);
+      return s || null;
+    };
+    const media = take(['image', 'video']);
+    const sound = take(['sound']);
+    const text = take(['text']);
+    const tts = take(['tts']);
+    const chat = take(['chat']);
+    const hook = take(['webhook']);
+    dgExtraSteps = steps.filter((s) => !used.has(s));
+    $('#dgMediaType').value = media?.type || (rule ? 'none' : 'image');
+    $('#dgMediaUrl').value = media?.source?.kind === 'url' ? media.source.value : '';
+    if (media?.source?.kind === 'upload') dgMediaUpload = { kind: media.type, id: media.source.value };
+    $('#dgMediaStatus').textContent = dgMediaUpload
+      ? 'فایل آپلود شده ✓ (برای عوض‌کردن، فایل یا لینک تازه بده)'
+      : 'گیف/عکس تا ۲ مگابایت، ویدئو تا ۸ مگابایت';
+    $('#dgSoundKind').value = sound ? (sound.source?.kind || 'builtin') : (rule ? 'none' : 'builtin');
+    $('#dgSoundBuiltin').value = sound?.source?.kind === 'builtin' ? sound.source.value : 'ding';
+    $('#dgSoundUrl').value = sound?.source?.kind === 'url' ? sound.source.value : '';
+    if (sound?.source?.kind === 'upload') dgSoundUpload = { id: sound.source.value };
+    $('#dgSoundStatus').textContent = dgSoundUpload ? 'فایل صدا آپلود شده ✓' : 'تا ۲ مگابایت';
+    $('#dgTextOn').checked = rule ? !!text : true;
+    $('#dgTextTemplate').value = text?.template || DG_DEFAULT_TEXT;
+    $('#dgTtsOn').checked = !!tts;
+    $('#dgTtsTemplate').value = tts?.template || '{name} {amount} تومان دونیت کرد. {message}';
+    $('#dgChatOn').checked = !!chat;
+    $('#dgChatTemplate').value = chat?.template || '🎉 {name} {amount} تومان دونیت کرد!';
+    $('#dgWebhookUrl').value = hook?.url || '';
+    const styleStep = media || text || tts || steps[0] || {};
+    $('#dgDuration').value = ((media || text || tts)?.duration_ms || 6000) / 1000;
+    $('#dgPosition').value = styleStep.position || 'center';
+    $('#dgSize').value = styleStep.size || 'md';
+    $('#dgAnim').value = styleStep.animation_in || 'pop';
+    $('#dgVolume').value = Math.round((sound?.volume ?? styleStep.volume ?? 0.9) * 100);
+    const note = $('#dgExtraNote');
+    if (note) {
+      note.hidden = !dgExtraSteps.length;
+      note.textContent = dgExtraSteps.length
+        ? `${toFa(dgExtraSteps.length)} اکشن اضافه‌ی این قانون (خارج از این فرم) هنگام ذخیره حفظ می‌شود.`
+        : '';
+    }
+    $('#dgEditor').hidden = false;
+    dgSyncVisibility();
+    dgUpdatePreviewText();
+    $('#dgEditor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function closeDgEditor() {
+    dgEditingId = null;
+    dgExtraSteps = [];
+    const box = $('#dgEditor');
+    if (box) box.hidden = true;
+  }
+
+  function dgCollectSteps() {
+    const durMs = Math.round((Number($('#dgDuration').value) || 6) * 1000);
+    const volRaw = Number($('#dgVolume').value);
+    const base = {
+      enabled: true, delay_ms: 0, duration_ms: durMs,
+      volume: Number.isFinite(volRaw) ? Math.min(1, Math.max(0, volRaw / 100)) : 0.9,
+      position: $('#dgPosition').value, size: $('#dgSize').value,
+      animation_in: $('#dgAnim').value, animation_out: 'fade',
+      source: null, template: '',
+      style: { font_size: 44, color: '#B5F23D', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' },
+      url: '',
+    };
+    let n = 0;
+    const step = (type, extra) => ({ id: `dg-${++n}`, type, ...base, ...extra });
+    const steps = [];
+    const mediaType = $('#dgMediaType').value;
+    if (mediaType !== 'none') {
+      const url = $('#dgMediaUrl').value.trim();
+      if (url) steps.push(step(mediaType, { source: { kind: 'url', value: url } }));
+      else if (dgMediaUpload && dgMediaUpload.kind === mediaType) {
+        steps.push(step(mediaType, { source: { kind: 'upload', value: dgMediaUpload.id } }));
+      } else throw new Error('لینک یا فایل گیف/عکس/ویدئو را بده، یا نوع رسانه را «بدون رسانه» کن');
+    }
+    const soundKind = $('#dgSoundKind').value;
+    if (soundKind === 'builtin') {
+      steps.push(step('sound', { duration_ms: Math.min(durMs, 3000), source: { kind: 'builtin', value: $('#dgSoundBuiltin').value } }));
+    } else if (soundKind === 'url') {
+      const url = $('#dgSoundUrl').value.trim();
+      if (!url) throw new Error('لینک صدا را بده، یا منبع صدا را عوض کن');
+      steps.push(step('sound', { duration_ms: Math.min(durMs, 3000), source: { kind: 'url', value: url } }));
+    } else if (soundKind === 'upload') {
+      if (!dgSoundUpload) throw new Error('فایل صدا را آپلود کن، یا منبع صدا را عوض کن');
+      steps.push(step('sound', { duration_ms: Math.min(durMs, 3000), source: { kind: 'upload', value: dgSoundUpload.id } }));
+    }
+    if ($('#dgTextOn').checked && $('#dgTextTemplate').value.trim()) {
+      steps.push(step('text', { template: $('#dgTextTemplate').value.trim() }));
+    }
+    if ($('#dgTtsOn').checked && $('#dgTtsTemplate').value.trim()) {
+      steps.push(step('tts', { template: $('#dgTtsTemplate').value.trim() }));
+    }
+    if ($('#dgChatOn').checked && $('#dgChatTemplate').value.trim()) {
+      steps.push(step('chat', { template: $('#dgChatTemplate').value.trim() }));
+    }
+    if ($('#dgWebhookUrl').value.trim()) {
+      steps.push(step('webhook', { url: $('#dgWebhookUrl').value.trim() }));
+    }
+    return [...steps, ...dgExtraSteps];
+  }
+
+  async function dgUploadFile(kind, file, statusEl) {
+    const cap = kind === 'video' ? 8 : 2;
+    if (file.size > cap * 1024 * 1024) throw new Error(`حجم فایل زیاد است؛ حداکثر ${toFa(cap)} مگابایت`);
+    if (demoMode) { statusEl.textContent = 'آپلود در پیش‌نمایش فعال نیست'; return null; }
+    statusEl.textContent = 'در حال آپلود…';
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const r = await api('/channel-points/media', {
+      method: 'POST',
+      body: { kind, mime: file.type, name: file.name, data_base64: String(dataUrl).split(',')[1] },
+    });
+    statusEl.textContent = 'فایل آپلود شد ✓';
+    toast('فایل آپلود شد');
+    return r.media.id;
+  }
+
+  $('#dgNewRule')?.addEventListener('click', () => openDgEditor(null));
+  $('#dgEditorClose')?.addEventListener('click', closeDgEditor);
+  $('#dgCancel')?.addEventListener('click', closeDgEditor);
+  $('#dgMediaType')?.addEventListener('change', dgSyncVisibility);
+  $('#dgSoundKind')?.addEventListener('change', dgSyncVisibility);
+  $('#dgForm')?.addEventListener('input', dgUpdatePreviewText);
+  ['#dgSampleName', '#dgSampleAmount', '#dgSampleMessage'].forEach((sel) => {
+    $(sel)?.addEventListener('input', dgUpdatePreviewText);
+  });
+  $('#dgMediaFile')?.addEventListener('change', (e) => run(async () => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const kind = f.type.startsWith('video/') ? 'video' : 'image';
+    $('#dgMediaType').value = kind;
+    dgSyncVisibility();
+    const id = await dgUploadFile(kind, f, $('#dgMediaStatus'));
+    if (id) dgMediaUpload = { kind, id };
+  }));
+  $('#dgSoundFile')?.addEventListener('change', (e) => run(async () => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const id = await dgUploadFile('sound', f, $('#dgSoundStatus'));
+    if (id) dgSoundUpload = { id };
+  }));
+  $('#dgPreviewBtn')?.addEventListener('click', () => run(async () => {
+    const stage = $('#dgPreviewStage');
+    if (!stage || !window.PBRedeem) return;
+    const steps = dgCollectSteps();
+    stage.replaceChildren();
+    const s = dgSample();
+    await window.PBRedeem.playChain(stage, {
+      gap_ms: 800, username: s.name, reward_title: 'گیف دونیت', input: s.message, cost: null,
+      steps: steps.filter((x) => !['chat', 'webhook'].includes(x.type)).map((x) => ({
+        ...x,
+        text: ['text', 'tts'].includes(x.type) ? dgRenderTemplate(x.template) : '',
+        media_url: x.source?.kind === 'upload' ? `/api/redeem-media/${x.source.value}` : null,
+      })),
+    });
+    toast('پیش‌نمایش تمام شد؛ دقیقاً همین روی استریم پخش می‌شود');
+  }));
+  $('#dgForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      const min = Number($('#dgMin').value) || 0;
+      const maxRaw = $('#dgMax').value.trim();
+      const max = maxRaw === '' ? null : Number(maxRaw);
+      if (min < 0) throw new Error('حداقل مبلغ نمی‌تواند منفی باشد');
+      if (max !== null && !(max > min)) throw new Error('حداکثر مبلغ باید از حداقل بیشتر باشد (یا خالی بماند یعنی بدون سقف)');
+      const steps = dgCollectSteps();
+      if (!steps.length) throw new Error('حداقل یک اکشن لازم است: رسانه، صدا، متن، خواندن با صدا، چت یا وب‌هوک');
+      const body = {
+        min_amount: min, max_amount: max, enabled: $('#dgEnabled').checked,
+        config: { version: 1, trigger: 'arrival', gap_ms: 800, steps },
+      };
+      if (demoMode) {
+        if (dgEditingId) {
+          const r = dgRules.find((x) => x.id === dgEditingId);
+          if (r) Object.assign(r, body);
+        } else dgRules.push({ id: `demo-dg-${Date.now()}`, ...body });
+        dgRules.sort((a, b) => a.min_amount - b.min_amount);
+        closeDgEditor();
+        renderDgRules();
+        toast('قانون گیف دونیت در پیش‌نمایش ذخیره شد');
+        return;
+      }
+      const id = dgEditingId;
+      await api(id ? `/donation-gif/rules/${id}` : '/donation-gif/rules',
+        { method: id ? 'PATCH' : 'POST', body });
+      closeDgEditor();
+      toast('قانون گیف دونیت ذخیره شد 🎬');
+      await loadDonationGif();
+    });
+  });
+  $('#dgOverlayCreate')?.addEventListener('click', () => run(async () => {
+    if (demoMode) { toast('ساخت لینک در پیش‌نمایش فعال نیست'); return; }
+    if (!confirm('لینک تازه ساخته شود؟ لینک قبلی اورلی چنل‌پوینت/گیف دونیت باطل می‌شود.')) return;
+    const r = await api('/overlay/token', { method: 'POST' });
+    const url = `${location.origin}/redeem-overlay.html#${String(r.url).split('#')[1] || ''}`;
+    const input = $('#dgOverlayUrl');
+    input.value = url;
+    input.hidden = false;
+    $('#dgOverlayCopy').hidden = false;
+    $('#dgOverlayStatus').textContent = 'لینک اورلی فعال است؛ در OBS به‌عنوان Browser Source بگذارش.';
+    toast('لینک اورلی چنل‌پوینت/گیف دونیت ساخته شد');
+  }));
+  $('#dgOverlayCopy')?.addEventListener('click', () => run(async () => {
+    await navigator.clipboard.writeText($('#dgOverlayUrl').value);
+    toast('لینک کپی شد');
+  }));
 
   // Real events only (server feed): donations + sub/sub-gift/follow/
   // renew/raid with true times. Demo rows (donor-shaped) still render.
@@ -1976,7 +2335,7 @@
       ...(me.role === 'moderator' ? [] : [loadModerators()]),
       loadRewards(),
       loadChannelPoints(),
-      loadOverlay(),
+      loadDonationGif(),
       loadReports(),
       loadHistory(),
       Promise.all([
@@ -2666,7 +3025,7 @@
   }));
   $('#cpOverlayCreate')?.addEventListener('click', () => run(async () => {
     if (demoMode) { toast('ساخت لینک در پیش‌نمایش فعال نیست'); return; }
-    if (!confirm('لینک تازه ساخته شود؟ لینک قبلی اورلی (هشدارها و چنل‌پوینت) باطل می‌شود.')) return;
+    if (!confirm('لینک تازه ساخته شود؟ لینک قبلی اورلی چنل‌پوینت/گیف دونیت باطل می‌شود.')) return;
     const r = await api('/overlay/token', { method: 'POST' });
     const url = `${location.origin}/redeem-overlay.html#${String(r.url).split('#')[1] || ''}`;
     const input = $('#cpOverlayUrl');
@@ -2887,7 +3246,7 @@
     renderSongs(r.view);
   }));
   $('#songPlayerCreate')?.addEventListener('click', () => run(async () => {
-    if (!confirm('لینک تازه ساخته شود؟ لینک قبلی پخش‌کننده و اورلی هشدارها از کار می‌افتد.')) return;
+    if (!confirm('لینک تازه ساخته شود؟ لینک قبلی پخش‌کننده و اورلی چنل‌پوینت/گیف دونیت از کار می‌افتد.')) return;
     const data = await api('/songs/player-link', { method: 'POST', body: {} });
     $('#songPlayerUrl').value = `${location.origin}${data.url}`;
     toast('لینک پخش‌کننده ساخته شد؛ در OBS به‌عنوان Browser Source بگذارش');
@@ -2920,27 +3279,6 @@
     });
   });
 
-  $('#overlayCreate')?.addEventListener('click', () => run(async () => {
-    const data = await api('/overlay/token', { method: 'POST' });
-    $('#overlayUrl').value = `${location.origin}${data.url}`;
-    $('#overlayOutput').hidden = false;
-    $('#overlayStatus').textContent = 'پیوند تازه فعال شد؛ پیوند قبلی دیگر کار نمی‌کند.';
-    $('#overlayRevoke').disabled = false;
-  }));
-
-  $('#overlayCopy')?.addEventListener('click', () => run(async () => {
-    await navigator.clipboard.writeText($('#overlayUrl').value);
-    toast('پیوند کپی شد');
-  }));
-
-  $('#overlayRevoke')?.addEventListener('click', () => run(async () => {
-    if (!confirm('پیوند اورلی فوراً از کار بیفتد؟')) return;
-    await api('/overlay/token', { method: 'DELETE' });
-    $('#overlayUrl').value = '';
-    $('#overlayOutput').hidden = true;
-    await loadOverlay();
-    toast('پیوند لغو شد');
-  }));
 
   $('#socialForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -3126,10 +3464,7 @@
     ];
     renderDashEvents(demoDonations);
     const dons = $('#donationsList');
-    dons.replaceChildren(...demoDonations.map((x) => line(
-      el('span', 'sensitive', `${x.donor} — ${x.message}`),
-      el('span', 'num sensitive', `${fmt(x.amount)} تومان`),
-    )));
+    dons.replaceChildren(...demoDonations.map((x) => donationCard({ ...x, created_at: Date.now() - 3600e3, time_known: 1 })));
     const cmds = $('#cmdList');
     cmds.replaceChildren(
       line(el('div', '', '!دیسکورد — لینک سرور دیسکورد'), el('small', 'muted', '۱۲۴ بار')),
@@ -3199,7 +3534,7 @@
     ]);
     renderMonitor(null);
     renderChannelPoints(demoChannelPoints());
-    $('#overlayStatus').textContent = 'در حالت پیش‌نمایش، ساخت پیوند واقعی پس از ورود با Kick فعال می‌شود.';
+    loadDonationGif();
     PB.guardSoon();
   }
 

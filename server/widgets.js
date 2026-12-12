@@ -17,6 +17,67 @@ const crypto = require('crypto');
 const db = require('./db');
 const { httpError } = require('./errors');
 
+// Batch 18: renderer cursor queries are (channel_id, id > cursor) on
+// every long-poll wake. db.js only had (channel_id, type, created_at) /
+// (channel_id, created_at) / (channel_id, status, redeemed_at) and
+// nothing on donations, so add the cursor indexes here (db.js is not
+// edited in this batch; IF NOT EXISTS makes this a no-op once present).
+db.exec(`
+  CREATE INDEX IF NOT EXISTS widgets_events_channel_id ON events(channel_id, id);
+  CREATE INDEX IF NOT EXISTS widgets_donations_channel_id ON donations(channel_id, id);
+  CREATE INDEX IF NOT EXISTS widgets_chat_channel_id ON chat_messages(channel_id, id);
+  CREATE INDEX IF NOT EXISTS widgets_redemptions_channel_id ON channel_point_redemptions(channel_id, id);
+`);
+
+// Batch 18 long-poll: renderers hold one request open instead of
+// polling every 2s. realtime.publish() calls notify() (lazy require
+// there, so no require cycle: widgets never requires realtime), and
+// every waiter for that channel wakes and rechecks its cursor once.
+// Waiters are capped per channel so a leaked OBS link cannot pin an
+// unbounded number of held requests; over the cap the caller just
+// gets the immediate (possibly empty) answer and retries.
+const MAX_WAITERS_PER_CHANNEL = 50;
+const waiters = new Map(); // channelId -> Set<resolve>
+
+function notify(channelId) {
+  const set = waiters.get(channelId);
+  if (!set || set.size === 0) return 0;
+  const pending = [...set];
+  set.clear();
+  waiters.delete(channelId);
+  for (const resolve of pending) resolve();
+  return pending.length;
+}
+
+function waiterCount(channelId) {
+  return waiters.get(channelId)?.size || 0;
+}
+
+// Registers a waiter BEFORE the caller collects, so an event landing
+// between the collect and the wait can never be missed (its notify
+// resolves this waiter and the recheck sees the row). Returns null
+// over the cap; promise resolves true when notified, false on timeout.
+function registerWaiter(channelId, waitMs) {
+  if (!(waitMs > 0)) return null;
+  let set = waiters.get(channelId);
+  if (!set) { set = new Set(); waiters.set(channelId, set); }
+  if (set.size >= MAX_WAITERS_PER_CHANNEL) return null;
+  let entry;
+  let timer;
+  const cleanup = () => {
+    clearTimeout(timer);
+    set.delete(entry);
+    if (set.size === 0 && waiters.get(channelId) === set) waiters.delete(channelId);
+  };
+  const promise = new Promise((resolve) => {
+    entry = () => { cleanup(); resolve(true); };
+    timer = setTimeout(() => { cleanup(); resolve(false); }, waitMs);
+    if (typeof timer.unref === 'function') timer.unref();
+    set.add(entry);
+  });
+  return { promise, cancel: cleanup };
+}
+
 // The 29 Studio widget types (widgets-src/src/contract/catalog.ts).
 const TYPES = [
   'alerts', 'chat', 'donation-goal', 'follower-goal', 'subscriber-goal',
@@ -126,6 +187,7 @@ function update(channelId, id, body) {
   const stored = { ...config, id: row.id, createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(now).toISOString() };
   db.prepare('UPDATE widget_instances SET name = ?, config = ?, enabled = ?, updated_at = ? WHERE channel_id = ? AND id = ?')
     .run(config.name, JSON.stringify(stored), config.enabled ? 1 : 0, now, channelId, row.id);
+  notify(channelId); // wake long-polling renderers: config_version changed
   return view(rowOf(channelId, row.id));
 }
 
@@ -133,6 +195,7 @@ function remove(channelId, id) {
   const info = db.prepare('DELETE FROM widget_instances WHERE channel_id = ? AND id = ?').run(channelId, String(id || ''));
   if (!info.changes) throw httpError(404, 'ویجت پیدا نشد');
   db.prepare('DELETE FROM widget_test_events WHERE channel_id = ? AND widget_id = ?').run(channelId, String(id || ''));
+  notify(channelId);
   return { ok: true };
 }
 
@@ -150,6 +213,7 @@ function rotate(channelId, id) {
   const token = newToken();
   db.prepare('UPDATE widget_instances SET token_hash = ?, token_hint = ?, updated_at = ? WHERE channel_id = ? AND id = ?')
     .run(hashToken(token), token.slice(-4), Date.now(), channelId, row.id);
+  notify(channelId); // old-token renderers wake, recheck, and get 401
   return { widget: view(rowOf(channelId, row.id), token), token, url: `/widget/${row.type}?token=${token}` };
 }
 
@@ -474,7 +538,7 @@ function decodeCursor(raw) {
   } catch { return null; }
 }
 
-async function renderEvents(token, type, cursorRaw) {
+async function collectRenderEvents(token, type, cursorRaw) {
   const row = rowOfToken(token, type);
   if (!row) return null;
   const channelId = row.channel_id;
@@ -534,8 +598,15 @@ async function renderEvents(token, type, cursorRaw) {
 
   // State snapshot: sent on first poll and whenever it changed since.
   const state = row.enabled ? await stateEvents(channelId, row, config) : [];
+  // elapsedSec ticks every second and the renderer counts locally, so
+  // it must not change the hash — otherwise now-playing would return a
+  // "changed" snapshot on every collect and the long-poll could never
+  // actually hold (busy loop instead of a held request).
   const stateHash = crypto.createHash('sha256')
-    .update(JSON.stringify(state.map((e) => [e.type, e.data]))).digest('hex').slice(0, 32);
+    .update(JSON.stringify(state.map((e) => {
+      const { elapsedSec, ...rest } = e.data || {};
+      return [e.type, rest];
+    }))).digest('hex').slice(0, 32);
   if (!cursor || cursor.s !== stateHash) events.push(...state);
 
   events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
@@ -545,6 +616,28 @@ async function renderEvents(token, type, cursorRaw) {
     events: row.enabled ? events : [],
     cursor: encodeCursor({ ...maxima, s: stateHash, raffle: lastDrawn?.id || 0 }),
   };
+}
+
+// Long-poll entry point. With waitMs > 0 and a real cursor, an empty
+// answer is held until notify(channelId) (any realtime.publish for the
+// channel, a widget edit, or a test event) or the wait expires, then
+// rechecked exactly once. First poll (no cursor) never waits: history
+// + snapshot must reach OBS immediately. A disabled widget also never
+// waits — but its config_version still rides the answer, and the
+// client backs off on instant empty answers instead of spinning.
+async function renderEvents(token, type, cursorRaw, waitMs = 0) {
+  const canWait = waitMs > 0 && Boolean(decodeCursor(cursorRaw));
+  const row = canWait ? rowOfToken(token, type) : null;
+  const waiter = row ? registerWaiter(row.channel_id, Math.min(Number(waitMs) || 0, 30000)) : null;
+  try {
+    const first = await collectRenderEvents(token, type, cursorRaw);
+    if (!first || !waiter || !first.enabled || first.events.length > 0) return first;
+    await waiter.promise;
+    const second = await collectRenderEvents(token, type, cursorRaw);
+    return second || first;
+  } finally {
+    if (waiter) waiter.cancel();
+  }
 }
 
 // ---------- test events (session-auth, own channel only) ----------
@@ -603,6 +696,7 @@ function testEvent(channelId, id, requestedType) {
     .run(channelId, row.id, JSON.stringify(event), now);
   // Prune test rows older than a day so the table never grows unbounded.
   db.prepare('DELETE FROM widget_test_events WHERE channel_id = ? AND created_at < ?').run(channelId, now - 86400e3);
+  notify(channelId); // test event reaches OBS at once, not on next poll
   return { ok: true, event };
 }
 
@@ -610,4 +704,5 @@ module.exports = {
   TYPES, MAX_CONFIG_BYTES, validateConfig, list, create, get, update, remove,
   duplicate, rotate, testEvent, renderConfig, renderEvents,
   mapEventRow, mapDonationRow, mapChatRow, mapRedeemRow, emotesOf, hashToken,
+  notify, waiterCount, MAX_WAITERS_PER_CHANNEL,
 };

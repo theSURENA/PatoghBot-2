@@ -19,7 +19,9 @@ const { isFeatureEnabled, getSettings: getChannelSettings } = require('./channel
 //   .../donates/top-donates | top-donators | regular-donators | totals
 // A bad token answers HTTP 400 {"ok":false,"error_code":"invalid_user_token"}
 // (probed live). There is no webhook/socket in the docs, so we poll
-// last-donates every minute — same cadence as the Donofa fallback poll.
+// last-donates every 20s (batch 18: was 60s, same cadence as the Donofa
+// fallback poll), backing off per channel after failures (skip ticks,
+// doubling, capped at 5 minutes) so a dead token/API is never hammered.
 // The token is a credential: sealed at rest with ENCRYPTION_KEY exactly
 // like the Donofa key, never logged, never sent anywhere but api.reymit.ir.
 // Donations land in the shared donations table with source='reymit' and
@@ -28,12 +30,16 @@ const { isFeatureEnabled, getSettings: getChannelSettings } = require('./channel
 // ---------------------------------------------------------------------------
 
 const API_BASE = String(process.env.REYMIT_API_BASE || 'https://api.reymit.ir').replace(/\/$/, '');
-const POLL_MS = 60e3;
+const POLL_MS = 20e3;
+const BACKOFF_MAX_MS = 5 * 60e3;
+// After n consecutive failures the channel is skipped until
+// POLL_MS * 2^n has passed since the last failure, capped at 5m.
+const backoffMs = (failures) => Math.min(BACKOFF_MAX_MS, POLL_MS * (2 ** Math.max(0, failures)));
 const state = new Map();
 const stateOf = (channelId) => {
   let s = state.get(channelId);
   if (!s) {
-    s = { goal: null, goalAt: 0, lastSyncAt: 0, error: null, slug: null, primed: false };
+    s = { goal: null, goalAt: 0, lastSyncAt: 0, error: null, slug: null, primed: false, failures: 0, nextRetryAt: 0 };
     state.set(channelId, s);
   }
   return s;
@@ -87,7 +93,7 @@ function saveToken(channelId, token, slug = null) {
       slug = excluded.slug, updated_at = excluded.updated_at, last_sync_at = 0`)
     .run(channelId, secrets.seal(clean), slug, Date.now());
   const s = stateOf(channelId);
-  s.primed = false; s.error = null; s.slug = slug;
+  s.primed = false; s.error = null; s.slug = slug; s.failures = 0; s.nextRetryAt = 0;
 }
 
 function deleteToken(channelId) {
@@ -174,6 +180,13 @@ function ingest(channelId, raw, live) {
       require('./bot').say(channelId, text)
         .catch((e) => log('warn', 'reymit', `تشکر خودکار: ${e.message}`, channelId));
     }
+    // Donation GIF (batch 18): inserted && live only, same as Donofa.
+    try {
+      require('./donation-gif').runForDonation(channelId, {
+        donor: n.donor, amount: n.amount, message: n.message,
+        source: 'reymit', externalId: n.externalId,
+      });
+    } catch (e) { log('warn', 'reymit', `گیف دونیت: ${e.message}`, channelId); }
   }
   return { inserted: true };
 }
@@ -206,6 +219,8 @@ async function sync(channelId, fetchImpl) {
     s.primed = true;
     s.lastSyncAt = Date.now();
     s.error = null;
+    s.failures = 0;
+    s.nextRetryAt = 0;
     const g = goal ? normGoal(goal) : null;
     if (g) { s.goal = g; s.goalAt = Date.now(); }
     db.prepare('UPDATE reymit_keys SET last_sync_at = ? WHERE channel_id = ?').run(s.lastSyncAt, channelId);
@@ -213,6 +228,8 @@ async function sync(channelId, fetchImpl) {
     return { configured: true, inserted, goal: s.goal };
   } catch (e) {
     s.error = e.message;
+    s.failures += 1;
+    s.nextRetryAt = Date.now() + backoffMs(s.failures);
     throw e;
   }
 }
@@ -239,6 +256,9 @@ function start() {
   const tick = () => {
     for (const { channel_id: id } of db.prepare('SELECT channel_id FROM reymit_keys').all()) {
       if (platformOf(id) === 'donofa') continue;
+      // Error backoff: skip ticks until nextRetryAt (manual sync from
+      // the dashboard still runs immediately — it does not go via tick).
+      if (Date.now() < stateOf(id).nextRetryAt) continue;
       sync(id).catch((e) => log('warn', 'reymit', e.message, id));
     }
   };
@@ -249,4 +269,5 @@ function start() {
 module.exports = {
   start, sync, ingest, normalizeDonation, normGoal, items,
   verifyToken, saveToken, deleteToken, hasToken, statusOf, platformOf, normalizeToken,
+  POLL_MS, BACKOFF_MAX_MS, backoffMs,
 };

@@ -8,7 +8,6 @@ import { PatoghLogo } from './design-system/Logo';
 import { FA } from './i18n/fa';
 import { PureRenderPage } from './render/PureRenderPage';
 const SimulatorPanel = lazy(() => import('./simulator/SimulatorPanel').then((m) => ({ default: m.SimulatorPanel })));
-import { INITIAL_CHANNEL_POINT_REWARDS } from './simulator/sample-data';
 import {
   createWidget,
   deleteWidget,
@@ -50,7 +49,10 @@ function parseRoute(): RouteState {
 export default function App() {
   const [route, setRoute] = useState<RouteState>(() => parseRoute());
   const [widgets, setWidgets] = useState<WidgetConfig[]>([]);
-  const [rewards, setRewards] = useState<ChannelPointReward[]>(INITIAL_CHANNEL_POINT_REWARDS);
+  // Batch 18: start empty and always take the real list (even when it
+  // is empty). Seeding sample rewards meant a channel with no rewards
+  // saw invented ones in the builder as if they were theirs.
+  const [rewards, setRewards] = useState<ChannelPointReward[]>([]);
   const [loading, setLoading] = useState(route.view !== 'render');
   const [loadError, setLoadError] = useState('');
   const [toast, setToast] = useState('');
@@ -85,7 +87,7 @@ export default function App() {
         setLoading(false);
       });
     listChannelPointRewards().then((real) => {
-      if (alive && real.length > 0) setRewards(real);
+      if (alive) setRewards(real);
     });
     return () => {
       alive = false;

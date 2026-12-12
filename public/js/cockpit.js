@@ -1064,11 +1064,17 @@
   const eventCls = (e) => (e.type === 'donation' ? 'ev ev-don' : (e.type === 'sub' || e.type === 'gift' ? 'ev ev-sub' : 'ev'));
 
   function renderEvents(list) {
-    $('#events').replaceChildren(...list.slice(0, 10).map((e) => el('div', eventCls(e), eventText(e))));
+    const box = $('#events');
+    if (!list.length) {
+      box.replaceChildren(emptyState({ icon: 'activity', title: 'هنوز رویدادی نیست', note: 'فالو، ساب و دونیت‌های تازه اینجا می‌آیند.' }));
+      return;
+    }
+    box.replaceChildren(...list.slice(0, 10).map((e) => el('div', eventCls(e), eventText(e))));
   }
 
   function addEvent(e) {
     const box = $('#events');
+    if (box.querySelector('.empty-state, .empty')) box.replaceChildren();
     box.prepend(el('div', eventCls(e), eventText(e)));
     while (box.childElementCount > 10) box.lastElementChild.remove();
   }
@@ -1442,6 +1448,7 @@
     box.replaceChildren();
     if (!d.items.length) {
       box.append(emptyState({ icon: 'terminal', title: q ? 'دستوری پیدا نشد' : 'هنوز دستوری نیست', note: 'دستورهای سفارشی اینجا لیست می‌شوند.' }));
+      $('#quick')?.replaceChildren();
       return;
     }
     d.items.forEach((c) => {
@@ -1676,7 +1683,7 @@
       // If the bot account itself is still being set up by the owner,
       // stay calm — nothing for the streamer to fix.
       warnBar.hidden = !(d.bot_connected && d.bot_mod_status && d.bot_mod_status !== 'verified');
-      const copyBtn = $('#copyModCmdBtn');
+      const copyBtn = $('#modWarnCopy');
       if (copyBtn) {
         copyBtn.onclick = async () => {
           try { await navigator.clipboard.writeText('/mod PATOGHbot'); toast('دستور کپی شد'); }

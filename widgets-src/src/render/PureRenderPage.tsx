@@ -74,6 +74,14 @@ export const PureRenderPage: React.FC<{
     );
   }
 
+  // A disabled widget renders nothing, but must keep its long-poll
+  // alive: otherwise re-enabling it (or any editor save) would never
+  // be noticed until the OBS source is manually refreshed.
+  useEffect(() => {
+    if (!config || config.enabled) return;
+    return eventSource.subscribe(() => {});
+  }, [config, eventSource]);
+
   if (!config) {
     return <div className="w-screen h-screen bg-transparent" />;
   }

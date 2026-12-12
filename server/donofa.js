@@ -11,10 +11,11 @@ const secrets = require('./secrets');
 
 const D = config.donofa;
 // Fallback polling: while the live socket is down the REST API is polled
-// once a minute. Even with a healthy socket a slow reconciliation poll runs
-// every ~5 minutes, so a silently-dead socket can never freeze the list.
-const FALLBACK_MS = 60e3;
-const RECONCILE_MS = 5 * 60e3;
+// every 20s (batch 18: was 60s — a dead socket meant donations could sit
+// unseen for a minute). Even with a healthy socket a reconciliation poll
+// runs every ~2 minutes, so a silently-dead socket can never freeze the list.
+const FALLBACK_MS = 20e3;
+const RECONCILE_MS = 2 * 60e3;
 const BACKFILL_MS = 24 * 3600e3;
 const GOAL_STALE_MS = 10 * 60e3;
 const PUBLIC_TTL_MS = 5 * 60e3;
@@ -514,6 +515,14 @@ function ingest(channelId, raw, live, opts = {}) {
         const text = ds.thanks_text.replaceAll('{donor}', n.donor).replaceAll('{amount}', String(n.amount));
         bot.say(channelId, text).catch((e) => log('warn', 'donofa', `تشکر خودکار: ${e.message}`, channelId));
       }
+      // Donation GIF (batch 18): only genuinely new live rows fire the
+      // amount-range alert; merged duplicates/backfill never replay.
+      try {
+        require('./donation-gif').runForDonation(channelId, {
+          donor: n.donor, amount: n.amount, message: n.message,
+          source: 'donofa', externalId: n.externalId,
+        });
+      } catch (e) { log('warn', 'donofa', `گیف دونیت: ${e.message}`, channelId); }
     }
   }
   if (!opts.defer) {
@@ -783,15 +792,25 @@ function parsePublicPage(html) {
       isVisible: fieldOf(obj, 'isVisible'),
     });
     if (!n || seen.has(n.externalId)) continue;
-    // Batch 13: the RSC payload embeds the same donation more than
-    // once, sometimes with an id in one copy and without in another —
-    // externalId dedupe alone then doubles the dashboard list (the
-    // cockpit events feed collapsed repeats, so it looked correct).
-    // Content identity (donor+amount+time+message) is the real key.
-    const contentKey = `${n.donor}|${n.amount}|${n.at || 0}|${n.message || ''}`;
-    if (seen.has(contentKey)) continue;
+    // Batch 13/18: the RSC payload embeds the same donation more than
+    // once, sometimes with an id in one copy and without in another,
+    // sometimes with the message or the timestamp present in only one
+    // copy, or the time rounded a few seconds apart — externalId /
+    // exact-content dedupe alone then doubles the dashboard list.
+    // Fuzzy identity: same donor + amount, messages equal or one side
+    // empty, times equal / one side missing / within 60s = one gift.
+    // The kept row is enriched from the richer copy.
+    const twin = donations.find((d) => donorKey(d.donor) === donorKey(n.donor)
+      && d.amount === n.amount
+      && messageCompatible(d.message, n.message)
+      && (!d.created_at || !n.at || Math.abs(d.created_at - n.at) <= 60e3));
     seen.add(n.externalId);
-    seen.add(contentKey);
+    if (twin) {
+      if (!msgKey(twin.message) && n.message) twin.message = n.message;
+      if (!twin.created_at && n.at) { twin.created_at = n.at; twin.time_known = 1; }
+      if (!twin.goal_id && n.goalId) twin.goal_id = n.goalId;
+      continue;
+    }
     donations.push({
       donor: n.donor, amount: n.amount, message: n.message,
       created_at: n.at || 0, time_known: n.at ? 1 : 0, goal_id: n.goalId,
@@ -979,8 +998,8 @@ async function sync(channelId, opts = {}) {
   stateOf(channelId).lastReconcileAt = Date.now();
 }
 
-// Tick (every minute): channels whose socket is down get REST polling;
-// channels with a live socket get the slow ~5-minute reconciliation poll
+// Tick (every 20s): channels whose socket is down get REST polling;
+// channels with a live socket get the ~2-minute reconciliation poll
 // (goal + last + daily backfill check) instead of nothing at all.
 function fallbackTick() {
   for (const { channel_id: id } of db.prepare('SELECT channel_id FROM donofa_keys').all()) {

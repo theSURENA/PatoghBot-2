@@ -17,6 +17,7 @@
 //     animation_in, animation_out: 'fade'|'slide'|'pop'|'bounce'|'none',
 //     source: { kind: 'builtin'|'url'|'upload', value },  // sound/video/image
 //     template,                       // text/tts/chat; {user} {reward} {input} {cost}
+//                                     // donation GIF (batch 18) also: {name} {amount} {message}
 //     style: { font_size, color, outline_color, outline_width, bg },
 //     url,                            // webhook target (https, SSRF-guarded)
 //   }]
@@ -187,11 +188,20 @@ function validateConfig(body) {
   };
 }
 
+const faAmount = (v) => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '';
+  return Math.round(n).toLocaleString('en-US').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+};
+
 function renderTemplate(template, ctx = {}) {
   return String(template || '')
-    .replaceAll('{user}', String(ctx.user || 'ناشناس'))
+    .replaceAll('{user}', String(ctx.user || ctx.name || 'ناشناس'))
+    .replaceAll('{name}', String(ctx.name || ctx.user || 'ناشناس'))
     .replaceAll('{reward}', String(ctx.reward || 'جایزه'))
     .replaceAll('{input}', String(ctx.input || ''))
+    .replaceAll('{message}', String(ctx.message ?? ctx.input ?? ''))
+    .replaceAll('{amount}', ctx.amount != null ? faAmount(ctx.amount) : (ctx.cost != null ? faAmount(ctx.cost) : ''))
     .replaceAll('{cost}', ctx.cost != null ? String(ctx.cost) : '')
     .replace(/\s+/g, ' ')
     .trim()
@@ -311,8 +321,10 @@ async function fireWebhook(step, ctx) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'User-Agent': 'PatoghBot-Redeem/1.0' },
     body: JSON.stringify({
-      event: 'channel_points.redeem', user: ctx.user, reward: ctx.reward,
+      event: ctx.event || 'channel_points.redeem', user: ctx.user, reward: ctx.reward,
       reward_id: ctx.reward_id, input: ctx.input, cost: ctx.cost, at: Date.now(),
+      // Donation GIF (batch 18) context; undefined fields drop out of JSON.
+      name: ctx.name, amount: ctx.amount, message: ctx.message, source: ctx.source,
     }),
     redirect: 'error',
     signal: AbortSignal.timeout(8000),
@@ -343,29 +355,23 @@ function scheduleSideEffects(channelId, steps, ctx, runId) {
   }
 }
 
-// redemption: { id, reward_id, reward_title, username, input, status, cost }
-// event: 'arrival' | 'accept'. Returns run summary or null when no chain /
-// trigger mismatch / already ran / bot paused.
-function runForRedemption(channelId, redemption, event = 'arrival') {
-  const rewardId = String(redemption?.reward_id || '');
-  if (!rewardId) return null;
-  const config = getAction(channelId, rewardId);
-  if (!config || !config.steps.some((s) => s.enabled)) return null;
-  if (config.trigger === 'accept' && event !== 'accept') return null;
-  const redemptionId = String(redemption.id || '');
-  if (redemptionId) {
+// Shared queueing (batch 18): channel-points redeems AND donation GIF
+// rules land in the same redeem_action_runs queue, so the one redeem
+// overlay plays both in order and they never overlap. Dedupe by
+// redemption_id when given; a paused bot records skipped_paused and
+// fires no side effects. Returns run summary or null when deduped /
+// no enabled steps.
+function queueRun(channelId, { config, ctx, redemptionId = '', rewardId = '', rewardTitle, username } = {}) {
+  if (!config || !config.steps?.some((s) => s.enabled)) return null;
+  const rid = String(redemptionId || '');
+  if (rid) {
     const done = db.prepare(
       "SELECT id FROM redeem_action_runs WHERE channel_id = ? AND redemption_id = ? AND status IN ('queued','skipped_paused')",
-    ).get(channelId, redemptionId);
+    ).get(channelId, rid);
     if (done) return null;
   }
-  const ctx = {
-    user: redemption.username || 'ناشناس',
-    reward: redemption.reward_title || 'جایزه',
-    reward_id: rewardId,
-    input: redemption.input || '',
-    cost: redemption.cost ?? null,
-  };
+  const title = rewardTitle || ctx.reward || 'جایزه';
+  const user = username || ctx.user || 'ناشناس';
   const paused = !isBotEnabled(getSettings(channelId));
   const steps = config.steps.filter((s) => s.enabled).map((s) => ({
     ...s,
@@ -374,17 +380,41 @@ function runForRedemption(channelId, redemption, event = 'arrival') {
   }));
   const payload = {
     version: 1, gap_ms: config.gap_ms, reward_id: rewardId,
-    reward_title: ctx.reward, username: ctx.user, input: ctx.input, cost: ctx.cost,
+    reward_title: title, username: user, input: ctx.input || '', cost: ctx.cost ?? null,
+    donor: ctx.name || null, amount: ctx.amount ?? null,
+    message: ctx.message ?? null, source: ctx.source || null,
     steps: steps.filter((s) => !['chat', 'webhook'].includes(s.type)),
   };
   const info = db.prepare(`INSERT INTO redeem_action_runs
       (channel_id, redemption_id, reward_id, reward_title, username, status, payload_json, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(channelId, redemptionId, rewardId, ctx.reward, ctx.user,
+    .run(channelId, rid, rewardId, title, user,
       paused ? 'skipped_paused' : 'queued', JSON.stringify(payload), Date.now());
   const runId = Number(info.lastInsertRowid);
   if (!paused) scheduleSideEffects(channelId, steps, ctx, runId);
   return { run_id: runId, status: paused ? 'skipped_paused' : 'queued', steps: steps.length };
+}
+
+// redemption: { id, reward_id, reward_title, username, input, status, cost }
+// event: 'arrival' | 'accept'. Returns run summary or null when no chain /
+// trigger mismatch / already ran.
+function runForRedemption(channelId, redemption, event = 'arrival') {
+  const rewardId = String(redemption?.reward_id || '');
+  if (!rewardId) return null;
+  const config = getAction(channelId, rewardId);
+  if (!config || !config.steps.some((s) => s.enabled)) return null;
+  if (config.trigger === 'accept' && event !== 'accept') return null;
+  const ctx = {
+    user: redemption.username || 'ناشناس',
+    reward: redemption.reward_title || 'جایزه',
+    reward_id: rewardId,
+    input: redemption.input || '',
+    cost: redemption.cost ?? null,
+  };
+  return queueRun(channelId, {
+    config, ctx, redemptionId: String(redemption.id || ''),
+    rewardId, rewardTitle: ctx.reward, username: ctx.user,
+  });
 }
 
 function testRun(channelId, rewardId, rewardTitle) {
@@ -421,5 +451,6 @@ module.exports = {
   validateConfig, validateWebhookUrl, isPrivateIp, renderTemplate,
   migrateLegacySound, getAction, actionsOf, setAction, deleteAction,
   saveMedia, mediaById, runForRedemption, testRun, recentRuns, runsAfter,
+  queueRun, scheduleSideEffects,
   _setFetchForTest, _setLookupForTest, _setSayForTest,
 };

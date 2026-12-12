@@ -21,7 +21,7 @@ app.use((req, res, next) => {
   const styleSrc = isWidgetPage ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
   const fontSrc = isWidgetPage ? "font-src 'self' https://fonts.gstatic.com" : "font-src 'self'";
   const mediaSrc = isWidgetPage ? "media-src 'self' https: data:; " : '';
-  res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws:; ${fontSrc}; ${mediaSrc}base-uri 'self'; form-action 'self'`);
+  res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}base-uri 'self'; form-action 'self'`);
   next();
 });
 
@@ -208,7 +208,7 @@ try {
   // Widget configs carry design + custom CSS; capped again in widgets.js.
   app.use('/api/widgets', express.json({ limit: '256kb' }));
   app.use(express.json({ limit: '32kb' }));
-  app.get('/api/overlay/events', rateLimit({ windowMs: 60e3, max: 120 }), async (req, res) => {
+  app.get('/api/overlay/events', rateLimit({ windowMs: 60e3, max: 300 }), async (req, res) => {
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') || '');
     const result = match ? await overlay.data(match[1], req.query.events, req.query.donations, req.query.redeems).catch(() => null) : null;
     if (!result) return res.status(401).json({ error: 'not_authorized' });
@@ -356,8 +356,13 @@ try {
     res.json(out);
   });
   app.get('/api/widget-render/events', rateLimit({ windowMs: 60e3, max: 900 }), async (req, res) => {
+    // Batch 18 long-poll: ?wait=1 holds an empty answer up to 15s and
+    // wakes the moment realtime.publish fires for the channel, so OBS
+    // sees chat/donations/redeems in well under a second instead of
+    // up to a full 2s poll interval late.
+    const waitMs = String(req.query.wait || '') === '1' ? 15000 : 0;
     const out = await widgetsModule.renderEvents(
-      String(req.query.token || ''), String(req.query.type || ''), String(req.query.cursor || ''),
+      String(req.query.token || ''), String(req.query.type || ''), String(req.query.cursor || ''), waitMs,
     ).catch(() => null);
     if (!out) return res.status(401).json({ error: 'not_authorized', message: 'لینک ویجت معتبر نیست' });
     res.setHeader('Cache-Control', 'no-store');

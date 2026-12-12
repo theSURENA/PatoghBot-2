@@ -36,5 +36,5 @@
     }
   }
   poll();
-  setInterval(poll, 2500);
+  setInterval(poll, 700); // batch 18: was 2500 — redeems must feel instant
 })();

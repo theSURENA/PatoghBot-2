@@ -109,5 +109,5 @@
     return;
   }
   poll();
-  setInterval(poll, 4000);
+  setInterval(poll, 700); // batch 18: was 4000 — alerts/goal must feel instant
 })();

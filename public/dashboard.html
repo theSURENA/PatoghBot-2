@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=27">
+<link rel="stylesheet" href="/css/app.css?v=28">
 </head>
 <body class="page-dashboard">
 <a class="skip" href="#app">رفتن به داشبورد</a>
@@ -91,10 +91,10 @@
           <a href="#songs">صف آهنگ</a>
           <a href="#raffles" data-feature="giveaways-polls">قرعه‌کشی و نظرسنجی</a>
           <a href="#donations">دونیت و هدف</a>
+          <a href="#donationgif">گیف دونیت</a>
           <a href="#points">امتیاز و فروشگاه</a>
           <a href="#channelpoints">چنل‌پوینت‌ها</a>
           <a href="#reports">گزارش و نمودارها</a>
-          <a href="#overlays">هشدارهای OBS</a>
           <a href="/widgets">ویجت‌ها</a>
           <a href="#social">شبکه‌های اجتماعی و مانیتور</a>
           <a href="#personality">شخصیت ربات</a>
@@ -342,7 +342,7 @@
 
           <div class="card u-mt14">
             <h3>لینک اورلی چنل‌پوینت برای OBS</h3>
-            <p class="muted u-fs13">این لینک را به‌عنوان Browser Source در OBS بگذار تا اکشن‌ها روی استریم پخش شوند. لینک خصوصی است؛ در چت نفرستش. ساخت لینک تازه، لینک قبلی اورلی هشدارها را هم باطل می‌کند.</p>
+            <p class="muted u-fs13">این لینک را به‌عنوان Browser Source در OBS بگذار تا اکشن‌ها روی استریم پخش شوند. لینک خصوصی است؛ در چت نفرستش. ساخت لینک تازه، لینک قبلی اورلی چنل‌پوینت/گیف دونیت را هم باطل می‌کند.</p>
             <div class="row">
               <button class="btn sm" id="cpOverlayCreate" type="button">ساخت لینک اورلی</button>
               <input id="cpOverlayUrl" class="ltr grow" readonly hidden aria-label="لینک اورلی چنل‌پوینت">
@@ -532,6 +532,193 @@
           </div>
         </section>
 
+        <section class="dsec" id="donationgif" hidden>
+          <div class="dsec-head">
+            <div>
+              <h2>گیف دونیت</h2>
+              <small class="muted">برای هر بازه‌ی مبلغ دونیت، یک هشدار روی استریم بساز: گیف/عکس/ویدئو + صدا + متن + خواندن با صدا. وقتی دونیت زنده‌ی دونوفا یا ریمیت برسد، قانونِ با بالاترین حداقلِ مبلغ که مبلغ دونیت داخل بازه‌اش باشد پخش می‌شود.</small>
+            </div>
+            <button class="btn sm" id="dgNewRule" type="button">+ قانون تازه</button>
+          </div>
+
+          <div class="card u-mt14">
+            <h3>لینک اورلی چنل‌پوینت/گیف دونیت برای OBS</h3>
+            <p class="muted u-fs13">همان لینک اورلی چنل‌پوینت است؛ اگر در OBS گذاشته‌ای، گیف دونیت هم روی همان پخش می‌شود و لینک جدا نمی‌خواهد. لینک خصوصی است؛ در چت نفرستش. ساخت لینک تازه، لینک قبلی را باطل می‌کند.</p>
+            <div class="row">
+              <span id="dgOverlayStatus" class="muted">در حال بررسی…</span>
+              <button class="btn sm" id="dgOverlayCreate" type="button">ساخت / چرخش لینک اورلی</button>
+              <input id="dgOverlayUrl" class="ltr grow" readonly hidden aria-label="لینک اورلی چنل‌پوینت و گیف دونیت">
+              <button class="btn sm ghost" id="dgOverlayCopy" type="button" hidden>کپی لینک</button>
+            </div>
+          </div>
+
+          <div class="card u-mt14">
+            <div class="row between">
+              <h3 class="u-m0">قانون‌های مبلغ</h3>
+              <small class="muted">از کم به زیاد؛ دونیت بزرگ‌تر، قانونِ آستانه‌ی بالاتر را می‌گیرد</small>
+            </div>
+            <div id="dgRuleList" class="dg-rule-list"></div>
+          </div>
+
+          <div class="card cp-editor" id="dgEditor" hidden>
+            <div class="row between">
+              <h3 class="u-m0" id="dgEditorTitle">قانون تازه‌ی گیف دونیت</h3>
+              <button class="btn sm ghost" id="dgEditorClose" type="button">بستن</button>
+            </div>
+            <div class="cp-editor-grid">
+              <form class="cp-builder dg-form" id="dgForm">
+                <div class="dg-grid">
+                  <label>حداقل مبلغ (تومان)
+                    <input id="dgMin" type="number" min="0" step="1000" placeholder="۰">
+                  </label>
+                  <label>حداکثر مبلغ (تومان، خالی = بدون سقف)
+                    <input id="dgMax" type="number" min="0" step="1000" placeholder="بدون سقف">
+                  </label>
+                  <label class="cp-check dg-check"><input id="dgEnabled" type="checkbox" checked> قانون فعال باشد</label>
+                </div>
+
+                <h4 class="dg-h">گیف / عکس / ویدئو</h4>
+                <div class="dg-grid">
+                  <label>نوع رسانه
+                    <select id="dgMediaType">
+                      <option value="image">گیف / عکس</option>
+                      <option value="video">ویدئو</option>
+                      <option value="none">بدون رسانه</option>
+                    </select>
+                  </label>
+                  <label id="dgMediaUrlWrap">لینک فایل (https)
+                    <input id="dgMediaUrl" class="ltr" maxlength="600" placeholder="https://…/alert.gif">
+                  </label>
+                  <label id="dgMediaFileWrap">یا آپلود فایل
+                    <input id="dgMediaFile" type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm">
+                    <small class="muted" id="dgMediaStatus">گیف/عکس تا ۲ مگابایت، ویدئو تا ۸ مگابایت</small>
+                  </label>
+                </div>
+
+                <h4 class="dg-h">صدا</h4>
+                <div class="dg-grid">
+                  <label>منبع صدا
+                    <select id="dgSoundKind">
+                      <option value="builtin">صدای داخلی</option>
+                      <option value="url">لینک صدا</option>
+                      <option value="upload">آپلود فایل</option>
+                      <option value="none">بدون صدا</option>
+                    </select>
+                  </label>
+                  <label id="dgSoundBuiltinWrap">صدای داخلی
+                    <select id="dgSoundBuiltin">
+                      <option value="ding">دینگ</option>
+                      <option value="pop">پاپ</option>
+                      <option value="coin">سکه</option>
+                      <option value="fanfare">فانفار</option>
+                      <option value="alert">هشدار</option>
+                      <option value="chime">زنگوله</option>
+                    </select>
+                  </label>
+                  <label id="dgSoundUrlWrap" hidden>لینک صدا (https)
+                    <input id="dgSoundUrl" class="ltr" maxlength="600" placeholder="https://…/sound.mp3">
+                  </label>
+                  <label id="dgSoundFileWrap" hidden>فایل صدا
+                    <input id="dgSoundFile" type="file" accept="audio/*">
+                    <small class="muted" id="dgSoundStatus">تا ۲ مگابایت</small>
+                  </label>
+                  <label>بلندی صدا (٪)
+                    <input id="dgVolume" type="number" min="0" max="100" step="5" value="90">
+                  </label>
+                </div>
+
+                <h4 class="dg-h">متن روی استریم</h4>
+                <div class="dg-grid">
+                  <label class="cp-check dg-check"><input id="dgTextOn" type="checkbox" checked> متن نشان داده شود</label>
+                  <label class="dg-wide">قالب متن
+                    <input id="dgTextTemplate" maxlength="300" value="{name} {amount} تومان دونیت کرد!">
+                  </label>
+                </div>
+                <p class="muted u-fs13">متغیرها: <span class="ltr">{name}</span> نام حامی، <span class="ltr">{amount}</span> مبلغ، <span class="ltr">{message}</span> پیام دونیت، <span class="ltr">{user}</span> همان نام حامی.</p>
+
+                <h4 class="dg-h">خواندن با صدا (TTS) و بقیه</h4>
+                <div class="dg-grid">
+                  <label class="cp-check dg-check"><input id="dgTtsOn" type="checkbox"> پیام با صدا خوانده شود</label>
+                  <label class="dg-wide">قالب خواندن
+                    <input id="dgTtsTemplate" maxlength="300" value="{name} {amount} تومان دونیت کرد. {message}">
+                  </label>
+                  <label class="cp-check dg-check"><input id="dgChatOn" type="checkbox"> پیام تشکر در چت</label>
+                  <label class="dg-wide">قالب پیام چت
+                    <input id="dgChatTemplate" maxlength="300" value="🎉 {name} {amount} تومان دونیت کرد!">
+                  </label>
+                  <label class="dg-wide">وب‌هوک (اختیاری، https)
+                    <input id="dgWebhookUrl" class="ltr" maxlength="600" placeholder="https://example.com/hook">
+                  </label>
+                </div>
+                <p class="muted u-fs13" id="dgExtraNote" hidden></p>
+
+                <h4 class="dg-h">نمایش</h4>
+                <div class="dg-grid">
+                  <label>مدت نمایش (ثانیه)
+                    <input id="dgDuration" type="number" min="0.5" max="60" step="0.5" value="6">
+                  </label>
+                  <label>جای روی صفحه
+                    <select id="dgPosition">
+                      <option value="center">وسط</option>
+                      <option value="top">بالا</option>
+                      <option value="bottom">پایین</option>
+                      <option value="top-start">بالا راست</option>
+                      <option value="top-end">بالا چپ</option>
+                      <option value="bottom-start">پایین راست</option>
+                      <option value="bottom-end">پایین چپ</option>
+                    </select>
+                  </label>
+                  <label>اندازه‌ی رسانه
+                    <select id="dgSize">
+                      <option value="sm">کوچک</option>
+                      <option value="md" selected>متوسط</option>
+                      <option value="lg">بزرگ</option>
+                      <option value="full">تمام‌صفحه</option>
+                    </select>
+                  </label>
+                  <label>انیمیشن ورود
+                    <select id="dgAnim">
+                      <option value="pop">پاپ</option>
+                      <option value="fade">محو</option>
+                      <option value="slide">سرخوردن</option>
+                      <option value="bounce">پرش</option>
+                      <option value="none">بدون انیمیشن</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="row u-mt12">
+                  <button class="btn sm" id="dgSave" type="submit">ذخیره قانون</button>
+                  <button class="btn sm ghost" id="dgCancel" type="button">لغو</button>
+                </div>
+              </form>
+
+              <div class="cp-preview-wrap">
+                <div class="cp-preview-head">
+                  <b>پیش‌نمایش زنده‌ی هشدار</b>
+                  <small class="muted">با دونیت نمونه، دقیقاً همان چیزی که روی استریم پخش می‌شود</small>
+                </div>
+                <div class="cp-preview" id="dgPreview">
+                  <div class="cp-preview-fake">
+                    <span class="cp-preview-live">LIVE</span>
+                    <span class="cp-preview-game">🎮 صحنه‌ی نمونه‌ی استریم</span>
+                  </div>
+                  <div class="redeem-stage" id="dgPreviewStage"></div>
+                </div>
+                <p class="dg-preview-text" id="dgPreviewText"></p>
+                <div class="dg-grid">
+                  <label>نام نمونه<input id="dgSampleName" maxlength="40" value="حامی نمونه"></label>
+                  <label>مبلغ نمونه (تومان)<input id="dgSampleAmount" type="number" min="0" step="1000" value="100000"></label>
+                  <label class="dg-wide">پیام نمونه<input id="dgSampleMessage" maxlength="120" value="خسته نباشی!"></label>
+                </div>
+                <div class="row">
+                  <button class="btn sm ghost" id="dgPreviewBtn" type="button">▶ پخش پیش‌نمایش</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section class="dsec" id="commands" hidden>
           <h2>دستورها</h2>
           <div class="cols">
@@ -679,7 +866,7 @@
               </div>
               <div class="stack u-mt10">
                 <b class="u-fs13">لینک Browser Source برای OBS</b>
-                <p class="muted u-fs12">این لینک خصوصی است و با لینک اورلی هشدارها یکی است؛ در چت نفرستش. در OBS یک Browser Source با همین لینک بساز.</p>
+                <p class="muted u-fs12">این لینک خصوصی است و با لینک اورلی چنل‌پوینت/گیف دونیت یکی است؛ در چت نفرستش. در OBS یک Browser Source با همین لینک بساز.</p>
                 <div class="row">
                   <input class="grow" id="songPlayerUrl" readonly placeholder="هنوز ساخته نشده" dir="ltr">
                   <button class="btn sm" id="songPlayerCreate" type="button">ساخت / چرخش لینک</button>
@@ -844,35 +1031,14 @@
           </div>
         </section>
 
-        <section class="dsec" id="overlays" hidden>
-          <h2>هشدارهای OBS</h2>
-          <div class="card u-mb12">
-            <p>ویجت‌های تازه OBS — هشدار، هدف دونیت، چت، نظرسنجی و ۲۵ ویجت دیگر با داده زنده کانال — در بخش ویجت‌ها ساخته می‌شوند؛ هر ویجت لینک Browser Source خودش را دارد.</p>
-            <a class="btn sm kick" href="/widgets">رفتن به ویجت‌ها</a>
-          </div>
-          <div class="cols">
-            <div class="card">
-              <p>این Browser Source هشدار فالو، اشتراک، هدیه و دونیت را نشان می‌دهد. پیوند، کلید دسترسی کانال شماست؛ آن را عمومی نکنید. کلید فقط به‌شکل هش‌شده در پایگاه داده می‌ماند و با لغو، فوراً بی‌اثر می‌شود.</p>
-              <div class="row">
-                <span id="overlayStatus" class="muted">در حال بررسی…</span>
-                <button class="btn sm" id="overlayCreate" type="button">ساخت یا چرخش پیوند</button>
-                <button class="btn sm ghost" id="overlayRevoke" type="button" disabled>لغو پیوند</button>
-              </div>
-              <div class="row u-mt12" id="overlayOutput" hidden>
-                <input id="overlayUrl" class="ltr" readonly aria-label="پیوند هشدار OBS">
-                <button class="btn sm ghost" id="overlayCopy" type="button">کپی پیوند</button>
-              </div>
-            </div>
-          </div>
-        </section>
       </div>
     </div>
   </div>
 </main>
 
-<script src="/js/common.js?v=13"></script>
+<script src="/js/common.js?v=14"></script>
 <script src="/js/redeem-render.js?v=1"></script>
-<script src="/js/dashboard.js?v=25"></script>
+<script src="/js/dashboard.js?v=26"></script>
 <script src="/js/support-chat.js?v=3"></script>
 <script src="/js/notifications.js?v=3"></script>
 </body>

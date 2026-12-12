@@ -166,7 +166,7 @@ export const ActivityFeedRenderer: React.FC<{
       case 'raid': return `رید ${ev.data.viewers ?? 10} نفر`;
       case 'donation': return formatFaCurrency(Number(ev.data.amount ?? 0));
       case 'redeem': return String(ev.data.rewardTitle ?? 'جایزه');
-      case 'kicks': return `${ev.data.count ?? 100} KICKs`;
+      case 'kicks': return `${ev.data.count ?? 0} KICKs`;
       default: return '';
     }
   };

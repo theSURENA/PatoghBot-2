@@ -34,8 +34,8 @@ const { getChannel, setChatroomId: storeChatroomId } = require('./channels');
 const { log } = require('./log');
 const protocol = require('./kick-chat-protocol');
 
-const SYNC_EVERY_MS = 60e3;
-const RECONNECT_BASE_MS = 3000;
+const SYNC_EVERY_MS = 20e3; // batch 18: was 60s — new/resolved rooms join sooner
+const RECONNECT_BASE_MS = 1000; // batch 18: was 3000 (exponential to RECONNECT_MAX_MS unchanged)
 const RECONNECT_MAX_MS = 30000;
 const REQUEST_TIMEOUT_MS = 15000;
 // Token lives ~2700s: reconnect at 80% of TTL. Server pings every ~25s:

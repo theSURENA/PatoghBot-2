@@ -2169,3 +2169,34 @@ button.dash-profile-row h1{white-space:nowrap;overflow:hidden;text-overflow:elli
 @media (max-width:640px){
   .don-form-grid{grid-template-columns:1fr}
 }
+
+/* Batch 18: donation list cards + donation GIF rules */
+#donationsList{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.don-card{border:1px solid var(--glass-border);border-radius:var(--r-md);background:rgba(255,255,255,.03);padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.don-card-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.don-card-name{overflow-wrap:anywhere}
+.don-card-amount{margin-inline-start:auto;font-weight:900;color:var(--g-text);white-space:nowrap}
+.don-card-date{white-space:nowrap}
+.don-card-msg{margin:0;color:var(--muted);font-size:var(--fs-3);line-height:1.8;overflow-wrap:anywhere}
+.don-src{flex:none}
+.don-src-reymit{border-color:rgba(96,165,250,.35);background:rgba(37,99,235,.18);color:#BFDBFE}
+.dg-rule-list{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.dg-rule-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px;border-radius:var(--r-md);border:1px solid var(--glass-border);background:rgba(255,255,255,.03)}
+.dg-rule-main{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.dg-rule-acts{align-items:center;flex-wrap:wrap}
+.dg-form{display:flex;flex-direction:column}
+.dg-h{margin:16px 0 8px;font-size:var(--fs-3)}
+.dg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.dg-grid label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-3);color:var(--muted)}
+.dg-grid label.dg-check{flex-direction:row;align-items:center;align-self:end;min-height:42px;color:var(--text)}
+.dg-grid .dg-wide{grid-column:span 2}
+.dg-grid input,.dg-grid select{min-height:42px;min-width:0}
+.dg-preview-text{margin:0;padding:10px 12px;border:1px solid var(--g-line);border-radius:var(--r-md);background:var(--g-soft);font-weight:800;line-height:1.8;overflow-wrap:anywhere}
+@media (max-width:640px){
+  .dg-grid{grid-template-columns:1fr}
+  .dg-grid .dg-wide{grid-column:auto}
+  .dg-rule-row{flex-direction:column;align-items:stretch}
+  .dg-rule-acts{display:flex}
+  .dg-rule-acts .btn{flex:1;justify-content:center;min-height:44px}
+  .don-card-amount{margin-inline-start:0}
+}

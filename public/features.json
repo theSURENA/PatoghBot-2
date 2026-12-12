@@ -350,11 +350,11 @@
     {
       "id": "widgets",
       "name_fa": "ویجت‌های استریم",
-      "status": "soon",
-      "group": "soon",
+      "status": "live",
+      "group": "works",
       "icon": "layers",
       "spec": "",
-      "note_fa": "پکیج کامل ویجت قابل تنظیم برای OBS؛ در حال ساخت."
+      "note_fa": "۲۹ ویجت قابل تنظیم برای OBS با داده زنده کانال: هشدار، چت، هدف دونیت، چنل‌پوینت و بیشتر."
     },
     {
       "id": "reymit-donations",

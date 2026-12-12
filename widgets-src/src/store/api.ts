@@ -6,10 +6,12 @@
 // masked (token_masked), so copy-link is only possible right after one
 // of those actions — after a reload the honest path is rotating.
 //
-// The OBS renderer has no session: PollingWidgetEventSource polls the
-// token-authenticated /api/widget-render/events endpoint with an opaque
-// cursor and fans WidgetEvents out to the renderer, exactly like the
-// simulator bus does in preview.
+// The OBS renderer has no session: PollingWidgetEventSource long-polls
+// the token-authenticated /api/widget-render/events endpoint (batch 18:
+// ?wait=1 holds an empty answer up to 15s and wakes on the next real
+// event, replacing the old fixed 2s poll) with an opaque cursor and
+// fans WidgetEvents out to the renderer, exactly like the simulator
+// bus does in preview.
 import type { ChannelPointReward, WidgetConfig, WidgetEvent, WidgetEventSource } from '../contract/types';
 
 export interface WidgetApiResult {
@@ -124,8 +126,9 @@ interface RenderEventsResult {
 export class PollingWidgetEventSource implements WidgetEventSource {
   private listeners = new Set<(event: WidgetEvent) => void>();
   private cursor = '';
-  private timer: number | null = null;
-  private stopped = false;
+  private running = false;
+  private generation = 0;
+  private abort: AbortController | null = null;
   configVersion = 0;
   onConfigVersion: ((version: number) => void) | null = null;
   onAuthError: (() => void) | null = null;
@@ -145,41 +148,79 @@ export class PollingWidgetEventSource implements WidgetEventSource {
   }
 
   private start(): void {
-    if (this.timer !== null || this.stopped) return;
-    void this.poll();
-    this.timer = window.setInterval(() => void this.poll(), 2000);
+    if (this.running) return;
+    this.running = true;
+    void this.loop(++this.generation);
   }
 
   private stop(): void {
-    this.stopped = true;
-    if (this.timer !== null) window.clearInterval(this.timer);
-    this.timer = null;
+    this.running = false;
+    this.generation += 1; // any loop still unwinding is now stale
+    // Abort the held long-poll at once; the loop sees running=false
+    // (or the abort) and exits without scheduling anything.
+    this.abort?.abort();
+    this.abort = null;
   }
 
-  private async poll(): Promise<void> {
-    if (this.stopped) return;
-    try {
-      const qs = new URLSearchParams({ type: this.type, token: this.token });
-      if (this.cursor) qs.set('cursor', this.cursor);
-      const res = await fetch(`/api/widget-render/events?${qs.toString()}`, { credentials: 'omit' });
-      if (res.status === 401) {
-        // Token rotated/revoked: stop polling and let the page say so.
-        this.stop();
-        this.onAuthError?.();
-        return;
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = window.setTimeout(resolve, ms);
+      this.abort?.signal.addEventListener(
+        'abort',
+        () => {
+          window.clearTimeout(timer);
+          resolve();
+        },
+        { once: true },
+      );
+    });
+  }
+
+  private async loop(generation: number): Promise<void> {
+    while (this.running && generation === this.generation) {
+      const startedAt = Date.now();
+      let hadEvents = false;
+      try {
+        const qs = new URLSearchParams({ type: this.type, token: this.token });
+        if (this.cursor) {
+          qs.set('cursor', this.cursor);
+          qs.set('wait', '1'); // first poll never waits: history + snapshot now
+        }
+        this.abort = new AbortController();
+        const res = await fetch(`/api/widget-render/events?${qs.toString()}`, {
+          credentials: 'omit',
+          signal: this.abort.signal,
+        });
+        if (!this.running) return;
+        if (res.status === 401) {
+          // Token rotated/revoked: stop and let the page say so.
+          this.stop();
+          this.onAuthError?.();
+          return;
+        }
+        if (!res.ok) throw new Error(`render_events_${res.status}`);
+        const data = (await res.json()) as RenderEventsResult;
+        if (!this.running) return;
+        this.cursor = data.cursor || this.cursor;
+        if (data.config_version && data.config_version !== this.configVersion) {
+          this.configVersion = data.config_version;
+          this.onConfigVersion?.(data.config_version);
+        }
+        hadEvents = (data.events || []).length > 0;
+        for (const event of data.events || []) {
+          for (const listener of this.listeners) listener(event);
+        }
+      } catch (e) {
+        if (!this.running || (e as Error)?.name === 'AbortError') return;
+        // Network blip / server error in OBS: keep the cursor, retry in 1s.
+        await this.sleep(1000);
+        continue;
       }
-      if (!res.ok) return;
-      const data = (await res.json()) as RenderEventsResult;
-      this.cursor = data.cursor || this.cursor;
-      if (data.config_version && data.config_version !== this.configVersion) {
-        this.configVersion = data.config_version;
-        this.onConfigVersion?.(data.config_version);
-      }
-      for (const event of data.events || []) {
-        for (const listener of this.listeners) listener(event);
-      }
-    } catch {
-      // Network blip in OBS: keep the cursor, next tick retries.
+      // Immediate next long-poll — except an instant empty answer
+      // (waiter cap reached, widget disabled, older server) must not
+      // spin into a busy loop, so pace those to ~2/s at most.
+      const elapsed = Date.now() - startedAt;
+      if (!hadEvents && elapsed < 400) await this.sleep(400 - elapsed);
     }
   }
 }

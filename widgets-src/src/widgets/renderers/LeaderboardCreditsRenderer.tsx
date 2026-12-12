@@ -107,6 +107,11 @@ export const LeaderboardRenderer: React.FC<{
         </div>
 
         <div className="space-y-1.5">
+          {rows.length === 0 && (
+            <div className="text-center py-3 text-[0.72em]" style={{ color: config.design.colors.muted }}>
+              هنوز داده‌ای برای نمایش نیست
+            </div>
+          )}
           {rows.map((row, idx) => {
             const isFirst = idx === 0 && settings.highlightFirst;
             return (
@@ -199,6 +204,11 @@ export const EndCreditsRenderer: React.FC<{
           <div className="text-[0.7em] mt-1" style={{ color: config.design.colors.muted }}>{settings.introText}</div>
         </div>
 
+        {sections.length === 0 && (
+          <div className="text-[0.72em]" style={{ color: config.design.colors.muted }}>
+            هنوز نامی برای تیتراژ نیست
+          </div>
+        )}
         {sections.map((sec) => (
           <div key={sec.key} className="space-y-1">
             <div className="text-[0.76em] font-extrabold" style={{ color: config.design.colors.accent }}>{sec.title}</div>

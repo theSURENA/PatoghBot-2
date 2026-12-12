@@ -86,6 +86,14 @@ function publish(channelId, type, data) {
     if (c.channelId !== channelId || c.ws.readyState !== 1) continue;
     c.ws.send(msg);
   }
+  // Batch 18: OBS widget renderers long-poll /api/widget-render/events
+  // instead of polling every 2s. Every publish already marks a moment
+  // widget-visible state may have changed (chat, donation, event,
+  // goal, songs, poll, viewers...), so wake that channel's waiters;
+  // each rechecks its own cursor and answers only with real new rows.
+  // Lazy require: widgets.js must never require realtime (cycle), and
+  // realtime is loaded before widgets in several entry paths.
+  try { require('./widgets').notify(channelId); } catch { /* widgets unavailable: cockpit WS above already delivered */ }
 }
 
 module.exports = { attach, publish };

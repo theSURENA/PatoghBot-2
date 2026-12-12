@@ -50,7 +50,7 @@ test('overlay: lime #B5F23D heading, Vazirmatn font, transparent page background
 
 // Behavior unchanged: poll intervals, 8s dismiss, max 4 alerts, token gating.
 test('overlay + monitor behavior unchanged: polls, dismiss, cap, token gate', () => {
-  assert.match(overlayJs, /setInterval\(poll, 4000\)/);
+  assert.match(overlayJs, /setInterval\(poll, 700\)/);
   assert.match(overlayJs, /while \(root\.childElementCount > 4\) root\.firstElementChild\.remove\(\)/);
   assert.match(overlayJs, /\}, 8000\)/);
   assert.match(monitorJs, /setInterval\(tick, 5000\)/);
@@ -60,11 +60,11 @@ test('overlay + monitor behavior unchanged: polls, dismiss, cap, token gate', ()
 
 // Asset version bumps for every changed asset.
 test('asset versions bumped: app.css ?v=19, common.js ?v=12, monitor.js ?v=8', () => {
-  assert.match(overlayHtml, /\/css\/app\.css\?v=27/);
+  assert.match(overlayHtml, /\/css\/app\.css\?v=28/);
   assert.match(overlayHtml, /\/css\/overlay\.css\?v=7/);
   assert.match(overlayHtml, /\/js\/overlay\.js\?v=8/);
-  assert.match(monitorHtml, /\/css\/app\.css\?v=27/);
-  assert.match(monitorHtml, /\/js\/common\.js\?v=13/);
+  assert.match(monitorHtml, /\/css\/app\.css\?v=28/);
+  assert.match(monitorHtml, /\/js\/common\.js\?v=14/);
   assert.match(monitorHtml, /\/js\/monitor\.js\?v=11/);
 });
 

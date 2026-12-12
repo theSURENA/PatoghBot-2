@@ -15,11 +15,15 @@ export const HypeTrainRenderer: React.FC<{
   config: WidgetConfig<'hype-train'>;
   eventSource?: WidgetEventSource;
   isPreview?: boolean;
-}> = ({ config, eventSource }) => {
+}> = ({ config, eventSource, isPreview = false }) => {
   const settings = config.settings as HypeTrainSettings;
-  const [points, setPoints] = useState(760);
+  // Batch 18: the seeded points/names are preview-only; live starts
+  // at zero with no contributors until real events arrive.
+  const [points, setPoints] = useState(isPreview ? 760 : 0);
   const [remainingSec, setRemainingSec] = useState(settings.durationSec);
-  const [contributors, setContributors] = useState<string[]>(['سارا_گیمر', 'امیررضا', 'night_owl_fa']);
+  const [contributors, setContributors] = useState<string[]>(
+    isPreview ? ['سارا_گیمر', 'امیررضا', 'night_owl_fa'] : [],
+  );
 
   useEffect(() => {
     setRemainingSec(settings.durationSec);

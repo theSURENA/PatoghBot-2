@@ -9,7 +9,6 @@ import type {
   WidgetConfig,
   WidgetEventSource,
 } from '../../contract/types';
-import { SAMPLE_VIEWERS, pickRandom } from '../../simulator/sample-data';
 import { formatFaNumber, hexToRgba } from '../../utils/format';
 import { WidgetFrame } from '../shared/WidgetFrame';
 
@@ -389,7 +388,10 @@ export const GiveawayWinnerRenderer: React.FC<{
     let ticks = 0;
     const iv = window.setInterval(() => {
       ticks++;
-      setDisplayName(pickRandom(SAMPLE_VIEWERS).displayName);
+      // Batch 18: rolling names must never be invented people. The
+      // real participant list is not in the event, so roll a neutral
+      // placeholder and land on the real winner.
+      setDisplayName('؟'.repeat(3 + (ticks % 4)));
       if (ticks >= 18) {
         window.clearInterval(iv);
         setRolling(false);
@@ -406,7 +408,7 @@ export const GiveawayWinnerRenderer: React.FC<{
     if (!eventSource) return;
     return eventSource.subscribe((ev) => {
       if (ev.type !== 'giveaway_winner') return;
-      runDraw(ev.actor.displayName, Number(ev.data.participantsCount ?? 96));
+      runDraw(ev.actor.displayName, Number(ev.data.participantsCount ?? 0));
     });
   }, [eventSource, settings.spinSpeed]);
 

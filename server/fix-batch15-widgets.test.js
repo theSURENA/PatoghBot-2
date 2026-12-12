@@ -239,5 +239,5 @@ test('widgets: routes + shell wiring (static)', () => {
   const dash = fs.readFileSync(path.join(__dirname, '..', 'public', 'dashboard.html'), 'utf8');
   assert.ok(home.includes('href="/widgets">ویجت‌ها</a>'), 'homepage nav');
   assert.ok(dash.includes('href="/widgets">ویجت‌ها</a>'), 'dashboard nav');
-  assert.ok(dash.includes('رفتن به ویجت‌ها'), 'OBS alerts entry points to /widgets');
+  assert.ok(!dash.includes('id="overlays"'), 'batch18: OBS alerts section removed, widgets replace it');
 });
