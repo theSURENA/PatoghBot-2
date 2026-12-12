@@ -18,6 +18,8 @@ const rafflesPolls = require('./raffles-polls');
 const social = require('./social');
 const adminStore = require('./admin-store');
 const bugReports = require('./bug-reports');
+const songs = require('./songs');
+const youtube = require('./youtube');
 const directory = require('./streamer-directory');
 
 // The bot account sends and deletes chat as a moderator the streamer added in their own chat.
@@ -67,6 +69,7 @@ const LOYALTY_COMMANDS = new Set([
 ]);
 const RAFFLE_POLL_COMMANDS = new Set(['enter', 'vote', 'rafflecmd', 'pollcmd']);
 const LIVE_RATE_COMMANDS = new Set(['usd', 'eur', 'fx', 'coin', 'gold', 'usdt', 'btc', 'eth', 'weather', 'time', 'date']);
+const SONG_COMMANDS = new Set(['songrequest', 'currentsong', 'songqueue', 'songskip', 'wrongsong', 'songpause', 'songresume', 'songvol', 'songstop']);
 
 const BUILTIN_CATALOG = [
   { key: 'commands', name: 'راهنما', aliases: ['help', 'دستورات', 'commands'], role: 'all', category: 'عمومی', description: 'فهرست دستورهای فعال کانال', example: '!راهنما' },
@@ -125,6 +128,15 @@ const BUILTIN_CATALOG = [
   { key: 'gamble', name: 'شرط', aliases: ['gamble', 'شرط'], role: 'all', category: 'تعامل و سرگرمی', description: 'شرط امتیازی با تاس ۱ تا ۱۰۰ (حداکثر ۱۰۰۰)', example: '!شرط 10' },
   { key: 'bug', name: 'باگ', aliases: ['bug', 'گزارش'], role: 'all', category: 'عمومی', description: 'گزارش باگ به تیم پاتوق‌بات با زمینه‌ی چت (برای هر بیننده)', example: '!باگ دستور دلار جواب نمی‌ده' },
   { key: 'user', name: 'کاربر', aliases: ['user', 'profile', 'پروفایل'], role: 'all', category: 'وفاداری', description: 'کارت پروفایل: امتیاز، رتبه، سطح و استریک', example: '!کاربر @user' },
+  { key: 'songrequest', name: 'آهنگ', aliases: ['play', 'sr', 'درخواست‌آهنگ', 'درخواست'], role: 'all', category: 'صف آهنگ', description: 'درخواست آهنگ از یوتیوب با نام یا لینک؛ بهترین نتیجه به صف اضافه می‌شود', example: '!آهنگ نام خواننده نام آهنگ' },
+  { key: 'currentsong', name: 'آهنگ‌فعلی', aliases: ['song', 'currentsong', 'الان‌چی‌پخش‌میشه'], role: 'all', category: 'صف آهنگ', description: 'آهنگ در حال پخش و درخواست‌دهنده‌اش', example: '!آهنگ‌فعلی' },
+  { key: 'songqueue', name: 'صف‌آهنگ', aliases: ['queue', 'صف', 'songs'], role: 'all', category: 'صف آهنگ', description: 'فهرست صف آهنگ', example: '!صف‌آهنگ' },
+  { key: 'songskip', name: 'ردکن', aliases: ['skip', 'اسکیپ'], role: 'all', category: 'صف آهنگ', description: 'رد کردن آهنگ فعلی (درخواست‌دهنده و ماد فوری، بقیه با رأی)', example: '!ردکن' },
+  { key: 'wrongsong', name: 'اشتباه‌شد', aliases: ['wrongsong'], role: 'all', category: 'صف آهنگ', description: 'حذف آخرین آهنگ درخواستی خودتان از صف', example: '!اشتباه‌شد' },
+  { key: 'songpause', name: 'توقف‌آهنگ', aliases: ['songpause'], role: 'moderator', category: 'صف آهنگ', description: 'توقف موقت پخش آهنگ (ماد و استریمر)', example: '!توقف‌آهنگ' },
+  { key: 'songresume', name: 'ادامه‌آهنگ', aliases: ['songresume'], role: 'moderator', category: 'صف آهنگ', description: 'ادامه پخش آهنگ (ماد و استریمر)', example: '!ادامه‌آهنگ' },
+  { key: 'songvol', name: 'صدای‌آهنگ', aliases: ['songvol', 'volume'], role: 'moderator', category: 'صف آهنگ', description: 'تنظیم صدای پخش آهنگ از ۰ تا ۱۰۰ (ماد و استریمر)', example: '!صدای‌آهنگ 60' },
+  { key: 'songstop', name: 'قطع‌آهنگ', aliases: ['songstop'], role: 'moderator', category: 'صف آهنگ', description: 'قطع پخش و خالی‌کردن صف آهنگ (ماد و استریمر)', example: '!قطع‌آهنگ' },
 ];
 
 const POEMS = [
@@ -857,9 +869,53 @@ async function builtinReply(channelId, sender, command, settings, args) {
     if (!r.ok) return `@${sender.username} گزارش قبلی‌ات ثبت شده؛ برای گزارش بعدی ${r.retryAfterSec} ثانیه صبر کن 🙏`;
     return `@${sender.username} ثبت شد، ممنون 🙏 گزارش باگت با زمینه‌ی چت برای تیم پاتوق‌بات فرستاده شد.`;
   }
+  if (SONG_COMMANDS.has(command)) {
+    const isMod = canUseCommand(channelId, sender, 'moderator');
+    if (command === 'songrequest') {
+      const r = await songs.requestSong(channelId, args.join(' '), sender.username, { bypassLimits: isMod });
+      if (!r.ok) return r.message;
+      realtime.publish(channelId, 'songs', songs.view(channelId));
+      const dur = r.song.duration_sec ? ` (${youtube.fmtDuration(r.song.duration_sec)})` : '';
+      return r.now_playing
+        ? `🎵 در حال پخش: «${r.song.title}»${dur} — درخواست @${sender.username}`
+        : `🎵 «${r.song.title}»${dur} به صف اضافه شد؛ جایگاه ${r.position} — درخواست @${sender.username}`;
+    }
+    const v = songs.view(channelId);
+    if (command === 'currentsong') {
+      if (!v.current) return 'الان آهنگی در حال پخش نیست. با !آهنگ درخواست بده!';
+      const dur = v.current.duration_sec ? ` (${youtube.fmtDuration(v.current.duration_sec)})` : '';
+      return `🎵 در حال پخش: «${v.current.title}»${dur}${v.current.requested_by ? ` — درخواست @${v.current.requested_by}` : ''}${v.paused ? ' (متوقف)' : ''}`;
+    }
+    if (command === 'songqueue') {
+      const items = [v.current, ...v.queue].filter(Boolean);
+      if (!items.length) return 'صف آهنگ خالی است. با !آهنگ درخواست بده!';
+      return `صف آهنگ: ${items.slice(0, 6).map((s, i) => `${i + 1}. ${s.title}`).join(' | ')}${items.length > 6 ? ` و ${items.length - 6} آهنگ دیگر` : ''}`.slice(0, 500);
+    }
+    if (command === 'songskip') {
+      const r = songs.voteSkip(channelId, sender.username, { isMod });
+      realtime.publish(channelId, 'songs', songs.view(channelId));
+      return r.message;
+    }
+    if (command === 'wrongsong') {
+      const r = songs.wrongSong(channelId, sender.username);
+      realtime.publish(channelId, 'songs', songs.view(channelId));
+      return r.message;
+    }
+    if (command === 'songpause') { songs.control(channelId, 'pause'); realtime.publish(channelId, 'songs', songs.view(channelId)); return 'پخش آهنگ متوقف شد.'; }
+    if (command === 'songresume') { songs.control(channelId, 'resume'); realtime.publish(channelId, 'songs', songs.view(channelId)); return 'پخش آهنگ ادامه پیدا کرد.'; }
+    if (command === 'songstop') { songs.control(channelId, 'stop'); realtime.publish(channelId, 'songs', songs.view(channelId)); return 'پخش آهنگ قطع و صف خالی شد.'; }
+    if (command === 'songvol') {
+      const vol = Number(args[0]);
+      if (!Number.isFinite(vol) || vol < 0 || vol > 100) return 'صدا را بین ۰ تا ۱۰۰ بنویس؛ مثلاً: !صدای‌آهنگ 60';
+      songs.control(channelId, 'volume', vol);
+      realtime.publish(channelId, 'songs', songs.view(channelId));
+      return `صدای آهنگ روی ${Math.round(vol)} تنظیم شد.`;
+    }
+  }
   if (command === 'commands') {
     const catalog = builtinCatalogFor(channelId).filter((b) => {
       if (!b.enabled || !canUseCommand(channelId, sender, b.required_role)) return false;
+      if (SONG_COMMANDS.has(b.key) && !isFeatureEnabled(settings, 'song_queue')) return false;
       if (LOYALTY_COMMANDS.has(b.key) && !isFeatureEnabled(settings, 'loyalty')) return false;
       if (RAFFLE_POLL_COMMANDS.has(b.key) && !isFeatureEnabled(settings, 'raffles_polls')) return false;
       if (LIVE_RATE_COMMANDS.has(b.key) && !isFeatureEnabled(settings, 'live_rates')) return false;
@@ -939,6 +995,10 @@ async function runCommand(channelId, sender, content) {
     }
     if (LIVE_RATE_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'live_rates')) {
       logLoudOnce(channelId, 'gate:live_rates', 'warn', 'bot', `دستور ${name} رسید اما ویژگی نرخ زنده خاموش است`, 10 * 60e3);
+      return;
+    }
+    if (SONG_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'song_queue')) {
+      logLoudOnce(channelId, 'gate:song_queue', 'warn', 'bot', `دستور ${name} رسید اما صف آهنگ خاموش است`, 10 * 60e3);
       return;
     }
     const entryMeta = BUILTIN_CATALOG.find((b) => b.key === builtin);

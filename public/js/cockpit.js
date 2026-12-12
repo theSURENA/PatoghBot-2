@@ -1467,19 +1467,49 @@
     }));
   }
 
-  function renderSongs(list) {
+  // Batch 12: view shape { current, queue, paused, settings } (demo
+  // still passes a plain list; both render).
+  let cockpitSongView = null;
+  function renderSongs(view) {
     const box = $('#songList');
+    if (!box) return;
     box.replaceChildren();
-    if (!list.length) {
-      box.append(emptyState({ icon: 'music', title: 'صف آهنگ خالی است', note: 'آهنگ‌های درخواستی اینجا قرار می‌گیرند.' }));
-      return;
-    }
-    list.forEach((s) => {
+    const isList = Array.isArray(view);
+    const current = isList ? view.find((s) => s.status === 'playing') : view?.current;
+    const queue = isList ? view.filter((s) => s.status !== 'playing') : (view?.queue || []);
+    cockpitSongView = isList ? null : view;
+    if (current) {
       const row = el('div', 'lrow');
       const acts = el('div', 'row');
-      const set = (status) => () => requestApi(`/songs/${s.id}/status`, { method: 'POST', body: { status } });
-      acts.append(actionBtn('پخش', set('playing')), actionBtn('تمام', set('done')), actionBtn('رد', set('skipped')));
-      row.append(el('span', '', `${s.title}${s.status === 'playing' ? ' (در حال پخش)' : ''}`), acts);
+      if (!isList) {
+        acts.append(
+          actionBtn(view.paused ? 'ادامه' : 'توقف', async () => {
+            const r = await requestApi('/songs/control', { method: 'POST', body: { action: view.paused ? 'resume' : 'pause' } });
+            if (r.view) renderSongs(r.view);
+          }),
+          actionBtn('رد', async () => {
+            const r = await requestApi('/songs/control', { method: 'POST', body: { action: 'skip' } });
+            if (r.view) renderSongs(r.view);
+          }),
+        );
+      }
+      row.append(el('span', '', `🎵 ${current.title}${view?.paused ? ' (متوقف)' : ''}`), acts);
+      box.append(row);
+    }
+    if (!queue.length && !current) {
+      box.append(emptyState({ icon: 'music', title: 'صف آهنگ خالی است', note: 'با !آهنگ در چت یا فرم بالا آهنگ اضافه کن.' }));
+      return;
+    }
+    queue.forEach((s) => {
+      const row = el('div', 'lrow');
+      const acts = el('div', 'row');
+      if (!isList) {
+        acts.append(actionBtn('حذف', async () => {
+          const r = await requestApi(`/songs/${s.id}/remove`, { method: 'POST', body: {} });
+          if (r.view) renderSongs(r.view);
+        }));
+      }
+      row.append(el('span', '', s.title), acts);
       box.append(row);
     });
   }
@@ -2229,7 +2259,8 @@
     const title = input.value.trim();
     if (!title) return;
     run(async () => {
-      await requestApi('/songs', { method: 'POST', body: { title } });
+      const r = await requestApi('/songs', { method: 'POST', body: { query: title } });
+      if (r.view) renderSongs(r.view);
       input.value = '';
     });
   });

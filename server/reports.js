@@ -97,6 +97,20 @@ function highlightsOf(channelId) {
 // ---- Batch 10: top donators (3/5/10 × all/month/week) + report search ----
 
 // Tehran period starts. Tehran is fixed +03:30 (no DST), matching dayStart.
+// Batch 13: «این ماه» means the JALALI month (آذر، دی…) — what Persian
+// users mean — not the Gregorian month. Week starts Saturday (Persian
+// week). Jalali day-of-month comes from Intl's Persian calendar; the
+// month start is that many Tehran days back, exact at boundaries.
+const jalaliFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+  timeZone: 'Asia/Tehran', day: 'numeric', month: 'long', year: 'numeric',
+});
+function jalaliParts(now = Date.now()) {
+  const parts = Object.fromEntries(
+    jalaliFmt.formatToParts(new Date(now)).map((p) => [p.type, p.value]),
+  );
+  const faDigits = (s) => Number(String(s).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+  return { day: faDigits(parts.day), monthName: parts.month, year: faDigits(parts.year) };
+}
 function periodStart(period, now = Date.now()) {
   if (period === 'week') {
     const tehran = new Date(now + 3.5 * 3600e3);
@@ -104,12 +118,14 @@ function periodStart(period, now = Date.now()) {
     return dayStart(now) - sinceSaturday * DAY;
   }
   if (period === 'month') {
-    const tehran = new Date(now + 3.5 * 3600e3);
-    const y = tehran.getUTCFullYear();
-    const m = String(tehran.getUTCMonth() + 1).padStart(2, '0');
-    return Date.parse(`${y}-${m}-01T00:00:00+03:30`);
+    return dayStart(now) - (jalaliParts(now).day - 1) * DAY;
   }
   return 0; // all
+}
+function periodLabel(period, now = Date.now()) {
+  if (period === 'month') return `این ماه شمسی (${jalaliParts(now).monthName})`;
+  if (period === 'week') return 'این هفته (از شنبه)';
+  return 'همه';
 }
 
 function topDonators(channelId, { limit = 5, period = 'all' } = {}) {
@@ -121,7 +137,7 @@ function topDonators(channelId, { limit = 5, period = 'all' } = {}) {
     GROUP BY LOWER(donor) ORDER BY total DESC, count DESC LIMIT ?`)
     .all(channelId, from, lim)
     .map((d) => ({ donor: d.donor, total: d.total, count: d.count, last_at: d.last_at }));
-  return { items, limit: lim, period: per, from: from || null };
+  return { items, limit: lim, period: per, from: from || null, period_label: periodLabel(per) };
 }
 
 const SEARCH_TYPES = ['donations', 'events', 'chat', 'sessions'];
@@ -205,4 +221,4 @@ function searchCsv(result) {
   return `﻿${lines.join('\r\n')}\r\n`;
 }
 
-module.exports = { reportsOf, weekStrip, highlightsOf, topDonators, searchReports, searchCsv, periodStart };
+module.exports = { reportsOf, weekStrip, highlightsOf, topDonators, searchReports, searchCsv, periodStart, periodLabel, jalaliParts };

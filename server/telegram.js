@@ -338,16 +338,19 @@ async function handle(chatId, text, meta = {}) {
       case '/addsong': {
         if (!isFeatureEnabled(getSettings(id), 'song_queue')) return send(chatId, 'صف آهنگ در حال حاضر غیرفعال است.');
         if (!arg) return send(chatId, 'نام آهنگ را بعد از دستور بنویسید: /addsong نام');
-        const title = arg.slice(0, 120);
-        db.prepare('INSERT INTO songs (channel_id, title, requested_by, created_at) VALUES (?, ?, ?, ?)')
-          .run(id, title, 'تلگرام', Date.now());
-        const queue = db.prepare("SELECT id, title, requested_by, status FROM songs WHERE channel_id = ? AND status IN ('queued', 'playing') ORDER BY id").all(id);
-        realtime.publish(id, 'songs', queue);
-        return send(chatId, `به صف آهنگ اضافه شد: ${title}`);
+        const songs = require('./songs');
+        const r = await songs.requestSong(id, arg.slice(0, 200), 'تلگرام', { source: 'telegram', bypassLimits: true });
+        if (!r.ok) return send(chatId, r.message);
+        realtime.publish(id, 'songs', songs.view(id));
+        return send(chatId, r.now_playing
+          ? `در حال پخش: ${r.song.title}`
+          : `به صف آهنگ اضافه شد (جایگاه ${r.position}): ${r.song.title}`);
       }
       case '/queue': {
         if (!isFeatureEnabled(getSettings(id), 'song_queue')) return send(chatId, 'صف آهنگ در حال حاضر غیرفعال است.');
-        const queue = db.prepare("SELECT title, requested_by FROM songs WHERE channel_id = ? AND status IN ('queued', 'playing') ORDER BY id LIMIT 10").all(id);
+        const songs = require('./songs');
+        const v = songs.view(id);
+        const queue = [v.current, ...v.queue].filter(Boolean).slice(0, 10);
         if (!queue.length) return send(chatId, 'صف آهنگ خالی است');
         return send(chatId, ['صف آهنگ:', ...queue.map((s, i) => `${i + 1}. ${s.title}${s.requested_by ? ` (${s.requested_by})` : ''}`)].join('\n'));
       }

@@ -58,6 +58,8 @@
     try {
       const d = await api(`/donations/top?limit=${topDonLimit}&period=${topDonPeriod}`);
       renderTopDonators(d.items || []);
+      const monthBtn = $('#topDonPeriod button[data-period="month"]');
+      if (monthBtn && d.period === 'month' && d.period_label) monthBtn.textContent = d.period_label;
     } catch { /* best-effort; empty state stays honest */ }
   }
   function initSeg(id, attr, onPick) {
@@ -398,8 +400,8 @@
     if (lbl) lbl.textContent = on ? 'پاتوق‌بات روشن' : 'پاتوق‌بات خاموش';
     if (desc) {
       desc.textContent = on
-        ? 'پاتوق‌بات روشن است — دستورها، تایمرها، خوش‌آمدگویی و پیام‌های خودکار فعال هستند.'
-        : 'پاتوق‌بات خاموش است — هیچ دستور، تایمر، خوش‌آمدگویی یا پیام خودکاری ارسال نمی‌شود.';
+        ? 'دستورها و پیام‌های خودکار فعال‌اند.'
+        : 'هیچ پیام خودکاری ارسال نمی‌شود.';
     }
   }
 
@@ -711,6 +713,10 @@
   function renderSetupReminder(setup) {
     const card = $('#setupReminder');
     const chips = $('#dashConnChips');
+    // Batch 13: connection/health card only surfaces when something
+    // needs attention; a complete setup keeps the overview clean.
+    const connCard = $('#dashConnCard');
+    if (connCard) connCard.hidden = !setup || !!setup.complete;
     if (chips && setup?.steps) {
       chips.replaceChildren(...setup.steps.map((s) => {
         const chip = el('a', `status ${s.done ? 'ok' : (s.status === 'warn' ? 'retry' : '')}`);
@@ -772,21 +778,183 @@
     if (lb) lb.hidden = !c.live;
   }
 
-  function renderSongs(list) {
+  // ---- Song queue (batch 12) ----
+  let songView = null;
+  const songDur = (sec) => {
+    const s = Number(sec) || 0;
+    if (!s) return '';
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  function songRow(s, acts) {
+    const row = el('div', 'song-row');
+    const img = el('img');
+    img.src = s.thumbnail || '';
+    img.alt = '';
+    img.loading = 'lazy';
+    const meta = el('div', 'song-meta');
+    meta.append(el('b', '', s.title || ''));
+    meta.append(el('span', '', [s.channel_title, songDur(s.duration_sec),
+      s.requested_by ? `درخواست @${s.requested_by}` : ''].filter(Boolean).join(' · ')));
+    row.append(img, meta);
+    if (acts) row.append(acts);
+    return row;
+  }
+  function renderSongs(view) {
+    if (!view || Array.isArray(view)) view = { queue: [], history: [], current: null, settings: {}, paused: false, volume: 80 };
+    songView = view;
+    const cfg = view.settings || {};
+    $$('#songModeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === cfg.mode));
+    const now = $('#songNow');
+    if (now) {
+      now.replaceChildren();
+      if (view.current) {
+        const card = el('div', 'song-now');
+        const img = el('img'); img.src = view.current.thumbnail || ''; img.alt = '';
+        const meta = el('div', 'song-meta');
+        meta.append(el('small', '', view.paused ? 'متوقف شده' : 'در حال پخش'));
+        meta.append(el('b', '', view.current.title || ''));
+        meta.append(el('span', '', [view.current.channel_title, songDur(view.current.duration_sec),
+          view.current.requested_by ? `درخواست @${view.current.requested_by}` : '',
+          view.skip_votes ? `رأی رد: ${toFa(view.skip_votes)}/${toFa(cfg.skip_votes_needed || 3)}` : '',
+        ].filter(Boolean).join(' · ')));
+        card.append(img, meta);
+        now.append(card);
+      } else {
+        empty(now, { icon: 'music', title: 'آهنگی در حال پخش نیست', note: cfg.mode === 'off'
+          ? 'پخش آهنگ خاموش است؛ از بالا روشنش کن.'
+          : 'با !آهنگ در چت یا جست‌وجوی همین صفحه آهنگ اضافه کن.' });
+      }
+    }
+    const pauseBtn = $('#songPauseBtn');
+    if (pauseBtn) pauseBtn.textContent = view.paused ? 'ادامه' : 'توقف';
+    const vol = $('#songVolume');
+    if (vol && document.activeElement !== vol) vol.value = view.volume ?? 80;
     const box = $('#songList');
-    box.replaceChildren();
-    if (!list.length) {
-      empty(box, { icon: 'music', title: 'صف آهنگ خالی است', note: 'آهنگ‌های درخواستی از کاکپیت یا چت اینجا نمایش داده می‌شوند.' });
+    if (box) {
+      box.replaceChildren();
+      if (!view.queue.length) {
+        empty(box, { icon: 'music', title: 'صف خالی است', note: 'آهنگ بعدی اینجا می‌نشیند.' });
+      } else {
+        view.queue.forEach((s, i) => {
+          const acts = el('div', 'row');
+          const move = (dir) => async () => {
+            const ids = view.queue.map((q) => q.id);
+            const j = i + dir;
+            if (j < 0 || j >= ids.length) return;
+            [ids[i], ids[j]] = [ids[j], ids[i]];
+            const r = await api('/songs/reorder', { method: 'POST', body: { ids } });
+            renderSongs(r.view);
+          };
+          acts.append(actBtn('▲', move(-1)), actBtn('▼', move(1)),
+            actBtn('حذف', async () => {
+              const r = await api(`/songs/${s.id}/remove`, { method: 'POST', body: {} });
+              renderSongs(r.view);
+            }));
+          box.append(songRow(s, acts));
+        });
+      }
+    }
+    const hist = $('#songHistory');
+    if (hist) {
+      hist.replaceChildren();
+      if (!view.history?.length) hist.append(el('p', 'muted u-fs12', 'هنوز آهنگی پخش نشده است.'));
+      else view.history.slice(0, 10).forEach((s) => hist.append(songRow(s)));
+    }
+    // Settings form mirrors the server values (unless being edited).
+    if (!$('#songSettingsForm')?.contains(document.activeElement)) {
+      if ($('#songMaxMin')) $('#songMaxMin').value = Math.round((cfg.max_duration_sec || 600) / 60);
+      if ($('#songQueueCap')) $('#songQueueCap').value = cfg.queue_cap ?? 50;
+      if ($('#songPerUser')) $('#songPerUser').value = cfg.per_user_limit ?? 3;
+      if ($('#songCooldown')) $('#songCooldown').value = cfg.user_cooldown_sec ?? 30;
+      if ($('#songSkipVotes')) $('#songSkipVotes').value = cfg.skip_votes_needed ?? 3;
+      if ($('#songShowCard')) $('#songShowCard').checked = cfg.show_card !== false;
+      if ($('#songCardPos')) $('#songCardPos').value = cfg.card_position || 'bottom-right';
+      if ($('#songVideoVisible')) $('#songVideoVisible').checked = !!cfg.video_visible;
+    }
+    syncSitePlayer(view);
+  }
+
+  // Site player: claims playback like the Browser Source does; only
+  // one of them actually plays. Starts when mode allows 'site'.
+  const sitePlayerId = `site-${Math.random().toString(36).slice(2, 10)}`;
+  let siteYt = null;
+  let siteYtReady = false;
+  let sitePlayingId = null;
+  let siteClaimed = false;
+  let siteTimer = null;
+  function ensureYtApi() {
+    if (window.YT?.Player || document.getElementById('ytApiScript')) return;
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => { prev?.(); initSiteYt(); };
+    const s = document.createElement('script');
+    s.id = 'ytApiScript';
+    s.src = 'https://www.youtube.com/iframe_api';
+    document.head.append(s);
+  }
+  function initSiteYt() {
+    if (siteYt || !window.YT?.Player) return;
+    siteYt = new YT.Player('songYt', {
+      width: '640', height: '360',
+      playerVars: { autoplay: 0, rel: 0, playsinline: 1 },
+      events: {
+        onReady: () => { siteYtReady = true; claimSitePlayer(); },
+        onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED && sitePlayingId) siteEnded(false); },
+        onError: () => { if (sitePlayingId) siteEnded(true); },
+      },
+    });
+  }
+  async function siteEnded(errored) {
+    const songId = sitePlayingId;
+    sitePlayingId = null;
+    try {
+      const r = await api('/songs/player/ended', { method: 'POST', body: { player_id: sitePlayerId, song_id: songId, error: !!errored } });
+      if (r.view) renderSongs(r.view);
+    } catch {}
+  }
+  async function claimSitePlayer() {
+    if (demoMode) return;
+    try {
+      const r = await api('/songs/player/claim', { method: 'POST', body: { player_id: sitePlayerId } });
+      siteClaimed = !!r.claimed;
+      const st = $('#songPlayerState');
+      if (st) st.textContent = siteClaimed ? ''
+        : r.reason === 'mode' ? 'حالت پخش روی Browser Source است؛ پخش‌کننده سایت غیرفعال است.'
+        : r.reason === 'off' ? 'پخش آهنگ خاموش است.'
+        : 'پخش‌کننده دیگری (OBS) فعال است؛ این نسخه آماده‌باش است.';
+      if (r.view) { songView = r.view; syncSitePlayer(r.view, true); }
+    } catch {}
+  }
+  function syncSitePlayer(view, fromClaim = false) {
+    const mode = view.settings?.mode;
+    const wrap = $('#songSitePlayer');
+    const active = mode === 'site' || mode === 'both';
+    if (wrap) wrap.hidden = !active;
+    if (!active) {
+      if (siteTimer) { clearInterval(siteTimer); siteTimer = null; }
+      if (sitePlayingId && siteYtReady) { try { siteYt.stopVideo(); } catch {} sitePlayingId = null; }
       return;
     }
-    list.forEach((s) => {
-      const acts = el('div', 'row');
-      const set = (status) => () => api(`/songs/${s.id}/status`, { method: 'POST', body: { status } });
-      acts.append(actBtn('پخش', set('playing')), actBtn('تمام', set('done')), actBtn('رد', set('skipped')));
-      const row = el('div', 'lrow');
-      row.append(el('span', '', `${s.title}${s.status === 'playing' ? ' (در حال پخش)' : ''}`), acts);
-      box.append(row);
-    });
+    ensureYtApi();
+    if (window.YT?.Player) initSiteYt();
+    if (!siteTimer) siteTimer = setInterval(claimSitePlayer, 4000);
+    if (!fromClaim) claimSitePlayer();
+    if (!siteYtReady || !siteYt) return;
+    const cur = view.current;
+    if (!siteClaimed || !cur?.video_id) {
+      if (sitePlayingId) { try { siteYt.stopVideo(); } catch {} sitePlayingId = null; }
+      return;
+    }
+    if (sitePlayingId !== cur.id) {
+      sitePlayingId = cur.id;
+      siteYt.loadVideoById(cur.video_id);
+      siteYt.setVolume(view.volume ?? 80);
+      if (view.paused) setTimeout(() => { try { siteYt.pauseVideo(); } catch {} }, 600);
+      return;
+    }
+    siteYt.setVolume(view.volume ?? 80);
+    const state = siteYt.getPlayerState();
+    if (view.paused && state === YT.PlayerState.PLAYING) siteYt.pauseVideo();
+    if (!view.paused && state === YT.PlayerState.PAUSED) siteYt.playVideo();
   }
 
   async function loadDashboard() {
@@ -1856,9 +2024,8 @@
     const links = () => $$('a[href^="#"]', nav);
     const sections = () => $$('.dash-main > .dsec');
 
-    // Batch 10: timers live inside the commands section now; old #timers
-    // links/bookmarks land there and scroll to the timers block.
-    const HASH_ALIAS = { timers: 'commands' };
+    // Batch 13: timers are their own section again (flat sidebar).
+    const HASH_ALIAS = {};
     function activate(rawHash) {
       const rawId = String(rawHash || '').replace(/^#/, '');
       const targetId = HASH_ALIAS[rawId] || rawId;
@@ -1876,9 +2043,6 @@
         if (isCurrent) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
       });
-      if (rawId === 'timers') {
-        requestAnimationFrame(() => document.getElementById('timers')?.scrollIntoView({ block: 'start' }));
-      }
     }
 
     nav.addEventListener('click', (e) => {
@@ -2459,11 +2623,82 @@
   $('#songForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const input = $('#songIn');
-    const title = input.value.trim();
-    if (!title) return;
+    const query = input.value.trim();
+    if (!query) return;
     run(async () => {
-      await api('/songs', { method: 'POST', body: { title } });
-      input.value = '';
+      if (demoMode) { toast('جست‌وجوی آهنگ در پیش‌نمایش فعال نیست'); return; }
+      const box = $('#songMatches');
+      box.replaceChildren(el('p', 'muted u-fs12', 'در حال جست‌وجو در یوتیوب…'));
+      const r = await api('/songs/search', { method: 'POST', body: { query } });
+      box.replaceChildren();
+      if (!r.items?.length) {
+        empty(box, { icon: 'music', title: 'نتیجه‌ای پیدا نشد', note: 'نام خواننده و آهنگ را دقیق‌تر بنویس.' });
+        return;
+      }
+      box.append(el('p', 'muted u-fs12', 'بهترین نتیجه‌ها — برای افزودن به صف انتخاب کن:'));
+      r.items.forEach((item) => {
+        const acts = el('div', 'row');
+        acts.append(actBtn('افزودن', async () => {
+          const added = await api('/songs', { method: 'POST', body: { video: item } });
+          input.value = '';
+          box.replaceChildren();
+          renderSongs(added.view);
+          toast(added.now_playing ? 'در حال پخش است' : `به صف اضافه شد؛ جایگاه ${toFa(added.position)}`);
+        }, ''));
+        box.append(songRow(item, acts));
+      });
+    });
+  });
+
+  $$('#songModeSeg button').forEach((b) => b.addEventListener('click', () => run(async () => {
+    if (demoMode) { toast('تغییر حالت پخش در پیش‌نمایش ثبت شد'); return; }
+    const r = await api('/songs/settings', { method: 'PUT', body: { mode: b.dataset.mode } });
+    renderSongs(r.view);
+    toast('حالت پخش آهنگ ذخیره شد');
+  })));
+  $('#songPauseBtn')?.addEventListener('click', () => run(async () => {
+    const r = await api('/songs/control', { method: 'POST', body: { action: songView?.paused ? 'resume' : 'pause' } });
+    renderSongs(r.view);
+  }));
+  $('#songSkipBtn')?.addEventListener('click', () => run(async () => {
+    const r = await api('/songs/control', { method: 'POST', body: { action: 'skip' } });
+    renderSongs(r.view);
+  }));
+  $('#songVolume')?.addEventListener('change', (e) => run(async () => {
+    const r = await api('/songs/control', { method: 'POST', body: { action: 'volume', value: Number(e.target.value) } });
+    renderSongs(r.view);
+  }));
+  $('#songPlayerCreate')?.addEventListener('click', () => run(async () => {
+    if (!confirm('لینک تازه ساخته شود؟ لینک قبلی پخش‌کننده و اورلی هشدارها از کار می‌افتد.')) return;
+    const data = await api('/songs/player-link', { method: 'POST', body: {} });
+    $('#songPlayerUrl').value = `${location.origin}${data.url}`;
+    toast('لینک پخش‌کننده ساخته شد؛ در OBS به‌عنوان Browser Source بگذارش');
+  }));
+  $('#songPlayerCopy')?.addEventListener('click', () => run(async () => {
+    const v = $('#songPlayerUrl').value;
+    if (!v) { toast('اول لینک را بساز', true); return; }
+    await navigator.clipboard.writeText(v);
+    toast('لینک کپی شد');
+  }));
+  $('#songSettingsForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      if (demoMode) { toast('تنظیمات صف در پیش‌نمایش ثبت شد'); return; }
+      const r = await api('/songs/settings', {
+        method: 'PUT',
+        body: {
+          max_duration_sec: Math.round(Number($('#songMaxMin').value) || 10) * 60,
+          queue_cap: Number($('#songQueueCap').value),
+          per_user_limit: Number($('#songPerUser').value),
+          user_cooldown_sec: Number($('#songCooldown').value),
+          skip_votes_needed: Number($('#songSkipVotes').value),
+          show_card: $('#songShowCard').checked,
+          card_position: $('#songCardPos').value,
+          video_visible: $('#songVideoVisible').checked,
+        },
+      });
+      renderSongs(r.view);
+      toast('تنظیمات صف آهنگ ذخیره شد');
     });
   });
 

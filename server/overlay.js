@@ -80,4 +80,9 @@ async function data(token, eventCursorValue, donationCursorValue, redeemCursorVa
   };
 }
 
-module.exports = { rotate, status, revoke, data };
+function channelIdOfToken(token) {
+  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  return db.prepare('SELECT channel_id FROM overlay_tokens WHERE token_hash = ?').get(hashToken(token))?.channel_id || null;
+}
+
+module.exports = { rotate, status, revoke, data, channelIdOfToken };

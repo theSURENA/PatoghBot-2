@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=23">
+<link rel="stylesheet" href="/css/app.css?v=25">
 </head>
 <body class="page-dashboard">
 <a class="skip" href="#app">رفتن به داشبورد</a>
@@ -84,23 +84,20 @@
         </div>
 
         <nav class="tabs" id="dashNav" aria-label="بخش‌های داشبورد">
-          <span class="nav-group">کلی</span>
           <a href="#overview" class="active" aria-current="page">نمای کلی</a>
-          <a href="#reports">گزارش و نمودارها</a>
-          <span class="nav-group">چت و ربات</span>
-          <a href="#commands">دستورها و تایمرها</a>
-          <a href="#raffles" data-feature="giveaways-polls">قرعه‌کشی و نظرسنجی</a>
+          <a href="#commands">دستورها</a>
+          <a href="#timers">تایمرها</a>
           <a href="#songs">صف آهنگ</a>
-          <a href="#personality">شخصیت ربات</a>
-          <span class="nav-group">درآمد و وفاداری</span>
+          <a href="#raffles" data-feature="giveaways-polls">قرعه‌کشی و نظرسنجی</a>
           <a href="#donations">دونیت و هدف</a>
           <a href="#points">امتیاز و فروشگاه</a>
           <a href="#channelpoints">چنل‌پوینت‌ها</a>
-          <a href="#plans-sec" data-owner-only>پلن</a>
-          <span class="nav-group">نمایش و اتصال</span>
+          <a href="#reports">گزارش و نمودارها</a>
           <a href="#overlays">هشدارهای OBS</a>
           <a href="#social">شبکه‌های اجتماعی و مانیتور</a>
+          <a href="#personality">شخصیت ربات</a>
           <a href="#moderators-sec" data-owner-only>مادریتورها</a>
+          <a href="#plans-sec" data-owner-only>پلن</a>
           <a href="#history">تاریخچه تغییرات</a>
           <a href="/smart.html">پاتوق باهوش</a>
         </nav>
@@ -128,18 +125,13 @@
             <a class="btn sm kick" id="setupJumpBtn" href="/connections.html">ادامه راه‌اندازی</a>
           </div>
 
-          <section class="card bot-power-card u-mt10" id="botPowerCard">
-            <div class="row between">
-              <div>
-                <h2 class="u-fs-h4-m0">وضعیت کلی پاتوق‌بات</h2>
-                <p class="muted u-m600" id="botPowerDesc">پاتوق‌بات روشن است — دستورها، تایمرها، خوش‌آمدگویی و پیام‌های خودکار فعال هستند.</p>
-              </div>
-              <label class="switch-pill">
-                <span class="status ok" id="botPowerBadge"><i></i><span id="botPowerLabel">پاتوق‌بات روشن</span></span>
-                <input class="pb-switch" id="botMasterSwitch" type="checkbox" checked aria-label="پاتوق‌بات روشن یا خاموش">
-              </label>
-            </div>
-          </section>
+          <div class="bot-power-row" id="botPowerCard">
+            <label class="switch-pill sm">
+              <span class="status ok" id="botPowerBadge"><i></i><span id="botPowerLabel">پاتوق‌بات روشن</span></span>
+              <input class="pb-switch" id="botMasterSwitch" type="checkbox" checked aria-label="پاتوق‌بات روشن یا خاموش">
+            </label>
+            <small class="muted" id="botPowerDesc">دستورها و پیام‌های خودکار فعال‌اند.</small>
+          </div>
 
           <div class="dsec-head u-mt14">
             <h2>نمای کلی کانال</h2>
@@ -176,7 +168,7 @@
             </div>
           </div>
 
-          <section class="card u-mt14" id="dashConnCard">
+          <section class="card u-mt14" id="dashConnCard" hidden>
             <div class="row between">
               <div>
                 <h3 class="u-m0">وضعیت اتصال‌ها و سلامت سرویس</h3>
@@ -456,8 +448,8 @@
               </div>
               <div class="seg u-mt10" id="topDonPeriod" role="group" aria-label="بازه برترین حامیان">
                 <button type="button" data-period="all" class="active" aria-pressed="true">همه</button>
-                <button type="button" data-period="month">این ماه</button>
-                <button type="button" data-period="week">این هفته</button>
+                <button type="button" data-period="month">این ماه شمسی</button>
+                <button type="button" data-period="week">این هفته (از شنبه)</button>
               </div>
               <div id="topDonators" class="u-mt10"></div>
               <div id="top"></div>
@@ -477,7 +469,7 @@
         </section>
 
         <section class="dsec" id="commands" hidden>
-          <h2>دستورها و تایمرها</h2>
+          <h2>دستورها</h2>
           <div class="cols">
             <div class="card">
               <h3>دستورهای سفارشی کانال</h3>
@@ -513,7 +505,11 @@
             </div>
             <div class="builtin-grid u-mt12" id="builtinList"></div>
           </section>
-          <section class="card u-mt14" id="timers">
+        </section>
+
+        <section class="dsec" id="timers" hidden>
+          <h2>تایمرهای خودکار</h2>
+          <section class="card">
           <h3 class="u-m0">تایمرهای خودکار</h3>
           <p class="muted u-fs13">پیام‌های دوره‌ای چت — کنار دستورها، چون هر دو پیام خودکار ربات‌اند.</p>
           <div class="cols">
@@ -563,13 +559,69 @@
 
         <section class="dsec" id="songs" hidden>
           <h2>صف آهنگ</h2>
+          <p class="muted">بیننده‌ها با <bdi>!آهنگ نام آهنگ</bdi> از یوتیوب درخواست می‌دهند؛ بهترین نتیجه خودکار به صف می‌رود. صدا از جایی پخش می‌شود که خودت انتخاب می‌کنی.</p>
           <div class="cols">
             <div class="card">
-              <h3>صف فعلی</h3>
+              <h3>پخش‌کننده</h3>
+              <div class="seg" id="songModeSeg" role="group" aria-label="حالت پخش آهنگ">
+                <button type="button" data-mode="browser">Browser Source در OBS</button>
+                <button type="button" data-mode="site">پخش روی سایت</button>
+                <button type="button" data-mode="both">هر دو (یکی فعال)</button>
+                <button type="button" data-mode="off">خاموش</button>
+              </div>
+              <div id="songNow" class="u-mt10"></div>
+              <div id="songSitePlayer" class="song-site-player" hidden>
+                <div id="songYt"></div>
+                <p class="muted u-fs12" id="songPlayerState"></p>
+              </div>
+              <div class="row u-mt10" id="songControls">
+                <button class="btn sm ghost" id="songPauseBtn" type="button">توقف</button>
+                <button class="btn sm ghost" id="songSkipBtn" type="button">رد کردن</button>
+                <label class="row u-g8-aic grow">صدا
+                  <input class="grow" id="songVolume" type="range" min="0" max="100" value="80" aria-label="صدای آهنگ">
+                </label>
+              </div>
+              <div class="stack u-mt10">
+                <b class="u-fs13">لینک Browser Source برای OBS</b>
+                <p class="muted u-fs12">این لینک خصوصی است و با لینک اورلی هشدارها یکی است؛ در چت نفرستش. در OBS یک Browser Source با همین لینک بساز.</p>
+                <div class="row">
+                  <input class="grow" id="songPlayerUrl" readonly placeholder="هنوز ساخته نشده" dir="ltr">
+                  <button class="btn sm" id="songPlayerCreate" type="button">ساخت / چرخش لینک</button>
+                  <button class="btn sm ghost" id="songPlayerCopy" type="button">کپی</button>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <h3>افزودن آهنگ</h3>
+              <form class="row" id="songForm">
+                <input class="grow" id="songIn" maxlength="200" placeholder="نام آهنگ یا لینک یوتیوب">
+                <button class="btn sm" type="submit">جست‌وجو</button>
+              </form>
+              <div id="songMatches" class="u-mt10"></div>
+              <h3 class="u-mt12">صف فعلی</h3>
               <div id="songList"></div>
-              <form class="row u-mt10" id="songForm">
-                <input class="grow" id="songIn" maxlength="120" placeholder="نام آهنگ">
-                <button class="btn sm" type="submit">افزودن</button>
+              <h3 class="u-mt12">تاریخچه پخش</h3>
+              <div id="songHistory"></div>
+            </div>
+            <div class="card">
+              <h3>تنظیمات صف</h3>
+              <form class="stack" id="songSettingsForm">
+                <label>حداکثر مدت هر آهنگ (دقیقه)<input id="songMaxMin" type="number" min="1" max="60" step="1"></label>
+                <label>ظرفیت صف<input id="songQueueCap" type="number" min="1" max="200" step="1"></label>
+                <label>حداکثر آهنگ هر بیننده در صف<input id="songPerUser" type="number" min="1" max="20" step="1"></label>
+                <label>فاصله بین درخواست‌های یک بیننده (ثانیه)<input id="songCooldown" type="number" min="0" max="600" step="5"></label>
+                <label>رأی لازم برای رد کردن با رأی چت<input id="songSkipVotes" type="number" min="1" max="50" step="1"></label>
+                <label class="row u-g8-aic"><input class="u-w-auto" id="songShowCard" type="checkbox"> نمایش کارت «در حال پخش» روی استریم</label>
+                <label>جای کارت
+                  <select id="songCardPos">
+                    <option value="bottom-right">پایین راست</option>
+                    <option value="bottom-left">پایین چپ</option>
+                    <option value="top-right">بالا راست</option>
+                    <option value="top-left">بالا چپ</option>
+                  </select>
+                </label>
+                <label class="row u-g8-aic"><input class="u-w-auto" id="songVideoVisible" type="checkbox"> نمایش تصویر ویدیو در Browser Source (پیش‌فرض فقط صدا و کارت)</label>
+                <button class="btn sm" type="submit">ذخیره تنظیمات</button>
               </form>
             </div>
           </div>
@@ -720,7 +772,7 @@
 
 <script src="/js/common.js?v=13"></script>
 <script src="/js/redeem-render.js?v=1"></script>
-<script src="/js/dashboard.js?v=20"></script>
+<script src="/js/dashboard.js?v=22"></script>
 <script src="/js/support-chat.js?v=3"></script>
 <script src="/js/notifications.js?v=2"></script>
 </body>

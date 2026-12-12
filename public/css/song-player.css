@@ -1,0 +1,31 @@
+/* Song player Browser Source (batch 12): transparent, OBS-friendly. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden;
+  font-family: Vazirmatn, Tahoma, system-ui, sans-serif; }
+.yt-wrap { position: fixed; inset: 0; display: grid; place-items: center; }
+.yt-wrap iframe { width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); border: 0; }
+.np-card { position: fixed; display: flex; align-items: center; gap: 12px;
+  max-width: min(520px, 92vw); padding: 10px 14px; border-radius: 16px;
+  background: rgba(11, 13, 16, .82); color: #f4f7f0; backdrop-filter: blur(10px);
+  border: 1px solid rgba(181, 242, 61, .35); box-shadow: 0 12px 40px rgba(0,0,0,.45);
+  animation: np-in .45s cubic-bezier(.2,.9,.25,1.2); }
+.np-card.pos-bottom-right { bottom: 24px; inset-inline-start: 24px; }
+.np-card.pos-bottom-left { bottom: 24px; inset-inline-end: 24px; }
+.np-card.pos-top-right { top: 24px; inset-inline-start: 24px; }
+.np-card.pos-top-left { top: 24px; inset-inline-end: 24px; }
+.np-card img { width: 72px; height: 54px; object-fit: cover; border-radius: 10px; flex: none; }
+.np-text { display: grid; gap: 2px; min-width: 0; }
+.np-text small { color: #b5f23d; font-size: 12px; font-weight: 700; }
+.np-text strong { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-text span { font-size: 13px; color: #c9d2c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-bars { display: flex; align-items: flex-end; gap: 3px; height: 22px; flex: none; }
+.np-bars i { width: 4px; border-radius: 2px; background: #b5f23d; animation: np-eq 1s ease-in-out infinite; }
+.np-bars i:nth-child(1) { height: 40%; } .np-bars i:nth-child(2) { height: 90%; animation-delay: .15s; }
+.np-bars i:nth-child(3) { height: 60%; animation-delay: .3s; } .np-bars i:nth-child(4) { height: 80%; animation-delay: .45s; }
+.np-card.paused .np-bars i { animation-play-state: paused; opacity: .4; }
+.state { position: fixed; bottom: 16px; inset-inline-start: 16px; margin: 0; padding: 8px 12px;
+  border-radius: 10px; background: rgba(11,13,16,.85); color: #ffd9d9; font-size: 14px; }
+@keyframes np-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes np-eq { 0%, 100% { transform: scaleY(.5); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .np-card, .np-bars i { animation: none; } }
+[hidden] { display: none !important; }

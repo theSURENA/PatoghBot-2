@@ -783,7 +783,15 @@ function parsePublicPage(html) {
       isVisible: fieldOf(obj, 'isVisible'),
     });
     if (!n || seen.has(n.externalId)) continue;
+    // Batch 13: the RSC payload embeds the same donation more than
+    // once, sometimes with an id in one copy and without in another —
+    // externalId dedupe alone then doubles the dashboard list (the
+    // cockpit events feed collapsed repeats, so it looked correct).
+    // Content identity (donor+amount+time+message) is the real key.
+    const contentKey = `${n.donor}|${n.amount}|${n.at || 0}|${n.message || ''}`;
+    if (seen.has(contentKey)) continue;
     seen.add(n.externalId);
+    seen.add(contentKey);
     donations.push({
       donor: n.donor, amount: n.amount, message: n.message,
       created_at: n.at || 0, time_known: n.at ? 1 : 0, goal_id: n.goalId,

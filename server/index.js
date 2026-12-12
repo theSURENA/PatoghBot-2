@@ -211,6 +211,36 @@ try {
   // Round-4 §13 — private OBS monitor data: token only, no login, so the
   // OBS browser dock (no session cookie) can read it. Registered before the
   // /api router, whose requireChannel would reject a cookieless request.
+  // Song player Browser Source (batch 12): private overlay token, no
+  // session cookie in OBS. Claim/heartbeat/ended keep exactly one
+  // active player; the link is the key, keep it private.
+  const songsModule = require('./songs');
+  const songPlayerChannel = (req) => {
+    const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') || '');
+    return match ? overlay.channelIdOfToken(match[1]) : null;
+  };
+  app.post('/api/song-player/claim', rateLimit({ windowMs: 60e3, max: 120 }), (req, res) => {
+    const channelId = songPlayerChannel(req);
+    if (!channelId) return res.status(401).json({ error: 'not_authorized', message: 'لینک پخش‌کننده معتبر نیست' });
+    const playerId = String(req.body?.player_id || '').slice(0, 80);
+    if (!playerId) return res.status(400).json({ error: 'bad_request', message: 'شناسه پخش‌کننده لازم است' });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(songsModule.claim(channelId, playerId, 'browser'));
+  });
+  app.post('/api/song-player/ended', rateLimit({ windowMs: 60e3, max: 60 }), (req, res) => {
+    const channelId = songPlayerChannel(req);
+    if (!channelId) return res.status(401).json({ error: 'not_authorized', message: 'لینک پخش‌کننده معتبر نیست' });
+    const r = songsModule.playerEnded(channelId, String(req.body?.player_id || '').slice(0, 80),
+      Number(req.body?.song_id) || 0, req.body?.error === true);
+    realtime.publish(channelId, 'songs', songsModule.view(channelId));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(r);
+  });
+  app.post('/api/song-player/release', rateLimit({ windowMs: 60e3, max: 60 }), (req, res) => {
+    const channelId = songPlayerChannel(req);
+    if (!channelId) return res.status(401).json({ error: 'not_authorized', message: 'لینک پخش‌کننده معتبر نیست' });
+    res.json(songsModule.release(channelId, String(req.body?.player_id || '').slice(0, 80)));
+  });
   app.get('/api/monitor/data', rateLimit({ windowMs: 60e3, max: 120 }), async (req, res) => {
     const result = await monitor.data(String(req.query.token || ''));
     if (!result) return res.status(401).json({ error: 'not_authorized', message: 'توکن مانیتور معتبر نیست' });

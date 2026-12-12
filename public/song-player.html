@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>پخش‌کننده آهنگ | PatoghBot</title>
+<link rel="stylesheet" href="/css/song-player.css?v=1">
+</head>
+<body>
+<!-- OBS Browser Source: audio from YouTube, optional now-playing card.
+     The private token rides in the URL hash and never leaves this page
+     except as a Bearer header to our own API. -->
+<div id="ytWrap" class="yt-wrap" hidden><div id="ytPlayer"></div></div>
+<section id="card" class="np-card" hidden aria-live="polite">
+  <img id="cardThumb" alt="">
+  <div class="np-text">
+    <small>در حال پخش</small>
+    <strong id="cardTitle"></strong>
+    <span id="cardMeta"></span>
+  </div>
+  <div class="np-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+</section>
+<p id="state" class="state" role="status" hidden></p>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script src="/js/song-player.js?v=1"></script>
+</body>
+</html>

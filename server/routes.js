@@ -35,6 +35,8 @@ const social = require('./social');
 const monitor = require('./monitor');
 const botConnect = require('./bot-connect');
 const socialStats = require('./social-stats');
+const songs = require('./songs');
+const youtube = require('./youtube');
 const audit = require('./audit');
 const points = require('./points');
 const { DAY, dayKey, dayStart, getChannel, getSettings, readSettings, updateSettings, parseFeatures, isFeatureEnabled, recordKnownStreamer } = require('./channels');
@@ -525,8 +527,8 @@ async function donationView(id, limit) {
   return { donations: [], donations_source: 'unconfigured', donofa_public: null };
 }
 
-const songQueue = (id) =>
-  db.prepare("SELECT id, title, requested_by, status FROM songs WHERE channel_id = ? AND status IN ('queued', 'playing') ORDER BY id").all(id);
+// Batch 12: full song view (current + queue + history + player state).
+const songQueue = (id) => songs.view(id);
 
 function countOf(table, channelId) {
   return db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE channel_id = ?`).get(channelId).n;
@@ -1735,27 +1737,130 @@ api.delete('/timers/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-api.post('/songs', (req, res) => {
+// ---- Song queue (batch 12): YouTube search, best match, one player ----
+const songSearchLimit = rateLimit({ windowMs: 60e3, max: 30 });
+
+function requireSongs(req) {
   if (!isFeatureEnabled(getSettings(req.channel.id), 'song_queue')) {
     throw httpError(403, 'قابلیت صف آهنگ در حال حاضر غیرفعال است');
   }
-  const title = str(req.body.title, 120);
-  if (!title) throw httpError(400, 'عنوان آهنگ خالی است');
-  const info = db.prepare('INSERT INTO songs (channel_id, title, requested_by, created_at) VALUES (?, ?, ?, ?)')
-    .run(req.channel.id, title, str(req.body.requested_by, 40) || null, Date.now());
-  realtime.publish(req.channel.id, 'songs', songQueue(req.channel.id));
-  res.json({ ok: true, id: info.lastInsertRowid });
+}
+const publishSongs = (id) => realtime.publish(id, 'songs', songs.view(id));
+
+api.get('/songs', (req, res) => res.json(songs.view(req.channel.id)));
+
+api.post('/songs/search', songSearchLimit, wrap(async (req, res) => {
+  requireSongs(req);
+  const query = str(req.body.query, 150);
+  if (!query) throw httpError(400, 'نام آهنگ را بنویس');
+  const videoId = youtube.parseVideoId(query);
+  if (videoId) {
+    const info = await youtube.videoInfo(videoId);
+    if (!info.ok) throw httpError(502, 'یوتیوب الان در دسترس نیست؛ کمی بعد دوباره تلاش کن');
+    return res.json({ ok: true, items: [info.item] });
+  }
+  const found = await youtube.search(query, { maxDurationSec: getSettings(req.channel.id).song.max_duration_sec });
+  if (!found.ok) throw httpError(502, 'یوتیوب الان در دسترس نیست؛ کمی بعد دوباره تلاش کن');
+  res.json({ ok: true, items: found.items });
+}));
+
+api.post('/songs', songSearchLimit, wrap(async (req, res) => {
+  requireSongs(req);
+  const requestedBy = str(req.body.requested_by, 40) || req.channel.username || 'استریمر';
+  let result;
+  if (req.body.video && typeof req.body.video === 'object') {
+    // Picked from the dashboard match list; re-validate the id shape.
+    const v = req.body.video;
+    result = songs.addResolved(req.channel.id, {
+      video_id: str(v.video_id, 20), title: str(v.title, 200),
+      duration_sec: Number(v.duration_sec) || null,
+      thumbnail: str(v.thumbnail, 300) || null, channel_title: str(v.channel_title, 120),
+    }, requestedBy, { source: 'dashboard', bypassLimits: true });
+  } else {
+    const query = str(req.body.query || req.body.title, 200);
+    if (!query) throw httpError(400, 'نام آهنگ خالی است');
+    result = await songs.requestSong(req.channel.id, query, requestedBy,
+      { source: 'dashboard', bypassLimits: true });
+  }
+  if (!result.ok) throw httpError(422, result.message);
+  publishSongs(req.channel.id);
+  res.json({ ok: true, song: result.song, position: result.position, now_playing: result.now_playing, view: songs.view(req.channel.id) });
+}));
+
+api.post('/songs/control', (req, res) => {
+  requireSongs(req);
+  const action = str(req.body.action, 20);
+  const r = songs.control(req.channel.id, action, req.body.value);
+  if (!r.ok) throw httpError(400, r.message);
+  publishSongs(req.channel.id);
+  res.json({ ok: true, view: r.view });
 });
 
+api.post('/songs/reorder', (req, res) => {
+  requireSongs(req);
+  const r = songs.reorder(req.channel.id, req.body.ids);
+  publishSongs(req.channel.id);
+  res.json({ ok: true, view: r.view });
+});
+
+api.post('/songs/:id/remove', (req, res) => {
+  requireSongs(req);
+  const r = songs.removeSong(req.channel.id, Number(req.params.id) || 0);
+  if (!r.ok) throw httpError(404, r.message);
+  publishSongs(req.channel.id);
+  res.json({ ok: true, view: r.view });
+});
+
+// Legacy status endpoint (older cockpit builds): map onto the engine.
 api.post('/songs/:id/status', (req, res) => {
-  if (!isFeatureEnabled(getSettings(req.channel.id), 'song_queue')) {
-    throw httpError(403, 'قابلیت صف آهنگ در حال حاضر غیرفعال است');
-  }
+  requireSongs(req);
   const status = str(req.body.status, 10);
   if (!SONG_STATUS.includes(status)) throw httpError(400, 'وضعیت نامعتبر است');
-  db.prepare('UPDATE songs SET status = ? WHERE id = ? AND channel_id = ?').run(status, Number(req.params.id) || 0, req.channel.id);
-  realtime.publish(req.channel.id, 'songs', songQueue(req.channel.id));
-  res.json({ ok: true });
+  if (status === 'skipped' || status === 'done') songs.removeSong(req.channel.id, Number(req.params.id) || 0);
+  publishSongs(req.channel.id);
+  res.json({ ok: true, view: songs.view(req.channel.id) });
+});
+
+api.put('/songs/settings', (req, res) => {
+  requireSongs(req);
+  const next = updateSettings(req.channel.id, { song: req.body || {} });
+  auditReq(req, 'song_settings', 'تغییر تنظیمات صف آهنگ');
+  publishSongs(req.channel.id);
+  res.json({ ok: true, settings: next.song, view: songs.view(req.channel.id) });
+});
+
+// Browser Source player link. Shares the overlay token (one private
+// link family per channel); creating it here also enables the overlay.
+api.get('/songs/player-link', (req, res) => {
+  requireSongs(req);
+  const st = overlay.status(req.channel.id);
+  res.json({ enabled: st.enabled, path: '/song-player.html', shared_with_overlay: true });
+});
+api.post('/songs/player-link', (req, res) => {
+  requireSongs(req);
+  const token = overlay.rotate(req.channel.id);
+  auditReq(req, 'song_player_link', 'ساخت/چرخش لینک پخش‌کننده آهنگ OBS');
+  res.json({ ok: true, url: `/song-player.html#${token}` });
+});
+
+// Site player (dashboard/cockpit): same claim rules as the browser
+// source, kind 'site'. Exactly one player holds the claim.
+api.post('/songs/player/claim', (req, res) => {
+  requireSongs(req);
+  const playerId = str(req.body.player_id, 80);
+  if (!playerId) throw httpError(400, 'شناسه پخش‌کننده لازم است');
+  res.json(songs.claim(req.channel.id, playerId, 'site'));
+});
+api.post('/songs/player/ended', (req, res) => {
+  requireSongs(req);
+  const r = songs.playerEnded(req.channel.id, str(req.body.player_id, 80),
+    Number(req.body.song_id) || 0, req.body.error === true);
+  publishSongs(req.channel.id);
+  res.json(r);
+});
+api.post('/songs/player/release', (req, res) => {
+  requireSongs(req);
+  res.json(songs.release(req.channel.id, str(req.body.player_id, 80)));
 });
 
 api.get('/donations', wrap(async (req, res) => {

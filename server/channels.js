@@ -32,7 +32,43 @@ const DEFAULT_SETTINGS = {
   moderation_filters: DEFAULT_FILTERS,
   builtin_overrides: {},
   bot_proof_sent_at: 0,
+  // Batch 12: YouTube song queue. mode: where audio plays —
+  // 'browser' (OBS Browser Source), 'site' (dashboard/cockpit player),
+  // 'both' (either may claim; still one active player), 'off'.
+  song: {
+    mode: 'browser',
+    max_duration_sec: 600,
+    queue_cap: 50,
+    per_user_limit: 3,
+    user_cooldown_sec: 30,
+    skip_votes_needed: 3,
+    show_card: true,
+    card_position: 'bottom-right',
+    video_visible: false,
+  },
 };
+
+const SONG_MODES = ['browser', 'site', 'both', 'off'];
+const SONG_CARD_POSITIONS = ['bottom-right', 'bottom-left', 'top-right', 'top-left'];
+function normalizeSongSettings(raw) {
+  const base = DEFAULT_SETTINGS.song;
+  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const int = (v, fallback, min, max) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  };
+  return {
+    mode: SONG_MODES.includes(s.mode) ? s.mode : base.mode,
+    max_duration_sec: int(s.max_duration_sec, base.max_duration_sec, 60, 3600),
+    queue_cap: int(s.queue_cap, base.queue_cap, 1, 200),
+    per_user_limit: int(s.per_user_limit, base.per_user_limit, 1, 20),
+    user_cooldown_sec: int(s.user_cooldown_sec, base.user_cooldown_sec, 0, 600),
+    skip_votes_needed: int(s.skip_votes_needed, base.skip_votes_needed, 1, 50),
+    show_card: s.show_card !== false,
+    card_position: SONG_CARD_POSITIONS.includes(s.card_position) ? s.card_position : base.card_position,
+    video_visible: s.video_visible === true,
+  };
+}
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 // Days are counted in Tehran time (UTC+03:30, no DST).
@@ -134,6 +170,7 @@ function readSettings(id) {
       admin_disabled_features: parseAdminDisabled(stored.admin_disabled_features),
       moderation_filters: parseFilters(stored.moderation_filters),
       social: normalizeSocial(stored.social),
+      song: normalizeSongSettings(stored.song),
     };
     if (stored.bot_enabled !== undefined && stored.muted === undefined) {
       merged.muted = stored.bot_enabled === false;
@@ -176,6 +213,9 @@ function updateSettings(id, patch) {
   }
   if (cleanPatch.social !== undefined) {
     cleanPatch.social = normalizeSocial(cleanPatch.social, current.settings.social);
+  }
+  if (cleanPatch.song !== undefined) {
+    cleanPatch.song = normalizeSongSettings({ ...current.settings.song, ...(cleanPatch.song || {}) });
   }
   if (cleanPatch.bot_enabled !== undefined) {
     cleanPatch.bot_enabled = cleanPatch.bot_enabled === true;
@@ -240,6 +280,7 @@ module.exports = {
   parseKickTime,
   parseFeatures,
   normalizeSocial,
+  normalizeSongSettings,
   isBotEnabled,
   isFeatureEnabled,
   getChannel,

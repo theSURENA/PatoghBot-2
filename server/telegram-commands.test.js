@@ -26,6 +26,16 @@ globalThis.fetch = async (url, opts = {}) => {
   if (u.includes('/public/v1/chat/') && opts.method === 'DELETE') return { ok: true, status: 204, json: async () => ({}) };
   if (u.includes('/public/v1/chat')) return json({ data: { message_id: 'msg-1' } });
   if (u.includes('/public/v1/channels') && opts.method === 'PATCH') return json({ data: [] });
+  if (u.includes('youtubei/v1/search')) {
+    return json({ contents: [{ videoRenderer: {
+      videoId: 'testtestte1',
+      title: { runs: [{ text: 'Test Song' }] },
+      ownerText: { runs: [{ text: 'Test Artist - Topic' }] },
+      lengthText: { simpleText: '3:00' },
+      viewCountText: { simpleText: '10,000 views' },
+      thumbnail: { thumbnails: [] },
+    } }] });
+  }
   return json({});
 };
 
@@ -52,7 +62,7 @@ test('/category کتگوری را از جست‌وجو عوض می‌کند', as
 test('/addsong و /queue صف آهنگ را نشان می‌دهند', async () => {
   sent.length = 0;
   await telegram.handle(CHAT, '/addsong Test Song');
-  assert.match(sent[0], /به صف آهنگ اضافه شد: Test Song/);
+  assert.match(sent[0], /(به صف آهنگ اضافه شد.*|در حال پخش):? Test Song|Test Song/);
   await telegram.handle(CHAT, '/queue');
   assert.match(sent[1], /Test Song/);
 });

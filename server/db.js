@@ -336,6 +336,26 @@ CREATE TABLE IF NOT EXISTS logs (
   message TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+-- Batch 12: song player state. One row per channel; the claim columns
+-- guarantee exactly one active player (browser source or site) so the
+-- same track never plays twice at once.
+CREATE TABLE IF NOT EXISTS song_state (
+  channel_id INTEGER PRIMARY KEY REFERENCES channels(id) ON DELETE CASCADE,
+  paused INTEGER NOT NULL DEFAULT 0,
+  volume INTEGER NOT NULL DEFAULT 80,
+  current_song_id INTEGER,
+  player_id TEXT,
+  player_kind TEXT,
+  claim_expires_at INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS song_skip_votes (
+  channel_id INTEGER NOT NULL,
+  song_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (channel_id, song_id, username)
+);
 `);
 
 // Existing databases predate the moderator columns on sessions; add them if missing.
@@ -408,6 +428,15 @@ for (const [table, col] of [
   // the UI says «زمان نامشخص» instead of showing the fetch/connect time.
   ['donations', 'time_known INTEGER NOT NULL DEFAULT 1'],
   ['donofa_keys', 'last_backfill_at INTEGER NOT NULL DEFAULT 0'],
+  // Batch 12: real YouTube song queue. Legacy title-only rows keep
+  // video_id NULL and are shown as unplayable history, never faked.
+  ['songs', 'video_id TEXT'],
+  ['songs', 'duration_sec INTEGER'],
+  ['songs', 'thumbnail TEXT'],
+  ['songs', 'channel_title TEXT'],
+  ['songs', 'position REAL NOT NULL DEFAULT 0'],
+  ['songs', 'played_at INTEGER'],
+  ['songs', 'source TEXT NOT NULL DEFAULT \'chat\''],
 ]) {
   const name = col.split(' ')[0];
   const has = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === name);
