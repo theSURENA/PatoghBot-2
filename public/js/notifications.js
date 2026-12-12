@@ -65,11 +65,15 @@
   panel.id = 'pb-notif-panel';
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', 'اعلان‌ها');
+  // Batch 10 z-index fix: the panel used to live inside .dash-side, whose
+  // overflow-y:auto + backdrop-filter creates a clipping stacking context —
+  // the popup rendered behind/clipped by the main content. It is now
+  // portaled to <body> and fixed-positioned from the bell's rect.
   st(panel, {
-    display: 'none', position: 'absolute', top: '48px', insetInlineStart: '0', insetInlineEnd: 'auto',
-    width: 'min(340px, calc(100vw - 32px))', maxHeight: 'min(420px, 70vh)',
+    display: 'none', position: 'fixed', top: '0', left: '0',
+    width: 'min(340px, calc(100vw - 24px))', maxHeight: 'min(420px, 70vh)',
     overflowY: 'auto', borderRadius: '16px', background: BG, color: '#f2f2f2',
-    border: '1px solid ' + BORDER, boxShadow: '0 16px 48px rgba(0,0,0,.55)', zIndex: '1000',
+    border: '1px solid ' + BORDER, boxShadow: '0 16px 48px rgba(0,0,0,.55)', zIndex: '2000',
   });
 
   var head = el('div');
@@ -84,7 +88,8 @@
   var list = el('div');
   st(list, { display: 'flex', flexDirection: 'column' });
   panel.appendChild(head); panel.appendChild(list);
-  wrap.appendChild(bell); wrap.appendChild(panel);
+  wrap.appendChild(bell);
+  document.body.appendChild(panel);
   row.appendChild(wrap);
 
   var items = [];
@@ -168,25 +173,20 @@
       });
   }
 
-  // جای پنل: دسکتاپ کنار زنگ (absolute)، موبایل چسبیده به لبه‌های ویوپورت
-  // (fixed) تا پنل هیچ‌وقت از صفحه بیرون نزند.
+  // جای پنل: همیشه fixed نسبت به ویوپورت و چسبیده به زنگ؛ لبه‌ی راست پنل
+  // با لبه‌ی راست زنگ هم‌تراز می‌شود و داخل ویوپورت clamp می‌شود تا هیچ‌وقت
+  // زیر محتوا یا بیرون صفحه نرود (موبایل و دسکتاپ یک رفتار).
   function positionPanel() {
-    if (window.innerWidth < 480) {
-      var r = bell.getBoundingClientRect();
-      st(panel, {
-        position: 'fixed', top: Math.round(r.bottom + 8) + 'px',
-        insetInlineEnd: '12px', insetInlineStart: '12px',
-        width: 'auto', maxHeight: 'min(420px, 70vh)',
-      });
-    } else {
-      // دسکتاپ: لبه‌ی شروع خط (در راست‌به‌چپ = راست) پنل به زنگ بچسبد تا
-      // پنل به سمت چپ باز شود و از لبه‌ی ویوپورت بیرون نزند.
-      st(panel, {
-        position: 'absolute', top: '48px',
-        insetInlineStart: '0', insetInlineEnd: 'auto',
-        width: 'min(340px, calc(100vw - 32px))', maxHeight: 'min(420px, 70vh)',
-      });
-    }
+    var r = bell.getBoundingClientRect();
+    var w = Math.min(340, window.innerWidth - 24);
+    var left = Math.round(Math.min(Math.max(12, r.right - w), window.innerWidth - w - 12));
+    st(panel, {
+      position: 'fixed',
+      top: Math.round(r.bottom + 8) + 'px',
+      left: left + 'px',
+      width: w + 'px',
+      maxHeight: 'min(420px, 70vh)',
+    });
   }
 
   function togglePanel(show) {
@@ -197,10 +197,14 @@
   }
 
   window.addEventListener('resize', function () { if (open) positionPanel(); });
+  window.addEventListener('scroll', function () { if (open) positionPanel(); }, true);
 
   bell.addEventListener('click', function (ev) { ev.stopPropagation(); togglePanel(); });
   document.addEventListener('click', function (ev) {
-    if (open && !wrap.contains(ev.target)) togglePanel(false);
+    if (open && !wrap.contains(ev.target) && !panel.contains(ev.target)) togglePanel(false);
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (open && ev.key === 'Escape') { togglePanel(false); bell.focus(); }
   });
   readAll.addEventListener('click', function () {
     fetch('/api/notifications/read-all', { method: 'POST' })

@@ -1966,3 +1966,50 @@ body.page-tg .tg-sheet b,body.page-tg .tg-sheet p{overflow-wrap:anywhere}
   .cp-big-btn,.cp-cockpit-acts .btn{min-height:52px;justify-content:center}
   .cp-stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 }
+
+/* ---- Batch 10: grouped nav, breathing overview, top donators, profile
+   popup, report search. Same tokens; popups are portaled to <body> and
+   fixed-positioned so the sidebar's overflow/backdrop-filter stacking
+   context can never clip or bury them. ---- */
+.nav-group{display:block;margin:14px 11px 4px;font-size:var(--fs-1);font-weight:900;letter-spacing:.04em;color:var(--dim)}
+.nav-group:first-child{margin-top:2px}
+.kpi-group{margin-top:22px}
+.kpi-group:first-child{margin-top:0}
+.kpi-group-title{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:var(--fs-3);font-weight:900;color:var(--text)}
+.kpi-group-title::after{content:"";flex:1;height:1px;background:var(--line)}
+.kpi-group .kpis{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
+.kpi-group .kpi{padding:16px 18px}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--glass-border);border-radius:999px;background:rgba(0,0,0,.28)}
+.seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:var(--fs-2);font-weight:700;padding:4px 12px;border-radius:999px;cursor:pointer}
+.seg button.active{background:var(--g-soft);color:#ECFCCB;box-shadow:inset 0 0 0 1px var(--g-line)}
+.top-donor-row{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.top-donor-row:last-child{border-bottom:0}
+.top-donor-rank{flex:none;width:22px;text-align:center;font-weight:900;color:var(--g-text)}
+.top-donor-initial{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--g-soft);border:1px solid var(--g-line);color:#ECFCCB;font-weight:900}
+.top-donor-meta{flex:1;min-width:0}
+.top-donor-meta b{display:block;overflow-wrap:anywhere}
+.top-donor-meta small{color:var(--muted);font-size:var(--fs-1)}
+button.dash-profile-row{width:100%;border:0;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer;padding:6px;border-radius:12px}
+button.dash-profile-row:hover{background:rgba(255,255,255,.05)}
+button.dash-profile-row h1{flex:1;min-width:0}
+.profile-caret{flex:none;color:var(--muted);font-size:14px}
+.profile-popup{position:fixed;z-index:2000;width:min(300px,calc(100vw - 24px));border:1px solid var(--glass-border-strong);border-radius:16px;background:rgba(11,13,16,.97);box-shadow:0 20px 56px rgba(0,0,0,.6),var(--glass-specular);padding:14px}
+.profile-popup-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:8px}
+.profile-popup-head b{overflow-wrap:anywhere}
+.profile-popup-head small{display:block;color:var(--muted)}
+.profile-popup-item{display:flex;width:100%;align-items:center;gap:8px;border:0;background:transparent;color:var(--text);font:inherit;font-size:var(--fs-3);text-align:start;padding:10px;border-radius:10px;cursor:pointer;text-decoration:none}
+.profile-popup-item:hover{background:rgba(255,255,255,.06)}
+.profile-popup-item.danger{color:var(--danger)}
+.rep-search{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:12px}
+.rep-search label{display:flex;flex-direction:column;gap:5px;font-size:var(--fs-2);color:var(--muted);font-weight:700}
+.rep-search .grow{flex:1;min-width:180px}
+.rep-result-row{border:1px solid var(--glass-border);border-radius:var(--r-md);margin-bottom:8px;background:rgba(255,255,255,.03)}
+.rep-result-head{display:flex;width:100%;align-items:center;gap:10px;border:0;background:transparent;color:var(--text);font:inherit;text-align:start;padding:11px 13px;cursor:pointer}
+.rep-result-head .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.rep-result-detail{padding:0 13px 12px;color:var(--muted);font-size:var(--fs-2);line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+@media (max-width:640px){
+  .kpi-group .kpis{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .rep-search label{flex:1 1 140px}
+}
+button.dash-profile-row>div{flex:1;min-width:0}
+button.dash-profile-row h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}

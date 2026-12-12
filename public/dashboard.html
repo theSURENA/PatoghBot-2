@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=20">
+<link rel="stylesheet" href="/css/app.css?v=22">
 </head>
 <body class="page-dashboard">
 <a class="skip" href="#app">رفتن به داشبورد</a>
@@ -66,10 +66,11 @@
             <small>کانال متصل</small>
             <span class="chip on" id="planName">—</span>
           </div>
-          <div class="dash-profile-row">
-            <div id="chAvatarWrap"></div>
+          <button class="dash-profile-row" id="profileBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="پروفایل و گزینه‌های حساب">
+            <span id="chAvatarWrap"></span>
             <h1 class="ltr" id="chName">—</h1>
-          </div>
+            <span class="profile-caret" aria-hidden="true">▾</span>
+          </button>
           <div class="dash-meta">
             <span class="status" id="botState"><i></i><span>—</span></span>
             <span class="status" id="donofaState"><i></i><span>—</span></span>
@@ -83,20 +84,23 @@
         </div>
 
         <nav class="tabs" id="dashNav" aria-label="بخش‌های داشبورد">
+          <span class="nav-group">کلی</span>
           <a href="#overview" class="active" aria-current="page">نمای کلی</a>
-          <a href="#commands">دستورها و نرخ زنده</a>
-          <a href="#raffles" data-feature="giveaways-polls">قرعه‌کشی و نظرسنجی</a>
-          <a href="#timers">تایمرها</a>
-          <a href="#points">امتیاز و فروشگاه</a>
-          <a href="#channelpoints">چنل‌پوینت‌ها</a>
-          <a href="#donations">دونیت و هدف</a>
           <a href="#reports">گزارش و نمودارها</a>
+          <span class="nav-group">چت و ربات</span>
+          <a href="#commands">دستورها و تایمرها</a>
+          <a href="#raffles" data-feature="giveaways-polls">قرعه‌کشی و نظرسنجی</a>
           <a href="#songs">صف آهنگ</a>
           <a href="#personality">شخصیت ربات</a>
+          <span class="nav-group">درآمد و وفاداری</span>
+          <a href="#donations">دونیت و هدف</a>
+          <a href="#points">امتیاز و فروشگاه</a>
+          <a href="#channelpoints">چنل‌پوینت‌ها</a>
+          <a href="#plans-sec" data-owner-only>پلن</a>
+          <span class="nav-group">نمایش و اتصال</span>
+          <a href="#overlays">هشدارهای OBS</a>
           <a href="#social">شبکه‌های اجتماعی و مانیتور</a>
           <a href="#moderators-sec" data-owner-only>مادریتورها</a>
-          <a href="#plans-sec" data-owner-only>پلن</a>
-          <a href="#overlays">هشدارهای OBS</a>
           <a href="#history">تاریخچه تغییرات</a>
           <a href="/smart.html">پاتوق باهوش</a>
         </nav>
@@ -141,20 +145,35 @@
             <h2>نمای کلی کانال</h2>
             <span class="freshness" id="dashUpdated">آخرین به‌روزرسانی: —</span>
           </div>
-          <div class="kpis" id="counters">
-            <div class="kpi"><small>بیننده‌ی لحظه‌ای</small><b class="num" data-k="viewers">—</b></div>
-            <div class="kpi"><small>فالوئرهای کیک</small><b class="num" data-k="followers_count">—</b></div>
-            <div class="kpi"><small>اوج بیننده (این استریم)</small><b class="num" data-k="peak_viewers">—</b></div>
-            <div class="kpi"><small>بیننده‌های شناخته‌شده</small><b class="num" data-k="known_viewers">—</b></div>
-            <div class="kpi"><small>پیام چت امروز</small><b class="num" data-k="chat_today">—</b></div>
-            <div class="kpi"><small>بلیت تماشا</small><b class="num" data-k="watch_tickets">—</b></div>
-            <div class="kpi"><small>فالو (از اتصال)</small><b class="num" data-k="follows">—</b></div>
-            <div class="kpi"><small>ساب (از اتصال)</small><b class="num" data-k="subs">—</b></div>
-            <div class="kpi"><small>ساب هدیه</small><b class="num" data-k="gifted_subs">—</b></div>
-            <div class="kpi"><small>تعداد دونیت</small><b class="num" data-k="donations_count">—</b></div>
-            <div class="kpi"><small>جمع دونیت (تومان)</small><b class="num" data-k="donations_total">—</b></div>
-            <div class="kpi"><small>برگشتند (۲۴ ساعت)</small><b class="num" data-k="returning_24h">—</b></div>
-            <div class="kpi"><small>مدتی نیامدند (۳ روز+)</small><b class="num" data-k="absent_3d">—</b></div>
+          <div id="counters">
+            <div class="kpi-group">
+              <h3 class="kpi-group-title">پخش و بیننده</h3>
+              <div class="kpis">
+                <div class="kpi"><small>بیننده‌ی لحظه‌ای</small><b class="num" data-k="viewers">—</b></div>
+                <div class="kpi"><small>فالوئرهای کیک</small><b class="num" data-k="followers_count">—</b></div>
+                <div class="kpi"><small>اوج بیننده (این استریم)</small><b class="num" data-k="peak_viewers">—</b></div>
+                <div class="kpi"><small>بیننده‌های شناخته‌شده</small><b class="num" data-k="known_viewers">—</b></div>
+              </div>
+            </div>
+            <div class="kpi-group">
+              <h3 class="kpi-group-title">تعامل چت</h3>
+              <div class="kpis">
+                <div class="kpi"><small>پیام چت امروز</small><b class="num" data-k="chat_today">—</b></div>
+                <div class="kpi"><small>بلیت تماشا</small><b class="num" data-k="watch_tickets">—</b></div>
+                <div class="kpi"><small>برگشتند (۲۴ ساعت)</small><b class="num" data-k="returning_24h">—</b></div>
+                <div class="kpi"><small>مدتی نیامدند (۳ روز+)</small><b class="num" data-k="absent_3d">—</b></div>
+              </div>
+            </div>
+            <div class="kpi-group">
+              <h3 class="kpi-group-title">حمایت و درآمد</h3>
+              <div class="kpis">
+                <div class="kpi"><small>فالو (از اتصال)</small><b class="num" data-k="follows">—</b></div>
+                <div class="kpi"><small>ساب (از اتصال)</small><b class="num" data-k="subs">—</b></div>
+                <div class="kpi"><small>ساب هدیه</small><b class="num" data-k="gifted_subs">—</b></div>
+                <div class="kpi"><small>تعداد دونیت</small><b class="num" data-k="donations_count">—</b></div>
+                <div class="kpi"><small>جمع دونیت (تومان)</small><b class="num" data-k="donations_total">—</b></div>
+              </div>
+            </div>
           </div>
 
           <section class="card u-mt14" id="dashConnCard">
@@ -305,7 +324,29 @@
 
         <section class="dsec" id="reports" hidden>
           <h2>گزارش و نمودار استریم‌ها</h2>
-          <div class="rep-highlights" id="reportHighlights"></div>
+          <section class="card rep-search-card">
+            <h3 class="u-m0">جست‌وجوی سفارشی گزارش</h3>
+            <form class="rep-search" id="reportSearchForm">
+              <label>نوع
+                <select id="repType">
+                  <option value="donations">دونیت‌ها</option>
+                  <option value="events">رویدادها (فالو، ساب، رید…)</option>
+                  <option value="chat">پیام‌های چت</option>
+                  <option value="sessions">جلسه‌های استریم</option>
+                </select>
+              </label>
+              <label>از تاریخ<input id="repFrom" type="date"></label>
+              <label>تا تاریخ<input id="repTo" type="date"></label>
+              <label class="grow">نام کاربری یا متن<input id="repQ" maxlength="80" placeholder="مثلاً نام حامی یا بخشی از پیام" autocomplete="off"></label>
+              <div class="row">
+                <button class="btn sm kick" type="submit">جست‌وجو</button>
+                <button class="btn sm ghost" id="repCsvBtn" type="button">خروجی CSV</button>
+              </div>
+            </form>
+            <small class="muted" id="repSearchNote">بازه خالی یعنی همه‌ی زمان‌ها؛ روی هر ردیف بزنید تا جزئیاتش باز شود.</small>
+            <div id="repSearchResults" class="u-mt10"></div>
+          </section>
+          <div class="rep-highlights u-mt14" id="reportHighlights"></div>
           <div class="cols">
             <div class="card">
               <h3>نمودار فعالیت ۷ روز اخیر</h3>
@@ -343,7 +384,23 @@
               </div>
             </div>
             <div class="card"><h3>آخرین دونیت‌ها</h3><div id="donationsList"></div></div>
-            <div class="card"><h3>برترین دونیت‌ها</h3><div id="top"></div></div>
+            <div class="card">
+              <div class="row between">
+                <h3 class="u-m0">برترین حامیان</h3>
+                <div class="seg" id="topDonLimit" role="group" aria-label="تعداد برترین حامیان">
+                  <button type="button" data-limit="3">۳</button>
+                  <button type="button" data-limit="5" class="active" aria-pressed="true">۵</button>
+                  <button type="button" data-limit="10">۱۰</button>
+                </div>
+              </div>
+              <div class="seg u-mt10" id="topDonPeriod" role="group" aria-label="بازه برترین حامیان">
+                <button type="button" data-period="all" class="active" aria-pressed="true">همه</button>
+                <button type="button" data-period="month">این ماه</button>
+                <button type="button" data-period="week">این هفته</button>
+              </div>
+              <div id="topDonators" class="u-mt10"></div>
+              <div id="top"></div>
+            </div>
             <div class="card">
               <h3>تنظیمات هدف و تشکر</h3>
               <form class="stack" id="donGoalForm">
@@ -359,7 +416,7 @@
         </section>
 
         <section class="dsec" id="commands" hidden>
-          <h2>دستورها و نرخ زنده</h2>
+          <h2>دستورها و تایمرها</h2>
           <div class="cols">
             <div class="card">
               <h3>دستورهای سفارشی کانال</h3>
@@ -395,6 +452,26 @@
             </div>
             <div class="builtin-grid u-mt12" id="builtinList"></div>
           </section>
+          <section class="card u-mt14" id="timers">
+          <h3 class="u-m0">تایمرهای خودکار</h3>
+          <p class="muted u-fs13">پیام‌های دوره‌ای چت — کنار دستورها، چون هر دو پیام خودکار ربات‌اند.</p>
+          <div class="cols">
+            <div class="card"><h3>تایمرهای فعال</h3><div id="timerList"></div></div>
+            <div class="card">
+              <h3 id="timerFormTitle">افزودن تایمر</h3>
+              <form class="stack" id="timerForm">
+                <input id="timerName" maxlength="40" placeholder="نام تایمر" required>
+                <input id="timerMessage" maxlength="400" placeholder="متن پیام" required>
+                <input id="timerMinutes" type="number" min="1" max="1440" value="15" placeholder="هر چند دقیقه">
+                <div class="row">
+                  <button class="btn sm" id="timerSubmit" type="submit">افزودن تایمر</button>
+                  <button class="btn sm ghost" id="timerCancel" type="button" hidden>لغو ویرایش</button>
+                </div>
+              </form>
+              <p class="muted u-fs13">تایمر فقط وقتی استریم زنده است پیام می‌فرستد.</p>
+            </div>
+          </div>
+          </section>
         </section>
 
         <section class="dsec" id="raffles" data-feature="giveaways-polls" hidden>
@@ -422,25 +499,6 @@
           </div>
         </section>
 
-        <section class="dsec" id="timers" hidden>
-          <h2>تایمرها</h2>
-          <div class="cols">
-            <div class="card"><h3>تایمرهای فعال</h3><div id="timerList"></div></div>
-            <div class="card">
-              <h3 id="timerFormTitle">افزودن تایمر</h3>
-              <form class="stack" id="timerForm">
-                <input id="timerName" maxlength="40" placeholder="نام تایمر" required>
-                <input id="timerMessage" maxlength="400" placeholder="متن پیام" required>
-                <input id="timerMinutes" type="number" min="1" max="1440" value="15" placeholder="هر چند دقیقه">
-                <div class="row">
-                  <button class="btn sm" id="timerSubmit" type="submit">افزودن تایمر</button>
-                  <button class="btn sm ghost" id="timerCancel" type="button" hidden>لغو ویرایش</button>
-                </div>
-              </form>
-              <p class="muted u-fs13">تایمر فقط وقتی استریم زنده است پیام می‌فرستد.</p>
-            </div>
-          </div>
-        </section>
 
         <section class="dsec" id="songs" hidden>
           <h2>صف آهنگ</h2>
@@ -600,8 +658,8 @@
 </main>
 
 <script src="/js/common.js?v=13"></script>
-<script src="/js/dashboard.js?v=18"></script>
+<script src="/js/dashboard.js?v=19"></script>
 <script src="/js/support-chat.js?v=3"></script>
-<script src="/js/notifications.js?v=1"></script>
+<script src="/js/notifications.js?v=2"></script>
 </body>
 </html>

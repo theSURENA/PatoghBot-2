@@ -122,11 +122,10 @@ auth.get('/kick/start', authLimit, (req, res) => {
     });
   }
   const role = req.query.role === 'bot' ? 'bot' : req.query.role === 'moderator' ? 'moderator' : 'streamer';
-  let scope = req.query.scope === 'moderation'
-    ? config.kick.moderationScopes
-    : req.query.scope === 'minimal'
-      ? config.kick.minimalScopes
-      : config.kick.scopes;
+  // Batch 10: one login, full access from the first grant (moderation +
+  // channel-points included). The old ?scope=moderation opt-in distinction
+  // is gone; stale links with that parameter land on the same full login.
+  let scope = config.kick.scopes;
   if (role === 'bot') {
     // Owner-only: connecting the PATOGHbot account happens once, from the
     // admin panel, behind a one-time ticket (see bot-connect.js). A
@@ -141,7 +140,7 @@ auth.get('/kick/start', authLimit, (req, res) => {
         returnTo: '/admin',
       });
     }
-    scope = ticket.scope === 'moderation' ? config.kick.moderationScopes : config.kick.scopes;
+    scope = config.kick.scopes;
   }
   try {
     const { url: authUrl, redirect, stateCookie } = kick.authorizeUrl(role, baseUrl(req), scope);
@@ -605,6 +604,15 @@ api.get('/me', (req, res) => {
     donofa_status: donofa.statusOf(c.id),
     disabled_global_features: adminStore.disabledFlagKeys(),
     moderation_ban_ready: req.role === 'moderator' ? false : hasScope(c.scopes, 'moderation:ban'),
+    // Batch 10: full-access login is the default; a token granted before
+    // that is missing pieces and the dashboard shows ONE calm re-login
+    // notice. Moderators act with their own token, so this is owner-only.
+    scopes_complete: req.role === 'moderator'
+      ? null
+      : config.kick.fullScopes.split(/\s+/).every((s) => hasScope(c.scopes, s)),
+    missing_scopes: req.role === 'moderator'
+      ? []
+      : config.kick.fullScopes.split(/\s+/).filter((s) => !hasScope(c.scopes, s)),
   });
 });
 
@@ -1088,6 +1096,32 @@ api.get('/reports', (req, res) => {
     week: reports.weekStrip(id),
     highlights: reports.highlightsOf(id),
   });
+});
+
+// Batch 10: custom report search (date range, type, username text) with
+// drill-down rows, plus CSV export of the same filtered result.
+api.get('/reports/search', (req, res) => {
+  const result = reports.searchReports(req.channel.id, {
+    type: str(req.query.type, 20),
+    from: Number(req.query.from) || 0,
+    to: Number(req.query.to) || 0,
+    q: str(req.query.q, 80),
+    limit: Number(req.query.limit) || 100,
+  });
+  if (req.query.format === 'csv') {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="patoghbot-report-${result.type}.csv"`);
+    return res.send(reports.searchCsv(result));
+  }
+  res.json(result);
+});
+
+// Batch 10: top donators for the donations section (3/5/10, period).
+api.get('/donations/top', (req, res) => {
+  res.json(reports.topDonators(req.channel.id, {
+    limit: Number(req.query.limit) || 5,
+    period: str(req.query.period, 10),
+  }));
 });
 
 async function buildCockpitPayload(channel, role, moderatorId = null) {

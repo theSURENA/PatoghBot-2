@@ -112,10 +112,11 @@ function fakeKick() {
   return { api, calls, rewards };
 }
 
-test('اسکوپ چنل‌پوینت فقط در ورود کامل است، نه ورود پیش‌فرض', () => {
+test('اسکوپ چنل‌پوینت در ورود پیش‌فرض (دسترسی کامل) است — بچ ۱۰', () => {
   assert.ok(config.kick.moderationScopes.includes('channel:rewards:read'));
   assert.ok(config.kick.moderationScopes.includes('channel:rewards:write'));
-  assert.ok(!config.kick.basicScopes.includes('channel:rewards'));
+  assert.ok(config.kick.basicScopes.includes('channel:rewards:read'));
+  assert.ok(config.kick.scopes.includes('moderation:ban'));
 });
 
 test('بدون اسکوپ: وضعیت صادقانه ۲۰۰، بدون جایزه ساختگی و بدون تماس با Kick', async () => {

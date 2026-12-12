@@ -20,6 +20,7 @@ const audit = require('./audit');
 const bugReports = require('./bug-reports');
 const directory = require('./streamer-directory');
 const support = require('./support');
+const secrets = require('./secrets');
 
 const router = express.Router();
 const ADMIN_SESSION_TTL_MS = 12 * 3600e3;
@@ -71,6 +72,17 @@ function requireAdmin(req, res, next) {
 
   const headerKey = String(req.get('x-admin-key') || '').trim();
   if (headerKey && keysMatch(headerKey, expected)) {
+    req.adminActor = 'مالک سایت';
+    return next();
+  }
+
+  // Batch 10: the ADMIN_KEY itself is also accepted as a Bearer token
+  // (timing-safe, same compare as x-admin-key) so Muse's Secure Vault
+  // connector (bearer placement) can call /admin/api/* for health/logs.
+  // Parsed loosely — the key is not constrained to the session-token
+  // charset/length. Session-token Bearer behavior below is unchanged.
+  const bearerKey = (/^Bearer\s+(.+)$/i.exec(String(req.get('authorization') || '').trim()) || [])[1]?.trim() || '';
+  if (bearerKey && keysMatch(bearerKey, expected)) {
     req.adminActor = 'مالک سایت';
     return next();
   }
@@ -234,7 +246,7 @@ function formatStreamerRow(row, todayStart, todayKey) {
     kick_connected: Boolean(row.access_token),
     telegram_linked: Boolean(row.tg_chat_id),
     donofa_configured: Boolean(row.donofa_hint_src),
-    donofa_hint: adminStore.maskSecret(row.donofa_hint_src).hint,
+    donofa_hint: adminStore.maskSecret((() => { try { return secrets.open(row.donofa_hint_src || ''); } catch { return ''; } })()).hint,
     is_live: Boolean(row.is_live),
     ever_streamed: Boolean(row.ever_streamed),
     title: row.live_title || '',

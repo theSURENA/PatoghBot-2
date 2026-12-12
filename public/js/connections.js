@@ -208,15 +208,15 @@
     const scopeNotice = $('#scopeNotice');
     if (scopeNotice) {
       scopeNotice.replaceChildren();
-      const needBan = me?.role === 'owner' && me.moderation_ban_ready === false;
+      const needBan = me?.role === 'owner' && me.scopes_complete === false;
       // The bot account is connected once by the site owner in the admin
       // panel — streamers never see that step or an action for it.
       scopeNotice.hidden = !needBan;
       scopeNotice.className = 'notice u-mt10';
       if (needBan) {
-        scopeNotice.append(document.createTextNode('برای بن و تایم‌اوت مستقیم از کاکپیت، ابتدا «moderation:ban» را در اپ Kick فعال کرده و با دسترسی مادریشن وارد شوید. '));
-        const a = el('a', 'btn sm', 'اتصال با دسترسی مادریشن');
-        a.href = '/auth/kick/start?role=streamer&scope=moderation';
+        scopeNotice.append(document.createTextNode('برای فعال‌شدن همه قابلیت‌ها یک بار دوباره وارد شو؛ ورود از اول با دسترسی کامل است. '));
+        const a = el('a', 'btn sm', 'ورود دوباره با Kick');
+        a.href = '/auth/kick/start?role=streamer';
         scopeNotice.append(a);
       }
     }

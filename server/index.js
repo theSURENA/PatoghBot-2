@@ -34,11 +34,11 @@ const requestOrigin = (req) => {
   const proto = xfProto || (req.secure || (!isLocal && /\.run\.app$/i.test(host)) ? 'https' : (req.protocol || 'http'));
   return `${proto}://${host}`;
 };
-const KICK_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe';
-const KICK_BASIC_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe';
-// Round-4 §2 — moderation scopes (ban/timeout via the streamer's own token).
-// Requested only through the existing KICK_SCOPES env path; the Kick app must
-// also have them enabled in the developer portal. Login is unchanged.
+// Batch 10: the first login requests full access (moderation + rewards
+// included); the app owner enabled every scope in the Kick portal. A stale
+// KICK_SCOPES env is unioned with this set, never allowed to shrink it.
+const KICK_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban channel:rewards:read channel:rewards:write';
+const KICK_BASIC_SCOPES = KICK_SCOPES;
 const KICK_MODERATION_SCOPES = 'moderation:chat_message:manage moderation:ban';
 
 const unwrapRedirectTarget = (raw) => {
@@ -81,9 +81,7 @@ app.get('/api/status', (req, res) => {
   const kickRedirectOverride = cleanRedirectOverride(rawRedirectOverride);
   const kickRedirectInvalid = Boolean(rawRedirectOverride && !kickRedirectOverride);
   const rawScopes = String(process.env.KICK_SCOPES || '').trim().replace(/^['"]|['"]$/g, '');
-  const kickScopes = rawScopes
-    ? [...new Set(rawScopes.split(/\s+/).filter((s) => s && s !== 'subscriptions:read'))].join(' ')
-    : KICK_SCOPES;
+  const kickScopes = [...new Set(`${rawScopes} ${KICK_SCOPES}`.split(/\s+/).filter((s) => s && s !== 'subscriptions:read'))].join(' ');
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     ok: !startupError,
@@ -100,10 +98,12 @@ app.get('/api/status', (req, res) => {
     kick_webhook_url: origin ? `${origin}/webhooks/kick` : '',
     kick_scopes: kickScopes,
     kick_basic_scopes: KICK_BASIC_SCOPES,
-    // Round-4 §2: moderation scopes are separate from the default login
-    // scopes; the live Kick app must have them before they are requested.
+    // Batch 10: one full-access login; moderation + rewards ride the first
+    // grant, no opt-in re-login for new features.
     kick_moderation_scopes: KICK_MODERATION_SCOPES,
     kick_scopes_include_moderation: kickScopes.split(/\s+/).includes('moderation:ban'),
+    kick_scopes_include_rewards: kickScopes.split(/\s+/).includes('channel:rewards:read')
+      && kickScopes.split(/\s+/).includes('channel:rewards:write'),
     // Round-4 §15: Kick tokens are sealed at rest only while ENCRYPTION_KEY
     // is set; without it the value is plaintext exactly as before.
     sealing_active: (() => { try { return require('./secrets').active(); } catch { return false; } })(),

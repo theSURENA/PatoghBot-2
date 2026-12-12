@@ -51,14 +51,14 @@ const publicUrl = cleanUrlOverride(env.PUBLIC_URL);
 const kickRedirectUri = cleanUrlOverride(rawKickRedirectOverride);
 const kickRedirectOverrideInvalid = Boolean(rawKickRedirectOverride && !kickRedirectUri);
 
-const DEFAULT_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe';
-// Channel-points scopes ride the opt-in full-access login (scope=moderation)
-// only: the default login must keep working before the Kick developer portal
-// has channel:rewards:* enabled for the app, so they are deliberately NOT in
-// DEFAULT_SCOPES. After enabling them in the portal, one re-login through the
-// full-access link grants them (dashboard channel-points banner links there).
+// Batch 10 (user order 2026-12-12): the FIRST login requests full access —
+// moderation + channel-points scopes included — so new features never need a
+// re-login for more access. The app owner enabled every scope in the Kick
+// developer portal; there is one login and it is the full-access one.
 const REWARDS_SCOPES = 'channel:rewards:read channel:rewards:write';
-const MODERATION_SCOPES = `user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban ${REWARDS_SCOPES}`;
+const FULL_SCOPES = `user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban ${REWARDS_SCOPES}`;
+const DEFAULT_SCOPES = FULL_SCOPES;
+const MODERATION_SCOPES = FULL_SCOPES;
 const MINIMAL_SCOPES = 'user:read channel:read';
 
 module.exports = {
@@ -79,7 +79,10 @@ module.exports = {
     authUrl: 'https://id.kick.com/oauth/authorize',
     tokenUrl: 'https://id.kick.com/oauth/token',
     apiBase: 'https://api.kick.com',
-    scopes: sanitizeScopes(clean(env.KICK_SCOPES)) || DEFAULT_SCOPES,
+    // Always the full set: a stale KICK_SCOPES env from before batch 10 must
+    // not silently shrink the first-login grant back to the basic five.
+    scopes: sanitizeScopes(`${clean(env.KICK_SCOPES)} ${FULL_SCOPES}`),
+    fullScopes: FULL_SCOPES,
     basicScopes: DEFAULT_SCOPES,
     moderationScopes: MODERATION_SCOPES,
     rewardsScopes: REWARDS_SCOPES,

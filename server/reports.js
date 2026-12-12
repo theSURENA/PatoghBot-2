@@ -94,4 +94,115 @@ function highlightsOf(channelId) {
   return { best_chatters: bestChatters, peak_session: peakSession, top_donors: topDonors };
 }
 
-module.exports = { reportsOf, weekStrip, highlightsOf };
+// ---- Batch 10: top donators (3/5/10 × all/month/week) + report search ----
+
+// Tehran period starts. Tehran is fixed +03:30 (no DST), matching dayStart.
+function periodStart(period, now = Date.now()) {
+  if (period === 'week') {
+    const tehran = new Date(now + 3.5 * 3600e3);
+    const sinceSaturday = (tehran.getUTCDay() + 1) % 7; // Sat=0 … Fri=6
+    return dayStart(now) - sinceSaturday * DAY;
+  }
+  if (period === 'month') {
+    const tehran = new Date(now + 3.5 * 3600e3);
+    const y = tehran.getUTCFullYear();
+    const m = String(tehran.getUTCMonth() + 1).padStart(2, '0');
+    return Date.parse(`${y}-${m}-01T00:00:00+03:30`);
+  }
+  return 0; // all
+}
+
+function topDonators(channelId, { limit = 5, period = 'all' } = {}) {
+  const lim = [3, 5, 10].includes(Number(limit)) ? Number(limit) : 5;
+  const per = ['all', 'month', 'week'].includes(period) ? period : 'all';
+  const from = periodStart(per);
+  const items = db.prepare(`SELECT donor, SUM(amount) AS total, COUNT(*) AS count, MAX(created_at) AS last_at
+    FROM donations WHERE channel_id = ? AND created_at >= ?
+    GROUP BY LOWER(donor) ORDER BY total DESC, count DESC LIMIT ?`)
+    .all(channelId, from, lim)
+    .map((d) => ({ donor: d.donor, total: d.total, count: d.count, last_at: d.last_at }));
+  return { items, limit: lim, period: per, from: from || null };
+}
+
+const SEARCH_TYPES = ['donations', 'events', 'chat', 'sessions'];
+
+// Custom report search over real stored rows only. type picks the source
+// table; from/to are epoch ms bounds; q matches the username/donor (and the
+// message text for chat/donations). Rows carry a `detail` object for the
+// dashboard drill-down; nothing is fabricated when a table is empty.
+function searchReports(channelId, { type = 'donations', from = 0, to = 0, q: query = '', limit = 100 } = {}) {
+  const t = SEARCH_TYPES.includes(type) ? type : 'donations';
+  const lim = Math.min(500, Math.max(1, Number(limit) || 100));
+  const fromMs = Number(from) > 0 ? Number(from) : 0;
+  const toMs = Number(to) > 0 ? Number(to) : Number.MAX_SAFE_INTEGER;
+  const needle = String(query || '').trim().slice(0, 80);
+  const like = `%${needle.replace(/[%_\\]/g, '\\$&')}%`;
+  let rows = [];
+  if (t === 'donations') {
+    rows = db.prepare(`SELECT id, donor, amount, message, created_at FROM donations
+      WHERE channel_id = ? AND created_at >= ? AND created_at <= ?
+      AND (? = '' OR donor LIKE ? ESCAPE '\\' OR COALESCE(message, '') LIKE ? ESCAPE '\\')
+      ORDER BY created_at DESC LIMIT ?`).all(channelId, fromMs, toMs, needle, like, like, lim)
+      .map((r) => ({
+        id: r.id, at: r.created_at, username: r.donor, amount: r.amount,
+        summary: `${r.donor} — ${r.amount} تومان`,
+        detail: { donor: r.donor, amount: r.amount, message: r.message || '' },
+      }));
+  } else if (t === 'events') {
+    rows = db.prepare(`SELECT id, type, username, amount, created_at FROM events
+      WHERE channel_id = ? AND created_at >= ? AND created_at <= ?
+      AND (? = '' OR COALESCE(username, '') LIKE ? ESCAPE '\\' OR type LIKE ? ESCAPE '\\')
+      ORDER BY created_at DESC LIMIT ?`).all(channelId, fromMs, toMs, needle, like, like, lim)
+      .map((r) => ({
+        id: r.id, at: r.created_at, username: r.username || '', amount: r.amount || 0,
+        summary: `${r.type}${r.username ? ` — ${r.username}` : ''}`,
+        detail: { type: r.type, username: r.username || '', amount: r.amount || 0 },
+      }));
+  } else if (t === 'chat') {
+    rows = db.prepare(`SELECT id, username, content, created_at FROM chat_messages
+      WHERE channel_id = ? AND created_at >= ? AND created_at <= ? AND deleted = 0
+      AND (? = '' OR username LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\')
+      ORDER BY created_at DESC LIMIT ?`).all(channelId, fromMs, toMs, needle, like, like, lim)
+      .map((r) => ({
+        id: r.id, at: r.created_at, username: r.username, amount: 0,
+        summary: `${r.username}: ${String(r.content).slice(0, 120)}`,
+        detail: { username: r.username, content: r.content },
+      }));
+  } else {
+    rows = db.prepare(`SELECT * FROM stream_sessions
+      WHERE channel_id = ? AND started_at >= ? AND started_at <= ?
+      ORDER BY started_at DESC LIMIT ?`).all(channelId, fromMs, toMs, lim)
+      .map((s) => oneSession(s, Date.now()))
+      .filter((s) => !needle
+        || (s.top_donor && s.top_donor.donor.toLowerCase().includes(needle.toLowerCase()))
+        || s.top_chatters.some((c) => c.username.toLowerCase().includes(needle.toLowerCase())))
+      .map((s) => ({
+        id: s.id, at: s.started_at, username: s.top_donor?.donor || '', amount: s.donations_total,
+        summary: `استریم ${Math.round(s.duration_sec / 60)} دقیقه — اوج ${s.peak_viewers} بیننده، ${s.chat} پیام، ${s.donations} دونیت`,
+        detail: s,
+      }));
+  }
+  return { type: t, items: rows, count: rows.length };
+}
+
+const csvCell = (v) => {
+  const s = String(v ?? '');
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+// CSV of a search result (UTF-8 BOM so Excel reads the Persian headers).
+function searchCsv(result) {
+  const head = ['زمان', 'کاربر', 'مبلغ (تومان)', 'خلاصه'];
+  const lines = [head.join(',')];
+  for (const r of result.items) {
+    lines.push([
+      new Date(r.at).toISOString(),
+      csvCell(r.username),
+      r.amount || 0,
+      csvCell(r.summary),
+    ].join(','));
+  }
+  return `﻿${lines.join('\r\n')}\r\n`;
+}
+
+module.exports = { reportsOf, weekStrip, highlightsOf, topDonators, searchReports, searchCsv, periodStart };

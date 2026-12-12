@@ -60,10 +60,10 @@ test('overlay + monitor behavior unchanged: polls, dismiss, cap, token gate', ()
 
 // Asset version bumps for every changed asset.
 test('asset versions bumped: app.css ?v=19, common.js ?v=12, monitor.js ?v=8', () => {
-  assert.match(overlayHtml, /\/css\/app\.css\?v=20/);
+  assert.match(overlayHtml, /\/css\/app\.css\?v=22/);
   assert.match(overlayHtml, /\/css\/overlay\.css\?v=6/);
   assert.match(overlayHtml, /\/js\/overlay\.js\?v=8/);
-  assert.match(monitorHtml, /\/css\/app\.css\?v=20/);
+  assert.match(monitorHtml, /\/css\/app\.css\?v=22/);
   assert.match(monitorHtml, /\/js\/common\.js\?v=13/);
   assert.match(monitorHtml, /\/js\/monitor\.js\?v=11/);
 });

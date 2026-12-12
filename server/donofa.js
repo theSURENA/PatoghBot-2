@@ -7,6 +7,7 @@ const { isFeatureEnabled, getSettings: getChannelSettings } = require('./channel
 const { log } = require('./log');
 const { httpError } = require('./errors');
 const { createDonofaWs } = require('./donofa-ws');
+const secrets = require('./secrets');
 
 const D = config.donofa;
 // Fallback polling: while the live socket is down the REST API is polled
@@ -54,7 +55,11 @@ const stateOf = (channelId) => {
 };
 
 function keyOf(channelId) {
-  return db.prepare('SELECT api_key FROM donofa_keys WHERE channel_id = ?').get(channelId)?.api_key || '';
+  // Batch 10: the Donofa key is sealed at rest with ENCRYPTION_KEY, same as
+  // Kick tokens (legacy plaintext rows pass through secrets.open unchanged
+  // and are sealed on next save).
+  const raw = db.prepare('SELECT api_key FROM donofa_keys WHERE channel_id = ?').get(channelId)?.api_key || '';
+  try { return secrets.open(raw); } catch { return ''; }
 }
 
 const hasKey = (channelId) => !!keyOf(channelId);
@@ -117,10 +122,13 @@ function saveKey(channelId, apiKey) {
   const next = normalizeKey(apiKey);
   const prev = keyOf(channelId);
   const replaced = !!prev && prev !== next;
+  // Compare in JS: sealed values differ per save (random IV), so the SQL
+  // equality check that preserved last_backfill_at no longer works.
+  const keepBackfill = !!prev && prev === next;
   db.prepare(`INSERT INTO donofa_keys (channel_id, api_key, updated_at, last_backfill_at) VALUES (?, ?, ?, 0)
     ON CONFLICT(channel_id) DO UPDATE SET api_key = excluded.api_key, updated_at = excluded.updated_at,
-      last_backfill_at = CASE WHEN donofa_keys.api_key = excluded.api_key THEN donofa_keys.last_backfill_at ELSE 0 END`)
-    .run(channelId, next, Date.now());
+      last_backfill_at = CASE WHEN ? THEN donofa_keys.last_backfill_at ELSE 0 END`)
+    .run(channelId, secrets.seal(next), Date.now(), keepBackfill ? 1 : 0);
   // Single source of truth: with a key, only key sync feeds the list —
   // drop any cached public-page slice so it can never linger beside it.
   publicCache.delete(channelId);

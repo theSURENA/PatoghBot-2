@@ -29,6 +29,201 @@
     box.append(emptyState(opts));
   };
 
+  // ---- Batch 10: top donators (3/5/10 × all/month/week) ----
+  let topDonLimit = 5;
+  let topDonPeriod = 'all';
+  function renderTopDonators(items) {
+    const box = $('#topDonators');
+    if (!box) return;
+    box.replaceChildren();
+    (items || []).forEach((x, i) => {
+      const row = el('div', 'top-donor-row');
+      const meta = el('div', 'top-donor-meta');
+      meta.append(
+        el('b', 'sensitive', x.donor),
+        el('small', '', `${toFa(x.count || 1)} دونیت${x.last_at ? ` · آخرین ${ago(x.last_at)}` : ''}`),
+      );
+      row.append(
+        el('span', 'top-donor-rank num', toFa(i + 1)),
+        el('span', 'top-donor-initial', String(x.donor || '؟').trim().charAt(0) || '؟'),
+        meta,
+        el('span', 'num sensitive', `${fmt(x.total)} تومان`),
+      );
+      box.append(row);
+    });
+    empty(box, { icon: 'heart', title: 'در این بازه حامی‌ای نیست', note: 'پس از دریافت دونیت، برترین حامیان اینجا رتبه‌بندی می‌شوند.' });
+  }
+  async function loadTopDonators() {
+    if (demoMode) return;
+    try {
+      const d = await api(`/donations/top?limit=${topDonLimit}&period=${topDonPeriod}`);
+      renderTopDonators(d.items || []);
+    } catch { /* best-effort; empty state stays honest */ }
+  }
+  function initSeg(id, attr, onPick) {
+    const seg = document.getElementById(id);
+    if (!seg) return;
+    seg.addEventListener('click', (e) => {
+      const btn = e.target.closest(`button[data-${attr}]`);
+      if (!btn) return;
+      seg.querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+        if (b === btn) b.setAttribute('aria-pressed', 'true');
+        else b.removeAttribute('aria-pressed');
+      });
+      onPick(btn.dataset[attr]);
+    });
+  }
+
+  // ---- Batch 10: profile popup (own ID/avatar click) ----
+  // Portaled to <body>, fixed-positioned: the sidebar stacking context
+  // (overflow + backdrop-filter) must never clip or bury it.
+  let profilePopup = null;
+  function closeProfilePopup() {
+    if (profilePopup) { profilePopup.remove(); profilePopup = null; }
+    $('#profileBtn')?.setAttribute('aria-expanded', 'false');
+  }
+  function openProfilePopup() {
+    closeProfilePopup();
+    const btn = $('#profileBtn');
+    if (!btn) return;
+    const slug = $('#chName')?.textContent || '—';
+    const pop = el('div', 'profile-popup');
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', 'پروفایل حساب');
+    const head = el('div', 'profile-popup-head');
+    const avatarWrap = $('#chAvatarWrap');
+    if (avatarWrap?.firstChild) head.append(avatarWrap.firstChild.cloneNode(true));
+    const headMeta = el('div', '');
+    headMeta.append(
+      el('b', 'ltr', slug),
+      el('small', '', `پلن: ${$('#planName')?.textContent || '—'}${demoMode ? ' · پیش‌نمایش' : ''}`),
+    );
+    head.append(headMeta);
+    pop.append(head);
+    const item = (label, fn, cls = '') => {
+      const b = el('button', `profile-popup-item ${cls}`, label);
+      b.type = 'button';
+      b.addEventListener('click', () => { closeProfilePopup(); fn(); });
+      return b;
+    };
+    pop.append(
+      item('حالت مادریتوری', () => {
+        location.hash = 'overview';
+        requestAnimationFrame(() => {
+          const card = $('#dashModChannelsCard');
+          if (card && !card.hidden) card.scrollIntoView({ block: 'center' });
+          else location.href = '/moderator.html';
+        });
+      }),
+      item('تنظیمات ربات', () => { location.hash = 'personality'; }),
+      item('مرکز اتصال‌ها', () => { location.href = '/connections.html'; }),
+      item('کاکپیت زنده', () => { location.href = '/cockpit.html'; }),
+    );
+    if (!demoMode) {
+      pop.append(item('خروج از حساب', () => run(async () => {
+        await api('/logout', { method: 'POST' });
+        location.href = '/';
+      }), 'danger'));
+    }
+    document.body.append(pop);
+    profilePopup = pop;
+    btn.setAttribute('aria-expanded', 'true');
+    const place = () => {
+      const r = btn.getBoundingClientRect();
+      const w = Math.min(300, window.innerWidth - 24);
+      pop.style.width = `${w}px`;
+      pop.style.top = `${Math.round(r.bottom + 8)}px`;
+      pop.style.left = `${Math.round(Math.min(Math.max(12, r.right - w), window.innerWidth - w - 12))}px`;
+    };
+    place();
+    pop._place = place;
+    pop.querySelector('.profile-popup-item')?.focus();
+  }
+  function initProfilePopup() {
+    const btn = $('#profileBtn');
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (profilePopup) closeProfilePopup();
+      else openProfilePopup();
+    });
+    document.addEventListener('click', (e) => {
+      if (profilePopup && !profilePopup.contains(e.target) && !btn.contains(e.target)) closeProfilePopup();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (profilePopup && e.key === 'Escape') { closeProfilePopup(); btn.focus(); }
+    });
+    window.addEventListener('resize', () => profilePopup?._place?.());
+    window.addEventListener('scroll', () => profilePopup?._place?.(), true);
+  }
+
+  // ---- Batch 10: custom report search + CSV ----
+  function reportSearchParams() {
+    const from = $('#repFrom')?.value ? Date.parse(`${$('#repFrom').value}T00:00:00+03:30`) : 0;
+    const to = $('#repTo')?.value ? Date.parse(`${$('#repTo').value}T23:59:59+03:30`) : 0;
+    return new URLSearchParams({
+      type: $('#repType')?.value || 'donations',
+      from: String(from || 0),
+      to: String(to || 0),
+      q: $('#repQ')?.value.trim() || '',
+      limit: '100',
+    });
+  }
+  function renderReportSearch(d) {
+    const box = $('#repSearchResults');
+    if (!box) return;
+    box.replaceChildren();
+    const note = $('#repSearchNote');
+    if (note) note.textContent = `${toFa(d.count || 0)} نتیجه — روی هر ردیف بزنید تا جزئیاتش باز شود.`;
+    (d.items || []).forEach((r) => {
+      const wrap = el('div', 'rep-result-row');
+      const head = el('button', 'rep-result-head');
+      head.type = 'button';
+      head.setAttribute('aria-expanded', 'false');
+      head.append(
+        el('span', 'grow sensitive', r.summary),
+        el('small', 'muted num', dateTimeText(r.at)),
+      );
+      const detail = el('div', 'rep-result-detail', JSON.stringify(r.detail, null, 1));
+      detail.hidden = true;
+      head.addEventListener('click', () => {
+        detail.hidden = !detail.hidden;
+        head.setAttribute('aria-expanded', String(!detail.hidden));
+      });
+      wrap.append(head, detail);
+      box.append(wrap);
+    });
+    empty(box, { icon: 'clock', title: 'نتیجه‌ای پیدا نشد', note: 'بازه یا متن جست‌وجو را تغییر دهید؛ فقط داده‌ی واقعی ثبت‌شده جست‌وجو می‌شود.' });
+  }
+  function initReportSearch() {
+    const form = $('#reportSearchForm');
+    if (!form || form.dataset.bound) return;
+    form.dataset.bound = '1';
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (demoMode) { toast('جست‌وجوی گزارش در پیش‌نمایش فعال نیست'); return; }
+      run(async () => renderReportSearch(await api(`/reports/search?${reportSearchParams()}`)));
+    });
+    $('#repCsvBtn')?.addEventListener('click', () => {
+      if (demoMode) { toast('خروجی CSV در پیش‌نمایش فعال نیست'); return; }
+      const a = document.createElement('a');
+      a.href = `/api/reports/search?${reportSearchParams()}&format=csv`;
+      a.download = '';
+      document.body.append(a);
+      a.click();
+      a.remove();
+    });
+  }
+
+  function initBatch10() {
+    initProfilePopup();
+    initReportSearch();
+    initSeg('topDonLimit', 'limit', (v) => { topDonLimit = Number(v) || 5; loadTopDonators(); });
+    initSeg('topDonPeriod', 'period', (v) => { topDonPeriod = v || 'all'; loadTopDonators(); });
+  }
+
   function actBtn(label, fn, cls = 'ghost') {
     const b = el('button', `btn sm ${cls}`, label);
     b.type = 'button';
@@ -649,25 +844,19 @@
       ctaHref: '/connections.html',
     });
 
-    const top = $('#top');
-    top.replaceChildren();
-    if (d.top_source === 'public' && (d.top || []).length) {
-      top.append(el('small', 'muted donofa-source-note', 'از صفحه عمومی دونوفا (آخرین دونیت‌ها) — برای لیست کامل کلید دونوفا رو ثبت کن'));
+    // Batch 10: top donators come from our own donations table with a
+    // 3/5/10 + period selector (loadTopDonators). The Donofa public-page
+    // note stays under the list when that is the only source.
+    const topNote = $('#top');
+    if (topNote) {
+      topNote.replaceChildren();
+      if (d.top_source === 'public') {
+        topNote.append(el('small', 'muted donofa-source-note', 'برای لیست کامل حامیان، کلید دونوفا رو ثبت کن'));
+      } else if (d.donofa_status && !d.donofa_status.configured) {
+        topNote.append(el('small', 'muted donofa-source-note', 'کلید دونوفا ثبت نشده — برترین حامیان با ثبت کلید کامل می‌شود.'));
+      }
     }
-    (d.top || []).forEach((x) => top.append(line(el('span', 'sensitive', x.name), el('span', 'num sensitive', `${fmt(x.amount)} تومان`))));
-    if (d.donofa_status?.top_error) {
-      empty(top, {
-        icon: 'heart',
-        title: 'دریافت برترین‌ها از Donofa ناموفق بود',
-        note: d.donofa_status.top_error,
-        ctaText: 'صفحه اتصال‌ها',
-        ctaHref: '/connections.html',
-      });
-    } else if (d.donofa_status && !d.donofa_status.configured) {
-      empty(top, { icon: 'heart', title: 'کلید دونوفا ثبت نشده', note: 'برترین حامیان فقط با کلید Donofa خوانده می‌شود.' });
-    } else {
-      empty(top, { icon: 'heart', title: 'داده‌ای از برترین‌ها نیست', note: 'پس از دریافت دونیت‌ها، فهرست برترین حامیان اینجا ظاهر می‌شود.' });
-    }
+    loadTopDonators();
 
     renderDashEvents(d.events || []);
     renderGoal(d.goal);
@@ -978,11 +1167,10 @@
       if (!d.scope_ok) {
         banner.append(el('b', '', 'دسترسی چنل‌پوینت Kick هنوز فعال نیست. '));
         banner.append(document.createTextNode(
-          'مالک اپ باید در پنل توسعه‌دهنده‌ی Kick (Developer Portal) دو دسترسی channel:rewards:read و channel:rewards:write را برای اپ فعال کند؛ '
-          + 'بعد استریمر یک‌بار با دکمه‌ی زیر دوباره وارد شود تا دسترسی تازه روی حسابش ثبت شود. تا آن موقع جایزه‌ای از Kick خوانده نمی‌شود و چیزی ساختگی نمایش داده نمی‌شود.',
+          'برای فعال‌شدن همه قابلیت‌ها یک بار دوباره وارد شو؛ ورود از اول با دسترسی کامل است و دیگر نیازی به ورود جدا برای هر قابلیت نیست.',
         ));
-        const a = el('a', 'btn sm', 'ورود دوباره با دسترسی کامل Kick');
-        a.href = '/auth/kick/start?role=streamer&scope=moderation';
+        const a = el('a', 'btn sm', 'ورود دوباره با Kick');
+        a.href = '/auth/kick/start?role=streamer';
         banner.append(el('div', 'u-mt10'), a);
       }
     }
@@ -1346,18 +1534,19 @@
       $('#notice').textContent = msgs[notice];
     }
 
-    // Only the streamer's own moderation scope is theirs to fix; the bot
-    // account is connected once by the site owner in the admin panel.
+    // Batch 10: login is full-access from the first grant. Only a token
+    // granted before that (missing scopes) gets ONE calm re-login notice;
+    // the bot account stays the site owner's job, never the streamer's.
     const scopeNotice = $('#scopeNotice');
-    if (scopeNotice && me.role === 'owner' && me.moderation_ban_ready === false) {
+    if (scopeNotice && me.role === 'owner' && me.scopes_complete === false) {
       scopeNotice.hidden = false;
       scopeNotice.className = 'notice';
       scopeNotice.replaceChildren();
-      scopeNotice.append(document.createTextNode('برای فعال‌کردن بن و تایم‌اوت مستقیم از کاکپیت، در صورت فعال‌بودن moderation:ban در اپ Kick با دسترسی مادریشن وارد شوید. '));
+      scopeNotice.append(document.createTextNode('برای فعال‌شدن همه قابلیت‌ها یک بار دوباره وارد شو. '));
       const a = document.createElement('a');
       a.className = 'btn sm';
-      a.href = '/auth/kick/start?role=streamer&scope=moderation';
-      a.textContent = 'اتصال با دسترسی مادریشن';
+      a.href = '/auth/kick/start?role=streamer';
+      a.textContent = 'ورود دوباره با Kick';
       scopeNotice.append(a);
     }
     dashRole = me.role || 'owner';
@@ -1372,6 +1561,7 @@
       document.querySelectorAll('[data-owner-only]').forEach((n) => { n.hidden = true; });
     }
     initWorkspaceTabs();
+    initBatch10();
     setStatus($('#botState'), me.bot_connected ? 'ok' : '', me.bot_connected ? 'ربات: متصل' : 'ربات در حال آماده‌سازی است');
     applyDonofaStatus(me.donofa_status, me.donofa_ready);
     $('#quota').textContent = `${toFa(me.quota.used)} از ${toFa(me.quota.limit)} پیام امروز`;
@@ -1434,8 +1624,12 @@
     const links = () => $$('a[href^="#"]', nav);
     const sections = () => $$('.dash-main > .dsec');
 
+    // Batch 10: timers live inside the commands section now; old #timers
+    // links/bookmarks land there and scroll to the timers block.
+    const HASH_ALIAS = { timers: 'commands' };
     function activate(rawHash) {
-      const targetId = String(rawHash || '').replace(/^#/, '');
+      const rawId = String(rawHash || '').replace(/^#/, '');
+      const targetId = HASH_ALIAS[rawId] || rawId;
       const validLink = links().find((a) => a.getAttribute('href') === `#${targetId}`);
       const activeLink = validLink || links()[0];
       if (!activeLink) return;
@@ -1450,6 +1644,9 @@
         if (isCurrent) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
       });
+      if (rawId === 'timers') {
+        requestAnimationFrame(() => document.getElementById('timers')?.scrollIntoView({ block: 'start' }));
+      }
     }
 
     nav.addEventListener('click', (e) => {
@@ -2129,6 +2326,11 @@
     $('#planName').textContent = 'پرو (پیش‌نمایش)';
     if ($('#dashUpdated')) $('#dashUpdated').textContent = 'پیش‌نمایش — دادهٔ واقعی نیست';
     initWorkspaceTabs();
+    initBatch10();
+    renderTopDonators([
+      { donor: 'DemoFan', total: 850000, count: 4, last_at: Date.now() - 3600e3 },
+      { donor: 'Niloofar', total: 500000, count: 2, last_at: Date.now() - 86400e3 },
+    ]);
     // Demo surfaces are neutral: never a green «متصل» tick for demo data.
     setStatus($('#botState'), '', 'ربات: PATOGHbot (پیش‌نمایش)');
     setStatus($('#donofaState'), '', 'Donofa: پیش‌نمایش');
