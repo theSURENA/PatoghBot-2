@@ -87,7 +87,9 @@ test('common.js clock/dateTimeText follow the device timezone, never a fixed zon
 
 test('no client file formats time with a fixed timeZone; chat surfaces use PB.clock', () => {
   const jsDir = path.join(__dirname, '..', 'public', 'js');
-  for (const file of fs.readdirSync(jsDir).filter((f) => f.endsWith('.js'))) {
+  // yalda.js is exempt by design: Yalda is a Tehran calendar event, so its
+  // banner date must follow Tehran wall clock for every visitor (batch 20).
+  for (const file of fs.readdirSync(jsDir).filter((f) => f.endsWith('.js') && f !== 'yalda.js')) {
     const src = fs.readFileSync(path.join(jsDir, file), 'utf8');
     assert.doesNotMatch(src, /timeZone\s*:/, `${file} must not pin a timezone`);
   }

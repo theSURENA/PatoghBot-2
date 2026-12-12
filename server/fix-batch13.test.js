@@ -88,5 +88,5 @@ test('overview slim: small bot pill, conn card hidden by default', () => {
   const js = read('public/js/dashboard.js');
   assert.match(js, /connCard\.hidden = !setup \|\| !!setup\.complete/);
   assert.match(html, /dashboard\.js\?v=27/);
-  assert.match(html, /app\.css\?v=28/);
+  assert.match(html, /app\.css\?v=29/);
 });

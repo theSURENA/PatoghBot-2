@@ -17,7 +17,7 @@ test('homepage: slogan + BETA kept, 8-slide hero showcase wired', () => {
   for (const id of ['heroStage', 'heroDots', 'heroPrev', 'heroNext', 'heroProgressBar', 'heroSlideTitle', 'heroSlideCounter']) {
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
   }
-  assert.ok(html.includes('/css/app.css?v=28'));
+  assert.ok(html.includes('/css/app.css?v=29'));
   assert.ok(html.includes('/js/landing.js?v=8'));
   const js = read('public/js/landing.js');
   assert.ok(js.includes('initHeroShowcase'));
