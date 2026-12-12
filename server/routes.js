@@ -8,6 +8,8 @@ const stream = require('./stream');
 const bot = require('./bot');
 const categories = require('./categories');
 const donofa = require('./donofa');
+const reymit = require('./reymit');
+const engagement = require('./engagement');
 const reports = require('./reports');
 const heartbeat = require('./heartbeat');
 const realtime = require('./realtime');
@@ -444,9 +446,9 @@ function countersOf(id, donView = null) {
 // Counters + top donors derived from one donation view, so dashboard,
 // cockpit and Mini App can never disagree with the list they sit beside.
 function donationCounters(id, donView) {
-  if (donofa.hasKey(id)) {
+  if (donofa.hasKey(id) || reymit.hasToken(id)) {
     const row = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS s FROM donations WHERE channel_id = ?').get(id);
-    return { donations_count: row.n, donations_total: row.s, donations_source: 'donofa' };
+    return { donations_count: row.n, donations_total: row.s, donations_source: donView?.donations_source || 'donofa' };
   }
   const slice = donView?.donations_source === 'public'
     ? (donView.donofa_public?.donations || donView.donations || []) : null;
@@ -479,7 +481,7 @@ function publicTop(donView) {
 // Newest first by TRUE donation time; time-unknown rows (source carried
 // no timestamp) sort last instead of posing as brand new.
 const recentDonations = (id, limit) =>
-  db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT ?').all(id, limit);
+  db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id, source FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT ?').all(id, limit);
 
 // «آخرین رویدادها»: only real events — donations from the same view as
 // the donation list (stored rows with a key, labeled public slice
@@ -491,7 +493,7 @@ const EVENT_FEED_TYPES = ['follow', 'sub', 'renew', 'gift', 'raid'];
 function recentEvents(id, donView, limit = 20) {
   const donations = donView?.donations_source === 'public'
     ? (donView.donofa_public?.donations || donView.donations || [])
-    : donofa.hasKey(id) ? recentDonations(id, limit) : [];
+    : (donofa.hasKey(id) || reymit.hasToken(id)) ? recentDonations(id, limit) : [];
   const donEvents = donations.map((d) => ({
     type: 'donation', username: d.donor, amount: d.amount, message: d.message || null,
     at: d.time_known === 0 ? 0 : (d.created_at || 0), time_known: d.time_known === 0 ? 0 : 1,
@@ -517,8 +519,14 @@ function recentEvents(id, donView, limit = 20) {
 // batch-2 near-owner policy: a moderator running the stream needs the same
 // donation picture as the owner. Only the key itself stays owner-only.
 async function donationView(id, limit) {
-  if (donofa.hasKey(id)) {
-    return { donations: recentDonations(id, limit), donations_source: 'donofa', donofa_public: null };
+  const hasDonofa = donofa.hasKey(id);
+  const hasReymit = reymit.hasToken(id);
+  if (hasDonofa || hasReymit) {
+    return {
+      donations: recentDonations(id, limit),
+      donations_source: hasDonofa && hasReymit ? 'both' : hasReymit ? 'reymit' : 'donofa',
+      donofa_public: null,
+    };
   }
   const pub = await donofa.publicDonations(id).catch(() => null);
   if (pub) {
@@ -1027,6 +1035,45 @@ api.post('/donofa/sync', wrap(async (req, res) => {
   });
 }));
 
+// Batch 14: Reymit token (owner-only, verified against api.reymit.ir
+// before saving, sealed at rest) + donation platform selection.
+async function saveReymitToken(req, res) {
+  const token = String(req.body?.api_token ?? '').trim();
+  if (!token) throw httpError(400, 'توکن ریمیت را وارد کنید');
+  const verified = await reymit.verifyToken(token);
+  reymit.saveToken(req.channel.id, token, verified.slug);
+  auditReq(req, 'reymit_token', 'ثبت توکن ریمیت');
+  await Promise.race([
+    reymit.sync(req.channel.id).catch((e) => log('warn', 'reymit', e.message, req.channel.id)),
+    new Promise((resolve) => setTimeout(resolve, 3500)),
+  ]);
+  res.json({ ok: true, has_token: true, reymit_status: reymit.statusOf(req.channel.id) });
+}
+api.put('/reymit/token', requireOwner, donofaKeyLimit, wrap(saveReymitToken));
+api.post('/reymit/token', requireOwner, donofaKeyLimit, wrap(saveReymitToken));
+api.delete('/reymit/token', requireOwner, donofaKeyLimit, (req, res) => {
+  reymit.deleteToken(req.channel.id);
+  auditReq(req, 'reymit_token', 'حذف توکن ریمیت');
+  res.json({ ok: true });
+});
+api.post('/reymit/sync', wrap(async (req, res) => {
+  const id = req.channel.id;
+  if (!reymit.hasToken(id)) throw httpError(409, 'ابتدا توکن ریمیت را ثبت کنید');
+  await reymit.sync(id);
+  res.json({
+    ok: true, synced_at: Date.now(),
+    reymit_status: reymit.statusOf(id),
+    donations: recentDonations(id, 20),
+  });
+}));
+api.get('/donations/platform', (req, res) => {
+  res.json({
+    platform: reymit.platformOf(req.channel.id),
+    donofa: donofa.statusOf(req.channel.id),
+    reymit: reymit.statusOf(req.channel.id),
+  });
+});
+
 api.post('/telegram/link', requireOwner, wrap(async (req, res) => {
   if (!adminStore.isFlagEnabled('telegram_bot')) {
     throw httpError(503, 'ربات تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است');
@@ -1067,6 +1114,13 @@ api.get('/dashboard', wrap(async (req, res) => {
     top: topList,
     top_source: donView.donations_source,
     donofa_status: { ...donofa.statusOf(id), top_error: donofaTopError },
+    reymit_status: reymit.statusOf(id),
+    donation_platform: reymit.platformOf(id),
+    engagement: {
+      drop: engagement.activeDrop(id),
+      prediction: engagement.activePrediction(id),
+      queue: engagement.queueView(id),
+    },
     quota: quotaOf(req.channel),
     active_raffle: rafflesPolls.activeRaffle(id),
     active_poll: rafflesPolls.activePoll(id),
@@ -1183,6 +1237,11 @@ async function buildCockpitPayload(channel, role, moderatorId = null) {
     songs: songQueue(id),
     active_raffle: rafflesPolls.activeRaffle(id),
     active_poll: rafflesPolls.activePoll(id),
+    engagement: {
+      drop: engagement.activeDrop(id),
+      prediction: engagement.activePrediction(id),
+      queue: engagement.queueView(id),
+    },
     connection: heartbeat.statusOf(id),
     connections: {
       webhook: heartbeat.statusOf(id),
@@ -1583,6 +1642,92 @@ api.post('/polls/:id/close', (req, res) => {
   res.json({ ok: true, item });
 });
 
+// Batch 14 engagement: point drops, predictions, viewer queue.
+// Dashboard/cockpit control mirrors the chat commands; chat announce
+// uses the same Persian texts as bot.js.
+api.get('/engagement', (req, res) => {
+  const id = req.channel.id;
+  res.json({
+    drop: engagement.activeDrop(id),
+    prediction: engagement.activePrediction(id),
+    queue: engagement.queueView(id),
+  });
+});
+api.post('/engagement/drop', (req, res) => {
+  const id = req.channel.id;
+  const drop = engagement.startDrop(id, {
+    amount: Number(req.body?.amount), minutes: Number(req.body?.minutes) || 5,
+    claimCommand: str(req.body?.claim_command, 30) || 'دریافت',
+    maxClaims: Number(req.body?.max_claims) || 0, by: req.channel.username,
+  });
+  const prefix = getSettings(id).prefix || '!';
+  if (isFeatureEnabled(getSettings(id), 'point_drops')) {
+    bot.say(id, `🎁 دراپ امتیاز شروع شد! ${engagement.faNum(drop.amount)} امتیاز برای هر نفر؛ بزن ${prefix}${drop.claim_command} تا بگیری.`).catch(() => {});
+  }
+  realtime.publish(id, 'engagement', {});
+  res.json({ ok: true, drop });
+});
+api.post('/engagement/drop/stop', (req, res) => {
+  const drop = engagement.stopDrop(req.channel.id);
+  realtime.publish(req.channel.id, 'engagement', {});
+  res.json({ ok: true, drop });
+});
+api.post('/engagement/prediction', (req, res) => {
+  const id = req.channel.id;
+  const pred = engagement.createPrediction(id, {
+    title: str(req.body?.title, 120), options: req.body?.options, by: req.channel.username,
+  });
+  const prefix = getSettings(id).prefix || '!';
+  if (isFeatureEnabled(getSettings(id), 'predictions')) {
+    const lines = pred.options.map((o, i) => `${engagement.faNum(i + 1)}) ${o}`).join(' | ');
+    bot.say(id, `🔮 پیش‌بینی: ${pred.title} — ${lines} — شرط: ${prefix}پیش‌بینی شماره مقدار`).catch(() => {});
+  }
+  realtime.publish(id, 'engagement', {});
+  res.json({ ok: true, prediction: pred });
+});
+api.post('/engagement/prediction/lock', (req, res) => {
+  const pred = engagement.lockPrediction(req.channel.id);
+  realtime.publish(req.channel.id, 'engagement', {});
+  res.json({ ok: true, prediction: pred });
+});
+api.post('/engagement/prediction/resolve', (req, res) => {
+  const id = req.channel.id;
+  const r = engagement.resolvePrediction(id, Number(req.body?.winning_option));
+  if (isFeatureEnabled(getSettings(id), 'predictions')) {
+    const win = r.prediction.options[r.prediction.winning_option];
+    bot.say(id, r.refunded
+      ? `نتیجه پیش‌بینی «${r.prediction.title}»: ${win} — برنده‌ای نبود، شرط‌ها برگشت.`
+      : `🏆 نتیجه پیش‌بینی «${r.prediction.title}»: ${win} برنده شد!`).catch(() => {});
+  }
+  realtime.publish(id, 'engagement', {});
+  res.json({ ok: true, ...r });
+});
+api.post('/engagement/prediction/cancel', (req, res) => {
+  const r = engagement.cancelPrediction(req.channel.id);
+  realtime.publish(req.channel.id, 'engagement', {});
+  res.json({ ok: true, ...r });
+});
+api.post('/engagement/queue', (req, res) => {
+  const id = req.channel.id;
+  const action = str(req.body?.action, 20);
+  let view;
+  if (action === 'open') view = engagement.setQueueOpen(id, true, str(req.body?.title, 80));
+  else if (action === 'close') view = engagement.setQueueOpen(id, false);
+  else if (action === 'next') {
+    const r = engagement.nextInQueue(id);
+    if (r.called && isFeatureEnabled(getSettings(id), 'viewer_queue')) {
+      bot.say(id, `نفر بعد از صف: @${r.called.username}`).catch(() => {});
+    }
+    view = r.view;
+    realtime.publish(id, 'engagement', {});
+    return res.json({ ok: true, called: r.called, queue: view });
+  } else if (action === 'remove') view = engagement.removeFromQueue(id, str(req.body?.username, 40)).view;
+  else if (action === 'clear') view = engagement.clearQueue(id);
+  else throw httpError(400, 'عملیات صف نامعتبر است');
+  realtime.publish(id, 'engagement', {});
+  res.json({ ok: true, queue: view });
+});
+
 const parseAliases = (value) => {
   try {
     const parsed = JSON.parse(value || '[]');
@@ -1892,7 +2037,14 @@ api.put('/donations/settings', (req, res) => {
     if (!Number.isInteger(m) || m < 0 || m > 1e12) throw httpError(400, 'حداقل مبلغ هشدار نامعتبر است');
     patch.min_alert_amount = m;
   }
+  if (b.platform !== undefined) {
+    if (!['donofa', 'reymit', 'both'].includes(b.platform)) throw httpError(400, 'پلتفرم دونیت نامعتبر است');
+    patch.platform = b.platform;
+  }
   const saved = donofa.saveSettings(req.channel.id, patch);
+  if (saved.platform !== 'donofa' && reymit.hasToken(req.channel.id)) {
+    reymit.sync(req.channel.id).catch((e) => log('warn', 'reymit', e.message, req.channel.id));
+  }
   auditReq(req, 'donation_settings', 'ویرایش تنظیمات دونیت و هدف');
   res.json(saved);
 });

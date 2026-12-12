@@ -11,6 +11,10 @@ const DEFAULT_FEATURES = {
   donofa_thanks: true,
   loyalty: true,
   raffles_polls: true,
+  // Batch 14 (BotRix-style engagement).
+  point_drops: true,
+  predictions: true,
+  viewer_queue: true,
 };
 const CHANNEL_STANDALONE_FEATURES = new Set(['song_queue', 'telegram_bot', 'ai_support', 'tts']);
 const DEFAULT_SETTINGS = {

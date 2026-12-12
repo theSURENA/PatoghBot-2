@@ -327,6 +327,7 @@ try {
     pruneLogs();
     setInterval(pruneLogs, DAY).unref();
     donofa.start();
+    require('./reymit').start();
     telegram.start();
     poller.start();
     heartbeat.start();

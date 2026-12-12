@@ -21,6 +21,9 @@ const bugReports = require('./bug-reports');
 const songs = require('./songs');
 const youtube = require('./youtube');
 const directory = require('./streamer-directory');
+const engagement = require('./engagement');
+const variables = require('./variables');
+const customCommands = require('./custom-commands');
 
 // The bot account sends and deletes chat as a moderator the streamer added in their own chat.
 const cooldowns = new Map();
@@ -70,6 +73,9 @@ const LOYALTY_COMMANDS = new Set([
 const RAFFLE_POLL_COMMANDS = new Set(['enter', 'vote', 'rafflecmd', 'pollcmd']);
 const LIVE_RATE_COMMANDS = new Set(['usd', 'eur', 'fx', 'coin', 'gold', 'usdt', 'btc', 'eth', 'weather', 'time', 'date']);
 const SONG_COMMANDS = new Set(['songrequest', 'currentsong', 'songqueue', 'songskip', 'wrongsong', 'songpause', 'songresume', 'songvol', 'songstop']);
+const DROP_COMMANDS = new Set(['pdrops']);
+const PREDICTION_COMMANDS = new Set(['bet']);
+const QUEUE_COMMANDS = new Set(['joinq', 'leaveq', 'posq', 'queuecmd']);
 
 const BUILTIN_CATALOG = [
   { key: 'commands', name: 'راهنما', aliases: ['help', 'دستورات', 'commands'], role: 'all', category: 'عمومی', description: 'فهرست دستورهای فعال کانال', example: '!راهنما' },
@@ -137,6 +143,17 @@ const BUILTIN_CATALOG = [
   { key: 'songresume', name: 'ادامه‌آهنگ', aliases: ['songresume'], role: 'moderator', category: 'صف آهنگ', description: 'ادامه پخش آهنگ (ماد و استریمر)', example: '!ادامه‌آهنگ' },
   { key: 'songvol', name: 'صدای‌آهنگ', aliases: ['songvol', 'volume'], role: 'moderator', category: 'صف آهنگ', description: 'تنظیم صدای پخش آهنگ از ۰ تا ۱۰۰ (ماد و استریمر)', example: '!صدای‌آهنگ 60' },
   { key: 'songstop', name: 'قطع‌آهنگ', aliases: ['songstop'], role: 'moderator', category: 'صف آهنگ', description: 'قطع پخش و خالی‌کردن صف آهنگ (ماد و استریمر)', example: '!قطع‌آهنگ' },
+  { key: 'followage', name: 'followage', aliases: ['فالوایح', 'ازکی‌فالو'], role: 'all', category: 'استریم', description: 'از کی کانال را فالو کرده‌ای (از رویداد فالو یا اولین حضور در چت)', example: '!followage' },
+  { key: 'followers', name: 'فالوورها', aliases: ['followers', 'فالوور'], role: 'all', category: 'استریم', description: 'تعداد فالوورهای کانال', example: '!فالوورها' },
+  { key: 'pdrops', name: 'دراپ', aliases: ['pdrops', 'pointdrop'], role: 'moderator', category: 'تعامل و سرگرمی', description: 'دراپ امتیاز: ماد شروع می‌کند، بیننده‌ها با دستور دریافت می‌گیرند', example: '!دراپ 100 5' },
+  { key: 'bet', name: 'پیش‌بینی', aliases: ['bet', 'prediction'], role: 'all', category: 'تعامل و سرگرمی', description: 'پیش‌بینی با امتیاز: ساخت با ماد، شرط با بیننده‌ها، پرداخت متناسب', example: '!پیش‌بینی 1 50' },
+  { key: 'joinq', name: 'ورودصف', aliases: ['joinq', 'ورودبه‌صف'], role: 'all', category: 'تعامل و سرگرمی', description: 'ورود به صف بیننده‌ها (بازی با بیننده و…)', example: '!ورودصف' },
+  { key: 'leaveq', name: 'خروج‌ازصف', aliases: ['leaveq'], role: 'all', category: 'تعامل و سرگرمی', description: 'خروج از صف بیننده‌ها', example: '!خروج‌ازصف' },
+  { key: 'posq', name: 'جای‌صف', aliases: ['posq', 'موقعیت‌صف'], role: 'all', category: 'تعامل و سرگرمی', description: 'جایگاه شما در صف بیننده‌ها', example: '!جای‌صف' },
+  { key: 'queuecmd', name: 'مدیریت‌صف', aliases: ['queuecmd', 'openq', 'closeq', 'nextq'], role: 'moderator', category: 'تعامل و سرگرمی', description: 'باز/بسته‌کردن صف و صدا زدن نفر بعد (ماد و استریمر)', example: '!مدیریت‌صف باز' },
+  { key: 'addcom', name: 'addcom', aliases: ['ساخت‌دستور'], role: 'moderator', category: 'ابزار', description: 'ساخت دستور سفارشی از داخل چت با متغیرها (ماد و استریمر)', example: '!addcom سلام درود $(sender)' },
+  { key: 'editcom', name: 'editcom', aliases: ['ویرایش‌دستور'], role: 'moderator', category: 'ابزار', description: 'ویرایش دستور سفارشی از داخل چت (ماد و استریمر)', example: '!editcom سلام پاسخ تازه' },
+  { key: 'delcom', name: 'delcom', aliases: ['حذف‌دستور'], role: 'moderator', category: 'ابزار', description: 'حذف دستور سفارشی از داخل چت (ماد و استریمر)', example: '!delcom سلام' },
 ];
 
 const POEMS = [
@@ -437,23 +454,19 @@ function canUseCommand(channelId, sender, role) {
   return role === 'broadcaster' && broadcaster;
 }
 
-function expandCommand(template, channelId, sender, cmd, count) {
-  const channel = getChannel(channelId);
-  const state = db.prepare('SELECT title, category_name, viewers FROM live_state WHERE channel_id = ?').get(channelId) || {};
-  return String(template)
-    .replaceAll('{user}', String(sender.username || ''))
-    .replaceAll('{channel}', String(channel?.slug || ''))
-    .replaceAll('{title}', String(state.title || '—'))
-    .replaceAll('{category}', String(state.category_name || '—'))
-    .replaceAll('{viewers}', String(state.viewers || 0))
-    .replaceAll('{counter}', String(count))
-    .replace(/\{random:(\d+)-(\d+)\}/g, (match, lowText, highText) => {
-      const low = Number(lowText);
-      const high = Number(highText);
-      if (!Number.isSafeInteger(low) || !Number.isSafeInteger(high) || high < low || high - low > 1000000) return match;
-      return String(low + crypto.randomInt(high - low + 1));
-    })
-    .slice(0, 500);
+// Batch 14: full BotRix-style variables engine (server/variables.js);
+// legacy {user}/{counter}/{random:a-b} placeholders still work there.
+async function expandCommand(template, channelId, sender, cmd, count, args = []) {
+  return variables.expand(template, {
+    channelId, sender, args, count,
+    bumpCount: (delta) => {
+      if (!cmd?.id) return count;
+      db.prepare('UPDATE commands SET uses = MAX(0, uses + ?) WHERE id = ? AND channel_id = ?')
+        .run(delta, cmd.id, channelId);
+      return db.prepare('SELECT uses FROM commands WHERE id = ? AND channel_id = ?')
+        .get(cmd.id, channelId)?.uses ?? count;
+    },
+  });
 }
 
 function formatToman(n) {
@@ -591,7 +604,166 @@ function shoutoutReply(channelId, sender, settings, args) {
   return bits.join(' | ').slice(0, 500);
 }
 
-async function builtinReply(channelId, sender, command, settings, args) {
+// --- Batch 14 engagement handlers (drops / predictions / queue / com) ---
+const faN = engagement.faNum;
+
+function handleDropCommand(channelId, sender, settings, args) {
+  const sub = String(args[0] || '').toLowerCase();
+  if (sub === 'وضعیت' || sub === 'status') {
+    const d = engagement.activeDrop(channelId);
+    return d
+      ? `دراپ فعال: ${faN(d.amount)} امتیاز، ${faN(d.claims)} نفر گرفته‌اند؛ برای گرفتن بزن ${settings.prefix}${d.claim_command}`
+      : 'دراپ فعالی نیست.';
+  }
+  if (sub === 'پایان' || sub === 'stop' || sub === 'تمام') {
+    const d = engagement.stopDrop(channelId);
+    return d ? `دراپ تمام شد؛ ${faN(d.claims)} نفر ${faN(d.amount)} امتیاز گرفتند.` : 'دراپ فعالی نیست.';
+  }
+  const amount = Number(args[0]);
+  const minutes = Number(args[1]) || 5;
+  const claim = args[2] || 'دریافت';
+  try {
+    const d = engagement.startDrop(channelId, { amount, minutes, claimCommand: claim, by: sender.username });
+    realtime.publish(channelId, 'engagement', {});
+    return `🎁 دراپ امتیاز شروع شد! ${faN(d.amount)} امتیاز برای هر نفر؛ تا ${faN(minutes)} دقیقه دیگر بزن ${settings.prefix}${d.claim_command} تا بگیری.`;
+  } catch (e) { return e.message; }
+}
+
+function predictionText(pred, settings) {
+  const lines = pred.options.map((o, i) =>
+    `${faN(i + 1)}) ${o} — ${faN(pred.pools[i])} امتیاز`);
+  return `🔮 پیش‌بینی: ${pred.title}\n${lines.join('\n')}\nشرط: ${settings.prefix}پیش‌بینی شماره گزینه مقدار (مثال: ${settings.prefix}پیش‌بینی 1 50)`;
+}
+
+function handleBetCommand(channelId, sender, settings, args) {
+  const isMod = canUseCommand(channelId, sender, 'moderator');
+  const sub = String(args[0] || '').toLowerCase();
+  try {
+    if (sub === 'ساخت' || sub === 'create') {
+      if (!isMod) return 'ساخت پیش‌بینی فقط برای ماد و استریمر است.';
+      const rest = args.slice(1).join(' ');
+      const [title, ...opts] = rest.split('|').map((s) => s.trim());
+      const pred = engagement.createPrediction(channelId, { title, options: opts, by: sender.username });
+      realtime.publish(channelId, 'engagement', {});
+      return predictionText(pred, settings);
+    }
+    if (sub === 'بستن' || sub === 'lock' || sub === 'قفل') {
+      if (!isMod) return 'بستن پیش‌بینی فقط برای ماد و استریمر است.';
+      const pred = engagement.lockPrediction(channelId);
+      realtime.publish(channelId, 'engagement', {});
+      return `شرط‌بندی بسته شد. مجموع استخر: ${faN(pred.total_pool)} امتیاز از ${faN(pred.bettors)} نفر.`;
+    }
+    if (sub === 'نتیجه' || sub === 'result') {
+      if (!isMod) return 'اعلام نتیجه فقط برای ماد و استریمر است.';
+      const { prediction, payouts, refunded } = engagement.resolvePrediction(channelId, Number(args[1]) - 1);
+      realtime.publish(channelId, 'engagement', {});
+      const win = prediction.options[prediction.winning_option];
+      if (refunded) return `نتیجه پیش‌بینی «${prediction.title}»: ${win} — برنده‌ای نبود، همه شرط‌ها برگشت.`;
+      const top = payouts.sort((a, b) => b.amount - a.amount).slice(0, 5)
+        .map((p) => `@${p.username} ${faN(p.amount)}`).join('، ');
+      return `🏆 نتیجه پیش‌بینی «${prediction.title}»: ${win} برنده شد! پرداخت‌ها: ${top}`;
+    }
+    if (sub === 'لغو' || sub === 'cancel') {
+      if (!isMod) return 'لغو پیش‌بینی فقط برای ماد و استریمر است.';
+      const r = engagement.cancelPrediction(channelId);
+      realtime.publish(channelId, 'engagement', {});
+      return `پیش‌بینی لغو شد؛ ${faN(r.total)} امتیاز به ${faN(r.refunded)} نفر برگشت.`;
+    }
+    if (!args.length || sub === 'وضعیت' || sub === 'status') {
+      const pred = engagement.activePrediction(channelId);
+      return pred ? predictionText(pred, settings) : 'پیش‌بینی فعالی نیست.';
+    }
+    const r = engagement.placeBet(channelId, sender, Number(args[0]) - 1, Number(args[1]));
+    realtime.publish(channelId, 'engagement', {});
+    return `@${sender.username} شرطت ثبت شد: ${faN(r.amount)} امتیاز روی «${r.option}». استخر تا الان ${faN(r.prediction.total_pool)} امتیاز.`;
+  } catch (e) { return e.message; }
+}
+
+function handleQueueCommand(channelId, sender, settings, command, args, invoked) {
+  try {
+    if (command === 'joinq') {
+      const r = engagement.joinQueue(channelId, sender, args.join(' '));
+      realtime.publish(channelId, 'engagement', {});
+      return r.already
+        ? `@${sender.username} از قبل توی صف هستی؛ جایگاهت ${faN(r.entry.position)} از ${faN(r.view.total)} نفر.`
+        : `@${sender.username} وارد صف شدی؛ جایگاهت ${faN(r.entry.position)} از ${faN(r.view.total)} نفر.`;
+    }
+    if (command === 'leaveq') {
+      const r = engagement.leaveQueue(channelId, sender);
+      realtime.publish(channelId, 'engagement', {});
+      return r.removed ? `@${sender.username} از صف خارج شدی.` : `@${sender.username} توی صف نیستی.`;
+    }
+    if (command === 'posq') {
+      const r = engagement.queuePosition(channelId, sender);
+      return r.entry
+        ? `@${sender.username} جایگاهت در صف ${faN(r.entry.position)} از ${faN(r.view.total)} نفر است.`
+        : `@${sender.username} توی صف نیستی؛ با ${settings.prefix}ورودصف وارد شو.`;
+    }
+    // queuecmd (moderator)
+    let sub = String(args[0] || '').toLowerCase();
+    if (invoked === 'openq') sub = 'باز';
+    if (invoked === 'closeq') sub = 'بسته';
+    if (invoked === 'nextq') sub = 'بعد';
+    if (sub === 'باز' || sub === 'open') {
+      const v = engagement.setQueueOpen(channelId, true, args.slice(1).join(' '));
+      realtime.publish(channelId, 'engagement', {});
+      return `صف باز شد${v.title ? ` (${v.title})` : ''}؛ با ${settings.prefix}ورودصف وارد شوید.`;
+    }
+    if (sub === 'بسته' || sub === 'close') {
+      engagement.setQueueOpen(channelId, false);
+      realtime.publish(channelId, 'engagement', {});
+      return 'صف بسته شد.';
+    }
+    if (sub === 'بعد' || sub === 'next') {
+      const r = engagement.nextInQueue(channelId);
+      realtime.publish(channelId, 'engagement', {});
+      return r.called
+        ? `نفر بعد: @${r.called.username}${r.called.note ? ` (${r.called.note})` : ''} — ${faN(r.view.total)} نفر در صف مانده‌اند.`
+        : 'صف خالی است.';
+    }
+    if (sub === 'حذف' || sub === 'remove') {
+      const r = engagement.removeFromQueue(channelId, args[1]);
+      realtime.publish(channelId, 'engagement', {});
+      return r.removed ? `@${String(args[1]).replace(/^@/, '')} از صف حذف شد.` : 'چنین کاربری در صف نیست.';
+    }
+    if (sub === 'خالی' || sub === 'clear') {
+      engagement.clearQueue(channelId);
+      realtime.publish(channelId, 'engagement', {});
+      return 'صف خالی شد.';
+    }
+    const v = engagement.queueView(channelId);
+    const list = v.entries.slice(0, 10).map((e) => `${faN(e.position)}. @${e.username}`).join('، ');
+    return v.total
+      ? `صف (${v.is_open ? 'باز' : 'بسته'}) — ${faN(v.total)} نفر: ${list}`
+      : `صف ${v.is_open ? 'باز' : 'بسته'} و خالی است.`;
+  } catch (e) { return e.message; }
+}
+
+function handleCustomComCommand(channelId, sender, settings, command, args) {
+  const trigger = String(args[0] || '').trim().toLowerCase();
+  try {
+    if (command === 'delcom') {
+      if (!trigger) return `روش استفاده: ${settings.prefix}delcom نام‌دستور`;
+      const removed = customCommands.remove(channelId, trigger)
+        || db.prepare('DELETE FROM commands WHERE channel_id = ? AND name = ?').run(channelId, trigger).changes > 0;
+      return removed ? `دستور ${settings.prefix}${trigger} حذف شد.` : 'چنین دستوری پیدا نشد.';
+    }
+    const response = args.slice(1).join(' ').trim();
+    if (!trigger || !response) {
+      return `روش استفاده: ${settings.prefix}${command} نام‌دستور متن پاسخ — متغیرها: $(sender) $(variable) $(points) $(random 1 100)`;
+    }
+    if (BUILTIN_COMMANDS.has(trigger)) return 'این نام با یک دستور داخلی تداخل دارد؛ نام دیگری انتخاب کن.';
+    if (command === 'editcom'
+      && !customCommands.list(channelId).some((c) => c.trigger === trigger)
+      && !db.prepare('SELECT 1 FROM commands WHERE channel_id = ? AND name = ?').get(channelId, trigger)) {
+      return 'چنین دستوری نیست؛ با addcom بسازش.';
+    }
+    customCommands.add(channelId, trigger, response, sender.username);
+    return `دستور ${settings.prefix}${trigger} ${command === 'editcom' ? 'به‌روز' : 'ساخته'} شد.`;
+  } catch (e) { return e.message; }
+}
+
+async function builtinReply(channelId, sender, command, settings, args, invoked = '') {
   const channel = getChannel(channelId);
   const user = db.prepare('SELECT points, experience, streak_days, watch_tickets, watch_progress_ms FROM users WHERE channel_id = ? AND kick_user_id = ?').get(channelId, sender.id);
   const state = db.prepare('SELECT is_live, title, category_name, viewers, started_at FROM live_state WHERE channel_id = ?').get(channelId) || {};
@@ -599,6 +771,26 @@ async function builtinReply(channelId, sender, command, settings, args) {
 
   if (command === 'shoutout') {
     return shoutoutReply(channelId, sender, settings, args);
+  }
+  if (command === 'followage') {
+    const fa = engagement.followageOf(channelId, sender);
+    if (!fa) return `@${sender.username} هنوز سابقه فالو یا حضوری از تو در این کانال ثبت نشده است.`;
+    const dur = engagement.durationFa(Date.now() - fa.since);
+    return fa.source === 'follow_event'
+      ? `@${sender.username} ${dur} است که ${channel?.username || 'کانال'} را فالو کرده‌ای.`
+      : `@${sender.username} تاریخ دقیق فالو در دسترس نیست؛ از اولین حضورت در چت ${dur} می‌گذرد.`;
+  }
+  if (command === 'followers') {
+    const chan = db.prepare('SELECT followers_count, followers_updated_at FROM channels WHERE id = ?').get(channelId);
+    return chan?.followers_updated_at
+      ? `${channel?.username || 'کانال'} ${faN(chan.followers_count)} فالوور دارد.`
+      : 'تعداد فالوورها هنوز از کیک گرفته نشده است.';
+  }
+  if (command === 'pdrops') return handleDropCommand(channelId, sender, settings, args);
+  if (command === 'bet') return handleBetCommand(channelId, sender, settings, args);
+  if (QUEUE_COMMANDS.has(command)) return handleQueueCommand(channelId, sender, settings, command, args, invoked);
+  if (['addcom', 'editcom', 'delcom'].includes(command)) {
+    return handleCustomComCommand(channelId, sender, settings, command, args);
   }
   if (['usd', 'eur', 'fx', 'coin', 'gold', 'usdt', 'btc', 'eth'].includes(command)) {
     return rates.replyRate(command);
@@ -680,8 +872,11 @@ async function builtinReply(channelId, sender, command, settings, args) {
   }
   if (command === 'goal' || command === 'donate') {
     const donofa = require('./donofa');
-    const g = donofa.goalFor(channelId);
-    const hasDonofa = donofa.hasKey(channelId);
+    const reymit = require('./reymit');
+    const platform = reymit.platformOf(channelId);
+    const reymitGoal = platform !== 'donofa' ? reymit.statusOf(channelId).goal : null;
+    const g = (platform === 'reymit' && reymitGoal) ? { ...reymitGoal, custom: false } : donofa.goalFor(channelId);
+    const hasDonofa = donofa.hasKey(channelId) || reymit.hasToken(channelId);
     if (!hasDonofa && g.source !== 'public' && !g.custom) {
       // Honest no-key state — never «۰ تومان جمع شده» for an unconnected
       // channel. Warm the public-page cache for the next ask.
@@ -1001,6 +1196,9 @@ async function runCommand(channelId, sender, content) {
       logLoudOnce(channelId, 'gate:song_queue', 'warn', 'bot', `دستور ${name} رسید اما صف آهنگ خاموش است`, 10 * 60e3);
       return;
     }
+    if (DROP_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'point_drops')) return;
+    if (PREDICTION_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'predictions')) return;
+    if (QUEUE_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'viewer_queue')) return;
     const entryMeta = BUILTIN_CATALOG.find((b) => b.key === builtin);
     const ov = (settings.builtin_overrides && settings.builtin_overrides[builtin]) || {};
     if (ov.enabled === false) {
@@ -1062,16 +1260,41 @@ async function runCommand(channelId, sender, content) {
       return;
     }
 
-    const text = await builtinReply(channelId, sender, builtin, settings, parts);
+    const text = await builtinReply(channelId, sender, builtin, settings, parts, name);
     if (text) await sendReply(channelId, text, name);
     return;
   }
 
-  // Code-defined custom commands (server/custom-commands.js — owned by
-  // another agent): tried after the builtins, before the DB custom
-  // commands. Guarded so a missing or broken module never breaks the
-  // dispatcher.
-  try { const cc = require('./custom-commands'); const r = cc.match(text); if (r) return r; } catch {}
+  // Point-drop claim: the claim word is streamer-chosen, so it is matched
+  // here (after builtins, which always win a name clash).
+  if (isFeatureEnabled(settings, 'point_drops')) {
+    const drop = engagement.activeDrop(channelId);
+    if (drop && name === drop.claim_command) {
+      if (await maybeExplainNotMod(channelId, settings)) return;
+      const r = engagement.claimDrop(channelId, sender);
+      if (r.claimed) {
+        realtime.publish(channelId, 'engagement', {});
+        await sendReply(channelId, `@${sender.username} ${faN(r.amount)} امتیاز دراپ را گرفتی! (${faN(r.claims)} نفر تا الان)`, name);
+      } else if (r.reason === 'already') {
+        await sendReply(channelId, `@${sender.username} این دراپ را قبلاً گرفته‌ای.`, name);
+      } else if (r.reason === 'full') {
+        await sendReply(channelId, 'ظرفیت این دراپ تمام شده است.', name);
+      }
+      return;
+    }
+  }
+
+  // Chat-created custom commands (!addcom, server/custom-commands.js):
+  // channel-scoped, variables expanded, tried after builtins and before
+  // the dashboard DB commands.
+  const ccResponse = customCommands.match(parts.length ? `${name} ${parts.join(' ')}` : name, channelId);
+  if (ccResponse) {
+    if (await maybeExplainNotMod(channelId, settings)) return;
+    await sendReply(channelId, await variables.expand(ccResponse, {
+      channelId, sender, args: parts, count: 0,
+    }), name);
+    return;
+  }
 
   // Social commands (!اینستا/!insta, !ایکس/!x, !تلگرام, !یوتیوب,
   // !دیسکورد/discord): built from the saved accounts; silent when unset.
@@ -1097,7 +1320,7 @@ async function runCommand(channelId, sender, content) {
     userCooldowns.set(userKey, now);
     db.prepare('UPDATE commands SET uses = uses + 1 WHERE id = ? AND channel_id = ?').run(cmd.id, channelId);
     const count = db.prepare('SELECT uses FROM commands WHERE id = ? AND channel_id = ?').get(cmd.id, channelId)?.uses || 0;
-    await sendReply(channelId, expandCommand(cmd.response, channelId, sender, cmd, count), name);
+    await sendReply(channelId, await expandCommand(cmd.response, channelId, sender, cmd, count, parts), name);
     return;
   }
 
@@ -1110,7 +1333,7 @@ async function runCommand(channelId, sender, content) {
     cooldowns.set(key, now);
     db.prepare('UPDATE global_commands SET uses = uses + 1 WHERE id = ?').run(globalCmd.id);
     const count = Number(globalCmd.uses || 0) + 1;
-    await sendReply(channelId, expandCommand(globalCmd.response, channelId, sender, globalCmd, count), name);
+    await sendReply(channelId, await expandCommand(globalCmd.response, channelId, sender, globalCmd, count, parts), name);
   }
 }
 

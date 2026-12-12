@@ -943,6 +943,7 @@ function getSettings(channelId) {
     goal_target: row?.goal_target || 0,
     thanks_text: row?.thanks_text || '',
     min_alert_amount: row?.min_alert_amount || 0,
+    platform: ['donofa', 'reymit', 'both'].includes(row?.platform) ? row.platform : 'donofa',
   };
 }
 
@@ -953,12 +954,14 @@ function saveSettings(channelId, patch) {
     goal_target: patch.goal_target !== undefined ? patch.goal_target : cur.goal_target,
     thanks_text: patch.thanks_text !== undefined ? patch.thanks_text : cur.thanks_text,
     min_alert_amount: patch.min_alert_amount !== undefined ? patch.min_alert_amount : cur.min_alert_amount,
+    platform: ['donofa', 'reymit', 'both'].includes(patch.platform) ? patch.platform : cur.platform,
   };
-  db.prepare(`INSERT INTO donation_settings (channel_id, goal_title, goal_target, thanks_text, min_alert_amount, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?)
+  db.prepare(`INSERT INTO donation_settings (channel_id, goal_title, goal_target, thanks_text, min_alert_amount, platform, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(channel_id) DO UPDATE SET goal_title = excluded.goal_title, goal_target = excluded.goal_target,
-      thanks_text = excluded.thanks_text, min_alert_amount = excluded.min_alert_amount, updated_at = excluded.updated_at`)
-    .run(channelId, next.goal_title, next.goal_target, next.thanks_text, next.min_alert_amount, Date.now());
+      thanks_text = excluded.thanks_text, min_alert_amount = excluded.min_alert_amount,
+      platform = excluded.platform, updated_at = excluded.updated_at`)
+    .run(channelId, next.goal_title, next.goal_target, next.thanks_text, next.min_alert_amount, next.platform, Date.now());
   return next;
 }
 

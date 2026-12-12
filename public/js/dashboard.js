@@ -993,7 +993,7 @@
       dons.append(el('small', 'muted donofa-source-note', 'از صفحه عمومی دونوفا — برای لیست کامل کلید دونوفا رو ثبت کن'));
     }
     d.donations.forEach((x) => {
-      const who = el('span', 'sensitive', `${x.donor}${x.message ? ` — ${x.message}` : ''}`);
+      const who = el('span', 'sensitive', `${x.donor}${x.source === 'reymit' ? ' (ریمیت)' : ''}${x.message ? ` — ${x.message}` : ''}`);
       who.append(el('small', 'muted don-date', x.created_at && x.time_known !== 0
         ? ` · ${ago(x.created_at)} · ${dateTimeText(x.created_at)}` : ' · زمان نامشخص'));
       dons.append(line(who, el('span', 'num sensitive', `${fmt(x.amount)} تومان`)));
@@ -2286,6 +2286,7 @@
     const [r, p] = await Promise.all([api('/raffles').catch(() => ({})), api('/polls').catch(() => ({}))]);
     renderRaffleState(r.active, r.items);
     renderPollState(p.active, p.items);
+    loadEngagement();
   }
 
   async function loadDonationSettings() {
@@ -2295,7 +2296,117 @@
       $('#goalTargetIn').value = s.goal_target || '';
       $('#thanksTextIn').value = s.thanks_text || '';
       $('#minAlertIn').value = s.min_alert_amount || '';
+      applyDonationPlatform(s.platform || 'donofa');
     } catch (e) { /* donation settings are optional */ }
+    loadReymitStatus();
+  }
+
+  function applyDonationPlatform(platform) {
+    document.querySelectorAll('#donPlatformSeg button').forEach((b) => {
+      const on = b.dataset.platform === platform;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  async function loadReymitStatus() {
+    const note = $('#reymitStatusNote');
+    if (!note || demoMode) return;
+    try {
+      const d = await api('/donations/platform');
+      applyDonationPlatform(d.platform || 'donofa');
+      const r = d.reymit || {};
+      note.textContent = r.configured
+        ? `ریمیت وصل است${r.slug ? ` (${r.slug})` : ''}${r.last_sync_at ? ` — آخرین همگام‌سازی ${new Date(r.last_sync_at).toLocaleTimeString('fa-IR')}` : ''}${r.error ? ` — خطا: ${r.error}` : ''}`
+        : 'ریمیت: توکن ثبت نشده است.';
+    } catch (e) { /* status is best-effort */ }
+  }
+
+  // --- Batch 14 engagement cards ---
+  const faNum = (n) => Number(n || 0).toLocaleString('fa-IR');
+  function renderEngagement(eng) {
+    const dropBox = $('#activeDropBox');
+    if (dropBox) {
+      dropBox.replaceChildren();
+      if (eng?.drop) {
+        dropBox.append(el('p', 'muted', `دراپ فعال: ${faNum(eng.drop.amount)} امتیاز — ${faNum(eng.drop.claims)} نفر گرفته‌اند (دستور: !${eng.drop.claim_command})`));
+        const stop = el('button', 'btn sm ghost', 'پایان دراپ');
+        stop.type = 'button';
+        stop.addEventListener('click', () => run(async () => {
+          await api('/engagement/drop/stop', { method: 'POST' });
+          toast('دراپ تمام شد');
+          await loadEngagement();
+        }));
+        dropBox.append(stop);
+      } else {
+        dropBox.append(el('p', 'muted', 'دراپ فعالی نیست.'));
+      }
+    }
+    const predBox = $('#activePredictionBox');
+    if (predBox) {
+      predBox.replaceChildren();
+      const pred = eng?.prediction;
+      if (pred) {
+        predBox.append(el('p', '', `🔮 ${pred.title} — استخر ${faNum(pred.total_pool)} امتیاز از ${faNum(pred.bettors)} نفر (${pred.status === 'locked' ? 'شرط‌بندی بسته' : 'شرط‌بندی باز'})`));
+        pred.options.forEach((o, i) => {
+          const row = el('div', 'row between u-mt10');
+          row.append(el('span', '', `${faNum(i + 1)}) ${o} — ${faNum(pred.pools[i])} امتیاز`));
+          const win = el('button', 'btn sm ghost', 'برنده شد');
+          win.type = 'button';
+          win.addEventListener('click', () => run(async () => {
+            await api('/engagement/prediction/resolve', { method: 'POST', body: { winning_option: i } });
+            toast('نتیجه پیش‌بینی اعلام و پرداخت شد');
+            await loadEngagement();
+          }));
+          row.append(win);
+          predBox.append(row);
+        });
+        const actions = el('div', 'row u-mt10');
+        const lock = el('button', 'btn sm ghost', 'بستن شرط‌بندی');
+        lock.type = 'button';
+        lock.addEventListener('click', () => run(async () => {
+          await api('/engagement/prediction/lock', { method: 'POST' });
+          await loadEngagement();
+        }));
+        const cancel = el('button', 'btn sm ghost', 'لغو و بازگشت امتیازها');
+        cancel.type = 'button';
+        cancel.addEventListener('click', () => run(async () => {
+          await api('/engagement/prediction/cancel', { method: 'POST' });
+          toast('پیش‌بینی لغو و امتیازها برگشت');
+          await loadEngagement();
+        }));
+        actions.append(lock, cancel);
+        predBox.append(actions);
+      } else {
+        predBox.append(el('p', 'muted', 'پیش‌بینی فعالی نیست.'));
+      }
+    }
+    const queueBox = $('#queueBox');
+    if (queueBox) {
+      queueBox.replaceChildren();
+      const q = eng?.queue;
+      if (q) {
+        queueBox.append(el('p', 'muted', `صف ${q.is_open ? 'باز' : 'بسته'}${q.title ? ` — ${q.title}` : ''} — ${faNum(q.total)} نفر`));
+        (q.entries || []).slice(0, 20).forEach((e) => {
+          const row = el('div', 'row between u-mt10');
+          row.append(el('span', '', `${faNum(e.position)}. @${e.username}${e.note ? ` (${e.note})` : ''}`));
+          const rm = el('button', 'btn sm ghost', 'حذف');
+          rm.type = 'button';
+          rm.addEventListener('click', () => run(async () => {
+            await api('/engagement/queue', { method: 'POST', body: { action: 'remove', username: e.username } });
+            await loadEngagement();
+          }));
+          row.append(rm);
+          queueBox.append(row);
+        });
+      }
+    }
+  }
+
+  async function loadEngagement() {
+    if (demoMode) { renderEngagement(null); return; }
+    const eng = await api('/engagement').catch(() => null);
+    renderEngagement(eng);
   }
 
   $('#cmdSearch')?.addEventListener('input', () => {
@@ -2350,6 +2461,104 @@
       await loadRafflesAndPolls();
     });
   });
+
+  document.querySelectorAll('#donPlatformSeg button').forEach((b) => {
+    b.addEventListener('click', () => run(async () => {
+      if (demoMode) { applyDonationPlatform(b.dataset.platform); return; }
+      const s = await api('/donations/settings', { method: 'PUT', body: { platform: b.dataset.platform } });
+      applyDonationPlatform(s.platform || b.dataset.platform);
+      toast('پلتفرم دونیت ذخیره شد');
+      await loadDashboard();
+      loadReymitStatus();
+    }));
+  });
+
+  $('#reymitTokenForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      if (demoMode) { toast('در پیش‌نمایش توکن ثبت نمی‌شود'); return; }
+      await api('/reymit/token', { method: 'PUT', body: { api_token: $('#reymitTokenIn').value.trim() } });
+      $('#reymitTokenIn').value = '';
+      toast('توکن ریمیت ثبت و دونیت‌ها همگام شدند');
+      await loadDashboard();
+      loadReymitStatus();
+    });
+  });
+
+  $('#reymitSyncBtn')?.addEventListener('click', () => run(async () => {
+    if (demoMode) { toast('همگام‌سازی ریمیت در پیش‌نمایش انجام شد'); return; }
+    await api('/reymit/sync', { method: 'POST' });
+    toast('دونیت‌های ریمیت همگام شدند');
+    await loadDashboard();
+    loadReymitStatus();
+  }));
+
+  $('#reymitDeleteBtn')?.addEventListener('click', () => run(async () => {
+    if (demoMode) return;
+    await api('/reymit/token', { method: 'DELETE' });
+    toast('توکن ریمیت حذف شد');
+    await loadDashboard();
+    loadReymitStatus();
+  }));
+
+  $('#dropForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      if (demoMode) { toast('دراپ در پیش‌نمایش شروع شد'); return; }
+      await api('/engagement/drop', {
+        method: 'POST',
+        body: {
+          amount: Number($('#dropAmount').value),
+          minutes: Number($('#dropMinutes').value) || 5,
+          claim_command: $('#dropClaim').value.trim() || 'دریافت',
+        },
+      });
+      toast('دراپ امتیاز در چت شروع شد');
+      await loadEngagement();
+    });
+  });
+
+  $('#predictionForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      if (demoMode) { toast('پیش‌بینی در پیش‌نمایش شروع شد'); return; }
+      await api('/engagement/prediction', {
+        method: 'POST',
+        body: { title: $('#predTitle').value.trim(), options: $('#predOptions').value },
+      });
+      e.target.reset();
+      toast('پیش‌بینی در چت شروع شد');
+      await loadEngagement();
+    });
+  });
+
+  $('#queueForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    run(async () => {
+      if (demoMode) { toast('صف در پیش‌نمایش باز شد'); return; }
+      await api('/engagement/queue', { method: 'POST', body: { action: 'open', title: $('#queueTitle').value.trim() } });
+      toast('صف باز شد');
+      await loadEngagement();
+    });
+  });
+  $('#queueNextBtn')?.addEventListener('click', () => run(async () => {
+    if (demoMode) return;
+    const r = await api('/engagement/queue', { method: 'POST', body: { action: 'next' } });
+    toast(r.called ? `نفر بعد: @${r.called.username}` : 'صف خالی است');
+    await loadEngagement();
+  }));
+  $('#queueCloseBtn')?.addEventListener('click', () => run(async () => {
+    if (demoMode) return;
+    await api('/engagement/queue', { method: 'POST', body: { action: 'close' } });
+    toast('صف بسته شد');
+    await loadEngagement();
+  }));
+  $('#queueClearBtn')?.addEventListener('click', () => run(async () => {
+    if (demoMode) return;
+    await api('/engagement/queue', { method: 'POST', body: { action: 'clear' } });
+    toast('صف خالی شد');
+    await loadEngagement();
+  }));
 
   $('#syncDonofaBtn')?.addEventListener('click', () => run(async () => {
     if (demoMode) { toast('همگام‌سازی دونوفا در پیش‌نمایش انجام شد'); return; }

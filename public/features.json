@@ -355,6 +355,51 @@
       "icon": "layers",
       "spec": "",
       "note_fa": "پکیج کامل ویجت قابل تنظیم برای OBS؛ در حال ساخت."
+    },
+    {
+      "id": "reymit-donations",
+      "name_fa": "دونیت ریمیت کنار دونوفا",
+      "status": "live",
+      "group": "works",
+      "icon": "heart",
+      "spec": "۱۴",
+      "note_fa": "انتخاب پلتفرم دونیت: دونوفا، ریمیت یا هر دو؛ دونیت‌های ریمیت با توکن رسمی API خوانده می‌شوند."
+    },
+    {
+      "id": "point-drops",
+      "name_fa": "دراپ امتیاز",
+      "status": "live",
+      "group": "works",
+      "icon": "gift",
+      "spec": "۱۴",
+      "note_fa": "ماد دراپ شروع می‌کند و بیننده‌ها با یک دستور امتیاز می‌گیرند."
+    },
+    {
+      "id": "predictions",
+      "name_fa": "پیش‌بینی با امتیاز",
+      "status": "live",
+      "group": "works",
+      "icon": "target",
+      "spec": "۱۴",
+      "note_fa": "شرط‌بندی امتیازی بیننده‌ها و پرداخت متناسب به برنده‌ها."
+    },
+    {
+      "id": "viewer-queue",
+      "name_fa": "صف بیننده‌ها",
+      "status": "live",
+      "group": "works",
+      "icon": "users",
+      "spec": "۱۴",
+      "note_fa": "صف ورود بیننده‌ها برای بازی با استریمر و مدیریت آن از چت و داشبورد."
+    },
+    {
+      "id": "command-variables",
+      "name_fa": "متغیرهای دستور سفارشی",
+      "status": "live",
+      "group": "works",
+      "icon": "code",
+      "spec": "۱۴",
+      "note_fa": "ساخت دستور از چت با !addcom و متغیرهایی مثل $(sender) و $(points)."
     }
   ]
 }

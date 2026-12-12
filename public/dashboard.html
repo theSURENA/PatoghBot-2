@@ -455,6 +455,24 @@
               <div id="top"></div>
             </div>
             <div class="card">
+              <h3>پلتفرم دونیت</h3>
+              <div class="seg" id="donPlatformSeg" role="group" aria-label="پلتفرم دونیت">
+                <button type="button" data-platform="donofa" class="active">دونوفا</button>
+                <button type="button" data-platform="reymit">ریمیت</button>
+                <button type="button" data-platform="both">هر دو</button>
+              </div>
+              <p class="muted u-fs13 u-mt10" id="reymitStatusNote">ریمیت: توکن ثبت نشده است.</p>
+              <form class="stack" id="reymitTokenForm">
+                <input id="reymitTokenIn" type="password" autocomplete="off" placeholder="توکن API ریمیت (پنل ریمیت ← تنظیمات ← متفرقه)">
+                <div class="row">
+                  <button class="btn sm" type="submit">ثبت توکن ریمیت</button>
+                  <button class="btn sm ghost" type="button" id="reymitSyncBtn">همگام‌سازی ریمیت</button>
+                  <button class="btn sm ghost" type="button" id="reymitDeleteBtn">حذف توکن</button>
+                </div>
+              </form>
+              <p class="muted u-fs13">توکن فقط روی سرور و رمزنگاری‌شده ذخیره می‌شود. دونیت‌های ریمیت با برچسب «ریمیت» کنار دونوفا در همین فهرست، هدف و برترین حامیان می‌آیند.</p>
+            </div>
+            <div class="card">
               <h3>تنظیمات هدف و تشکر</h3>
               <form class="stack" id="donGoalForm">
                 <input id="goalTitleIn" maxlength="100" placeholder="عنوان هدف (خالی = هدف دونوفا)">
@@ -532,7 +550,7 @@
         </section>
 
         <section class="dsec" id="raffles" data-feature="giveaways-polls" hidden>
-          <h2>قرعه‌کشی و نظرسنجی زنده</h2>
+          <h2>تعامل زنده: قرعه‌کشی، نظرسنجی، دراپ، پیش‌بینی و صف</h2>
           <div class="cols">
             <div class="card">
               <h3>قرعه‌کشی چت (<bdi>!شرکت</bdi>)</h3>
@@ -552,6 +570,38 @@
               </form>
               <div id="activePollBox" class="u-mt12"></div>
               <div id="pollHistory" class="u-mt12"></div>
+            </div>
+            <div class="card">
+              <h3>دراپ امتیاز (<bdi>!دراپ</bdi>)</h3>
+              <form class="stack" id="dropForm">
+                <input id="dropAmount" type="number" min="1" max="100000" placeholder="مقدار امتیاز هر نفر (مثلاً ۱۰۰)" required>
+                <input id="dropMinutes" type="number" min="1" max="120" value="5" placeholder="مدت به دقیقه">
+                <input id="dropClaim" maxlength="30" value="دریافت" placeholder="دستور دریافت در چت">
+                <button class="btn sm kick" type="submit">شروع دراپ در چت</button>
+              </form>
+              <div id="activeDropBox" class="u-mt12"></div>
+            </div>
+            <div class="card">
+              <h3>پیش‌بینی با امتیاز (<bdi>!پیش‌بینی</bdi>)</h3>
+              <form class="stack" id="predictionForm">
+                <input id="predTitle" maxlength="120" placeholder="عنوان پیش‌بینی (مثلاً: برنده بازی؟)" required>
+                <input id="predOptions" maxlength="300" placeholder="گزینه‌ها با | جدا شوند (مثلاً: می‌بریم | می‌بازیم)" required>
+                <button class="btn sm kick" type="submit">شروع پیش‌بینی در چت</button>
+              </form>
+              <div id="activePredictionBox" class="u-mt12"></div>
+            </div>
+            <div class="card">
+              <h3>صف بیننده‌ها (<bdi>!ورودصف</bdi>)</h3>
+              <form class="stack" id="queueForm">
+                <input id="queueTitle" maxlength="80" placeholder="عنوان صف (مثلاً: بازی با بیننده)">
+                <div class="row">
+                  <button class="btn sm kick" type="submit">باز کردن صف</button>
+                  <button class="btn sm ghost" type="button" id="queueNextBtn">نفر بعد</button>
+                  <button class="btn sm ghost" type="button" id="queueCloseBtn">بستن صف</button>
+                  <button class="btn sm ghost" type="button" id="queueClearBtn">خالی کردن</button>
+                </div>
+              </form>
+              <div id="queueBox" class="u-mt12"></div>
             </div>
           </div>
         </section>
@@ -772,7 +822,7 @@
 
 <script src="/js/common.js?v=13"></script>
 <script src="/js/redeem-render.js?v=1"></script>
-<script src="/js/dashboard.js?v=22"></script>
+<script src="/js/dashboard.js?v=23"></script>
 <script src="/js/support-chat.js?v=3"></script>
 <script src="/js/notifications.js?v=2"></script>
 </body>

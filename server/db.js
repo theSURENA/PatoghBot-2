@@ -437,6 +437,9 @@ for (const [table, col] of [
   ['songs', 'position REAL NOT NULL DEFAULT 0'],
   ['songs', 'played_at INTEGER'],
   ['songs', 'source TEXT NOT NULL DEFAULT \'chat\''],
+  // Batch 14: Reymit as a second donation source beside Donofa.
+  ['donations', "source TEXT NOT NULL DEFAULT 'donofa'"],
+  ['donation_settings', "platform TEXT NOT NULL DEFAULT 'donofa'"],
 ]) {
   const name = col.split(' ')[0];
   const has = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === name);
@@ -679,6 +682,76 @@ CREATE TABLE IF NOT EXISTS channel_points_sounds (
   sound_key TEXT NOT NULL,
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (channel_id, reward_id)
+);
+`);
+
+// Batch 14: Reymit token (sealed at rest like the Donofa key) + BotRix-style
+// engagement: point drops, predictions, viewer queue.
+db.exec(`
+CREATE TABLE IF NOT EXISTS reymit_keys (
+  channel_id INTEGER PRIMARY KEY,
+  api_token TEXT NOT NULL,
+  slug TEXT,
+  updated_at INTEGER NOT NULL,
+  last_sync_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS point_drops (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  amount INTEGER NOT NULL,
+  claim_command TEXT NOT NULL DEFAULT 'دریافت',
+  max_claims INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'ended')),
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  ends_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS point_drop_claims (
+  drop_id INTEGER NOT NULL,
+  channel_id INTEGER NOT NULL,
+  kick_user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (drop_id, kick_user_id)
+);
+CREATE TABLE IF NOT EXISTS predictions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  options TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'locked', 'resolved', 'cancelled')),
+  winning_option INTEGER,
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  resolved_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS prediction_bets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  prediction_id INTEGER NOT NULL,
+  channel_id INTEGER NOT NULL,
+  kick_user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  option_index INTEGER NOT NULL,
+  amount INTEGER NOT NULL,
+  payout INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  UNIQUE (prediction_id, kick_user_id)
+);
+CREATE TABLE IF NOT EXISTS queue_state (
+  channel_id INTEGER PRIMARY KEY,
+  is_open INTEGER NOT NULL DEFAULT 0,
+  title TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS queue_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  kick_user_id INTEGER NOT NULL,
+  username TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'called', 'removed')),
+  created_at INTEGER NOT NULL,
+  UNIQUE (channel_id, kick_user_id)
 );
 `);
 
