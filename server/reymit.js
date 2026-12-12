@@ -156,12 +156,31 @@ function ingest(channelId, raw, live) {
   const exact = db.prepare('SELECT id FROM donations WHERE channel_id = ? AND external_id = ?')
     .get(channelId, n.externalId);
   if (exact) return { duplicate: true };
-  // Id-less rows: same donor+amount+message+time already stored = same gift.
-  if (n.externalId.startsWith('reymit:h:')) {
-    const twin = db.prepare(`SELECT id FROM donations WHERE channel_id = ? AND source = 'reymit'
-      AND donor = ? AND amount = ? AND COALESCE(message,'') = COALESCE(?, '')
-      AND created_at = ?`).get(channelId, n.donor, n.amount, n.message, knownAt || 0);
-    if (twin) return { duplicate: true };
+  // Batch 19: alias of a merged-away duplicate, and the exact-signature
+  // twin (same donor+amount, same true time, exactly one message) even
+  // when both copies carry different real ids — mirror of Donofa.
+  try {
+    const alias = db.prepare('SELECT donation_id FROM donation_aliases WHERE channel_id = ? AND external_id = ?')
+      .get(channelId, n.externalId);
+    if (alias) return { duplicate: true };
+  } catch { /* pre-batch19 db */ }
+  const donofa = require('./donofa');
+  const twins = db.prepare("SELECT * FROM donations WHERE channel_id = ? AND source = 'reymit' AND amount = ?")
+    .all(channelId, n.amount);
+  const twin = twins.find((c) => donofa.exactSignature(c.donor, c.amount, c.message,
+    c.time_known ? c.created_at : 0, n.donor, n.amount, n.message, knownAt || 0)
+    || (n.externalId.startsWith('reymit:h:')
+      && donofa.donorKey(c.donor) === donofa.donorKey(n.donor)
+      && String(c.message || '') === String(n.message || '')
+      && c.created_at === (knownAt || 0)));
+  if (twin) {
+    // Enrich the kept row with the message if it lacked one; alias the
+    // incoming id so its path never re-inserts.
+    if (!String(twin.message || '').trim() && n.message) {
+      db.prepare('UPDATE donations SET message = ? WHERE id = ?').run(n.message, twin.id);
+    }
+    donofa.recordAlias(channelId, n.externalId, twin.id);
+    return { duplicate: true };
   }
   db.prepare(`INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at, goal_id, time_known, source)
     VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 'reymit')`)

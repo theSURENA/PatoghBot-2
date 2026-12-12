@@ -159,6 +159,7 @@ function deleteKey(channelId) {
   // the UI confirm text says so explicitly. Nothing stale may linger and
   // later be mistaken for live data.
   db.prepare('DELETE FROM donations WHERE channel_id = ?').run(channelId);
+  try { db.prepare('DELETE FROM donation_aliases WHERE channel_id = ?').run(channelId); } catch { /* pre-batch19 db */ }
   const s = state.get(channelId);
   if (s) {
     s.goal = null;
@@ -413,7 +414,13 @@ async function top(channelId) {
 // least one side lacks a real id; two different REAL ids are always two
 // donations (genuine repeats by the same donor for the same amount
 // survive).
-const donorKey = (v) => String(v || '').trim().toLowerCase();
+// Batch 19: donor identity must survive invisible differences between
+// payload copies — Arabic ي/ك vs Persian ی/ک, ZWNJ, diacritics, double
+// spaces — or the same donor never matches itself across paths.
+const donorKey = (v) => String(v || '').normalize('NFC')
+  .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+  .replace(/[\u200c\u200d\u064b-\u0652\u0640]/g, '')
+  .trim().replace(/\s+/g, ' ').toLowerCase();
 const msgKey = (v) => String(v || '').trim();
 const isHashId = (id) => String(id || '').startsWith('h:');
 const messageCompatible = (a, b) => !msgKey(a) || !msgKey(b) || msgKey(a) === msgKey(b);
@@ -422,13 +429,29 @@ const FUZZY_NEAR_MS = 10 * 60e3;
 // id-less: one donation (a naive-vs-UTC parse shift is ~3.5h).
 const FUZZY_MSG_MS = 12 * 3600e3;
 
+// Batch 19 exact signature (the screenshot pairs): same donor + amount,
+// both true times known and (near-)identical, exactly one side carrying
+// the message. Two Donofa paths stamp the same donation with two
+// different id strings, so this signature merges even when both ids are
+// "real" — a genuine repeat in the same second, same amount, one with a
+// message and one without, is far rarer than the systematic doubling.
+const EXACT_SIG_MS = 10e3;
+function exactSignature(aDonor, aAmount, aMessage, aAt, bDonor, bAmount, bMessage, bAt) {
+  if (!aAt || !bAt || Math.abs(aAt - bAt) > EXACT_SIG_MS) return false;
+  if (donorKey(aDonor) !== donorKey(bDonor) || aAmount !== bAmount) return false;
+  return (!!msgKey(aMessage)) !== (!!msgKey(bMessage));
+}
+
 function fuzzyCandidate(rows, n, knownAt) {
   const cands = rows.filter((c) => {
     if (c.external_id === n.externalId) return false;
     if (donorKey(c.donor) !== donorKey(n.donor) || c.amount !== n.amount) return false;
     if (!messageCompatible(c.message, n.message)) return false;
-    // Both sides carry a real Donofa id and they differ → distinct.
-    if (n.hasRealId && !isHashId(c.external_id)) return false;
+    // Both sides carry a real Donofa id and they differ → distinct,
+    // unless the exact screenshot signature says otherwise.
+    if (n.hasRealId && !isHashId(c.external_id)
+      && !exactSignature(c.donor, c.amount, c.message, c.time_known ? c.created_at : 0,
+        n.donor, n.amount, n.message, knownAt || 0)) return false;
     const cKnown = c.time_known && c.created_at > 0;
     if (!knownAt || !cKnown) return true; // one side has no true time to disagree
     const dt = Math.abs(c.created_at - knownAt);
@@ -468,15 +491,38 @@ function mergeFields(kept, incoming) {
 // id-DESC ordering of the equal stamps, reversed. The one exception is
 // the live socket: arrival there IS the event time. Live alerts/thanks
 // fire only for genuinely new rows, never for a merged duplicate.
+// Batch 19: ids of merged-away duplicates stay resolvable forever.
+function recordAlias(channelId, externalId, donationId) {
+  if (!externalId || !donationId) return;
+  try {
+    db.prepare(`INSERT INTO donation_aliases (channel_id, external_id, donation_id, created_at)
+      VALUES (?, ?, ?, ?) ON CONFLICT(channel_id, external_id)
+      DO UPDATE SET donation_id = excluded.donation_id`)
+      .run(channelId, String(externalId), donationId, Date.now());
+  } catch { /* alias is belt-and-braces; never break ingest */ }
+}
+function aliasTarget(channelId, externalId) {
+  try {
+    const a = db.prepare('SELECT donation_id FROM donation_aliases WHERE channel_id = ? AND external_id = ?')
+      .get(channelId, String(externalId));
+    if (!a) return null;
+    return db.prepare('SELECT * FROM donations WHERE channel_id = ? AND id = ?')
+      .get(channelId, a.donation_id) || null;
+  } catch { return null; }
+}
+
 function ingest(channelId, raw, live, opts = {}) {
   const n = normalizeDonation(raw);
   if (!n) return { skipped: true };
   const knownAt = n.at || (live ? Date.now() : null);
-  const rows = db.prepare('SELECT * FROM donations WHERE channel_id = ? AND amount = ?').all(channelId, n.amount);
+  // Donofa ingest only ever matches Donofa rows (never a Reymit twin).
+  const rows = db.prepare("SELECT * FROM donations WHERE channel_id = ? AND amount = ? AND COALESCE(source, 'donofa') = 'donofa'")
+    .all(channelId, n.amount);
   // Exact id match regardless of amount, so a corrected amount updates
-  // the row instead of colliding with the UNIQUE constraint.
+  // the row instead of colliding with the UNIQUE constraint. An alias
+  // hit means this id was merged away before — update the kept row.
   const exact = db.prepare('SELECT * FROM donations WHERE channel_id = ? AND external_id = ?')
-    .get(channelId, n.externalId) || null;
+    .get(channelId, n.externalId) || aliasTarget(channelId, n.externalId);
   const target = exact || fuzzyCandidate(rows, n, knownAt);
   let inserted = false;
   let changed = false;
@@ -494,6 +540,10 @@ function ingest(channelId, raw, live, opts = {}) {
         .run(merged.donor, merged.amount, merged.message, merged.created_at,
           merged.time_known, merged.goal_id, merged.external_id, target.id);
     }
+    // Whichever id lost the merge becomes an alias of the kept row, so
+    // its path exact-matches next poll instead of re-inserting the pair.
+    if (n.externalId !== merged.external_id) recordAlias(channelId, n.externalId, target.id);
+    if (target.external_id !== merged.external_id) recordAlias(channelId, target.external_id, target.id);
   } else {
     db.prepare(`INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at, goal_id, time_known)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -530,6 +580,34 @@ function ingest(channelId, raw, live, opts = {}) {
     scheduleGoalRefresh(channelId);
   }
   return { inserted, updated: !inserted, merged: !!target && !exact };
+}
+
+// Batch 19 query-layer belt-and-braces: collapse exact-signature pairs
+// in any row list (dashboard list, counters, top donators, widgets) so
+// sums can never double-count even before the cleanup migration runs.
+// Keeps the richest row (the one with the message), pairs greedily 1:1.
+function collapseDonations(rows) {
+  const out = [];
+  const consumed = new Set();
+  const list = Array.isArray(rows) ? rows : [];
+  for (let i = 0; i < list.length; i += 1) {
+    if (consumed.has(i)) continue;
+    const a = list[i];
+    let keep = a;
+    for (let j = i + 1; j < list.length; j += 1) {
+      if (consumed.has(j)) continue;
+      const b = list[j];
+      if ((a.source || 'donofa') !== (b.source || 'donofa')) continue;
+      if (exactSignature(a.donor, a.amount, a.message, a.time_known === 0 ? 0 : a.created_at,
+        b.donor, b.amount, b.message, b.time_known === 0 ? 0 : b.created_at)) {
+        consumed.add(j);
+        keep = msgKey(a.message) ? a : b;
+        break;
+      }
+    }
+    out.push(keep);
+  }
+  return out;
 }
 
 // Cleanup for rows duplicated before the fuzzy ingest existed. A
@@ -588,7 +666,14 @@ function dedupeDonations(onlyChannelId = null) {
           const oneHash = isHashId(a.external_id) || isHashId(b.external_id);
           const suspectPair = (suspects.has(a.id) && !suspects.has(b.id))
             || (suspects.has(b.id) && !suspects.has(a.id));
-          const mergeable = suspectPair
+          // Batch 19: exact-signature pairs merge even with two real
+          // ids (same source only — a Donofa and a Reymit gift are two
+          // gifts). Greedy 1:1 pairing in this loop keeps a third
+          // identical row alive as a possible genuine repeat.
+          const exactSig = (a.source || 'donofa') === (b.source || 'donofa')
+            && exactSignature(a.donor, a.amount, a.message, aKnown ? a.created_at : 0,
+              b.donor, b.amount, b.message, bKnown ? b.created_at : 0);
+          const mergeable = suspectPair || exactSig
             || (oneHash && dt === null)
             || (oneHash && dt <= FUZZY_NEAR_MS)
             || (oneHash && dt <= FUZZY_MSG_MS && msgKey(a.message) && msgKey(a.message) === msgKey(b.message));
@@ -617,6 +702,8 @@ function dedupeDonations(onlyChannelId = null) {
             merged.time_known, merged.goal_id, merged.external_id, kept.id);
         db.prepare('DELETE FROM donations WHERE id = ?').run(gone.id);
       })();
+      recordAlias(channelId, gone.external_id, kept.id);
+      if (kept.external_id !== merged.external_id) recordAlias(channelId, kept.external_id, kept.id);
       removed += 1;
     }
     if (removed) {
@@ -899,7 +986,8 @@ const publicCached = (channelId) => {
 function goalFor(channelId) {
   const s = stateOf(channelId);
   const configured = hasKey(channelId);
-  const local = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS s FROM donations WHERE channel_id = ?').get(channelId);
+  const localRows = collapseDonations(db.prepare('SELECT donor, amount, message, created_at, time_known, source FROM donations WHERE channel_id = ?').all(channelId));
+  const local = { n: localRows.length, s: localRows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0) };
   let goal;
   if (configured && s.goal) {
     goal = {
@@ -1031,5 +1119,6 @@ module.exports = {
   start, sync, goalFor, top, saveKey, deleteKey, hasKey, verifyKey, ingest,
   getSettings, saveSettings, statusOf, normalizeKey, backfill, publicDonations,
   parsePublicPage, normalizeDonation, parseAmount, parseDonationTime,
-  PUBLIC_LABEL, dedupeDonations, _setWsClient, _clearPublicCache,
+  PUBLIC_LABEL, dedupeDonations, collapseDonations, exactSignature, donorKey,
+  recordAlias, _setWsClient, _clearPublicCache,
 };

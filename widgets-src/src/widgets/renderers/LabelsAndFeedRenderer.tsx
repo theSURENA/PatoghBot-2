@@ -260,15 +260,20 @@ export const ActivityFeedRenderer: React.FC<{
 export const PinnedMessageRenderer: React.FC<{
   config: WidgetConfig<'pinned-message'>;
   eventSource?: WidgetEventSource;
-}> = ({ config, eventSource }) => {
+  isPreview?: boolean;
+}> = ({ config, eventSource, isPreview = false }) => {
   const settings = config.settings as PinnedMessageSettings;
+  // Batch 19: live starts hidden — the config text is an editor sample,
+  // not a real pin. Only a server pinned_message shows it; a snapshot
+  // with text:null clears it again.
   const [msg, setMsg] = useState({ text: settings.text, sender: settings.senderName });
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(isPreview);
 
   useEffect(() => {
+    if (!isPreview) return;
     setMsg({ text: settings.text, sender: settings.senderName });
     setVisible(true);
-  }, [settings.text, settings.senderName]);
+  }, [isPreview, settings.text, settings.senderName]);
 
   useEffect(() => {
     if (!eventSource) return;
@@ -278,8 +283,9 @@ export const PinnedMessageRenderer: React.FC<{
         return;
       }
       if (ev.type === 'pinned_message') {
+        if (!ev.data.text) { setVisible(false); return; }
         setMsg({
-          text: String(ev.data.text ?? settings.text),
+          text: String(ev.data.text),
           sender: String(ev.data.senderName ?? ev.actor.displayName),
         });
         setVisible(true);

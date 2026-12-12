@@ -109,6 +109,7 @@ test('DB migration: legacy single strings become one-element lists, losslessly',
     telegram: [{ label: '', handle: 'legacy_tg' }],
     youtube: [],
     discord: [],
+    twitch: [],
   });
   const settings = channels.getSettings(OWNER);
   assert.equal(settings.social.instagram[0].handle, 'legacy_ig');
@@ -295,7 +296,7 @@ test('dashboard UI: multi-account editor, Discord, asset versions', () => {
   assert.equal(html.includes('id="setInstagram"'), false, 'dead duplicate social inputs removed');
   assert.equal(html.includes('id="socInstagram"'), false);
   assert.match(html, /app\.css\?v=28/);
-  assert.match(html, /dashboard\.js\?v=26/);
+  assert.match(html, /dashboard\.js\?v=27/);
   assert.match(js, /collectSocial/);
   assert.match(js, /key: 'discord'/);
   assert.match(js, /social-add-btn/);

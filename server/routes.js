@@ -449,8 +449,14 @@ function countersOf(id, donView = null) {
 // cockpit and Mini App can never disagree with the list they sit beside.
 function donationCounters(id, donView) {
   if (donofa.hasKey(id) || reymit.hasToken(id)) {
-    const row = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS s FROM donations WHERE channel_id = ?').get(id);
-    return { donations_count: row.n, donations_total: row.s, donations_source: donView?.donations_source || 'donofa' };
+    // Batch 19: collapsed rows only — exact-signature pairs never
+    // double-count, even before the cleanup migration has run.
+    const rows = donofa.collapseDonations(db.prepare('SELECT donor, amount, message, created_at, time_known, source FROM donations WHERE channel_id = ?').all(id));
+    return {
+      donations_count: rows.length,
+      donations_total: rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
+      donations_source: donView?.donations_source || 'donofa',
+    };
   }
   const slice = donView?.donations_source === 'public'
     ? (donView.donofa_public?.donations || donView.donations || []) : null;
@@ -468,7 +474,7 @@ function donationCounters(id, donView) {
 // same labeled slice the list shows, so the card is never an empty
 // «کلید ثبت نشده» beside a populated donation list.
 function publicTop(donView) {
-  const slice = donView?.donofa_public?.donations || donView?.donations || [];
+  const slice = donofa.collapseDonations(donView?.donofa_public?.donations || donView?.donations || []);
   const byDonor = new Map();
   for (const d of slice) {
     const name = String(d.donor || 'ناشناس');
@@ -482,8 +488,13 @@ function publicTop(donView) {
 
 // Newest first by TRUE donation time; time-unknown rows (source carried
 // no timestamp) sort last instead of posing as brand new.
-const recentDonations = (id, limit) =>
-  db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id, source FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT ?').all(id, limit);
+// Batch 19: fetch a window, collapse exact-signature duplicate pairs
+// (keeping the row with the message), then slice — the list can never
+// show the screenshot pairs again, migration or not.
+const recentDonations = (id, limit) => donofa.collapseDonations(
+  db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id, source FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT ?')
+    .all(id, Math.max(limit * 3, limit + 20)),
+).slice(0, limit);
 
 // «آخرین رویدادها»: only real events — donations from the same view as
 // the donation list (stored rows with a key, labeled public slice
@@ -1215,7 +1226,12 @@ api.get('/dashboard', wrap(async (req, res) => {
 api.get('/social/stats', wrap(async (req, res) => {
   const settings = getSettings(req.channel.id);
   const base = social.socialStats(settings);
-  const fetched = await socialStats.fetchChannelSocialStats(settings.social || {});
+  // Batch 19: fetch from the NORMALIZED account lists (zipping raw
+  // stored entries by index misaligned results onto wrong accounts),
+  // and ?force=1 (refresh/retry buttons) bypasses the failure cache.
+  const normalized = Object.fromEntries(base.map((n) => [n.key, n.accounts]));
+  const force = req.query.force === '1';
+  const fetched = await socialStats.fetchChannelSocialStats(normalized, { force });
   const items = base.map((n) => {
     const results = Array.isArray(fetched[n.key]) ? fetched[n.key] : [];
     const accounts = n.accounts.map((a, i) => {
@@ -2156,6 +2172,8 @@ api.get('/chat/status', (req, res) => {
     listening: !!s.connected,
     subscribed_rooms: s.subscribed_rooms,
     chatroom_id: req.channel.chatroom_id || null,
+    followers_count: req.channel.followers_updated_at ? Number(req.channel.followers_count) || 0 : null,
+    followers_updated_at: req.channel.followers_updated_at || null,
     unresolved_channels: s.unresolved_channels,
     mod_status: settings.bot_mod_status || 'unknown',
     mod_method: settings.bot_mod_method || null,
@@ -2182,6 +2200,27 @@ api.post('/chat/chatroom', wrap(async (req, res) => {
   }
   auditReq(req, 'chatroom_set', 'ثبت شناسه چت‌روم کانال');
   res.json({ ok: true, chatroom_id: cid, ...kickChat.status() });
+}));
+
+// Batch 19: Kick follower count reported by the streamer's own browser
+// (official API has none; server-side kick.com/api/v2 403s datacenter
+// IPs). Session channel only, sane bounds, at most one write per 5
+// minutes — it feeds the KPI, !followers and the follower-goal widget.
+api.post('/chat/followers', wrap(async (req, res) => {
+  const count = Number(req.body?.followers_count);
+  if (!Number.isSafeInteger(count) || count < 0 || count > 1e9) {
+    return res.status(400).json({ error: 'invalid_followers', message: 'تعداد فالوور معتبر نیست' });
+  }
+  const prev = db.prepare('SELECT followers_updated_at FROM channels WHERE id = ?').get(req.channel.id);
+  if (prev?.followers_updated_at && Date.now() - prev.followers_updated_at < 5 * 60e3) {
+    return res.json({ ok: true, skipped: 'fresh' });
+  }
+  const avatar = typeof req.body?.avatar_url === 'string'
+    && /^https:\/\//.test(req.body.avatar_url) ? req.body.avatar_url.slice(0, 500) : null;
+  db.prepare('UPDATE channels SET followers_count = ?, followers_updated_at = ?, avatar_url = COALESCE(?, avatar_url) WHERE id = ?')
+    .run(count, Date.now(), avatar, req.channel.id);
+  realtime.publish(req.channel.id, 'counters', {});
+  res.json({ ok: true, followers_count: count });
 }));
 
 // §1: proof-of-connection test message — the bot posts once in the channel's chat

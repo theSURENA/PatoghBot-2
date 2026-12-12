@@ -1,6 +1,26 @@
 const db = require('./db');
 const knownBots = require('./known-bots');
 const { DAY, dayStart } = require('./channels');
+const donofa = require('./donofa');
+
+// Batch 19: every donation aggregate runs over collapsed rows so an
+// exact-signature duplicate pair can never double-count in reports.
+function donationRows(channelId, from, to) {
+  return donofa.collapseDonations(db.prepare(`SELECT donor, amount, message, created_at, time_known, source
+    FROM donations WHERE channel_id = ? AND created_at >= ? AND created_at < ?`)
+    .all(channelId, from, to));
+}
+function aggregateDonors(rows) {
+  const by = new Map();
+  for (const r of rows) {
+    const k = donofa.donorKey(r.donor);
+    const cur = by.get(k) || { donor: r.donor, total: 0, count: 0, last_at: 0 };
+    cur.total += Number(r.amount) || 0; cur.count += 1;
+    cur.last_at = Math.max(cur.last_at, r.created_at || 0);
+    by.set(k, cur);
+  }
+  return [...by.values()].sort((a, b) => b.total - a.total || b.count - a.count);
+}
 
 const q = (sql) => db.prepare(sql);
 
@@ -24,8 +44,9 @@ function oneSession(s, now) {
   const range = [s.channel_id, start, end];
   const chat = q('SELECT COUNT(*) AS n, COUNT(DISTINCT sender_id) AS c FROM chat_messages WHERE channel_id = ? AND created_at >= ? AND created_at < ?').get(...range);
   const ev = q("SELECT type, COUNT(*) AS n FROM events WHERE channel_id = ? AND created_at >= ? AND created_at < ? GROUP BY type").all(...range);
-  const dons = q('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS s FROM donations WHERE channel_id = ? AND created_at >= ? AND created_at < ?').get(...range);
-  const topDonor = q('SELECT donor, SUM(amount) AS total FROM donations WHERE channel_id = ? AND created_at >= ? AND created_at < ? GROUP BY LOWER(donor) ORDER BY total DESC LIMIT 1').get(...range) || null;
+  const donRows = donationRows(s.channel_id, start, end);
+  const dons = { n: donRows.length, s: donRows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0) };
+  const topDonor = aggregateDonors(donRows)[0] || null;
   const avg = q('SELECT AVG(viewers) AS a FROM viewer_samples WHERE channel_id = ? AND at >= ? AND at < ?').get(...range).a;
   const events = Object.fromEntries(ev.map((r) => [r.type, r.n]));
   return {
@@ -70,7 +91,8 @@ function weekStrip(channelId) {
       return sum + Math.max(0, b - a);
     }, 0) / 60000);
     const chat = db.prepare('SELECT COUNT(*) AS n FROM chat_messages WHERE channel_id = ? AND created_at >= ? AND created_at < ?').get(channelId, start, end).n;
-    const dons = db.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS s FROM donations WHERE channel_id = ? AND created_at >= ? AND created_at < ?').get(channelId, start, end);
+    const donRows = donationRows(channelId, start, end);
+    const dons = { n: donRows.length, s: donRows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0) };
     out.push({
       day: new Date(start).toISOString().slice(0, 10),
       minutes,
@@ -88,9 +110,8 @@ function highlightsOf(channelId) {
   const bestChatters = topChattersBetween(channelId, weekAgo, now + 1000, 5);
   const peakSession = db.prepare('SELECT id, started_at, ended_at, peak_viewers FROM stream_sessions WHERE channel_id = ? AND started_at >= ? ORDER BY peak_viewers DESC LIMIT 1')
     .get(channelId, weekAgo) || null;
-  const topDonors = db.prepare('SELECT donor, SUM(amount) AS total, COUNT(*) AS count FROM donations WHERE channel_id = ? AND created_at >= ? GROUP BY LOWER(donor) ORDER BY total DESC LIMIT 5')
-    .all(channelId, weekAgo)
-    .map((d) => ({ donor: d.donor, total: d.total, count: d.count }));
+  const topDonors = aggregateDonors(donationRows(channelId, weekAgo, Number.MAX_SAFE_INTEGER))
+    .slice(0, 5).map((d) => ({ donor: d.donor, total: d.total, count: d.count }));
   return { best_chatters: bestChatters, peak_session: peakSession, top_donors: topDonors };
 }
 
@@ -132,10 +153,8 @@ function topDonators(channelId, { limit = 5, period = 'all' } = {}) {
   const lim = [3, 5, 10].includes(Number(limit)) ? Number(limit) : 5;
   const per = ['all', 'month', 'week'].includes(period) ? period : 'all';
   const from = periodStart(per);
-  const items = db.prepare(`SELECT donor, SUM(amount) AS total, COUNT(*) AS count, MAX(created_at) AS last_at
-    FROM donations WHERE channel_id = ? AND created_at >= ?
-    GROUP BY LOWER(donor) ORDER BY total DESC, count DESC LIMIT ?`)
-    .all(channelId, from, lim)
+  const items = aggregateDonors(donationRows(channelId, from, Number.MAX_SAFE_INTEGER))
+    .slice(0, lim)
     .map((d) => ({ donor: d.donor, total: d.total, count: d.count, last_at: d.last_at }));
   return { items, limit: lim, period: per, from: from || null, period_label: periodLabel(per) };
 }

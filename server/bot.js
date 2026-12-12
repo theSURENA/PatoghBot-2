@@ -583,6 +583,13 @@ function shoutoutReply(channelId, sender, settings, args) {
     return `@${sender.username} شات‌اوت بعدی ${Math.ceil(waitMs / 1000)} ثانیه دیگر ممکن است.`;
   }
   shoutoutAt.set(channelId, now);
+  // Batch 19: record the shoutout so the shoutout widget (and feed)
+  // shows it live — it was test-event-only before.
+  try {
+    db.prepare('INSERT INTO events (channel_id, type, username, amount, created_at) VALUES (?, ?, ?, 0, ?)')
+      .run(channelId, 'shoutout', slug, now);
+    realtime.publish(channelId, 'event', { type: 'shoutout', username: slug, at: now });
+  } catch { /* shoutout reply must never fail on the event write */ }
   const link = `kick.com/${slug}`;
   // Only directory rows with a known Kick slug describe this Kick channel;
   // a twitchfarsi-only row (kick_url NULL) may be a different slug entirely.

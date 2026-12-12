@@ -546,17 +546,33 @@
       if (['/monitor.html', '/overlay.html', '/redeem-overlay.html'].includes(location.pathname)) return;
       if (new URLSearchParams(location.search).get('demo') === '1') return;
       const status = await api('/chat/status').catch(() => null);
-      if (!status || status.chatroom_id) return; // guest, or already resolved
+      if (!status) return; // guest
+      // Batch 19: the same browser fetch also carries followers_count —
+      // the official Kick API has no follower count and the server-side
+      // fetch 403s, so the KPI sat on «—» forever. Re-fetch when the
+      // chatroom is unresolved OR the follower count is stale (>10m).
+      const followersStale = !status.followers_updated_at
+        || Date.now() - status.followers_updated_at > 10 * 60e3;
+      if (status.chatroom_id && !followersStale) return;
       const me = await fetch('/api/me?optional=1', { credentials: 'same-origin', cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null)).catch(() => null);
       const slug = String(me?.channel?.slug || '');
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(slug)) return;
-      const room = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}/chatroom`, {
+      const chan = await fetch(`https://kick.com/api/v2/channels/${encodeURIComponent(slug)}`, {
         headers: { Accept: 'application/json' },
       }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      const id = Number(room?.id ?? room?.chatroom_id ?? room?.data?.id ?? room?.chatroom?.id);
-      if (!Number.isSafeInteger(id) || id <= 0) return;
-      await api('/chat/chatroom', { method: 'POST', body: { chatroom_id: id } }).catch(() => null);
+      if (!chan) return;
+      const id = Number(chan?.chatroom?.id ?? chan?.chatroom_id);
+      if (!status.chatroom_id && Number.isSafeInteger(id) && id > 0) {
+        await api('/chat/chatroom', { method: 'POST', body: { chatroom_id: id } }).catch(() => null);
+      }
+      const followers = Number(chan?.followers_count ?? chan?.followersCount);
+      if (followersStale && Number.isFinite(followers) && followers >= 0) {
+        await api('/chat/followers', {
+          method: 'POST',
+          body: { followers_count: Math.round(followers), avatar_url: chan?.user?.profile_pic || null },
+        }).catch(() => null);
+      }
     } catch { /* silent by design */ }
   }
 

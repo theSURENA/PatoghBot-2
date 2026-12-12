@@ -10,17 +10,21 @@ export const GoalRenderer: React.FC<{
   config: WidgetConfig<GoalWidgetType>;
   eventSource?: WidgetEventSource;
   isPreview?: boolean;
-}> = ({ config, eventSource }) => {
+}> = ({ config, eventSource, isPreview = false }) => {
   const settings = config.settings as GoalSettings;
-  const [liveCurrent, setLiveCurrent] = useState(settings.current);
+  // Batch 19: live render never seeds from config defaults (640/58/…)
+  // — those are editor-preview samples. Live starts unknown (null →
+  // «—») until the server snapshot arrives; a null snapshot current
+  // (follower count not fetched yet) stays unknown, never the sample.
+  const [liveCurrent, setLiveCurrent] = useState<number | null>(isPreview ? settings.current : null);
   const [liveTarget, setLiveTarget] = useState(settings.target);
   const [liveTitle, setLiveTitle] = useState(settings.titleTemplate);
 
   useEffect(() => {
-    setLiveCurrent(settings.current);
+    if (isPreview) setLiveCurrent(settings.current);
     setLiveTarget(settings.target);
     setLiveTitle(settings.titleTemplate);
-  }, [settings.current, settings.target, settings.titleTemplate]);
+  }, [isPreview, settings.current, settings.target, settings.titleTemplate]);
 
   useEffect(() => {
     if (!eventSource) return;
@@ -31,26 +35,27 @@ export const GoalRenderer: React.FC<{
       }
       if (ev.type === 'goal_update') {
         if (typeof ev.data.current === 'number') setLiveCurrent(ev.data.current);
+        else if (ev.data.current === null && !isPreview) setLiveCurrent(null);
         if (typeof ev.data.target === 'number' && ev.data.target > 0) setLiveTarget(ev.data.target);
         if (typeof ev.data.title === 'string' && ev.data.title) setLiveTitle(ev.data.title);
       } else if (config.type === 'donation-goal' && ev.type === 'donation') {
         const amt = Number(ev.data.amount ?? 0);
-        setLiveCurrent((c) => c + amt);
+        setLiveCurrent((c) => (c ?? 0) + amt);
       } else if (config.type === 'follower-goal' && ev.type === 'follow') {
-        setLiveCurrent((c) => c + 1);
+        setLiveCurrent((c) => (c ?? 0) + 1);
       } else if (config.type === 'subscriber-goal' && (ev.type === 'subscribe' || ev.type === 'gift_sub')) {
         const cnt = ev.type === 'gift_sub' ? Math.max(1, Number(ev.data.count ?? 1)) : 1;
-        setLiveCurrent((c) => c + cnt);
+        setLiveCurrent((c) => (c ?? 0) + cnt);
       } else if (config.type === 'kicks-goal' && ev.type === 'kicks') {
         const cnt = Number(ev.data.count ?? 0);
-        setLiveCurrent((c) => c + cnt);
+        setLiveCurrent((c) => (c ?? 0) + cnt);
       }
     });
   }, [eventSource, config.type, settings.startValue]);
 
   // Auto-advance to next goal if completed
   useEffect(() => {
-    if (settings.autoNextGoal && liveCurrent >= liveTarget && settings.nextGoals.length > 0) {
+    if (settings.autoNextGoal && liveCurrent !== null && liveCurrent >= liveTarget && settings.nextGoals.length > 0) {
       const t = window.setTimeout(() => {
         const next = settings.nextGoals[0];
         if (next) {
@@ -62,10 +67,11 @@ export const GoalRenderer: React.FC<{
     }
   }, [liveCurrent, liveTarget, settings.autoNextGoal, settings.nextGoals]);
 
+  const currentNum = liveCurrent ?? 0;
   const denom = Math.max(1, liveTarget - settings.startValue);
-  const rawPct = Math.max(0, Math.min(100, ((liveCurrent - settings.startValue) / denom) * 100));
-  const completed = liveCurrent >= liveTarget;
-  const remaining = Math.max(0, liveTarget - liveCurrent);
+  const rawPct = liveCurrent === null ? 0 : Math.max(0, Math.min(100, ((currentNum - settings.startValue) / denom) * 100));
+  const completed = liveCurrent !== null && currentNum >= liveTarget;
+  const remaining = Math.max(0, liveTarget - currentNum);
 
   const isDonation = config.type === 'donation-goal';
   const accent =
@@ -77,7 +83,7 @@ export const GoalRenderer: React.FC<{
 
   const title = interpolateTemplate(liveTitle, {
     goal: liveTarget,
-    current: liveCurrent,
+    current: currentNum,
     percent: Math.round(rawPct),
   });
 
@@ -172,7 +178,7 @@ export const GoalRenderer: React.FC<{
 
         <div className="flex items-center justify-between gap-3 text-[0.72em] tabular-nums">
           <div className="font-bold">
-            {isDonation ? formatFaCurrency(liveCurrent) : formatFaNumber(liveCurrent)}
+            {liveCurrent === null ? '—' : isDonation ? formatFaCurrency(currentNum) : formatFaNumber(currentNum)}
             <span className="mx-1.5 font-normal" style={{ color: config.design.colors.muted }}>
               از {isDonation ? formatFaCurrency(liveTarget) : formatFaNumber(liveTarget)}
             </span>

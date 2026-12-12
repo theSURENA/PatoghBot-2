@@ -76,6 +76,7 @@ test('social: cleanHandle accepts bare ids, strips @ and URLs, rejects junk', ()
     telegram: [],
     youtube: [{ label: '', handle: 'c' }],
     discord: [],
+    twitch: [],
   });
 });
 

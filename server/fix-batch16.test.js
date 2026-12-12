@@ -21,5 +21,5 @@ test('donofa-only platform hides reymit token form (regression)', () => {
   assert.ok(js.includes('n.hidden = !showReymit;'));
   const html = read('public/dashboard.html');
   assert.ok(html.includes('id="reymitHint"'));
-  assert.ok(html.includes('/js/dashboard.js?v=26'));
+  assert.ok(html.includes('/js/dashboard.js?v=27'));
 });

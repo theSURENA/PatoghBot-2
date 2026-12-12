@@ -248,6 +248,8 @@ function mapEventRow(channel, row) {
     case 'gift': return baseEvent(channel, id, 'gift_sub', row.created_at, actor, { count: Math.max(1, Number(row.amount) || 1), recipients: [] });
     case 'raid': return baseEvent(channel, id, 'raid', row.created_at, actor, { viewers: Number(row.amount) || 0 });
     case 'kicks': return baseEvent(channel, id, 'kicks', row.created_at, actor, { count: Number(row.amount) || 0, message: '' });
+    // Batch 19: !so now records a real shoutout event (bot.js).
+    case 'shoutout': return baseEvent(channel, id, 'shoutout', row.created_at, actor, { category: '', followers: 0 });
     default: return null; // ban / reward rows are not widget alerts
   }
 }
@@ -365,10 +367,25 @@ function songState(channelId) {
   };
 }
 
+function collapsedDonations(channelId, limit = null) {
+  const rows = db.prepare(`SELECT donor, amount, message, created_at, time_known, source, id
+    FROM donations WHERE channel_id = ? ORDER BY id DESC ${limit ? 'LIMIT ?' : ''}`)
+    .all(...(limit ? [channelId, limit] : [channelId]));
+  return require('./donofa').collapseDonations(rows);
+}
+function topDonatorRows(channelId, limit) {
+  const by = new Map();
+  for (const r of collapsedDonations(channelId)) {
+    const k = require('./donofa').donorKey(r.donor);
+    const cur = by.get(k) || { name: r.donor, amount: 0 };
+    cur.amount += Number(r.amount) || 0;
+    by.set(k, cur);
+  }
+  return [...by.values()].sort((a, b) => b.amount - a.amount).slice(0, limit);
+}
+
 function leaderboardState(channelId) {
-  const donators = db.prepare(`SELECT donor AS name, SUM(amount) AS amount FROM donations
-    WHERE channel_id = ? GROUP BY donor ORDER BY amount DESC LIMIT 10`).all(channelId)
-    .map((r) => ({ name: r.name, amount: Number(r.amount) || 0 }));
+  const donators = topDonatorRows(channelId, 10);
   const chatters = db.prepare(`SELECT u.username AS name, u.points, u.streak_days AS streakDays,
       (SELECT COUNT(*) FROM chat_messages m WHERE m.channel_id = u.channel_id AND m.sender_id = u.kick_user_id) AS messages
     FROM users u WHERE u.channel_id = ?
@@ -382,8 +399,7 @@ function creditsState(channelId) {
   const names = (sql, ...args) => db.prepare(sql).all(channelId, ...args).map((r) => r.name).filter(Boolean);
   return {
     sections: {
-      donations: db.prepare(`SELECT donor AS name, SUM(amount) AS amount FROM donations WHERE channel_id = ?
-        GROUP BY donor ORDER BY amount DESC LIMIT 5`).all(channelId)
+      donations: topDonatorRows(channelId, 5)
         .map((r) => `${r.name} · ${Number(r.amount).toLocaleString('fa-IR')} تومان`),
       subs: names("SELECT DISTINCT username AS name FROM events WHERE channel_id = ? AND type IN ('sub', 'renew', 'gift') ORDER BY id DESC LIMIT 8"),
       followers: names("SELECT DISTINCT username AS name FROM events WHERE channel_id = ? AND type = 'follow' ORDER BY id DESC LIMIT 8"),
@@ -463,7 +479,11 @@ async function stateEvents(channelId, row, config) {
       break;
     case 'pinned-message': {
       const pinned = db.prepare('SELECT username, content FROM chat_messages WHERE channel_id = ? AND pinned = 1 AND deleted = 0 ORDER BY created_at DESC LIMIT 1').get(channelId);
-      if (pinned) out.push(ev('pinned_message', { text: pinned.content, senderName: pinned.username }));
+      // Always send the snapshot: text:null clears the renderer's
+      // config sample instead of leaving it posing as a real pin.
+      out.push(ev('pinned_message', pinned
+        ? { text: pinned.content, senderName: pinned.username }
+        : { text: null, senderName: null }));
       break;
     }
     case 'ticker':
@@ -489,13 +509,13 @@ function historyEvents(channelId, row) {
     const rows = db.prepare(`SELECT * FROM events WHERE channel_id = ? AND type IN ('follow', 'sub', 'renew', 'gift', 'raid', 'kicks')
       ORDER BY id DESC LIMIT 12`).all(channelId).reverse();
     for (const r of rows) { const e = mapEventRow(channel, r); if (e) out.push(e); }
-    const don = db.prepare('SELECT * FROM donations WHERE channel_id = ? ORDER BY id DESC LIMIT 3').all(channelId).reverse();
+    const don = collapsedDonations(channelId, 30).slice(0, 3).reverse();
     for (const r of don) out.push(mapDonationRow(channel, r));
     const red = db.prepare('SELECT * FROM channel_point_redemptions WHERE channel_id = ? ORDER BY id DESC LIMIT 3').all(channelId).reverse();
     for (const r of red) out.push(mapRedeemRow(channel, r));
     out.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   } else if (row.type === 'recent-donations-marquee') {
-    const rows = db.prepare('SELECT * FROM donations WHERE channel_id = ? ORDER BY id DESC LIMIT 10').all(channelId).reverse();
+    const rows = collapsedDonations(channelId, 60).slice(0, 10).reverse();
     for (const r of rows) out.push(mapDonationRow(channel, r));
   }
   return out;
@@ -521,13 +541,23 @@ function renderConfig(token, type) {
 const maxId = (table, channelId, col = 'id') =>
   db.prepare(`SELECT COALESCE(MAX(${col}), 0) AS id FROM ${table} WHERE channel_id = ?`).get(channelId).id;
 
-function encodeCursor(c) {
-  return Buffer.from(JSON.stringify(c), 'utf8').toString('base64url');
+// Batch 19: cursors are HMAC-signed with the widget's token hash — a
+// forged cursor (e.g. c:0 to page the channel's whole chat history)
+// fails verification and is treated as a first poll.
+function encodeCursor(c, secret) {
+  const body = Buffer.from(JSON.stringify(c), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', String(secret || '')).update(body).digest('base64url').slice(0, 22);
+  return `${body}.${sig}`;
 }
-function decodeCursor(raw) {
+function decodeCursor(raw, secret) {
   if (!raw || typeof raw !== 'string' || raw.length > 2000) return null;
   try {
-    const c = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'));
+    const [body, sig] = raw.split('.');
+    if (!body || !sig) return null;
+    const expect = crypto.createHmac('sha256', String(secret || '')).update(body).digest('base64url').slice(0, 22);
+    if (sig.length !== expect.length
+      || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) return null;
+    const c = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     if (!isPlainObject(c)) return null;
     const num = (v) => (Number.isSafeInteger(v) && v >= 0 ? v : 0);
     return {
@@ -545,7 +575,7 @@ async function collectRenderEvents(token, type, cursorRaw) {
   const channel = channelInfo(channelId);
   let config = {};
   try { config = JSON.parse(row.config); } catch { config = {}; }
-  const cursor = decodeCursor(cursorRaw);
+  const cursor = decodeCursor(cursorRaw, row.token_hash);
   const now = Date.now();
   const freshSince = now - FRESH_MS;
 
@@ -559,27 +589,53 @@ async function collectRenderEvents(token, type, cursorRaw) {
   };
   const lastDrawn = db.prepare("SELECT id, winner_username, entries_count FROM (SELECT r.id, r.winner_username, (SELECT COUNT(*) FROM raffle_entries e WHERE e.raffle_id = r.id) AS entries_count FROM raffles r WHERE r.channel_id = ? AND r.status = 'drawn' ORDER BY r.id DESC LIMIT 1)").get(channelId) || null;
 
+  // Batch 19: each widget type receives only the streams it renders.
+  // A clock/countdown/ticker token no longer yields the channel's full
+  // live chat/event stream through the API.
+  const STREAMS = {
+    alerts: ['events', 'donations', 'redeems', 'chat'],
+    chat: ['chat'],
+    'donation-goal': ['donations'],
+    'follower-goal': ['events'],
+    'subscriber-goal': ['events'],
+    'kicks-goal': ['events'],
+    'event-labels': ['events', 'donations', 'redeems'],
+    'activity-feed': ['events', 'donations', 'redeems'],
+    'emote-wall': ['chat'],
+    'emote-combo': ['chat'],
+    'the-cup': ['events', 'donations', 'redeems'],
+    'hype-train': ['events', 'donations'],
+    'subathon-timer': ['events', 'donations'],
+    'recent-donations-marquee': ['donations'],
+    'redeem-alert': ['redeems'],
+    shoutout: ['events'],
+  };
+  const streams = new Set(STREAMS[row.type] || []);
   const events = [];
   if (!cursor) {
     // First poll: tailored history + state snapshot, cursors jump to the
     // maxima so nothing old replays as a fresh alert.
     events.push(...historyEvents(channelId, row));
   } else {
-    const evRows = db.prepare('SELECT * FROM events WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, cursor.e);
+    const evRows = streams.has('events')
+      ? db.prepare('SELECT * FROM events WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, cursor.e) : [];
     for (const r of evRows) {
       if (r.created_at < freshSince) continue;
       const e = mapEventRow(channel, r);
       if (e) events.push(e);
     }
-    const donRows = db.prepare('SELECT * FROM donations WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, cursor.d);
+    const donRows = streams.has('donations')
+      ? db.prepare('SELECT * FROM donations WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, cursor.d) : [];
     for (const r of donRows) {
       // Backfilled old donations must never pop as new (overlay rule).
       if (!r.time_known || r.created_at < freshSince) continue;
       events.push(mapDonationRow(channel, r));
     }
-    const chatRows = db.prepare('SELECT rowid AS _rowid, * FROM chat_messages WHERE channel_id = ? AND rowid > ? AND deleted = 0 ORDER BY rowid LIMIT 50').all(channelId, cursor.c);
+    const chatRows = streams.has('chat')
+      ? db.prepare('SELECT rowid AS _rowid, * FROM chat_messages WHERE channel_id = ? AND rowid > ? AND deleted = 0 ORDER BY rowid LIMIT 50').all(channelId, cursor.c) : [];
     for (const r of chatRows) events.push(...mapChatRow(channel, r));
-    const redRows = db.prepare('SELECT * FROM channel_point_redemptions WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, cursor.r);
+    const redRows = streams.has('redeems')
+      ? db.prepare('SELECT * FROM channel_point_redemptions WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, cursor.r) : [];
     for (const r of redRows) {
       if (r.redeemed_at < freshSince) continue;
       events.push(mapRedeemRow(channel, r));
@@ -603,6 +659,7 @@ async function collectRenderEvents(token, type, cursorRaw) {
   // "changed" snapshot on every collect and the long-poll could never
   // actually hold (busy loop instead of a held request).
   const stateHash = crypto.createHash('sha256')
+    .update(String(row.updated_at))
     .update(JSON.stringify(state.map((e) => {
       const { elapsedSec, ...rest } = e.data || {};
       return [e.type, rest];
@@ -614,7 +671,7 @@ async function collectRenderEvents(token, type, cursorRaw) {
     enabled: Boolean(row.enabled),
     config_version: row.updated_at,
     events: row.enabled ? events : [],
-    cursor: encodeCursor({ ...maxima, s: stateHash, raffle: lastDrawn?.id || 0 }),
+    cursor: encodeCursor({ ...maxima, s: stateHash, raffle: lastDrawn?.id || 0 }, row.token_hash),
   };
 }
 
@@ -626,9 +683,9 @@ async function collectRenderEvents(token, type, cursorRaw) {
 // waits — but its config_version still rides the answer, and the
 // client backs off on instant empty answers instead of spinning.
 async function renderEvents(token, type, cursorRaw, waitMs = 0) {
-  const canWait = waitMs > 0 && Boolean(decodeCursor(cursorRaw));
-  const row = canWait ? rowOfToken(token, type) : null;
-  const waiter = row ? registerWaiter(row.channel_id, Math.min(Number(waitMs) || 0, 30000)) : null;
+  const row = waitMs > 0 ? rowOfToken(token, type) : null;
+  const canWait = Boolean(row && decodeCursor(cursorRaw, row.token_hash));
+  const waiter = canWait ? registerWaiter(row.channel_id, Math.min(Number(waitMs) || 0, 30000)) : null;
   try {
     const first = await collectRenderEvents(token, type, cursorRaw);
     if (!first || !waiter || !first.enabled || first.events.length > 0) return first;

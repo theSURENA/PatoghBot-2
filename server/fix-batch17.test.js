@@ -39,7 +39,7 @@ test('donation workspace: ids preserved, Reymit form hidden by default', () => {
   }
   assert.match(html, /id="reymitTokenForm" hidden/);
   assert.match(html, /id="reymitHint" hidden/);
-  assert.ok(html.includes('/js/dashboard.js?v=26'));
+  assert.ok(html.includes('/js/dashboard.js?v=27'));
   assert.ok(html.includes('/js/notifications.js?v=3'));
   const js = read('public/js/dashboard.js');
   assert.ok(js.includes("$('#donofaPlatformSummary')"));

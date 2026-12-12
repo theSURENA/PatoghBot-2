@@ -173,7 +173,7 @@ test('batch18: chatroom auto-resolve in common.js (browser fetch, once, silent)'
   assert.ok(js.includes("api('/chat/status')"), 'checks stored chatroom first');
   assert.ok(js.includes('status.chatroom_id'), 'skips when already resolved');
   assert.ok(js.includes('https://kick.com/api/v2/channels/'), 'browser fetches Kick directly');
-  assert.ok(js.includes('/chatroom`'), 'chatroom endpoint');
+  assert.ok(js.includes('followers_count'), 'batch19: same fetch carries followers');
   assert.ok(js.includes("api('/chat/chatroom', { method: 'POST'"), 'posts the id back');
   assert.ok(js.includes('chatroomResolveTried'), 'once per page');
   // CSP must let the browser reach kick.com or the fetch is blocked.

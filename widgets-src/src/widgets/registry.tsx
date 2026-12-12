@@ -110,7 +110,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({
           />
         );
       case 'pinned-message':
-        return <PinnedMessageRenderer config={config as WidgetConfig<'pinned-message'>} eventSource={eventSource} />;
+        return <PinnedMessageRenderer config={config as WidgetConfig<'pinned-message'>} eventSource={eventSource} isPreview={isPreview} />;
       case 'recent-donations-marquee':
         return <RecentDonationsMarqueeRenderer config={config as WidgetConfig<'recent-donations-marquee'>} eventSource={eventSource} isPreview={isPreview} />;
       case 'emote-wall':

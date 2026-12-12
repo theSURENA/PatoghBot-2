@@ -783,4 +783,19 @@ CREATE TABLE IF NOT EXISTS widget_test_events (
 CREATE INDEX IF NOT EXISTS widget_test_events_channel ON widget_test_events(channel_id, id);
 `);
 
+// Batch 19: donation id aliases. The same donation can arrive from two
+// Donofa paths carrying two different id strings (id vs transaction_id);
+// when the duplicate row is merged away its external_id is recorded here
+// so the next poll exact-matches the kept row instead of re-inserting
+// the pair (the screenshot bug: every donation listed twice).
+db.exec(`
+CREATE TABLE IF NOT EXISTS donation_aliases (
+  channel_id INTEGER NOT NULL,
+  external_id TEXT NOT NULL,
+  donation_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (channel_id, external_id)
+);
+`);
+
 module.exports = db;

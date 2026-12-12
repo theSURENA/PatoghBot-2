@@ -21,7 +21,9 @@ const publicFollowersAt = new Map();
 const PUBLIC_FOLLOWERS_EVERY_MS = 10 * 60e3;
 
 function parsePublicFollowers(data) {
-  const n = Number(data?.followers_count ?? data?.followersCount);
+  const raw = data?.followers_count ?? data?.followersCount;
+  if (raw === null || raw === undefined || raw === '') return null; // Number(null)===0 fabricated a zero
+  const n = Number(raw);
   return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
 }
 
@@ -32,7 +34,10 @@ async function fetchPublicFollowers(slug, fetchImpl = fetch) {
     headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', Accept: 'application/json' },
     signal: AbortSignal.timeout(6000),
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    log('warn', 'poll-followers', `kick.com/api/v2 ${res.status} for ${clean} (browser route is primary)`);
+    return null;
+  }
   const data = await res.json().catch(() => null);
   const count = parsePublicFollowers(data);
   if (count === null) return null;
@@ -64,7 +69,9 @@ async function syncChannel(id) {
 
   const chatroomId = Number(c.chatroom?.id ?? c.chatroom_id);
   const avatar = c.user?.profile_picture || c.profile_picture || null;
-  const followers = Number(c.followers_count ?? c.followersCount);
+  const followersRaw = c.followers_count ?? c.followersCount;
+  const followers = followersRaw === null || followersRaw === undefined || followersRaw === ''
+    ? NaN : Number(followersRaw);
   if (Number.isSafeInteger(chatroomId) && chatroomId > 0) {
     db.prepare('UPDATE channels SET chatroom_id = COALESCE(chatroom_id, ?) WHERE id = ?').run(chatroomId, id);
   }

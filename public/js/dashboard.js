@@ -536,6 +536,7 @@
     { key: 'telegram', label: 'تلگرام', placeholder: 'آیدی کانال یا گروه تلگرام' },
     { key: 'youtube', label: 'یوتیوب', placeholder: 'هندل یوتیوب، مثلاً channelname' },
     { key: 'discord', label: 'دیسکورد', placeholder: 'لینک دعوت سرور (discord.gg/…) یا @نام‌کاربری' },
+    { key: 'twitch', label: 'توییچ', placeholder: 'نام کاربری توییچ' },
   ];
   const MAX_SOCIAL_ACCOUNTS = 5;
 
@@ -1044,7 +1045,10 @@
     renderDashEvents(d.events || []);
     renderGoal(d.goal);
     renderSongs(d.songs);
-    renderSocial(d.social || []);
+    // Batch 19: never flash null stats over numbers already on screen —
+    // /dashboard carries no counts, /social/stats does.
+    const haveStats = (lastSocialList || []).some((n) => (n.accounts || []).some((a) => a.stats_available));
+    if (!haveStats) renderSocial(d.social || []);
     if (!demoMode && (d.social || []).some((n) => (n.accounts || []).length || n.handle)) {
       loadSocialStats();
     }
@@ -2133,19 +2137,25 @@
     if (!demoMode) {
       const retry = el('button', 'btn sm ghost social-retry', 'تلاش دوباره');
       retry.type = 'button';
-      retry.addEventListener('click', () => run(loadSocialStats));
+      retry.addEventListener('click', () => run(() => loadSocialStats({ force: true })));
       wrap.append(retry);
     }
     return wrap;
   }
 
-  async function loadSocialStats() {
+  async function loadSocialStats({ force = false } = {}) {
     if (demoMode || socialStatsState === 'loading') return;
     socialStatsState = 'loading';
     socialStatsError = null;
     renderSocial(lastSocialList);
     try {
-      const r = await api('/social/stats');
+      // Batch 19: force bypasses the server failure cache (the retry /
+      // refresh buttons used to re-serve the same cached failure), and a
+      // 35s client timeout keeps the card from hanging on «در حال گرفتن».
+      const r = await Promise.race([
+        api(`/social/stats${force ? '?force=1' : ''}`),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('گرفتن آمار طول کشید — دوباره تلاش کنید')), 35000)),
+      ]);
       socialStatsState = 'done';
       if (r?.items) renderSocial(r.items);
       else renderSocial(lastSocialList);
@@ -3325,7 +3335,7 @@
     const btn = $('#refreshSocialBtn');
     btn.disabled = true;
     try {
-      await loadDashboard();
+      await loadSocialStats({ force: true });
       toast('شبکه‌های اجتماعی به‌روز شد');
     } finally {
       btn.disabled = false;

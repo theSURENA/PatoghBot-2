@@ -31,7 +31,7 @@ const DEFAULT_SETTINGS = {
   // Social accounts: a list of { label, handle } per platform (first =
   // primary); empty list means unset. Legacy single strings migrate via
   // social.normalizeSocial (see server/social.js).
-  social: { instagram: [], x: [], telegram: [], youtube: [], discord: [] },
+  social: { instagram: [], x: [], telegram: [], youtube: [], discord: [], twitch: [] },
   cockpit_layout: { hidden: [], chat_wide: false },
   moderation_filters: DEFAULT_FILTERS,
   builtin_overrides: {},

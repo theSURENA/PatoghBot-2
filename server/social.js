@@ -18,6 +18,10 @@ const NETWORKS = [
   // invite (code or discord.gg link -> member count via the public invite
   // API) or a username entered with a leading @ (name only, no count).
   { key: 'discord', label: 'دیسکورد', prefix: 'https://discord.gg/', commands: ['discord', 'دیسکورد'] },
+  // Batch 19: Twitch was missing entirely (stored handles were silently
+  // dropped). Follower count comes from TwitchTracker's public summary
+  // (labelled); Twitch's own API needs the streamer's OAuth.
+  { key: 'twitch', label: 'توییچ', prefix: 'https://twitch.tv/', commands: ['twitch', 'توییچ'] },
 ];
 const NETWORK_BY_KEY = Object.fromEntries(NETWORKS.map((n) => [n.key, n]));
 const MAX_ACCOUNTS_PER_PLATFORM = 5;
@@ -42,7 +46,7 @@ function cleanHandle(raw, platform = '') {
   if (platform === 'discord') return cleanDiscordAccount(v).handle;
   v = v.replace(/^@/, '');
   // Strip a pasted profile URL down to the handle (keep YouTube path forms).
-  const urlMatch = /^(?:https?:\/\/)?(?:www\.)?(instagram\.com|x\.com|twitter\.com|t\.me|telegram\.me|youtube\.com)\/(.+)$/i.exec(v);
+  const urlMatch = /^(?:https?:\/\/)?(?:www\.)?(instagram\.com|x\.com|twitter\.com|t\.me|telegram\.me|youtube\.com|twitch\.tv)\/(.+)$/i.exec(v);
   if (urlMatch) {
     let rest = urlMatch[2].replace(/\/+$/, '').split(/[?#]/)[0];
     if (/youtube\.com$/i.test(urlMatch[1])) {
