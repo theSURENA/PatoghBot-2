@@ -2090,3 +2090,4 @@ button.dash-profile-row h1{white-space:nowrap;overflow:hidden;text-overflow:elli
 /* Batch 13: slim bot power row */
 .bot-power-row{display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap}
 .switch-pill.sm{padding:4px 6px 4px 12px}
+.beta-pill{display:inline-flex;align-items:center;margin-inline-start:6px;padding:1px 7px;border:1px solid rgba(181,242,61,.55);border-radius:999px;color:#B5F23D;font-size:10px;font-weight:800;letter-spacing:.12em;line-height:1.6;vertical-align:middle;flex:none}

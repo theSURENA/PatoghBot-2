@@ -2307,6 +2307,12 @@
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    // فقط فرم پلتفرم انتخاب‌شده دیده شود: دونوفا یعنی بدون فرم توکن ریمیت.
+    const showReymit = platform === 'reymit' || platform === 'both';
+    ['#reymitStatusNote', '#reymitTokenForm', '#reymitHint'].forEach((sel) => {
+      const n = $(sel);
+      if (n) n.hidden = !showReymit;
+    });
   }
 
   async function loadReymitStatus() {
