@@ -213,5 +213,5 @@ test('catalog + dashboard wiring present', () => {
   for (const id of ['donPlatformSeg', 'reymitTokenForm', 'dropForm', 'predictionForm', 'queueForm']) {
     assert.ok(html.includes(id), id);
   }
-  assert.ok(html.includes('/js/dashboard.js?v=24'));
+  assert.ok(html.includes('/js/dashboard.js?v=25'));
 });

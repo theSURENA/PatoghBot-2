@@ -181,13 +181,13 @@
 
   const MOCK = {
     glance: [
-      ['Reza', 'og', 'OG', 'این ربات واقعاً فارسی حرف می‌زند؟'],
-      ['Nima', null, null, 'یه بازی خوب امشب؟'],
+      ['Mahan', 'og', 'OG', 'این ربات واقعاً فارسی حرف می‌زند؟'],
+      ['Kiarash', null, null, 'یه بازی خوب امشب؟'],
       ['Sara', 'vip', 'VIP', 'کیفیت امشب خیلی عالیه 🔥'],
     ],
     mod: [
-      ['Reza', 'og', 'OG', 'این ربات واقعاً فارسی حرف می‌زند؟'],
-      ['Nima', 'mod', 'مادریشن', '!دیسکورد'],
+      ['Mahan', 'og', 'OG', 'این ربات واقعاً فارسی حرف می‌زند؟'],
+      ['Kiarash', 'mod', 'مادریشن', '!دیسکورد'],
       ['PatoghBot', 'bot', 'ربات', 'لینک دیسکورد کانال: بعد از اتصال نمایش داده می‌شود'],
     ],
   };
@@ -322,39 +322,83 @@
     });
   }
 
-  function initCarousel() {
-    const root = $('#featureCarousel');
-    const track = $('#carTrack');
-    const dots = $$('#carDots [data-slide]');
-    if (!root || !track || !dots.length) return;
-    const total = dots.length;
+  function initHeroShowcase() {
+    const root = $('#heroMock');
+    const stage = $('#heroStage');
+    const slides = $$('.hero-slide', stage);
+    const dots = $$('#heroDots [data-hero-slide]');
+    const titleEl = $('#heroSlideTitle');
+    const counterEl = $('#heroSlideCounter');
+    const barEl = $('#heroProgressBar');
+    if (!root || !stage || !slides.length) return;
+
+    const total = slides.length;
+    const DURATION_MS = 4200;
     let current = 0;
     let paused = false;
+    let elapsed = 0;
+    let lastTick = performance.now();
+
+    const setBar = (ratio) => {
+      if (!barEl) return;
+      barEl.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio)).toFixed(4)})`;
+    };
 
     const go = (idx) => {
       current = ((idx % total) + total) % total;
-      track.style.transform = `translate3d(-${current * 100}%, 0, 0)`;
+      elapsed = 0;
+      lastTick = performance.now();
+      slides.forEach((s, i) => {
+        const active = i === current;
+        s.classList.toggle('active', active);
+        s.setAttribute('aria-hidden', active ? 'false' : 'true');
+        if ('inert' in s) s.inert = !active;
+      });
       dots.forEach((d, i) => {
         const on = i === current;
         d.classList.toggle('on', on);
         d.setAttribute('aria-selected', String(on));
       });
+      if (titleEl) titleEl.textContent = slides[current]?.dataset.title || '';
+      if (counterEl) counterEl.textContent = `${toFa(current + 1)} از ${toFa(total)}`;
+      setBar(reduce() ? 1 : 0);
     };
 
-    dots.forEach((d) => d.addEventListener('click', () => go(Number(d.dataset.slide) || 0)));
-    $('#carPrev')?.addEventListener('click', () => go(current - 1));
-    $('#carNext')?.addEventListener('click', () => go(current + 1));
+    dots.forEach((d) => d.addEventListener('click', () => go(Number(d.dataset.heroSlide) || 0)));
+    $('#heroPrev')?.addEventListener('click', () => go(current - 1));
+    $('#heroNext')?.addEventListener('click', () => go(current + 1));
 
     root.addEventListener('mouseenter', () => { paused = true; });
-    root.addEventListener('mouseleave', () => { paused = false; });
+    root.addEventListener('mouseleave', () => { paused = false; lastTick = performance.now(); });
     root.addEventListener('focusin', () => { paused = true; });
-    root.addEventListener('focusout', () => { paused = false; });
+    root.addEventListener('focusout', (e) => {
+      if (!root.contains(e.relatedTarget)) {
+        paused = false;
+        lastTick = performance.now();
+      }
+    });
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(current + 1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); go(current - 1); }
+    });
 
     go(0);
+
     if (!reduce()) {
-      setInterval(() => {
-        if (!paused && !document.hidden) go(current + 1);
-      }, 5000);
+      const tick = (now) => {
+        const dt = Math.min(100, Math.max(0, now - lastTick));
+        lastTick = now;
+        if (!paused && !document.hidden) {
+          elapsed += dt;
+          if (elapsed >= DURATION_MS) {
+            go(current + 1);
+          } else {
+            setBar(elapsed / DURATION_MS);
+          }
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
     }
   }
 
@@ -363,7 +407,7 @@
   (async function boot() {
     splitHeroTitle();
     initHeroTags();
-    initCarousel();
+    initHeroShowcase();
     renderPreview('mod');
     renderStats();
     statusDot();

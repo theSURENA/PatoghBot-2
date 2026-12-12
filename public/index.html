@@ -13,7 +13,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/img/logo.png">
 <link rel="apple-touch-icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=26">
+<link rel="stylesheet" href="/css/app.css?v=27">
 </head>
 <body class="page-home">
 <a class="skip" href="#main">رفتن به محتوای صفحه</a>
@@ -59,23 +59,181 @@
     </div>
   </div>
 
-  <div class="mock reveal-in" id="heroMock" aria-label="نمونه‌ی نمایشی چت">
+  <div class="mock reveal-in" id="heroMock" aria-label="پیش‌نمایش تعاملی امکانات پاتوق‌بات">
     <div class="mock-head">
-      <span class="mock-title"><i class="mock-dot" aria-hidden="true"></i> چت زنده</span>
-      <span class="soon-tag">نمونه‌ی نمایشی</span>
+      <span class="mock-title"><i class="mock-dot" aria-hidden="true"></i> <span id="heroSlideTitle">کاکپیت زنده و چت فارسی</span></span>
+      <div class="row">
+        <span class="hero-pause-pill" id="heroPauseLabel">متوقف‌شده</span>
+        <span class="hero-slide-num num" id="heroSlideCounter">۱ از ۸</span>
+      </div>
     </div>
-    <div class="pinbar">
-      <span class="grow"><b>پین‌شده:</b> <span class="who">Mahan</span> برنامه‌ی امشب ساعت <bdi class="num">۲۱</bdi> شروع می‌شود</span>
+    <div class="mock-progress" aria-hidden="true"><i id="heroProgressBar"></i></div>
+
+    <div class="hero-stage" id="heroStage">
+      <article class="hero-slide active" data-slide="0" data-title="کاکپیت زنده و چت فارسی">
+        <div class="hero-slide-head">
+          <div>
+            <h2>چت فارسی یکپارچه با نشان‌ها و حالت نگاه</h2>
+            <p>تشخیص خودکار بج ماد، VIP، ساب، ایموت‌های Kick و اقدام‌های سریع بدون شلوغی.</p>
+          </div>
+        </div>
+        <div class="pinbar">
+          <span class="grow"><b>پین‌شده:</b> <span class="who">Mahan</span> برنامه‌ی امشب ساعت <bdi class="num">۲۱</bdi> شروع می‌شود</span>
+        </div>
+        <div class="chat-scroll" id="mockChat">
+          <div class="cmsg"><div class="meta"><span class="badge mod">مادریشن</span><b class="who u-chat-coral">Mahan</b><span class="mtime num">۲۱:۱۴</span></div><div class="text">سلام بچه‌ها! آماده بازی هستید؟</div></div>
+          <div class="cmsg"><div class="meta"><span class="badge vip">VIP</span><b class="who u-chat-violet">Sara</b><span class="mtime num">۲۱:۱۵</span></div><div class="text"><span class="cmd">!دلار</span></div></div>
+          <div class="cmsg bot"><div class="meta"><span class="badge bot">ربات</span><b class="who u-c-g">PatoghBot</b><span class="mtime num">۲۱:۱۵</span></div><div class="text">نرخ لحظه‌ای از منبع عمومی و ساعت تهران در چت کانال اعلام می‌شود</div></div>
+          <div class="cmsg"><div class="meta"><span class="badge sub">ساب</span><b class="who u-chat-mint">Kiarash</b><span class="mtime num">۲۱:۱۶</span></div><div class="text">چت فارسی چقدر مرتب و خوانا شده!</div></div>
+        </div>
+        <div class="mock-foot" aria-hidden="true">
+          <span class="mock-typing" id="mockTyping"><i class="typing-dots"><i></i><i></i><i></i></i><span>در حال دریافت پیام‌های جدید…</span></span>
+          <span class="num small muted">RTL · LIVE</span>
+        </div>
+      </article>
+
+      <article class="hero-slide" data-slide="1" data-title="ویجت‌های استریم (۲۹ ویجت OBS)">
+        <div class="hero-slide-head">
+          <div>
+            <h2>گالری ویجت‌های زنده با ادیتور اختصاصی OBS</h2>
+            <p>۲۹ ویجت آماده برای چت، هشدار دونیت، هدف، چرخ شانس و آمار استریم با داده واقعی کانال.</p>
+          </div>
+          <a class="btn sm ghost" href="/widgets">باز کردن گالری</a>
+        </div>
+        <div class="hero-panel">
+          <div class="hero-mini-grid">
+            <div class="hero-mini-tile lime"><b>باکس هشدار دونیت و فالو</b><small>صدا، انیمیشن ورود و متن فارسی</small></div>
+            <div class="hero-mini-tile"><b>چت شیشه‌ای OBS</b><small>نمایش پیام‌ها و بج‌ها روی تصویر استریم</small></div>
+            <div class="hero-mini-tile"><b>نوار پیشرفت و حلقه هدف</b><small>همگام با Donofa و Reymit</small></div>
+            <div class="hero-mini-tile"><b>سیمولاتور زنده درون ادیتور</b><small>تست فوری بدون نیاز به رفتن روی آنتن</small></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="hero-slide" data-slide="2" data-title="چنل‌پوینت‌ها و اکشن‌های OBS">
+        <div class="hero-slide-head">
+          <div>
+            <h2>ساخت جایزه + اجرای چندمرحله‌ای روی OBS</h2>
+            <p>وقتی بیننده جایزه می‌گیرد، تصویر، ویدیو، صدا و متن به‌صورت خودکار با انیمیشن پخش می‌شود.</p>
+          </div>
+          <a class="btn sm ghost" href="/dashboard.html?demo=1#channelpoints">پیش‌نمایش</a>
+        </div>
+        <div class="hero-panel">
+          <div class="hero-mini-grid">
+            <div class="hero-mini-tile lime"><b>تأیید یا اجرای خودکار</b><small>صف درخواست‌های ریدیم با دکمه‌های بزرگ</small></div>
+            <div class="hero-mini-tile"><b>زمان‌بندی دقیق هر لایه</b><small>متن، رسانه و صدای هم‌زمان با تایمر</small></div>
+          </div>
+          <div class="hero-var-row">
+            <span class="hero-var-chip">{user}</span>
+            <span class="hero-var-chip">{reward}</span>
+            <span class="hero-var-chip">{input}</span>
+            <span class="hero-var-chip">{cost}</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="hero-slide" data-slide="3" data-title="دونوفا + ریمیت و برترین حامیان">
+        <div class="hero-slide-head">
+          <div>
+            <h2>یکپارچه‌سازی Donofa و Reymit در یک پنل</h2>
+            <p>حلقه هدف دونیت، لیدربورد ۳ تا ۱۰ نفره (هفته، ماه، کل) و تشکر خودکار در چت.</p>
+          </div>
+          <a class="btn sm ghost" href="/dashboard.html?demo=1#donations">نمای دونیت</a>
+        </div>
+        <div class="hero-panel">
+          <div class="hero-mini-grid">
+            <div class="hero-mini-tile lime"><b>DemoFan — <span class="num">۸۵۰٬۰۰۰</span> تومان</b><small>رتبه ۱ برترین حامیان نمونه</small></div>
+            <div class="hero-mini-tile"><b>Niloofar — <span class="num">۵۰۰٬۰۰۰</span> تومان</b><small>رتبه ۲ · تشکر خودکار در چت</small></div>
+            <div class="hero-mini-tile"><b>همگام‌سازی لحظه‌ای</b><small>وب‌سوکت دونوفا + پشتیبان ریمیت</small></div>
+            <div class="hero-mini-tile"><b>حداقل مبلغ تشکر</b><small>قابل تنظیم برای جلوگیری از اسپم</small></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="hero-slide" data-slide="4" data-title="صف آهنگ یوتیوب">
+        <div class="hero-slide-head">
+          <div>
+            <h2>درخواست آهنگ در چت و کنترل کامل استریمر</h2>
+            <p>بیننده‌ها با دستور <code class="ltr">!sr</code> آهنگ اضافه می‌کنند و از داشبورد یا تلگرام مدیریت می‌شود.</p>
+          </div>
+          <a class="btn sm ghost" href="/dashboard.html?demo=1#songs">باز کردن صف</a>
+        </div>
+        <div class="hero-panel">
+          <div class="cmsg"><div class="meta"><span class="badge vip">VIP</span><b class="who u-chat-violet">Sara</b></div><div class="text"><span class="cmd">!sr</span> موسیقی لوفای آرام برای استریم</div></div>
+          <div class="cmsg bot"><div class="meta"><span class="badge bot">ربات</span><b class="who u-c-g">PatoghBot</b></div><div class="text">آهنگ در رتبه ۳ صف قرار گرفت — کنترل با <code class="ltr">!skip</code> و پلیر OBS.</div></div>
+        </div>
+      </article>
+
+      <article class="hero-slide" data-slide="5" data-title="دستورهای فارسی و متغیرها">
+        <div class="hero-slide-head">
+          <div>
+            <h2>ارز، آب‌وهوا، فال و دستورهای سفارشی پویا</h2>
+            <p>از نرخ لحظه‌ای دلار و سکه تا پاسخ‌های شخصی با متغیرهای آماده و کول‌داون هر کاربر.</p>
+          </div>
+        </div>
+        <div class="hero-panel">
+          <div class="cmsg"><div class="meta"><span class="badge sub">ساب</span><b class="who u-chat-mint">Parsa</b></div><div class="text"><span class="cmd">!هوا تهران</span></div></div>
+          <div class="cmsg bot"><div class="meta"><span class="badge bot">ربات</span><b class="who u-c-g">PatoghBot</b></div><div class="text">دمای تهران از منبع عمومی همراه با ساعت رسمی نمایش داده می‌شود.</div></div>
+          <div class="hero-var-row">
+            <span class="hero-var-chip">{user}</span>
+            <span class="hero-var-chip">{channel}</span>
+            <span class="hero-var-chip">{viewers}</span>
+            <span class="hero-var-chip">{counter}</span>
+            <span class="hero-var-chip">{random:1-10}</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="hero-slide" data-slide="6" data-title="پشتیبانی هوشمند فارسی">
+        <div class="hero-slide-head">
+          <div>
+            <h2>راهنما و پشتیبان آماده درون هر صفحه</h2>
+            <p>پاسخ سریع به سؤال‌های راه‌اندازی مادریشن، اتصال دونوفا، OBS و تنظیمات بدون خروج از پنل.</p>
+          </div>
+          <a class="btn sm ghost" href="/smart.html">پاتوق باهوش</a>
+        </div>
+        <div class="hero-panel">
+          <div class="hero-mini-grid">
+            <div class="hero-mini-tile lime"><b>رفع خطای ماد نشدن ربات</b><small>راهنمای قدم‌به‌قدم دستور <code class="ltr">/mod PATOGHbot</code></small></div>
+            <div class="hero-mini-tile"><b>تنظیم نشانی Browser Source</b><small>ابعاد پیشنهادی و اتصال کلید خصوصی OBS</small></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="hero-slide" data-slide="7" data-title="ورود یک‌باره‌ی دسترسی کامل">
+        <div class="hero-slide-head">
+          <div>
+            <h2>اتصال یک‌باره با Kick و ورود سریع QR</h2>
+            <p>همه اسکوپ‌های مورد نیاز در یک مرحله، همراه با ورود ایمن مادریتور و کد QR موبایل.</p>
+          </div>
+          <a class="btn sm kick" href="/login.html">شروع اتصال</a>
+        </div>
+        <div class="hero-panel">
+          <div class="hero-mini-grid">
+            <div class="hero-mini-tile lime"><b>نشست ماندگار و تمدید خودکار</b><small>بدون قطع شدن وسط استریم طولانی</small></div>
+            <div class="hero-mini-tile"><b>اسکن QR روی کامپیوتر استریم</b><small>تأیید با گوشی در کمتر از چند ثانیه</small></div>
+            <div class="hero-mini-tile"><b>مود مادریتور اختصاصی</b><small>ورود با اکانت شخصی و انتخاب کانال</small></div>
+            <div class="hero-mini-tile"><b>جدا ماندن هویت ربات و استریمر</b><small>پیام‌های انسانی فقط با حساب خودتان</small></div>
+          </div>
+        </div>
+      </article>
     </div>
-    <div class="chat-scroll" id="mockChat">
-      <div class="cmsg"><div class="meta"><span class="badge mod">مادریشن</span><b class="who u-chat-coral">Mahan</b><span class="mtime num">۲۱:۱۴</span></div><div class="text">این بازی چه ساعتی شروع شد؟</div></div>
-      <div class="cmsg"><div class="meta"><span class="badge vip">VIP</span><b class="who u-chat-violet">Sara</b><span class="mtime num">۲۱:۱۵</span></div><div class="text"><span class="cmd">!دلار</span></div></div>
-      <div class="cmsg bot"><div class="meta"><span class="badge bot">ربات</span><b class="who u-c-g">PatoghBot</b><span class="mtime num">۲۱:۱۵</span></div><div class="text">نرخ لحظه‌ای از منبع عمومی و ساعت تهران در چت کانال اعلام می‌شود</div></div>
-      <div class="cmsg"><div class="meta"><span class="badge sub">ساب</span><b class="who u-chat-mint">Ali</b><span class="mtime num">۲۱:۱۶</span></div><div class="text">عالیه، ادامه بده!</div></div>
-    </div>
-    <div class="mock-foot" aria-hidden="true">
-      <span class="mock-typing" id="mockTyping"><i class="typing-dots"><i></i><i></i><i></i></i><span>در حال دریافت پیام‌های جدید…</span></span>
-      <span class="num small muted">RTL · LIVE</span>
+
+    <div class="hero-controls">
+      <div class="hero-dots" id="heroDots" role="tablist" aria-label="اسلایدهای معرفی امکانات">
+        <button class="hero-dot on" type="button" data-hero-slide="0" aria-label="کاکپیت زنده" aria-selected="true"></button>
+        <button class="hero-dot" type="button" data-hero-slide="1" aria-label="ویجت‌های استریم" aria-selected="false"></button>
+        <button class="hero-dot" type="button" data-hero-slide="2" aria-label="چنل‌پوینت‌ها" aria-selected="false"></button>
+        <button class="hero-dot" type="button" data-hero-slide="3" aria-label="دونوفا و ریمیت" aria-selected="false"></button>
+        <button class="hero-dot" type="button" data-hero-slide="4" aria-label="صف آهنگ" aria-selected="false"></button>
+        <button class="hero-dot" type="button" data-hero-slide="5" aria-label="دستورها و متغیرها" aria-selected="false"></button>
+        <button class="hero-dot" type="button" data-hero-slide="6" aria-label="پشتیبانی هوشمند" aria-selected="false"></button>
+        <button class="hero-dot" type="button" data-hero-slide="7" aria-label="ورود یک‌باره" aria-selected="false"></button>
+      </div>
+      <div class="hero-nav">
+        <button class="btn sm ghost" id="heroPrev" type="button" aria-label="اسلاید قبلی">قبلی</button>
+        <button class="btn sm ghost" id="heroNext" type="button" aria-label="اسلاید بعدی">بعدی</button>
+      </div>
     </div>
   </div>
 </section>
@@ -87,86 +245,6 @@
   <div class="card stat" data-stat="active_streamers"><small>استریمرهای متصل</small><b class="num" id="statStreamers"></b></div>
 </section>
 <div class="stats-empty" id="statsEmpty" hidden></div>
-
-<section class="section" id="showcase" aria-label="معرفی تعاملی امکانات">
-  <div class="section-head reveal">
-    <span class="eyebrow">پنج ستون PatoghBot</span>
-    <h2>همه ابزارهای استریمر فارسی در یک نما</h2>
-    <p>از کاکپیت چت و نرخ ارز تا قرعه‌کشی و کنترل تلگرام؛ هر بخش را همین‌جا ببینید.</p>
-  </div>
-  <div class="carousel reveal" id="featureCarousel">
-    <div class="car-viewport">
-      <div class="car-track" id="carTrack">
-        <article class="car-slide">
-          <div class="car-info">
-            <span class="eyebrow">۱ از ۵</span>
-            <h3>کاکپیت زنده + ایموت و حالت نگاه</h3>
-            <p>نشان‌های گرافیکی SVG برای استریمر، ماد، VIP، ساب، گيفت‌ساب، OG و ربات، همراه با پنل انتخاب ایموت Kick، تکمیل خودکار با <code>:</code> و حالت «نگاه» که حین بازی فقط پیام‌ها، عنوان و کتگوری را نگه می‌دارد.</p>
-          </div>
-          <div class="car-preview">
-            <div class="cmsg"><div class="meta"><span class="badge mod">مادریشن</span><b class="who u-chat-coral">Kiarash</b></div><div class="text">سلام بچه‌ها! آماده بازی هستید؟</div></div>
-            <div class="cmsg"><div class="meta"><span class="badge sub_gifter">هدیه ساب</span><b class="who u-chat-violet">Niloofar</b></div><div class="text">استریم امشب خیلی تمیزه!</div></div>
-          </div>
-        </article>
-        <article class="car-slide">
-          <div class="car-info">
-            <span class="eyebrow">۲ از ۵</span>
-            <h3>نرخ لحظه‌ای ارز، سکه و آب‌وهوا</h3>
-            <p>دستورهای داخلی <code>!دلار</code>، <code>!یورو</code>، <code>!ارز</code>، <code>!سکه</code> و <code>!هوا تهران</code> همراه با <code>!ساعت</code> و <code>!تاریخ</code> با داده‌ی کش‌شده و ذکر ساعت تهران در چت.</p>
-          </div>
-          <div class="car-preview">
-            <div class="cmsg"><div class="meta"><span class="badge vip">VIP</span><b class="who u-chat-mint">Aria</b></div><div class="text"><span class="cmd">!هوا تهران</span></div></div>
-            <div class="cmsg bot"><div class="meta"><span class="badge bot">ربات</span><b class="who u-c-g">PatoghBot</b></div><div class="text">وضعیت لحظه‌ای و دما از منبع عمومی + ساعت تهران نمایش داده می‌شود.</div></div>
-          </div>
-        </article>
-        <article class="car-slide">
-          <div class="car-info">
-            <span class="eyebrow">۳ از ۵</span>
-            <h3>قرعه‌کشی و نظرسنجی زنده</h3>
-            <p>از داشبورد یا کاکپیت قرعه‌کشی باز کنید تا بیننده‌ها با <code>!شرکت</code> نام‌نویسی کنند و برنده تصادفی اعلام شود، یا نظرسنجی بسازید تا با <code>!رای</code> رأی بدهند.</p>
-          </div>
-          <div class="car-preview">
-            <div class="cmsg"><div class="meta"><span class="badge sub">ساب</span><b class="who u-chat-coral">Parsa</b></div><div class="text"><span class="cmd">!شرکت</span></div></div>
-            <div class="cmsg bot"><div class="meta"><span class="badge bot">ربات</span><b class="who u-c-g">PatoghBot</b></div><div class="text">@Parsa در قرعه‌کشی ثبت شد! انتخاب برنده یک‌کلیکی در کاکپیت و داشبورد.</div></div>
-          </div>
-        </article>
-        <article class="car-slide">
-          <div class="car-info">
-            <span class="eyebrow">۴ از ۵</span>
-            <h3>کنترل از تلگرام (خصوصی و گروه)</h3>
-            <p>ربات را به چت خصوصی یا گروه تیم مادها وصل کنید، پیام آزمایشی بفرستید، از همان‌جا عنوان، کتگوری و صف آهنگ را کنترل کنید و گزارش پایان استریم را تحویل بگیرید.</p>
-          </div>
-          <div class="car-preview">
-            <div class="cmsg"><div class="meta"><span class="badge mod">تلگرام</span><b class="who u-c-g ltr" dir="ltr">/category VALORANT</b></div><div class="text">تغییر کتگوری، <code class="ltr" dir="ltr">/addsong</code>، <code class="ltr" dir="ltr">/say</code> و گزارش هفتگی <code class="ltr" dir="ltr">/week</code></div></div>
-          </div>
-        </article>
-        <article class="car-slide">
-          <div class="car-info">
-            <span class="eyebrow">۵ از ۵</span>
-            <h3>دونوفا، حلقه هدف و هشدارهای OBS</h3>
-            <p>همگام‌سازی فوری دونیت با کلید Donofa، نوار و حلقه پیشرفت با جشن عبور از ۲۵٪، ۵۰٪، ۷۵٪ و ۱۰۰٪ هدف، و نشانی خصوصی Browser Source برای OBS.</p>
-          </div>
-          <div class="car-preview">
-            <div class="cmsg"><div class="meta"><span class="badge og">Donofa</span><b class="who u-c-g">همگام‌سازی فوری</b></div><div class="text">ثبت دونیت جدید، به‌روزرسانی حلقه هدف و نمایش هشدار روی استریم.</div></div>
-          </div>
-        </article>
-      </div>
-    </div>
-    <div class="car-bar">
-      <div class="car-dots" id="carDots" role="tablist" aria-label="اسلایدهای معرفی">
-        <button class="car-dot on" type="button" data-slide="0" aria-label="اسلاید ۱" aria-selected="true"></button>
-        <button class="car-dot" type="button" data-slide="1" aria-label="اسلاید ۲" aria-selected="false"></button>
-        <button class="car-dot" type="button" data-slide="2" aria-label="اسلاید ۳" aria-selected="false"></button>
-        <button class="car-dot" type="button" data-slide="3" aria-label="اسلاید ۴" aria-selected="false"></button>
-        <button class="car-dot" type="button" data-slide="4" aria-label="اسلاید ۵" aria-selected="false"></button>
-      </div>
-      <div class="car-nav">
-        <button class="btn sm ghost" id="carPrev" type="button">قبلی</button>
-        <button class="btn sm ghost" id="carNext" type="button">بعدی</button>
-      </div>
-    </div>
-  </div>
-</section>
 
 <section class="section" id="cockpit">
   <div class="section-head reveal">
@@ -239,7 +317,7 @@
     <a class="card feat link reveal" href="/dashboard.html#donations"><h3>برترین حامیان</h3><p>رتبه‌بندی حامیان در بازه‌ی هفته، ماه یا همه.</p><span class="state">باز کردن</span></a>
     <a class="card feat link reveal" href="/connections.html"><h3>اتصال‌ها</h3><p>ویزارد Kick، PATOGHbot، تلگرام و Donofa.</p><span class="state">باز کردن</span></a>
     <a class="card feat link reveal" href="/smart.html"><h3>پاتوق باهوش</h3><p>ابزارهای هوشمند آینده PatoghBot.</p><span class="state">مشاهده</span></a>
-    <div class="card feat reveal"><h3>ویجت‌های استریم</h3><p>۲۹ ویجت قابل تنظیم برای OBS با داده زنده کانال شما.</p><a class="state" href="/widgets">ساخت ویجت</a></div>
+    <a class="card feat link reveal" href="/widgets"><h3>ویجت‌های استریم</h3><p>۲۹ ویجت قابل تنظیم برای OBS با داده زنده کانال شما.</p><span class="state">ساخت ویجت</span></a>
   </div>
 </section>
 
@@ -253,7 +331,7 @@
   <div class="plans">
     <article class="card plan reveal">
       <h3>رایگان</h3>
-      <div class="price">رایگان</div>
+      <div class="price free-tag">رایگان برای شروع</div>
       <ul>
         <li>۱۰۰ پیام ربات در روز</li>
         <li>۵ دستور سفارشی</li>
@@ -365,7 +443,7 @@
 </footer>
 
 <script src="/js/common.js?v=13"></script>
-<script src="/js/landing.js?v=7"></script>
+<script src="/js/landing.js?v=8"></script>
 <script src="/js/support-chat.js?v=3"></script>
 </body>
 </html>

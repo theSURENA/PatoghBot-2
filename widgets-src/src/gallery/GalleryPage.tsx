@@ -23,7 +23,7 @@ import type {
   WidgetPreset,
   WidgetType,
 } from '../contract/types';
-import { PatoghLogo } from '../design-system/Logo';
+import { StudioHeader } from '../design-system/StudioHeader';
 import { FA } from '../i18n/fa';
 import { simulatorBus } from '../simulator/event-bus';
 import { isMaskedToken, renderUrlOf } from '../store/api';
@@ -201,17 +201,31 @@ export const GalleryPage: React.FC<{
 
   return (
     <div className="min-h-screen bg-[#0B0D10] text-[#F2F5F7] pb-24">
-      {/* Compact 64px top header */}
-      <header className="sticky top-0 z-30 h-16 border-b border-[#232B36] bg-[#0B0D10]/95 backdrop-blur-md">
-        <div className="max-w-[1400px] mx-auto h-full px-4 md:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 shrink-0">
-            <PatoghLogo size={32} />
-            <span className="text-[18px] font-extrabold tracking-tight whitespace-nowrap">
+      <StudioHeader
+        onImport={() => setImportModalOpen(true)}
+        onNewWidget={() => setPresetModalItem(WIDGET_CATALOG[0])}
+      />
+
+      {/* Main Content */}
+      <main className="max-w-[1400px] mx-auto px-4 md:px-6 pt-5 pb-24 space-y-6">
+        {/* Studio Command Banner */}
+        <section className="pb-studio-banner rounded-2xl p-4 md:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-extrabold text-[#D9F99D] bg-[#B5F23D]/15 border border-[#B5F23D]/35 px-2.5 py-0.5 rounded-full">
+                استودیو OBS
+              </span>
+              <span className="text-[12px] text-[#9AA7B4] tabular-nums">
+                {formatFaNumber(WIDGET_CATALOG.length)} قالب آماده
+              </span>
+            </div>
+            <h1 className="text-[22px] md:text-[26px] font-black tracking-tight text-[#F2F5F7]">
               {FA.brand.fullTitle}
-            </span>
+            </h1>
+            <p className="text-[13.5px] text-[#9AA7B4]">{FA.brand.subtitle}</p>
           </div>
 
-          <div className="hidden md:block flex-1 max-w-md relative">
+          <div className="w-full md:w-80 lg:w-96 relative shrink-0">
             <Search className="w-4 h-4 text-[#66727F] absolute right-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -219,7 +233,7 @@ export const GalleryPage: React.FC<{
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={FA.nav.searchPlaceholder}
               aria-label={FA.nav.searchPlaceholder}
-              className="w-full rounded-xl bg-[#12161C] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none pr-9 pl-9 py-2 text-[13.5px] text-[#F2F5F7] placeholder:text-[#66727F]"
+              className="w-full rounded-xl bg-[#0B0D10]/70 border border-white/15 focus:border-[#B5F23D] focus:outline-none pr-9 pl-9 py-2.5 text-[13.5px] text-[#F2F5F7] placeholder:text-[#66727F]"
             />
             {searchQuery && (
               <button
@@ -232,46 +246,10 @@ export const GalleryPage: React.FC<{
               </button>
             )}
           </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setImportModalOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#232B36] bg-[#12161C] hover:bg-[#171D26] text-[13px] font-semibold text-[#F2F5F7] whitespace-nowrap min-h-[42px]"
-            >
-              <Upload className="w-4 h-4 text-[#9AA7B4]" />
-              {FA.gallery.importBtn}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPresetModalItem(WIDGET_CATALOG[0])}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#B5F23D] hover:bg-[#C4F661] text-[#0B0D10] text-[13.5px] font-extrabold transition-transform active:translate-y-px whitespace-nowrap min-h-[42px]"
-            >
-              {FA.nav.newWidget}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="max-w-[1400px] mx-auto px-4 md:px-6 pt-5 pb-24 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <p className="text-[14px] text-[#9AA7B4]">{FA.brand.subtitle}</p>
-          {/* Mobile search */}
-          <div className="md:hidden relative">
-            <Search className="w-4 h-4 text-[#66727F] absolute right-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={FA.nav.searchPlaceholder}
-              className="w-full rounded-xl bg-[#12161C] border border-[#232B36] pr-9 pl-9 py-2.5 text-[13.5px] text-[#F2F5F7]"
-            />
-          </div>
-        </div>
+        </section>
 
         {/* Sticky category tabs + sort/filter bar */}
-        <div className="sticky top-16 z-20 -mx-4 md:-mx-6 px-4 md:px-6 py-2.5 bg-[#0B0D10]/95 backdrop-blur-md border-y border-[#232B36]/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="sticky top-[60px] z-20 -mx-4 md:-mx-6 px-4 md:px-6 py-2.5 bg-[#0B0D10]/88 backdrop-blur-xl border-y border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex items-center gap-1 overflow-x-auto pb-1 lg:pb-0" role="tablist">
             {CATEGORIES.map((cat) => {
               const active = activeCategory === cat;
@@ -376,7 +354,7 @@ export const GalleryPage: React.FC<{
                 return (
                   <article
                     key={w.id}
-                    className="rounded-2xl border border-[#232B36] bg-[#12161C] hover:border-[#323D4D] transition-all duration-200 hover:-translate-y-0.5 flex flex-col overflow-hidden"
+                    className="pb-studio-card rounded-2xl hover:border-[#B5F23D]/45 transition-all duration-200 hover:-translate-y-0.5 flex flex-col overflow-hidden"
                   >
                     {/* Live scaled preview */}
                     <div className="relative h-44 bg-checkerboard border-b border-[#232B36] flex items-center justify-center p-3 overflow-hidden">
@@ -621,7 +599,7 @@ export const GalleryPage: React.FC<{
                       }
                     }}
                     onMouseLeave={() => setHoveredType(null)}
-                    className={`rounded-2xl border border-[#232B36] bg-[#12161C] hover:border-[#B5F23D]/60 transition-all duration-200 hover:-translate-y-0.5 flex flex-col overflow-hidden ${
+                    className={`pb-studio-card rounded-2xl hover:border-[#B5F23D]/60 transition-all duration-200 hover:-translate-y-0.5 flex flex-col overflow-hidden ${
                       item.featured ? 'md:col-span-2' : ''
                     }`}
                   >

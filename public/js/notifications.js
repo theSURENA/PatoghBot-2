@@ -40,16 +40,31 @@
   var wrap = el('div');
   st(wrap, { position: 'relative', flexShrink: '0' });
 
-  var bell = el('button', '🔔');
+  var bell = el('button');
   bell.id = 'pb-notif-bell';
   bell.type = 'button';
   bell.setAttribute('aria-label', 'اعلان‌ها');
   bell.setAttribute('aria-expanded', 'false');
   st(bell, {
-    position: 'relative', border: '1px solid ' + BORDER, background: SURFACE,
-    color: '#f2f2f2', fontSize: '18px', lineHeight: '1', cursor: 'pointer',
-    width: '40px', height: '40px', borderRadius: '50%',
+    position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+    border: '1px solid ' + BORDER, background: 'rgba(255,255,255,.04)',
+    color: '#f2f2f2', cursor: 'pointer', width: '40px', height: '40px', borderRadius: '50%',
   });
+  var svgNS = 'http://www.w3.org/2000/svg';
+  var bellSvg = document.createElementNS(svgNS, 'svg');
+  bellSvg.setAttribute('viewBox', '0 0 24 24');
+  bellSvg.setAttribute('width', '18');
+  bellSvg.setAttribute('height', '18');
+  bellSvg.setAttribute('fill', 'none');
+  bellSvg.setAttribute('stroke', 'currentColor');
+  bellSvg.setAttribute('stroke-width', '1.85');
+  bellSvg.setAttribute('stroke-linecap', 'round');
+  bellSvg.setAttribute('stroke-linejoin', 'round');
+  bellSvg.setAttribute('aria-hidden', 'true');
+  var bellPath = document.createElementNS(svgNS, 'path');
+  bellPath.setAttribute('d', 'M12 3a6 6 0 0 1 6 6v4l2 3H4l2-3V9a6 6 0 0 1 6-6zM10 19a2 2 0 0 0 4 0');
+  bellSvg.appendChild(bellPath);
+  bell.appendChild(bellSvg);
 
   var badge = el('span', '');
   badge.id = 'pb-notif-badge';
@@ -72,17 +87,23 @@
   st(panel, {
     display: 'none', position: 'fixed', top: '0', left: '0',
     width: 'min(340px, calc(100vw - 24px))', maxHeight: 'min(420px, 70vh)',
-    overflowY: 'auto', borderRadius: '16px', background: BG, color: '#f2f2f2',
-    border: '1px solid ' + BORDER, boxShadow: '0 16px 48px rgba(0,0,0,.55)', zIndex: '2000',
+    overflowY: 'auto', borderRadius: '16px', background: 'rgba(14,18,22,.92)',
+    backdropFilter: 'blur(26px) saturate(175%)', WebkitBackdropFilter: 'blur(26px) saturate(175%)',
+    color: '#f2f2f2', border: '1px solid rgba(255,255,255,.16)',
+    boxShadow: '0 20px 56px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.14)', zIndex: '2000',
   });
 
   var head = el('div');
-  st(head, { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 14px', borderBottom: '1px solid ' + BORDER, position: 'sticky', top: '0', background: BG });
+  st(head, {
+    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+    padding: '12px 14px', borderBottom: '1px solid ' + BORDER, position: 'sticky', top: '0',
+    background: 'rgba(14,18,22,.96)', backdropFilter: 'blur(18px)', WebkitBackdropFilter: 'blur(18px)',
+  });
   var headTitle = el('strong', 'اعلان‌ها');
   st(headTitle, { fontSize: '15px' });
   var readAll = el('button', 'خواندن همه');
   readAll.type = 'button';
-  st(readAll, { background: 'transparent', border: 'none', color: ACCENT, fontSize: '13px', cursor: 'pointer', padding: '4px' });
+  st(readAll, { background: 'transparent', border: 'none', color: ACCENT, fontSize: '13px', cursor: 'pointer', padding: '4px', fontFamily: 'inherit' });
   head.appendChild(headTitle); head.appendChild(readAll);
 
   var list = el('div');

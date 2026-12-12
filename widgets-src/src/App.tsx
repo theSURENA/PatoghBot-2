@@ -4,6 +4,7 @@ import type { ChannelPointReward, WidgetConfig, WidgetType } from './contract/ty
 // download the editor to show one widget.
 const EditorPage = lazy(() => import('./editor/EditorPage').then((m) => ({ default: m.EditorPage })));
 const GalleryPage = lazy(() => import('./gallery/GalleryPage').then((m) => ({ default: m.GalleryPage })));
+import { PatoghLogo } from './design-system/Logo';
 import { FA } from './i18n/fa';
 import { PureRenderPage } from './render/PureRenderPage';
 const SimulatorPanel = lazy(() => import('./simulator/SimulatorPanel').then((m) => ({ default: m.SimulatorPanel })));
@@ -254,16 +255,23 @@ export default function App() {
   return (
     <div dir="rtl" className="min-h-screen bg-[#0B0D10] text-[#F2F5F7]">
       {loading ? (
-        <div className="min-h-screen flex items-center justify-center text-[14px] text-[#9AA7B4]">
-          در حال بارگذاری ویجت‌ها…
+        <div className="min-h-screen flex flex-col items-center justify-center gap-3 text-[14px] text-[#9AA7B4]">
+          <PatoghLogo size={38} showBeta />
+          <span>در حال بارگذاری ویجت‌ها…</span>
         </div>
       ) : loadError ? (
-        <div className="min-h-screen flex flex-col items-center justify-center gap-3 px-6 text-center">
+        <div className="min-h-screen flex flex-col items-center justify-center gap-4 px-6 text-center">
+          <PatoghLogo size={38} showBeta />
           <div className="text-[16px] font-extrabold text-[#FF5C5C]">بارگذاری ویجت‌ها ناموفق بود</div>
           <div className="text-[13px] text-[#9AA7B4]">{loadError}</div>
-          <a href="/login.html" className="px-4 py-2 rounded-xl bg-[#B5F23D] text-[#0B0D10] text-[13px] font-extrabold">
-            ورود با Kick
-          </a>
+          <div className="flex items-center gap-2">
+            <a href="/login.html" className="px-4 py-2 rounded-xl bg-[#B5F23D] text-[#0B0D10] text-[13px] font-extrabold">
+              ورود با Kick
+            </a>
+            <a href="/" className="px-4 py-2 rounded-xl border border-white/15 bg-white/5 text-[#F2F5F7] text-[13px] font-bold">
+              خانه
+            </a>
+          </div>
         </div>
       ) : route.view === 'editor' && editingWidget ? (
         <Suspense fallback={<div className="min-h-screen flex items-center justify-center text-[14px] text-[#9AA7B4]">در حال بارگذاری ویرایشگر…</div>}>
@@ -295,7 +303,7 @@ export default function App() {
       {deletedUndo && (
         <div
           role="status"
-          className="fixed bottom-20 right-4 z-50 flex items-center gap-3 rounded-xl border border-[#232B36] bg-[#171D26] px-4 py-3 shadow-2xl"
+          className="fixed bottom-20 right-4 z-50 flex items-center gap-3 rounded-xl border border-white/15 bg-[#0E1216]/94 backdrop-blur-xl px-4 py-3 shadow-[0_20px_56px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.12)]"
         >
           <span className="text-[13px] font-semibold text-[#F2F5F7]">
             {FA.gallery.deletedToast} ({deletedUndo.widget.name})
@@ -313,7 +321,7 @@ export default function App() {
       {toast && (
         <div
           role="status"
-          className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 max-w-md rounded-xl border border-[#232B36] bg-[#171D26] px-4 py-3 shadow-2xl text-[13px] font-semibold text-[#F2F5F7]"
+          className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 max-w-md rounded-xl border border-white/15 bg-[#0E1216]/94 backdrop-blur-xl px-4 py-3 shadow-[0_20px_56px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.12)] text-[13px] font-semibold text-[#F2F5F7]"
         >
           {toast}
         </div>

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=26">
+<link rel="stylesheet" href="/css/app.css?v=27">
 </head>
 <body class="page-dashboard">
 <a class="skip" href="#app">رفتن به داشبورد</a>
@@ -417,12 +417,19 @@
 
         <section class="dsec" id="donations" hidden>
           <div class="dsec-head">
-            <h2>دونیت و هدف</h2>
+            <div>
+              <h2>دونیت و هدف</h2>
+              <small class="muted">مدیریت هدف دونیت، پلتفرم دریافت، برترین حامیان و تشکر خودکار در چت</small>
+            </div>
             <button class="btn sm ghost" id="syncDonofaBtn" type="button">همگام‌سازی فوری دونوفا</button>
           </div>
-          <div class="cols">
-            <div class="card" id="dashGoalCard">
-              <h3>هدف دونیت</h3>
+
+          <div class="don-hero-grid">
+            <div class="card don-goal-stage" id="dashGoalCard">
+              <div class="row between">
+                <h3 class="u-m0">هدف دونیت زنده</h3>
+                <span class="badge ok">همگام با OBS</span>
+              </div>
               <div class="ring-row">
                 <div class="ringwrap">
                   <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="bar" id="ringBar" cx="60" cy="60" r="52"/></svg>
@@ -438,7 +445,37 @@
                 </div>
               </div>
             </div>
-            <div class="card"><h3>آخرین دونیت‌ها</h3><div id="donationsList"></div></div>
+
+            <div class="card don-platform-card">
+              <div>
+                <h3>پلتفرم دونیت</h3>
+                <p class="muted u-fs13">سرویس دریافت دونیت کانال را انتخاب کنید. فرم تنظیمات فقط برای پلتفرم فعال نمایش داده می‌شود.</p>
+                <div class="seg" id="donPlatformSeg" role="group" aria-label="پلتفرم دونیت">
+                  <button type="button" data-platform="donofa" class="active" aria-pressed="true">دونوفا</button>
+                  <button type="button" data-platform="reymit" aria-pressed="false">ریمیت</button>
+                  <button type="button" data-platform="both" aria-pressed="false">هر دو</button>
+                </div>
+              </div>
+
+              <div class="don-platform-summary" id="donofaPlatformSummary">
+                <b>دونوفا (پلتفرم پیش‌فرض)</b>
+                <small class="muted">دریافت آنی دونیت‌ها، هدف زنده و برترین حامیان از اتصال دونوفا در بخش <a href="/connections.html#donofa">اتصال‌ها</a>.</small>
+              </div>
+
+              <p class="muted u-fs13 u-mt10" id="reymitStatusNote" hidden>ریمیت: توکن ثبت نشده است.</p>
+              <form class="stack" id="reymitTokenForm" hidden>
+                <input id="reymitTokenIn" type="password" autocomplete="off" placeholder="توکن API ریمیت (پنل ریمیت ← تنظیمات ← متفرقه)">
+                <div class="row">
+                  <button class="btn sm" type="submit">ثبت توکن ریمیت</button>
+                  <button class="btn sm ghost" type="button" id="reymitSyncBtn">همگام‌سازی ریمیت</button>
+                  <button class="btn sm ghost" type="button" id="reymitDeleteBtn">حذف توکن</button>
+                </div>
+              </form>
+              <p class="muted u-fs13" id="reymitHint" hidden>توکن فقط روی سرور و رمزنگاری‌شده ذخیره می‌شود. دونیت‌های ریمیت با برچسب «ریمیت» کنار دونوفا در همین فهرست، هدف و برترین حامیان می‌آیند.</p>
+            </div>
+          </div>
+
+          <div class="don-board-grid">
             <div class="card">
               <div class="row between">
                 <h3 class="u-m0">برترین حامیان</h3>
@@ -456,35 +493,42 @@
               <div id="topDonators" class="u-mt10"></div>
               <div id="top"></div>
             </div>
+
             <div class="card">
-              <h3>پلتفرم دونیت</h3>
-              <div class="seg" id="donPlatformSeg" role="group" aria-label="پلتفرم دونیت">
-                <button type="button" data-platform="donofa" class="active">دونوفا</button>
-                <button type="button" data-platform="reymit">ریمیت</button>
-                <button type="button" data-platform="both">هر دو</button>
+              <h3>آخرین دونیت‌ها</h3>
+              <div id="donationsList"></div>
+            </div>
+          </div>
+
+          <div class="card don-settings-card">
+            <div class="row between">
+              <div>
+                <h3 class="u-m0">تنظیمات هدف و تشکر خودکار</h3>
+                <small class="muted">تشکر خودکار فقط وقتی فرستاده می‌شود که متن تشکر پر باشد و مبلغ دونیت از حداقل بیشتر باشد.</small>
               </div>
-              <p class="muted u-fs13 u-mt10" id="reymitStatusNote">ریمیت: توکن ثبت نشده است.</p>
-              <form class="stack" id="reymitTokenForm">
-                <input id="reymitTokenIn" type="password" autocomplete="off" placeholder="توکن API ریمیت (پنل ریمیت ← تنظیمات ← متفرقه)">
-                <div class="row">
-                  <button class="btn sm" type="submit">ثبت توکن ریمیت</button>
-                  <button class="btn sm ghost" type="button" id="reymitSyncBtn">همگام‌سازی ریمیت</button>
-                  <button class="btn sm ghost" type="button" id="reymitDeleteBtn">حذف توکن</button>
-                </div>
-              </form>
-              <p class="muted u-fs13" id="reymitHint">توکن فقط روی سرور و رمزنگاری‌شده ذخیره می‌شود. دونیت‌های ریمیت با برچسب «ریمیت» کنار دونوفا در همین فهرست، هدف و برترین حامیان می‌آیند.</p>
             </div>
-            <div class="card">
-              <h3>تنظیمات هدف و تشکر</h3>
-              <form class="stack" id="donGoalForm">
+            <form class="don-form-grid" id="donGoalForm">
+              <div class="don-form-field">
+                <label for="goalTitleIn">عنوان هدف</label>
                 <input id="goalTitleIn" maxlength="100" placeholder="عنوان هدف (خالی = هدف دونوفا)">
+              </div>
+              <div class="don-form-field">
+                <label for="goalTargetIn">مبلغ هدف (تومان)</label>
                 <input id="goalTargetIn" type="number" min="0" placeholder="مبلغ هدف به تومان (۰ = هدف دونوفا)">
-                <input id="thanksTextIn" maxlength="300" placeholder="متن تشکر خودکار؛ {donor} و {amount} جای نام و مبلغ">
+              </div>
+              <div class="don-form-field">
+                <label for="thanksTextIn">متن تشکر خودکار در چت</label>
+                <input id="thanksTextIn" maxlength="300" placeholder="متن تشکر؛ {donor} و {amount} جای نام و مبلغ">
+              </div>
+              <div class="don-form-field">
+                <label for="minAlertIn">حداقل مبلغ تشکر (تومان)</label>
                 <input id="minAlertIn" type="number" min="0" placeholder="حداقل مبلغ برای تشکر خودکار (تومان)">
-                <button class="btn sm" type="submit">ذخیره</button>
-              </form>
-              <p class="muted u-fs13">تشکر خودکار فقط وقتی فرستاده می‌شود که متن تشکر پر باشد و مبلغ دونیت از حداقل بیشتر باشد. خالی گذاشتن متن یعنی تشکر خودکار خاموش است.</p>
-            </div>
+              </div>
+              <div class="don-field-full row between">
+                <span class="muted u-fs13">خالی گذاشتن متن تشکر یعنی پیام خودکار خاموش است.</span>
+                <button class="btn sm" type="submit">ذخیره تنظیمات</button>
+              </div>
+            </form>
           </div>
         </section>
 
@@ -828,8 +872,8 @@
 
 <script src="/js/common.js?v=13"></script>
 <script src="/js/redeem-render.js?v=1"></script>
-<script src="/js/dashboard.js?v=24"></script>
+<script src="/js/dashboard.js?v=25"></script>
 <script src="/js/support-chat.js?v=3"></script>
-<script src="/js/notifications.js?v=2"></script>
+<script src="/js/notifications.js?v=3"></script>
 </body>
 </html>

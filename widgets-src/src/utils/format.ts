@@ -87,7 +87,7 @@ export const KNOWN_TEMPLATE_VARS = [
 ] as const;
 
 export function findUnknownTemplateVars(template: string): string[] {
-  const matches = template.match(/\{([a-zA-Z0-9_]+)\}/g) ?? [];
+  const matches = String(template ?? '').match(/\{([a-zA-Z0-9_]+)\}/g) ?? [];
   const unknown: string[] = [];
   for (const m of matches) {
     const key = m.slice(1, -1);
@@ -148,7 +148,7 @@ export function interpolateTemplate(template: string, ctx: TemplateContext): str
 }
 
 export function parseHexColor(hex: string): { r: number; g: number; b: number } | null {
-  const clean = hex.trim().replace(/^#/, '');
+  const clean = String(hex ?? '').trim().replace(/^#/, '');
   if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(clean)) return null;
   const full = clean.length === 3
     ? clean.split('').map((c) => c + c).join('')
@@ -213,7 +213,7 @@ export function generateWidgetId(): string {
 }
 
 export function isValidUrlOrRelative(value: string): boolean {
-  if (!value.trim()) return true;
+  if (!String(value ?? '').trim()) return true;
   if (value.startsWith('blob:') || value.startsWith('data:') || value.startsWith('/')) return true;
   try {
     const u = new URL(value);

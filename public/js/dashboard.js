@@ -224,6 +224,7 @@
     initReportSearch();
     initSeg('topDonLimit', 'limit', (v) => { topDonLimit = Number(v) || 5; loadTopDonators(); });
     initSeg('topDonPeriod', 'period', (v) => { topDonPeriod = v || 'all'; loadTopDonators(); });
+    applyDonationPlatform('donofa');
   }
 
   function actBtn(label, fn, cls = 'ghost') {
@@ -2313,6 +2314,8 @@
       const n = $(sel);
       if (n) n.hidden = !showReymit;
     });
+    const donofaSummary = $('#donofaPlatformSummary');
+    if (donofaSummary) donofaSummary.hidden = platform === 'reymit';
   }
 
   async function loadReymitStatus() {
@@ -3048,6 +3051,7 @@
     if ($('#dashUpdated')) $('#dashUpdated').textContent = 'پیش‌نمایش — دادهٔ واقعی نیست';
     initWorkspaceTabs();
     initBatch10();
+    applyDonationPlatform('donofa');
     renderTopDonators([
       { donor: 'DemoFan', total: 850000, count: 4, last_at: Date.now() - 3600e3 },
       { donor: 'Niloofar', total: 500000, count: 2, last_at: Date.now() - 86400e3 },

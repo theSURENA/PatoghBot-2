@@ -21,6 +21,7 @@ import {
 import { getCatalogItem } from '../contract/catalog';
 import { createWidgetConfig } from '../contract/defaults';
 import type { ChannelPointReward, WidgetConfig } from '../contract/types';
+import { PatoghLogo } from '../design-system/Logo';
 import { FA } from '../i18n/fa';
 import { simulatorBus } from '../simulator/event-bus';
 import { isMaskedToken, renderUrlOf } from '../store/api';
@@ -346,12 +347,19 @@ export const EditorPage: React.FC<{
   return (
     <div className="min-h-screen lg:h-screen flex flex-col bg-[#0B0D10] text-[#F2F5F7] lg:overflow-hidden">
       {/* Top Bar (56px) */}
-      <header className="h-14 shrink-0 border-b border-[#232B36] bg-[#12161C] px-3 md:px-4 flex items-center justify-between gap-2">
+      <header className="h-14 shrink-0 pb-glass-head px-3 md:px-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
+          <a
+            href="/"
+            aria-label="PatoghBot"
+            className="hidden sm:inline-flex items-center shrink-0 pl-2 border-l border-white/10"
+          >
+            <PatoghLogo size={26} compact showBeta />
+          </a>
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#171D26] hover:bg-[#232B36] border border-[#232B36] text-[12.5px] font-bold text-[#F2F5F7] shrink-0 min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[12.5px] font-bold text-[#F2F5F7] shrink-0 min-h-[38px]"
           >
             <ArrowRight className="w-4 h-4" />
             <span className="hidden sm:inline">{FA.nav.backToGallery}</span>

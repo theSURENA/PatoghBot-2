@@ -4,8 +4,11 @@
   --pb-bg: #0B0D10;
   --pb-surface: #12161C;
   --pb-elevated: #171D26;
-  --pb-border: #232B36;
-  --pb-border-strong: #323D4D;
+  --pb-border: rgba(255, 255, 255, 0.11);
+  --pb-border-strong: rgba(255, 255, 255, 0.2);
+  --pb-glass-bg: rgba(14, 18, 22, 0.72);
+  --pb-glass-elevated: rgba(17, 22, 28, 0.84);
+  --pb-lime-line: rgba(181, 242, 61, 0.36);
   --pb-text: #F2F5F7;
   --pb-muted: #9AA7B4;
   --pb-dim: #66727F;
@@ -20,6 +23,47 @@
   --pb-font-sans: "Vazirmatn", Tahoma, system-ui, -apple-system, sans-serif;
   --pb-font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
   --pb-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.beta-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 6px;
+  padding: 1px 7px;
+  border: 1px solid rgba(181, 242, 61, 0.55);
+  border-radius: 999px;
+  color: #B5F23D;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  line-height: 1.6;
+  vertical-align: middle;
+  flex: none;
+}
+
+.pb-glass-head {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.012)), rgba(11, 13, 16, 0.84);
+  border-bottom: 1px solid var(--pb-border);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.pb-studio-card {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.01)), var(--pb-glass-bg);
+  border: 1px solid var(--pb-border);
+  backdrop-filter: blur(20px) saturate(155%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11);
+}
+
+.pb-studio-banner {
+  background:
+    radial-gradient(ellipse 65% 95% at 8% 0%, rgba(181, 242, 61, 0.12), transparent 62%),
+    linear-gradient(155deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015)),
+    var(--pb-glass-elevated);
+  border: 1px solid var(--pb-lime-line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 16px 40px rgba(0, 0, 0, 0.35);
 }
 
 html,

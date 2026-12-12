@@ -347,7 +347,7 @@ test('pricing page: period toggle structure, no prices, free-month and smart tea
   assert.doesNotMatch(html, /[0-9۰-۹][0-9۰-۹,٬]*\s*تومان/, 'no invented prices anywhere');
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/, 'no inline scripts (CSP)');
   assert.doesNotMatch(html, /\sstyle=/, 'no inline styles (CSP)');
-  assert.match(html, /app\.css\?v=22/);
+  assert.match(html, /app\.css\?v=27/);
   assert.match(html, /pricing\.js\?v=1/);
   assert.match(html, /support-chat\.js/, 'support widget like other public pages');
   // Linked from landing nav/footer and dashboard.
@@ -355,7 +355,7 @@ test('pricing page: period toggle structure, no prices, free-month and smart tea
   assert.ok((index.match(/\/pricing\.html/g) || []).length >= 2, 'landing links to pricing page');
   const dash = fs.readFileSync(path.join(pub, 'dashboard.html'), 'utf8');
   assert.match(dash, /\/pricing\.html/);
-  assert.match(dash, /dashboard\.js\?v=23/);
+  assert.match(dash, /dashboard\.js\?v=25/);
   assert.match(dash, /id="claimProBtn"/);
   const adminHtml = fs.readFileSync(path.join(__dirname, 'views', 'admin.html'), 'utf8');
   assert.match(adminHtml, /admin\.js\?v=7/);

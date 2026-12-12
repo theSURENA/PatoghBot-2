@@ -61,11 +61,11 @@ export const SimulatorPanel: React.FC<{
   return (
     <div className="fixed bottom-4 left-4 z-40 max-w-[calc(100vw-2rem)]" dir="rtl">
       {!open ? (
-        <div className="flex items-center gap-2 rounded-xl border border-[#232B36] bg-[#12161C]/95 backdrop-blur-md p-1.5 shadow-2xl">
+        <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#0E1216]/90 backdrop-blur-xl p-1.5 shadow-[0_20px_56px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.12)]">
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-[13px] font-bold text-[#F2F5F7] hover:bg-[#171D26] transition-colors min-h-[40px]"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-[13px] font-bold text-[#F2F5F7] hover:bg-white/5 transition-colors min-h-[40px]"
           >
             <Zap className="w-4 h-4 text-[#B5F23D]" />
             <span>{FA.simulator.title}</span>
@@ -89,7 +89,7 @@ export const SimulatorPanel: React.FC<{
             className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-[12.5px] font-bold transition-colors min-h-[40px] ${
               demoState.running
                 ? 'bg-[#FF5C5C]/20 text-[#FF5C5C] border border-[#FF5C5C]/40'
-                : 'bg-[#171D26] text-[#F2F5F7] hover:bg-[#232B36] border border-[#232B36]'
+                : 'bg-white/5 text-[#F2F5F7] hover:bg-white/10 border border-white/15'
             }`}
           >
             {demoState.running ? (
@@ -107,9 +107,9 @@ export const SimulatorPanel: React.FC<{
           </button>
         </div>
       ) : (
-        <div className="w-[420px] max-w-[calc(100vw-2rem)] rounded-2xl border border-[#232B36] bg-[#12161C] shadow-2xl overflow-hidden">
+        <div className="w-[420px] max-w-[calc(100vw-2rem)] rounded-2xl border border-white/15 bg-[#0E1216]/94 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.12)] overflow-hidden">
           {/* Header */}
-          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-[#232B36] bg-[#171D26]">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-white/10 bg-white/[0.03]">
             <div>
               <div className="text-[14px] font-extrabold text-[#F2F5F7] flex items-center gap-2">
                 <Zap className="w-4 h-4 text-[#B5F23D]" />

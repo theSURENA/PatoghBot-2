@@ -250,8 +250,8 @@ test('UI: chat-like list, builder, preview, redeem overlay page wired', () => {
   assert.match(html, /id="cpEditor"/);
   assert.match(html, /id="cpPreviewStage"/);
   assert.match(html, /redeem-render\.js\?v=1/);
-  assert.match(html, /app\.css\?v=25/);
-  assert.match(html, /dashboard\.js\?v=23/);
+  assert.match(html, /app\.css\?v=27/);
+  assert.match(html, /dashboard\.js\?v=25/);
   assert.match(js, /cp-chat-row/);
   assert.match(js, /openCpEditor/);
   assert.match(js, /previewCpActions/);
