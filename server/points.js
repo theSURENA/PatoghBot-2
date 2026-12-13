@@ -1,5 +1,6 @@
 const db = require('./db');
 const { httpError } = require('./errors');
+const knownBots = require('./known-bots');
 
 const MAX_GIFT = 1000;
 const levelOf = (experience) => Math.floor(Math.max(0, Number(experience) || 0) / 100) + 1;
@@ -101,7 +102,8 @@ function topUsers(channelId, kind = 'points', limit = 10) {
   const n = Math.max(1, Math.min(50, Number(limit) || 10));
   return db.prepare(`SELECT username, ${spec.column} AS score FROM users
     WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1)
-    ORDER BY score DESC, last_seen ASC LIMIT ?`).all(channelId, n);
+      AND ${knownBots.knownBotExclusionSql().sql}
+    ORDER BY score DESC, last_seen ASC LIMIT ?`).all(channelId, ...knownBots.knownBotExclusionSql().params, n);
 }
 
 function leaderboard(channelId, kind = 'points', limit = 5) {

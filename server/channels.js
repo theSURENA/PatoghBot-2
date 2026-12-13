@@ -2,6 +2,7 @@ const db = require('./db');
 const adminStore = require('./admin-store');
 const { DEFAULT_FILTERS, parseFilters } = require('./moderation-filter');
 const socialModule = require('./social');
+const knownBots = require('./known-bots');
 
 const DAY = 86400e3;
 const DEFAULT_FEATURES = {
@@ -242,6 +243,8 @@ function setChannelAdminFeature(channelId, featureKey, enabled) {
 }
 
 function recordKnownStreamer(kickUserId, slug, username) {
+  // Known bots are never streamers (owner order 2026-12-14).
+  if (knownBots.isKnownBotUsername(slug) || knownBots.isKnownBotUsername(username)) return;
   const id = Number(kickUserId);
   if (!Number.isSafeInteger(id) || id <= 0) return;
   const cleanSlug = String(slug || username || id).trim().slice(0, 80);
@@ -254,6 +257,7 @@ function recordKnownStreamer(kickUserId, slug, username) {
 }
 
 function isKnownStreamer(kickUserId, username) {
+  if (knownBots.isKnownBotUsername(username)) return false;
   const id = Number(kickUserId);
   const cleanName = String(username || '').trim().replace(/^@/, '').toLowerCase();
   if (Number.isSafeInteger(id) && id > 0) {

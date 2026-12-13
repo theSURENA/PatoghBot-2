@@ -858,9 +858,9 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
     if (!user) return `@${sender.username} هنوز امتیازی در این کانال ثبت نشده است`;
     const botId = botExclusionId();
     const above = db.prepare(`SELECT COUNT(*) AS n FROM users
-      WHERE channel_id = ? AND kick_user_id != ? AND points > ?`).get(channelId, botId, user.points).n;
+      WHERE channel_id = ? AND kick_user_id != ? AND points > ? AND ${knownBots.knownBotExclusionSql().sql}`).get(channelId, botId, user.points, ...knownBots.knownBotExclusionSql().params).n;
     const total = db.prepare(`SELECT COUNT(*) AS n FROM users
-      WHERE channel_id = ? AND kick_user_id != ?`).get(channelId, botId).n;
+      WHERE channel_id = ? AND kick_user_id != ? AND ${knownBots.knownBotExclusionSql().sql}`).get(channelId, botId, ...knownBots.knownBotExclusionSql().params).n;
     const rank = above + 1;
     const level = points.levelOf(user.experience || 0);
     return `@${sender.username} رتبه #${rank} از ${total} نفر | امتیاز: ${user.points} | سطح ${level}`;
@@ -1054,9 +1054,9 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
     if (!row) return 'برای این کاربر هنوز امتیازی ثبت نشده است';
     const botId = botExclusionId();
     const above = db.prepare(`SELECT COUNT(*) AS n FROM users
-      WHERE channel_id = ? AND kick_user_id != ? AND points > ?`).get(channelId, botId, row.points).n;
+      WHERE channel_id = ? AND kick_user_id != ? AND points > ? AND ${knownBots.knownBotExclusionSql().sql}`).get(channelId, botId, row.points, ...knownBots.knownBotExclusionSql().params).n;
     const total = db.prepare(`SELECT COUNT(*) AS n FROM users
-      WHERE channel_id = ? AND kick_user_id != ?`).get(channelId, botId).n;
+      WHERE channel_id = ? AND kick_user_id != ? AND ${knownBots.knownBotExclusionSql().sql}`).get(channelId, botId, ...knownBots.knownBotExclusionSql().params).n;
     const level = points.levelOf(row.experience || 0);
     return `@${row.username} | امتیاز: ${row.points} (رتبه #${above + 1} از ${total}) | سطح ${level} | استریک: ${row.streak_days || 0} روز`;
   }

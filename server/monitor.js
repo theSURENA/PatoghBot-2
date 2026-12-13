@@ -16,6 +16,7 @@ const donofa = require('./donofa');
 const categories = require('./categories');
 const directory = require('./streamer-directory');
 const secrets = require('./secrets');
+const knownBots = require('./known-bots');
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -86,8 +87,14 @@ async function data(token) {
   const chat = db.prepare(`SELECT id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, created_at
     FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 30`)
     .all(channelId).reverse().map((r) => {
-      let badges = [];
-      try { badges = JSON.parse(r.badges || '[]'); } catch { badges = []; }
+      let rawBadges = [];
+      try { rawBadges = JSON.parse(r.badges || '[]'); } catch { rawBadges = []; }
+      // Normalize like the control room so known bots (e.g. the owner's
+      // Khamseh account) carry the bot badge in the dock too, even on
+      // rows stored before they were classified as bots.
+      const badges = knownBots.normalizeBadges(rawBadges, {
+        channelId, senderId: r.sender_id, username: r.username,
+      });
       return { id: r.id, username: r.username, color: r.color, badges, content: r.content, reply_to_id: r.reply_to_id || null, reply_to_username: r.reply_to_username || null, reply_to_content: r.reply_to_content || null, created_at: r.created_at,
         // «استریمر مهمان» guest-streamer badge fields (owner excluded).
         ...directory.guestFields(r.username, { senderId: r.sender_id, ownerId: channelId, ownerSlug: ch.slug }) };

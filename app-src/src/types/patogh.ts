@@ -505,6 +505,7 @@ export interface AdminStreamerRecord {
   botConnected: boolean;
   isMod: boolean;
   isLive: boolean;
+  isBot?: boolean;
   lastActive: string;
   messagesToday?: number | null;
 }

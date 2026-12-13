@@ -1,4 +1,7 @@
-const KNOWN_BOT_NAMES = new Set(['botrix', 'kickbot', 'patoghbot', 'patoghkickbot']);
+// Owner order 2026-12-14: aghayekhamseh (the owner's own Khamseh bot
+// account) is a known bot everywhere — bot badge, never a streamer/
+// guest-streamer badge, no points/commands/welcome treatment.
+const KNOWN_BOT_NAMES = new Set(['botrix', 'kickbot', 'patoghbot', 'patoghkickbot', 'aghayekhamseh']);
 
 // The ONLY usernames the PATOGHbot Kick account may have. The OAuth
 // callback stores whichever account the user logs in with, so no code
@@ -99,8 +102,11 @@ function normalizeBadges(rawBadges, {
 
   const bot = isKnownBot(username, senderId, botRow, list);
   if (bot) {
-    if (!seen.has('bot')) list.unshift({ type: 'bot', text: BADGE_LABELS.bot });
-    return list;
+    // A bot never carries the streamer (broadcaster) badge, even if Kick
+    // sent one — the bot badge replaces it.
+    const cleaned = list.filter((b) => b.type !== 'broadcaster');
+    if (!seen.has('bot')) cleaned.unshift({ type: 'bot', text: BADGE_LABELS.bot });
+    return cleaned;
   }
 
   if (!seen.has('broadcaster') && Number(senderId) > 0) {
@@ -119,4 +125,11 @@ function normalizeBadges(rawBadges, {
   return list;
 }
 
-module.exports = { KNOWN_BOT_NAMES, BADGE_LABELS, isKnownBotUsername, isKnownBot, normalizeBadges, normalizeBotName, badgeTypeOf, BOT_ACCOUNT_USERNAMES, isBotAccountUsername, validBotRow, validBotRowForChannel, botIdentityProblem };
+// SQL fragment + params excluding known-bot usernames from a users query
+// (leaderboards/rank counts): `AND LOWER(username) NOT IN (?,…)`.
+function knownBotExclusionSql(column = 'username') {
+  const names = [...KNOWN_BOT_NAMES];
+  return { sql: `LOWER(${column}) NOT IN (${names.map(() => '?').join(', ')})`, params: names };
+}
+
+module.exports = { KNOWN_BOT_NAMES, knownBotExclusionSql, BADGE_LABELS, isKnownBotUsername, isKnownBot, normalizeBadges, normalizeBotName, badgeTypeOf, BOT_ACCOUNT_USERNAMES, isBotAccountUsername, validBotRow, validBotRowForChannel, botIdentityProblem };

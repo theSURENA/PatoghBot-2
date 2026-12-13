@@ -166,6 +166,7 @@ const mapStreamer = (r: any): AdminStreamerRecord => ({
   // closest real signal (bot acts only where connected).
   isMod: !!r.kick_connected,
   isLive: !!r.is_live,
+  isBot: !!r.is_bot,
   lastActive: r.created_at ? faWhen(r.created_at) : '—',
   messagesToday: typeof r.messages_today === 'number' ? r.messages_today : null,
 });

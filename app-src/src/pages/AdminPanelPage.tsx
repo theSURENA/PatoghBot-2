@@ -544,7 +544,12 @@ export function AdminPanelPage() {
                       <div className="min-w-0">
                         <div className="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                           <span className="truncate">{st.displayName}</span>
-                          {st.isLive && (
+                          {st.isBot && (
+                            <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-bold">
+                              بات
+                            </span>
+                          )}
+                          {st.isLive && !st.isBot && (
                             <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-bold">
                               زنده
                             </span>
@@ -620,7 +625,12 @@ export function AdminPanelPage() {
                       <td className="py-3 px-2 font-bold">
                         <div className="flex items-center gap-1.5">
                           <span>{st.displayName}</span>
-                          {st.isLive && (
+                          {st.isBot && (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px]">
+                              بات
+                            </span>
+                          )}
+                          {st.isLive && !st.isBot && (
                             <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px]">
                               زنده
                             </span>

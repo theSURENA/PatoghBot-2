@@ -35,6 +35,7 @@
 // manual admin refresh, single-flight, timeouts, stale-on-error (a failed
 // fetch never deletes or un-lives existing rows).
 const db = require('./db');
+const knownBots = require('./known-bots');
 const { log } = require('./log');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -57,10 +58,11 @@ const ENRICH_MIN_GAP_MS = 4 * 60e3; // DB-backed: restarts cannot re-burst
 const CROSS_MATCH_RECENT_MS = 90 * 24 * 3600e3; // kick slug seen live recently
 const PROFILE_STALE_MS = WEEK_MS;
 const SLUG_RE = /^[a-z0-9_-]{2,40}$/;
-// Owner order 2026-12-13: the site owner's own channel never appears in
-// the streamer directory. Excluded at parse, upsert, list and guest
-// index; existing rows are deleted at startup (below).
-const EXCLUDED_SLUGS = new Set(['thesurena']);
+// Owner orders 2026-12-13/14: the site owner's own channel and his
+// Khamseh bot account (aghayekhamseh) never appear in the streamer
+// directory. Excluded at parse, upsert, list and guest index; existing
+// rows are deleted at startup (below).
+const EXCLUDED_SLUGS = new Set(['thesurena', 'aghayekhamseh']);
 const isExcluded = (slug) => EXCLUDED_SLUGS.has(cleanSlug(slug));
 
 let fetchImpl = (...args) => fetch(...args);
@@ -403,7 +405,9 @@ function refreshGuestIndex() {
     const next = new Map();
     for (const r of rows) {
       const slug = cleanSlug(r.slug);
-      if (slug) next.set(slug, { live: Boolean(r.is_live), viewers: Number(r.last_viewers) || 0 });
+      if (slug && !isExcluded(slug) && !knownBots.isKnownBotUsername(slug)) {
+        next.set(slug, { live: Boolean(r.is_live), viewers: Number(r.last_viewers) || 0 });
+      }
     }
     guestIndex = next;
   } catch (e) {
@@ -414,7 +418,8 @@ function refreshGuestIndex() {
 
 function guestInfo(username) {
   const slug = cleanSlug(String(username || '').replace(/^@/, ''));
-  if (!slug) return null;
+  // Excluded accounts and known bots never get the guest-streamer badge.
+  if (!slug || isExcluded(slug) || knownBots.isKnownBotUsername(slug)) return null;
   const hit = guestIndex.get(slug);
   return hit ? { slug, live: hit.live, viewers: hit.viewers } : null;
 }
@@ -919,11 +924,12 @@ const EVER_STREAMED_SQL = `(
 )`;
 
 function registeredStats() {
+  const botExcl = knownBots.knownBotExclusionSql('c.slug');
   const row = db.prepare(`
     SELECT COUNT(*) AS registered,
-      COALESCE(SUM(CASE WHEN ${EVER_STREAMED_SQL} THEN 1 ELSE 0 END), 0) AS streamers
+      COALESCE(SUM(CASE WHEN ${EVER_STREAMED_SQL} AND ${botExcl.sql} THEN 1 ELSE 0 END), 0) AS streamers
     FROM channels c
-  `).get();
+  `).get(...botExcl.params);
   const registered = Number(row.registered) || 0;
   const streamers = Number(row.streamers) || 0;
   return { registered, streamers, never_streamed: registered - streamers };

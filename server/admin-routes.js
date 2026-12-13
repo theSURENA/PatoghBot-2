@@ -19,6 +19,7 @@ const session = require('./session');
 const audit = require('./audit');
 const bugReports = require('./bug-reports');
 const directory = require('./streamer-directory');
+const knownBots = require('./known-bots');
 const support = require('./support');
 const secrets = require('./secrets');
 
@@ -248,7 +249,11 @@ function formatStreamerRow(row, todayStart, todayKey) {
     donofa_configured: Boolean(row.donofa_hint_src),
     donofa_hint: adminStore.maskSecret((() => { try { return secrets.open(row.donofa_hint_src || ''); } catch { return ''; } })()).hint,
     is_live: Boolean(row.is_live),
-    ever_streamed: Boolean(row.ever_streamed),
+    // Known bot accounts (e.g. the owner's Khamseh bot) carry a bot
+    // badge in admin lists and never count as streamers.
+    is_bot: knownBots.isKnownBotUsername(row.slug) || knownBots.isKnownBotUsername(row.username),
+    ever_streamed: Boolean(row.ever_streamed)
+      && !knownBots.isKnownBotUsername(row.slug) && !knownBots.isKnownBotUsername(row.username),
     title: row.live_title || '',
     category_name: row.category_name || '',
     viewers: Number(row.viewers) || 0,
