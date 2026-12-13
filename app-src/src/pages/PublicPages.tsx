@@ -1,0 +1,507 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Activity,
+  ArrowLeft,
+  BookOpen,
+  Check,
+  Code2,
+  Crown,
+  FileText,
+  Plus,
+  RefreshCw,
+  Search,
+  Shield,
+  Sparkles,
+  Trophy,
+} from 'lucide-react';
+import { usePatogh } from '../context/PatoghContext';
+import { DEMO_COMMAND_TEMPLATES, DEMO_HELP_ARTICLES } from '../data/demoData';
+import type { PublicTab } from '../types/patogh';
+import { formatDurationMinutes, formatFaNumber } from '../utils/formatters';
+import { Bdi } from '../components/ui/Bdi';
+import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { PublicChrome } from '../components/ui/PublicChrome';
+
+const PUBLIC_TABS: Array<{ id: PublicTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'pricing', label: 'تعرفه‌ها', icon: Crown },
+  { id: 'guide', label: 'راهنما و قالب‌ها', icon: BookOpen },
+  { id: 'docs', label: 'مستندات', icon: Code2 },
+  { id: 'leaderboard', label: 'لیدربورد', icon: Trophy },
+  { id: 'status', label: 'وضعیت سرویس', icon: Activity },
+  { id: 'privacy', label: 'حریم خصوصی', icon: Shield },
+  { id: 'terms', label: 'قوانین', icon: FileText },
+];
+
+export function PublicPages() {
+  const {
+    publicTab,
+    setPublicTab,
+    setPage,
+    hasActiveSession,
+    enterDemoMode,
+    leaderboard,
+    serviceStatus,
+    refreshServiceStatus,
+    addCustomCommand,
+    showToast,
+  } = usePatogh();
+
+  const [guideSearch, setGuideSearch] = useState('');
+  const [refreshingStatus, setRefreshingStatus] = useState(false);
+
+  const filteredArticles = useMemo(() => {
+    const q = guideSearch.trim().toLowerCase();
+    if (!q) return DEMO_HELP_ARTICLES;
+    return DEMO_HELP_ARTICLES.filter(
+      (a) =>
+        a.title.toLowerCase().includes(q) ||
+        a.summary.toLowerCase().includes(q) ||
+        a.category.toLowerCase().includes(q) ||
+        a.steps.some((s) => s.toLowerCase().includes(q))
+    );
+  }, [guideSearch]);
+
+  const handleInstallTemplate = async (trigger: string, response: string) => {
+    await addCustomCommand(trigger, response, 'everyone', 15);
+    showToast(`قالب دستور ${trigger} با یک کلیک به لیست دستورهای شما اضافه شد.`, 'success');
+  };
+
+  const handleRefreshStatus = async () => {
+    setRefreshingStatus(true);
+    await refreshServiceStatus();
+    setRefreshingStatus(false);
+  };
+
+  return (
+    <PublicChrome>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
+        {/* Sub-navigation tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          {PUBLIC_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = publicTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setPublicTab(tab.id)}
+                className={`px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                  active ? 'amber-cta' : 'glass-btn text-[var(--text-secondary)]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* PRICING (ONLY Free and Pro — Pro highlighted, price = به‌زودی) */}
+        {publicTab === 'pricing' && (
+          <div className="space-y-8">
+            <div className="space-y-2 max-w-2xl">
+              <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)]">
+                تعرفه‌های پاتوق‌بات — ساده و شفاف
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)] leading-7">
+                شروع کار با همه‌ی ابزارهای اصلی کاملاً رایگان است. اشتراک حرفه‌ای برای استریمرهایی طراحی شده که محدودیت‌های بیشتر و امکانات پیشرفته‌ی صحنه می‌خواهند.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Free Plan */}
+              <GlassCard padding="p-6 sm:p-7" className="flex flex-col justify-between gap-6">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-xl font-extrabold text-[var(--text-primary)]">رایگان</h2>
+                    <span className="px-3 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]">
+                      پایه و همیشگی
+                    </span>
+                  </div>
+                  <div className="text-3xl font-black text-[var(--text-primary)]">۰ تومان</div>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                    مناسب برای شروع استریم حرفه‌ای در <Bdi>Kick</Bdi> بدون هزینه
+                  </p>
+                  <ul className="space-y-2.5 text-xs sm:text-sm text-[var(--text-primary)] pt-2">
+                    {[
+                      'اتصال چت زنده و اتاق کنترل کامل',
+                      'تمامی دستورات بومی (!دلار، !طلا، !هوا، !فال و ...)',
+                      'ساخت تا ۱۵ دستور سفارشی و ۵ تایمر خودکار',
+                      'قرعه‌کشی رولتی، نظرسنجی و صف آهنگ',
+                      'اتصال دونوفا و نمایش هدف دونیت',
+                      'ویجت‌های اصلی OBS و ربات تلگرام',
+                    ].map((feat) => (
+                      <li key={feat} className="flex items-start gap-2">
+                        <Check className="w-4 h-4 text-[var(--accent-ink)] shrink-0 mt-0.5" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <GlassButton
+                  onClick={() => setPage(hasActiveSession ? 'cockpit' : 'login')}
+                  className="w-full"
+                >
+                  {hasActiveSession ? 'بازگشت به داشبورد' : 'شروع رایگان با Kick'}
+                </GlassButton>
+              </GlassCard>
+
+              {/* Pro Plan (Highlighted & Primary) */}
+              <div className="glass-card p-6 sm:p-7 flex flex-col justify-between gap-6 border-[#F5B544]/55 shadow-[0_24px_60px_-24px_rgba(245,181,68,0.45)] relative overflow-hidden">
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-xl font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                      <Crown className="w-5 h-5 text-[var(--accent-ink)]" />
+                      حرفه‌ای (<Bdi>Pro</Bdi>)
+                    </h2>
+                    <span className="px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs font-bold text-[var(--accent-ink)]">
+                      پیشنهادی
+                    </span>
+                  </div>
+                  <div className="text-3xl font-black text-[var(--accent-ink)]">به‌زودی</div>
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
+                    برای کانال‌های فعال با اتوماسیون کامل صحنه، اکشن زنجیره‌ای و دسترسی‌های نامحدود
+                  </p>
+                  <ul className="space-y-2.5 text-xs sm:text-sm text-[var(--text-primary)] pt-2">
+                    {[
+                      'دستورهای سفارشی و تایمرهای نامحدود',
+                      'زنجیره‌ی اکشن چندمرحله‌ای در چنل‌پوینت و گیف دونیت',
+                      'همگام‌سازی هم‌زمان دونوفا و ریمیت همراه با خوانش صوتی (TTS)',
+                      'دسترسی کامل به هر ۲۴ ویجت شیشه‌ای OBS و تم‌های اختصاصی',
+                      'مدیریت پیشرفته مادریتورها با لاگ رویدادها و گزارش‌گیری CSV',
+                      'پشتیبانی اولویت‌دار در تیکت و مینی‌اپ تلگرام',
+                    ].map((feat) => (
+                      <li key={feat} className="flex items-start gap-2">
+                        <Sparkles className="w-4 h-4 text-[var(--accent-ink)] shrink-0 mt-0.5" />
+                        <span>{feat}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <AmberButton
+                  onClick={() => enterDemoMode('billing')}
+                  className="w-full"
+                >
+                  بررسی جزئیات پلن حرفه‌ای
+                  <ArrowLeft className="w-4 h-4" />
+                </AmberButton>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* HELP GUIDE & 1-CLICK TEMPLATES */}
+        {publicTab === 'guide' && (
+          <div className="space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">
+                  راهنمای کار با پاتوق‌بات و قالب‌های آماده
+                </h1>
+                <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+                  مقالات آموزشی را جستجو کنید یا قالب دستورهای محبوب را با یک کلیک به پنل خود اضافه کنید.
+                </p>
+              </div>
+              <div className="relative w-full sm:w-72">
+                <Search className="w-4 h-4 text-[var(--text-muted)] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={guideSearch}
+                  onChange={(e) => setGuideSearch(e.target.value)}
+                  placeholder="جستجو در راهنما..."
+                  className="glass-input w-full rounded-full pr-10 pl-4 py-2.5 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredArticles.map((art) => (
+                <GlassCard key={art.id} className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[11px] font-semibold">
+                      {art.category}
+                    </span>
+                  </div>
+                  <h2 className="text-base font-bold text-[var(--text-primary)]">{art.title}</h2>
+                  <p className="text-xs text-[var(--text-secondary)]">{art.summary}</p>
+                  <ol className="space-y-1.5 text-xs text-[var(--text-primary)] pt-1">
+                    {art.steps.map((step, i) => (
+                      <li key={step} className="flex items-start gap-2">
+                        <span className="text-[var(--accent-ink)] font-bold">
+                          {formatFaNumber(i + 1)}.
+                        </span>
+                        <span>{step}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </GlassCard>
+              ))}
+            </div>
+
+            <div className="space-y-4">
+              <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
+                قالب دستورهای آماده (نصب با یک کلیک)
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {DEMO_COMMAND_TEMPLATES.map((tpl) => (
+                  <GlassCard key={tpl.id} className="flex flex-col justify-between gap-4">
+                    <div className="space-y-2">
+                      <Bdi mono className="text-sm font-bold text-[var(--accent-ink)]">
+                        {tpl.trigger}
+                      </Bdi>
+                      <p className="text-xs text-[var(--text-secondary)]">{tpl.description}</p>
+                      <div className="glass-panel rounded-xl p-2.5 text-[11px] text-[var(--text-primary)]">
+                        {tpl.response}
+                      </div>
+                    </div>
+                    <AmberButton
+                      onClick={() => handleInstallTemplate(tpl.trigger, tpl.response)}
+                      className="w-full text-xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      نصب در دستورهای من
+                    </AmberButton>
+                  </GlassCard>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* DOCS */}
+        {publicTab === 'docs' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <GlassCard className="space-y-3">
+              <h2 className="text-lg font-bold text-[var(--text-primary)]">
+                اتصال <Bdi>PATOGHbot</Bdi> به چت <Bdi>Kick</Bdi>
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-7">
+                ۱) با دکمه‌ی ورود وارد داشبورد شوید. ۲) در چت کانال خود دستور{' '}
+                <Bdi mono className="text-[var(--accent-ink)] font-bold">
+                  /mod PATOGHbot
+                </Bdi>{' '}
+                را بفرستید. ۳) در صفحه‌ی اتصال‌ها شناسه‌ی <Bdi mono>chatroom_id</Bdi> را ثبت کنید.
+              </p>
+            </GlassCard>
+
+            <GlassCard className="space-y-3">
+              <h2 className="text-lg font-bold text-[var(--text-primary)]">
+                اتصال دونوفا و ریمیت بدون خطای کلید
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-7">
+                هنگام ثبت کلید دونوفا، تنها <strong>کلید خام</strong> را در فیلد بنویسید؛ سرور
+                به‌صورت خودکار پیشوند <Bdi mono>Api </Bdi> را در هدر درخواست قرار می‌دهد. هیچ کلیدی در
+                مرورگر یا <Bdi mono>localStorage</Bdi> ذخیره نمی‌شود.
+              </p>
+            </GlassCard>
+
+            <GlassCard className="space-y-3">
+              <h2 className="text-lg font-bold text-[var(--text-primary)]">
+                متغیرهای قابل استفاده در پاسخ دستورها
+              </h2>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {[
+                  { varName: '$(sender)', desc: 'نام بیننده‌ی فرستنده‌ی دستور' },
+                  { varName: '$(count)', desc: 'تعداد اجرای این دستور' },
+                  { varName: '$(randomuser)', desc: 'انتخاب تصادفی یک کاربر چت' },
+                  { varName: '$(tehran_time)', desc: 'ساعت دقیق تهران' },
+                ].map((v) => (
+                  <div key={v.varName} className="glass-panel rounded-xl p-2.5 space-y-1">
+                    <Bdi mono className="text-[var(--accent-ink)] font-bold">
+                      {v.varName}
+                    </Bdi>
+                    <p className="text-[11px] text-[var(--text-secondary)]">{v.desc}</p>
+                  </div>
+                ))}
+              </div>
+            </GlassCard>
+
+            <GlassCard className="space-y-3">
+              <h2 className="text-lg font-bold text-[var(--text-primary)]">
+                مدیریت دستورها از داخل چت
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-7">
+                استریمر و مادریتورهای مجاز می‌توانند مستقیماً در چت کیک با دستور{' '}
+                <Bdi mono className="text-[var(--accent-ink)]">
+                  !addcom !نام متن_پاسخ
+                </Bdi>{' '}
+                دستور تازه بسازند تا بلافاصله در داشبورد نیز نمایش داده شود.
+              </p>
+            </GlassCard>
+          </div>
+        )}
+
+        {/* LEADERBOARD */}
+        {publicTab === 'leaderboard' && (
+          <GlassCard className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-xl font-extrabold text-[var(--text-primary)]">
+                  لیدربورد امتیاز تماشای کانال نمونه
+                </h1>
+                <p className="text-xs text-[var(--text-secondary)] mt-1">
+                  حساب ربات پاتوق‌بات به‌صورت خودکار از جدول امتیاز بینندگان کنار گذاشته می‌شود.
+                </p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-xs font-semibold">
+                داده‌ی نمایشی
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs sm:text-sm">
+                <thead>
+                  <tr className="text-[var(--text-muted)] border-b border-[var(--border-subtle)] text-right">
+                    <th className="py-3 px-2">رتبه</th>
+                    <th className="py-3 px-2">بیننده</th>
+                    <th className="py-3 px-2">امتیاز (سکه)</th>
+                    <th className="py-3 px-2">مدت تماشا</th>
+                    <th className="py-3 px-2">استریک</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {leaderboard.map((u) => (
+                    <tr key={u.username} className="hover:bg-[var(--bg-elevated)]">
+                      <td className="py-3 px-2 font-bold text-[var(--accent-ink)]">
+                        #{formatFaNumber(u.rank)}
+                      </td>
+                      <td className="py-3 px-2 font-semibold text-[var(--text-primary)]">
+                        <Bdi>{u.username}</Bdi>
+                      </td>
+                      <td className="py-3 px-2 tabular-nums font-bold">
+                        {formatFaNumber(u.points)}
+                      </td>
+                      <td className="py-3 px-2 text-[var(--text-secondary)]">
+                        {formatDurationMinutes(u.watchMinutes)}
+                      </td>
+                      <td className="py-3 px-2 text-[var(--text-secondary)]">
+                        {formatFaNumber(u.streakDays)} روز
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </GlassCard>
+        )}
+
+        {/* SERVICE STATUS (NO fake 99.9%) */}
+        {publicTab === 'status' && (
+          <GlassCard className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-xl font-extrabold text-[var(--text-primary)]">
+                  وضعیت لحظه‌ای سرویس‌های پاتوق‌بات
+                </h1>
+                <p className="text-xs text-[var(--text-secondary)] mt-1">
+                  آخرین بررسی: {serviceStatus.checkedAt} · منبع:{' '}
+                  {serviceStatus.source === 'live' ? 'پاسخ زنده سرور' : 'حالت نمایشی'}
+                </p>
+              </div>
+              <GlassButton onClick={handleRefreshStatus} disabled={refreshingStatus}>
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshingStatus ? 'animate-spin' : ''}`} />
+                بررسی مجدد
+              </GlassButton>
+            </div>
+
+            <div className="space-y-2.5">
+              {serviceStatus.services.map((svc) => (
+                <div
+                  key={svc.name}
+                  className="glass-panel rounded-2xl px-4 py-3 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`w-2.5 h-2.5 rounded-full ${
+                        svc.status === 'operational'
+                          ? 'bg-emerald-400'
+                          : svc.status === 'degraded'
+                          ? 'bg-[#F5B544]'
+                          : 'bg-rose-400'
+                      }`}
+                    />
+                    <span className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
+                      {svc.name}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs">
+                    {typeof svc.latencyMs === 'number' && (
+                      <span className="text-[var(--text-muted)] tabular-nums">
+                        {formatFaNumber(svc.latencyMs)} میلی‌ثانیه
+                      </span>
+                    )}
+                    <span
+                      className={`font-semibold ${
+                        svc.status === 'operational'
+                          ? 'text-emerald-400'
+                          : svc.status === 'degraded'
+                          ? 'text-[var(--accent-ink)]'
+                          : 'text-rose-400'
+                      }`}
+                    >
+                      {svc.status === 'operational'
+                        ? 'عادی و فعال'
+                        : svc.status === 'degraded'
+                        ? 'کاهش سرعت'
+                        : 'اختلال'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </GlassCard>
+        )}
+
+        {/* PRIVACY & TERMS */}
+        {publicTab === 'privacy' && (
+          <GlassCard className="space-y-4">
+            <h1 className="text-xl font-extrabold text-[var(--text-primary)]">
+              حریم خصوصی و امنیت داده‌ها در پاتوق‌بات
+            </h1>
+            <div className="space-y-3 text-xs sm:text-sm text-[var(--text-secondary)] leading-7">
+              <p>
+                ۱. احراز هویت استریمر از طریق مسیر رسمی <Bdi>Kick OAuth</Bdi> و نشست امن سمت
+                سرور انجام می‌شود.
+              </p>
+              <p>
+                ۲. کلیدهای <Bdi>API</Bdi> دونوفا و توکن ریمیت مستقیماً به سرور ارسال می‌شوند و هرگز
+                در حافظه‌ی مرورگر (<Bdi mono>localStorage</Bdi> یا <Bdi mono>sessionStorage</Bdi>)
+                نگهداری نمی‌شوند.
+              </p>
+              <p>
+                ۳. لینک‌های ویجت <Bdi>OBS</Bdi> فقط دارای توکن نمایشی خواندنی هستند و امکان تغییر
+                تنظیمات کانال از طریق لینک ویجت وجود ندارد.
+              </p>
+              <p>
+                ۴. لینک مانیتور خصوصی داک <Bdi>OBS</Bdi> یک توکن جداگانه دارد که استریمر هر زمان
+                می‌تواند آن را باطل و بازتولید کند.
+              </p>
+            </div>
+          </GlassCard>
+        )}
+
+        {publicTab === 'terms' && (
+          <GlassCard className="space-y-4">
+            <h1 className="text-xl font-extrabold text-[var(--text-primary)]">
+              شرایط استفاده از سرویس پاتوق‌بات
+            </h1>
+            <div className="space-y-3 text-xs sm:text-sm text-[var(--text-secondary)] leading-7">
+              <p>
+                ۱. استفاده از پاتوق‌بات برای مدیریت چت و ویجت‌های استریم تابع قوانین پلتفرم{' '}
+                <Bdi>Kick</Bdi> و احترام متقابل میان کاربران است.
+              </p>
+              <p>
+                ۲. مسئولیت محتوای دستورهای سفارشی، تایمرها و رسانه‌های بارگذاری‌شده در بخش چنل‌پوینت
+                و گیف دونیت بر عهده‌ی استریمر و مادریتورهای مجاز کانال است.
+              </p>
+              <p>
+                ۳. در صورت نیاز به راهنمایی، حذف داده یا گزارش مشکل فنی می‌توانید از تیکت پشتیبانی و
+                دکمه‌ی چت راهنما استفاده کنید.
+              </p>
+            </div>
+          </GlassCard>
+        )}
+      </div>
+    </PublicChrome>
+  );
+}

@@ -1,0 +1,202 @@
+import type {
+  ActionStep,
+  ActivityDay,
+  ChatFilter,
+  ChatMessage,
+  CustomCommand,
+  GifDonationTier,
+  PollOption,
+  SocialLinks,
+} from '../types/patogh';
+
+const PERSIAN_NUMBER_FORMATTER = new Intl.NumberFormat('fa-IR');
+const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+
+export function toPersianDigits(input: string | number): string {
+  return String(input).replace(/\d/g, (digit) => PERSIAN_DIGITS[Number(digit)] ?? digit);
+}
+
+export function formatFaNumber(value: number): string {
+  if (!Number.isFinite(value)) return '۰';
+  return PERSIAN_NUMBER_FORMATTER.format(Math.round(value));
+}
+
+export function formatToman(amount: number): string {
+  return `${formatFaNumber(amount)} تومان`;
+}
+
+export function formatDurationMinutes(totalMinutes: number): string {
+  const safe = Math.max(0, Math.floor(totalMinutes));
+  const hours = Math.floor(safe / 60);
+  const mins = safe % 60;
+  if (hours === 0) return `${formatFaNumber(mins)} دقیقه`;
+  if (mins === 0) return `${formatFaNumber(hours)} ساعت`;
+  return `${formatFaNumber(hours)} ساعت و ${formatFaNumber(mins)} دقیقه`;
+}
+
+export function formatLocalTimeFa(timestampMs: number): string {
+  try {
+    return new Intl.DateTimeFormat('fa-IR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(timestampMs));
+  } catch {
+    const d = new Date(timestampMs);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    return toPersianDigits(`${hh}:${mm}`);
+  }
+}
+
+export function formatJalaliDate(date: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(date);
+  } catch {
+    return '۱۴۰۳/۱۲/۲۵';
+  }
+}
+
+export function formatJalaliMonth(date: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      month: 'long',
+      year: 'numeric',
+    }).format(date);
+  } catch {
+    return 'اسفند ۱۴۰۳';
+  }
+}
+
+export function filterChatMessages(
+  messages: ChatMessage[],
+  filter: ChatFilter,
+  searchQuery = ''
+): ChatMessage[] {
+  const q = searchQuery.trim().toLowerCase();
+  return messages.filter((msg) => {
+    if (msg.deleted) return false;
+    // Pinned message is rendered separately at the top of Cockpit and not duplicated in the main feed
+    if (msg.pinned) return false;
+    if (filter === 'commands' && !msg.isCommand && !msg.text.startsWith('!')) return false;
+    if (filter === 'donations' && !msg.isDonationNotice) return false;
+    if (filter === 'suspicious' && !msg.isSuspicious) return false;
+    if (filter === 'mods' && !msg.badges.includes('mod') && !msg.badges.includes('streamer')) {
+      return false;
+    }
+    if (q) {
+      const hay = `${msg.displayName} ${msg.username} ${msg.text}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+export function calculatePollPercentages(
+  options: PollOption[]
+): Array<PollOption & { percent: number }> {
+  const total = options.reduce((acc, opt) => acc + Math.max(0, opt.votes), 0);
+  if (total === 0) {
+    return options.map((opt) => ({ ...opt, percent: 0 }));
+  }
+  return options.map((opt) => ({
+    ...opt,
+    percent: Math.round((Math.max(0, opt.votes) / total) * 100),
+  }));
+}
+
+export function buildObsOverlayUrl(
+  baseOrigin: string,
+  overlayKind: string,
+  displayToken: string
+): string {
+  const cleanOrigin = baseOrigin.replace(/\/+$/, '');
+  const cleanToken = encodeURIComponent(displayToken.trim());
+  return `${cleanOrigin}/overlay/${encodeURIComponent(overlayKind)}?token=${cleanToken}`;
+}
+
+export function buildObsMonitorUrl(baseOrigin: string, monitorToken: string): string {
+  const cleanOrigin = baseOrigin.replace(/\/+$/, '');
+  const cleanToken = encodeURIComponent(monitorToken.trim());
+  return `${cleanOrigin}/obs-monitor?dock_token=${cleanToken}`;
+}
+
+export function buildSocialCommands(socials: SocialLinks): CustomCommand[] {
+  const entries: Array<{
+    key: keyof SocialLinks;
+    trigger: string;
+    label: string;
+  }> = [
+    { key: 'instagram', trigger: '!اینستا', label: 'اینستاگرام' },
+    { key: 'x', trigger: '!توییتر', label: 'ایکس (توییتر)' },
+    { key: 'telegram', trigger: '!تلگرام', label: 'کانال تلگرام' },
+    { key: 'youtube', trigger: '!یوتیوب', label: 'یوتیوب' },
+    { key: 'discord', trigger: '!دیسکورد', label: 'سرور دیسکورد' },
+    { key: 'twitch', trigger: '!توییچ', label: 'کانال توییچ' },
+  ];
+
+  const created: CustomCommand[] = [];
+  for (const item of entries) {
+    const raw = socials[item.key].trim();
+    if (!raw) continue;
+    created.push({
+      id: `social-${item.key}`,
+      trigger: item.trigger,
+      response: `${item.label}: ${raw}`,
+      enabled: true,
+      cooldownSec: 15,
+      role: 'everyone',
+      usageCount: 0,
+    });
+  }
+  return created;
+}
+
+export function buildReportCsv(days: ActivityDay[]): string {
+  const header = 'تاریخ جلالی,روز,تعداد پیام,اجرای دستور,دنبال‌کننده جدید,مجموع دونیت (تومان)';
+  const rows = days.map((d) => {
+    const safeDate = `"${d.jalaliDate.replace(/"/g, '""')}"`;
+    const safeLabel = `"${d.label.replace(/"/g, '""')}"`;
+    return `${safeDate},${safeLabel},${d.messages},${d.commands},${d.newFollowers},${d.donationsTotal}`;
+  });
+  return `\uFEFF${[header, ...rows].join('\n')}`;
+}
+
+export function normalizeCommandTrigger(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  return trimmed.startsWith('!') ? trimmed : `!${trimmed}`;
+}
+
+export function findMatchingGifTier(
+  tiers: GifDonationTier[],
+  amount: number
+): GifDonationTier | null {
+  const eligible = tiers
+    .filter((t) => t.enabled && amount >= t.minAmount)
+    .sort((a, b) => b.minAmount - a.minAmount);
+  return eligible[0] ?? null;
+}
+
+export function reorderActionSteps(
+  steps: ActionStep[],
+  fromIndex: number,
+  toIndex: number
+): ActionStep[] {
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= steps.length ||
+    toIndex >= steps.length ||
+    fromIndex === toIndex
+  ) {
+    return steps;
+  }
+  const next = [...steps];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
+}

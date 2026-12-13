@@ -1,0 +1,481 @@
+export type ThemeMode = 'dark' | 'light';
+
+export type AppPage =
+  | 'landing'
+  | 'login'
+  | 'public'
+  | 'cockpit'
+  | 'dashboard'
+  | 'commands'
+  | 'timers'
+  | 'points'
+  | 'channel-points'
+  | 'gif-donations'
+  | 'raffle'
+  | 'songs'
+  | 'donations'
+  | 'widgets'
+  | 'moderators'
+  | 'connections'
+  | 'reports'
+  | 'telegram'
+  | 'settings'
+  | 'billing'
+  | 'support'
+  | 'miniapp'
+  | 'admin';
+
+export type PublicTab =
+  | 'pricing'
+  | 'docs'
+  | 'status'
+  | 'leaderboard'
+  | 'guide'
+  | 'privacy'
+  | 'terms';
+
+export type ChatBadge = 'streamer' | 'mod' | 'vip' | 'sub' | 'follower' | 'bot';
+
+export type ChatFilter = 'all' | 'commands' | 'donations' | 'suspicious' | 'mods';
+
+export interface ChatMessage {
+  id: string;
+  username: string;
+  displayName: string;
+  nameColor: string;
+  avatarInitials: string;
+  text: string;
+  timestampMs: number;
+  badges: ChatBadge[];
+  pinned?: boolean;
+  deleted?: boolean;
+  timedOutUntil?: number;
+  replyTo?: {
+    username: string;
+    text: string;
+  };
+  isCommand?: boolean;
+  isDonationNotice?: boolean;
+  isSuspicious?: boolean;
+}
+
+export interface StreamEvent {
+  id: string;
+  type: 'follow' | 'sub' | 'raid' | 'donation' | 'raffle' | 'mod' | 'system';
+  title: string;
+  detail: string;
+  timestamp: string;
+  amount?: number;
+}
+
+export interface CustomCommand {
+  id: string;
+  trigger: string;
+  response: string;
+  enabled: boolean;
+  cooldownSec: number;
+  role: 'everyone' | 'sub' | 'mod';
+  usageCount: number;
+}
+
+export type BuiltinGroup = 'market' | 'stream' | 'points' | 'social' | 'fun';
+
+export interface BuiltinCommand {
+  id: string;
+  trigger: string;
+  description: string;
+  example: string;
+  sampleReply: string;
+  group: BuiltinGroup;
+  enabled: boolean;
+}
+
+export interface ChatTimer {
+  id: string;
+  name: string;
+  message: string;
+  intervalMinutes: number;
+  minMessages: number;
+  enabled: boolean;
+  lastSent?: string;
+}
+
+export interface LeaderboardUser {
+  rank: number;
+  username: string;
+  points: number;
+  watchMinutes: number;
+  messagesCount: number;
+  streakDays: number;
+}
+
+export interface ShopItem {
+  id: string;
+  title: string;
+  description: string;
+  cost: number;
+  enabled: boolean;
+  cooldownMinutes: number;
+  redemptions: number;
+}
+
+export interface PredictionOption {
+  id: string;
+  label: string;
+  totalPoints: number;
+  votersCount: number;
+}
+
+export interface PredictionState {
+  id: string;
+  title: string;
+  status: 'open' | 'locked' | 'resolved';
+  winnerOptionId: string | null;
+  options: PredictionOption[];
+}
+
+export interface ViewerQueueItem {
+  id: string;
+  username: string;
+  note: string;
+  joinedAt: string;
+}
+
+export type ActionStepKind = 'audio' | 'video' | 'image' | 'text' | 'tts' | 'chat' | 'webhook';
+
+export type StagePosition =
+  | 'top-right'
+  | 'top-center'
+  | 'top-left'
+  | 'center'
+  | 'bottom-right'
+  | 'bottom-center'
+  | 'bottom-left';
+
+export type StageAnimation = 'fade' | 'slide' | 'pop' | 'glass-bloom';
+
+export interface ActionStep {
+  id: string;
+  kind: ActionStepKind;
+  title: string;
+  content: string;
+  delaySec: number;
+  durationSec: number;
+  position: StagePosition;
+  scalePercent: number;
+  animation: StageAnimation;
+}
+
+export interface ChannelPointReward {
+  id: string;
+  title: string;
+  iconKey: 'flame' | 'music' | 'sparkles' | 'mic' | 'zap';
+  cost: number;
+  cooldownSec: number;
+  enabled: boolean;
+  description: string;
+  steps: ActionStep[];
+}
+
+export type DonationPlatform = 'donofa' | 'reymit' | 'both';
+
+export interface GifDonationTier {
+  id: string;
+  title: string;
+  minAmount: number;
+  enabled: boolean;
+  steps: ActionStep[];
+}
+
+export interface RaffleState {
+  active: boolean;
+  keyword: string;
+  prize: string;
+  entries: string[];
+  winner: string | null;
+}
+
+export interface PollOption {
+  id: string;
+  label: string;
+  votes: number;
+}
+
+export interface PollState {
+  active: boolean;
+  question: string;
+  command: string;
+  options: PollOption[];
+}
+
+export interface SongItem {
+  id: string;
+  title: string;
+  artist: string;
+  requestedBy: string;
+  duration: string;
+  url?: string;
+  coverTone: string;
+}
+
+export interface DonationRecord {
+  id: string;
+  donorName: string;
+  amount: number;
+  message: string;
+  timestamp: string;
+  platform: 'donofa' | 'reymit';
+}
+
+export interface DonationGoal {
+  title: string;
+  currentAmount: number;
+  targetAmount: number;
+  lastSyncedAt: string;
+  hasApiKeyConfigured: boolean;
+  hasReymitTokenConfigured: boolean;
+  platform: DonationPlatform;
+  donofaStatus: 'connected' | 'invalid_key' | 'rate_limited' | 'goal_not_found' | 'pending';
+}
+
+export type WidgetThemePack = 'amber-glass' | 'purple-glass' | 'minimal-dark' | 'warm-light';
+
+export type WidgetKind =
+  | 'stream-chat'
+  | 'event-alerts'
+  | 'donation-goal'
+  | 'follower-goal'
+  | 'latest-donation'
+  | 'top-donors'
+  | 'points-leaderboard'
+  | 'now-playing'
+  | 'countdown-timer'
+  | 'hype-train'
+  | 'raffle-winner'
+  | 'pinned-message'
+  | 'live-viewers'
+  | 'jalali-clock'
+  | 'static-text'
+  | 'rotating-banner'
+  | 'live-poll'
+  | 'viewer-queue'
+  | 'shoutout-card'
+  | 'game-counter'
+  | 'active-prediction'
+  | 'channel-points-stage'
+  | 'gif-donation-stage'
+  | 'socials-bar';
+
+export interface WidgetItem {
+  id: string;
+  kind: WidgetKind;
+  name: string;
+  category: 'چت و پیام' | 'دونیت و هدف' | 'تعامل و بازی' | 'اطلاعات و دکور';
+  description: string;
+  recommendedWidth: number;
+  recommendedHeight: number;
+  themePack: WidgetThemePack;
+  accentColor: string;
+  fontSize: number;
+  radius: number;
+  glassOpacity: number;
+  blurPx: number;
+  positionX: number;
+  positionY: number;
+  durationSec: number;
+  soundEnabled: boolean;
+  gifEnabled: boolean;
+  obsToken: string;
+}
+
+export interface ModeratorItem {
+  id: string;
+  username: string;
+  addedAt: string;
+  canEditCommands: boolean;
+  canManageRaffle: boolean;
+  canManagePoints: boolean;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actor: string;
+  actorRole: 'streamer' | 'moderator' | 'admin';
+  action: string;
+  timestamp: string;
+}
+
+export interface ConnectionStatus {
+  kickConnected: boolean;
+  botIsMod: boolean;
+  chatroomId: string;
+  telegramConnected: boolean;
+  telegramHandle: string;
+  donofaConnected: boolean;
+  reymitConnected: boolean;
+  obsDisplayToken: string;
+  obsMonitorToken: string;
+}
+
+export interface ActivityDay {
+  label: string;
+  jalaliDate: string;
+  messages: number;
+  commands: number;
+  newFollowers: number;
+  donationsTotal: number;
+}
+
+export interface ReportsData {
+  today: {
+    messages: number;
+    messagesDelta: string;
+    activeChatters: number;
+    commandsRun: number;
+    commandsDelta: string;
+    donationsTotal: number;
+    donationsDelta: string;
+    followers: number;
+    followersDelta: string;
+    watchHours: number;
+    watchDelta: string;
+  };
+  week: {
+    messages: number;
+    activeChatters: number;
+    commandsRun: number;
+    donationsTotal: number;
+  };
+  month: {
+    messages: number;
+    activeChatters: number;
+    commandsRun: number;
+    donationsTotal: number;
+  };
+  dailySeries: ActivityDay[];
+  monthlyDonations: Array<{ label: string; amount: number }>;
+}
+
+export interface SocialLinks {
+  instagram: string;
+  x: string;
+  telegram: string;
+  youtube: string;
+  discord: string;
+  twitch: string;
+}
+
+export interface BotSettings {
+  botEnabled: boolean;
+  welcomeEnabled: boolean;
+  welcomeMessage: string;
+  donationThanksEnabled: boolean;
+  donationThanksTemplate: string;
+  pointsPer5Min: number;
+  dailyBonusPoints: number;
+  socials: SocialLinks;
+}
+
+export interface TelegramConfig {
+  connected: boolean;
+  handle: string;
+  notifyStreamStart: boolean;
+  notifyDonations: boolean;
+  notifyWeeklyReport: boolean;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  body: string;
+  timestamp: string;
+  read: boolean;
+  kind: 'info' | 'warning' | 'success';
+}
+
+export interface ServiceStatusPayload {
+  overall: 'operational' | 'degraded' | 'offline';
+  checkedAt: string;
+  source: 'live' | 'demo';
+  services: Array<{
+    name: string;
+    status: 'operational' | 'degraded' | 'offline';
+    latencyMs?: number;
+  }>;
+}
+
+export interface UserSession {
+  authenticated: boolean;
+  isDemo: boolean;
+  role: 'streamer' | 'moderator' | 'admin';
+  channel: string;
+  displayName: string;
+  avatarInitials: string;
+  plan: 'free' | 'pro';
+}
+
+export interface StreamMeta {
+  isLive: boolean;
+  title: string;
+  category: string;
+  viewers: number;
+  viewersDelta: string;
+  uptimeMinutes: number;
+}
+
+export interface OnboardingState {
+  modVerified: boolean;
+  donationConnected: boolean;
+  firstWidgetCreated: boolean;
+  dismissed: boolean;
+}
+
+export interface AdminStreamerRecord {
+  id: string;
+  channel: string;
+  displayName: string;
+  plan: 'free' | 'pro';
+  botConnected: boolean;
+  isMod: boolean;
+  isLive: boolean;
+  lastActive: string;
+}
+
+export interface AdminBroadcast {
+  id: string;
+  title: string;
+  message: string;
+  audience: 'all' | 'pro' | 'free';
+  active: boolean;
+  createdAt: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  channel: string;
+  subject: string;
+  status: 'open' | 'answered' | 'closed';
+  priority: 'normal' | 'high';
+  createdAt: string;
+  lastMessage: string;
+}
+
+export interface BugReportItem {
+  id: string;
+  channel: string;
+  reporter: string;
+  message: string;
+  chatContext: string;
+  createdAt: string;
+  status: 'new' | 'reviewed';
+}
+
+export interface DirectoryStreamer {
+  id: string;
+  handle: string;
+  displayName: string;
+  platform: 'kick' | 'twitch';
+  category: string;
+  isLive: boolean;
+  updatedAt: string;
+}

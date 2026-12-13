@@ -18,8 +18,9 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   const scriptSrc = req.path === '/cockpit-tg.html' ? "script-src 'self' https://telegram.org" : "script-src 'self'";
   const isWidgetPage = req.path === '/widgets' || req.path.startsWith('/widgets/') || req.path.startsWith('/widget/');
-  const styleSrc = isWidgetPage ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
-  const fontSrc = isWidgetPage ? "font-src 'self' https://fonts.gstatic.com" : "font-src 'self'";
+  const isAppPage = req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
+  const styleSrc = (isWidgetPage || isAppPage) ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
+  const fontSrc = (isWidgetPage || isAppPage) ? "font-src 'self' data: https://fonts.gstatic.com" : "font-src 'self'";
   const mediaSrc = isWidgetPage ? "media-src 'self' https: data:; " : '';
   res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}base-uri 'self'; form-action 'self'`);
   next();
@@ -135,6 +136,42 @@ app.use((req, res, next) => {
   if (!sess.channel_id) return res.redirect('/moderator.html');
   if (req.path !== '/widgets' && req.path !== '/widgets/') {
     return res.sendFile(path.join(__dirname, '..', 'public', 'widgets', 'index.html'));
+  }
+  return next();
+});
+
+
+// New Studio UI is the base site (Shimizu, 2026-12-13): the React SPA in
+// public/app (source: app-src/) serves the homepage and every app page.
+// Legacy .html pages redirect into the SPA; OBS surfaces (monitor, overlay,
+// song player, redeem overlay, telegram mini-app, widget renderer) keep
+// their exact URLs so existing streamers' links never break.
+const SPA_SHELL = path.join(__dirname, '..', 'public', 'app', 'index.html');
+const LEGACY_TO_SPA = {
+  '/index.html': '/',
+  '/dashboard.html': '/app/#/dashboard',
+  '/cockpit.html': '/app/#/cockpit',
+  '/login.html': '/app/#/login',
+  '/pricing.html': '/app/#/public',
+  '/docs.html': '/app/#/support',
+  '/status.html': '/app/#/public',
+  '/privacy.html': '/app/#/public',
+  '/terms.html': '/app/#/public',
+  '/watch.html': '/app/#/public',
+  '/smart.html': '/app/#/public',
+  '/connections.html': '/app/#/connections',
+  '/moderator.html': '/app/#/login',
+  '/qr.html': '/app/#/login',
+};
+app.use((req, res, next) => {
+  if (req.method !== 'GET') return next();
+  if (req.path === '/' || req.path === '/app' || req.path === '/app/') {
+    return res.sendFile(SPA_SHELL);
+  }
+  const target = LEGACY_TO_SPA[req.path];
+  if (target) {
+    const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+    return res.redirect(302, target + (target.includes('#') ? '' : qs));
   }
   return next();
 });
