@@ -77,3 +77,77 @@ export function mapModerators(items: any[] = []): ModeratorItem[] {
     canEditCommands: true, canManageRaffle: true, canViewDonations: true,
   } as unknown as ModeratorItem));
 }
+
+// ---- Reports / top donors / widgets (real shapes) ----
+import type { ReportsData, WidgetItem } from '../types/patogh';
+
+export const EMPTY_REPORTS: ReportsData = {
+  today: { messages: 0, messagesDelta: '—', activeChatters: 0, commandsRun: 0, commandsDelta: '—',
+    donationsTotal: 0, donationsDelta: '—', followers: 0, followersDelta: '—', watchHours: 0, watchDelta: '—' },
+  week: { messages: 0, activeChatters: 0, commandsRun: 0, donationsTotal: 0 },
+  month: { messages: 0, activeChatters: 0, commandsRun: 0, donationsTotal: 0 },
+  dailySeries: [], monthlyDonations: [],
+};
+
+export function mapReports(stats: any): ReportsData {
+  if (!stats) return EMPTY_REPORTS;
+  return {
+    today: { ...EMPTY_REPORTS.today, ...(stats.today || {}) },
+    week: { ...EMPTY_REPORTS.week, ...(stats.week || {}) },
+    month: { ...EMPTY_REPORTS.month, ...(stats.month || {}) },
+    dailySeries: Array.isArray(stats.dailySeries) ? stats.dailySeries : [],
+    monthlyDonations: Array.isArray(stats.monthlyDonations) ? stats.monthlyDonations : [],
+  };
+}
+
+const WIDGET_KIND: Record<string, WidgetItem['kind']> = {
+  chat: 'stream-chat', alerts: 'event-alerts', 'donation-goal': 'donation-goal',
+  'follower-goal': 'follower-goal', 'subscriber-goal': 'follower-goal', 'kicks-goal': 'donation-goal',
+  'event-labels': 'latest-donation', 'activity-feed': 'latest-donation', 'emote-wall': 'stream-chat',
+  'emote-combo': 'stream-chat', 'now-playing': 'now-playing', poll: 'live-poll',
+  shoutout: 'shoutout-card', 'viewer-counter': 'live-viewers', 'end-credits': 'static-text',
+  'the-cup': 'game-counter', 'wheel-of-fortune': 'raffle-winner', 'hype-train': 'hype-train',
+  'subathon-timer': 'countdown-timer', 'pinned-message': 'pinned-message',
+  'top-donators': 'top-donors', 'top-chatters': 'points-leaderboard',
+  'points-streak-leaderboard': 'points-leaderboard', countdown: 'countdown-timer',
+  clock: 'jalali-clock', ticker: 'rotating-banner', 'recent-donations-marquee': 'latest-donation',
+  'redeem-alert': 'channel-points-stage', 'giveaway-winner': 'raffle-winner',
+};
+const WIDGET_CATEGORY: Record<string, WidgetItem['category']> = {
+  chat: 'چت و پیام', 'pinned-message': 'چت و پیام', 'emote-wall': 'چت و پیام', 'emote-combo': 'چت و پیام',
+  alerts: 'دونیت و هدف', 'donation-goal': 'دونیت و هدف', 'follower-goal': 'دونیت و هدف',
+  'subscriber-goal': 'دونیت و هدف', 'kicks-goal': 'دونیت و هدف', 'top-donators': 'دونیت و هدف',
+  'recent-donations-marquee': 'دونیت و هدف', 'redeem-alert': 'دونیت و هدف',
+  poll: 'تعامل و بازی', 'wheel-of-fortune': 'تعامل و بازی', 'hype-train': 'تعامل و بازی',
+  'giveaway-winner': 'تعامل و بازی', 'the-cup': 'تعامل و بازی', shoutout: 'تعامل و بازی',
+};
+export function mapWidgets(items: any[] = []): WidgetItem[] {
+  return items.map((w) => {
+    const design = w.design || {};
+    const scene = w.scene || {};
+    return {
+      id: String(w.id),
+      kind: WIDGET_KIND[w.type] || 'static-text',
+      serverType: w.type,
+      name: w.name || w.type,
+      category: WIDGET_CATEGORY[w.type] || 'اطلاعات و دکور',
+      description: w.description || 'ویجت واقعی کانال شما — پیش‌نمایش و لینک OBS از همین‌جا مدیریت می‌شود.',
+      recommendedWidth: scene.width || 520,
+      recommendedHeight: scene.height || 320,
+      themePack: 'amber-glass',
+      accentColor: design.accentColor || design.accent || '#F5B544',
+      fontSize: design.fontSize || 14,
+      radius: design.radius ?? design.borderRadius ?? 18,
+      glassOpacity: design.glassOpacity ?? 62,
+      blurPx: design.blurPx ?? 18,
+      positionX: w.position?.x ?? 6,
+      positionY: w.position?.y ?? 18,
+      durationSec: w.settings?.durationSec ?? 0,
+      soundEnabled: !!w.settings?.soundEnabled,
+      gifEnabled: !!w.settings?.gifEnabled,
+      obsToken: w.token && !w.token_masked ? w.token : '',
+      tokenMasked: !!w.token_masked,
+      enabled: w.enabled !== false,
+    } as WidgetItem;
+  });
+}

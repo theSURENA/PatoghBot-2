@@ -286,6 +286,9 @@ export interface WidgetItem {
   soundEnabled: boolean;
   gifEnabled: boolean;
   obsToken: string;
+  serverType?: string;
+  enabled?: boolean;
+  tokenMasked?: boolean;
 }
 
 export interface ModeratorItem {

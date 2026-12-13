@@ -157,6 +157,12 @@ export const patoghApi = {
     }),
 
   getReports: () => requestApi<any>('/api/reports'),
+  getTopDonors: (period: string, limit: number) =>
+    requestApi<any>(`/api/donations/top?period=${encodeURIComponent(period)}&limit=${limit}`),
+  rotateWidgetToken: (id: string) =>
+    requestApi<any>(`/api/widgets/${encodeURIComponent(id)}/rotate-token`, { method: 'POST', body: '{}' }),
+  patchWidget: (id: string, payload: Record<string, unknown>) =>
+    requestApi<any>(`/api/widgets/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
   getSetup: () => requestApi<any>('/api/setup'),
 

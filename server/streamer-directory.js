@@ -57,6 +57,11 @@ const ENRICH_MIN_GAP_MS = 4 * 60e3; // DB-backed: restarts cannot re-burst
 const CROSS_MATCH_RECENT_MS = 90 * 24 * 3600e3; // kick slug seen live recently
 const PROFILE_STALE_MS = WEEK_MS;
 const SLUG_RE = /^[a-z0-9_-]{2,40}$/;
+// Owner order 2026-12-13: the site owner's own channel never appears in
+// the streamer directory. Excluded at parse, upsert, list and guest
+// index; existing rows are deleted at startup (below).
+const EXCLUDED_SLUGS = new Set(['thesurena']);
+const isExcluded = (slug) => EXCLUDED_SLUGS.has(cleanSlug(slug));
 
 let fetchImpl = (...args) => fetch(...args);
 let profileDelayMs = 200; // min gap between profile-fetch starts
@@ -112,7 +117,7 @@ function parseKickLivestreams(payload) {
   const items = [];
   for (const s of list) {
     const slug = cleanSlug(s?.channel?.slug);
-    if (!slug) continue;
+    if (!slug || isExcluded(slug)) continue;
     if (s.language && s.language !== 'fa') continue;
     const started = s.start_time ? Date.parse(s.start_time) : NaN;
     items.push({
@@ -148,7 +153,7 @@ function parseTwitchFarsiDirectory(html) {
   while ((m = cardRe.exec(String(html || ''))) !== null) {
     const tfSlug = cleanSlug(m[1] || m[3]);
     const inner = m[2] || m[4] || '';
-    if (!tfSlug || seen.has(tfSlug)) continue;
+    if (!tfSlug || seen.has(tfSlug) || isExcluded(tfSlug)) continue;
     seen.add(tfSlug);
     const nameM = /class="nm"[^>]*>([\s\S]*?)<\/div>/.exec(inner);
     const flM = /class="fl"[^>]*>([\s\S]*?)<\/div>/.exec(inner);
@@ -231,6 +236,7 @@ function parseTfLiveCards(html) {
     if (!tfSlug || seen.has(tfSlug)) continue;
     seen.add(tfSlug);
     const { links, kick_slug: kickSlug } = parseProfileLinks(inner);
+    if (isExcluded(tfSlug) || isExcluded(kickSlug)) continue;
     const watchM = /class="rd-watching"[^>]*>([\s\S]*?)<\/span>/.exec(inner);
     const nameM = /class="ch"[^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/.exec(inner);
     const catM = /class="sub"[^>]*>[\s\S]*?<a[^>]*>([\s\S]*?)<\/a>/.exec(inner);
@@ -289,6 +295,7 @@ function mergeSources(row, add) {
 // A successful Kick live fetch is authoritative for who is live NOW:
 // everyone not in the list goes offline (rows are kept, never deleted).
 function upsertKickLive(items, now = Date.now()) {
+  items = items.filter((it) => !isExcluded(it.slug));
   const tx = db.transaction(() => {
     db.prepare('UPDATE directory_streamers SET is_live = 0, live_checked_at = ? WHERE kick_url IS NOT NULL').run(now);
     const upsert = db.prepare(`INSERT INTO directory_streamers
@@ -331,6 +338,7 @@ function upsertKickLive(items, now = Date.now()) {
 // renamed/merged once the Kick slug is learned.
 function upsertTwitchFarsiEntry(entry, profileLinks = {}, now = Date.now(), { profileCheckedAt = null } = {}) {
   const kickSlug = cleanSlug(profileLinks.kick ? String(profileLinks.kick).split('/').pop() : '');
+  if (isExcluded(entry.tf_slug) || isExcluded(kickSlug)) return null;
   const links = { twitchfarsi: entry.profile_url, ...profileLinks };
   const tx = db.transaction(() => {
     let row = kickSlug ? getRow(kickSlug) : null;
@@ -854,12 +862,13 @@ function listDirectory({ q = '', limit = 300 } = {}) {
     LEFT JOIN channels c ON lower(c.slug) = d.slug
     ORDER BY d.is_live DESC, COALESCE(d.last_viewers, 0) DESC, (d.kick_url IS NOT NULL) DESC, COALESCE(d.last_seen_live, 0) DESC, d.display_name ASC
   `).all();
+  const visibleRows = rows.filter((r) => !isExcluded(r.slug));
   const needle = String(q || '').trim().toLowerCase();
   const filtered = needle
-    ? rows.filter((r) => `${r.slug} ${r.display_name}`.toLowerCase().includes(needle))
-    : rows;
+    ? visibleRows.filter((r) => `${r.slug} ${r.display_name}`.toLowerCase().includes(needle))
+    : visibleRows;
   const weekAgo = Date.now() - WEEK_MS;
-  const verified = rows.filter((r) => r.kick_url).length;
+  const verified = visibleRows.filter((r) => r.kick_url).length;
   const pending = profilesPending();
   const profilesState = syncState('profiles');
   const backoffLeftMs = profilesState.backoff_until && profilesState.backoff_until > Date.now()
@@ -868,17 +877,17 @@ function listDirectory({ q = '', limit = 300 } = {}) {
   // plus any active rate-limit backoff. Labelled approximate in the UI.
   const ratePerMin = ENRICH_CHUNK / (ENRICH_INTERVAL_MS / 60e3);
   const counts = {
-    live_now: rows.filter((r) => r.is_live).length,
-    total: rows.length,
-    registered: rows.filter((r) => r.registered_channel_id).length,
+    live_now: visibleRows.filter((r) => r.is_live).length,
+    total: visibleRows.length,
+    registered: visibleRows.filter((r) => r.registered_channel_id).length,
     with_kick_slug: verified,
     verified,
-    unknown: rows.length - verified,
-    seen_live_week: rows.filter((r) => r.last_seen_live && r.last_seen_live >= weekAgo).length,
+    unknown: visibleRows.length - verified,
+    seen_live_week: visibleRows.filter((r) => r.last_seen_live && r.last_seen_live >= weekAgo).length,
     profiles_pending: pending,
     enrichment: {
       pending,
-      checked: rows.filter((r) => r.profile_checked_at).length,
+      checked: visibleRows.filter((r) => r.profile_checked_at).length,
       rate_per_min: ratePerMin,
       eta_minutes: pending ? Math.ceil(pending / ratePerMin + backoffLeftMs / 60e3) : 0,
       backoff_until: backoffLeftMs ? profilesState.backoff_until : null,
@@ -920,6 +929,11 @@ function registeredStats() {
   return { registered, streamers, never_streamed: registered - streamers };
 }
 
+// Startup cleanup: remove excluded rows stored before the exclusion.
+try {
+  const del = db.prepare('DELETE FROM directory_streamers WHERE slug IN (?)');
+  for (const slug of EXCLUDED_SLUGS) del.run(slug);
+} catch { /* table may not exist in unit-test DBs */ }
 // Warm the guest index at load so chat badges work before the first sync.
 refreshGuestIndex();
 
@@ -941,6 +955,8 @@ module.exports = {
   guestFields,
   refreshGuestIndex,
   EVER_STREAMED_SQL,
+  EXCLUDED_SLUGS,
+  isExcluded,
   parseKickLivestreams,
   parseTwitchFarsiDirectory,
   parseTfLiveCards,

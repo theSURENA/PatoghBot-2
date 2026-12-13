@@ -133,6 +133,7 @@ function jalaliParts(now = Date.now()) {
   return { day: faDigits(parts.day), monthName: parts.month, year: faDigits(parts.year) };
 }
 function periodStart(period, now = Date.now()) {
+  if (period === 'today') return dayStart(now);
   if (period === 'week') {
     const tehran = new Date(now + 3.5 * 3600e3);
     const sinceSaturday = (tehran.getUTCDay() + 1) % 7; // Sat=0 … Fri=6
@@ -145,13 +146,14 @@ function periodStart(period, now = Date.now()) {
 }
 function periodLabel(period, now = Date.now()) {
   if (period === 'month') return `این ماه شمسی (${jalaliParts(now).monthName})`;
+  if (period === 'today') return 'امروز';
   if (period === 'week') return 'این هفته (از شنبه)';
   return 'همه';
 }
 
 function topDonators(channelId, { limit = 5, period = 'all' } = {}) {
   const lim = [3, 5, 10].includes(Number(limit)) ? Number(limit) : 5;
-  const per = ['all', 'month', 'week'].includes(period) ? period : 'all';
+  const per = ['all', 'month', 'week', 'today'].includes(period) ? period : 'all';
   const from = periodStart(per);
   const items = aggregateDonors(donationRows(channelId, from, Number.MAX_SAFE_INTEGER))
     .slice(0, lim)
@@ -240,4 +242,82 @@ function searchCsv(result) {
   return `﻿${lines.join('\r\n')}\r\n`;
 }
 
-module.exports = { reportsOf, weekStrip, highlightsOf, topDonators, searchReports, searchCsv, periodStart, periodLabel, jalaliParts };
+
+// ---- Dashboard stats for the Studio SPA (real rows only) ----
+// «حمایت‌های ماه» buckets are weeks OF THE CURRENT JALALI MONTH
+// (days 1-7, 8-14, 15-21, 22-end), computed from collapsed donation
+// rows — never the demo numbers the SPA shipped with.
+const weekdayFmt = new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', weekday: 'long' });
+const jalaliDateFmt = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+  timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+function rangeStats(channelId, from, to) {
+  const chat = q(`SELECT COUNT(*) AS messages,
+      SUM(CASE WHEN is_command = 1 THEN 1 ELSE 0 END) AS commands,
+      COUNT(DISTINCT sender_id) AS chatters
+    FROM chat_messages WHERE channel_id = ? AND created_at >= ? AND created_at < ? AND deleted = 0`)
+    .get(channelId, from, to);
+  const donRows = donationRows(channelId, from, to);
+  return {
+    messages: chat.messages || 0,
+    commandsRun: chat.commands || 0,
+    activeChatters: chat.chatters || 0,
+    donationsTotal: donRows.reduce((s, r) => s + (Number(r.amount) || 0), 0),
+    donationsCount: donRows.length,
+  };
+}
+function deltaFa(today, yesterday, unit = 'نسبت به دیروز') {
+  if (!yesterday) return today ? `امروز ${today} — دیروز داده‌ای نبود` : 'بدون تغییر نسبت به دیروز';
+  const pct = Math.round(((today - yesterday) / yesterday) * 100);
+  const sign = pct > 0 ? '+' : '';
+  return `${sign}${pct.toLocaleString('fa-IR')}٪ ${unit}`;
+}
+function dashboardStats(channelId, { followers = null, now = Date.now() } = {}) {
+  const todayStart = dayStart(now);
+  const today = rangeStats(channelId, todayStart, now + 1000);
+  const yesterday = rangeStats(channelId, todayStart - DAY, todayStart);
+  const week = rangeStats(channelId, periodStart('week', now), now + 1000);
+  const monthStart = periodStart('month', now);
+  const month = rangeStats(channelId, monthStart, now + 1000);
+  const followsToday = q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'follow' AND created_at >= ?")
+    .get(channelId, todayStart).n;
+  const watch = q('SELECT COALESCE(SUM(watch_minutes), 0) AS n FROM users WHERE channel_id = ?').get(channelId).n;
+  const dailySeries = [];
+  for (let i = 6; i >= 0; i--) {
+    const start = todayStart - i * DAY;
+    const s = rangeStats(channelId, start, start + DAY);
+    const follows = q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'follow' AND created_at >= ? AND created_at < ?")
+      .get(channelId, start, start + DAY).n;
+    dailySeries.push({
+      label: weekdayFmt.format(new Date(start + 12 * 3600e3)),
+      jalaliDate: jalaliDateFmt.format(new Date(start + 12 * 3600e3)),
+      messages: s.messages, commands: s.commandsRun,
+      newFollowers: follows, donationsTotal: s.donationsTotal,
+    });
+  }
+  const jp = jalaliParts(now);
+  const weekLabels = ['هفته اول', 'هفته دوم', 'هفته سوم', 'هفته چهارم'];
+  const monthlyDonations = weekLabels.map((label, i) => {
+    const from = monthStart + i * 7 * DAY;
+    const to = i === 3 ? now + 1000 : from + 7 * DAY;
+    const rows = from <= now ? donationRows(channelId, from, Math.min(to, now + 1000)) : [];
+    return { label: `${label} ${jp.monthName}`, amount: rows.reduce((s, r) => s + (Number(r.amount) || 0), 0) };
+  });
+  return {
+    today: {
+      ...today,
+      messagesDelta: deltaFa(today.messages, yesterday.messages),
+      commandsDelta: deltaFa(today.commandsRun, yesterday.commandsRun),
+      donationsDelta: deltaFa(today.donationsTotal, yesterday.donationsTotal),
+      followers: followers == null ? 0 : followers,
+      followersKnown: followers != null,
+      followersDelta: followsToday ? `+${followsToday.toLocaleString('fa-IR')} نفر امروز` : 'امروز فالو جدیدی ثبت نشده',
+      watchHours: Math.round(watch / 60),
+      watchDelta: 'مجموع واچ‌تایم ثبت‌شده',
+    },
+    week, month, dailySeries, monthlyDonations,
+    monthLabel: jp.monthName,
+  };
+}
+
+module.exports = { dashboardStats, rangeStats, reportsOf, weekStrip, highlightsOf, topDonators, searchReports, searchCsv, periodStart, periodLabel, jalaliParts };

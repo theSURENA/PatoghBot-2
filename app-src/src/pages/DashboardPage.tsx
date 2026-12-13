@@ -27,6 +27,10 @@ export function DashboardPage() {
     dismissOnboarding,
     setPage,
     connections,
+    topDonors: realTopDonors,
+    topDonorPeriod,
+    setTopDonorPeriod,
+    session,
   } = usePatogh();
 
   const [topDonorCount, setTopDonorCount] = useState<3 | 5 | 10>(3);
@@ -42,15 +46,16 @@ export function DashboardPage() {
   );
 
   const topDonors = useMemo(() => {
+    if (!session.isDemo) return realTopDonors.slice(0, topDonorCount);
     const map = new Map<string, number>();
     for (const d of donations) {
       map.set(d.donorName, (map.get(d.donorName) ?? 0) + d.amount);
     }
     return Array.from(map.entries())
-      .map(([name, total]) => ({ name, total }))
+      .map(([name, total]) => ({ name, total, count: 0 }))
       .sort((a, b) => b.total - a.total)
       .slice(0, topDonorCount);
-  }, [donations, topDonorCount]);
+  }, [donations, topDonorCount, realTopDonors, session.isDemo]);
 
   const completedSteps = [
     onboarding.modVerified,
@@ -286,6 +291,18 @@ export function DashboardPage() {
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-extrabold text-[var(--text-primary)]">برترین حامیان</h3>
             <div className="flex items-center gap-1">
+              {([['today', 'امروز'], ['week', 'این هفته'], ['month', 'این ماه'], ['all', 'همه']] as const).map(([per, label]) => (
+                <button
+                  key={per}
+                  type="button"
+                  onClick={() => setTopDonorPeriod(per)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                    topDonorPeriod === per ? 'amber-cta' : 'glass-btn text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
               {([3, 5, 10] as const).map((n) => (
                 <button
                   key={n}
@@ -304,6 +321,9 @@ export function DashboardPage() {
           </div>
 
           <div className="space-y-2">
+            {topDonors.length === 0 && (
+              <p className="text-xs text-[var(--text-muted)] py-3 text-center">در این بازه هنوز دونیت ثبت‌شده‌ای نیست.</p>
+            )}
             {topDonors.map((d, idx) => (
               <div
                 key={d.name}

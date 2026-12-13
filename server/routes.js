@@ -1204,6 +1204,7 @@ api.get('/dashboard', wrap(async (req, res) => {
     donofa_status: { ...donofa.statusOf(id), top_error: donofaTopError },
     reymit_status: reymit.statusOf(id),
     donation_platform: reymit.platformOf(id),
+    stats: reports.dashboardStats(id, { followers: counters.followers_count }),
     engagement: {
       drop: engagement.activeDrop(id),
       prediction: engagement.activePrediction(id),
@@ -1266,6 +1267,7 @@ api.get('/reports', (req, res) => {
     sessions: reports.reportsOf(id),
     week: reports.weekStrip(id),
     highlights: reports.highlightsOf(id),
+    stats: reports.dashboardStats(id, { followers: countersOf(id).followers_count }),
   });
 });
 

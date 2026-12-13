@@ -115,7 +115,7 @@ export function buildObsOverlayUrl(
 ): string {
   const cleanOrigin = baseOrigin.replace(/\/+$/, '');
   const cleanToken = encodeURIComponent(displayToken.trim());
-  return `${cleanOrigin}/overlay/${encodeURIComponent(overlayKind)}?token=${cleanToken}`;
+  return `${cleanOrigin}/widget/${encodeURIComponent(overlayKind)}?token=${cleanToken}`;
 }
 
 export function buildObsMonitorUrl(baseOrigin: string, monitorToken: string): string {

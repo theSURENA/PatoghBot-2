@@ -45,7 +45,7 @@ export function WidgetsPage() {
   const selected = widgets.find((w) => w.id === selectedId) ?? widgets[0];
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://patoghbot-2.fly.dev';
-  const obsUrl = selected ? buildObsOverlayUrl(origin, selected.kind, selected.obsToken) : '';
+  const obsUrl = selected && selected.obsToken ? buildObsOverlayUrl(origin, selected.serverType || selected.kind, selected.obsToken) : '';
 
   const handleCopyUrl = () => {
     if (navigator.clipboard && obsUrl) {
@@ -91,7 +91,7 @@ export function WidgetsPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="جستجو بین ۲۴ ویجت..."
+            placeholder="جستجو بین ویجت‌ها..."
             className="glass-input w-full rounded-full pr-10 pl-4 py-2 text-xs"
           />
         </div>
@@ -101,6 +101,15 @@ export function WidgetsPage() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* 24 Widgets Grid */}
         <div className="xl:col-span-5 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-3 max-h-[820px] overflow-y-auto pl-1">
+          {filteredWidgets.length === 0 && (
+            <div className="glass-card p-6 text-center space-y-2 sm:col-span-2 xl:col-span-1">
+              <p className="text-sm font-bold text-[var(--text-primary)]">هنوز ویجتی ساخته نشده</p>
+              <p className="text-xs text-[var(--text-secondary)] leading-6">
+                از بخش ویجت‌های داشبورد یک ویجت بسازید تا اینجا با لینک اختصاصی OBS نمایش داده شود.
+              </p>
+              <a href="/widgets/" className="amber-cta inline-flex px-4 py-2 rounded-full text-xs font-bold">ساخت ویجت</a>
+            </div>
+          )}
           {filteredWidgets.map((w) => {
             const isSelected = w.id === selected?.id;
             return (
@@ -311,7 +320,7 @@ export function WidgetsPage() {
                   type="text"
                   readOnly
                   dir="ltr"
-                  value={obsUrl}
+                  value={obsUrl || 'لینک خصوصی است؛ برای دیدن لینک تازه، توکن جدید بسازید'}
                   className="glass-input flex-1 rounded-xl px-3 py-2 text-xs font-mono text-left"
                 />
                 <GlassButton onClick={handleCopyUrl} className="text-xs">

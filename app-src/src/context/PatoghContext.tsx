@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { patoghApi } from '../api/client';
-import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, faTime } from '../api/real';
+import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
 import {
   DEMO_ADMIN_BROADCAST,
   DEMO_ADMIN_STREAMERS,
@@ -216,6 +216,9 @@ interface PatoghContextValue {
   updateTelegramConfig: (patch: Partial<TelegramConfig>) => void;
 
   reports: ReportsData;
+  topDonors: Array<{ name: string; total: number; count: number }>;
+  topDonorPeriod: 'today' | 'week' | 'month' | 'all';
+  setTopDonorPeriod: (p: 'today' | 'week' | 'month' | 'all') => void;
   settings: BotSettings;
   updateSettings: (next: BotSettings) => Promise<void>;
   restoreSettingsJson: (rawJson: string) => boolean;
@@ -335,6 +338,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [connections, setConnections] = useState<ConnectionStatus>(DEMO_CONNECTIONS);
   const [telegramConfig, setTelegramConfig] = useState<TelegramConfig>(DEMO_TELEGRAM);
   const [reports, setReports] = useState<ReportsData>(DEMO_REPORTS);
+  const [topDonors, setTopDonors] = useState<Array<{ name: string; total: number; count: number }>>([]);
+  const [topDonorPeriod, setTopDonorPeriodState] = useState<'today' | 'week' | 'month' | 'all'>('month');
   const [settings, setSettings] = useState<BotSettings>(DEMO_SETTINGS);
   const [notifications, setNotifications] = useState<AppNotification[]>(DEMO_NOTIFICATIONS);
   const [serviceStatus, setServiceStatus] = useState<ServiceStatusPayload>(DEMO_SERVICE_STATUS);
@@ -434,6 +439,20 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const setTopDonorPeriod = useCallback((period: 'today' | 'week' | 'month' | 'all') => {
+    setTopDonorPeriodState(period);
+  }, []);
+  useEffect(() => {
+    if (session.isDemo || !session.authenticated) return;
+    let cancelled = false;
+    patoghApi.getTopDonors(topDonorPeriod, 10).then((res) => {
+      if (!cancelled && Array.isArray(res.data?.items)) {
+        setTopDonors(res.data.items.map((d: any) => ({ name: d.donor, total: d.total, count: d.count })));
+      }
+    });
+    return () => { cancelled = true; };
+  }, [topDonorPeriod, session.isDemo, session.authenticated]);
+
   useEffect(() => {
     let cancelled = false;
     async function bootstrap() {
@@ -467,6 +486,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setLeaderboard([]); setDonations([]); setModerators([]); setNotifications([]);
         setAuditLog([]); setWidgets([]); setChannelRewards([]); setGifTiers([]);
         setSongQueue([]); setNowPlaying(null);
+        setReports(EMPTY_REPORTS); setTopDonors([]); setShopItems([]);
+        setAdminStreamers([]); setTickets([]); setBugReports([]);
+        setBuiltinCommands((prev) => prev.map((b) => ({ ...b })));
         setStreamMeta({ isLive: false, viewers: 0, title: '', category: '', viewersDelta: '', uptimeMinutes: 0 } as StreamMeta);
         setDonationGoal({ title: 'هدف دونیت', currentAmount: 0, targetAmount: 0, lastSyncedAt: '', hasApiKeyConfigured: false, hasReymitTokenConfigured: false, platform: 'donofa', donofaStatus: 'pending' });
         const full = await patoghApi.getMeFull();
@@ -484,18 +506,21 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setConnections((prev) => ({ ...prev, kickConnected: true, botIsMod: true,
           donofaConnected: !!full.data?.donofa_ready, botConnected: !!full.data?.bot_connected } as ConnectionStatus));
 
-        const [dashRes, cockRes, cmdRes, timerRes, modRes, setupRes, notifRes, histRes, widRes, cpRes, gifRes, songRes] =
+        const [dashRes, cockRes, cmdRes, timerRes, modRes, setupRes, notifRes, histRes, widRes, cpRes, gifRes, songRes, repRes, topRes, tgRes, donRes] =
           await Promise.all([
             patoghApi.getDashboard(), patoghApi.getCockpit(), patoghApi.getCommands(),
             patoghApi.getTimers(), patoghApi.getModerators(), patoghApi.getSetup(),
             patoghApi.getNotifications(), patoghApi.getHistory(), patoghApi.getWidgets(),
-            patoghApi.getChannelPoints(), patoghApi.getDonationGif(), patoghApi.getSongs(),
+            patoghApi.getChannelPoints(), patoghApi.getDonationGif(), patoghApi.getSongs(), patoghApi.getReports(), patoghApi.getTopDonors('month', 10), patoghApi.getTelegram(), patoghApi.getDonations(),
           ]);
         if (cancelled) return;
         const dash: any = dashRes.data; const cock: any = cockRes.data;
         if (cock?.chat) setChatMessages(mapChat(cock.chat));
         if (dash?.events || cock?.events) setEvents(mapEvents(dash?.events || cock?.events));
         if (dash?.leaderboard) setLeaderboard(mapLeaderboard(dash.leaderboard));
+        if (repRes.data?.stats) setReports(mapReports(repRes.data.stats));
+        else if (dash?.stats) setReports(mapReports(dash.stats));
+        if (Array.isArray(topRes.data?.items)) setTopDonors(topRes.data.items.map((d: any) => ({ name: d.donor, total: d.total, count: d.count })));
         if (dash?.donations || cock?.donations) setDonations(mapDonations(dash?.donations || cock?.donations));
         const goal = dash?.goal || cock?.goal;
         if (goal) setDonationGoal((prev) => ({ ...prev, title: goal.title || prev.title,
@@ -519,9 +544,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         if (histRes.data?.items) setAuditLog(histRes.data.items.map((h: any) => ({
           id: String(h.id), actor: h.actor || '', actorRole: h.role || 'streamer',
           action: h.details || h.action || '', timestamp: h.created_at ? faTime(h.created_at) : '' })));
-        if (widRes.data?.widgets) setWidgets(widRes.data.widgets.map((w: any) => ({
-          id: String(w.id), type: w.type, title: w.name || w.type, enabled: true,
-          url: w.url || '', tokenHint: w.token_hint || '' } as any)));
+        if (widRes.data?.widgets) setWidgets(mapWidgets(widRes.data.widgets));
         const rewards = cpRes.data?.rewards || cpRes.data?.items || [];
         if (Array.isArray(rewards)) setChannelRewards(rewards.map((r: any) => ({
           id: String(r.id), title: r.title || '', iconKey: 'sparkles', cost: r.cost || 0,
@@ -540,6 +563,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
             setNowPlaying({ id: String(s.id), title: s.title || '', artist: s.channel || '',
               requestedBy: s.requested_by || '', duration: s.duration || '', url: s.url, coverTone: '#F5B544' }); }
         }
+        if (tgRes.data) setTelegramConfig((prev) => ({ ...prev, connected: !!tgRes.data.linked }));
+        if (Array.isArray(donRes.data?.items)) setDonations(mapDonations(donRes.data.items));
         if (setupRes.data) setOnboarding((prev) => ({ ...prev,
           modVerified: !!setupRes.data.bot_mod_verified || setupRes.data.steps?.mod?.done || prev.modVerified }));
       }
@@ -1375,17 +1400,31 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     (id: string, patch: Partial<WidgetItem>) => {
       setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, ...patch } : w)));
       setOnboarding((prev) => ({ ...prev, firstWidgetCreated: true }));
+      if (!session.isDemo && (patch.enabled !== undefined || patch.name !== undefined)) {
+        void patoghApi.patchWidget(id, { enabled: patch.enabled, name: patch.name });
+      }
     },
-    []
+    [session.isDemo]
   );
 
   const regenerateWidgetToken = useCallback(
-    (id: string) => {
-      const token = `wgt_${Math.random().toString(36).slice(2, 10)}`;
-      setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, obsToken: token } : w)));
-      showToast('توکن جدید ویجت ساخته شد و لینک قبلی باطل گردید.', 'info');
+    async (id: string) => {
+      if (session.isDemo) {
+        const token = `wgt_${Math.random().toString(36).slice(2, 10)}`;
+        setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, obsToken: token, tokenMasked: false } : w)));
+        showToast('توکن جدید ویجت ساخته شد و لینک قبلی باطل گردید.', 'info');
+        return;
+      }
+      const res = await patoghApi.rotateWidgetToken(id);
+      const token = res.data?.token || res.data?.widget?.token;
+      if (res.ok && token) {
+        setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, obsToken: token, tokenMasked: false } : w)));
+        showToast('توکن جدید ویجت ساخته شد و لینک قبلی باطل گردید.', 'success');
+      } else {
+        showToast('ساخت توکن جدید ناموفق بود؛ دوباره تلاش کنید.', 'error');
+      }
     },
-    [showToast]
+    [session.isDemo, showToast]
   );
 
   const addModerator = useCallback(
@@ -1735,6 +1774,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       telegramConfig,
       updateTelegramConfig,
       reports,
+      topDonors,
+      topDonorPeriod,
+      setTopDonorPeriod,
       settings,
       updateSettings,
       restoreSettingsJson,
@@ -1851,6 +1893,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       syncDonofaNow,
       telegramConfig,
       theme,
+      topDonors,
+      topDonorPeriod,
+      setTopDonorPeriod,
       tickets,
       timeoutChatUser,
       timers,
