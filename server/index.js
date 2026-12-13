@@ -7,6 +7,7 @@ const express = require('express');
 
 const app = express();
 app.disable('x-powered-by');
+app.use(require('./compress').compress());
 app.set('trust proxy', true);
 
 // Security headers. CSP is enforced for scripts (no inline scripts remain: common.js adds
@@ -185,6 +186,9 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
   etag: true,
   setHeaders(res, filePath) {
     if (/[\\/]fonts[\\/]/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    // اسِت‌های هش‌دار بیلد Vite (/app/assets/*-HASH.js|css) هیچ‌وقت با همان
+    // نام عوض نمی‌شوند؛ کش یک‌ساله یعنی لودهای بعدی بدون رفت‌وبرگشت.
+    else if (/[\\/]app[\\/]assets[\\/]/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     else res.setHeader('Cache-Control', 'no-cache');
   },
 }));

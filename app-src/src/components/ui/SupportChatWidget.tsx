@@ -42,14 +42,13 @@ export function SupportChatWidget() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: clean,
-          history: messages,
+          question: clean,
         }),
       });
-      const data = (await res.json()) as { reply?: string; error?: string };
+      const data = (await res.json()) as { reply?: string; error?: string; message?: string };
       if (!res.ok || !data.reply) {
         setErrorMsg(
-          data.error || 'پاسخ‌گوی هوشمند اکنون در دسترس نیست. می‌توانید تیکت پشتیبانی ثبت کنید.'
+          data.message || 'پاسخ‌گوی هوشمند اکنون در دسترس نیست. می‌توانید تیکت پشتیبانی ثبت کنید.'
         );
       } else {
         setMessages((prev) => [...prev, { role: 'assistant', text: data.reply! }]);

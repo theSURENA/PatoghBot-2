@@ -21,14 +21,19 @@ db.prepare('INSERT INTO channels (id, slug, username, access_token, token_expire
   .run(C, 'chan23', 'chan23', 't', now + 3600e3, now);
 // Donations: today 100k + 50k (same donor), yesterday 70k, 40 days ago 900k.
 const ins = db.prepare('INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at) VALUES (?, ?, ?, ?, ?, ?)');
-ins.run(C, 'a1', 'حامی الف', 100000, '', now - 3600e3);
-ins.run(C, 'a2', 'حامی الف', 50000, '', now - 1800e3);
+// «امروز» یعنی امروز تهران؛ نزدیک نیمه‌شب، یک ساعت قبل دیروز است و تست
+// می‌شکست. زمان‌ها را داخل امروز تهران نگه دار.
+const tehran = new Date(now + 3.5 * 3600e3);
+const sinceMidnight = ((tehran.getUTCHours() * 60 + tehran.getUTCMinutes()) * 60 + tehran.getUTCSeconds()) * 1000;
+const ago = (ms) => now - Math.min(ms, Math.max(1000, sinceMidnight - 1000));
+ins.run(C, 'a1', 'حامی الف', 100000, '', ago(3600e3));
+ins.run(C, 'a2', 'حامی الف', 50000, '', ago(1800e3));
 ins.run(C, 'b1', 'حامی ب', 70000, '', now - 26 * 3600e3);
 ins.run(C, 'c1', 'حامی ج', 900000, '', now - 40 * 24 * 3600e3);
 db.prepare('INSERT INTO chat_messages (id, channel_id, sender_id, username, content, is_command, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-  .run('m1', C, 1, 'u1', '!دلار', 1, now - 600e3);
+  .run('m1', C, 1, 'u1', '!دلار', 1, ago(600e3));
 db.prepare('INSERT INTO chat_messages (id, channel_id, sender_id, username, content, is_command, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-  .run('m2', C, 2, 'u2', 'درود', 0, now - 300e3);
+  .run('m2', C, 2, 'u2', 'درود', 0, ago(300e3));
 
 test('برترین حامیان با دوره‌ی امروز فقط دونیت امروز را می‌شمارد', () => {
   const today = reports.topDonators(C, { limit: 5, period: 'today' });

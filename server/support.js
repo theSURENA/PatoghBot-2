@@ -149,7 +149,8 @@ function createRouter({ fetchImpl, getKey } = {}) {
   const chatLimit = rateLimit({ windowMs: 60e3, max: 10 });
 
   router.post('/chat', chatLimit, async (req, res) => {
-    const question = String(req.body?.question || '').trim().slice(0, 500);
+    // question نام رسمی است؛ message هم پذیرفته می‌شود تا کلاینت‌های قدیمی/جدید نشکنند.
+    const question = String(req.body?.question || req.body?.message || '').trim().slice(0, 500);
     if (!question) return res.status(400).json({ error: 'bad_request', message: 'سوال نمی‌تواند خالی باشد' });
     const asker = identifyAsker(req);
     const key = getKey ? getKey() : apiKey();
