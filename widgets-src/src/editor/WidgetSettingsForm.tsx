@@ -230,7 +230,7 @@ export const WidgetSettingsForm: React.FC<{
                   mediaUrl: null,
                   soundSource: 'builtin:victory',
                   soundUrl: null,
-                  accentColor: '#F5B544',
+                  accentColor: '#B5F23D',
                 })}
                 onChange={(tiers) => updateSettings({ tiers })}
                 renderItem={(tier, _, patch) => (
@@ -746,7 +746,7 @@ export const WidgetSettingsForm: React.FC<{
                 onAdd={() => ({
                   id: `sl_${Date.now()}`,
                   label: 'بخش جدید',
-                  color: '#F5B544',
+                  color: '#B5F23D',
                   weight: 1,
                 })}
                 onChange={(slices) => updateSettings({ slices })}
@@ -969,7 +969,7 @@ export const WidgetSettingsForm: React.FC<{
             <button
               type="button"
               onClick={onOpenChannelPoints}
-              className="w-full py-2.5 px-3 rounded-lg bg-[#171D26] hover:bg-[#232B36] border border-[#F5B544]/40 text-[13px] font-bold text-[#F5B544] transition-colors"
+              className="w-full py-2.5 px-3 rounded-lg bg-[#171D26] hover:bg-[#232B36] border border-[#B5F23D]/40 text-[13px] font-bold text-[#B5F23D] transition-colors"
             >
               باز کردن سازنده اکشن چنل‌پوینت
             </button>
@@ -1020,7 +1020,7 @@ export const WidgetSettingsForm: React.FC<{
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={FA.editor.settingsSearchPlaceholder}
-            className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none pr-9 pl-3 py-2 text-[13px] text-[#F2F5F7] placeholder:text-[#66727F]"
+            className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none pr-9 pl-3 py-2 text-[13px] text-[#F2F5F7] placeholder:text-[#66727F]"
           />
         </div>
 
@@ -1037,7 +1037,7 @@ export const WidgetSettingsForm: React.FC<{
                 onClick={() => onTabChange(t.id)}
                 className={`px-2.5 py-2 rounded-lg text-[12.5px] font-bold whitespace-nowrap shrink-0 transition-colors min-h-[38px] ${
                   active
-                    ? 'bg-[#F5B544] text-[#0B0D10]'
+                    ? 'bg-[#B5F23D] text-[#0B0D10]'
                     : 'text-[#9AA7B4] hover:text-[#F2F5F7] hover:bg-[#171D26]'
                 }`}
               >
@@ -1077,12 +1077,12 @@ export const WidgetSettingsForm: React.FC<{
                       backgroundOpacity: 0.92,
                       text: '#F2F5F7',
                       muted: '#9AA7B4',
-                      accent: '#F5B544',
-                      border: '#F5B544',
-                      progress: '#F5B544',
+                      accent: '#B5F23D',
+                      border: '#B5F23D',
+                      progress: '#B5F23D',
                     })
                   }
-                  className="text-[12px] font-bold text-[#F5B544] hover:underline"
+                  className="text-[12px] font-bold text-[#B5F23D] hover:underline"
                 >
                   {FA.editor.alignBrand}
                 </button>
@@ -1353,7 +1353,7 @@ export const WidgetSettingsForm: React.FC<{
                   onClick={() => downloadJsonFile(buildExportFilename(config), { ...config, token: '' })}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#171D26] hover:bg-[#232B36] border border-[#232B36] text-[12.5px] font-semibold text-[#F2F5F7]"
                 >
-                  <Download className="w-4 h-4 text-[#F5B544]" />
+                  <Download className="w-4 h-4 text-[#B5F23D]" />
                   دانلود JSON
                 </button>
                 <input
@@ -1386,13 +1386,13 @@ export const WidgetSettingsForm: React.FC<{
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
                 placeholder="یا JSON تنظیمات را اینجا بچسبان…"
-                className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none p-2.5 text-[12px] font-mono-code text-[#F2F5F7]"
+                className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none p-2.5 text-[12px] font-mono-code text-[#F2F5F7]"
               />
               <button
                 type="button"
                 disabled={!importText.trim()}
                 onClick={() => handleImportSubmit(importText)}
-                className="px-3 py-2 rounded-lg bg-[#F5B544] text-[#0B0D10] text-[12.5px] font-bold disabled:opacity-40"
+                className="px-3 py-2 rounded-lg bg-[#B5F23D] text-[#0B0D10] text-[12.5px] font-bold disabled:opacity-40"
               >
                 اعمال و اعتبارسنجی JSON
               </button>

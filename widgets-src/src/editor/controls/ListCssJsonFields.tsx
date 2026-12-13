@@ -34,8 +34,8 @@ export const CssField: React.FC<{
           const cb = (v.match(/\}/g) ?? []).length;
           if (ob === cb) onChange(v);
         }}
-        className={`w-full rounded-lg bg-[#0B0D10] border px-3 py-2 text-[12.5px] font-mono-code text-[#F5B544] focus:outline-none ${
-          err ? 'border-[#FF5C5C]' : 'border-[#232B36] focus:border-[#F5B544]'
+        className={`w-full rounded-lg bg-[#0B0D10] border px-3 py-2 text-[12.5px] font-mono-code text-[#B5F23D] focus:outline-none ${
+          err ? 'border-[#FF5C5C]' : 'border-[#232B36] focus:border-[#B5F23D]'
         }`}
       />
     </FieldShell>
@@ -62,7 +62,7 @@ export const JsonViewer: React.FC<{
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 text-[12px] text-[#F5B544] hover:underline"
+          className="inline-flex items-center gap-1 text-[12px] text-[#B5F23D] hover:underline"
         >
           {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
           {copied ? 'کپی شد' : 'کپی JSON'}
@@ -112,7 +112,7 @@ export function ListField<T>({
           <button
             type="button"
             onClick={() => onChange([...items, onAdd()])}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#171D26] hover:bg-[#232B36] border border-[#232B36] text-[12px] font-semibold text-[#F5B544]"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#171D26] hover:bg-[#232B36] border border-[#232B36] text-[12px] font-semibold text-[#B5F23D]"
           >
             <Plus className="w-3.5 h-3.5" />
             افزودن

@@ -38,7 +38,7 @@ export const SkinGalleryField: React.FC<{
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="جستجوی اسکین (مثلاً شیشه‌ای، بلیت، مکانیکی)…"
-          className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none pr-8 pl-3 py-1.5 text-[12.5px] text-[#F2F5F7]"
+          className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none pr-8 pl-3 py-1.5 text-[12.5px] text-[#F2F5F7]"
         />
       </div>
 
@@ -48,7 +48,7 @@ export const SkinGalleryField: React.FC<{
           const colors = skin.design.colors ?? {
             background: '#12161C',
             text: '#F2F5F7',
-            accent: '#F5B544',
+            accent: '#B5F23D',
             border: '#232B36',
           };
           const radius = Math.min(14, skin.design.shape?.radius ?? 12);
@@ -60,7 +60,7 @@ export const SkinGalleryField: React.FC<{
               title={skin.descriptionFa}
               className={`text-right p-2 rounded-xl border transition-all ${
                 active
-                  ? 'border-[#F5B544] bg-[#F5B544]/10 ring-1 ring-[#F5B544]'
+                  ? 'border-[#B5F23D] bg-[#B5F23D]/10 ring-1 ring-[#B5F23D]'
                   : 'border-[#232B36] bg-[#0B0D10] hover:border-[#323D4D]'
               }`}
             >
@@ -113,7 +113,7 @@ export const FontField: React.FC<{
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="جستجوی فونت فارسی یا لاتین…"
-          className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none pr-8 pl-3 py-1.5 text-[12.5px] text-[#F2F5F7]"
+          className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none pr-8 pl-3 py-1.5 text-[12.5px] text-[#F2F5F7]"
         />
       </div>
       <div className="max-h-[210px] overflow-y-auto space-y-1 border border-[#232B36] rounded-lg p-1.5 bg-[#0B0D10]">
@@ -129,7 +129,7 @@ export const FontField: React.FC<{
                 onChange(f.id);
               }}
               className={`w-full flex items-center justify-between px-2.5 py-2 rounded-md text-right transition-colors ${
-                active ? 'bg-[#F5B544] text-[#0B0D10] font-bold' : 'text-[#F2F5F7] hover:bg-[#171D26]'
+                active ? 'bg-[#B5F23D] text-[#0B0D10] font-bold' : 'text-[#F2F5F7] hover:bg-[#171D26]'
               }`}
               style={{ fontFamily: f.cssFamily }}
             >
@@ -169,7 +169,7 @@ export const AnimationField: React.FC<{
             onChange(e.target.value as AnimationType);
             triggerSample();
           }}
-          className="flex-1 rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none px-3 py-2 text-[13px] text-[#F2F5F7] min-h-[42px]"
+          className="flex-1 rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none px-3 py-2 text-[13px] text-[#F2F5F7] min-h-[42px]"
         >
           {(Object.entries(FA.animations.enter) as Array<[AnimationType, string]>).map(([k, lbl]) => (
             <option key={k} value={k}>
@@ -181,7 +181,7 @@ export const AnimationField: React.FC<{
           type="button"
           onClick={triggerSample}
           aria-label={`پخش نمونه ${label}`}
-          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#171D26] hover:bg-[#232B36] border border-[#232B36] text-[12.5px] text-[#F5B544] min-h-[42px]"
+          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#171D26] hover:bg-[#232B36] border border-[#232B36] text-[12.5px] text-[#B5F23D] min-h-[42px]"
         >
           <Play className="w-3.5 h-3.5" />
           نمونه
@@ -190,7 +190,7 @@ export const AnimationField: React.FC<{
       <div className="mt-1.5 h-10 rounded-lg bg-[#0B0D10] border border-[#232B36] flex items-center justify-center overflow-hidden">
         <div
           key={pulseKey}
-          className="px-3 py-1 rounded bg-[#F5B544] text-[#0B0D10] text-[12px] font-bold transition-all duration-300"
+          className="px-3 py-1 rounded bg-[#B5F23D] text-[#0B0D10] text-[12px] font-bold transition-all duration-300"
           style={{
             opacity: demoPhase === 'in' ? 0 : 1,
             transform:
@@ -242,7 +242,7 @@ export const PositionField: React.FC<{
               onClick={() => onChange({ ...position, anchor: cell.anchor, xPercent: cell.x, yPercent: cell.y })}
               className={`py-2 px-1 rounded-lg text-[11.5px] font-semibold transition-colors ${
                 active
-                  ? 'bg-[#F5B544] text-[#0B0D10]'
+                  ? 'bg-[#B5F23D] text-[#0B0D10]'
                   : 'bg-[#12161C] text-[#9AA7B4] hover:text-[#F2F5F7] hover:bg-[#171D26]'
               }`}
             >

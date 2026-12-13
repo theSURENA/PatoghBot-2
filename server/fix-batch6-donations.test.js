@@ -484,7 +484,7 @@ test('رابط‌ها حالت بدون کلید، برچسب عمومی، تا�
   assert.match(botSrc, /از صفحه عمومی دونوفا/);
   // Asset versions bumped for every changed asset.
   assert.match(read('public/dashboard.html'), /dashboard\.js\?v=27/);
-  assert.match(read('public/dashboard.html'), /app\.css\?v=30/);
+  assert.match(read('public/dashboard.html'), /app\.css\?v=29/);
   assert.match(read('public/cockpit.html'), /cockpit\.js\?v=19/);
   assert.match(read('public/monitor.html'), /monitor\.js\?v=11/);
   assert.match(read('public/overlay.html'), /overlay\.js\?v=8/);

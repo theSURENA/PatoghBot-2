@@ -20,12 +20,12 @@ interface ChatItem {
 const BADGE_META: Record<string, { label: string; color: string }> = {
   broadcaster: { label: 'برادکستر', color: '#FF5C5C' },
   mod: { label: 'ماد', color: '#3DDC84' },
-  sub: { label: 'ساب', color: '#F5B544' },
+  sub: { label: 'ساب', color: '#B5F23D' },
   vip: { label: 'VIP', color: '#FF7898' },
   og: { label: 'OG', color: '#FFC24B' },
   founder: { label: 'بنیان‌گذار', color: '#4CC3FF' },
   verified: { label: 'تأیید', color: '#53FC18' },
-  guest: { label: 'مهمان', color: '#F5B544' },
+  guest: { label: 'مهمان', color: '#B5F23D' },
   top_chatter: { label: 'تاپ چتر', color: '#FFC24B' },
 };
 

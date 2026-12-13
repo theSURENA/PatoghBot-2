@@ -600,7 +600,7 @@
       if (me.role === 'admin') pill.append(el('span', 'user-role-tag admin', 'ادمین'));
       if (me.view_as && !document.querySelector('.admin-view-banner')) {
         const banner = el('div', 'admin-view-banner');
-        banner.append(el('span', '', `حالت ادمین — مشاهده کانال @${me.view_as.slug} · پیام چت از اتاق کنترل با نام استریمر فرستاده می‌شود`));
+        banner.append(el('span', '', `حالت ادمین — مشاهده کانال @${me.view_as.slug} · پیام چت از کاکپیت با نام استریمر فرستاده می‌شود`));
         const exit = el('button', 'btn sm', 'خروج از حالت ادمین');
         exit.type = 'button';
         exit.addEventListener('click', async () => {

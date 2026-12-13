@@ -39,7 +39,7 @@ export const StudioHeader: React.FC<{
                 aria-current={item.current ? 'page' : undefined}
                 className={`px-2.5 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors ${
                   item.current
-                    ? 'bg-[#F5B544]/15 text-[#FFE3AC] border border-[#F5B544]/35 font-extrabold'
+                    ? 'bg-[#B5F23D]/15 text-[#D9F99D] border border-[#B5F23D]/35 font-extrabold'
                     : 'text-[#9AA7B4] hover:text-[#F2F5F7] hover:bg-white/5 border border-transparent'
                 }`}
               >
@@ -62,7 +62,7 @@ export const StudioHeader: React.FC<{
           <button
             type="button"
             onClick={onNewWidget}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F5B544] hover:bg-[#FFC966] text-[#0B0D10] text-[13px] font-extrabold transition-transform active:translate-y-px whitespace-nowrap min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#B5F23D] hover:bg-[#C4F661] text-[#0B0D10] text-[13px] font-extrabold transition-transform active:translate-y-px whitespace-nowrap min-h-[38px]"
           >
             <Plus className="w-4 h-4" />
             {FA.nav.newWidget}
@@ -92,7 +92,7 @@ export const StudioHeader: React.FC<{
               onClick={() => setMobileOpen(false)}
               className={`px-3 py-2 rounded-lg text-[13px] font-semibold ${
                 item.current
-                  ? 'bg-[#F5B544]/15 text-[#FFE3AC] border border-[#F5B544]/35 font-extrabold'
+                  ? 'bg-[#B5F23D]/15 text-[#D9F99D] border border-[#B5F23D]/35 font-extrabold'
                   : 'text-[#9AA7B4] hover:text-[#F2F5F7] bg-white/[0.03]'
               }`}
             >

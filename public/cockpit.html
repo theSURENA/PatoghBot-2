@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>اتاق کنترل زنده | PatoghBot</title>
-<meta name="theme-color" content="#0C0A12">
+<title>کاکپیت زنده | PatoghBot</title>
+<meta name="theme-color" content="#07090B">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/app.css?v=30">
+<link rel="stylesheet" href="/css/app.css?v=29">
 </head>
 <body class="page-cockpit">
 <a class="skip" href="#chatList">رفتن به چت</a>
@@ -42,7 +42,7 @@
       <button class="btn sm ghost" id="layoutReset" type="button">بازنشانی چیدمان</button>
     </div>
   </div>
-  <div class="seg" role="group" aria-label="حالت اتاق کنترل">
+  <div class="seg" role="group" aria-label="حالت کاکپیت">
     <button type="button" data-mode="glance">نگاه</button>
     <button type="button" data-mode="mod" class="on">کنترل</button>
   </div>
@@ -74,7 +74,7 @@
 <main class="cockpit-auth-stage" id="cockpitAuthStage" hidden>
   <section class="card login-card cockpit-auth-card" id="cockpitLoginCard">
     <img src="/img/logo.png" alt="PatoghBot" width="280" height="150">
-    <h1>ورود به اتاق کنترل زنده</h1>
+    <h1>ورود به کاکپیت زنده</h1>
     <p>برای دیدن چت واقعی کانال، آمار زنده و کنترل‌های استریم، ابتدا با حساب Kick وارد شوید یا از کد QR گوشی استفاده کنید.</p>
     <div class="row u-flex-jcc">
       <a class="btn lg kick" href="/auth/kick/start?role=streamer">ورود با Kick</a>
@@ -87,7 +87,7 @@
   </section>
 
   <section class="card login-card cockpit-auth-card" id="cockpitErrorCard" hidden>
-    <h1>بارگذاری اتاق کنترل ناموفق بود</h1>
+    <h1>بارگذاری کاکپیت ناموفق بود</h1>
     <p id="cockpitErrorText">ارتباط با سرور برقرار نشد؛ لطفاً دوباره تلاش کنید.</p>
     <div class="row u-flex-jcc">
       <button class="btn lg" id="cockpitRetryBtn" type="button">تلاش دوباره</button>
@@ -96,7 +96,7 @@
   </section>
 </main>
 
-<div class="cockpit" id="cockpitSkeleton" hidden aria-label="در حال بارگذاری اتاق کنترل">
+<div class="cockpit" id="cockpitSkeleton" hidden aria-label="در حال بارگذاری کاکپیت">
   <section class="panel-chat stack">
     <div class="skeleton skeleton-row"></div>
     <div class="skeleton skeleton-card"></div>
@@ -341,7 +341,7 @@
   </form>
 </dialog>
 
-<nav class="bottombar" id="bottomBar" aria-label="بخش‌های اتاق کنترل" hidden>
+<nav class="bottombar" id="bottomBar" aria-label="بخش‌های کاکپیت" hidden>
   <button class="on" data-panel="chat" type="button">چت</button>
   <button data-panel="rail" type="button">وضعیت</button>
   <button data-panel="drawer" type="button">کنترل</button>

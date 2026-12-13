@@ -41,7 +41,7 @@ test('yalda: state follows Tehran wall clock, not visitor timezone', () => {
 
 test('yalda: homepage carries banner above headline, garland, corners, pins', () => {
   const html = read('public/index.html');
-  assert.ok(html.includes('/css/app.css?v=30'));
+  assert.ok(html.includes('/css/app.css?v=29'));
   assert.ok(html.includes('/js/yalda.js?v=1'));
   const banner = html.indexOf('id="yaldaTitle"');
   const headline = html.indexOf('id="heroTitle"');

@@ -267,7 +267,7 @@ export default function App() {
           <div className="text-[16px] font-extrabold text-[#FF5C5C]">بارگذاری ویجت‌ها ناموفق بود</div>
           <div className="text-[13px] text-[#9AA7B4]">{loadError}</div>
           <div className="flex items-center gap-2">
-            <a href="/login.html" className="px-4 py-2 rounded-xl bg-[#F5B544] text-[#0B0D10] text-[13px] font-extrabold">
+            <a href="/login.html" className="px-4 py-2 rounded-xl bg-[#B5F23D] text-[#0B0D10] text-[13px] font-extrabold">
               ورود با Kick
             </a>
             <a href="/" className="px-4 py-2 rounded-xl border border-white/15 bg-white/5 text-[#F2F5F7] text-[13px] font-bold">
@@ -313,7 +313,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleUndoDelete}
-            className="px-3 py-1.5 rounded-lg bg-[#F5B544] text-[#0B0D10] text-[12.5px] font-extrabold"
+            className="px-3 py-1.5 rounded-lg bg-[#B5F23D] text-[#0B0D10] text-[12.5px] font-extrabold"
           >
             {FA.gallery.undoBtn}
           </button>

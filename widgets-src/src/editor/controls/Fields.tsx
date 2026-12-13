@@ -40,7 +40,7 @@ export const AccordionGroup: React.FC<{
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className="w-full flex items-center justify-between py-2.5 text-sm font-bold text-[#F2F5F7] hover:text-[#F5B544] transition-colors min-h-[44px]"
+        className="w-full flex items-center justify-between py-2.5 text-sm font-bold text-[#F2F5F7] hover:text-[#B5F23D] transition-colors min-h-[44px]"
       >
         <span>{title}</span>
         <ChevronDown
@@ -64,7 +64,7 @@ export const FieldShell: React.FC<{
   <div
     data-setting-label={label}
     className={`space-y-1.5 rounded-lg transition-colors ${
-      highlight ? 'bg-[#F5B544]/10 ring-1 ring-[#F5B544] p-2 -mx-2' : ''
+      highlight ? 'bg-[#B5F23D]/10 ring-1 ring-[#B5F23D] p-2 -mx-2' : ''
     }`}
   >
     <div className="flex items-center justify-between gap-2">
@@ -79,7 +79,7 @@ export const FieldShell: React.FC<{
             onClick={onReset}
             title="برگرداندن به پیش‌فرض"
             aria-label={`برگرداندن ${label} به پیش‌فرض`}
-            className="p-1 rounded text-[#66727F] hover:text-[#F5B544] hover:bg-[#171D26] transition-colors"
+            className="p-1 rounded text-[#66727F] hover:text-[#B5F23D] hover:bg-[#171D26] transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -128,7 +128,7 @@ export const TextField: React.FC<{
         placeholder={placeholder}
         onChange={(e) => handleChange(e.target.value)}
         className={`w-full rounded-lg bg-[#0B0D10] border px-3 py-2 text-[13.5px] text-[#F2F5F7] placeholder:text-[#66727F] min-h-[42px] ${
-          err ? 'border-[#FF5C5C]' : 'border-[#232B36] focus:border-[#F5B544]'
+          err ? 'border-[#FF5C5C]' : 'border-[#232B36] focus:border-[#B5F23D]'
         } focus:outline-none`}
       />
     </FieldShell>
@@ -150,7 +150,7 @@ export const TextAreaField: React.FC<{
       rows={rows}
       dir="auto"
       onChange={(e) => onChange(e.target.value)}
-      className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none px-3 py-2 text-[13.5px] text-[#F2F5F7]"
+      className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none px-3 py-2 text-[13.5px] text-[#F2F5F7]"
     />
   </FieldShell>
 );
@@ -213,7 +213,7 @@ export const TemplateField: React.FC<{
         dir="auto"
         onChange={(e) => handleChange(e.target.value)}
         className={`w-full rounded-lg bg-[#0B0D10] border px-3 py-2 text-[13.5px] text-[#F2F5F7] min-h-[42px] ${
-          error ? 'border-[#FF5C5C]' : 'border-[#232B36] focus:border-[#F5B544]'
+          error ? 'border-[#FF5C5C]' : 'border-[#232B36] focus:border-[#B5F23D]'
         } focus:outline-none`}
       />
       <div className="flex flex-wrap gap-1 pt-0.5">
@@ -222,7 +222,7 @@ export const TemplateField: React.FC<{
             key={v}
             type="button"
             onClick={() => insertVar(v)}
-            className="px-2 py-1 rounded bg-[#171D26] hover:bg-[#232B36] border border-[#232B36] text-[11.5px] font-mono-code text-[#9AA7B4] hover:text-[#F5B544] transition-colors"
+            className="px-2 py-1 rounded bg-[#171D26] hover:bg-[#232B36] border border-[#232B36] text-[11.5px] font-mono-code text-[#9AA7B4] hover:text-[#B5F23D] transition-colors"
           >
             {`{${v}}`}
           </button>
@@ -281,7 +281,7 @@ export const NumberField: React.FC<{
         step={step}
         dir="ltr"
         onChange={(e) => handleRaw(e.target.value)}
-        className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none px-3 py-2 text-[13.5px] text-[#F2F5F7] tabular-nums min-h-[42px]"
+        className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none px-3 py-2 text-[13.5px] text-[#F2F5F7] tabular-nums min-h-[42px]"
       />
     </FieldShell>
   );
@@ -327,7 +327,7 @@ export const SliderField: React.FC<{
             setWarn(null);
             onChange(Number(e.target.value));
           }}
-          className="flex-1 accent-[#F5B544] cursor-pointer h-2"
+          className="flex-1 accent-[#B5F23D] cursor-pointer h-2"
         />
         <div className="flex items-center gap-1 shrink-0">
           <input
@@ -339,7 +339,7 @@ export const SliderField: React.FC<{
             dir="ltr"
             aria-label={`${label} (عدد)`}
             onChange={(e) => handleNumberInput(e.target.value)}
-            className="w-18 rounded-md bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none px-2 py-1 text-center text-[12.5px] text-[#F2F5F7] tabular-nums"
+            className="w-18 rounded-md bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none px-2 py-1 text-center text-[12.5px] text-[#F2F5F7] tabular-nums"
           />
           {unit && <span className="text-[12px] text-[#9AA7B4]">{unit}</span>}
         </div>
@@ -358,7 +358,7 @@ export const SwitchField: React.FC<{
   <div
     data-setting-label={label}
     className={`flex items-center justify-between gap-3 py-1.5 rounded-lg ${
-      highlight ? 'bg-[#F5B544]/10 ring-1 ring-[#F5B544] p-2 -mx-2' : ''
+      highlight ? 'bg-[#B5F23D]/10 ring-1 ring-[#B5F23D] p-2 -mx-2' : ''
     }`}
   >
     <div className="min-w-0">
@@ -372,7 +372,7 @@ export const SwitchField: React.FC<{
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
-        checked ? 'bg-[#F5B544]' : 'bg-[#232B36]'
+        checked ? 'bg-[#B5F23D]' : 'bg-[#232B36]'
       }`}
     >
       <span
@@ -411,7 +411,7 @@ export const SegmentedField = <T extends string>({
             onClick={() => onChange(opt.value)}
             className={`px-2 py-2 rounded-md text-[12.5px] font-semibold transition-colors whitespace-nowrap truncate min-h-[38px] ${
               active
-                ? 'bg-[#F5B544] text-[#0B0D10]'
+                ? 'bg-[#B5F23D] text-[#0B0D10]'
                 : 'text-[#9AA7B4] hover:text-[#F2F5F7] hover:bg-[#171D26]'
             }`}
           >
@@ -447,7 +447,7 @@ export const SelectField: React.FC<{
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="جستجو در فهرست…"
-            className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none pr-8 pl-3 py-1.5 text-[12.5px] text-[#F2F5F7]"
+            className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none pr-8 pl-3 py-1.5 text-[12.5px] text-[#F2F5F7]"
           />
         </div>
       )}
@@ -455,7 +455,7 @@ export const SelectField: React.FC<{
         value={value}
         aria-label={label}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none px-3 py-2 text-[13.5px] text-[#F2F5F7] min-h-[42px]"
+        className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none px-3 py-2 text-[13.5px] text-[#F2F5F7] min-h-[42px]"
       >
         {filtered.map((opt) => (
           <option key={opt.value} value={opt.value}>

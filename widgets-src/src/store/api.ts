@@ -86,7 +86,7 @@ export async function listChannelPointRewards(): Promise<ChannelPointReward[]> {
       id: String(r.id),
       title: String(r.title || ''),
       cost: Number(r.cost) || 0,
-      color: '#F5B544',
+      color: '#B5F23D',
       icon: 'sparkles',
       enabled: r.is_enabled !== false && !r.is_paused,
       inputRequirement: 'optional' as const,

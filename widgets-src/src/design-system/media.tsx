@@ -10,12 +10,12 @@ export const BUILTIN_MEDIA: BuiltinMediaItem[] = [
   { id: 'builtin:heart', labelFa: 'قلب جهنده', accentDefault: '#FF5C7A' },
   { id: 'builtin:star', labelFa: 'ستاره درخشان', accentDefault: '#FFC24B' },
   { id: 'builtin:coin', labelFa: 'سکه چرخان', accentDefault: '#FFC24B' },
-  { id: 'builtin:trophy', labelFa: 'جام قهرمانی', accentDefault: '#F5B544' },
+  { id: 'builtin:trophy', labelFa: 'جام قهرمانی', accentDefault: '#B5F23D' },
   { id: 'builtin:flame', labelFa: 'آتش پرانرژی', accentDefault: '#FF7849' },
-  { id: 'builtin:confetti', labelFa: 'انفجار کنفتی', accentDefault: '#F5B544' },
+  { id: 'builtin:confetti', labelFa: 'انفجار کنفتی', accentDefault: '#B5F23D' },
   { id: 'builtin:wave', labelFa: 'موج صدا', accentDefault: '#4CC3FF' },
   { id: 'builtin:shield', labelFa: 'نشان تأیید', accentDefault: '#3DDC84' },
-  { id: 'builtin:rocket', labelFa: 'موشک صعود', accentDefault: '#F5B544' },
+  { id: 'builtin:rocket', labelFa: 'موشک صعود', accentDefault: '#B5F23D' },
   { id: 'builtin:crown', labelFa: 'تاج پادشاهی', accentDefault: '#FFC24B' },
 ];
 
@@ -24,7 +24,7 @@ export const BuiltinMediaArtwork: React.FC<{
   customUrl?: string | null;
   accentColor?: string;
   size?: number;
-}> = ({ source, customUrl, accentColor = '#F5B544', size = 56 }) => {
+}> = ({ source, customUrl, accentColor = '#B5F23D', size = 56 }) => {
   if (source === 'none') return null;
   if (source === 'custom' && customUrl) {
     const isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(customUrl);
@@ -187,7 +187,7 @@ export const BUILTIN_EMOTES: BuiltinEmote[] = [
     name: 'patoghGG',
     labelFa: 'جی‌جی پاتوق',
     channelOnly: true,
-    svgDataUri: makeEmoteUri('<rect x="4" y="8" width="40" height="32" rx="10" fill="#F5B544"/><text x="24" y="30" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="18" fill="#0B0D10">GG</text>'),
+    svgDataUri: makeEmoteUri('<rect x="4" y="8" width="40" height="32" rx="10" fill="#B5F23D"/><text x="24" y="30" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="18" fill="#0B0D10">GG</text>'),
   },
   {
     id: 'em_heart',
@@ -229,7 +229,7 @@ export const BUILTIN_EMOTES: BuiltinEmote[] = [
     name: 'patoghKing',
     labelFa: 'تاج',
     channelOnly: true,
-    svgDataUri: makeEmoteUri('<path d="M8 35L11 14L19 23L24 11L29 23L37 14L40 35H8Z" fill="#FFC24B"/><rect x="8" y="37" width="32" height="4" rx="2" fill="#F5B544"/>'),
+    svgDataUri: makeEmoteUri('<path d="M8 35L11 14L19 23L24 11L29 23L37 14L40 35H8Z" fill="#FFC24B"/><rect x="8" y="37" width="32" height="4" rx="2" fill="#B5F23D"/>'),
   },
   {
     id: 'em_diamond',
@@ -243,7 +243,7 @@ export const BUILTIN_EMOTES: BuiltinEmote[] = [
     name: 'patoghHype',
     labelFa: 'موشک',
     channelOnly: true,
-    svgDataUri: makeEmoteUri('<path d="M24 6C31 12 34 21 34 30L24 36L14 30C14 21 17 12 24 6Z" fill="#F5B544"/><circle cx="24" cy="20" r="3.5" fill="#0B0D10"/><path d="M21 37L24 44L27 37" fill="#FF7849"/>'),
+    svgDataUri: makeEmoteUri('<path d="M24 6C31 12 34 21 34 30L24 36L14 30C14 21 17 12 24 6Z" fill="#B5F23D"/><circle cx="24" cy="20" r="3.5" fill="#0B0D10"/><path d="M21 37L24 44L27 37" fill="#FF7849"/>'),
   },
   {
     id: 'em_star',
@@ -257,7 +257,7 @@ export const BUILTIN_EMOTES: BuiltinEmote[] = [
     name: 'patoghChai',
     labelFa: 'چای',
     channelOnly: true,
-    svgDataUri: makeEmoteUri('<path d="M12 18H32V31C32 36 28 39 22 39C16 39 12 36 12 31V18Z" fill="#D86F45"/><path d="M32 21H36C38 21 39 23 39 25C39 27 38 29 36 29H32" stroke="#F2F5F7" stroke-width="2.5" fill="none"/><path d="M18 12C18 9 21 9 21 6M25 12C25 9 28 9 28 6" stroke="#F5B544" stroke-width="2.2" stroke-linecap="round"/>'),
+    svgDataUri: makeEmoteUri('<path d="M12 18H32V31C32 36 28 39 22 39C16 39 12 36 12 31V18Z" fill="#D86F45"/><path d="M32 21H36C38 21 39 23 39 25C39 27 38 29 36 29H32" stroke="#F2F5F7" stroke-width="2.5" fill="none"/><path d="M18 12C18 9 21 9 21 6M25 12C25 9 28 9 28 6" stroke="#B5F23D" stroke-width="2.2" stroke-linecap="round"/>'),
   },
   {
     id: 'em_cat',

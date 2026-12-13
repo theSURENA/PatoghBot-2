@@ -15,11 +15,11 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden;
 .np-card.pos-top-left { top: 24px; inset-inline-end: 24px; }
 .np-card img { width: 72px; height: 54px; object-fit: cover; border-radius: 10px; flex: none; }
 .np-text { display: grid; gap: 2px; min-width: 0; }
-.np-text small { color: #F5B544; font-size: 12px; font-weight: 700; }
+.np-text small { color: #b5f23d; font-size: 12px; font-weight: 700; }
 .np-text strong { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-text span { font-size: 13px; color: #c9d2c2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-bars { display: flex; align-items: flex-end; gap: 3px; height: 22px; flex: none; }
-.np-bars i { width: 4px; border-radius: 2px; background: #F5B544; animation: np-eq 1s ease-in-out infinite; }
+.np-bars i { width: 4px; border-radius: 2px; background: #b5f23d; animation: np-eq 1s ease-in-out infinite; }
 .np-bars i:nth-child(1) { height: 40%; } .np-bars i:nth-child(2) { height: 90%; animation-delay: .15s; }
 .np-bars i:nth-child(3) { height: 60%; animation-delay: .3s; } .np-bars i:nth-child(4) { height: 80%; animation-delay: .45s; }
 .np-card.paused .np-bars i { animation-play-state: paused; opacity: .4; }

@@ -127,7 +127,7 @@ test('Bot Menu Button and /start inline web_app button work in private chat and 
   assert.equal(menuOk, true);
   const menuCall = tgApiCalls.find((c) => c.url.includes('/setChatMenuButton'));
   assert.equal(menuCall.body.menu_button.type, 'web_app');
-  assert.equal(menuCall.body.menu_button.text, 'اتاق کنترل');
+  assert.equal(menuCall.body.menu_button.text, 'کاکپیت');
   assert.equal(menuCall.body.menu_button.web_app.url, MINI_APP_URL);
 
   // Private /start bare greeting sends web_app button
@@ -137,7 +137,7 @@ test('Bot Menu Button and /start inline web_app button work in private chat and 
   // Streamer 1 links in private chat
   await telegram.handle(81001, `/start ${ownerCode}`, { fromUserId: 81001, chatType: 'private' });
   assert.match(tgApiCalls.at(-1).body.text, /اتصال انجام شد/);
-  assert.equal(tgApiCalls.at(-1).body.reply_markup.inline_keyboard[0][0].text, 'اتاق کنترل');
+  assert.equal(tgApiCalls.at(-1).body.reply_markup.inline_keyboard[0][0].text, 'کاکپیت');
 
   // Streamer 2 links in group chat: owner_tg_user_id saved, no web_app markup sent to group
   await telegram.handle(-100999888, `/start@PatoghTestBot ${groupCode}`, { fromUserId: 82002, chatType: 'group' });

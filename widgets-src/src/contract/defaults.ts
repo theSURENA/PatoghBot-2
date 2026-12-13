@@ -139,7 +139,7 @@ export function createDefaultSettings<T extends WidgetType>(type: T): WidgetSett
           mediaUrl: null,
           soundSource: 'builtin:victory',
           soundUrl: null,
-          accentColor: '#F5B544',
+          accentColor: '#B5F23D',
         },
       ],
       tts: {
@@ -321,7 +321,7 @@ export function createDefaultSettings<T extends WidgetType>(type: T): WidgetSett
     },
     'wheel-of-fortune': {
       slices: [
-        { id: 's1', label: 'جایزه', color: '#F5B544', weight: 1 },
+        { id: 's1', label: 'جایزه', color: '#B5F23D', weight: 1 },
         { id: 's2', label: 'دوباره بچرخان', color: '#4CC3FF', weight: 1 },
         { id: 's3', label: 'امتیاز ×۲', color: '#FFC24B', weight: 1 },
         { id: 's4', label: 'انتخاب آهنگ', color: '#3DDC84', weight: 1 },

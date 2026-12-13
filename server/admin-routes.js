@@ -391,8 +391,8 @@ router.post('/api/streamers/:id/view-as', (req, res) => {
   }
   cookies.push(session.setCookie(req, session.createSession(id, 'admin', null)));
   res.setHeader('Set-Cookie', cookies);
-  adminStore.recordAudit(req.adminActor, 'admin_view_as', `${ch.slug} (#${id})`, `ورود به ${target === '/cockpit.html' ? 'اتاق کنترل' : 'داشبورد'} کانال`, clientIp(req));
-  audit.record(id, 'ادمین سایت', 'admin', 'admin_view_enter', 'ورود ادمین به داشبورد/اتاق کنترل کانال');
+  adminStore.recordAudit(req.adminActor, 'admin_view_as', `${ch.slug} (#${id})`, `ورود به ${target === '/cockpit.html' ? 'کاکپیت' : 'داشبورد'} کانال`, clientIp(req));
+  audit.record(id, 'ادمین سایت', 'admin', 'admin_view_enter', 'ورود ادمین به داشبورد/کاکپیت کانال');
   res.json({ ok: true, channel_id: id, slug: ch.slug, redirect: target });
 });
 
