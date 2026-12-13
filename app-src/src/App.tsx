@@ -35,6 +35,23 @@ const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage').then(m => (
 const ObsMonitorDockPage = React.lazy(() => import('./pages/ObsMonitorDockPage').then(m => ({ default: m.ObsMonitorDockPage })));
 const RaffleOverlayPage = React.lazy(() => import('./pages/RaffleOverlayPage').then(m => ({ default: m.RaffleOverlayPage })));
 
+// Temporarily closed sections (batch 28): widgets + song queue show a
+// coming-soon state; existing OBS widget token URLs are server routes and
+// keep working untouched.
+function ComingSoonSection({ title }: { title: string }) {
+  return (
+    <div className="glass-panel rounded-3xl px-6 py-16 text-center space-y-3">
+      <span className="inline-flex px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-xs font-extrabold">
+        درحال ساخت
+      </span>
+      <h2 className="text-lg font-extrabold text-[var(--text-primary)]">{title}</h2>
+      <p className="text-sm text-[var(--text-secondary)] leading-7 max-w-md mx-auto">
+        این بخش موقتاً بسته است و داریم نسخه‌ی بهترش را می‌سازیم؛ به‌زودی برمی‌گردد.
+      </p>
+    </div>
+  );
+}
+
 function AppRouter() {
   const { page } = usePatogh();
 
@@ -67,11 +84,11 @@ function AppRouter() {
       case 'raffle':
         return <RafflePollPage />;
       case 'songs':
-        return <SongsPage />;
+        return <ComingSoonSection title="صف آهنگ" />;
       case 'donations':
         return <DonationsPage />;
       case 'widgets':
-        return <WidgetsPage />;
+        return <ComingSoonSection title="ویجت‌ها" />;
       case 'moderators':
         return <ModeratorsPage />;
       case 'connections':

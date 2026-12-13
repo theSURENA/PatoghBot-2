@@ -17,8 +17,11 @@ export function FloatingNowPlayingWidget() {
     page,
   } = usePatogh();
 
-  // Render NOTHING when no song is playing/active or inside OBS overlay sources / admin key gate
+  // Song queue is temporarily closed (batch 28): never show the floating
+  // now-playing widget while the section is درحال ساخت.
+  const SONGS_CLOSED = true;
   if (
+    SONGS_CLOSED ||
     !nowPlaying ||
     page === 'obs-monitor' ||
     page === 'raffle-overlay' ||

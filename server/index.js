@@ -4,6 +4,7 @@ process.on('unhandledRejection', (e) => console.error('unhandledRejection', e));
 const path = require('path');
 const http = require('http');
 const express = require('express');
+const { rateLimit } = require('./ratelimit');
 
 const app = express();
 app.disable('x-powered-by');
@@ -119,6 +120,38 @@ app.get('/api/status', (req, res) => {
     telegram_ready: hasEnv('TELEGRAM_BOT_TOKEN'),
     telegram_bot_username: String(process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '') || null,
   });
+});
+// Site header announcement: public read, admin-editable (batch 28).
+app.get('/api/announcement', (req, res) => {
+  try {
+    const item = require('./admin-store').getSiteAnnouncement();
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, item });
+  } catch {
+    return res.json({ ok: true, item: { title: '', message: '', audience: 'all', active: false } });
+  }
+});
+// Kick emote images proxied through our own origin (batch 28): the SPA
+// dock/cockpit render [emote:id:name] tokens as images; going through the
+// server keeps them loading wherever files.kick.com is slow/blocked and
+// lets us cache hard. Id is digits-only, so the upstream URL cannot be
+// steered by chat text.
+app.get('/api/emote/:id', rateLimit({ windowMs: 60e3, max: 600 }), async (req, res) => {
+  const id = String(req.params.id || '');
+  if (!/^\d{1,20}$/.test(id)) return res.status(400).end();
+  try {
+    const upstream = await fetch(`https://files.kick.com/emotes/${id}/fullsize`, {
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!upstream.ok) return res.status(404).end();
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    if (!buf.length || buf.length > 2 * 1024 * 1024) return res.status(502).end();
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+    return res.send(buf);
+  } catch {
+    return res.status(502).end();
+  }
 });
 app.get('/api/yalda', (req, res) => {
   let flagOn = true;

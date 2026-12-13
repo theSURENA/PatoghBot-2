@@ -44,6 +44,9 @@ interface NavEntry {
   id: AppPage;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  // Temporarily closed section (batch 28): badge next to the name and the
+  // page itself shows a coming-soon state instead of the real section.
+  comingSoon?: boolean;
 }
 
 // Flat 18-item RTL sidebar in exact specified order (NO groups)
@@ -56,9 +59,9 @@ export const SIDEBAR_NAV_ITEMS: NavEntry[] = [
   { id: 'channel-points', label: 'چنل‌پوینت', icon: Flame },
   { id: 'gif-donations', label: 'گیف دونیت', icon: Sparkles },
   { id: 'raffle', label: 'قرعه‌کشی و نظرسنجی', icon: Gift },
-  { id: 'songs', label: 'صف آهنگ', icon: Music2 },
+  { id: 'songs', label: 'صف آهنگ', icon: Music2, comingSoon: true },
   { id: 'donations', label: 'دونیت‌ها', icon: HeartHandshake },
-  { id: 'widgets', label: 'ویجت‌ها', icon: Layers },
+  { id: 'widgets', label: 'ویجت‌ها', icon: Layers, comingSoon: true },
   { id: 'moderators', label: 'مدیران چت', icon: Users },
   { id: 'connections', label: 'اتصال‌ها و OBS', icon: Link2 },
   { id: 'reports', label: 'گزارش‌ها', icon: BarChart3 },
@@ -85,6 +88,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     dismissAdminBroadcast,
     adminViewingChannel,
     exitAdminView,
+    yaldaEnabled,
   } = usePatogh();
 
   const [notifOpen, setNotifOpen] = useState(false);
@@ -174,9 +178,28 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 )}
                 <Icon className="w-4 h-4 shrink-0 relative z-10" />
                 <span className="truncate relative z-10">{item.label}</span>
+                {item.comingSoon && (
+                  <span className="relative z-10 mr-auto px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[9px] font-extrabold shrink-0">
+                    درحال ساخت
+                  </span>
+                )}
               </button>
             );
           })}
+          {/* Yalda pill: bottom of the list, under راهنما و پشتیبانی
+              (batch 28 -- was a floating pill at the top of the page) */}
+          {yaldaEnabled && (
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('patogh:yalda-fal'))}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#2a0a16]/70 border border-rose-500/35 text-rose-100 hover:bg-[#360d1c]/85 transition-colors"
+              title="فال حافظ شب یلدا"
+            >
+              <span className="text-sm leading-none">🍎</span>
+              <span className="truncate">شب یلدای پاتوق</span>
+              <span className="text-sm leading-none mr-auto">🍉</span>
+            </button>
+          )}
         </nav>
 
         <div className="p-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-[11px] text-[var(--text-muted)] shrink-0">
@@ -452,9 +475,28 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                     >
                       <Icon className="w-4 h-4 shrink-0" />
                       <span>{item.label}</span>
+                      {item.comingSoon && (
+                        <span className="mr-auto px-1.5 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[9px] font-extrabold shrink-0">
+                          درحال ساخت
+                        </span>
+                      )}
                     </button>
                   );
                 })}
+                {yaldaEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      window.dispatchEvent(new CustomEvent('patogh:yalda-fal'));
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-[#2a0a16]/70 border border-rose-500/35 text-rose-100"
+                  >
+                    <span className="text-sm leading-none">🍎</span>
+                    <span>شب یلدای پاتوق</span>
+                    <span className="text-sm leading-none mr-auto">🍉</span>
+                  </button>
+                )}
               </nav>
             </div>
             <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
@@ -491,6 +533,11 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
             >
               <Icon className="w-4 h-4" />
               <span>{item.label}</span>
+              {item.id === 'widgets' && (
+                <span className="px-1 py-px rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[8px] font-extrabold leading-none">
+                  درحال ساخت
+                </span>
+              )}
             </button>
           );
         })}

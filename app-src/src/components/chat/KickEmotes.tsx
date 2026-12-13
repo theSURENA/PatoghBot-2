@@ -184,7 +184,54 @@ export function resolveKickEmote(codeOrId: string, nameHint?: string): KickEmote
   );
 }
 
+// Real Kick emote images live on Kick's own CDN (no auth). The id in a
+// [emote:<id>:<name>] token is digits-only, so chat text can never steer
+// the URL. Batch 28: previously emotes rendered as fake emoji+text chips
+// and unknown channel emotes as a green box -- Kick's own emotes never
+// actually loaded. Now every token renders the real image.
+export function kickEmoteUrl(id: string): string {
+  return `/api/emote/${id}`; // server proxy to files.kick.com/emotes/<id>/fullsize
+}
+
+export function EmoteImage({
+  id,
+  name,
+  compact = false,
+}: {
+  id: string;
+  name: string;
+  compact?: boolean;
+}) {
+  const [failed, setFailed] = React.useState(false);
+  if (failed || !/^\d{1,20}$/.test(id)) {
+    return (
+      <span className="font-bold" dir="ltr" title={name}>
+        {name}
+      </span>
+    );
+  }
+  return (
+    <img
+      src={kickEmoteUrl(id)}
+      alt={name}
+      title={name}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className={`inline-block align-middle mx-0.5 select-none ${
+        compact ? 'w-5 h-5' : 'w-6 h-6'
+      } object-contain`}
+      dir="ltr"
+    />
+  );
+}
+
 export function EmoteChip({ emote, compact = false }: { emote: KickEmoteDef; compact?: boolean }) {
+  // Real Kick emotes -> real CDN image. Invented Patogh codes have no Kick
+  // image, so they keep their glyph chip.
+  if (emote.kickStyle) {
+    return <EmoteImage id={emote.id} name={emote.code} compact={compact} />;
+  }
   return (
     <span
       title={`${emote.code} · ${emote.labelFa}`}
@@ -223,19 +270,15 @@ export function ChatMessageText({
           const inner = part.slice(7, -1);
           const [id, name = 'Emote'] = inner.split(':');
           const found = resolveKickEmote(id, name);
+          if (found && found.kickStyle) {
+            return <EmoteImage key={idx} id={id} name={name} compact={compact} />;
+          }
           if (found) {
             return <EmoteChip key={idx} emote={found} compact={compact} />;
           }
-          return (
-            <span
-              key={idx}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 mx-0.5 rounded-lg bg-[#53FC18]/15 border border-[#53FC18]/40 text-[#53FC18] text-[10px] font-bold"
-              dir="ltr"
-            >
-              <span>🟩</span>
-              <span>{name}</span>
-            </span>
-          );
+          // Channel/global emote not in the quick list: still Kick's own
+          // image, straight from the token id.
+          return <EmoteImage key={idx} id={id} name={name} compact={compact} />;
         }
         const direct = resolveKickEmote(part);
         if (direct) {
@@ -274,7 +317,17 @@ export function EmotePickerPanel({
               color: em.fg,
             }}
           >
-            <span className="text-base leading-none">{em.glyph}</span>
+            {em.kickStyle ? (
+              <img
+                src={kickEmoteUrl(em.id)}
+                alt={em.code}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                className="w-7 h-7 object-contain"
+              />
+            ) : (
+              <span className="text-base leading-none">{em.glyph}</span>
+            )}
             <span className="text-[9px] font-extrabold truncate max-w-full" dir="ltr">
               {em.code}
             </span>

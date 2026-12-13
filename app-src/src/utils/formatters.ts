@@ -101,7 +101,6 @@ export function filterChatMessages(
     if (msg.pinned) return false;
     if (filter === 'commands' && !msg.isCommand && !msg.text.startsWith('!')) return false;
     if (filter === 'donations' && !msg.isDonationNotice) return false;
-    if (filter === 'suspicious' && !msg.isSuspicious) return false;
     if (filter === 'mods' && !msg.badges.includes('mod') && !msg.badges.includes('streamer')) {
       return false;
     }
@@ -296,23 +295,4 @@ export function formatSecondsToClock(totalSec: number): string {
   return toPersianDigits(`${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`);
 }
 
-const SUSPICIOUS_URL_RE =
-  /(https?:\/\/|www\.|[a-z0-9-]+\.(com|ir|net|org|xyz|gg|ru|ly|info|tk|ml)\b|t\.me\/|discord\.gg\/)/i;
-const SUSPICIOUS_KEYWORDS_RE =
-  /(کلید رایگان|فالوور رایگان|سکه رایگان|ارز رایگان|درآمد دلاری|جایزه رایگان|free\s*(followers|views|nitro|coins|money)|click\s*here)/i;
-const REPEATED_CHAR_RE = /(.)\1{6,}/u;
-
-export function detectSuspiciousChatMessage(text: string): boolean {
-  const trimmed = text.trim();
-  if (!trimmed) return false;
-  if (SUSPICIOUS_URL_RE.test(trimmed)) return true;
-  if (SUSPICIOUS_KEYWORDS_RE.test(trimmed)) return true;
-  if (REPEATED_CHAR_RE.test(trimmed)) return true;
-  const latinLetters = trimmed.match(/[A-Za-z]/g) || [];
-  if (latinLetters.length >= 12) {
-    const upperCount = latinLetters.filter((ch) => ch >= 'A' && ch <= 'Z').length;
-    if (upperCount / latinLetters.length >= 0.75) return true;
-  }
-  return false;
-}
 

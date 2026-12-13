@@ -260,7 +260,7 @@ export function LandingPage() {
                   </h3>
                 </div>
                 <p className="text-xs text-[var(--text-secondary)] leading-6">
-                  بزرگ‌ترین پنل صفحه با فیلتر سریع دونیت، دستورها، پیام مشکوک و دکمه‌ی پین یا تایم‌اوت روی هاور.
+                  بزرگ‌ترین پنل صفحه با فیلتر سریع دونیت و دستورها و دکمه‌ی پین یا تایم‌اوت روی هاور.
                 </p>
               </div>
               <div className="glass-panel rounded-2xl p-3 space-y-2 text-[11px]">
@@ -281,7 +281,7 @@ export function LandingPage() {
                     دونیت‌ها
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)]">
-                    مشکوک
+                    فقط مادها
                   </span>
                 </div>
               </div>

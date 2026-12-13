@@ -39,7 +39,7 @@ export type PublicTab =
 
 export type ChatBadge = 'streamer' | 'mod' | 'vip' | 'sub' | 'follower' | 'bot';
 
-export type ChatFilter = 'all' | 'commands' | 'donations' | 'suspicious' | 'mods';
+export type ChatFilter = 'all' | 'commands' | 'donations' | 'mods';
 
 export interface ChatMessage {
   id: string;
@@ -59,7 +59,6 @@ export interface ChatMessage {
   };
   isCommand?: boolean;
   isDonationNotice?: boolean;
-  isSuspicious?: boolean;
 }
 
 export interface StreamEvent {

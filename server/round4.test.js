@@ -104,7 +104,7 @@ test('monitor: rotate/status/data/revoke, wrong token gives nothing', async () =
   db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)').run(4242, 'testchan', 'testchan', Date.now());
   db.prepare(`INSERT INTO live_state (channel_id, is_live, title, category_name, viewers, started_at, updated_at)
     VALUES (?, 1, ?, ?, ?, ?, ?)`).run(4242, 'تست زنده', 'Just Chatting', 12, Date.now(), Date.now());
-  assert.deepEqual(monitor.status(4242), { enabled: false, updated_at: null });
+  assert.deepEqual(monitor.status(4242), { enabled: false, updated_at: null, token: null, url: null });
   const token = monitor.rotate(4242);
   assert.match(token, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(monitor.status(4242).enabled, true);

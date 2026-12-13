@@ -425,6 +425,24 @@ router.post('/api/directory/refresh', wrap(async (req, res) => {
   res.json({ ok: results.every((r) => r.ok), results, ...directory.listDirectory({}) });
 }));
 
+// ---------- Site header announcement (editable from admin panel) ----------
+
+router.get('/api/site-announcement', (req, res) => {
+  res.json({ ok: true, item: adminStore.getSiteAnnouncement() });
+});
+
+router.put('/api/site-announcement', (req, res) => {
+  const item = adminStore.setSiteAnnouncement({
+    title: str(req.body?.title, 160),
+    message: str(req.body?.message, 500),
+    audience: str(req.body?.audience, 10),
+    active: req.body?.active !== false,
+  });
+  adminStore.recordAudit(req.adminActor, 'site_announcement_update', 'header',
+    `${item.active ? 'فعال' : 'غیرفعال'}: ${item.title}`.slice(0, 160), clientIp(req));
+  res.json({ ok: true, item });
+});
+
 // ---------- 3. Global Feature Flags ----------
 
 router.get('/api/flags', (req, res) => {

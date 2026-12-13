@@ -30,6 +30,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { miniAppApi } from '../api/miniapp';
 import { usePatogh } from '../context/PatoghContext';
+import { ChatMessageText } from '../components/chat/KickEmotes';
 import type { ChatMessage } from '../types/patogh';
 import {
   formatDurationMinutes,
@@ -515,8 +516,6 @@ export function TelegramMiniAppPage() {
                       className={`w-full text-right rounded-2xl px-3.5 py-2.5 transition-colors border block ${
                         m.isDonationNotice
                           ? 'bg-[#F5B544]/12 border-[#F5B544]/35'
-                          : m.isSuspicious
-                            ? 'bg-rose-500/10 border-rose-500/30'
                             : 'glass-panel border-transparent hover:border-[var(--accent-border)]'
                       }`}
                     >
@@ -548,7 +547,7 @@ export function TelegramMiniAppPage() {
                       )}
 
                       <div className="text-xs sm:text-sm text-[var(--text-primary)] mt-1 leading-6 break-words">
-                        {m.text}
+                        <ChatMessageText text={m.text} compact />
                       </div>
                     </button>
                   ))

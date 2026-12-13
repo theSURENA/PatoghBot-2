@@ -107,7 +107,7 @@ export const DEMO_CHAT_MESSAGES: ChatMessage[] = [
     displayName: 'کیان',
     nameColor: '#60A5FA',
     avatarInitials: 'کی',
-    text: 'این دست رو صددرصد کلاچ می‌کنی! [emote:37226:KEKW] EZ',
+    text: 'این دست رو صددرصد کلاچ می‌کنی! [emote:37226:KEKW] [emote:1579033:ChannelEmote] EZ',
     timestampMs: now - 8 * 60_000,
     badges: ['follower'],
   },
@@ -157,13 +157,12 @@ export const DEMO_CHAT_MESSAGES: ChatMessage[] = [
   {
     id: 'm-10',
     username: 'spam_test_99',
-    displayName: 'کاربر_مشکوک',
+    displayName: 'کاربر_مهمان',
     nameColor: '#A79F92',
     avatarInitials: 'ک',
     text: 'لینک رایگان کلید بازی در سایت https://example-spam-link.xyz ...',
     timestampMs: now - 60_000,
     badges: [],
-    isSuspicious: true,
   },
 ];
 

@@ -107,6 +107,12 @@ export function AdminPanelPage() {
   const [bcTitle, setBcTitle] = useState(adminBroadcast.title);
   const [bcMsg, setBcMsg] = useState(adminBroadcast.message);
   const [bcAud, setBcAud] = useState<AdminBroadcast['audience']>(adminBroadcast.audience);
+  // Keep the editor in sync with the server-persisted header announcement.
+  React.useEffect(() => {
+    setBcTitle(adminBroadcast.title);
+    setBcMsg(adminBroadcast.message);
+    setBcAud(adminBroadcast.audience);
+  }, [adminBroadcast.title, adminBroadcast.message, adminBroadcast.audience]);
 
   const [ticketFilter, setTicketFilter] = useState<'all' | 'open' | 'answered' | 'closed'>('all');
   const [ticketReplies, setTicketReplies] = useState<Record<string, string>>({});
@@ -682,7 +688,7 @@ export function AdminPanelPage() {
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
                   <Megaphone className="w-4 h-4 text-[var(--accent-ink)]" />
-                  ارسال اعلان سراسری برای استریمرها
+                  متن اعلان هدر سایت
                 </h3>
                 {adminBroadcast.active && (
                   <GlassButton
@@ -726,13 +732,13 @@ export function AdminPanelPage() {
                 className="text-xs"
               >
                 <Send className="w-3.5 h-3.5" />
-                انتشار بالای همه‌ی داشبوردها
+                ذخیره و نمایش در هدر سایت
               </AmberButton>
             </GlassCard>
 
             <GlassCard className="lg:col-span-5 space-y-3">
               <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
-                پیش‌نمایش نوار اعلان سراسری
+                پیش‌نمایش نوار اعلان هدر سایت
               </h3>
               <div className="rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] p-3.5 text-xs space-y-1.5">
                 <div className="flex items-center gap-2 font-bold text-[var(--accent-ink)]">

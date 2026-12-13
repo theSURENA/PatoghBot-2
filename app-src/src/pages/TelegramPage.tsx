@@ -207,7 +207,7 @@ export function TelegramPage() {
             <div>
               <div className="font-bold text-[var(--text-primary)]">هشدار گزارش باگ (!باگ)</div>
               <div className="text-[11px] text-[var(--text-muted)]">
-                اطلاع فوری هنگام ثبت گزارش مشکل یا پیام مشکوک توسط بیننده‌ها
+                اطلاع فوری هنگام ثبت گزارش مشکل توسط بیننده‌ها
               </div>
             </div>
             <SwitchToggle

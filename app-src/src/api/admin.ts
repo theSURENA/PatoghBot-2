@@ -215,27 +215,42 @@ export const adminApi = {
       method: 'POST', body: '{}',
     }, token);
   },
+  // Site header announcement (batch 28): persisted server-side, editable
+  // from the admin panel; public read at GET /api/announcement.
+  getAnnouncement: async (): Promise<ApiResult<AdminBroadcast>> => {
+    try {
+      const r = await fetch('/api/announcement');
+      if (!r.ok) return { ok: false, data: null, status: r.status, error: 'اعلان هدر خوانده نشد' };
+      const data = await r.json();
+      const item = data?.item || {};
+      return {
+        ok: true, status: r.status,
+        data: {
+          id: 'site-announcement',
+          title: item.title || '',
+          message: item.message || '',
+          audience: item.audience || 'all',
+          active: !!item.active,
+          createdAt: '',
+        },
+      };
+    } catch {
+      return { ok: false, data: null, status: 0, error: 'اعلان هدر خوانده نشد' };
+    }
+  },
   publishBroadcast: (
     payload: { title?: string; message: string; audience?: AdminBroadcast['audience']; active?: boolean },
     token?: string | null
-  ) => {
-    // Real broadcast = one-way Telegram send to linked streamers
-    // (plan_filter all/free/pro). There is no unsend/deactivate on the
-    // server, so active:false must never re-send the message.
-    if (payload.active === false) {
-      return Promise.resolve({
-        ok: false, data: null, status: 501,
-        error: 'اعلان ارسال‌شده قابل پس‌گرفتن نیست',
-      } as ApiResult<any>);
-    }
-    const message = payload.title?.trim()
-      ? `${payload.title.trim()}\n${payload.message}`
-      : payload.message;
-    return requestAdmin('/admin/api/broadcast', {
-      method: 'POST',
-      body: JSON.stringify({ message, plan_filter: payload.audience || 'all', confirm: true }),
-    }, token);
-  },
+  ) =>
+    requestAdmin('/admin/api/site-announcement', {
+      method: 'PUT',
+      body: JSON.stringify({
+        title: payload.title || '',
+        message: payload.message,
+        audience: payload.audience || 'all',
+        active: payload.active !== false,
+      }),
+    }, token),
   listTickets: async (token?: string | null): Promise<ApiResult<SupportTicket[]>> => {
     const res = await requestAdmin<any>('/admin/api/support?limit=50', {}, token);
     if (!res.ok) return { ...res, data: null };

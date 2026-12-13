@@ -24,7 +24,6 @@ export function mapChat(items: any[] = []): ChatMessage[] {
     pinned: !!r.pinned,
     replyTo: r.reply_to_username ? { username: r.reply_to_username, text: r.reply_to_content || '' } : undefined,
     isCommand: !!r.is_command,
-    isSuspicious: !!r.flagged,
   }));
 }
 

@@ -441,6 +441,10 @@ for (const [table, col] of [
   // Batch 14: Reymit as a second donation source beside Donofa.
   ['donations', "source TEXT NOT NULL DEFAULT 'donofa'"],
   ['donation_settings', "platform TEXT NOT NULL DEFAULT 'donofa'"],
+  // Batch 28: monitor token also stored sealed so the owner panel can
+  // always show the real dock link (hash-only meant the SPA kept a demo
+  // token and the dock hung on «در حال بارگذاری»).
+  ['monitor_tokens', 'token_sealed TEXT'],
 ]) {
   const name = col.split(' ')[0];
   const has = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === name);
@@ -570,6 +574,14 @@ CREATE TABLE IF NOT EXISTS support_questions (
   answered_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS support_questions_status ON support_questions(status, id DESC);
+CREATE TABLE IF NOT EXISTS site_announcement (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  title TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL DEFAULT '',
+  audience TEXT NOT NULL DEFAULT 'all',
+  active INTEGER NOT NULL DEFAULT 1,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS admin_broadcasts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   message TEXT NOT NULL,

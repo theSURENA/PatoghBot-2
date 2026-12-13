@@ -7,7 +7,6 @@ import {
   buildReportCsv,
   buildSocialCommands,
   calculatePollPercentages,
-  detectSuspiciousChatMessage,
   filterChatMessages,
   findMatchingGifTier,
   formatJalaliDate,
@@ -193,9 +192,3 @@ test('parseDurationToSeconds and formatSecondsToClock convert mm:ss cleanly', ()
   assert.equal(formatSecondsToClock(65), '۰۱:۰۵');
 });
 
-test('detectSuspiciousChatMessage flags links, spam, and excessive caps/repeats', () => {
-  assert.equal(detectSuspiciousChatMessage('سلام بچه‌ها چخبر؟'), false);
-  assert.equal(detectSuspiciousChatMessage('بیاین اینجا https://spam.example.com'), true);
-  assert.equal(detectSuspiciousChatMessage('FREE FOLLOWERS CLICK NOW'), true);
-  assert.equal(detectSuspiciousChatMessage('سلامممممممممم'), true);
-});

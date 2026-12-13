@@ -98,8 +98,20 @@ const DEFAULT_HELP_ARTICLES = [
   },
 ];
 
+const DEFAULT_ANNOUNCEMENT = {
+  title: 'نسخه‌ی جدید ویجت‌های Liquid Glass فعال شد',
+  message: '۲۴ ویجت جدید همراه با زنجیره‌ی اکشن چنل‌پوینت و گیف دونیت در پنل شما آماده است.',
+  audience: 'all',
+  active: 1,
+};
+
 function ensureSeeded() {
   const now = Date.now();
+  // Site header announcement (batch 28): seeded once with the owner's text;
+  // INSERT OR IGNORE so admin edits are never overwritten on restart.
+  db.prepare(`INSERT OR IGNORE INTO site_announcement (id, title, message, audience, active, updated_at)
+    VALUES (1, ?, ?, ?, ?, ?)`)
+    .run(DEFAULT_ANNOUNCEMENT.title, DEFAULT_ANNOUNCEMENT.message, DEFAULT_ANNOUNCEMENT.audience, DEFAULT_ANNOUNCEMENT.active, now);
   const insFlag = db.prepare(`INSERT OR IGNORE INTO global_feature_flags (key, label, category, description, enabled, updated_at)
     VALUES (?, ?, ?, ?, ?, ?)`);
   for (const f of DEFAULT_FLAGS) {
@@ -207,6 +219,29 @@ function setFlag(key, enabled) {
   const val = enabled === true ? 1 : 0;
   db.prepare('UPDATE global_feature_flags SET enabled = ?, updated_at = ? WHERE key = ?').run(val, Date.now(), existing.key);
   return { ...existing, enabled: !!val };
+}
+
+// ---------- Site header announcement ----------
+
+function getSiteAnnouncement() {
+  ensureSeeded();
+  const row = db.prepare('SELECT title, message, audience, active, updated_at FROM site_announcement WHERE id = 1').get();
+  if (!row) return { ...DEFAULT_ANNOUNCEMENT, active: true, updated_at: 0 };
+  return { title: row.title, message: row.message, audience: row.audience, active: !!row.active, updated_at: row.updated_at };
+}
+
+function setSiteAnnouncement({ title, message, audience, active } = {}) {
+  ensureSeeded();
+  const cleanTitle = String(title ?? '').trim().slice(0, 160);
+  const cleanMessage = String(message ?? '').trim().slice(0, 500);
+  const cleanAudience = ['all', 'free', 'pro'].includes(audience) ? audience : 'all';
+  if (active && (!cleanTitle || !cleanMessage)) throw httpError(400, 'عنوان و متن اعلان هدر سایت را بنویسید');
+  db.prepare(`INSERT INTO site_announcement (id, title, message, audience, active, updated_at)
+    VALUES (1, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET title = excluded.title, message = excluded.message,
+      audience = excluded.audience, active = excluded.active, updated_at = excluded.updated_at`)
+    .run(cleanTitle, cleanMessage, cleanAudience, active ? 1 : 0, Date.now());
+  return getSiteAnnouncement();
 }
 
 // ---------- Plans ----------
@@ -535,6 +570,9 @@ module.exports = {
   recordApiMetric,
   getApiMetrics,
   listFlags,
+  DEFAULT_ANNOUNCEMENT,
+  getSiteAnnouncement,
+  setSiteAnnouncement,
   isFlagEnabled,
   disabledFlagKeys,
   setFlag,

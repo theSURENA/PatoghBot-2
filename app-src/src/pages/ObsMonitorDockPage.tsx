@@ -228,21 +228,30 @@ export function ObsMonitorDockPreview({
       : '';
   const isMonitor = Boolean(monitorToken);
   const [dockData, setDockData] = useState<any>(null);
+  const [dockError, setDockError] = useState<string | null>(null);
   const [dockPeakViewers, setDockPeakViewers] = useState(0);
 
   const loadDockData = useCallback(async () => {
     if (!monitorToken) return;
     try {
-      const res = await fetch(`/api/monitor/data?token=${encodeURIComponent(monitorToken)}`);
+      const res = await fetch(`/api/monitor/data?token=${encodeURIComponent(monitorToken)}`, {
+        signal: AbortSignal.timeout(8000),
+      });
       if (res.ok) {
         const data = await res.json();
         setDockData(data);
+        setDockError(null);
         if (typeof data?.viewers === 'number') {
           setDockPeakViewers((prev) => Math.max(prev, data.viewers));
         }
+      } else if (res.status === 401) {
+        // Never hang on «در حال بارگذاری» with a dead/rotated link.
+        setDockError('این لینک داک معتبر نیست یا چرخانده شده است؛ لینک تازه را از بخش اتصال‌ها کپی کنید.');
+      } else {
+        setDockError('داده‌ی داک فعلاً در دسترس نیست؛ در حال تلاش دوباره…');
       }
     } catch {
-      /* keep last snapshot */
+      setDockError('اتصال به سرور داک برقرار نشد؛ در حال تلاش دوباره…');
     }
   }, [monitorToken]);
 
@@ -594,7 +603,7 @@ export function ObsMonitorDockPreview({
         <div className={`space-y-1.5 overflow-y-auto ${eventsExpanded ? 'max-h-36' : 'max-h-20'}`}>
           {sortedEvents.length === 0 && (
             <div className={`text-[11px] px-1 py-1 ${palette.textMuted}`}>
-              {isMonitor && !dockData ? 'در حال بارگذاری…' : 'رویدادی ثبت نشده است.'}
+              {isMonitor && !dockData ? (dockError || 'در حال بارگذاری…') : 'رویدادی ثبت نشده است.'}
             </div>
           )}
           {sortedEvents.map((ev, idx) => {
@@ -763,6 +772,11 @@ export function ObsMonitorDockPreview({
       }`}
       style={maxWidthPx ? { maxWidth: `${maxWidthPx}px` } : undefined}
     >
+      {isMonitor && dockError && !dockData && (
+        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-[11px] leading-5 text-rose-200 shrink-0">
+          {dockError}
+        </div>
+      )}
       {/* Header with Live Stream Title, Editable Category, Peak Viewers & Refresh */}
       {effective.showHeader && (
         <div className={`rounded-2xl border px-3 py-2 space-y-2 shrink-0 ${palette.card}`}>
@@ -778,7 +792,7 @@ export function ObsMonitorDockPreview({
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-extrabold truncate flex items-center gap-1.5">
                   <MessageSquare className="w-3.5 h-3.5 shrink-0" style={{ color: effective.accentColor }} />
-                  <span className="truncate">{headerTitle || (isMonitor && !dockData ? 'در حال بارگذاری…' : 'بدون عنوان استریم')}</span>
+                  <span className="truncate">{headerTitle || (isMonitor && !dockData ? (dockError ? 'داک متصل نیست' : 'در حال بارگذاری…') : 'بدون عنوان استریم')}</span>
                   <button
                     type="button"
                     onClick={() => setEditingHeader((v) => !v)}

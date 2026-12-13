@@ -15,6 +15,7 @@ const db = require('./db');
 const donofa = require('./donofa');
 const categories = require('./categories');
 const directory = require('./streamer-directory');
+const secrets = require('./secrets');
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -22,15 +23,40 @@ function hashToken(token) {
 
 function rotate(channelId) {
   const token = crypto.randomBytes(32).toString('base64url');
-  db.prepare(`INSERT INTO monitor_tokens (channel_id, token_hash, updated_at) VALUES (?, ?, ?)
-    ON CONFLICT(channel_id) DO UPDATE SET token_hash = excluded.token_hash, updated_at = excluded.updated_at`)
-    .run(channelId, hashToken(token), Date.now());
+  db.prepare(`INSERT INTO monitor_tokens (channel_id, token_hash, token_sealed, updated_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(channel_id) DO UPDATE SET token_hash = excluded.token_hash,
+      token_sealed = excluded.token_sealed, updated_at = excluded.updated_at`)
+    .run(channelId, hashToken(token), secrets.seal(token), Date.now());
   return token;
+}
+
+function storedToken(channelId) {
+  const row = db.prepare('SELECT token_sealed FROM monitor_tokens WHERE channel_id = ?').get(channelId);
+  if (!row?.token_sealed) return null;
+  try {
+    const token = secrets.open(row.token_sealed);
+    return /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
+  } catch { return null; }
 }
 
 function status(channelId) {
   const row = db.prepare('SELECT updated_at FROM monitor_tokens WHERE channel_id = ?').get(channelId);
-  return { enabled: !!row, updated_at: row?.updated_at || null };
+  const token = storedToken(channelId);
+  return {
+    enabled: !!row,
+    updated_at: row?.updated_at || null,
+    token,
+    url: token ? `/monitor.html?token=${token}` : null,
+  };
+}
+
+// Owner panel must always be able to show a WORKING dock link. Legacy
+// hash-only rows (pre-batch-28) cannot be read back, so heal them once by
+// rotating; the panel then shows the fresh link to paste into OBS.
+function ensureToken(channelId) {
+  const existing = storedToken(channelId);
+  if (existing) return existing;
+  return rotate(channelId);
 }
 
 function revoke(channelId) {
@@ -90,4 +116,4 @@ async function data(token) {
   };
 }
 
-module.exports = { rotate, status, revoke, data, channelIdOfToken };
+module.exports = { rotate, status, ensureToken, storedToken, revoke, data, channelIdOfToken };

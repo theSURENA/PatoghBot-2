@@ -966,12 +966,16 @@ api.post('/widgets/:id/test', (req, res) => {
 // Round-4 §13 — private OBS monitor token (read-only, per channel). The
 // public data endpoint lives in server/index.js (no login — token only),
 // because the OBS dock has no session cookie.
-api.get('/monitor/token', requireOwner, (req, res) => res.json(monitor.status(req.channel.id)));
+api.get('/monitor/token', requireOwner, (req, res) => {
+  const token = monitor.ensureToken(req.channel.id);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ...monitor.status(req.channel.id), token, url: `/monitor.html?token=${token}` });
+});
 api.post('/monitor/token', requireOwner, (req, res) => {
   const token = monitor.rotate(req.channel.id);
   auditReq(req, 'monitor_token', 'ساخت/چرخش لینک مانیتور OBS');
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ url: `/monitor.html?token=${token}` });
+  res.json({ token, url: `/monitor.html?token=${token}` });
 });
 api.delete('/monitor/token', requireOwner, (req, res) => {
   monitor.revoke(req.channel.id);

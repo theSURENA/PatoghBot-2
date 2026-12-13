@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, Flame, RefreshCw, Sparkles, X } from 'lucide-react';
 import { usePatogh } from '../../context/PatoghContext';
@@ -56,6 +56,13 @@ export function YaldaAtmosphere() {
 
   const currentOmen = useMemo(() => HAFEZ_OMENS[falIdx % HAFEZ_OMENS.length], [falIdx]);
 
+  // Sidebar Yalda pill (bottom of nav, under support) opens the fal modal.
+  useEffect(() => {
+    const open = () => setFalOpen(true);
+    window.addEventListener('patogh:yalda-fal', open);
+    return () => window.removeEventListener('patogh:yalda-fal', open);
+  }, []);
+
   if (!yaldaEnabled || page === 'obs-monitor' || page === 'raffle-overlay') {
     return null;
   }
@@ -107,19 +114,6 @@ export function YaldaAtmosphere() {
           />
         ))}
 
-        {/* Top-left delicate Yalda emblem (Pomegranate + Watermelon + Candlelight) */}
-        <motion.div
-          animate={{ y: [0, -4, 0] }}
-          transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
-          className="hidden sm:flex fixed top-20 left-5 items-center gap-2 px-3 py-1.5 rounded-full bg-[#2a0a16]/70 backdrop-blur-md border border-rose-500/35 text-[11px] text-rose-100 shadow-lg"
-        >
-          <span className="text-sm leading-none">🍎</span>
-          <span className="font-bold">شب یلدای پاتوق</span>
-          <span className="text-sm leading-none">🍉</span>
-          <span className="inline-flex items-center text-[#FFC966]">
-            <Flame className="w-3.5 h-3.5" />
-          </span>
-        </motion.div>
       </div>
 
       {/* Collapsible Hafez Omen & Korsi corner button */}

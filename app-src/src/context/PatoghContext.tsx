@@ -91,7 +91,6 @@ import type {
 } from '../types/patogh';
 import {
   buildSocialCommands,
-  detectSuspiciousChatMessage,
   formatToman,
   normalizeCommandTrigger,
   parseDurationToSeconds,
@@ -141,7 +140,6 @@ interface PatoghContextValue {
   chatMessages: ChatMessage[];
   sendChatMessage: (text: string, replyTo?: ChatMessage['replyTo']) => void;
   togglePinMessage: (id: string) => void;
-  approveChatMessage: (id: string) => void;
   deleteChatMessage: (id: string) => void;
   timeoutChatUser: (username: string, minutes: number) => void;
   quickCommands: string[];
@@ -593,14 +591,20 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     async function bootstrap() {
-      const [meRes, statusRes, yaldaRes] = await Promise.all([
+      const [meRes, statusRes, yaldaRes, announcementRes] = await Promise.all([
         patoghApi.getMe(),
         patoghApi.getStatus(),
         adminAuthApi.getYaldaStatus(),
+        adminApi.getAnnouncement(),
       ]);
       if (cancelled) return;
       if (yaldaRes.ok && yaldaRes.data) {
         setYaldaEnabled(Boolean(yaldaRes.data.enabled));
+      }
+      // Site header announcement comes from the server (admin-editable);
+      // demo seed is only a fallback when the backend is unreachable.
+      if (announcementRes.ok && announcementRes.data) {
+        setAdminBroadcast(announcementRes.data);
       }
 
       if (statusRes.ok && statusRes.data) {
@@ -741,8 +745,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
             prize: a.title || prev.prize, keyword: a.keyword ? `!${a.keyword}` : prev.keyword,
             entries: (a.entries || []).map((e: any) => e.username || e), winner: a.winner_username || null })); }
         if (Array.isArray(socRes.data?.items)) setSocialApiStats(socRes.data.items);
-        if (monRes.data?.token || monRes.data?.url) setConnections((prev) => ({ ...prev,
-          obsMonitorToken: monRes.data.token || (String(monRes.data.url).split('token=')[1] || prev.obsMonitorToken) } as ConnectionStatus));
+        setConnections((prev) => ({ ...prev,
+          obsMonitorToken: monRes.data?.token || (monRes.data?.url ? String(monRes.data.url).split('token=')[1] : '') || '' } as ConnectionStatus));
         if (ovlRes.data?.token) setRaffle((prev) => ({ ...prev, obsOverlayToken: ovlRes.data.token }));
         if (setupRes.data) setOnboarding((prev) => ({ ...prev,
           modVerified: !!setupRes.data.bot_mod_verified || setupRes.data.steps?.mod?.done || prev.modVerified }));
@@ -907,7 +911,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     (text: string, replyTo?: ChatMessage['replyTo']) => {
       const trimmed = text.trim();
       if (!trimmed) return;
-      const suspicious = !trimmed.startsWith('!') && detectSuspiciousChatMessage(trimmed);
       const msg: ChatMessage = {
         id: `m-${Date.now()}`,
         username: session.channel,
@@ -918,7 +921,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         timestampMs: Date.now(),
         badges: session.role === 'moderator' ? ['mod'] : ['streamer'],
         isCommand: trimmed.startsWith('!'),
-        isSuspicious: suspicious,
         replyTo,
       };
       setChatMessages((prev) => [...prev, msg]);
@@ -979,15 +981,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
-  const approveChatMessage = useCallback(
-    (id: string) => {
-      setChatMessages((prev) =>
-        prev.map((m) => (m.id === id ? { ...m, isSuspicious: false } : m))
-      );
-      showToast('پیام به‌عنوان پیام امن تایید شد.', 'success');
-    },
-    [showToast]
-  );
 
   const deleteChatMessage = useCallback(
     (id: string) => {
@@ -2123,11 +2116,24 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     [session.isDemo, showToast]
   );
 
-  const rotateMonitorToken = useCallback(() => {
-    const nextToken = `mon_priv_${Math.random().toString(36).slice(2, 12)}`;
-    setConnections((prev) => ({ ...prev, obsMonitorToken: nextToken }));
-    showToast('لینک مانیتور خصوصی چرخانده شد و لینک قبلی از کار افتاد.', 'info');
-  }, [showToast]);
+  const rotateMonitorToken = useCallback(async () => {
+    if (session.isDemo) {
+      const nextToken = `mon_priv_${Math.random().toString(36).slice(2, 12)}`;
+      setConnections((prev) => ({ ...prev, obsMonitorToken: nextToken }));
+      showToast('لینک مانیتور خصوصی چرخانده شد و لینک قبلی از کار افتاد.', 'info');
+      return;
+    }
+    // Real rotate on the server (batch 28): the old local-only fake token
+    // never existed server-side, so the dock hung on «در حال بارگذاری».
+    const res = await patoghApi.rotateMonitorToken();
+    const token = res.data?.token || (res.data?.url ? String(res.data.url).split('token=')[1] : '');
+    if (res.ok && token) {
+      setConnections((prev) => ({ ...prev, obsMonitorToken: token }));
+      showToast('لینک مانیتور خصوصی چرخانده شد و لینک قبلی از کار افتاد.', 'success');
+    } else {
+      showToast('چرخاندن لینک داک ناموفق بود؛ دوباره تلاش کنید.', 'error');
+    }
+  }, [session.isDemo, showToast]);
 
   const sendTelegramTest = useCallback(
     async (handle: string) => {
@@ -2491,7 +2497,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         active: true,
         createdAt: 'هم‌اکنون',
       });
-      showToast('اعلان سراسری بالای داشبورد استریمرها منتشر شد.', 'success');
+      showToast('متن هدر سایت به‌روزرسانی شد.', 'success');
     },
     [adminSessionToken, showToast]
   );
@@ -2648,7 +2654,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       chatMessages,
       sendChatMessage,
       togglePinMessage,
-      approveChatMessage,
       deleteChatMessage,
       timeoutChatUser,
       quickCommands,
@@ -2822,7 +2827,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       adminSessionToken,
       adminStreamers,
       adminViewingChannel,
-      approveChatMessage,
       auditLog,
       backendReachable,
       bugReports,
