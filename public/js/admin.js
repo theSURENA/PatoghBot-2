@@ -195,7 +195,7 @@
     apiCard.append(el('h3', 'adm-card-title', 'مصرف API به تفکیک مسیر (امروز)'));
     const t = d.api_usage.today;
     const apiRows = [
-      ['API داشبورد و کاکپیت (/api)', fmt(t.api_requests)],
+      ['API داشبورد و اتاق کنترل (/api)', fmt(t.api_requests)],
       ['مینی‌اپ تلگرام (/api/tg)', fmt(t.tg_requests)],
       ['وب‌هوک‌های Kick (/webhooks)', fmt(t.webhook_requests)],
       ['احراز هویت (/auth)', fmt(t.auth_requests)],
@@ -395,9 +395,9 @@
         });
         location.href = r.redirect || '/dashboard.html';
       });
-      const cockpitBtn = el('button', 'btn sm ghost', 'کاکپیت');
+      const cockpitBtn = el('button', 'btn sm ghost', 'اتاق کنترل');
       cockpitBtn.type = 'button';
-      cockpitBtn.title = 'ورود به کاکپیت این کانال در حالت ادمین';
+      cockpitBtn.title = 'ورود به اتاق کنترل این کانال در حالت ادمین';
       cockpitBtn.addEventListener('click', async () => {
         const r = await adminApi(`/streamers/${s.id}/view-as`, {
           method: 'POST', body: { target: 'cockpit' }, credentials: 'same-origin',
@@ -935,7 +935,7 @@
   // ---------- 6b. Dashboard Notifications (اعلان به استریمرها) ----------
 
   const NOTIF_KINDS = {
-    info: { label: 'اطلاع‌رسانی', color: '#B5F23D', bg: 'rgba(181,242,61,.12)', border: 'rgba(181,242,61,.35)' },
+    info: { label: 'اطلاع‌رسانی', color: '#F5B544', bg: 'rgba(245,181,68,.12)', border: 'rgba(245,181,68,.35)' },
     warning: { label: 'هشدار', color: '#FBBF24', bg: 'rgba(251,191,36,.12)', border: 'rgba(251,191,36,.35)' },
     update: { label: 'به‌روزرسانی', color: '#60A5FA', bg: 'rgba(96,165,250,.12)', border: 'rgba(96,165,250,.35)' },
   };

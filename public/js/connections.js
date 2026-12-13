@@ -81,7 +81,7 @@
       a.href = data.nextStep.href || '#kick-connect';
       nextWrap.append(a);
     } else if (data.complete) {
-      const a = el('a', 'btn sm kick', 'باز کردن کاکپیت زنده');
+      const a = el('a', 'btn sm kick', 'باز کردن اتاق کنترل زنده');
       a.href = '/cockpit.html';
       nextWrap.append(a);
     }
@@ -568,7 +568,7 @@
       if (tg?.linked) {
         stopTgPoll();
         setStatus('#telegramStatus', 'ok', 'تلگرام متصل است');
-        if (tgMeta) tgMeta.textContent = `${checkedLabel(tg.linked_at, 'متصل')} — گزارش استریم و کاکپیت تلگرام فعال است.`;
+        if (tgMeta) tgMeta.textContent = `${checkedLabel(tg.linked_at, 'متصل')} — گزارش استریم و اتاق کنترل تلگرام فعال است.`;
       } else {
         setStatus('#telegramStatus', '', 'تلگرام متصل نیست');
         if (tgMeta) tgMeta.textContent = 'روی «اتصال به تلگرام» بزنید تا ربات باز شود؛ سپس دکمه Start را در تلگرام بزنید.';

@@ -74,7 +74,7 @@ export const HypeTrainRenderer: React.FC<{
     ? 100
     : Math.max(0, Math.min(100, Math.round(((points - prevThreshold) / levelSpan) * 100)));
 
-  const levelColors = ['#B5F23D', '#3DDC84', '#4CC3FF', '#FFC24B', '#FF5C5C'];
+  const levelColors = ['#F5B544', '#3DDC84', '#4CC3FF', '#FFC24B', '#FF5C5C'];
   const levelColor = levelColors[level - 1] ?? config.design.colors.accent;
 
   return (

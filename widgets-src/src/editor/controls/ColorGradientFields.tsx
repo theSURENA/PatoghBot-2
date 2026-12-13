@@ -6,7 +6,7 @@ import { FA } from '../../i18n/fa';
 import { FieldShell, SegmentedField, SliderField } from './Fields';
 
 const BRAND_PALETTE = [
-  '#B5F23D',
+  '#F5B544',
   '#0B0D10',
   '#12161C',
   '#171D26',
@@ -52,7 +52,7 @@ export const ColorField: React.FC<{
     setHexDraft(raw);
     const normalized = raw.startsWith('#') ? raw : `#${raw}`;
     if (!isValidHexColor(normalized)) {
-      setHexErr('کد رنگ hex معتبر نیست (مثال: #B5F23D)');
+      setHexErr('کد رنگ hex معتبر نیست (مثال: #F5B544)');
       return;
     }
     setHexErr(null);
@@ -67,7 +67,7 @@ export const ColorField: React.FC<{
       <div className="flex items-center gap-2">
         <input
           type="color"
-          value={isValidHexColor(value) ? value : '#B5F23D'}
+          value={isValidHexColor(value) ? value : '#F5B544'}
           aria-label={`${label} انتخاب‌گر رنگ`}
           onChange={(e) => {
             const v = e.target.value.toUpperCase();
@@ -84,7 +84,7 @@ export const ColorField: React.FC<{
           aria-label={`${label} کد hex`}
           onChange={(e) => handleHexInput(e.target.value)}
           className={`flex-1 rounded-lg bg-[#0B0D10] border px-3 py-2 text-[13px] font-mono-code text-[#F2F5F7] min-h-[40px] ${
-            hexErr ? 'border-[#FF5C5C]' : 'border-[#232B36] focus:border-[#B5F23D]'
+            hexErr ? 'border-[#FF5C5C]' : 'border-[#232B36] focus:border-[#F5B544]'
           } focus:outline-none`}
         />
       </div>
@@ -101,7 +101,7 @@ export const ColorField: React.FC<{
               onChange(c);
             }}
             className={`w-5 h-5 rounded border transition-transform hover:scale-110 ${
-              value.toUpperCase() === c ? 'border-[#B5F23D] ring-1 ring-[#B5F23D]' : 'border-[#323D4D]'
+              value.toUpperCase() === c ? 'border-[#F5B544] ring-1 ring-[#F5B544]' : 'border-[#323D4D]'
             }`}
             style={{ backgroundColor: c }}
           />
@@ -158,7 +158,7 @@ export const GradientField: React.FC<{
           type="button"
           onClick={toggle}
           className={`px-2.5 py-1 rounded text-[12px] font-semibold transition-colors ${
-            enabled ? 'bg-[#B5F23D] text-[#0B0D10]' : 'bg-[#171D26] text-[#9AA7B4] hover:text-[#F2F5F7]'
+            enabled ? 'bg-[#F5B544] text-[#0B0D10]' : 'bg-[#171D26] text-[#9AA7B4] hover:text-[#F2F5F7]'
           }`}
         >
           {enabled ? 'فعال (حذف)' : 'افزودن گرادیان'}
@@ -196,10 +196,10 @@ export const GradientField: React.FC<{
                   onClick={() =>
                     onChange({
                       ...value,
-                      stops: [...value.stops, { color: '#B5F23D', position: 50 }],
+                      stops: [...value.stops, { color: '#F5B544', position: 50 }],
                     })
                   }
-                  className="inline-flex items-center gap-1 text-[12px] text-[#B5F23D] hover:underline"
+                  className="inline-flex items-center gap-1 text-[12px] text-[#F5B544] hover:underline"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   ایستگاه
@@ -231,7 +231,7 @@ export const GradientField: React.FC<{
                     next[idx] = { ...stop, position: Number(e.target.value) };
                     onChange({ ...value, stops: next });
                   }}
-                  className="flex-1 accent-[#B5F23D]"
+                  className="flex-1 accent-[#F5B544]"
                 />
                 <span className="text-[11.5px] text-[#9AA7B4] tabular-nums w-9 text-left">
                   {stop.position}٪

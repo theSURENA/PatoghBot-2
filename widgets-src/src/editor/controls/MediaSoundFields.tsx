@@ -36,7 +36,7 @@ export const MediaField: React.FC<{
               onClick={() => onChange(m.id, null)}
               title={m.labelFa}
               className={`flex flex-col items-center justify-center p-1.5 rounded-lg border transition-colors min-h-[54px] ${
-                active ? 'border-[#B5F23D] bg-[#B5F23D]/12' : 'border-[#232B36] bg-[#0B0D10] hover:border-[#323D4D]'
+                active ? 'border-[#F5B544] bg-[#F5B544]/12' : 'border-[#232B36] bg-[#0B0D10] hover:border-[#323D4D]'
               }`}
             >
               <BuiltinMediaArtwork source={m.id} size={28} />
@@ -64,7 +64,7 @@ export const MediaField: React.FC<{
               onChange('custom', v.trim());
             }
           }}
-          className="flex-1 rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none px-2.5 py-1.5 text-[12px] font-mono-code text-[#F2F5F7] min-h-[38px]"
+          className="flex-1 rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none px-2.5 py-1.5 text-[12px] font-mono-code text-[#F2F5F7] min-h-[38px]"
         />
         <input ref={fileRef} type="file" accept="image/*,video/*" className="hidden" onChange={handleUpload} />
         <button
@@ -110,7 +110,7 @@ export const SoundField: React.FC<{
           value={source}
           aria-label={label}
           onChange={(e) => onChange(e.target.value, e.target.value === 'custom' ? customUrl : null, volume)}
-          className="flex-1 rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none px-3 py-2 text-[13px] text-[#F2F5F7] min-h-[42px]"
+          className="flex-1 rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none px-3 py-2 text-[13px] text-[#F2F5F7] min-h-[42px]"
         >
           <option value="none">بدون صدا</option>
           {BUILTIN_SOUNDS.map((s) => (
@@ -125,7 +125,7 @@ export const SoundField: React.FC<{
           type="button"
           onClick={() => playWidgetSound(source, customUrl, volume)}
           aria-label="پخش آزمایشی صدا"
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#B5F23D] text-[#0B0D10] font-bold text-[12.5px] hover:bg-[#C4F661] transition-colors min-h-[42px] shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#F5B544] text-[#0B0D10] font-bold text-[12.5px] hover:bg-[#FFC966] transition-colors min-h-[42px] shrink-0"
         >
           <Play className="w-3.5 h-3.5" />
           تست
@@ -148,7 +148,7 @@ export const SoundField: React.FC<{
             setUrlErr(null);
             onChange('custom', v.trim() || null, volume);
           }}
-          className="w-full mt-1.5 rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none px-3 py-2 text-[12px] font-mono-code text-[#F2F5F7]"
+          className="w-full mt-1.5 rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none px-3 py-2 text-[12px] font-mono-code text-[#F2F5F7]"
         />
       )}
 

@@ -39,10 +39,10 @@ test('monitor header: channel/title/donation use site tokens, not bare defaults'
 });
 
 // Overlay alerts use the site lime + font; the page stays transparent for OBS.
-test('overlay: lime #B5F23D heading, Vazirmatn font, transparent page background', () => {
-  assert.match(overlayCss, /\.overlay-alert strong \{ color: #B5F23D;/);
+test('overlay: amber #F5B544 heading, Dastkhat font, transparent page background', () => {
+  assert.match(overlayCss, /\.overlay-alert strong \{ color: #F5B544;/);
   assert.doesNotMatch(overlayCss, /#53FC18/, 'old neon green must be gone');
-  assert.match(overlayCss, /font-family: Vazirmatn, "Geeza Pro", "SF Arabic", Tahoma, system-ui, sans-serif;/);
+  assert.match(overlayCss, /font-family: Dastkhat,Vazirmatn, "Geeza Pro", "SF Arabic", Tahoma, system-ui, sans-serif;/);
   assert.match(overlayCss, /html, body \{[^}]*background: transparent !important;/);
   assert.doesNotMatch(overlayCss, /background:\s*(var\(--bg\)|#[0-9a-fA-F]{3,6})/, 'no solid page background on the overlay');
   assert.match(overlayCss, /\.overlay-alert \{[^}]*border-radius: 16px; background: rgba\(12,14,12,\.88\)/);
@@ -60,10 +60,10 @@ test('overlay + monitor behavior unchanged: polls, dismiss, cap, token gate', ()
 
 // Asset version bumps for every changed asset.
 test('asset versions bumped: app.css ?v=19, common.js ?v=12, monitor.js ?v=8', () => {
-  assert.match(overlayHtml, /\/css\/app\.css\?v=29/);
+  assert.match(overlayHtml, /\/css\/app\.css\?v=30/);
   assert.match(overlayHtml, /\/css\/overlay\.css\?v=7/);
   assert.match(overlayHtml, /\/js\/overlay\.js\?v=8/);
-  assert.match(monitorHtml, /\/css\/app\.css\?v=29/);
+  assert.match(monitorHtml, /\/css\/app\.css\?v=30/);
   assert.match(monitorHtml, /\/js\/common\.js\?v=15/);
   assert.match(monitorHtml, /\/js\/monitor\.js\?v=11/);
 });

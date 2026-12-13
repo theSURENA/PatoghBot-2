@@ -139,7 +139,7 @@
       }),
       item('تنظیمات ربات', () => { location.hash = 'personality'; }),
       item('مرکز اتصال‌ها', () => { location.href = '/connections.html'; }),
-      item('کاکپیت زنده', () => { location.href = '/cockpit.html'; }),
+      item('اتاق کنترل زنده', () => { location.href = '/cockpit.html'; }),
     );
     if (!demoMode) {
       pop.append(item('خروج از حساب', () => run(async () => {
@@ -455,7 +455,7 @@
     if (tgState?.linked) {
       stopDashTgPoll();
       setStatus(badge, 'ok', 'تلگرام متصل است');
-      if (note) note.textContent = 'گزارش استریم و کاکپیت تلگرام فعال است.';
+      if (note) note.textContent = 'گزارش استریم و اتاق کنترل تلگرام فعال است.';
     } else {
       setStatus(badge, '', 'تلگرام متصل نیست');
       if (note) note.textContent = 'برای اتصال مستقیم، دکمه را بزنید و در تلگرام Start را لمس کنید.';
@@ -1272,7 +1272,7 @@
       demo: true, scope_ok: true, scope_read: true, scope_write: true, guidance: null, error: null,
       fetched_at: now,
       rewards: [
-        { id: 'demo-reward-1', title: 'هایدریت (نمایشی)', description: 'یک لیوان آب بخور', cost: 500, enabled: true, is_paused: false, background_color: '#B5F23D', is_user_input_required: false, should_redemptions_skip_request_queue: false, can_manage: true, sound: 'ding' },
+        { id: 'demo-reward-1', title: 'هایدریت (نمایشی)', description: 'یک لیوان آب بخور', cost: 500, enabled: true, is_paused: false, background_color: '#F5B544', is_user_input_required: false, should_redemptions_skip_request_queue: false, can_manage: true, sound: 'ding' },
         { id: 'demo-reward-2', title: 'انتخاب آهنگ بعدی (نمایشی)', description: 'نام آهنگ را بنویس', cost: 2500, enabled: true, is_paused: false, background_color: '#60A5FA', is_user_input_required: true, should_redemptions_skip_request_queue: false, can_manage: true, sound: null },
         { id: 'demo-reward-3', title: 'هایلایت لحظه (نمایشی)', description: '', cost: 10000, enabled: false, is_paused: false, background_color: '#C084FC', is_user_input_required: false, should_redemptions_skip_request_queue: true, can_manage: true, sound: null },
       ],
@@ -1291,7 +1291,7 @@
       sounds: { 'demo-reward-1': 'ding' },
       actions: { 'demo-reward-1': { version: 1, trigger: 'arrival', gap_ms: 800, steps: [
         { id: 's1', type: 'sound', enabled: true, delay_ms: 0, duration_ms: 3000, volume: 0.9, position: 'center', size: 'md', animation_in: 'pop', animation_out: 'fade', source: { kind: 'builtin', value: 'ding' }, template: '', style: { font_size: 40, color: '#FFFFFF', outline_color: '#0B0D10', outline_width: 3, bg: '#0B0D10' }, url: '' },
-        { id: 's2', type: 'text', enabled: true, delay_ms: 200, duration_ms: 5000, volume: 0.9, position: 'center', size: 'md', animation_in: 'pop', animation_out: 'fade', source: null, template: '{user} جایزه‌ی {reward} را گرفت!', style: { font_size: 44, color: '#B5F23D', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' }, url: '' },
+        { id: 's2', type: 'text', enabled: true, delay_ms: 200, duration_ms: 5000, volume: 0.9, position: 'center', size: 'md', animation_in: 'pop', animation_out: 'fade', source: null, template: '{user} جایزه‌ی {reward} را گرفت!', style: { font_size: 44, color: '#F5B544', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' }, url: '' },
       ] } },
       action_runs: [],
     };
@@ -1306,7 +1306,7 @@
   function resetCpForm() {
     editingCpRewardId = null;
     $('#cpForm')?.reset();
-    if ($('#cpColor')) $('#cpColor').value = '#B5F23D';
+    if ($('#cpColor')) $('#cpColor').value = '#F5B544';
     if ($('#cpEnabled')) $('#cpEnabled').checked = true;
     if ($('#cpFormTitle')) $('#cpFormTitle').textContent = 'ساخت جایزه‌ی چنل‌پوینت';
     if ($('#cpSubmit')) $('#cpSubmit').textContent = 'ساخت جایزه';
@@ -1318,7 +1318,7 @@
     $('#cpTitle').value = r.title || '';
     $('#cpDescription').value = r.description || '';
     $('#cpCost').value = r.cost ?? '';
-    $('#cpColor').value = r.background_color || '#B5F23D';
+    $('#cpColor').value = r.background_color || '#F5B544';
     $('#cpInputRequired').checked = !!r.is_user_input_required;
     $('#cpSkipQueue').checked = !!r.should_redemptions_skip_request_queue;
     $('#cpEnabled').checked = r.enabled !== false;
@@ -1521,7 +1521,7 @@
       : ['video', 'image'].includes(type) ? { kind: 'url', value: '' } : null,
     template: type === 'text' ? '{user} جایزه‌ی {reward} را گرفت!'
       : type === 'tts' ? '{input}' : type === 'chat' ? '🎉 {user} جایزه‌ی {reward} را گرفت!' : '',
-    style: { font_size: 44, color: '#B5F23D', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' },
+    style: { font_size: 44, color: '#F5B544', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' },
     url: '',
   });
 
@@ -1670,7 +1670,7 @@
           step.size, (v) => { step.size = v; })));
       }
       if (['text', 'tts'].includes(step.type)) {
-        step.style = step.style || { font_size: 44, color: '#B5F23D', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' };
+        step.style = step.style || { font_size: 44, color: '#F5B544', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' };
         const color = el('input'); color.type = 'color'; color.value = step.style.color;
         color.addEventListener('input', () => { step.style.color = color.value; });
         const bg = el('input'); bg.type = 'color'; bg.value = step.style.bg;
@@ -1934,7 +1934,7 @@
       position: $('#dgPosition').value, size: $('#dgSize').value,
       animation_in: $('#dgAnim').value, animation_out: 'fade',
       source: null, template: '',
-      style: { font_size: 44, color: '#B5F23D', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' },
+      style: { font_size: 44, color: '#F5B544', outline_color: '#0B0D10', outline_width: 4, bg: '#0B0D10' },
       url: '',
     };
     let n = 0;

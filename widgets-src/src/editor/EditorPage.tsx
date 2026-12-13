@@ -320,7 +320,7 @@ export const EditorPage: React.FC<{
             <svg className="w-full h-full opacity-25" viewBox="0 0 1920 1080" preserveAspectRatio="none" aria-hidden="true">
               <rect x="60" y="920" width="420" height="44" rx="8" fill="#3DDC84" />
               <rect x="60" y="980" width="280" height="22" rx="6" fill="#4CC3FF" />
-              <circle cx="1760" cy="180" r="95" stroke="#B5F23D" strokeWidth="6" fill="none" />
+              <circle cx="1760" cy="180" r="95" stroke="#F5B544" strokeWidth="6" fill="none" />
               <path d="M960 510V570M930 540H990" stroke="#F2F5F7" strokeWidth="4" />
             </svg>
           </div>
@@ -383,14 +383,14 @@ export const EditorPage: React.FC<{
                   if (nameDraft.trim()) commitChange({ ...widget, name: nameDraft.trim() });
                 }
               }}
-              className="rounded-lg bg-[#0B0D10] border border-[#B5F23D] px-2.5 py-1 text-[14px] font-bold text-[#F2F5F7] w-44"
+              className="rounded-lg bg-[#0B0D10] border border-[#F5B544] px-2.5 py-1 text-[14px] font-bold text-[#F2F5F7] w-44"
             />
           ) : (
             <button
               type="button"
               onClick={() => setEditingName(true)}
               title="کلیک برای تغییر نام"
-              className="text-[14px] font-extrabold text-[#F2F5F7] hover:text-[#B5F23D] truncate max-w-[160px] md:max-w-[240px]"
+              className="text-[14px] font-extrabold text-[#F2F5F7] hover:text-[#F5B544] truncate max-w-[160px] md:max-w-[240px]"
             >
               {widget.name}
             </button>
@@ -450,8 +450,8 @@ export const EditorPage: React.FC<{
             onClick={() => setChannelPointsMode((m) => !m)}
             className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12.5px] font-bold min-h-[38px] transition-colors ${
               channelPointsMode
-                ? 'bg-[#B5F23D] text-[#0B0D10] border-[#B5F23D]'
-                : 'bg-[#171D26] text-[#F2F5F7] border-[#232B36] hover:border-[#B5F23D]/60'
+                ? 'bg-[#F5B544] text-[#0B0D10] border-[#F5B544]'
+                : 'bg-[#171D26] text-[#F2F5F7] border-[#232B36] hover:border-[#F5B544]/60'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -461,7 +461,7 @@ export const EditorPage: React.FC<{
           <button
             type="button"
             onClick={() => simulatorBus.triggerTestForWidgetType(widget.type)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#B5F23D] hover:bg-[#C4F661] text-[#0B0D10] text-[12.5px] font-extrabold min-h-[38px]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F5B544] hover:bg-[#FFC966] text-[#0B0D10] text-[12.5px] font-extrabold min-h-[38px]"
           >
             <Play className="w-3.5 h-3.5" />
             {FA.editor.playTest}
@@ -532,7 +532,7 @@ export const EditorPage: React.FC<{
                     onClick={() => setCanvasBg(bgKey)}
                     className={`px-2.5 py-1 rounded-md text-[12px] font-semibold whitespace-nowrap transition-colors ${
                       canvasBg === bgKey
-                        ? 'bg-[#B5F23D] text-[#0B0D10]'
+                        ? 'bg-[#F5B544] text-[#0B0D10]'
                         : 'bg-[#171D26] text-[#9AA7B4] hover:text-[#F2F5F7]'
                     }`}
                   >
@@ -599,7 +599,7 @@ export const EditorPage: React.FC<{
                   onClick={() => setSafeArea((s) => !s)}
                   className={`px-2 py-1 rounded-md text-[11.5px] font-semibold border ${
                     safeArea
-                      ? 'border-[#B5F23D]/50 text-[#B5F23D] bg-[#B5F23D]/10'
+                      ? 'border-[#F5B544]/50 text-[#F5B544] bg-[#F5B544]/10'
                       : 'border-[#232B36] text-[#9AA7B4]'
                   }`}
                 >
@@ -611,7 +611,7 @@ export const EditorPage: React.FC<{
                   onClick={() => setFitFrame((f) => !f)}
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11.5px] font-semibold border ${
                     fitFrame
-                      ? 'border-[#B5F23D]/50 text-[#B5F23D] bg-[#B5F23D]/10'
+                      ? 'border-[#F5B544]/50 text-[#F5B544] bg-[#F5B544]/10'
                       : 'border-[#232B36] text-[#9AA7B4]'
                   }`}
                 >
@@ -627,7 +627,7 @@ export const EditorPage: React.FC<{
                       max={200}
                       value={zoomPct}
                       onChange={(e) => setZoomPct(Number(e.target.value))}
-                      className="w-20 accent-[#B5F23D]"
+                      className="w-20 accent-[#F5B544]"
                     />
                     <span className="text-[11.5px] tabular-nums text-[#9AA7B4]">{formatFaNumber(zoomPct)}٪</span>
                   </div>
@@ -637,7 +637,7 @@ export const EditorPage: React.FC<{
                   type="button"
                   onClick={() => (demoRunning ? simulatorBus.stopAutoDemo() : simulatorBus.startAutoDemo())}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[12px] font-bold ${
-                    demoRunning ? 'bg-[#FF5C5C]/20 text-[#FF5C5C]' : 'bg-[#171D26] text-[#B5F23D]'
+                    demoRunning ? 'bg-[#FF5C5C]/20 text-[#FF5C5C]' : 'bg-[#171D26] text-[#F5B544]'
                   }`}
                 >
                   {demoRunning ? <Square className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
@@ -679,7 +679,7 @@ export const EditorPage: React.FC<{
                   {safeArea && (
                     <div
                       aria-hidden="true"
-                      className="absolute pointer-events-none border border-dashed border-[#B5F23D]/35"
+                      className="absolute pointer-events-none border border-dashed border-[#F5B544]/35"
                       style={{ inset: '5%' }}
                     />
                   )}
@@ -688,14 +688,14 @@ export const EditorPage: React.FC<{
                   {snapGuides.x !== undefined && (
                     <div
                       aria-hidden="true"
-                      className="absolute inset-y-0 w-0.5 bg-[#B5F23D] pointer-events-none z-20"
+                      className="absolute inset-y-0 w-0.5 bg-[#F5B544] pointer-events-none z-20"
                       style={{ left: `${snapGuides.x}%` }}
                     />
                   )}
                   {snapGuides.y !== undefined && (
                     <div
                       aria-hidden="true"
-                      className="absolute inset-x-0 h-0.5 bg-[#B5F23D] pointer-events-none z-20"
+                      className="absolute inset-x-0 h-0.5 bg-[#F5B544] pointer-events-none z-20"
                       style={{ top: `${snapGuides.y}%` }}
                     />
                   )}
@@ -722,7 +722,7 @@ export const EditorPage: React.FC<{
                       transformOrigin: 'center center',
                       cursor: dragging ? 'grabbing' : 'grab',
                     }}
-                    className="group z-10 ring-1 ring-transparent hover:ring-[#B5F23D]/70 rounded-xl p-1"
+                    className="group z-10 ring-1 ring-transparent hover:ring-[#F5B544]/70 rounded-xl p-1"
                   >
                     <WidgetRenderer
                       config={widget}
@@ -739,7 +739,7 @@ export const EditorPage: React.FC<{
                         e.stopPropagation();
                         setScaling(true);
                       }}
-                      className="opacity-0 group-hover:opacity-100 absolute -bottom-2 -left-2 w-5 h-5 rounded-full bg-[#B5F23D] border-2 border-[#0B0D10] cursor-nwse-resize transition-opacity"
+                      className="opacity-0 group-hover:opacity-100 absolute -bottom-2 -left-2 w-5 h-5 rounded-full bg-[#F5B544] border-2 border-[#0B0D10] cursor-nwse-resize transition-opacity"
                     />
                   </div>
                 </div>
@@ -762,7 +762,7 @@ export const EditorPage: React.FC<{
                 <button
                   type="button"
                   onClick={() => setObsGuideOpen((o) => !o)}
-                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#B5F23D] hover:underline"
+                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#F5B544] hover:underline"
                 >
                   <span>{FA.editor.obsGuideTitle}</span>
                   <ChevronDown className={`w-3.5 h-3.5 transition-transform ${obsGuideOpen ? 'rotate-180' : ''}`} />
@@ -790,7 +790,7 @@ export const EditorPage: React.FC<{
                 <button
                   type="button"
                   onClick={handleCopyUrl}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#B5F23D] hover:bg-[#C4F661] text-[#0B0D10] text-[12.5px] font-extrabold"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#F5B544] hover:bg-[#FFC966] text-[#0B0D10] text-[12.5px] font-extrabold"
                 >
                   {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedUrl ? FA.gallery.copiedBtn : FA.gallery.copyLinkBtn}
@@ -882,7 +882,7 @@ export const EditorPage: React.FC<{
               ].map(([k, desc]) => (
                 <div key={k} className="flex items-center justify-between py-1.5 border-b border-[#232B36]/60">
                   <span className="text-[#9AA7B4]">{desc}</span>
-                  <kbd dir="ltr" className="px-2 py-0.5 rounded bg-[#0B0D10] border border-[#232B36] font-mono-code text-[12px] text-[#B5F23D]">
+                  <kbd dir="ltr" className="px-2 py-0.5 rounded bg-[#0B0D10] border border-[#232B36] font-mono-code text-[12px] text-[#F5B544]">
                     {k}
                   </kbd>
                 </div>

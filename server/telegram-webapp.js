@@ -16,19 +16,19 @@ function verifyInitData(initDataRaw, botToken, opts = {}) {
     return { ok: false, error: 'telegram_not_configured', message: 'توکن ربات تلگرام روی سرور تنظیم نشده است' };
   }
   if (!initDataRaw || typeof initDataRaw !== 'string' || initDataRaw.length > 8192) {
-    return { ok: false, error: 'telegram_auth_required', message: 'این کاکپیت فقط از داخل تلگرام باز می‌شود' };
+    return { ok: false, error: 'telegram_auth_required', message: 'این اتاق کنترل فقط از داخل تلگرام باز می‌شود' };
   }
 
   let params;
   try {
     params = new URLSearchParams(initDataRaw);
   } catch {
-    return { ok: false, error: 'telegram_auth_required', message: 'این کاکپیت فقط از داخل تلگرام باز می‌شود' };
+    return { ok: false, error: 'telegram_auth_required', message: 'این اتاق کنترل فقط از داخل تلگرام باز می‌شود' };
   }
 
   const hash = String(params.get('hash') || '').trim();
   if (!/^[a-f0-9]{64}$/i.test(hash)) {
-    return { ok: false, error: 'invalid_init_data', message: 'این کاکپیت فقط از داخل تلگرام باز می‌شود' };
+    return { ok: false, error: 'invalid_init_data', message: 'این اتاق کنترل فقط از داخل تلگرام باز می‌شود' };
   }
 
   const pairs = [];
@@ -37,7 +37,7 @@ function verifyInitData(initDataRaw, botToken, opts = {}) {
     pairs.push([k, v]);
   }
   if (!pairs.length) {
-    return { ok: false, error: 'invalid_init_data', message: 'این کاکپیت فقط از داخل تلگرام باز می‌شود' };
+    return { ok: false, error: 'invalid_init_data', message: 'این اتاق کنترل فقط از داخل تلگرام باز می‌شود' };
   }
   pairs.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   const dataCheckString = pairs.map(([k, v]) => `${k}=${v}`).join('\n');
@@ -46,7 +46,7 @@ function verifyInitData(initDataRaw, botToken, opts = {}) {
   const expected = crypto.createHmac('sha256', secretKey).update(dataCheckString).digest();
   const actual = Buffer.from(hash, 'hex');
   if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) {
-    return { ok: false, error: 'invalid_init_data', message: 'این کاکپیت فقط از داخل تلگرام باز می‌شود' };
+    return { ok: false, error: 'invalid_init_data', message: 'این اتاق کنترل فقط از داخل تلگرام باز می‌شود' };
   }
 
   const authDate = Number(params.get('auth_date'));

@@ -14,7 +14,7 @@ export interface SampleViewer {
 }
 
 export const SAMPLE_VIEWERS: SampleViewer[] = [
-  { username: 'sara_gamer', displayName: 'سارا_گیمر', color: '#B5F23D', badges: ['sub', 'vip'] },
+  { username: 'sara_gamer', displayName: 'سارا_گیمر', color: '#F5B544', badges: ['sub', 'vip'] },
   { username: 'amirreza_pro', displayName: 'امیررضا', color: '#4CC3FF', badges: ['mod', 'og'] },
   { username: 'night_owl_fa', displayName: 'night_owl_fa', color: '#FFC24B', badges: ['founder', 'sub'] },
   { username: 'maryam_play', displayName: 'مریم', color: '#FF7898', badges: ['sub'] },
@@ -95,7 +95,7 @@ export const SAMPLE_SONGS: SampleSong[] = [
     durationSec: 214,
     elapsedSec: 92,
     nextTitle: 'Night Drive — Synthwave Mix',
-    accent: '#B5F23D',
+    accent: '#F5B544',
   },
   {
     title: 'Midnight Horizon',
@@ -190,7 +190,7 @@ export const INITIAL_CHANNEL_POINT_REWARDS: ChannelPointReward[] = [
     id: 'rw_horn',
     title: 'پخش صدای بوق',
     cost: 500,
-    color: '#B5F23D',
+    color: '#F5B544',
     icon: 'volume',
     enabled: true,
     inputRequirement: 'none',

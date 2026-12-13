@@ -56,7 +56,7 @@ export const ChannelPointsBuilder: React.FC<{
       id: `rw_${Date.now().toString(36)}`,
       title: 'جایزه جدید',
       cost: 500,
-      color: '#B5F23D',
+      color: '#F5B544',
       icon: 'sparkles',
       enabled: true,
       inputRequirement: 'optional',
@@ -149,7 +149,7 @@ export const ChannelPointsBuilder: React.FC<{
             type="button"
             onClick={addNewReward}
             aria-label="افزودن جایزه جدید"
-            className="p-2 rounded-lg bg-[#B5F23D] text-[#0B0D10] hover:bg-[#C4F661] transition-colors"
+            className="p-2 rounded-lg bg-[#F5B544] text-[#0B0D10] hover:bg-[#FFC966] transition-colors"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -171,7 +171,7 @@ export const ChannelPointsBuilder: React.FC<{
                 key={rw.id}
                 className={`flex items-center justify-between gap-2 p-2.5 rounded-lg border transition-colors ${
                   active
-                    ? 'border-[#B5F23D] bg-[#B5F23D]/10'
+                    ? 'border-[#F5B544] bg-[#F5B544]/10'
                     : 'border-[#232B36] bg-[#0B0D10] hover:border-[#323D4D]'
                 }`}
               >
@@ -220,7 +220,7 @@ export const ChannelPointsBuilder: React.FC<{
               <button
                 type="button"
                 onClick={() => runActionChain(selected.actions)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#B5F23D] text-[#0B0D10] text-[12.5px] font-bold hover:bg-[#C4F661]"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#F5B544] text-[#0B0D10] text-[12.5px] font-bold hover:bg-[#FFC966]"
               >
                 <Play className="w-3.5 h-3.5" />
                 اجرای آزمایشی زنجیره
@@ -232,7 +232,7 @@ export const ChannelPointsBuilder: React.FC<{
         {/* Mini Stage */}
         <div className="relative h-52 rounded-xl border border-[#232B36] bg-checkerboard flex items-center justify-center p-4 overflow-hidden">
           {previewOverlay ? (
-            <div className="rounded-xl bg-[#12161C]/95 border border-[#B5F23D] px-5 py-4 text-center space-y-2 max-w-sm">
+            <div className="rounded-xl bg-[#12161C]/95 border border-[#F5B544] px-5 py-4 text-center space-y-2 max-w-sm">
               {previewOverlay.mediaSource && (
                 <div className="flex justify-center">
                   <BuiltinMediaArtwork source={previewOverlay.mediaSource} customUrl={previewOverlay.mediaUrl} size={64} />
@@ -240,7 +240,7 @@ export const ChannelPointsBuilder: React.FC<{
               )}
               {previewOverlay.text && <div className="text-[15px] font-extrabold text-[#F2F5F7]">{previewOverlay.text}</div>}
               {previewOverlay.chatMsg && (
-                <div className="text-[13px] text-[#B5F23D]">ربات چت: {previewOverlay.chatMsg}</div>
+                <div className="text-[13px] text-[#F5B544]">ربات چت: {previewOverlay.chatMsg}</div>
               )}
               {previewOverlay.webhookNote && (
                 <div className="text-[12px] text-[#4CC3FF]">{previewOverlay.webhookNote}</div>
@@ -294,7 +294,7 @@ export const ChannelPointsBuilder: React.FC<{
                         style={{
                           marginRight: `${leftPct}%`,
                           width: `${widthPct}%`,
-                          backgroundColor: active ? '#B5F23D' : hexToRgba(selected.color, 0.55),
+                          backgroundColor: active ? '#F5B544' : hexToRgba(selected.color, 0.55),
                         }}
                       />
                     </div>
@@ -358,7 +358,7 @@ export const ChannelPointsBuilder: React.FC<{
                     updateSelected({ actions: [...selected.actions, nextAct] });
                     e.target.value = '';
                   }}
-                  className="rounded-lg bg-[#171D26] border border-[#B5F23D]/50 px-2.5 py-1.5 text-[12px] font-bold text-[#B5F23D]"
+                  className="rounded-lg bg-[#171D26] border border-[#F5B544]/50 px-2.5 py-1.5 text-[12px] font-bold text-[#F5B544]"
                 >
                   <option value="">+ افزودن اکشن</option>
                   {(Object.keys(ACTION_LABELS) as RewardActionType[]).map((k) => (
@@ -388,7 +388,7 @@ export const ChannelPointsBuilder: React.FC<{
                           type="button"
                           onClick={() => runActionChain([{ ...act, delayMs: 0 }])}
                           aria-label="اجرای این اکشن"
-                          className="p-1.5 rounded text-[#B5F23D] hover:bg-[#171D26]"
+                          className="p-1.5 rounded text-[#F5B544] hover:bg-[#171D26]"
                         >
                           <Play className="w-3.5 h-3.5" />
                         </button>

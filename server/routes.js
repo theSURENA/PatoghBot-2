@@ -865,7 +865,7 @@ function setupWizardFor(channel) {
       id: 'donofa',
       step: 4,
       title: 'ثبت کلید Donofa',
-      desc: 'نمایش دونیت‌های زنده، حلقه هدف و تشکر خودکار در چت و کاکپیت.',
+      desc: 'نمایش دونیت‌های زنده، حلقه هدف و تشکر خودکار در چت و اتاق کنترل.',
       done: donofaOk,
       status: donofaOk ? 'done' : 'pending',
       checked_at: donofa.statusOf(id).last_sync_at || null,
@@ -1375,7 +1375,7 @@ api.get('/chat', (req, res) => {
 // timeout all need the mode switched off first.
 function requireNotViewOnly(req, res, next) {
   if (getSettings(req.channel.id).stream_safe === true) {
-    return res.status(409).json({ error: 'view_only', message: 'در حالت نگاه، اقدامات مادریشن غیرفعال است؛ اول حالت نگاه را از کاکپیت خاموش کنید' });
+    return res.status(409).json({ error: 'view_only', message: 'در حالت نگاه، اقدامات مادریشن غیرفعال است؛ اول حالت نگاه را از اتاق کنترل خاموش کنید' });
   }
   next();
 }
@@ -2253,7 +2253,7 @@ api.post('/points/adjust', (req, res) => {
 // admin-routes), else clear the cookie. Lands back on /admin.
 api.post('/view-as/exit', (req, res) => {
   if (req.role !== 'admin') return res.status(403).json({ error: 'forbidden', message: 'حالت ادمین فعال نیست' });
-  auditReq(req, 'admin_view_exit', 'خروج ادمین از داشبورد/کاکپیت کانال');
+  auditReq(req, 'admin_view_exit', 'خروج ادمین از داشبورد/اتاق کنترل کانال');
   session.deleteSession(req);
   const cookies = [];
   const prev = readCookie(req, 'pb_prev_session');
@@ -2329,7 +2329,7 @@ function requireTgChannel(req, res, next) {
   if (!adminStore.isFlagEnabled('telegram_bot')) {
     return res.status(503).json({
       error: 'feature_disabled',
-      message: 'ربات و کاکپیت تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است',
+      message: 'ربات و اتاق کنترل تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است',
     });
   }
   const initData = String(req.get('x-telegram-init-data') || '').trim();
@@ -2337,7 +2337,7 @@ function requireTgChannel(req, res, next) {
   if (!verified.ok) {
     return res.status(401).json({
       error: verified.error || 'telegram_auth_required',
-      message: verified.message || 'این کاکپیت فقط از داخل تلگرام باز می‌شود',
+      message: verified.message || 'این اتاق کنترل فقط از داخل تلگرام باز می‌شود',
     });
   }
   const requestedChannelId = Number(req.get('x-channel-id') || req.query.channel_id) || null;

@@ -5,13 +5,13 @@
 // استایل‌ها با CSSOM داده می‌شوند چون CSP سایت استایل inline را نمی‌پذیرد.
 (function () {
   'use strict';
-  var ACCENT = '#B5F23D';
+  var ACCENT = '#F5B544';
   var BG = '#0B0D10';
   var SURFACE = '#14181d';
   var BORDER = 'rgba(255,255,255,.12)';
   // نوع اعلان: رنگ و برچسب فارسی هر نوع (هماهنگ با توکن‌های سایت: --amber/--blue).
   var KIND_META = {
-    info: { color: '#B5F23D', bg: 'rgba(181,242,61,.12)', border: 'rgba(181,242,61,.35)', label: 'اطلاع‌رسانی' },
+    info: { color: '#F5B544', bg: 'rgba(245,181,68,.12)', border: 'rgba(245,181,68,.35)', label: 'اطلاع‌رسانی' },
     warning: { color: '#FBBF24', bg: 'rgba(251,191,36,.12)', border: 'rgba(251,191,36,.35)', label: 'هشدار' },
     update: { color: '#60A5FA', bg: 'rgba(96,165,250,.12)', border: 'rgba(96,165,250,.35)', label: 'به‌روزرسانی' },
   };
@@ -135,7 +135,7 @@
       var item = el('button');
       item.type = 'button';
       st(item, {
-        display: 'block', width: '100%', textAlign: 'right', background: it.is_read ? 'transparent' : 'rgba(181,242,61,.07)',
+        display: 'block', width: '100%', textAlign: 'right', background: it.is_read ? 'transparent' : 'rgba(245,181,68,.07)',
         border: 'none', borderBottom: '1px solid ' + BORDER, color: '#f2f2f2',
         padding: '12px 14px', cursor: 'pointer', fontFamily: 'inherit',
       });

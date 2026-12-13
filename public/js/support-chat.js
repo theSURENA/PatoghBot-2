@@ -10,7 +10,7 @@
   // Site design tokens (public/css/app.css :root) — referenced, not copied,
   // so the widget always matches the whole site UI.
   var ACCENT = 'var(--g)';
-  var ACCENT_GRADIENT = 'linear-gradient(180deg,#C4F857 0%,#B5F23D 55%,#9AD824 100%)';
+  var ACCENT_GRADIENT = 'linear-gradient(180deg,#FFC966 0%,#F5B544 55%,#E09A2B 100%)';
   var INK = 'var(--g-ink)';
   var BG = 'var(--bg)';
   var SURFACE = 'var(--glass-elevated)';

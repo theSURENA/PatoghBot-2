@@ -65,7 +65,7 @@ test('Persian formatting and template interpolation work accurately', () => {
 });
 
 test('hex validation, range clamping, contrast check, and profanity filter', () => {
-  assert.equal(isValidHexColor('#B5F23D'), true);
+  assert.equal(isValidHexColor('#F5B544'), true);
   assert.equal(isValidHexColor('#ZZZ'), false);
   assert.deepEqual(clampRange(150, 10, 100), { value: 100, clamped: true });
   assert.deepEqual(clampRange(50, 10, 100), { value: 50, clamped: false });

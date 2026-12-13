@@ -16,9 +16,9 @@ export const BASE_DESIGN: WidgetDesign = {
     backgroundOpacity: 0.92,
     text: '#F2F5F7',
     muted: '#9AA7B4',
-    accent: '#B5F23D',
-    border: '#B5F23D',
-    progress: '#B5F23D',
+    accent: '#F5B544',
+    border: '#F5B544',
+    progress: '#F5B544',
     shadow: '#000000',
   },
   gradient: null,
@@ -83,7 +83,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'اسکین امضایی پاتوق‌بات؛ تیره با قاب لایم و ورود فنری',
     design: {
       skin: 'patogh-lime',
-      colors: { background: '#12161C', backgroundOpacity: 0.92, text: '#F2F5F7', muted: '#9AA7B4', accent: '#B5F23D', border: '#B5F23D', progress: '#B5F23D', shadow: '#000000' },
+      colors: { background: '#12161C', backgroundOpacity: 0.92, text: '#F2F5F7', muted: '#9AA7B4', accent: '#F5B544', border: '#F5B544', progress: '#F5B544', shadow: '#000000' },
       shape: { ...BASE_DESIGN.shape, radius: 18, borderWidth: 1, padding: 20 },
       typography: { ...BASE_DESIGN.typography, fontFamily: 'Vazirmatn', fontWeight: 800 },
       animation: { ...BASE_DESIGN.animation, enter: 'pop', easing: 'spring' },
@@ -95,7 +95,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'سفید مات، ساده و بسیار خوانا روی صحنه‌های تیره',
     design: {
       skin: 'clean',
-      colors: { background: '#FFFFFF', backgroundOpacity: 0.96, text: '#14181D', muted: '#52606D', accent: '#B5F23D', border: '#E4E7EB', progress: '#14181D', shadow: '#000000' },
+      colors: { background: '#FFFFFF', backgroundOpacity: 0.96, text: '#14181D', muted: '#52606D', accent: '#F5B544', border: '#E4E7EB', progress: '#14181D', shadow: '#000000' },
       shape: { ...BASE_DESIGN.shape, radius: 12, borderWidth: 0, padding: 18 },
       typography: { ...BASE_DESIGN.typography, fontWeight: 700 },
       animation: { ...BASE_DESIGN.animation, enter: 'fade', easing: 'ease-out' },
@@ -107,7 +107,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'تم روشن مات با گوشه‌های نرم و حس دوستانه',
     design: {
       skin: 'clean-radius',
-      colors: { background: '#F4F7FA', backgroundOpacity: 0.95, text: '#12161C', muted: '#5A6775', accent: '#B5F23D', border: '#DCE3EB', progress: '#12161C' },
+      colors: { background: '#F4F7FA', backgroundOpacity: 0.95, text: '#12161C', muted: '#5A6775', accent: '#F5B544', border: '#DCE3EB', progress: '#12161C' },
       shape: { ...BASE_DESIGN.shape, radius: 26, borderWidth: 1, padding: 20 },
       animation: { ...BASE_DESIGN.animation, enter: 'slide-up', easing: 'spring' },
     },
@@ -118,7 +118,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'بدون کادر مزاحم، فقط تایپوگرافی دقیق و سایه متنی',
     design: {
       skin: 'minimal',
-      colors: { background: '#0B0D10', backgroundOpacity: 0.35, text: '#F2F5F7', muted: '#B8C4D0', accent: '#B5F23D', border: '#232B36', progress: '#B5F23D' },
+      colors: { background: '#0B0D10', backgroundOpacity: 0.35, text: '#F2F5F7', muted: '#B8C4D0', accent: '#F5B544', border: '#232B36', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 10, borderWidth: 0, padding: 14, boxShadow: { enabled: false, color: '#000000', blur: 0, spread: 0, x: 0, y: 0 } },
       typography: { ...BASE_DESIGN.typography, shadow: { color: '#000000', blur: 8, x: 0, y: 2 } },
       animation: { ...BASE_DESIGN.animation, enter: 'fade', easing: 'ease-out' },
@@ -130,7 +130,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'لبه‌های کاملاً صاف و چیدمان منظم کاکپیتی',
     design: {
       skin: 'minimal-square',
-      colors: { background: '#10141A', backgroundOpacity: 0.88, text: '#F2F5F7', muted: '#9AA7B4', accent: '#B5F23D', border: '#2B3544', progress: '#B5F23D' },
+      colors: { background: '#10141A', backgroundOpacity: 0.88, text: '#F2F5F7', muted: '#9AA7B4', accent: '#F5B544', border: '#2B3544', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 2, borderWidth: 1, padding: 16 },
       animation: { ...BASE_DESIGN.animation, enter: 'slide-right', easing: 'ease-out' },
     },
@@ -141,7 +141,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'شیشه شفاف و مات‌شده مناسب روی بازی و وب‌کم',
     design: {
       skin: 'glass',
-      colors: { background: '#FFFFFF', backgroundOpacity: 0.12, text: '#FFFFFF', muted: '#DCE4EC', accent: '#B5F23D', border: '#FFFFFF', progress: '#B5F23D' },
+      colors: { background: '#FFFFFF', backgroundOpacity: 0.12, text: '#FFFFFF', muted: '#DCE4EC', accent: '#F5B544', border: '#FFFFFF', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 20, borderWidth: 1, padding: 20 },
       typography: { ...BASE_DESIGN.typography, shadow: { color: '#000000', blur: 6, x: 0, y: 1 } },
       animation: { ...BASE_DESIGN.animation, enter: 'zoom', easing: 'ease-out' },
@@ -154,7 +154,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'شیشه دودی تیره با انعکاس ظریف در لبه بالا',
     design: {
       skin: 'glass-panel',
-      colors: { background: '#0E1319', backgroundOpacity: 0.58, text: '#F2F5F7', muted: '#B0BCC8', accent: '#B5F23D', border: '#384658', progress: '#B5F23D' },
+      colors: { background: '#0E1319', backgroundOpacity: 0.58, text: '#F2F5F7', muted: '#B0BCC8', accent: '#F5B544', border: '#384658', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 16, borderWidth: 1, padding: 18 },
     },
     frameClass: 'skin-glass-panel',
@@ -165,7 +165,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'نوار تأکید عمودی در لبه شروع با ریتم ورود سریع',
     design: {
       skin: 'neon-rail',
-      colors: { background: '#0D1017', backgroundOpacity: 0.94, text: '#F2F5F7', muted: '#9AA7B4', accent: '#B5F23D', border: '#2A3442', progress: '#B5F23D' },
+      colors: { background: '#0D1017', backgroundOpacity: 0.94, text: '#F2F5F7', muted: '#9AA7B4', accent: '#F5B544', border: '#2A3442', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 6, borderWidth: 1, padding: 18 },
       animation: { ...BASE_DESIGN.animation, enter: 'slide-right', easing: 'ease-out' },
     },
@@ -177,7 +177,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'کادر کپسولی با حلقه چرخان دور آواتار یا آیکون',
     design: {
       skin: 'orbit',
-      colors: { background: '#11161E', backgroundOpacity: 0.9, text: '#F2F5F7', muted: '#9AA7B4', accent: '#B5F23D', border: '#2C3746', progress: '#B5F23D' },
+      colors: { background: '#11161E', backgroundOpacity: 0.9, text: '#F2F5F7', muted: '#9AA7B4', accent: '#F5B544', border: '#2C3746', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 48, pill: true, borderWidth: 1, padding: 18 },
       animation: { ...BASE_DESIGN.animation, enter: 'pop', easing: 'spring' },
     },
@@ -189,7 +189,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'پس‌زمینه نقطه‌ای فنی با موج تپش هنگام رویداد',
     design: {
       skin: 'pulse-grid',
-      colors: { background: '#0D1117', backgroundOpacity: 0.94, text: '#F2F5F7', muted: '#8E9CA9', accent: '#B5F23D', border: '#27313E', progress: '#B5F23D' },
+      colors: { background: '#0D1117', backgroundOpacity: 0.94, text: '#F2F5F7', muted: '#8E9CA9', accent: '#F5B544', border: '#27313E', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 14, borderWidth: 1, padding: 20 },
     },
     frameClass: 'skin-pulse-grid',
@@ -200,7 +200,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'کرم گرم با لبه‌های برش بلیت و خط نقطه‌چین',
     design: {
       skin: 'ticket',
-      colors: { background: '#F6F1E7', backgroundOpacity: 0.98, text: '#1C1A15', muted: '#645D4E', accent: '#B5F23D', border: '#D4CBB8', progress: '#1C1A15' },
+      colors: { background: '#F6F1E7', backgroundOpacity: 0.98, text: '#1C1A15', muted: '#645D4E', accent: '#F5B544', border: '#D4CBB8', progress: '#1C1A15' },
       shape: { ...BASE_DESIGN.shape, radius: 14, borderWidth: 1, padding: 20 },
       animation: { ...BASE_DESIGN.animation, enter: 'slide-up', easing: 'spring' },
     },
@@ -212,7 +212,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'بلیت تیره گرافیتی با شماره سریال و خط برش لایم',
     design: {
       skin: 'ticket-rush',
-      colors: { background: '#161A20', backgroundOpacity: 0.96, text: '#F5F7FA', muted: '#99A4B0', accent: '#B5F23D', border: '#353F4E', progress: '#B5F23D' },
+      colors: { background: '#161A20', backgroundOpacity: 0.96, text: '#F5F7FA', muted: '#99A4B0', accent: '#F5B544', border: '#353F4E', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 12, borderWidth: 1, padding: 18 },
     },
     frameClass: 'skin-ticket-rush',
@@ -223,7 +223,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'خاکستری سنگی مات با کنتراست ملایم و حرفه‌ای',
     design: {
       skin: 'slate',
-      colors: { background: '#1E242E', backgroundOpacity: 0.94, text: '#EEF2F6', muted: '#A3B0BE', accent: '#B5F23D', border: '#343E4D', progress: '#B5F23D' },
+      colors: { background: '#1E242E', backgroundOpacity: 0.94, text: '#EEF2F6', muted: '#A3B0BE', accent: '#F5B544', border: '#343E4D', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 14, borderWidth: 1, padding: 18 },
     },
   },
@@ -233,7 +233,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'زاویه‌های صفر و حاشیه دوپیکسلی قاطع',
     design: {
       skin: 'sharp',
-      colors: { background: '#0E1116', backgroundOpacity: 0.95, text: '#F2F5F7', muted: '#9AA7B4', accent: '#B5F23D', border: '#B5F23D', progress: '#B5F23D' },
+      colors: { background: '#0E1116', backgroundOpacity: 0.95, text: '#F2F5F7', muted: '#9AA7B4', accent: '#F5B544', border: '#F5B544', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 0, borderWidth: 2, padding: 18 },
     },
   },
@@ -243,7 +243,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'کادر نرم و گرد با حاشیه ظریف و فضای تنفس بالا',
     design: {
       skin: 'radius',
-      colors: { background: '#151A22', backgroundOpacity: 0.92, text: '#F2F5F7', muted: '#9AA7B4', accent: '#B5F23D', border: '#2D3746', progress: '#B5F23D' },
+      colors: { background: '#151A22', backgroundOpacity: 0.92, text: '#F2F5F7', muted: '#9AA7B4', accent: '#F5B544', border: '#2D3746', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 30, borderWidth: 1, padding: 22 },
     },
   },
@@ -283,7 +283,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'پس‌زمینه تیره با نوار طیف رنگی زنده در حاشیه',
     design: {
       skin: 'rainbow',
-      colors: { background: '#12151C', backgroundOpacity: 0.94, text: '#F5F7FA', muted: '#AAB5C2', accent: '#B5F23D', border: '#3E4858', progress: '#B5F23D' },
+      colors: { background: '#12151C', backgroundOpacity: 0.94, text: '#F5F7FA', muted: '#AAB5C2', accent: '#F5B544', border: '#3E4858', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 18, borderWidth: 2, padding: 20 },
     },
     frameClass: 'skin-rainbow',
@@ -339,7 +339,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'کادر فشرده نشان‌مانند با پرش کشسانی سریع',
     design: {
       skin: 'badge-pop',
-      colors: { background: '#171D26', backgroundOpacity: 0.95, text: '#F2F5F7', muted: '#9AA7B4', accent: '#B5F23D', border: '#334052', progress: '#B5F23D' },
+      colors: { background: '#171D26', backgroundOpacity: 0.95, text: '#F2F5F7', muted: '#9AA7B4', accent: '#F5B544', border: '#334052', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 36, pill: true, borderWidth: 2, padding: 16 },
       animation: { ...BASE_DESIGN.animation, enter: 'elastic', easing: 'spring' },
     },
@@ -420,7 +420,7 @@ export const SKINS: SkinDefinition[] = [
     descriptionFa: 'مخصوص هدف و پیشرفت؛ عدد بزرگ غلتان با موج لایم',
     design: {
       skin: 'xp-surge',
-      colors: { background: '#0D1014', backgroundOpacity: 0.95, text: '#F2F5F7', muted: '#9AA7B4', accent: '#B5F23D', border: '#2D3A24', progress: '#B5F23D' },
+      colors: { background: '#0D1014', backgroundOpacity: 0.95, text: '#F2F5F7', muted: '#9AA7B4', accent: '#F5B544', border: '#2D3A24', progress: '#F5B544' },
       shape: { ...BASE_DESIGN.shape, radius: 16, borderWidth: 1, padding: 20 },
       typography: { ...BASE_DESIGN.typography, fontWeight: 900 },
     },

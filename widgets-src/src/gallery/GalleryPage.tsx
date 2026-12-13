@@ -212,7 +212,7 @@ export const GalleryPage: React.FC<{
         <section className="pb-studio-banner rounded-2xl p-4 md:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-extrabold text-[#D9F99D] bg-[#B5F23D]/15 border border-[#B5F23D]/35 px-2.5 py-0.5 rounded-full">
+              <span className="text-[11px] font-extrabold text-[#FFE3AC] bg-[#F5B544]/15 border border-[#F5B544]/35 px-2.5 py-0.5 rounded-full">
                 استودیو OBS
               </span>
               <span className="text-[12px] text-[#9AA7B4] tabular-nums">
@@ -233,7 +233,7 @@ export const GalleryPage: React.FC<{
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={FA.nav.searchPlaceholder}
               aria-label={FA.nav.searchPlaceholder}
-              className="w-full rounded-xl bg-[#0B0D10]/70 border border-white/15 focus:border-[#B5F23D] focus:outline-none pr-9 pl-9 py-2.5 text-[13.5px] text-[#F2F5F7] placeholder:text-[#66727F]"
+              className="w-full rounded-xl bg-[#0B0D10]/70 border border-white/15 focus:border-[#F5B544] focus:outline-none pr-9 pl-9 py-2.5 text-[13.5px] text-[#F2F5F7] placeholder:text-[#66727F]"
             />
             {searchQuery && (
               <button
@@ -261,7 +261,7 @@ export const GalleryPage: React.FC<{
                   aria-selected={active}
                   onClick={() => setActiveCategory(cat)}
                   className={`relative px-3 py-2 rounded-lg text-[13px] font-bold whitespace-nowrap shrink-0 transition-colors min-h-[40px] ${
-                    active ? 'text-[#B5F23D] bg-[#171D26]' : 'text-[#9AA7B4] hover:text-[#F2F5F7]'
+                    active ? 'text-[#F5B544] bg-[#171D26]' : 'text-[#9AA7B4] hover:text-[#F2F5F7]'
                   }`}
                 >
                   <span>{FA.categories[cat]}</span>
@@ -269,7 +269,7 @@ export const GalleryPage: React.FC<{
                     ({formatFaNumber(categoryCounts[cat])})
                   </span>
                   {active && (
-                    <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-[#B5F23D]" />
+                    <span className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-[#F5B544]" />
                   )}
                 </button>
               );
@@ -291,7 +291,7 @@ export const GalleryPage: React.FC<{
                 type="button"
                 onClick={() => setFilterMineOnly(true)}
                 className={`px-2.5 py-1.5 rounded-md text-[12px] font-semibold transition-colors whitespace-nowrap ${
-                  filterMineOnly ? 'bg-[#171D26] text-[#B5F23D]' : 'text-[#9AA7B4]'
+                  filterMineOnly ? 'bg-[#171D26] text-[#F5B544]' : 'text-[#9AA7B4]'
                 }`}
               >
                 {FA.gallery.filterMine}
@@ -325,7 +325,7 @@ export const GalleryPage: React.FC<{
           {widgets.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#232B36] bg-[#12161C]/60 p-8 text-center space-y-3">
               <div className="w-11 h-11 rounded-xl bg-[#171D26] border border-[#232B36] mx-auto flex items-center justify-center">
-                <Sparkles className="w-5 h-5 text-[#B5F23D]" />
+                <Sparkles className="w-5 h-5 text-[#F5B544]" />
               </div>
               <div className="space-y-1">
                 <div className="text-[15px] font-bold text-[#F2F5F7]">{FA.gallery.emptyTitle}</div>
@@ -334,7 +334,7 @@ export const GalleryPage: React.FC<{
               <button
                 type="button"
                 onClick={() => setPresetModalItem(WIDGET_CATALOG[0])}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#B5F23D] text-[#0B0D10] text-[13px] font-extrabold"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F5B544] text-[#0B0D10] text-[13px] font-extrabold"
               >
                 <Plus className="w-4 h-4" />
                 ساخت اولین ویجت
@@ -354,7 +354,7 @@ export const GalleryPage: React.FC<{
                 return (
                   <article
                     key={w.id}
-                    className="pb-studio-card rounded-2xl hover:border-[#B5F23D]/45 transition-all duration-200 hover:-translate-y-0.5 flex flex-col overflow-hidden"
+                    className="pb-studio-card rounded-2xl hover:border-[#F5B544]/45 transition-all duration-200 hover:-translate-y-0.5 flex flex-col overflow-hidden"
                   >
                     {/* Live scaled preview */}
                     <div className="relative h-44 bg-checkerboard border-b border-[#232B36] flex items-center justify-center p-3 overflow-hidden">
@@ -386,7 +386,7 @@ export const GalleryPage: React.FC<{
                                     setRenamingId(null);
                                   }
                                 }}
-                                className="w-full rounded-lg bg-[#0B0D10] border border-[#B5F23D] px-2.5 py-1 text-[13.5px] font-bold text-[#F2F5F7]"
+                                className="w-full rounded-lg bg-[#0B0D10] border border-[#F5B544] px-2.5 py-1 text-[13.5px] font-bold text-[#F2F5F7]"
                               />
                               <button
                                 type="button"
@@ -397,7 +397,7 @@ export const GalleryPage: React.FC<{
                                   }
                                   setRenamingId(null);
                                 }}
-                                className="p-1.5 rounded-lg bg-[#B5F23D] text-[#0B0D10]"
+                                className="p-1.5 rounded-lg bg-[#F5B544] text-[#0B0D10]"
                               >
                                 <Check className="w-3.5 h-3.5" />
                               </button>
@@ -420,7 +420,7 @@ export const GalleryPage: React.FC<{
                           aria-label={`فعال‌سازی ${w.name}`}
                           onClick={() => onUpdateWidget({ ...w, enabled: !w.enabled, updatedAt: new Date().toISOString() })}
                           className={`relative w-10 h-5.5 rounded-full transition-colors shrink-0 ${
-                            w.enabled ? 'bg-[#B5F23D]' : 'bg-[#232B36]'
+                            w.enabled ? 'bg-[#F5B544]' : 'bg-[#232B36]'
                           }`}
                         >
                           <span
@@ -461,7 +461,7 @@ export const GalleryPage: React.FC<{
                           <button
                             type="button"
                             onClick={() => onOpenEditor(w.id)}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#B5F23D] hover:bg-[#C4F661] text-[#0B0D10] text-[12.5px] font-extrabold min-h-[40px]"
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#F5B544] hover:bg-[#FFC966] text-[#0B0D10] text-[12.5px] font-extrabold min-h-[40px]"
                           >
                             <Pencil className="w-3.5 h-3.5" />
                             {FA.gallery.editBtn}
@@ -479,7 +479,7 @@ export const GalleryPage: React.FC<{
                             type="button"
                             onClick={() => simulatorBus.triggerTestForWidgetType(w.type)}
                             aria-label={`تست ${w.name}`}
-                            className="inline-flex items-center gap-1 py-2 px-2.5 rounded-xl bg-[#171D26] hover:bg-[#232B36] border border-[#232B36] text-[12px] font-semibold text-[#B5F23D] min-h-[40px]"
+                            className="inline-flex items-center gap-1 py-2 px-2.5 rounded-xl bg-[#171D26] hover:bg-[#232B36] border border-[#232B36] text-[12px] font-semibold text-[#F5B544] min-h-[40px]"
                           >
                             <Play className="w-3.5 h-3.5" />
                             {FA.gallery.testBtn}
@@ -573,7 +573,7 @@ export const GalleryPage: React.FC<{
                   setActiveCategory('all');
                   setFilterMineOnly(false);
                 }}
-                className="px-4 py-2 rounded-xl bg-[#B5F23D] text-[#0B0D10] text-[13px] font-bold"
+                className="px-4 py-2 rounded-xl bg-[#F5B544] text-[#0B0D10] text-[13px] font-bold"
               >
                 {FA.nav.clearSearch}
               </button>
@@ -599,7 +599,7 @@ export const GalleryPage: React.FC<{
                       }
                     }}
                     onMouseLeave={() => setHoveredType(null)}
-                    className={`pb-studio-card rounded-2xl hover:border-[#B5F23D]/60 transition-all duration-200 hover:-translate-y-0.5 flex flex-col overflow-hidden ${
+                    className={`pb-studio-card rounded-2xl hover:border-[#F5B544]/60 transition-all duration-200 hover:-translate-y-0.5 flex flex-col overflow-hidden ${
                       item.featured ? 'md:col-span-2' : ''
                     }`}
                   >
@@ -638,7 +638,7 @@ export const GalleryPage: React.FC<{
                           {count > 0 && (
                             <>
                               <span aria-hidden="true">·</span>
-                              <span className="text-[#B5F23D] font-bold">
+                              <span className="text-[#F5B544] font-bold">
                                 {FA.gallery.instancesCount(formatFaNumber(count))}
                               </span>
                             </>
@@ -650,7 +650,7 @@ export const GalleryPage: React.FC<{
                         <button
                           type="button"
                           onClick={() => setPresetModalItem(item)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#B5F23D] hover:bg-[#C4F661] text-[#0B0D10] text-[13px] font-extrabold transition-transform active:translate-y-px min-h-[42px]"
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#F5B544] hover:bg-[#FFC966] text-[#0B0D10] text-[13px] font-extrabold transition-transform active:translate-y-px min-h-[42px]"
                         >
                           <Plus className="w-4 h-4" />
                           {FA.gallery.createBtn}
@@ -706,7 +706,7 @@ export const GalleryPage: React.FC<{
                     key={preset.id}
                     type="button"
                     onClick={() => handleCreateFromPreset(presetModalItem, preset)}
-                    className="text-right rounded-xl border border-[#232B36] bg-[#0B0D10] hover:border-[#B5F23D] transition-all overflow-hidden flex flex-col"
+                    className="text-right rounded-xl border border-[#232B36] bg-[#0B0D10] hover:border-[#F5B544] transition-all overflow-hidden flex flex-col"
                   >
                     <div className="h-28 w-full bg-checkerboard border-b border-[#232B36] flex items-center justify-center p-2 overflow-hidden">
                       <div className="pointer-events-none scale-[0.52] origin-center">
@@ -784,9 +784,9 @@ export const GalleryPage: React.FC<{
             <button
               type="button"
               onClick={() => importFileRef.current?.click()}
-              className="w-full py-2.5 px-4 rounded-xl border border-dashed border-[#323D4D] hover:border-[#B5F23D] bg-[#0B0D10] text-[13px] font-semibold text-[#F2F5F7] flex items-center justify-center gap-2"
+              className="w-full py-2.5 px-4 rounded-xl border border-dashed border-[#323D4D] hover:border-[#F5B544] bg-[#0B0D10] text-[13px] font-semibold text-[#F2F5F7] flex items-center justify-center gap-2"
             >
-              <Upload className="w-4 h-4 text-[#B5F23D]" />
+              <Upload className="w-4 h-4 text-[#F5B544]" />
               انتخاب فایل JSON از سیستم
             </button>
 
@@ -796,7 +796,7 @@ export const GalleryPage: React.FC<{
               value={importJsonText}
               onChange={(e) => setImportJsonText(e.target.value)}
               placeholder='{"schemaVersion": 1, "type": "alerts", ...}'
-              className="w-full rounded-xl bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none p-3 text-[12px] font-mono-code text-[#F2F5F7]"
+              className="w-full rounded-xl bg-[#0B0D10] border border-[#232B36] focus:border-[#F5B544] focus:outline-none p-3 text-[12px] font-mono-code text-[#F2F5F7]"
             />
 
             {importErrors.length > 0 && (
@@ -821,7 +821,7 @@ export const GalleryPage: React.FC<{
                 type="button"
                 disabled={!importJsonText.trim()}
                 onClick={() => handleImportSubmit(importJsonText)}
-                className="px-4 py-2 rounded-xl bg-[#B5F23D] text-[#0B0D10] text-[13px] font-extrabold disabled:opacity-40"
+                className="px-4 py-2 rounded-xl bg-[#F5B544] text-[#0B0D10] text-[13px] font-extrabold disabled:opacity-40"
               >
                 وارد کردن ویجت
               </button>
