@@ -1,26 +1,38 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   ArrowRight,
+  Check,
+  ChevronDown,
+  ChevronUp,
   Gift,
   HeartHandshake,
   MessageSquare,
+  Pencil,
   Pin,
   Radio,
+  RefreshCw,
+  Reply,
   Send,
   ShieldCheck,
+  Smile,
   Sparkles,
   Trash2,
+  TrendingUp,
   Users,
+  X,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
-import type { ObsDockConfig, WidgetThemePack } from '../types/patogh';
+import type { ChatBadge, ChatMessage, ObsDockConfig, StreamEvent, WidgetThemePack } from '../types/patogh';
 import {
   filterChatMessages,
   formatFaNumber,
   formatLocalTimeFa,
   formatToman,
 } from '../utils/formatters';
+import { searchGameCategories } from '../data/gameCategories';
 import { Bdi } from '../components/ui/Bdi';
+import { ChatMessageText, EmotePickerPanel, KICK_EMOTES } from '../components/chat/KickEmotes';
 
 interface ObsMonitorDockPreviewProps {
   config?: ObsDockConfig;
@@ -70,7 +82,9 @@ const THEME_STYLES: Record<
 
 function resolveConfigFromQuery(fallback: ObsDockConfig): ObsDockConfig {
   if (typeof window === 'undefined') return fallback;
-  const search = window.location.search || (window.location.hash.includes('?') ? `?${window.location.hash.split('?')[1]}` : '');
+  const search =
+    window.location.search ||
+    (window.location.hash.includes('?') ? `?${window.location.hash.split('?')[1]}` : '');
   if (!search) return fallback;
   const params = new URLSearchParams(search);
   const theme = params.get('theme') as WidgetThemePack | null;
@@ -96,6 +110,59 @@ function resolveConfigFromQuery(fallback: ObsDockConfig): ObsDockConfig {
   };
 }
 
+// Real Kick emotes must be sent as [emote:id:name]; invented Patogh codes
+// stay plain text (they only render inside Patogh surfaces).
+function emoteToken(code: string): string {
+  const def = KICK_EMOTES.find((e) => e.code === code);
+  return def?.kickStyle ? `[emote:${def.id}:${def.code}]` : code;
+}
+
+async function postJson(path: string, body: Record<string, unknown>) {
+  const res = await fetch(path, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => null);
+  return { ok: res.ok, data };
+}
+
+// Monitor chat rows (server/monitor.js): badges are [{type,text}], color
+// and reply fields come straight from chat_messages.
+function mapMonitorChat(rows: any[]): ChatMessage[] {
+  const badgeMap: Record<string, ChatBadge> = {
+    broadcaster: 'streamer',
+    moderator: 'mod',
+    vip: 'vip',
+    subscriber: 'sub',
+    founder: 'sub',
+    og: 'sub',
+    bot: 'bot',
+  };
+  return rows.map((m) => {
+    const badges: ChatBadge[] = [];
+    for (const b of Array.isArray(m.badges) ? m.badges : []) {
+      const mapped = badgeMap[String(typeof b === 'string' ? b : b?.type || '').toLowerCase()];
+      if (mapped && !badges.includes(mapped)) badges.push(mapped);
+    }
+    const username = String(m.username || '');
+    return {
+      id: String(m.id),
+      username,
+      displayName: username,
+      nameColor: typeof m.color === 'string' && m.color ? m.color : '#F5B544',
+      avatarInitials: username.slice(0, 2).toUpperCase() || '?',
+      text: String(m.content || ''),
+      timestampMs: Number(m.created_at) || Date.now(),
+      badges,
+      replyTo: m.reply_to_username
+        ? { username: String(m.reply_to_username), text: String(m.reply_to_content || '') }
+        : undefined,
+    };
+  });
+}
+
 export function ObsMonitorDockPreview({
   config,
   embedded = false,
@@ -104,8 +171,12 @@ export function ObsMonitorDockPreview({
   const {
     obsDockConfig,
     streamMeta,
+    peakViewers,
+    refreshControlRoom,
+    updateStreamMeta,
     chatMessages,
     events,
+    donations,
     donationGoal,
     sendChatMessage,
     deleteChatMessage,
@@ -119,51 +190,356 @@ export function ObsMonitorDockPreview({
   );
 
   const palette = THEME_STYLES[effective.theme] ?? THEME_STYLES['amber-glass'];
+
   const [draft, setDraft] = useState('');
+  const [replyingTo, setReplyingTo] = useState<(NonNullable<ChatMessage['replyTo']> & { id?: string }) | null>(null);
+  const [emotesOpen, setEmotesOpen] = useState(false);
+
+  // Header live title & category editor
+  const [editingHeader, setEditingHeader] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(streamMeta.title);
+  const [catDraft, setCatDraft] = useState(streamMeta.category);
+  const [refreshing, setRefreshing] = useState(false);
+  const [headerError, setHeaderError] = useState<string | null>(null);
+
+  // Auto-scroll + scroll-up "پیام جدید" jump button
+  const feedRef = useRef<HTMLDivElement>(null);
+  const [autoScroll, setAutoScroll] = useState(true);
+  const [pendingUnread, setPendingUnread] = useState(0);
+  const prevLenRef = useRef(0);
+
+  // Highlight newly arriving messages for ~5s
+  const seenMsgIdsRef = useRef<Set<string>>(new Set());
+  const [highlightedMsgIds, setHighlightedMsgIds] = useState<Record<string, number>>({});
+
+  // Events expansion & highlighted new donation alert
+  const [eventsExpanded, setEventsExpanded] = useState(true);
+  const lastDonationIdRef = useRef<string | null>(null);
+  const [freshDonation, setFreshDonation] = useState<{ id: string; donorName: string; amount: number; message: string } | null>(null);
 
   // Real dock data: when opened with the private monitor token
-  // (/monitor.html?token=...), poll /api/monitor/data and send via
-  // /api/monitor/send. Without a token this is the dashboard preview.
-  const monitorToken = typeof window !== 'undefined'
-    ? new URLSearchParams(window.location.search).get('token') || '' : '';
+  // (/monitor.html?token=...), everything shown comes from
+  // GET /api/monitor/data and sends go to POST /api/monitor/send — the
+  // dashboard/demo context is never shown in that session. Without a
+  // token this is the dashboard preview driven by context.
+  const monitorToken =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('token') || ''
+      : '';
+  const isMonitor = Boolean(monitorToken);
   const [dockData, setDockData] = useState<any>(null);
+  const [dockPeakViewers, setDockPeakViewers] = useState(0);
+
+  const loadDockData = useCallback(async () => {
+    if (!monitorToken) return;
+    try {
+      const res = await fetch(`/api/monitor/data?token=${encodeURIComponent(monitorToken)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setDockData(data);
+        if (typeof data?.viewers === 'number') {
+          setDockPeakViewers((prev) => Math.max(prev, data.viewers));
+        }
+      }
+    } catch {
+      /* keep last snapshot */
+    }
+  }, [monitorToken]);
+
   useEffect(() => {
     if (!monitorToken) return;
-    let alive = true;
-    const load = async () => {
-      try {
-        const res = await fetch(`/api/monitor/data?token=${encodeURIComponent(monitorToken)}`);
-        if (res.ok && alive) setDockData(await res.json());
-      } catch { /* keep last */ }
-    };
-    void load();
-    const id = setInterval(load, 4000);
-    return () => { alive = false; clearInterval(id); };
-  }, [monitorToken]);
-  const dockChat = dockData?.chat?.map((m: any) => ({
-    id: String(m.id), username: m.username, text: m.content, badges: [],
-    timestamp: m.created_at ? new Date(m.created_at).toLocaleTimeString('fa-IR') : '',
-  }));
-  const pinnedMessage = chatMessages.find((m) => m.pinned && !m.deleted);
-  const visibleChat = useMemo(
-    () => (dockChat ? dockChat.slice(-14) : filterChatMessages(chatMessages, 'all', '').slice(-14)),
-    [chatMessages, dockData]
+    void loadDockData();
+    const id = setInterval(() => void loadDockData(), 4000);
+    return () => clearInterval(id);
+  }, [monitorToken, loadDockData]);
+
+  const dockChat = useMemo<ChatMessage[]>(
+    () => (Array.isArray(dockData?.chat) ? mapMonitorChat(dockData.chat) : []),
+    [dockData]
   );
+  // Monitor data carries no pinned message; never show the preview's pin.
+  const pinnedMessage = isMonitor
+    ? undefined
+    : chatMessages.find((m) => m.pinned && !m.deleted);
+  const visibleChat = useMemo(
+    () =>
+      isMonitor
+        ? dockChat.slice(-40)
+        : filterChatMessages(chatMessages, 'all', '').slice(-40),
+    [isMonitor, dockChat, chatMessages]
+  );
+
+  // Header / goal / events: real monitor snapshot in token mode.
+  const headerTitle = isMonitor ? String(dockData?.title || '') : streamMeta.title;
+  const headerCategory = isMonitor
+    ? String(dockData?.category_name || '')
+    : streamMeta.category;
+  const headerViewers = isMonitor ? Number(dockData?.viewers || 0) : streamMeta.viewers;
+  const headerIsLive = isMonitor ? Boolean(dockData?.live) : streamMeta.isLive;
+  const headerChannel = isMonitor
+    ? String(dockData?.channel?.slug || '')
+    : session.channel;
+  const effectiveGoal = isMonitor
+    ? {
+        title: String(dockData?.goal?.title || 'هدف دونیت'),
+        currentAmount: Number(dockData?.goal?.current || 0),
+        targetAmount: Number(dockData?.goal?.target || 0),
+      }
+    : donationGoal;
+  const effectivePeakViewers = isMonitor ? dockPeakViewers : peakViewers;
+
+  const monitorLastDonation = isMonitor ? dockData?.last_donation : null;
+  const latestDonation = isMonitor
+    ? monitorLastDonation
+      ? {
+          id: `md-${monitorLastDonation.created_at || ''}-${monitorLastDonation.donor || ''}-${monitorLastDonation.amount || ''}`,
+          donorName: String(monitorLastDonation.donor || ''),
+          amount: Number(monitorLastDonation.amount || 0),
+          message: String(monitorLastDonation.message || ''),
+        }
+      : null
+    : donations[0]
+    ? {
+        id: donations[0].id,
+        donorName: donations[0].donorName,
+        amount: donations[0].amount,
+        message: donations[0].message || '',
+      }
+    : null;
+
+  const effectiveEvents = useMemo<StreamEvent[]>(() => {
+    if (!isMonitor) return events;
+    // /api/monitor/data has no event feed; surface only the real last
+    // donation instead of preview events.
+    if (!latestDonation) return [];
+    return [
+      {
+        id: latestDonation.id,
+        type: 'donation',
+        title: `دونیت ${latestDonation.donorName}`,
+        detail: latestDonation.message || formatToman(latestDonation.amount),
+        timestamp: monitorLastDonation?.created_at
+          ? formatLocalTimeFa(Number(monitorLastDonation.created_at))
+          : '',
+        amount: latestDonation.amount,
+      },
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMonitor, events, latestDonation?.id]);
+
+  useEffect(() => {
+    if (editingHeader) return;
+    setTitleDraft(headerTitle);
+    setCatDraft(headerCategory);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [headerTitle, headerCategory, editingHeader]);
+
+  const sortedEvents = useMemo(
+    () => [...effectiveEvents].slice(0, eventsExpanded ? 8 : 3),
+    [effectiveEvents, eventsExpanded]
+  );
+
+  const matchingCategories = useMemo(() => searchGameCategories(catDraft).slice(0, 6), [catDraft]);
+
   const goalPercent = Math.min(
     100,
-    Math.round((donationGoal.currentAmount / Math.max(1, donationGoal.targetAmount)) * 100)
+    Math.round((effectiveGoal.currentAmount / Math.max(1, effectiveGoal.targetAmount)) * 100)
   );
+
+  const isAtPeak =
+    effectivePeakViewers > 0 && headerViewers >= effectivePeakViewers && headerViewers > 0;
+
+  // Detect newly arrived chat messages to highlight & immediately scroll
+  useEffect(() => {
+    if (seenMsgIdsRef.current.size === 0 && visibleChat.length > 0) {
+      for (const msg of visibleChat) seenMsgIdsRef.current.add(msg.id);
+      prevLenRef.current = visibleChat.length;
+      const el0 = feedRef.current;
+      if (el0 && autoScroll) el0.scrollTop = el0.scrollHeight;
+      return;
+    }
+    const newIds: string[] = [];
+    for (const msg of visibleChat) {
+      if (!seenMsgIdsRef.current.has(msg.id)) {
+        seenMsgIdsRef.current.add(msg.id);
+        newIds.push(msg.id);
+      }
+    }
+
+    if (newIds.length > 0) {
+      const now = Date.now();
+      setHighlightedMsgIds((prev) => {
+        const next = { ...prev };
+        for (const id of newIds) next[id] = now + 5000;
+        return next;
+      });
+      window.setTimeout(() => {
+        const cutoff = Date.now();
+        setHighlightedMsgIds((prev) => {
+          const next: Record<string, number> = {};
+          for (const [k, exp] of Object.entries(prev)) {
+            if (exp > cutoff) next[k] = exp;
+          }
+          return next;
+        });
+      }, 5200);
+    }
+
+    const el = feedRef.current;
+    if (el) {
+      if (autoScroll) {
+        el.scrollTop = el.scrollHeight;
+        setPendingUnread(0);
+      } else if (visibleChat.length > prevLenRef.current) {
+        setPendingUnread((p) => p + (visibleChat.length - prevLenRef.current));
+      }
+    }
+    prevLenRef.current = visibleChat.length;
+  }, [autoScroll, visibleChat]);
+
+  // Highlight brand-new donations prominently inside the dock
+  useEffect(() => {
+    if (!latestDonation) return;
+    if (lastDonationIdRef.current && latestDonation.id !== lastDonationIdRef.current) {
+      setFreshDonation(latestDonation);
+      setEventsExpanded(true);
+      const timer = window.setTimeout(() => setFreshDonation(null), 6500);
+      lastDonationIdRef.current = latestDonation.id;
+      return () => window.clearTimeout(timer);
+    }
+    lastDonationIdRef.current = latestDonation.id;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [latestDonation?.id]);
+
+  const handleFeedScroll = () => {
+    const el = feedRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 44;
+    setAutoScroll(nearBottom);
+    if (nearBottom) setPendingUnread(0);
+  };
+
+  const jumpToBottom = () => {
+    const el = feedRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+    setAutoScroll(true);
+    setPendingUnread(0);
+  };
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
-    if (monitorToken) {
-      void fetch('/api/monitor/send', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: monitorToken, text: draft.trim() }) });
+    if (isMonitor) {
+      void postJson('/api/monitor/send', {
+        token: monitorToken,
+        text: draft.trim(),
+        reply_to_message_id: replyingTo?.id || null,
+      }).then(() => loadDockData());
     } else {
-      sendChatMessage(draft);
+      sendChatMessage(draft, replyingTo ?? undefined);
     }
     setDraft('');
+    setReplyingTo(null);
+    setEmotesOpen(false);
+    setAutoScroll(true);
+  };
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      if (isMonitor) await loadDockData();
+      else await refreshControlRoom();
+    } finally {
+      window.setTimeout(() => setRefreshing(false), 450);
+    }
+  };
+
+  const handleSaveHeader = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const title = titleDraft.trim();
+    const catDraftClean = catDraft.trim();
+    if (!title || !catDraftClean) return;
+    setHeaderError(null);
+    // Persian pick -> English Kick name via the local category list.
+    const localMatch = searchGameCategories(catDraftClean).find(
+      (c) =>
+        c.faName === catDraftClean ||
+        c.name.toLowerCase() === catDraftClean.toLowerCase() ||
+        c.aliases.some((a) => a.toLowerCase() === catDraftClean.toLowerCase())
+    );
+    const catName = localMatch?.name || catDraftClean;
+    try {
+      if (isMonitor) {
+        // Token mode (OBS, no session): monitor title/category endpoints,
+        // category id resolved through the token-scoped search.
+        const searchRes = await fetch(
+          `/api/monitor/categories?token=${encodeURIComponent(monitorToken)}&q=${encodeURIComponent(catName)}`
+        );
+        const searchData = searchRes.ok ? await searchRes.json().catch(() => null) : null;
+        const items: any[] = Array.isArray(searchData?.items) ? searchData.items : [];
+        const exact = items.find(
+          (c) => String(c.name || '').toLowerCase() === catName.toLowerCase()
+        );
+        if (!exact) {
+          setHeaderError(`دسته‌ی «${catDraftClean}» در کیک پیدا نشد؛ از پیشنهادها انتخاب کنید.`);
+          return;
+        }
+        const titleRes = await postJson('/api/monitor/title', { token: monitorToken, title });
+        if (!titleRes.ok) {
+          setHeaderError(titleRes.data?.message || 'تغییر عنوان ناموفق بود.');
+          return;
+        }
+        const catRes = await postJson('/api/monitor/category', {
+          token: monitorToken,
+          category_id: Number(exact.id),
+          name: exact.name,
+        });
+        if (!catRes.ok) {
+          setHeaderError(catRes.data?.message || 'عنوان اعمال شد ولی تغییر دسته ناموفق بود.');
+          return;
+        }
+        setEditingHeader(false);
+        await loadDockData();
+        return;
+      }
+      if (session.isDemo) {
+        await updateStreamMeta(title, catName);
+        setEditingHeader(false);
+        return;
+      }
+      // Real dashboard session: Kick-backed stream endpoints.
+      const searchRes = await fetch(`/api/categories/search?q=${encodeURIComponent(catName)}`, {
+        credentials: 'include',
+      });
+      const searchData = searchRes.ok ? await searchRes.json().catch(() => null) : null;
+      const items: any[] = Array.isArray(searchData?.items) ? searchData.items : [];
+      const exact = items.find(
+        (c) => String(c.name || '').toLowerCase() === catName.toLowerCase()
+      );
+      if (!exact) {
+        setHeaderError(`دسته‌ی «${catDraftClean}» در کیک پیدا نشد؛ از پیشنهادها انتخاب کنید.`);
+        return;
+      }
+      const titleRes = await postJson('/api/stream/title', { title });
+      if (!titleRes.ok) {
+        setHeaderError(titleRes.data?.message || 'تغییر عنوان ناموفق بود.');
+        return;
+      }
+      const catRes = await postJson('/api/stream/category', {
+        category_id: Number(exact.id),
+        name: exact.name,
+        thumb: exact.thumbnail || exact.thumb || null,
+      });
+      if (!catRes.ok) {
+        setHeaderError(catRes.data?.message || 'عنوان اعمال شد ولی تغییر دسته ناموفق بود.');
+        return;
+      }
+      setEditingHeader(false);
+      await refreshControlRoom().catch(() => undefined);
+    } catch {
+      setHeaderError('ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.');
+    }
   };
 
   const renderGoalBlock = () => {
@@ -173,9 +549,9 @@ export function ObsMonitorDockPreview({
         <div className="flex items-center justify-between gap-2 text-[11px] mb-1.5">
           <span className="inline-flex items-center gap-1.5 font-bold truncate">
             <HeartHandshake className="w-3.5 h-3.5 shrink-0" style={{ color: effective.accentColor }} />
-            <span className="truncate">{donationGoal.title}</span>
+            <span className="truncate">{effectiveGoal.title}</span>
           </span>
-          <span className="font-extrabold shrink-0" style={{ color: effective.accentColor }}>
+          <span className="font-extrabold shrink-0 tabular-nums" style={{ color: effective.accentColor }}>
             {formatFaNumber(goalPercent)}٪
           </span>
         </div>
@@ -188,9 +564,9 @@ export function ObsMonitorDockPreview({
             }}
           />
         </div>
-        <div className={`flex items-center justify-between text-[10px] mt-1 ${palette.textMuted}`}>
-          <span>{formatToman(donationGoal.currentAmount)}</span>
-          <span>هدف: {formatToman(donationGoal.targetAmount)}</span>
+        <div className={`flex items-center justify-between text-[10px] mt-1 tabular-nums ${palette.textMuted}`}>
+          <span>{formatToman(effectiveGoal.currentAmount)}</span>
+          <span>هدف: {formatToman(effectiveGoal.targetAmount)}</span>
         </div>
       </div>
     );
@@ -203,23 +579,52 @@ export function ObsMonitorDockPreview({
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[11px] font-bold inline-flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" style={{ color: effective.accentColor }} />
-            آخرین رویدادها
+            آخرین رویدادها ({formatFaNumber(effectiveEvents.length)})
           </span>
-          <span className={`text-[10px] ${palette.textMuted}`}>زنده</span>
+          <button
+            type="button"
+            onClick={() => setEventsExpanded((v) => !v)}
+            className={`text-[10px] inline-flex items-center gap-1 hover:opacity-100 ${palette.textMuted}`}
+          >
+            <span>{eventsExpanded ? 'جمع‌کردن' : 'بازکردن'}</span>
+            {eventsExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </button>
         </div>
-        <div className="space-y-1.5 max-h-24 overflow-y-auto">
-          {events.slice(0, 3).map((ev) => (
-            <div
-              key={ev.id}
-              className="flex items-center justify-between gap-2 text-[11px] rounded-xl px-2 py-1 bg-black/15"
-            >
-              <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                <Gift className="w-3 h-3 shrink-0" style={{ color: effective.accentColor }} />
-                <span className="truncate">{ev.title}</span>
-              </span>
-              <span className={`text-[10px] shrink-0 ${palette.textMuted}`}>{ev.timestamp}</span>
+
+        <div className={`space-y-1.5 overflow-y-auto ${eventsExpanded ? 'max-h-36' : 'max-h-20'}`}>
+          {sortedEvents.length === 0 && (
+            <div className={`text-[11px] px-1 py-1 ${palette.textMuted}`}>
+              {isMonitor && !dockData ? 'در حال بارگذاری…' : 'رویدادی ثبت نشده است.'}
             </div>
-          ))}
+          )}
+          {sortedEvents.map((ev, idx) => {
+            const isDonationEv = ev.type === 'donation';
+            const isLatest = idx === 0;
+            return (
+              <div
+                key={ev.id}
+                className={`flex items-center justify-between gap-2 text-[11px] rounded-xl px-2.5 py-1.5 transition-colors ${
+                  isDonationEv && isLatest
+                    ? 'border bg-[#F5B544]/16 border-[#F5B544]/45'
+                    : 'bg-black/15'
+                }`}
+              >
+                <div className="min-w-0 flex items-center gap-1.5">
+                  <Gift
+                    className="w-3 h-3 shrink-0"
+                    style={{ color: isDonationEv ? '#FFC966' : effective.accentColor }}
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold">{ev.title}</div>
+                    {eventsExpanded && ev.detail && (
+                      <div className={`text-[10px] truncate ${palette.textMuted}`}>{ev.detail}</div>
+                    )}
+                  </div>
+                </div>
+                <span className={`text-[10px] shrink-0 ${palette.textMuted}`}>{ev.timestamp}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
     );
@@ -227,7 +632,7 @@ export function ObsMonitorDockPreview({
 
   const renderChatFeed = () => (
     <div
-      className={`flex-1 min-h-0 rounded-2xl border p-2.5 flex flex-col gap-2 overflow-hidden ${palette.card}`}
+      className={`flex-1 min-h-0 rounded-2xl border p-2.5 flex flex-col gap-2 overflow-hidden relative ${palette.card}`}
     >
       {effective.showPinned && pinnedMessage && (
         <div
@@ -240,110 +645,272 @@ export function ObsMonitorDockPreview({
           <Pin className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: effective.accentColor }} />
           <p className="leading-5 line-clamp-2">
             <span className="font-bold ml-1">{pinnedMessage.displayName}:</span>
-            {pinnedMessage.text}
+            <ChatMessageText text={pinnedMessage.text} compact />
           </p>
         </div>
       )}
 
-      <div className="flex-1 overflow-y-auto space-y-1.5 pl-0.5">
-        {visibleChat.map((msg) => (
-          <div
-            key={msg.id}
-            className="group rounded-xl px-2 py-1.5 hover:bg-black/15 transition-colors flex items-start justify-between gap-1.5"
-            style={{ fontSize: `${effective.fontSize}px` }}
-          >
-            <div className="min-w-0 leading-relaxed break-words">
-              <span className={`text-[10px] ml-1.5 ${palette.textMuted}`}>
-                {formatLocalTimeFa(msg.timestampMs)}
-              </span>
-              {effective.showBadges && msg.badges.includes('mod') && (
-                <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-emerald-500/20 text-emerald-300 text-[9px] font-bold ml-1">
-                  ماد
-                </span>
-              )}
-              {effective.showBadges && msg.badges.includes('bot') && (
-                <span
-                  className="inline-flex items-center px-1.5 py-0.2 rounded-md text-[9px] font-bold ml-1"
-                  style={{
-                    backgroundColor: `${effective.accentColor}26`,
-                    color: effective.accentColor,
-                  }}
-                >
-                  بات
-                </span>
-              )}
-              {effective.showBadges && msg.badges.includes('streamer') && (
-                <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-[#8B7CF6]/25 text-[#C4B5FD] text-[9px] font-bold ml-1">
-                  استریمر
-                </span>
-              )}
-              <span className="font-extrabold ml-1.5" style={{ color: msg.nameColor }}>
-                {msg.displayName}:
-              </span>
-              <span className={palette.textPrimary}>{msg.text}</span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => deleteChatMessage(msg.id)}
-              className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-lg hover:bg-rose-500/20 text-rose-400 shrink-0 transition-opacity"
-              title="حذف سریع پیام"
-              aria-label="حذف سریع پیام"
+      <div
+        ref={feedRef}
+        onScroll={handleFeedScroll}
+        className="flex-1 overflow-y-auto space-y-1.5 pl-0.5"
+      >
+        {visibleChat.map((msg) => {
+          const isFresh = Boolean(highlightedMsgIds[msg.id]);
+          return (
+            <div
+              key={msg.id}
+              className={`group rounded-xl px-2 py-1.5 transition-colors flex items-start justify-between gap-1.5 ${
+                msg.isDonationNotice
+                  ? 'bg-[#F5B544]/16 border border-[#F5B544]/40'
+                  : isFresh
+                  ? 'bg-[#F5B544]/14 border border-[#F5B544]/30'
+                  : 'hover:bg-black/15'
+              }`}
+              style={{ fontSize: `${effective.fontSize}px` }}
             >
-              <Trash2 className="w-3 h-3" />
-            </button>
-          </div>
-        ))}
+              <div className="min-w-0 leading-relaxed break-words flex-1">
+                {msg.replyTo && (
+                  <div className={`text-[10px] flex items-center gap-1 mb-0.5 ${palette.textMuted}`}>
+                    <Reply className="w-2.5 h-2.5 shrink-0" />
+                    <span>پاسخ به</span>
+                    <Bdi className="font-bold">{msg.replyTo.username}</Bdi>:
+                    <span className="truncate max-w-[140px]">{msg.replyTo.text}</span>
+                  </div>
+                )}
+
+                <span className={`text-[10px] ml-1.5 tabular-nums ${palette.textMuted}`}>
+                  {formatLocalTimeFa(msg.timestampMs)}
+                </span>
+                {effective.showBadges && msg.badges.includes('mod') && (
+                  <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-emerald-500/20 text-emerald-300 text-[9px] font-bold ml-1">
+                    ماد
+                  </span>
+                )}
+                {effective.showBadges && msg.badges.includes('bot') && (
+                  <span
+                    className="inline-flex items-center px-1.5 py-0.2 rounded-md text-[9px] font-bold ml-1"
+                    style={{
+                      backgroundColor: `${effective.accentColor}26`,
+                      color: effective.accentColor,
+                    }}
+                  >
+                    بات
+                  </span>
+                )}
+                {effective.showBadges && msg.badges.includes('streamer') && (
+                  <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-[#8B7CF6]/25 text-[#C4B5FD] text-[9px] font-bold ml-1">
+                    استریمر
+                  </span>
+                )}
+                <span className="font-extrabold ml-1.5" style={{ color: msg.nameColor }}>
+                  {msg.displayName}:
+                </span>
+                <span className={palette.textPrimary}>
+                  <ChatMessageText text={msg.text} compact />
+                </span>
+              </div>
+
+              <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 shrink-0 transition-opacity">
+                <button
+                  type="button"
+                  onClick={() => setReplyingTo({ username: msg.username, text: msg.text, id: msg.id })}
+                  className="p-1 rounded-lg hover:bg-black/25 text-[var(--accent-ink)]"
+                  title="پاسخ به پیام"
+                  aria-label={`پاسخ به ${msg.displayName}`}
+                >
+                  <Reply className="w-3 h-3" />
+                </button>
+                {!isMonitor && (
+                <button
+                  type="button"
+                  onClick={() => deleteChatMessage(msg.id)}
+                  className="p-1 rounded-lg hover:bg-rose-500/20 text-rose-400"
+                  title="حذف سریع پیام"
+                  aria-label="حذف سریع پیام"
+                >
+                  <Trash2 className="w-3 h-3" />
+                </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
+
+      {/* Floating "پیام جدید" jump button when scrolled up */}
+      {!autoScroll && (
+        <div className="flex justify-center pt-1 shrink-0">
+          <button
+            type="button"
+            onClick={jumpToBottom}
+            className="px-3.5 py-1 rounded-full text-[11px] font-extrabold text-[#1A1206] inline-flex items-center gap-1.5 shadow-lg animate-bounce"
+            style={{ backgroundColor: effective.accentColor }}
+          >
+            <ArrowDown className="w-3 h-3" />
+            پیام جدید
+            {pendingUnread > 0 && ` (${formatFaNumber(pendingUnread)})`}
+          </button>
+        </div>
+      )}
     </div>
   );
 
   return (
     <div
       className={`flex flex-col gap-2.5 p-3 rounded-[22px] border backdrop-blur-2xl shadow-2xl overflow-hidden ${palette.shell} ${
-        embedded ? 'h-[580px] w-full' : 'h-screen w-full rounded-none border-0'
+        embedded ? 'h-[620px] w-full' : 'h-screen w-full rounded-none border-0'
       }`}
       style={maxWidthPx ? { maxWidth: `${maxWidthPx}px` } : undefined}
     >
-      {/* Header */}
+      {/* Header with Live Stream Title, Editable Category, Peak Viewers & Refresh */}
       {effective.showHeader && (
-        <div className={`rounded-2xl border px-3 py-2 flex items-center justify-between gap-2 shrink-0 ${palette.card}`}>
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className="w-2.5 h-2.5 rounded-full shrink-0"
-              style={{
-                backgroundColor: streamMeta.isLive ? '#34D399' : effective.accentColor,
-                boxShadow: streamMeta.isLive ? '0 0 10px #34D399' : undefined,
-              }}
-            />
-            <div className="min-w-0">
-              <div className="text-xs font-extrabold truncate flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 shrink-0" style={{ color: effective.accentColor }} />
-                <span>داک مانیتور پاتوق</span>
+        <div className={`rounded-2xl border px-3 py-2 space-y-2 shrink-0 ${palette.card}`}>
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-start gap-2 min-w-0 flex-1">
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0 mt-1.5"
+                style={{
+                  backgroundColor: headerIsLive ? '#34D399' : effective.accentColor,
+                  boxShadow: headerIsLive ? '0 0 10px #34D399' : undefined,
+                }}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-extrabold truncate flex items-center gap-1.5">
+                  <MessageSquare className="w-3.5 h-3.5 shrink-0" style={{ color: effective.accentColor }} />
+                  <span className="truncate">{headerTitle || (isMonitor && !dockData ? 'در حال بارگذاری…' : 'بدون عنوان استریم')}</span>
+                  <button
+                    type="button"
+                    onClick={() => setEditingHeader((v) => !v)}
+                    className="p-1 rounded-lg hover:bg-black/20 text-[var(--accent-ink)] shrink-0"
+                    title="ویرایش عنوان و دسته استریم"
+                    aria-label="ویرایش عنوان و دسته"
+                  >
+                    {editingHeader ? <X className="w-3 h-3" /> : <Pencil className="w-3 h-3" />}
+                  </button>
+                </div>
+                <div className={`text-[10px] truncate flex items-center gap-1.5 ${palette.textMuted}`}>
+                  <span className="font-semibold text-[var(--accent-ink)]">{headerCategory}</span>
+                  <span>·</span>
+                  <Bdi>{headerChannel}</Bdi>
+                </div>
               </div>
-              <div className={`text-[10px] truncate ${palette.textMuted}`}>
-                <Bdi>{session.channel}</Bdi> · {streamMeta.category}
-              </div>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 tabular-nums border ${
+                  isAtPeak
+                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.3)]'
+                    : 'bg-black/20 border-transparent'
+                }`}
+                title={`اوج بیننده ثبت‌شده: ${formatFaNumber(effectivePeakViewers)}`}
+              >
+                <Users className="w-3 h-3" style={{ color: isAtPeak ? '#34D399' : effective.accentColor }} />
+                {formatFaNumber(headerViewers)}
+                {isAtPeak && (
+                  <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-emerald-300 mr-0.5">
+                    <TrendingUp className="w-2.5 h-2.5" />
+                    اوج ویو
+                  </span>
+                )}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => void handleRefresh()}
+                className="p-1.5 rounded-full bg-black/20 hover:bg-black/35 text-[var(--accent-ink)]"
+                title="تازه‌سازی وضعیت استریم و بینندگان"
+                aria-label="تازه‌سازی"
+              >
+                <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+
+              {!embedded && (
+                <button
+                  type="button"
+                  onClick={() => setPage('connections')}
+                  className="px-2 py-1 rounded-full bg-black/25 hover:bg-black/40 text-[10px] font-semibold inline-flex items-center gap-1"
+                  title="بازگشت به تنظیمات داک"
+                >
+                  <ArrowRight className="w-3 h-3" />
+                  تنظیمات
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="px-2 py-0.5 rounded-full bg-black/20 text-[10px] font-bold inline-flex items-center gap-1">
-              <Users className="w-3 h-3" style={{ color: effective.accentColor }} />
-              {formatFaNumber(streamMeta.viewers)}
-            </span>
-            {!embedded && (
-              <button
-                type="button"
-                onClick={() => setPage('connections')}
-                className="px-2 py-1 rounded-full bg-black/25 hover:bg-black/40 text-[10px] font-semibold inline-flex items-center gap-1"
-                title="بازگشت به تنظیمات داک"
-              >
-                <ArrowRight className="w-3 h-3" />
-                تنظیمات
-              </button>
+          {/* Inline quick edit for Stream Title & Category */}
+          {editingHeader && (
+            <form onSubmit={handleSaveHeader} className="pt-2 border-t border-white/10 space-y-1.5 text-[11px]">
+              <input
+                type="text"
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                placeholder="عنوان زنده استریم..."
+                className={`w-full rounded-xl border px-2.5 py-1.5 text-[11px] focus:outline-none ${palette.inputBg}`}
+              />
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={catDraft}
+                  onChange={(e) => setCatDraft(e.target.value)}
+                  placeholder="جست‌وجو دسته بازی..."
+                  className={`flex-1 min-w-0 rounded-xl border px-2.5 py-1.5 text-[11px] focus:outline-none ${palette.inputBg}`}
+                />
+                <button
+                  type="submit"
+                  className="px-2.5 py-1.5 rounded-xl font-extrabold text-[#1A1206] inline-flex items-center gap-1 shrink-0"
+                  style={{ backgroundColor: effective.accentColor }}
+                >
+                  <Check className="w-3 h-3" />
+                  اعمال
+                </button>
+              </div>
+              {headerError && (
+                <div className="rounded-xl px-2.5 py-1.5 bg-rose-500/15 border border-rose-500/35 text-rose-300 text-[10px] font-semibold">
+                  {headerError}
+                </div>
+              )}
+              {matchingCategories.length > 0 && (
+                <div className="flex flex-wrap gap-1 pt-0.5">
+                  {matchingCategories.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setCatDraft(c.name)}
+                      className="px-2 py-0.5 rounded-full bg-black/25 hover:bg-black/40 text-[10px]"
+                    >
+                      {c.faName}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </form>
+          )}
+        </div>
+      )}
+
+      {/* Highlighted Fresh Donation Banner */}
+      {freshDonation && (
+        <div className="rounded-2xl border border-[#F5B544] bg-[#F5B544]/20 px-3 py-2 flex items-center justify-between gap-2 shrink-0 animate-pulse">
+          <div className="min-w-0">
+            <div className="text-[11px] font-black text-[#FFC966] flex items-center gap-1.5">
+              <Gift className="w-3.5 h-3.5 shrink-0" />
+              دونیت جدید از {freshDonation.donorName} · {formatToman(freshDonation.amount)}
+            </div>
+            {freshDonation.message && (
+              <div className="text-[10px] truncate opacity-90">{freshDonation.message}</div>
             )}
           </div>
+          <button
+            type="button"
+            onClick={() => setFreshDonation(null)}
+            className="p-1 rounded-lg hover:bg-black/20 shrink-0"
+            aria-label="بستن اعلان دونیت"
+          >
+            <X className="w-3 h-3" />
+          </button>
         </div>
       )}
 
@@ -370,25 +937,62 @@ export function ObsMonitorDockPreview({
         </>
       )}
 
-      {/* Quick Reply Composer */}
+      {/* Quick Reply Composer + Kick Emotes */}
       {effective.showComposer && (
-        <form onSubmit={handleSend} className="flex items-center gap-2 shrink-0">
-          <input
-            type="text"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="ارسال سریع پیام یا !دستور..."
-            className={`flex-1 min-w-0 rounded-xl border px-3 py-2 text-xs focus:outline-none ${palette.inputBg}`}
-          />
-          <button
-            type="submit"
-            className="px-3 py-2 rounded-xl text-xs font-extrabold text-[#1A1206] inline-flex items-center gap-1 shrink-0"
-            style={{ backgroundColor: effective.accentColor }}
-            aria-label="ارسال در چت"
-          >
-            <Send className="w-3.5 h-3.5" />
-          </button>
-        </form>
+        <div className="space-y-1.5 shrink-0 relative">
+          {replyingTo && (
+            <div className="flex items-center justify-between rounded-xl px-2.5 py-1 bg-[#F5B544]/15 border border-[#F5B544]/35 text-[10px]">
+              <span className="truncate">
+                پاسخ به <Bdi className="font-bold">{replyingTo.username}</Bdi>: {replyingTo.text}
+              </span>
+              <button
+                type="button"
+                onClick={() => setReplyingTo(null)}
+                className="text-rose-400 px-1 font-bold"
+              >
+                لغو
+              </button>
+            </div>
+          )}
+
+          {emotesOpen && (
+            <div className={`rounded-2xl border p-2 shadow-2xl ${palette.card}`}>
+              <EmotePickerPanel
+                compact
+                onSelect={(token) =>
+                  setDraft((prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${emoteToken(token)} `)
+                }
+              />
+            </div>
+          )}
+
+          <form onSubmit={handleSend} className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setEmotesOpen((v) => !v)}
+              className="p-2 rounded-xl bg-black/25 hover:bg-black/40 shrink-0"
+              title="ایموت‌های Kick"
+              aria-label="ایموت‌ها"
+            >
+              <Smile className="w-4 h-4" style={{ color: effective.accentColor }} />
+            </button>
+            <input
+              type="text"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={replyingTo ? `پاسخ به ${replyingTo.username}...` : 'ارسال سریع پیام یا !دستور...'}
+              className={`flex-1 min-w-0 rounded-xl border px-3 py-2 text-xs focus:outline-none ${palette.inputBg}`}
+            />
+            <button
+              type="submit"
+              className="px-3 py-2 rounded-xl text-xs font-extrabold text-[#1A1206] inline-flex items-center gap-1 shrink-0"
+              style={{ backgroundColor: effective.accentColor }}
+              aria-label="ارسال در چت"
+            >
+              <Send className="w-3.5 h-3.5" />
+            </button>
+          </form>
+        </div>
       )}
 
       {!effective.showHeader && !embedded && (

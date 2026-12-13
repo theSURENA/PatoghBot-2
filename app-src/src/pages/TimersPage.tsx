@@ -1,10 +1,48 @@
 import React, { useState } from 'react';
-import { Check, Clock, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Check, Clock, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
 import type { ChatTimer } from '../types/patogh';
 import { formatFaNumber } from '../utils/formatters';
 import { AmberButton, EmptyState, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
+
+const SUGGESTED_TIMERS: Array<Omit<ChatTimer, 'id' | 'lastSent'>> = [
+  {
+    name: 'حمایت و دونیت',
+    message: 'اگر از استریم لذت می‌برید، با دستور !دونیت یا لینک زیر باکس می‌تونید از کانال حمایت کنید.',
+    intervalMinutes: 18,
+    minMessages: 8,
+    enabled: true,
+  },
+  {
+    name: 'یادآور فالو کانال',
+    message: 'اگر تازه وارد پاتوق شدید، حتماً دکمه‌ی Follow رو بزنید تا استریم‌های بعدی رو از دست ندید!',
+    intervalMinutes: 14,
+    minMessages: 6,
+    enabled: true,
+  },
+  {
+    name: 'شبکه‌های اجتماعی',
+    message: 'برای اطلاع از زمان استریم و هم‌بازی شدن به سرور دیسکورد و کانال تلگرام ما سر بزنید (!دیسکورد / !تلگرام).',
+    intervalMinutes: 20,
+    minMessages: 10,
+    enabled: true,
+  },
+  {
+    name: 'قوانین و احترام چت',
+    message: 'قوانین پاتوق: احترام به همدیگه، پرهیز از اسپم و تبلیغ لینک ممنوع؛ خوش بگذره به همه!',
+    intervalMinutes: 25,
+    minMessages: 12,
+    enabled: true,
+  },
+  {
+    name: 'اطلاع‌رسانی قرعه‌کشی و امتیاز',
+    message: 'با بودن در چت سکه جمع کنید و با دستور !فروشگاه یا !قرعه‌کشی جوایز استریم رو ببرید.',
+    intervalMinutes: 22,
+    minMessages: 9,
+    enabled: true,
+  },
+];
 
 export function TimersPage() {
   const { timers, addTimer, updateTimer, toggleTimer, deleteTimer } = usePatogh();
@@ -34,6 +72,16 @@ export function TimersPage() {
     setMessage('');
   };
 
+  const handleEnableSuggested = async (preset: (typeof SUGGESTED_TIMERS)[number]) => {
+    await addTimer({
+      name: preset.name,
+      message: preset.message,
+      intervalMinutes: preset.intervalMinutes,
+      minMessages: preset.minMessages,
+      enabled: true,
+    });
+  };
+
   const startEdit = (tm: ChatTimer) => {
     setEditingId(tm.id);
     setEditDraft({
@@ -56,7 +104,62 @@ export function TimersPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <div className="space-y-5">
+      {/* Suggested 1-click preset timers */}
+      <GlassCard className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
+            تایمرهای پیشنهادی آماده (فعال‌سازی با یک کلیک)
+          </div>
+          <span className="text-[11px] text-[var(--text-muted)]">
+            پس از افزودن می‌توانید متن و زمان هرکدام را ویرایش کنید
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {SUGGESTED_TIMERS.map((preset) => {
+            const exists = timers.some(
+              (t) => t.name.trim() === preset.name.trim() || t.message.trim() === preset.message.trim()
+            );
+            return (
+              <div
+                key={preset.name}
+                className="glass-panel rounded-2xl p-3 flex flex-col justify-between gap-2.5"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[var(--text-primary)]">{preset.name}</span>
+                    <span className="text-[10px] text-[var(--text-muted)] tabular-nums">
+                      هر {formatFaNumber(preset.intervalMinutes)} دقیقه · {formatFaNumber(preset.minMessages)} پیام
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-secondary)] leading-5 line-clamp-2">
+                    {preset.message}
+                  </p>
+                </div>
+
+                {exists ? (
+                  <div className="text-[11px] text-emerald-400 font-semibold inline-flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" />
+                    در فهرست تایمرهای شما فعال است
+                  </div>
+                ) : (
+                  <GlassButton
+                    onClick={() => void handleEnableSuggested(preset)}
+                    className="w-full min-h-[32px] py-1 text-[11px]"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                    افزودن و فعال‌سازی با یک کلیک
+                  </GlassButton>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </GlassCard>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <GlassCard className="lg:col-span-5 space-y-4">
         <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]">
           <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -114,7 +217,7 @@ export function TimersPage() {
                 min={0}
                 max={100}
                 value={minMessages}
-                onChange={(e) => setMinMessages(Number(e.target.value) || 5)}
+                onChange={(e) => setMinMessages(Math.max(0, Number(e.target.value) || 0))}
                 className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
               />
             </div>
@@ -262,6 +365,7 @@ export function TimersPage() {
           </div>
         )}
       </GlassCard>
+      </div>
     </div>
   );
 }

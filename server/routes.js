@@ -1854,7 +1854,7 @@ function commandName(value) {
 
 api.get('/commands', (req, res) => {
   const query = str(req.query.q, 40).toLocaleLowerCase();
-  const rows = db.prepare('SELECT id, name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, required_role, live_only, uses FROM commands WHERE channel_id = ? ORDER BY name LIMIT 200')
+  const rows = db.prepare('SELECT id, name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, min_messages, required_role, live_only, uses FROM commands WHERE channel_id = ? ORDER BY name LIMIT 200')
     .all(req.channel.id)
     .map((row) => ({ ...row, aliases: parseAliases(row.aliases), live_only: !!row.live_only }));
   res.json({
@@ -1890,9 +1890,10 @@ api.post('/commands', (req, res) => {
   const cooldown = Number.isFinite(cooldownValue) ? Math.max(0, Math.min(cooldownValue, 3600)) : 10;
   const userCooldown = Number.isFinite(userCooldownValue) ? Math.max(0, Math.min(userCooldownValue, 3600)) : 0;
   if (!Number.isInteger(cooldown) || !Number.isInteger(userCooldown)) throw httpError(400, 'کول‌داون باید عدد صحیح باشد');
-  db.prepare(`INSERT INTO commands (channel_id, name, response, aliases, cooldown_sec, user_cooldown_sec, required_role, live_only, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    id, name, response, JSON.stringify(aliases), cooldown, userCooldown, role, body.live_only === true ? 1 : 0, Date.now(),
+  const minMessages = Math.max(0, Math.min(1000, Math.floor(Number(body.min_messages) || 0)));
+  db.prepare(`INSERT INTO commands (channel_id, name, response, aliases, cooldown_sec, user_cooldown_sec, min_messages, required_role, live_only, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    id, name, response, JSON.stringify(aliases), cooldown, userCooldown, minMessages, role, body.live_only === true ? 1 : 0, Date.now(),
   );
   auditReq(req, 'command_create', `ساخت دستور سفارشی !${name}`);
   res.json({ ok: true });
@@ -1934,9 +1935,10 @@ api.patch('/commands/:id', (req, res) => {
   if (![cooldown, userCooldown].every((value) => Number.isInteger(value) && value >= 0 && value <= 3600)) throw httpError(400, 'کول‌داون باید عدد صحیح بین صفر و ۳۶۰۰ باشد');
   if (typeof enabled !== 'boolean' || typeof liveOnly !== 'boolean') throw httpError(400, 'وضعیت روشن/خاموش دستور معتبر نیست');
 
-  db.prepare(`UPDATE commands SET name = ?, response = ?, aliases = ?, enabled = ?, cooldown_sec = ?, user_cooldown_sec = ?, required_role = ?, live_only = ?
+  const minMessages = Math.max(0, Math.min(1000, Math.floor(Number(body.min_messages ?? current.min_messages) || 0)));
+  db.prepare(`UPDATE commands SET name = ?, response = ?, aliases = ?, enabled = ?, cooldown_sec = ?, user_cooldown_sec = ?, min_messages = ?, required_role = ?, live_only = ?
     WHERE id = ? AND channel_id = ?`).run(
-    name, response, JSON.stringify(aliases), enabled ? 1 : 0, cooldown, userCooldown, role, liveOnly ? 1 : 0, id, channelId,
+    name, response, JSON.stringify(aliases), enabled ? 1 : 0, cooldown, userCooldown, minMessages, role, liveOnly ? 1 : 0, id, channelId,
   );
   auditReq(req, 'command_edit', `ویرایش دستور سفارشی !${name}`);
   res.json({ ok: true });

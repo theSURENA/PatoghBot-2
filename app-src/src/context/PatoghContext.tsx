@@ -1,7 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { patoghApi } from '../api/client';
 import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
-import { adminApi, type AdminOverviewPayload } from '../api/admin';
+import {
+  adminApi,
+  adminAuthApi,
+  type AdminAuthStatusResponse,
+  type AdminOverviewPayload,
+} from '../api/admin';
 import {
   DEMO_ADMIN_BROADCAST,
   DEMO_ADMIN_LOGS,
@@ -86,8 +91,10 @@ import type {
 } from '../types/patogh';
 import {
   buildSocialCommands,
+  detectSuspiciousChatMessage,
   formatToman,
   normalizeCommandTrigger,
+  parseDurationToSeconds,
   toPersianDigits,
 } from '../utils/formatters';
 
@@ -127,11 +134,14 @@ interface PatoghContextValue {
   dismissOnboarding: () => void;
 
   streamMeta: StreamMeta;
+  peakViewers: number;
+  refreshControlRoom: () => Promise<void>;
   updateStreamMeta: (title: string, category: string) => Promise<void>;
   toggleStreamLive: () => void;
   chatMessages: ChatMessage[];
   sendChatMessage: (text: string, replyTo?: ChatMessage['replyTo']) => void;
   togglePinMessage: (id: string) => void;
+  approveChatMessage: (id: string) => void;
   deleteChatMessage: (id: string) => void;
   timeoutChatUser: (username: string, minutes: number) => void;
   quickCommands: string[];
@@ -141,12 +151,23 @@ interface PatoghContextValue {
 
   customCommands: CustomCommand[];
   builtinCommands: BuiltinCommand[];
-  addCustomCommand: (trigger: string, response: string, role: CustomCommand['role'], cooldownSec: number) => Promise<void>;
+  addCustomCommand: (
+    trigger: string,
+    response: string,
+    role: CustomCommand['role'],
+    cooldownSec: number,
+    minMessages?: number
+  ) => Promise<void>;
   updateCustomCommand: (id: string, patch: Partial<Omit<CustomCommand, 'id' | 'usageCount'>>) => Promise<void>;
   toggleCustomCommand: (id: string) => Promise<void>;
   deleteCustomCommand: (id: string) => Promise<void>;
   toggleBuiltinCommand: (id: string) => Promise<void>;
-  updateBuiltinCommand: (id: string, patch: Partial<Pick<BuiltinCommand, 'trigger' | 'description' | 'sampleReply' | 'enabled' | 'cooldownSec'>>) => Promise<void>;
+  updateBuiltinCommand: (
+    id: string,
+    patch: Partial<
+      Pick<BuiltinCommand, 'trigger' | 'description' | 'sampleReply' | 'enabled' | 'cooldownSec' | 'minMessages'>
+    >
+  ) => Promise<void>;
 
   timers: ChatTimer[];
   addTimer: (timer: Omit<ChatTimer, 'id'>) => Promise<void>;
@@ -210,7 +231,13 @@ interface PatoghContextValue {
   setSongOutputMode: (mode: 'obs' | 'web') => void;
   songPlaying: boolean;
   setSongPlaying: React.Dispatch<React.SetStateAction<boolean>>;
-  addSong: (title: string, artist: string, requestedBy?: string) => void;
+  songElapsedSec: number;
+  nowPlayingDurationSec: number;
+  seekSong: (sec: number) => void;
+  addSong: (title: string, artist: string, requestedBy?: string, url?: string) => void;
+  playSongNow: (id: string) => void;
+  moveSongInQueue: (id: string, direction: 'up' | 'down') => void;
+  stopPlayback: () => void;
   removeSong: (id: string) => void;
   skipSong: () => void;
 
@@ -258,7 +285,18 @@ interface PatoghContextValue {
   serviceStatus: ServiceStatusPayload;
   refreshServiceStatus: () => Promise<void>;
 
-  // Admin & Support
+  // Admin & Support & Seasonal Yalda
+  adminSessionToken: string | null;
+  adminAuthenticated: boolean;
+  adminAuthStatus: AdminAuthStatusResponse | null;
+  adminAuthError: string | null;
+  adminAuthBusy: boolean;
+  refreshAdminAuthStatus: () => Promise<void>;
+  verifyAdminKey: (key: string) => Promise<boolean>;
+  claimAdminKey: (key: string) => Promise<boolean>;
+  logoutAdmin: () => Promise<void>;
+  yaldaEnabled: boolean;
+  toggleYaldaTheme: () => Promise<void>;
   adminOverview: AdminOverviewPayload;
   adminDataSource: 'live' | 'fallback';
   adminError: string | null;
@@ -323,6 +361,9 @@ function getInitialPage(): AppPage {
   if (cleanPath === '/obs-monitor' || cleanPath === '/monitor.html') return 'obs-monitor';
   if (cleanPath === '/raffle-overlay') return 'raffle-overlay';
   if (cleanPath === '/miniapp' || cleanPath === '/tg' || cleanPath === '/cockpit-tg.html') return 'miniapp';
+  if (cleanPath === '/patogh-admin' || cleanPath === '/admin-gate' || cleanPath === '/admin') {
+    return 'admin';
+  }
   if (cleanPath !== '/' && cleanPath !== '/index.html' && cleanPath !== '/app') {
     return 'not-found';
   }
@@ -332,6 +373,7 @@ function getInitialPage(): AppPage {
     if (params.get('autostart') === '1') return 'cockpit';
     return 'landing';
   }
+  if (rawHash === 'patogh-admin' || rawHash === 'admin-gate') return 'admin';
   if (VALID_PAGES.includes(rawHash as AppPage)) return rawHash as AppPage;
   return 'not-found';
 }
@@ -359,6 +401,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const [onboarding, setOnboarding] = useState<OnboardingState>(DEMO_ONBOARDING);
   const [streamMeta, setStreamMeta] = useState<StreamMeta>(DEMO_STREAM_META);
+  const [peakViewers, setPeakViewers] = useState<number>(DEMO_STREAM_META.viewers);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(DEMO_CHAT_MESSAGES);
   const [quickCommands, setQuickCommands] = useState<string[]>(['!دلار', '!تایم', '!شرکت', '!رای', '!دیسکورد']);
   const [events, setEvents] = useState<StreamEvent[]>(DEMO_EVENTS);
@@ -383,6 +426,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [songQueue, setSongQueue] = useState<SongItem[]>(DEMO_SONGS.queue);
   const [songOutputMode, setSongOutputModeState] = useState<'obs' | 'web'>('obs');
   const [songPlaying, setSongPlaying] = useState(true);
+  const [songElapsedSec, setSongElapsedSec] = useState(42);
 
   const [donationGoal, setDonationGoal] = useState<DonationGoal>(DEMO_DONATION_GOAL);
   const [donations, setDonations] = useState<DonationRecord[]>(DEMO_DONATIONS);
@@ -398,6 +442,12 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<BotSettings>(DEMO_SETTINGS);
   const [notifications, setNotifications] = useState<AppNotification[]>(DEMO_NOTIFICATIONS);
   const [serviceStatus, setServiceStatus] = useState<ServiceStatusPayload>(DEMO_SERVICE_STATUS);
+
+  const [adminSessionToken, setAdminSessionToken] = useState<string | null>(null);
+  const [adminAuthStatus, setAdminAuthStatus] = useState<AdminAuthStatusResponse | null>(null);
+  const [adminAuthError, setAdminAuthError] = useState<string | null>(null);
+  const [adminAuthBusy, setAdminAuthBusy] = useState(false);
+  const [yaldaEnabled, setYaldaEnabled] = useState(false);
 
   const [adminStreamers, setAdminStreamers] = useState<AdminStreamerRecord[]>(DEMO_ADMIN_STREAMERS);
   const [adminBroadcast, setAdminBroadcast] = useState<AdminBroadcast>(DEMO_ADMIN_BROADCAST);
@@ -479,7 +529,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       if (cleanPath !== '/' && cleanPath !== '/index.html' && p !== 'obs-monitor' && p !== 'raffle-overlay') {
         window.history.replaceState(null, '', '/');
       }
-      window.location.hash = p === 'landing' ? '' : `#/${p}`;
+      window.location.hash = p === 'landing' ? '' : p === 'admin' ? '#/patogh-admin' : `#/${p}`;
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, []);
@@ -543,11 +593,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     async function bootstrap() {
-      const [meRes, statusRes] = await Promise.all([
+      const [meRes, statusRes, yaldaRes] = await Promise.all([
         patoghApi.getMe(),
         patoghApi.getStatus(),
+        adminAuthApi.getYaldaStatus(),
       ]);
       if (cancelled) return;
+      if (yaldaRes.ok && yaldaRes.data) {
+        setYaldaEnabled(Boolean(yaldaRes.data.enabled));
+      }
 
       if (statusRes.ok && statusRes.data) {
         setBackendReachable(true);
@@ -597,7 +651,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setChatMessages([]); setEvents([]); setCustomCommands([]); setTimers([]);
         setLeaderboard([]); setDonations([]); setModerators([]); setNotifications([]);
         setAuditLog([]); setWidgets([]); setChannelRewards([]); setGifTiers([]);
-        setSongQueue([]); setNowPlaying(null);
+        setSongQueue([]); setNowPlaying(null); setPeakViewers(0); setSongElapsedSec(0); setSongPlaying(false);
         setReports(EMPTY_REPORTS); setTopDonors([]); setShopItems([]);
         setAdminStreamers([]); setTickets([]); setBugReports([]);
         setBuiltinCommands((prev) => prev.map((b) => ({ ...b })));
@@ -791,6 +845,39 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     setOnboarding((prev) => ({ ...prev, dismissed: true }));
   }, []);
 
+  useEffect(() => {
+    setPeakViewers((prev) => Math.max(prev, streamMeta.viewers));
+  }, [streamMeta.viewers]);
+
+  const refreshControlRoom = useCallback(async () => {
+    await refreshServiceStatus();
+    if (session.isDemo) {
+      setStreamMeta((prev) => ({ ...prev, uptimeMinutes: prev.uptimeMinutes + 1 }));
+      showToast('اطلاعات اتاق کنترل و آمار بینندگان به‌روزرسانی شد.', 'success');
+      return;
+    }
+    const [cockRes, dashRes] = await Promise.all([patoghApi.getCockpit(), patoghApi.getDashboard()]);
+    const cock: any = cockRes.data; const dash: any = dashRes.data;
+    if (!cock && !dash) {
+      showToast('به‌روزرسانی اتاق کنترل انجام نشد؛ سرور پاسخ نداد.', 'error');
+      return;
+    }
+    if (cock?.chat) setChatMessages(mapChat(cock.chat));
+    if (dash?.events || cock?.events) setEvents(mapEvents(dash?.events || cock?.events));
+    if (dash?.donations || cock?.donations) setDonations(mapDonations(dash?.donations || cock?.donations));
+    const goal = dash?.goal || cock?.goal;
+    if (goal) setDonationGoal((prev) => ({ ...prev, title: goal.title || prev.title,
+      currentAmount: goal.current ?? goal.current_amount ?? goal.amount ?? 0,
+      targetAmount: goal.target ?? goal.target_amount ?? prev.targetAmount }));
+    const counters = dash?.counters || cock?.counters;
+    const status = cock?.status;
+    setStreamMeta((prev) => ({ ...prev,
+      isLive: !!(counters?.live ?? status?.is_live ?? prev.isLive),
+      viewers: counters?.viewers ?? status?.viewers ?? prev.viewers,
+      title: status?.title || prev.title, category: status?.category || prev.category }));
+    showToast('اطلاعات اتاق کنترل و آمار بینندگان به‌روزرسانی شد.', 'success');
+  }, [refreshServiceStatus, session.isDemo, showToast]);
+
   const updateStreamMeta = useCallback(
     async (title: string, category: string) => {
       if (!title.trim()) {
@@ -820,6 +907,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     (text: string, replyTo?: ChatMessage['replyTo']) => {
       const trimmed = text.trim();
       if (!trimmed) return;
+      const suspicious = !trimmed.startsWith('!') && detectSuspiciousChatMessage(trimmed);
       const msg: ChatMessage = {
         id: `m-${Date.now()}`,
         username: session.channel,
@@ -830,6 +918,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         timestampMs: Date.now(),
         badges: session.role === 'moderator' ? ['mod'] : ['streamer'],
         isCommand: trimmed.startsWith('!'),
+        isSuspicious: suspicious,
         replyTo,
       };
       setChatMessages((prev) => [...prev, msg]);
@@ -890,6 +979,16 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
+  const approveChatMessage = useCallback(
+    (id: string) => {
+      setChatMessages((prev) =>
+        prev.map((m) => (m.id === id ? { ...m, isSuspicious: false } : m))
+      );
+      showToast('پیام به‌عنوان پیام امن تایید شد.', 'success');
+    },
+    [showToast]
+  );
+
   const deleteChatMessage = useCallback(
     (id: string) => {
       setChatMessages((prev) =>
@@ -934,7 +1033,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       triggerRaw: string,
       responseRaw: string,
       role: CustomCommand['role'],
-      cooldownSec: number
+      cooldownSec: number,
+      minMessages = 0
     ) => {
       const trigger = normalizeCommandTrigger(triggerRaw);
       const response = responseRaw.trim();
@@ -948,17 +1048,20 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         response,
         enabled: true,
         cooldownSec: Math.max(3, cooldownSec),
+        minMessages: Math.max(0, minMessages),
         role,
         usageCount: 0,
       };
       if (!session.isDemo) {
-        const res = await patoghApi.createCommand({ trigger, response, cooldownSec, role });
+        const res = await patoghApi.createCommand({ trigger, response, cooldownSec, role, minMessages });
         if (res.ok && res.data) {
-          setCustomCommands((prev) => [res.data!, ...prev]);
+          setCustomCommands((prev) => [{ ...res.data!, minMessages: Math.max(0, minMessages) }, ...prev]);
           appendAudit(`دستور ${trigger} را ایجاد کرد`);
           showToast(`دستور ${trigger} ذخیره شد.`, 'success');
           return;
         }
+        showToast(res.error || 'ذخیره‌ی دستور روی سرور انجام نشد.', 'error');
+        return;
       }
       setCustomCommands((prev) => [optimistic, ...prev]);
       appendAudit(`دستور ${trigger} را ایجاد کرد`);
@@ -1035,7 +1138,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const updateBuiltinCommand = useCallback(
     async (
       id: string,
-      patch: Partial<Pick<BuiltinCommand, 'trigger' | 'description' | 'sampleReply' | 'enabled' | 'cooldownSec'>>
+      patch: Partial<
+        Pick<BuiltinCommand, 'trigger' | 'description' | 'sampleReply' | 'enabled' | 'cooldownSec' | 'minMessages'>
+      >
     ) => {
       const normalizedTrigger = patch.trigger ? normalizeCommandTrigger(patch.trigger) : undefined;
       setBuiltinCommands((prev) =>
@@ -1072,6 +1177,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           showToast('تایمر جدید ثبت شد.', 'success');
           return;
         }
+        showToast(res.error || 'ثبت تایمر روی سرور انجام نشد.', 'error');
+        return;
       }
       setTimers((prev) => [created, ...prev]);
       showToast('تایمر جدید اضافه شد.', 'success');
@@ -1634,22 +1741,84 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     [showToast]
   );
 
+  const nowPlayingDurationSec = useMemo(() => {
+    if (!nowPlaying) return 0;
+    return nowPlaying.durationSec ?? parseDurationToSeconds(nowPlaying.duration);
+  }, [nowPlaying]);
+
+  const skipSong = useCallback(() => {
+    setSongQueue((prev) => {
+      const [nextUp, ...rest] = prev;
+      setNowPlaying(nextUp ?? null);
+      setSongElapsedSec(0);
+      setSongPlaying(Boolean(nextUp));
+      return rest;
+    });
+    showToast('آهنگ بعدی در حال پخش است.', 'info');
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!nowPlaying || !songPlaying || nowPlayingDurationSec <= 0) return;
+    const timer = window.setInterval(() => {
+      setSongElapsedSec((prev) => {
+        if (prev + 1 >= nowPlayingDurationSec) {
+          window.setTimeout(() => {
+            setSongQueue((qPrev) => {
+              const [nextUp, ...rest] = qPrev;
+              setNowPlaying(nextUp ?? null);
+              setSongPlaying(Boolean(nextUp));
+              return rest;
+            });
+          }, 0);
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [nowPlaying, nowPlayingDurationSec, songPlaying]);
+
+  const seekSong = useCallback(
+    (sec: number) => {
+      const clamped = Math.max(0, Math.min(nowPlayingDurationSec || 1, Math.round(sec)));
+      setSongElapsedSec(clamped);
+    },
+    [nowPlayingDurationSec]
+  );
+
   const addSong = useCallback(
-    (title: string, artist: string, requestedBy = 'استریمر') => {
-      if (!title.trim()) {
-        showToast('نام آهنگ را وارد کنید.', 'error');
+    (titleRaw: string, artistRaw: string, requestedBy = 'استریمر', urlRaw?: string) => {
+      const trimmed = titleRaw.trim();
+      if (!trimmed) {
+        showToast('نام آهنگ یا لینک یوتیوب را وارد کنید.', 'error');
         return;
+      }
+      let derivedTitle = trimmed;
+      let derivedUrl = urlRaw?.trim();
+      if (/^https?:\/\//i.test(trimmed)) {
+        derivedUrl = trimmed;
+        try {
+          const parsed = new URL(trimmed);
+          const v = parsed.searchParams.get('v');
+          derivedTitle = v ? `آهنگ یوتیوب (${v})` : parsed.hostname.replace(/^www\./, '');
+        } catch {
+          derivedTitle = 'لینک آهنگ درخواستی';
+        }
       }
       const next: SongItem = {
         id: `song-${Date.now()}`,
-        title: title.trim(),
-        artist: artist.trim() || 'نامشخص',
+        title: derivedTitle,
+        artist: artistRaw.trim() || 'درخواستی چت',
         requestedBy,
-        duration: '۰۳:۳۰',
-        coverTone: 'from-[#F5B544]/30 to-[#8B7CF6]/30',
+        duration: '۰۳:۲۴',
+        durationSec: 204,
+        url: derivedUrl,
+        coverTone: 'from-[#F5B544]/35 to-[#8B7CF6]/30',
       };
       if (!nowPlaying) {
         setNowPlaying(next);
+        setSongElapsedSec(0);
+        setSongPlaying(true);
       } else {
         setSongQueue((prev) => [...prev, next]);
       }
@@ -1658,22 +1827,53 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     [nowPlaying, showToast]
   );
 
+  const playSongNow = useCallback(
+    (id: string) => {
+      const target = songQueue.find((s) => s.id === id);
+      if (!target) return;
+      setSongQueue((prev) => {
+        const rest = prev.filter((s) => s.id !== id);
+        return nowPlaying ? [nowPlaying, ...rest] : rest;
+      });
+      setNowPlaying(target);
+      setSongElapsedSec(0);
+      setSongPlaying(true);
+      showToast(`پخش «${target.title}» شروع شد.`, 'success');
+    },
+    [nowPlaying, showToast, songQueue]
+  );
+
+  const moveSongInQueue = useCallback((id: string, direction: 'up' | 'down') => {
+    setSongQueue((prev) => {
+      const idx = prev.findIndex((s) => s.id === id);
+      if (idx === -1) return prev;
+      const targetIdx = direction === 'up' ? idx - 1 : idx + 1;
+      if (targetIdx < 0 || targetIdx >= prev.length) return prev;
+      const copy = [...prev];
+      const [moved] = copy.splice(idx, 1);
+      copy.splice(targetIdx, 0, moved);
+      return copy;
+    });
+  }, []);
+
+  const stopPlayback = useCallback(() => {
+    setNowPlaying(null);
+    setSongPlaying(false);
+    setSongElapsedSec(0);
+    showToast('پخش آهنگ متوقف و ویجت پخش بسته شد.', 'info');
+  }, [showToast]);
+
   const removeSong = useCallback(
     (id: string) => {
+      if (nowPlaying?.id === id) {
+        skipSong();
+        return;
+      }
       setSongQueue((prev) => prev.filter((s) => s.id !== id));
       showToast('آهنگ از صف حذف شد.', 'info');
     },
-    [showToast]
+    [nowPlaying?.id, showToast, skipSong]
   );
-
-  const skipSong = useCallback(() => {
-    setSongQueue((prev) => {
-      const [nextUp, ...rest] = prev;
-      setNowPlaying(nextUp ?? null);
-      return rest;
-    });
-    showToast('آهنگ بعدی در حال پخش است.', 'info');
-  }, [showToast]);
 
   const updateDonationGoal = useCallback(
     async (title: string, targetAmount: number) => {
@@ -2089,27 +2289,113 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }
   }, [showToast]);
 
+  const refreshAdminAuthStatus = useCallback(async () => {
+    const res = await adminAuthApi.getStatus();
+    if (res.ok && res.data) {
+      setAdminAuthStatus(res.data);
+    }
+  }, []);
+
+  const verifyAdminKey = useCallback(
+    async (key: string): Promise<boolean> => {
+      setAdminAuthBusy(true);
+      setAdminAuthError(null);
+      const res = await adminAuthApi.verifyKey(key);
+      setAdminAuthBusy(false);
+      if (res.ok && res.data?.token) {
+        setAdminSessionToken(res.data.token);
+        await refreshAdminAuthStatus();
+        showToast('ورود به پنل محرمانه‌ی ادمین تایید شد.', 'success');
+        return true;
+      }
+      const msg = res.error || 'کلید ادمین معتبر نیست.';
+      setAdminAuthError(msg);
+      showToast(msg, 'error');
+      return false;
+    },
+    [refreshAdminAuthStatus, showToast]
+  );
+
+  const claimAdminKey = useCallback(
+    async (key: string): Promise<boolean> => {
+      setAdminAuthBusy(true);
+      setAdminAuthError(null);
+      const res = await adminAuthApi.claimKey(key);
+      setAdminAuthBusy(false);
+      if (res.ok && res.data?.token) {
+        setAdminSessionToken(res.data.token);
+        await refreshAdminAuthStatus();
+        showToast('کلید ادمین با موفقیت ثبت و ورود انجام شد.', 'success');
+        return true;
+      }
+      const msg = res.error || 'امکان ثبت کلید ادمین وجود نداشت.';
+      setAdminAuthError(msg);
+      showToast(msg, 'error');
+      return false;
+    },
+    [refreshAdminAuthStatus, showToast]
+  );
+
+  const logoutAdmin = useCallback(async () => {
+    await adminAuthApi.logout(adminSessionToken);
+    setAdminSessionToken(null);
+    setAdminViewingChannel(null);
+    showToast('از پنل محرمانه‌ی ادمین خارج شدید.', 'info');
+  }, [adminSessionToken, showToast]);
+
+  const toggleYaldaTheme = useCallback(async () => {
+    const next = !yaldaEnabled;
+    // Server flag yalda_theme via /admin/api/flags; flip only on server OK.
+    if (!adminSessionToken) {
+      showToast('برای تغییر تم یلدا ابتدا با کلید ادمین وارد شوید.', 'error');
+      return;
+    }
+    const res = await adminAuthApi.setYaldaStatus(next, adminSessionToken);
+    if (!res.ok) {
+      showToast(res.error || 'تغییر وضعیت تم یلدا تایید نشد.', 'error');
+      return;
+    }
+    setYaldaEnabled(Boolean(res.data?.enabled ?? next));
+    showToast(
+      next ? 'تم موقت شب یلدا در سراسر سایت فعال شد.' : 'تم موقت شب یلدا کاملاً غیرفعال شد.',
+      next ? 'success' : 'info'
+    );
+  }, [adminSessionToken, showToast, yaldaEnabled]);
+
   const adminOverview = useMemo<AdminOverviewPayload>(() => {
     if (adminDataSource !== 'live' || !adminOverviewApi) {
       return { totalStreamers: null, liveChannels: null, proChannels: null,
-        messagesToday: null, commandsToday: null, openTickets: null, newBugs: null,
+        messagesToday: null, commandsToday: null,
+        donationsTodayCount: null, donationsTodayTotal: null,
+        openTickets: null, newBugs: null,
         botAccountConnected: adminBotAccountConnected, checkedAt: '—' };
     }
-    return { ...adminOverviewApi, botAccountConnected: adminBotAccountConnected };
+    return {
+      ...adminOverviewApi,
+      donationsTodayCount: adminOverviewApi.donationsTodayCount ?? null,
+      donationsTodayTotal: adminOverviewApi.donationsTodayTotal ?? null,
+      botAccountConnected: adminBotAccountConnected,
+    };
   }, [adminBotAccountConnected, adminDataSource, adminOverviewApi]);
 
   const refreshAdminData = useCallback(async () => {
+    if (!adminSessionToken) return;
     setAdminLoading(true);
     setAdminError(null);
-    const [ovRes, strRes, tkRes, bugRes, dirRes, logRes, botRes] = await Promise.all([
-      adminApi.fetchOverview(),
-      adminApi.listStreamers(),
-      adminApi.listTickets(),
-      adminApi.listBugReports(),
-      adminApi.listDirectory(),
-      adminApi.listLogs(),
-      adminApi.getBotAccountStatus(),
+    const [ovRes, strRes, tkRes, bugRes, dirRes, logRes, botRes, yaldaRes] = await Promise.all([
+      adminApi.fetchOverview(adminSessionToken),
+      adminApi.listStreamers('', adminSessionToken),
+      adminApi.listTickets(adminSessionToken),
+      adminApi.listBugReports(adminSessionToken),
+      adminApi.listDirectory(adminSessionToken),
+      adminApi.listLogs(adminSessionToken),
+      adminApi.getBotAccountStatus(adminSessionToken),
+      adminAuthApi.getYaldaStatus(),
     ]);
+
+    if (yaldaRes.ok && yaldaRes.data) {
+      setYaldaEnabled(Boolean(yaldaRes.data.enabled));
+    }
 
     const anyLive =
       ovRes.ok || strRes.ok || tkRes.ok || bugRes.ok || dirRes.ok || logRes.ok || botRes.ok;
@@ -2128,10 +2414,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       setAdminDataSource('fallback');
       setAdminStreamers([]); setTickets([]); setBugReports([]);
       setDirectoryStreamers([]); setAdminLogs([]);
-      setAdminError('برای دیدن داده‌ی واقعی، با کلید ادمین وارد شوید.');
+      setAdminError(ovRes.error || strRes.error || 'برای دیدن داده‌ی واقعی، با کلید ادمین وارد شوید.');
     }
     setAdminLoading(false);
-  }, [showToast]);
+  }, [adminSessionToken, showToast]);
 
   const adminLogin = useCallback(async (key: string) => {
     const res = await adminApi.login(key.trim());
@@ -2148,7 +2434,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       setAdminStreamers((prev) =>
         prev.map((s) => (s.id === id ? { ...s, plan: nextPlan } : s))
       );
-      await adminApi.setStreamerPlan(id, nextPlan);
+      await adminApi.setStreamerPlan(id, nextPlan, adminSessionToken);
       showToast(
         nextPlan === 'pro'
           ? `اشتراک Pro برای ${target.channel} فعال شد.`
@@ -2156,12 +2442,12 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         'success'
       );
     },
-    [adminStreamers, showToast]
+    [adminSessionToken, adminStreamers, showToast]
   );
 
   const impersonateStreamer = useCallback(
     async (channel: string) => {
-      await adminApi.impersonateStreamer(channel);
+      await adminApi.impersonateStreamer(channel, adminSessionToken);
       setAdminViewingChannel(channel);
       setSession((prev) => ({
         ...prev,
@@ -2172,7 +2458,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       setPage('cockpit');
       showToast(`ورود با حالت ادمین به کانال ${channel}`, 'info');
     },
-    [setPage, showToast]
+    [adminSessionToken, setPage, showToast]
   );
 
   const exitAdminView = useCallback(() => {
@@ -2188,12 +2474,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         showToast('عنوان و متن اعلان سراسری را بنویسید.', 'error');
         return;
       }
-      await adminApi.publishBroadcast({
-        title: title.trim(),
-        message: message.trim(),
-        audience,
-        active: true,
-      });
+      await adminApi.publishBroadcast(
+        {
+          title: title.trim(),
+          message: message.trim(),
+          audience,
+          active: true,
+        },
+        adminSessionToken
+      );
       setAdminBroadcast({
         id: `bc-${Date.now()}`,
         title: title.trim(),
@@ -2204,19 +2493,22 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       });
       showToast('اعلان سراسری بالای داشبورد استریمرها منتشر شد.', 'success');
     },
-    [showToast]
+    [adminSessionToken, showToast]
   );
 
   const deactivateAdminBroadcast = useCallback(async () => {
-    await adminApi.publishBroadcast({
-      title: adminBroadcast.title,
-      message: adminBroadcast.message,
-      audience: adminBroadcast.audience,
-      active: false,
-    });
+    await adminApi.publishBroadcast(
+      {
+        title: adminBroadcast.title,
+        message: adminBroadcast.message,
+        audience: adminBroadcast.audience,
+        active: false,
+      },
+      adminSessionToken
+    );
     setAdminBroadcast((prev) => ({ ...prev, active: false }));
     showToast('اعلان سراسری غیرفعال شد.', 'info');
-  }, [adminBroadcast.audience, adminBroadcast.message, adminBroadcast.title, showToast]);
+  }, [adminBroadcast.audience, adminBroadcast.message, adminBroadcast.title, adminSessionToken, showToast]);
 
   const dismissAdminBroadcast = useCallback(() => {
     setAdminBroadcast((prev) => ({ ...prev, active: false }));
@@ -2226,6 +2518,12 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     (subject: string, message: string) => {
       if (!subject.trim() || !message.trim()) {
         showToast('موضوع و شرح تیکت را وارد کنید.', 'error');
+        return;
+      }
+      if (!session.isDemo) {
+        // No server endpoint for user-created tickets yet (only admin
+        // /admin/api/support reads) -- do not fake a registered ticket.
+        showToast('ثبت تیکت روی سرور هنوز فعال نیست؛ از پشتیبانی هوشمند استفاده کنید.', 'error');
         return;
       }
       setTickets((prev) => [
@@ -2242,7 +2540,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       ]);
       showToast('تیکت پشتیبانی با موفقیت ثبت شد.', 'success');
     },
-    [session.channel, showToast]
+    [session.channel, session.isDemo, showToast]
   );
 
   const replyToTicket = useCallback(
@@ -2259,10 +2557,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
             : t
         )
       );
-      await adminApi.updateTicketStatus(id, status, clean || undefined);
+      await adminApi.updateTicketStatus(id, status, clean || undefined, adminSessionToken);
       showToast('وضعیت تیکت پشتیبانی به‌روزرسانی شد.', 'success');
     },
-    [showToast]
+    [adminSessionToken, showToast]
   );
 
   const markBugReviewed = useCallback(
@@ -2270,10 +2568,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       setBugReports((prev) =>
         prev.map((b) => (b.id === id ? { ...b, status: 'reviewed' } : b))
       );
-      await adminApi.markBugReviewed(id);
+      await adminApi.markBugReviewed(id, adminSessionToken);
       showToast('گزارش باگ بررسی‌شده علامت خورد.', 'info');
     },
-    [showToast]
+    [adminSessionToken, showToast]
   );
 
   const addDirectoryStreamer = useCallback(
@@ -2290,30 +2588,30 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         updatedAt: 'هم‌اکنون',
       };
       setDirectoryStreamers((prev) => [created, ...prev]);
-      await adminApi.addDirectoryStreamer(payload);
+      await adminApi.addDirectoryStreamer(payload, adminSessionToken);
       showToast(`${created.displayName} به دایرکتوری استریمرهای فارسی اضافه شد.`, 'success');
     },
-    [showToast]
+    [adminSessionToken, showToast]
   );
 
   const removeDirectoryStreamer = useCallback(
     async (id: string) => {
       setDirectoryStreamers((prev) => prev.filter((d) => d.id !== id));
-      await adminApi.removeDirectoryStreamer(id);
+      await adminApi.removeDirectoryStreamer(id, adminSessionToken);
       showToast('استریمر از دایرکتوری حذف شد.', 'info');
     },
-    [showToast]
+    [adminSessionToken, showToast]
   );
 
   const toggleAdminBotAccount = useCallback(async () => {
     const next = !adminBotAccountConnected;
     setAdminBotAccountConnected(next);
-    await adminApi.setBotAccountConnection(next);
+    await adminApi.setBotAccountConnection(next, adminSessionToken);
     showToast(
       next ? 'اتصال اکانت PATOGHbot با رله‌ی کیک برقرار شد.' : 'اکانت PATOGHbot موقتاً قطع شد.',
       next ? 'success' : 'info'
     );
-  }, [adminBotAccountConnected, showToast]);
+  }, [adminBotAccountConnected, adminSessionToken, showToast]);
 
   const value = useMemo<PatoghContextValue>(
     () => ({
@@ -2343,11 +2641,14 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       verifyBotModOnboarding,
       dismissOnboarding,
       streamMeta,
+      peakViewers,
+      refreshControlRoom,
       updateStreamMeta,
       toggleStreamLive,
       chatMessages,
       sendChatMessage,
       togglePinMessage,
+      approveChatMessage,
       deleteChatMessage,
       timeoutChatUser,
       quickCommands,
@@ -2413,7 +2714,13 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       setSongOutputMode,
       songPlaying,
       setSongPlaying,
+      songElapsedSec,
+      nowPlayingDurationSec,
+      seekSong,
       addSong,
+      playSongNow,
+      moveSongInQueue,
+      stopPlayback,
       removeSong,
       skipSong,
       donationGoal,
@@ -2453,6 +2760,17 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       markAllNotificationsRead,
       serviceStatus,
       refreshServiceStatus,
+      adminSessionToken,
+      adminAuthenticated: Boolean(adminSessionToken),
+      adminAuthStatus,
+      adminAuthError,
+      adminAuthBusy,
+      refreshAdminAuthStatus,
+      verifyAdminKey,
+      claimAdminKey,
+      logoutAdmin,
+      yaldaEnabled,
+      toggleYaldaTheme,
       adminOverview,
       adminDataSource,
       adminError,
@@ -2491,6 +2809,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       addSong,
       addTimer,
       addViewerToQueue,
+      adminAuthBusy,
+      adminAuthError,
+      adminAuthStatus,
       adminBotAccountConnected,
       adminBroadcast,
       adminDataSource,
@@ -2498,14 +2819,17 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       adminLoading,
       adminLogs,
       adminOverview,
+      adminSessionToken,
       adminStreamers,
       adminViewingChannel,
+      approveChatMessage,
       auditLog,
       backendReachable,
       bugReports,
       builtinCommands,
       channelRewards,
       chatMessages,
+      claimAdminKey,
       clearRaffleHistory,
       clearViewerQueue,
       closePoll,
@@ -2538,16 +2862,21 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       leaderboard,
       loginAsModerator,
       logout,
+      logoutAdmin,
       markAllNotificationsRead,
       markBugReviewed,
       moderators,
+      moveSongInQueue,
       notifications,
       nowPlaying,
+      nowPlayingDurationSec,
       obsDockConfig,
       onboarding,
       page,
       paletteOpen,
+      peakViewers,
       pickNextViewerFromQueue,
+      playSongNow,
       poll,
       prediction,
       publicTab,
@@ -2555,8 +2884,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       quickCommands,
       raffle,
       redeemShopItemTest,
+      refreshAdminAuthStatus,
       refreshAdminData,
       adminLogin,
+      refreshControlRoom,
       refreshServiceStatus,
       refreshSocialStats,
       regenerateRaffleToken,
@@ -2571,6 +2902,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       restoreSettingsJson,
       rotateMonitorToken,
       saveChatroomSetup,
+      seekSong,
       sendChatMessage,
       sendTelegramTest,
       serviceStatus,
@@ -2583,10 +2915,12 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       showToast,
       skipSong,
       socialStats,
+      songElapsedSec,
       songOutputMode,
       songPlaying,
       songQueue,
       startRaffle,
+      stopPlayback,
       streamMeta,
       submitDonofaApiKey,
       submitReymitToken,
@@ -2613,6 +2947,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       toggleStreamerProPlan,
       toggleTheme,
       toggleTimer,
+      toggleYaldaTheme,
       transferUserPoints,
       triggerPointsDrop,
       triggerTestAlert,
@@ -2631,10 +2966,12 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       updateTelegramConfig,
       updateTimer,
       updateWidget,
+      verifyAdminKey,
       verifyBotModOnboarding,
       viewerQueue,
       votePollOption,
       widgets,
+      yaldaEnabled,
     ]
   );
 

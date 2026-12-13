@@ -23,6 +23,7 @@ const DEFAULT_FLAGS = [
   { key: 'donofa_thanks', label: 'تشکر خودکار دونیت Donofa', category: 'دونیت', description: 'پیام تشکر ربات هنگام دریافت دونیت زنده', enabled: true },
   { key: 'raffles_polls', label: 'قرعه‌کشی و نظرسنجی زنده', category: 'تعامل', description: 'قرعه‌کشی (!شرکت) و نظرسنجی (!رای)', enabled: true },
   { key: 'live_rates', label: 'نرخ ارز، طلا، سکه و آب‌وهوا', category: 'داده زنده', description: 'دستورهای !دلار، !طلا، !ارز، !سکه، !هوا، !ساعت و !تاریخ', enabled: true },
+  { key: 'yalda_theme', label: 'تم موقت شب یلدا', category: 'ظاهر سایت', description: 'المان‌های یلدایی سایت؛ بعد از شب یلدا خودکار خاموش می‌شود', enabled: true },
   { key: 'ai_support', label: 'دستیار پشتیبانی راهنما', category: 'پشتیبانی', description: 'جست‌وجوی پاسخ از راهنما و ثبت سوالات بی‌جواب برای مالک', enabled: true },
 ];
 

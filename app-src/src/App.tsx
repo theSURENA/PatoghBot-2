@@ -5,6 +5,8 @@ import { AuroraBackdrop } from './components/ui/AuroraBackdrop';
 import { ToastViewport } from './components/ui/ToastViewport';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { SupportChatWidget } from './components/ui/SupportChatWidget';
+import { YaldaAtmosphere } from './components/ui/YaldaAtmosphere';
+import { FloatingNowPlayingWidget } from './components/ui/FloatingNowPlayingWidget';
 import { LayoutShell } from './components/LayoutShell';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
@@ -42,6 +44,7 @@ function AppRouter() {
     page === 'login' ||
     page === 'public' ||
     page === 'miniapp' ||
+    page === 'admin' ||
     page === 'not-found' ||
     isStandaloneOverlay;
 
@@ -83,8 +86,6 @@ function AppRouter() {
         return <BillingPage />;
       case 'support':
         return <SupportGuidePage />;
-      case 'admin':
-        return <AdminPanelPage />;
       default:
         return <NotFoundPage />;
     }
@@ -93,14 +94,20 @@ function AppRouter() {
   return (
     <>
       {!isStandaloneOverlay && <AuroraBackdrop />}
+      <YaldaAtmosphere />
+      <FloatingNowPlayingWidget />
       <CommandPalette />
       <ToastViewport />
-      {!isStandaloneOverlay && page !== 'not-found' && page !== 'miniapp' && <SupportChatWidget />}
+      {!isStandaloneOverlay &&
+        page !== 'not-found' &&
+        page !== 'miniapp' &&
+        page !== 'admin' && <SupportChatWidget />}
 
       {page === 'landing' && <LandingPage />}
       {page === 'login' && <LoginPage />}
       {page === 'public' && <Suspense fallback={null}><PublicPages /></Suspense>}
       {page === 'miniapp' && <Suspense fallback={null}><TelegramMiniAppPage /></Suspense>}
+      {page === 'admin' && <Suspense fallback={null}><AdminPanelPage /></Suspense>}
       {page === 'obs-monitor' && <Suspense fallback={null}><ObsMonitorDockPage /></Suspense>}
       {page === 'raffle-overlay' && <Suspense fallback={null}><RaffleOverlayPage /></Suspense>}
       {page === 'not-found' && <Suspense fallback={null}><NotFoundPage /></Suspense>}

@@ -7,11 +7,13 @@ import {
   Eye,
   Gift,
   Map as MapIcon,
+  Maximize2,
   Mic,
   Music2,
   Pencil,
   Pin,
   Plus,
+  Search,
   ShoppingBag,
   Sparkles,
   Swords,
@@ -86,6 +88,8 @@ export function PointsShopPage() {
 
   const [shopFilter, setShopFilter] = useState<'all' | ShopCategory>('all');
   const [viewerPreviewOpen, setViewerPreviewOpen] = useState(false);
+  const [leaderboardModalOpen, setLeaderboardModalOpen] = useState(false);
+  const [leaderboardSearch, setLeaderboardSearch] = useState('');
   const [viewerBalance, setViewerBalance] = useState(6500);
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Partial<ShopItem>>({});
@@ -101,6 +105,12 @@ export function PointsShopPage() {
 
   const [queueUser, setQueueUser] = useState('');
   const [queueNote, setQueueNote] = useState('');
+
+  const filteredLeaderboard = useMemo(() => {
+    const q = leaderboardSearch.trim().toLowerCase();
+    if (!q) return leaderboard;
+    return leaderboard.filter((u) => u.username.toLowerCase().includes(q));
+  }, [leaderboard, leaderboardSearch]);
 
   const visibleShopItems = useMemo(
     () =>
@@ -197,12 +207,23 @@ export function PointsShopPage() {
 
         {/* Leaderboard (Bot never included) */}
         <GlassCard className="lg:col-span-5 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
               <Trophy className="w-4 h-4 text-[var(--accent-ink)]" />
               جدول امتیاز بینندگان
             </h2>
-            <span className="text-[11px] text-[var(--text-muted)]">بدون حساب ربات</span>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-[var(--text-muted)]">بدون حساب ربات</span>
+              <button
+                type="button"
+                onClick={() => setLeaderboardModalOpen(true)}
+                className="glass-btn px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 hover:text-[var(--accent-ink)]"
+                title="نمای تمام‌صفحه جدول امتیاز"
+              >
+                <Maximize2 className="w-3 h-3" />
+                بزرگ‌نمایی
+              </button>
+            </div>
           </div>
           <div className="space-y-2 max-h-60 overflow-y-auto">
             {leaderboard.map((u) => (
@@ -547,6 +568,124 @@ export function PointsShopPage() {
           </div>
         </GlassCard>
       </div>
+
+      {/* Enlarged Fullscreen Leaderboard Modal */}
+      {leaderboardModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0c0a12]/70 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setLeaderboardModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="glass-card max-w-4xl w-full p-5 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto border border-[var(--accent-border)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+              <div>
+                <h3 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-[var(--accent-ink)]" />
+                  جدول کامل امتیاز بینندگان کانال
+                </h3>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  رتبه‌بندی بر اساس سکه‌ی پاتوق، مدت تماشا، پیام‌ها و استریک حضور
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="relative w-48 sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={leaderboardSearch}
+                    onChange={(e) => setLeaderboardSearch(e.target.value)}
+                    placeholder="جستجوی نام کاربر..."
+                    className="glass-input w-full rounded-full pr-8 pl-3 py-1.5 text-xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLeaderboardModalOpen(false)}
+                  className="glass-btn w-9 h-9 rounded-full flex items-center justify-center"
+                  aria-label="بستن جدول امتیاز"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Top 3 Podium */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {leaderboard.slice(0, 3).map((u) => (
+                <div
+                  key={u.username}
+                  className={`glass-panel rounded-2xl p-3.5 space-y-1.5 border ${
+                    u.rank === 1 ? 'border-[#F5B544]/50 bg-[#F5B544]/10' : 'border-[var(--border-subtle)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-[var(--accent-ink)]">
+                      نفر {formatFaNumber(u.rank)}
+                    </span>
+                    <Crown className={`w-4 h-4 ${u.rank === 1 ? 'text-[#FFC966]' : 'text-[var(--text-muted)]'}`} />
+                  </div>
+                  <div className="text-sm font-extrabold text-[var(--text-primary)]">
+                    <Bdi>{u.username}</Bdi>
+                  </div>
+                  <div className="text-lg font-black text-[var(--accent-ink)] tabular-nums">
+                    {formatFaNumber(u.points)} سکه
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Full Leaderboard Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs sm:text-sm">
+                <thead>
+                  <tr className="text-[var(--text-muted)] border-b border-[var(--border-subtle)] text-right">
+                    <th className="py-2.5 px-2">رتبه</th>
+                    <th className="py-2.5 px-2">نام کاربری</th>
+                    <th className="py-2.5 px-2">موجودی سکه</th>
+                    <th className="py-2.5 px-2">مدت تماشا</th>
+                    <th className="py-2.5 px-2">تعداد پیام</th>
+                    <th className="py-2.5 px-2">استریک</th>
+                    <th className="py-2.5 px-2">نرخ سکه/ساعت</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {filteredLeaderboard.map((u) => {
+                    const hours = Math.max(1, u.watchMinutes / 60);
+                    const ratePerHour = Math.round(u.points / hours);
+                    return (
+                      <tr key={u.username} className="hover:bg-[var(--bg-elevated)]">
+                        <td className="py-2.5 px-2 font-black text-[var(--accent-ink)] tabular-nums">
+                          #{formatFaNumber(u.rank)}
+                        </td>
+                        <td className="py-2.5 px-2 font-bold">
+                          <Bdi>{u.username}</Bdi>
+                        </td>
+                        <td className="py-2.5 px-2 font-black text-[var(--accent-ink)] tabular-nums">
+                          {formatFaNumber(u.points)}
+                        </td>
+                        <td className="py-2.5 px-2 tabular-nums">
+                          {formatDurationMinutes(u.watchMinutes)}
+                        </td>
+                        <td className="py-2.5 px-2 tabular-nums">
+                          {formatFaNumber(u.messagesCount)}
+                        </td>
+                        <td className="py-2.5 px-2 tabular-nums">
+                          {formatFaNumber(u.streakDays)} روز
+                        </td>
+                        <td className="py-2.5 px-2 text-[var(--text-secondary)] tabular-nums">
+                          {formatFaNumber(ratePerHour)} سکه/ساعت
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Viewer Preview Modal */}
       {viewerPreviewOpen && (

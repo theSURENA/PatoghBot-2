@@ -79,13 +79,6 @@ export function CommandPalette() {
         onSelect: () => setPage('miniapp'),
       },
       {
-        id: 'act-admin',
-        group: 'اکشن‌های سریع',
-        label: 'ورود به پنل مدیریت ادمین',
-        sublabel: 'نمای کلی کانال‌ها و تیکت‌ها',
-        onSelect: () => setPage('admin'),
-      },
-      {
         id: 'act-support',
         group: 'اکشن‌های سریع',
         label: 'گفتگو با دستیار پشتیبانی',
@@ -162,7 +155,7 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-start justify-center pt-[12vh] px-4"
+      className="fixed inset-0 z-50 bg-[#0c0a12]/65 backdrop-blur-md flex items-start justify-center pt-[12vh] px-4"
       onClick={() => setPaletteOpen(false)}
     >
       <div

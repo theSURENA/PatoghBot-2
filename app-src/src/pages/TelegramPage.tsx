@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
-import { Bell, CheckCircle2, Send, Smartphone } from 'lucide-react';
+import { Bell, CheckCircle2, Copy, Send, Smartphone } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
+import { formatToman } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
+
+const WEEKDAYS = ['شنبه', 'یک‌شنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
 
 export function TelegramPage() {
   const {
@@ -11,9 +14,21 @@ export function TelegramPage() {
     updateTelegramConfig,
     sendTelegramTest,
     setPage,
+    showToast,
   } = usePatogh();
 
   const [handleInput, setHandleInput] = useState(telegramConfig.handle);
+  const miniAppUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/#/miniapp` : '/#/miniapp';
+
+  const handleCopyMiniApp = async () => {
+    try {
+      await navigator.clipboard.writeText(miniAppUrl);
+      showToast('لینک مستقیم مینی‌اپ تلگرام کپی شد.', 'success');
+    } catch {
+      showToast('امکان کپی خودکار نبود.', 'error');
+    }
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -53,26 +68,63 @@ export function TelegramPage() {
           </AmberButton>
         </div>
 
-        <div className="glass-panel rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <div className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
-              <Smartphone className="w-4 h-4 text-[var(--accent-ink)]" />
-              مینی‌اپ تلگرام (نمایش موبایلی)
+        <div className="glass-panel rounded-2xl p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
+                <Smartphone className="w-4 h-4 text-[var(--accent-ink)]" />
+                مینی‌اپ تلگرام (نمایش موبایلی)
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                مدیریت سریع کاکپیت، چت زنده، دونیت‌ها و قرعه‌کشی از داخل گوشی
+              </p>
             </div>
-            <p className="text-[11px] text-[var(--text-secondary)]">
-              مدیریت سریع اتاق کنترل، دونیت و قرعه‌کشی از داخل گوشی
-            </p>
+            <GlassButton onClick={() => setPage('miniapp')} className="text-xs shrink-0">
+              باز کردن مینی‌اپ
+            </GlassButton>
           </div>
-          <GlassButton onClick={() => setPage('miniapp')} className="text-xs shrink-0">
-            باز کردن مینی‌اپ
-          </GlassButton>
+
+          <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+            <input
+              type="text"
+              readOnly
+              dir="ltr"
+              value={miniAppUrl}
+              className="glass-input flex-1 rounded-xl px-3 py-1.5 text-[11px] text-left font-mono"
+            />
+            <GlassButton onClick={() => void handleCopyMiniApp()} className="min-h-[32px] px-3 py-1 text-[11px]">
+              <Copy className="w-3.5 h-3.5" />
+              کپی لینک
+            </GlassButton>
+          </div>
+        </div>
+
+        {/* Bot Quick Commands in Telegram */}
+        <div className="glass-panel rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs">
+          <div>
+            <div className="font-bold text-[var(--text-primary)]">
+              دستورهای سریع مدیریتی در چت ربات تلگرام
+            </div>
+            <div className="text-[11px] text-[var(--text-muted)]">
+              اجازه به دستورهای <Bdi mono>/status</Bdi>، <Bdi mono>/raffle</Bdi> و ارسال پیام به چت Kick
+            </div>
+          </div>
+          <SwitchToggle
+            checked={Boolean(telegramConfig.allowBotQuickCommands)}
+            onChange={() =>
+              updateTelegramConfig({
+                allowBotQuickCommands: !telegramConfig.allowBotQuickCommands,
+              })
+            }
+            label="دستورهای سریع تلگرام"
+          />
         </div>
       </GlassCard>
 
       <GlassCard className="lg:col-span-6 space-y-4">
         <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
           <Bell className="w-4 h-4 text-[var(--accent-ink)]" />
-          تنظیمات اعلان‌های تلگرام
+          تنظیمات دقیق اعلان‌های تلگرام
         </div>
 
         <div className="space-y-3 text-xs">
@@ -94,34 +146,112 @@ export function TelegramPage() {
 
           <div className="glass-panel rounded-xl px-4 py-3 flex items-center justify-between">
             <div>
-              <div className="font-bold text-[var(--text-primary)]">گزارش لحظه‌ای دونیت‌ها</div>
+              <div className="font-bold text-[var(--text-primary)]">گزارش خلاصه پایان استریم</div>
               <div className="text-[11px] text-[var(--text-muted)]">
-                ارسال مبلغ و پیام دونیت دونوفا و ریمیت
+                ارسال مدت پخش، اوج بیننده و جمع دونیت پس از آفلاین شدن
               </div>
             </div>
             <SwitchToggle
-              checked={telegramConfig.notifyDonations}
+              checked={Boolean(telegramConfig.notifyStreamOffline)}
               onChange={() =>
-                updateTelegramConfig({ notifyDonations: !telegramConfig.notifyDonations })
+                updateTelegramConfig({ notifyStreamOffline: !telegramConfig.notifyStreamOffline })
               }
-              label="گزارش دونیت"
+              label="گزارش پایان استریم"
             />
+          </div>
+
+          <div className="glass-panel rounded-xl px-4 py-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="font-bold text-[var(--text-primary)]">گزارش لحظه‌ای دونیت‌ها</div>
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  ارسال مبلغ و پیام دونیت دونوفا و ریمیت
+                </div>
+              </div>
+              <SwitchToggle
+                checked={telegramConfig.notifyDonations}
+                onChange={() =>
+                  updateTelegramConfig({ notifyDonations: !telegramConfig.notifyDonations })
+                }
+                label="گزارش دونیت"
+              />
+            </div>
+
+            {telegramConfig.notifyDonations && (
+              <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-[var(--text-secondary)]">
+                  حداقل مبلغ دونیت برای اعلان فوری:
+                </span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    step={10000}
+                    value={telegramConfig.minDonationAlert ?? 20000}
+                    onChange={(e) =>
+                      updateTelegramConfig({
+                        minDonationAlert: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="glass-input w-28 rounded-xl px-2.5 py-1 text-xs tabular-nums"
+                  />
+                  <span className="text-[11px] text-[var(--accent-ink)] font-semibold">
+                    ({formatToman(telegramConfig.minDonationAlert ?? 20000)})
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="glass-panel rounded-xl px-4 py-3 flex items-center justify-between">
             <div>
-              <div className="font-bold text-[var(--text-primary)]">جمع‌بندی هفتگی عملکرد</div>
+              <div className="font-bold text-[var(--text-primary)]">هشدار گزارش باگ (!باگ)</div>
               <div className="text-[11px] text-[var(--text-muted)]">
-                آمار پیام‌ها، فالوورهای جدید و دونیت هر جمعه شب
+                اطلاع فوری هنگام ثبت گزارش مشکل یا پیام مشکوک توسط بیننده‌ها
               </div>
             </div>
             <SwitchToggle
-              checked={telegramConfig.notifyWeeklyReport}
+              checked={Boolean(telegramConfig.notifyBugReports)}
               onChange={() =>
-                updateTelegramConfig({ notifyWeeklyReport: !telegramConfig.notifyWeeklyReport })
+                updateTelegramConfig({ notifyBugReports: !telegramConfig.notifyBugReports })
               }
-              label="گزارش هفتگی"
+              label="اعلان گزارش باگ"
             />
+          </div>
+
+          <div className="glass-panel rounded-xl px-4 py-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="font-bold text-[var(--text-primary)]">جمع‌بندی هفتگی عملکرد</div>
+                <div className="text-[11px] text-[var(--text-muted)]">
+                  آمار پیام‌ها، فالوورهای جدید و دونیت‌های هفته
+                </div>
+              </div>
+              <SwitchToggle
+                checked={telegramConfig.notifyWeeklyReport}
+                onChange={() =>
+                  updateTelegramConfig({ notifyWeeklyReport: !telegramConfig.notifyWeeklyReport })
+                }
+                label="گزارش هفتگی"
+              />
+            </div>
+
+            {telegramConfig.notifyWeeklyReport && (
+              <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                <span className="text-[11px] text-[var(--text-secondary)]">روز ارسال گزارش هفتگی:</span>
+                <select
+                  value={telegramConfig.weeklyReportDay || 'جمعه'}
+                  onChange={(e) => updateTelegramConfig({ weeklyReportDay: e.target.value })}
+                  className="glass-input rounded-xl px-3 py-1.5 text-xs"
+                >
+                  {WEEKDAYS.map((day) => (
+                    <option key={day} value={day}>
+                      هر {day} شب
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
         </div>
       </GlassCard>

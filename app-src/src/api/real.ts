@@ -41,7 +41,7 @@ export function mapTimers(items: any[] = []): ChatTimer[] {
   return items.map((r) => ({
     id: String(r.id), name: r.name || '', message: r.message || '',
     intervalMinutes: Math.max(1, Math.round((r.interval_sec || 900) / 60)),
-    minMessages: 0, enabled: !!r.enabled,
+    minMessages: r.min_messages || 0, enabled: !!r.enabled,
   }));
 }
 

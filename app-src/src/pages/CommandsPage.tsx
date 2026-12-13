@@ -40,6 +40,7 @@ export function CommandsPage() {
   const [response, setResponse] = useState('');
   const [role, setRole] = useState<CustomCommand['role']>('everyone');
   const [cooldown, setCooldown] = useState(15);
+  const [minMessages, setMinMessages] = useState(0);
 
   const [editingCustomId, setEditingCustomId] = useState<string | null>(null);
   const [editCustomDraft, setEditCustomDraft] = useState<{
@@ -47,7 +48,8 @@ export function CommandsPage() {
     response: string;
     role: CustomCommand['role'];
     cooldownSec: number;
-  }>({ trigger: '', response: '', role: 'everyone', cooldownSec: 15 });
+    minMessages: number;
+  }>({ trigger: '', response: '', role: 'everyone', cooldownSec: 15, minMessages: 0 });
 
   const [editingBuiltinId, setEditingBuiltinId] = useState<string | null>(null);
   const [editBuiltinDraft, setEditBuiltinDraft] = useState<{
@@ -55,13 +57,15 @@ export function CommandsPage() {
     description: string;
     sampleReply: string;
     cooldownSec: number;
-  }>({ trigger: '', description: '', sampleReply: '', cooldownSec: 10 });
+    minMessages: number;
+  }>({ trigger: '', description: '', sampleReply: '', cooldownSec: 10, minMessages: 0 });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await addCustomCommand(trigger, response, role, cooldown);
+    await addCustomCommand(trigger, response, role, cooldown, minMessages);
     setTrigger('');
     setResponse('');
+    setMinMessages(0);
   };
 
   const startEditCustom = (cmd: CustomCommand) => {
@@ -71,6 +75,7 @@ export function CommandsPage() {
       response: cmd.response,
       role: cmd.role,
       cooldownSec: cmd.cooldownSec,
+      minMessages: cmd.minMessages ?? 0,
     });
   };
 
@@ -86,6 +91,7 @@ export function CommandsPage() {
       description: cmd.description,
       sampleReply: cmd.sampleReply,
       cooldownSec: cmd.cooldownSec ?? 10,
+      minMessages: cmd.minMessages ?? 0,
     });
   };
 
@@ -213,7 +219,7 @@ export function CommandsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
                     سطح دسترسی
@@ -239,6 +245,20 @@ export function CommandsPage() {
                     max={600}
                     value={cooldown}
                     onChange={(e) => setCooldown(Number(e.target.value) || 15)}
+                    className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                    حداقل پیام بین هر ارسال
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={minMessages}
+                    onChange={(e) => setMinMessages(Math.max(0, Number(e.target.value) || 0))}
                     className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
                   />
                 </div>
@@ -299,7 +319,7 @@ export function CommandsPage() {
                                 : 'همه'}
                             </span>
                             <span className="text-[10px] text-[var(--text-muted)] tabular-nums">
-                              تکرار: {formatFaNumber(cmd.cooldownSec)} ثانیه · {formatFaNumber(cmd.usageCount)} اجرا
+                              کول‌داون: {formatFaNumber(cmd.cooldownSec)} ثانیه · حداقل {formatFaNumber(cmd.minMessages ?? 0)} پیام · {formatFaNumber(cmd.usageCount)} اجرا
                             </span>
                           </div>
                           <p className="text-xs text-[var(--text-primary)] leading-6 break-words">
@@ -335,7 +355,7 @@ export function CommandsPage() {
 
                       {isEditing && (
                         <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5 text-xs">
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                             <input
                               type="text"
                               value={editCustomDraft.trigger}
@@ -359,18 +379,37 @@ export function CommandsPage() {
                               <option value="sub">فقط ساب‌ها</option>
                               <option value="mod">فقط مادها</option>
                             </select>
-                            <input
-                              type="number"
-                              min={3}
-                              value={editCustomDraft.cooldownSec}
-                              onChange={(e) =>
-                                setEditCustomDraft((p) => ({
-                                  ...p,
-                                  cooldownSec: Number(e.target.value) || 10,
-                                }))
-                              }
-                              className="glass-input rounded-xl px-3 py-1.5 tabular-nums"
-                            />
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] text-[var(--text-muted)] shrink-0">کول‌داون:</span>
+                              <input
+                                type="number"
+                                min={3}
+                                value={editCustomDraft.cooldownSec}
+                                onChange={(e) =>
+                                  setEditCustomDraft((p) => ({
+                                    ...p,
+                                    cooldownSec: Number(e.target.value) || 10,
+                                  }))
+                                }
+                                className="glass-input w-full rounded-xl px-3 py-1.5 tabular-nums"
+                              />
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] text-[var(--text-muted)] shrink-0">حداقل پیام:</span>
+                              <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                value={editCustomDraft.minMessages}
+                                onChange={(e) =>
+                                  setEditCustomDraft((p) => ({
+                                    ...p,
+                                    minMessages: Math.max(0, Number(e.target.value) || 0),
+                                  }))
+                                }
+                                className="glass-input w-full rounded-xl px-3 py-1.5 tabular-nums"
+                              />
+                            </div>
                           </div>
                           <textarea
                             rows={2}
@@ -438,6 +477,9 @@ export function CommandsPage() {
                             <div className="rounded-xl bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--text-primary)]">
                               {cmd.sampleReply}
                             </div>
+                            <div className="text-[10px] text-[var(--text-muted)] tabular-nums">
+                              کول‌داون: {formatFaNumber(cmd.cooldownSec ?? 10)} ثانیه · حداقل {formatFaNumber(cmd.minMessages ?? 0)} پیام
+                            </div>
                           </div>
 
                           <div className="flex items-center gap-1.5 shrink-0">
@@ -460,7 +502,7 @@ export function CommandsPage() {
 
                         {isEditing && (
                           <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2 text-xs">
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                               <input
                                 type="text"
                                 value={editBuiltinDraft.trigger}
@@ -470,19 +512,37 @@ export function CommandsPage() {
                                 placeholder="کلید دستور"
                                 className="glass-input rounded-xl px-3 py-1.5"
                               />
-                              <input
-                                type="number"
-                                min={3}
-                                value={editBuiltinDraft.cooldownSec}
-                                onChange={(e) =>
-                                  setEditBuiltinDraft((p) => ({
-                                    ...p,
-                                    cooldownSec: Number(e.target.value) || 10,
-                                  }))
-                                }
-                                placeholder="کول‌داون (ثانیه)"
-                                className="glass-input rounded-xl px-3 py-1.5 tabular-nums"
-                              />
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] text-[var(--text-muted)] shrink-0">کول‌داون:</span>
+                                <input
+                                  type="number"
+                                  min={3}
+                                  value={editBuiltinDraft.cooldownSec}
+                                  onChange={(e) =>
+                                    setEditBuiltinDraft((p) => ({
+                                      ...p,
+                                      cooldownSec: Number(e.target.value) || 10,
+                                    }))
+                                  }
+                                  className="glass-input w-full rounded-xl px-3 py-1.5 tabular-nums"
+                                />
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[10px] text-[var(--text-muted)] shrink-0">حداقل پیام:</span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={100}
+                                  value={editBuiltinDraft.minMessages}
+                                  onChange={(e) =>
+                                    setEditBuiltinDraft((p) => ({
+                                      ...p,
+                                      minMessages: Math.max(0, Number(e.target.value) || 0),
+                                    }))
+                                  }
+                                  className="glass-input w-full rounded-xl px-3 py-1.5 tabular-nums"
+                                />
+                              </div>
                             </div>
                             <input
                               type="text"

@@ -77,6 +77,7 @@ export interface CustomCommand {
   response: string;
   enabled: boolean;
   cooldownSec: number;
+  minMessages?: number;
   role: 'everyone' | 'sub' | 'mod';
   usageCount: number;
 }
@@ -92,6 +93,7 @@ export interface BuiltinCommand {
   group: BuiltinGroup;
   enabled: boolean;
   cooldownSec?: number;
+  minMessages?: number;
 }
 
 export interface ChatTimer {
@@ -243,6 +245,7 @@ export interface SongItem {
   artist: string;
   requestedBy: string;
   duration: string;
+  durationSec?: number;
   url?: string;
   coverTone: string;
 }
@@ -440,8 +443,13 @@ export interface TelegramConfig {
   connected: boolean;
   handle: string;
   notifyStreamStart: boolean;
+  notifyStreamOffline?: boolean;
   notifyDonations: boolean;
+  notifyBugReports?: boolean;
+  minDonationAlert?: number;
   notifyWeeklyReport: boolean;
+  weeklyReportDay?: string;
+  allowBotQuickCommands?: boolean;
 }
 
 export interface AppNotification {

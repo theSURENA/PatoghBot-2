@@ -183,13 +183,9 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           <span className="truncate">
             کانال: <Bdi className="font-semibold text-[var(--text-primary)]">{session.channel}</Bdi>
           </span>
-          <button
-            type="button"
-            onClick={() => setPage('admin')}
-            className="hover:text-[var(--accent-ink)] font-semibold shrink-0"
-          >
-            پنل ادمین
-          </button>
+          <span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] text-[10px]">
+            {session.plan === 'pro' ? 'Pro' : 'رایگان'}
+          </span>
         </div>
       </aside>
 
@@ -405,15 +401,6 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
 
                     <button
                       type="button"
-                      onClick={() => setPage('admin')}
-                      className="w-full px-3 py-2 rounded-xl text-right hover:bg-[var(--bg-elevated)] flex items-center gap-2 text-[var(--text-primary)]"
-                    >
-                      <ShieldCheck className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                      پنل ادمین
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={() => setPage('settings')}
                       className="w-full px-3 py-2 rounded-xl text-right hover:bg-[var(--bg-elevated)] flex items-center gap-2 text-[var(--text-primary)]"
                     >
@@ -438,7 +425,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
 
         {/* Mobile Full Nav Drawer */}
         {mobileMenuOpen && (
-          <div className="lg:hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex">
+          <div className="lg:hidden fixed inset-0 z-50 bg-[#0c0a12]/65 backdrop-blur-md flex">
             <div className="w-72 max-w-[85vw] h-full glass-panel border-l border-[var(--border-subtle)] p-4 flex flex-col">
               <div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--border-subtle)]">
                 <PatoghLogo showBeta size="sm" />

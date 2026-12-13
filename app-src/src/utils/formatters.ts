@@ -261,3 +261,58 @@ export function reorderActionSteps(
   next.splice(toIndex, 0, moved);
   return next;
 }
+
+const PERSIAN_TO_LATIN_MAP: Record<string, string> = {
+  '۰': '0',
+  '۱': '1',
+  '۲': '2',
+  '۳': '3',
+  '۴': '4',
+  '۵': '5',
+  '۶': '6',
+  '۷': '7',
+  '۸': '8',
+  '۹': '9',
+};
+
+export function parseDurationToSeconds(duration: string): number {
+  const normalized = duration
+    .trim()
+    .replace(/[۰-۹]/g, (ch) => PERSIAN_TO_LATIN_MAP[ch] ?? ch);
+  const parts = normalized.split(':').map((p) => Number(p));
+  if (parts.length === 2 && parts.every((n) => Number.isFinite(n) && n >= 0)) {
+    return Math.max(10, parts[0] * 60 + parts[1]);
+  }
+  if (parts.length === 3 && parts.every((n) => Number.isFinite(n) && n >= 0)) {
+    return Math.max(10, parts[0] * 3600 + parts[1] * 60 + parts[2]);
+  }
+  return 210;
+}
+
+export function formatSecondsToClock(totalSec: number): string {
+  const safe = Math.max(0, Math.floor(totalSec));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return toPersianDigits(`${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`);
+}
+
+const SUSPICIOUS_URL_RE =
+  /(https?:\/\/|www\.|[a-z0-9-]+\.(com|ir|net|org|xyz|gg|ru|ly|info|tk|ml)\b|t\.me\/|discord\.gg\/)/i;
+const SUSPICIOUS_KEYWORDS_RE =
+  /(کلید رایگان|فالوور رایگان|سکه رایگان|ارز رایگان|درآمد دلاری|جایزه رایگان|free\s*(followers|views|nitro|coins|money)|click\s*here)/i;
+const REPEATED_CHAR_RE = /(.)\1{6,}/u;
+
+export function detectSuspiciousChatMessage(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (SUSPICIOUS_URL_RE.test(trimmed)) return true;
+  if (SUSPICIOUS_KEYWORDS_RE.test(trimmed)) return true;
+  if (REPEATED_CHAR_RE.test(trimmed)) return true;
+  const latinLetters = trimmed.match(/[A-Za-z]/g) || [];
+  if (latinLetters.length >= 12) {
+    const upperCount = latinLetters.filter((ch) => ch >= 'A' && ch <= 'Z').length;
+    if (upperCount / latinLetters.length >= 0.75) return true;
+  }
+  return false;
+}
+

@@ -120,6 +120,13 @@ app.get('/api/status', (req, res) => {
     telegram_bot_username: String(process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '') || null,
   });
 });
+app.get('/api/yalda', (req, res) => {
+  let flagOn = true;
+  try { flagOn = require('./admin-store').isFlagEnabled('yalda_theme', true); } catch { /* pre-seed */ }
+  // Auto-off after Yalda night (2026-12-23 Tehran) unless admin re-enables later years.
+  const beforeCutoff = Date.now() < Date.parse('2026-12-23T00:00:00+03:30');
+  res.json({ enabled: flagOn && beforeCutoff });
+});
 
 // Batch 15 part 1: /widgets (gallery + editor) needs the same session as
 // the dashboard; moderators with a picked channel count too. A moderator

@@ -7,12 +7,15 @@ import {
   buildReportCsv,
   buildSocialCommands,
   calculatePollPercentages,
+  detectSuspiciousChatMessage,
   filterChatMessages,
   findMatchingGifTier,
   formatJalaliDate,
   formatRelativeTimeFa,
+  formatSecondsToClock,
   formatToman,
   normalizeCommandTrigger,
+  parseDurationToSeconds,
   reorderActionSteps,
   toPersianDigits,
 } from './formatters';
@@ -181,4 +184,18 @@ test('buildReportCsv starts with UTF-8 BOM and Jalali column and formatJalaliDat
   assert.ok(csv.includes('۱۴۰۳/۱۲/۱۹'));
   assert.ok(/[۰-۹]/.test(formatJalaliDate()));
   assert.equal(normalizeCommandTrigger('دلار'), '!دلار');
+});
+
+test('parseDurationToSeconds and formatSecondsToClock convert mm:ss cleanly', () => {
+  assert.equal(parseDurationToSeconds('03:45'), 225);
+  assert.equal(parseDurationToSeconds('01:02:10'), 3730);
+  assert.equal(formatSecondsToClock(225), '۰۳:۴۵');
+  assert.equal(formatSecondsToClock(65), '۰۱:۰۵');
+});
+
+test('detectSuspiciousChatMessage flags links, spam, and excessive caps/repeats', () => {
+  assert.equal(detectSuspiciousChatMessage('سلام بچه‌ها چخبر؟'), false);
+  assert.equal(detectSuspiciousChatMessage('بیاین اینجا https://spam.example.com'), true);
+  assert.equal(detectSuspiciousChatMessage('FREE FOLLOWERS CLICK NOW'), true);
+  assert.equal(detectSuspiciousChatMessage('سلامممممممممم'), true);
 });

@@ -128,8 +128,8 @@ export const patoghApi = {
   getCommands: () =>
     requestApi<any>('/api/commands'),
 
-  createCommand: (payload: { trigger: string; response: string; cooldownSec?: number; role?: string }) =>
-    requestApi<any>('/api/commands', { method: 'POST', body: JSON.stringify({ name: payload.trigger.replace(/^!/, ''), response: payload.response, cooldown_sec: payload.cooldownSec, required_role: payload.role }) }),
+  createCommand: (payload: { trigger: string; response: string; cooldownSec?: number; role?: string; minMessages?: number }) =>
+    requestApi<any>('/api/commands', { method: 'POST', body: JSON.stringify({ name: payload.trigger.replace(/^!/, ''), response: payload.response, cooldown_sec: payload.cooldownSec, required_role: payload.role, min_messages: payload.minMessages || 0 }) }),
 
   updateCommand: (id: string, payload: Partial<CustomCommand>) =>
     requestApi<CustomCommand>(`/api/commands/${encodeURIComponent(id)}`, {

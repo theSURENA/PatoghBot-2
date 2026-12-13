@@ -1322,6 +1322,10 @@ async function runCommand(channelId, sender, content) {
     const key = `${channelId}:${cmd.id}`;
     const userKey = `${key}:${sender.id}`;
     if (cmd.cooldown_sec > 0 && now - (cooldowns.get(key) || 0) < cmd.cooldown_sec * 1000) return;
+    if (cmd.min_messages > 0 && cooldowns.has(key)) {
+      const since = db.prepare('SELECT COUNT(*) AS n FROM chat_messages WHERE channel_id = ? AND created_at > ?').get(channelId, cooldowns.get(key))?.n || 0;
+      if (since < cmd.min_messages) return;
+    }
     if (cmd.user_cooldown_sec > 0 && now - (userCooldowns.get(userKey) || 0) < cmd.user_cooldown_sec * 1000) return;
     cooldowns.set(key, now);
     userCooldowns.set(userKey, now);

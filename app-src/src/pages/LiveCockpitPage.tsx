@@ -16,6 +16,8 @@ import {
   Reply,
   Search,
   Send,
+  ShieldAlert,
+  ShieldCheck,
   SkipForward,
   Smile,
   Trash2,
@@ -33,7 +35,13 @@ import {
   formatLocalTimeFa,
   formatToman,
 } from '../utils/formatters';
+import {
+  KICK_GAME_CATEGORIES,
+  searchGameCategories,
+  type GameCategoryItem,
+} from '../data/gameCategories';
 import { Bdi } from '../components/ui/Bdi';
+import { ChatMessageText, EmotePickerPanel, KICK_EMOTES } from '../components/chat/KickEmotes';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { LivePulse } from '../components/ui/LivePulse';
 
@@ -48,143 +56,46 @@ const BADGE_LABELS: Record<ChatBadge, { label: string; cls: string }> = {
 
 const QUICK_EMOTES = ['🔥', '👏', '❤️', '😂', '⚡', '🎮', '☕', '🌟'];
 
-interface GameCategoryItem {
-  id: string;
-  name: string;
-  faName: string;
-  aliases: string[];
-  tag: string;
-  gradient: string;
-  glyph: string;
-  thumb?: string;
+// A category option is either a Persian-searchable local entry
+// (src/data/gameCategories.ts) or a real Kick category returned by
+// GET /api/categories/search, which carries the numeric id + thumbnail
+// that POST /api/stream/category requires.
+type CategoryOption = GameCategoryItem & { remoteId?: number; thumb?: string };
+
+// Real Kick emotes must be sent as [emote:id:name]; invented Patogh codes
+// stay plain text (they only render inside Patogh surfaces).
+function emoteToken(code: string): string {
+  const def = KICK_EMOTES.find((e) => e.code === code);
+  return def?.kickStyle ? `[emote:${def.id}:${def.code}]` : code;
 }
 
-const GAME_CATEGORIES: GameCategoryItem[] = [
-  {
-    id: 'cs2',
-    name: 'Counter-Strike 2',
-    faName: 'کانتر استرایک ۲',
-    aliases: ['cs', 'csgo', 'cs2', 'کانتر', 'شوتر'],
-    tag: 'FPS',
-    gradient: 'from-[#F5B544] to-[#B45309]',
-    glyph: 'CS2',
-  },
-  {
-    id: 'just-chatting',
-    name: 'Just Chatting',
-    faName: 'گپ‌وگفت و گفت‌وگو',
-    aliases: ['chat', 'talk', 'irl', 'گپ', 'صحبت', 'چت', 'دورهمی'],
-    tag: 'گپ‌وگفت',
-    gradient: 'from-[#8B7CF6] to-[#4C1D95]',
-    glyph: 'گپ',
-  },
-  {
-    id: 'valorant',
-    name: 'Valorant',
-    faName: 'ولورانت',
-    aliases: ['val', 'valo', 'ولورانت', 'والورانت'],
-    tag: 'Tactical',
-    gradient: 'from-[#F43F5E] to-[#881337]',
-    glyph: 'VAL',
-  },
-  {
-    id: 'gtav',
-    name: 'Grand Theft Auto V',
-    faName: 'جی‌تی‌ای وی (RP)',
-    aliases: ['gta', 'gta5', 'rp', 'جی تی ای', 'رول پلی'],
-    tag: 'Roleplay',
-    gradient: 'from-[#10B981] to-[#065F46]',
-    glyph: 'GTA',
-  },
-  {
-    id: 'dota2',
-    name: 'Dota 2',
-    faName: 'دوتا ۲',
-    aliases: ['dota', 'دوتا'],
-    tag: 'MOBA',
-    gradient: 'from-[#EF4444] to-[#7F1D1D]',
-    glyph: 'D2',
-  },
-  {
-    id: 'fc25',
-    name: 'EA Sports FC 25',
-    faName: 'اف‌سی ۲۵ / فیفا',
-    aliases: ['fifa', 'fc', 'football', 'فیفا', 'فوتبال'],
-    tag: 'ورزشی',
-    gradient: 'from-[#34D399] to-[#047857]',
-    glyph: 'FC',
-  },
-  {
-    id: 'warzone',
-    name: 'Call of Duty: Warzone',
-    faName: 'کال‌آف‌دیوتی وارزون',
-    aliases: ['cod', 'warzone', 'کالاف', 'وارزون'],
-    tag: 'Battle Royale',
-    gradient: 'from-[#F59E0B] to-[#78350F]',
-    glyph: 'COD',
-  },
-  {
-    id: 'minecraft',
-    name: 'Minecraft',
-    faName: 'ماینکرفت',
-    aliases: ['mc', 'ماینکرافت', 'ماینکرفت'],
-    tag: 'Sandbox',
-    gradient: 'from-[#22C55E] to-[#14532D]',
-    glyph: 'MC',
-  },
-  {
-    id: 'fortnite',
-    name: 'Fortnite',
-    faName: 'فورتنایت',
-    aliases: ['fn', 'فورتنایت'],
-    tag: 'Action',
-    gradient: 'from-[#60A5FA] to-[#1E3A8A]',
-    glyph: 'FN',
-  },
-  {
-    id: 'lol',
-    name: 'League of Legends',
-    faName: 'لیگ آف لجندز',
-    aliases: ['lol', 'لول', 'لیگ'],
-    tag: 'MOBA',
-    gradient: 'from-[#38BDF8] to-[#0369A1]',
-    glyph: 'LoL',
-  },
-  {
-    id: 'irl',
-    name: 'IRL',
-    faName: 'ولاگ و زندگی روزمره',
-    aliases: ['vlog', 'ولاگ', 'بیرون', 'سفر'],
-    tag: 'IRL',
-    gradient: 'from-[#EC4899] to-[#831843]',
-    glyph: 'IRL',
-  },
-  {
-    id: 'music',
-    name: 'Music',
-    faName: 'موسیقی و دی‌جی',
-    aliases: ['dj', 'song', 'موزیک', 'آهنگ', 'موسیقی'],
-    tag: 'موسیقی',
-    gradient: 'from-[#A78BFA] to-[#5B21B6]',
-    glyph: '♫',
-  },
-  {
-    id: 'coding',
-    name: 'Software & Game Development',
-    faName: 'برنامه‌نویسی و توسعه بازی',
-    aliases: ['dev', 'code', 'کد', 'برنامه نویسی'],
-    tag: 'فنی',
-    gradient: 'from-[#06B6D4] to-[#164E63]',
-    glyph: '</>',
-  },
-];
+async function postJson(path: string, body: Record<string, unknown>) {
+  const res = await fetch(path, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => null);
+  return { ok: res.ok, data };
+}
 
-function CategoryCoverArt({ cat }: { cat: GameCategoryItem }) {
+function CategoryCoverArt({ cat }: { cat: CategoryOption }) {
+  if (cat.thumb) {
+    return (
+      <img
+        src={cat.thumb}
+        alt=""
+        className="w-10 h-12 rounded-lg border border-white/20 object-cover shrink-0"
+        loading="lazy"
+      />
+    );
+  }
   return (
     <div
       className={`w-10 h-12 rounded-lg bg-gradient-to-br ${cat.gradient} border border-white/20 flex flex-col items-center justify-center text-white shadow-inner shrink-0 relative overflow-hidden`}
     >
-      <span className="text-[11px] font-black tracking-tight relative z-10">{cat.glyph}</span>
+      <span className="text-[11px] font-black relative z-10">{cat.glyph}</span>
       <span className="text-[8px] opacity-85 relative z-10">{cat.tag}</span>
     </div>
   );
@@ -195,10 +106,12 @@ export function LiveCockpitPage() {
     session,
     streamMeta,
     updateStreamMeta,
+    refreshControlRoom,
     toggleStreamLive,
     chatMessages,
     sendChatMessage,
     togglePinMessage,
+    approveChatMessage,
     deleteChatMessage,
     timeoutChatUser,
     quickCommands,
@@ -247,44 +160,151 @@ export function LiveCockpitPage() {
     [chatMessages, filter, searchQuery]
   );
 
-  const [remoteCategories, setRemoteCategories] = useState<GameCategoryItem[] | null>(null);
+  const suspiciousCount = useMemo(
+    () => chatMessages.filter((m) => !m.deleted && !m.pinned && m.isSuspicious).length,
+    [chatMessages]
+  );
+
+  // Live wiring: real Kick categories from GET /api/categories/search
+  // (server/routes.js -> categories.search, name search, min 3 chars).
+  const [remoteCategories, setRemoteCategories] = useState<CategoryOption[] | null>(null);
   useEffect(() => {
     const q = streamCatDraft.trim();
-    if (q.length < 3 || !catDropdownOpen) { setRemoteCategories(null); return; }
+    if (q.length < 3 || !catDropdownOpen || session.isDemo) {
+      setRemoteCategories(null);
+      return;
+    }
     const timer = setTimeout(async () => {
       const res = await patoghApi.searchCategories(q);
       if (res.ok && Array.isArray(res.data?.items)) {
-        setRemoteCategories(res.data.items.map((c: any) => ({
-          id: String(c.id), name: c.name || '', faName: c.name || '', aliases: [],
-          tag: c.viewers != null ? `${c.viewers} بیننده` : 'Kick',
-          gradient: 'from-[#F5B544] to-[#B45309]', glyph: (c.name || '?').slice(0, 3),
-          thumb: c.thumb || c.thumbnail || undefined,
-        })));
+        setRemoteCategories(
+          res.data.items.map((c: any) => ({
+            id: String(c.id),
+            remoteId: Number(c.id),
+            name: c.name || '',
+            faName: c.name || '',
+            aliases: [],
+            tag: c.viewers != null ? `${formatFaNumber(c.viewers)} بیننده` : 'Kick',
+            gradient: 'from-[#F5B544] to-[#B45309]',
+            glyph: (c.name || '?').slice(0, 3),
+            thumb: c.thumbnail || c.thumb || undefined,
+          }))
+        );
       }
     }, 350);
     return () => clearTimeout(timer);
-  }, [streamCatDraft, catDropdownOpen]);
+  }, [streamCatDraft, catDropdownOpen, session.isDemo]);
 
-  const matchingCategories = useMemo(() => {
-    if (remoteCategories && remoteCategories.length > 0) return remoteCategories;
-    const q = streamCatDraft.trim().toLowerCase();
-    if (!q) return GAME_CATEGORIES;
-    return GAME_CATEGORIES.filter((cat) =>
-      [cat.name, cat.faName, cat.tag, ...cat.aliases].some((token) =>
-        token.toLowerCase().includes(q)
-      )
-    );
+  // Persian local matches first (faName/aliases), then real Kick results
+  // that are not already listed locally.
+  const matchingCategories = useMemo<CategoryOption[]>(() => {
+    const local = searchGameCategories(streamCatDraft);
+    if (!remoteCategories?.length) return local;
+    const localNames = new Set(local.map((c) => c.name.toLowerCase()));
+    const remoteByName = new Map(remoteCategories.map((c) => [c.name.toLowerCase(), c]));
+    const mergedLocal = local.map((c) => {
+      const remote = remoteByName.get(c.name.toLowerCase());
+      return remote ? { ...c, remoteId: remote.remoteId, thumb: remote.thumb } : c;
+    });
+    return [
+      ...mergedLocal,
+      ...remoteCategories.filter((c) => !localNames.has(c.name.toLowerCase())),
+    ];
   }, [streamCatDraft, remoteCategories]);
 
-  const selectedCategoryObj = useMemo(
+  const selectedCategoryObj = useMemo<CategoryOption | null>(
     () =>
-      GAME_CATEGORIES.find(
+      matchingCategories.find(
         (c) =>
           c.name.toLowerCase() === streamCatDraft.trim().toLowerCase() ||
           c.faName === streamCatDraft.trim()
-      ) ?? null,
-    [streamCatDraft]
+      ) ??
+      KICK_GAME_CATEGORIES.find(
+        (c) =>
+          c.name.toLowerCase() === streamCatDraft.trim().toLowerCase() ||
+          c.faName === streamCatDraft.trim()
+      ) ??
+      null,
+    [matchingCategories, streamCatDraft]
   );
+
+  // Apply title+category for real. Demo keeps the local context path; a
+  // real session posts to the server's Kick-backed endpoints
+  // (POST /api/stream/title, POST /api/stream/category — the latter needs
+  // the numeric Kick category id, resolved via /api/categories/search
+  // when the pick came from the Persian local list). Never claims success
+  // the server did not confirm.
+  const applyStreamMeta = async () => {
+    const title = streamTitleDraft.trim();
+    const catDraft = streamCatDraft.trim();
+    if (!title || !catDraft) {
+      setMetaFeedback({ kind: 'error', text: 'عنوان و دسته‌بندی هر دو الزامی هستند.' });
+      setConfirmMetaOpen(false);
+      return;
+    }
+    if (session.isDemo) {
+      await updateStreamMeta(title, catDraft);
+      setConfirmMetaOpen(false);
+      setMetaFeedback({ kind: 'success', text: `عنوان و دسته‌ی «${catDraft}» اعمال شد.` });
+      return;
+    }
+    try {
+      let remoteId = selectedCategoryObj?.remoteId;
+      let catName = selectedCategoryObj?.name || catDraft;
+      let thumb = selectedCategoryObj?.thumb || null;
+      if (!remoteId) {
+        const res = await patoghApi.searchCategories(catName);
+        const items: any[] = res.ok && Array.isArray(res.data?.items) ? res.data.items : [];
+        const exact = items.find(
+          (c) => String(c.name || '').toLowerCase() === catName.toLowerCase()
+        );
+        if (!exact) {
+          setConfirmMetaOpen(false);
+          setMetaFeedback({
+            kind: 'error',
+            text: `دسته‌ی «${catDraft}» در کیک پیدا نشد؛ یک دسته از فهرست انتخاب کنید.`,
+          });
+          return;
+        }
+        remoteId = Number(exact.id);
+        catName = exact.name;
+        thumb = exact.thumbnail || exact.thumb || null;
+      }
+      const titleRes = await postJson('/api/stream/title', { title });
+      if (!titleRes.ok) {
+        setConfirmMetaOpen(false);
+        setMetaFeedback({
+          kind: 'error',
+          text: titleRes.data?.message || 'تغییر عنوان ناموفق بود — اتصال کیک را بررسی کنید.',
+        });
+        return;
+      }
+      const catRes = await postJson('/api/stream/category', {
+        category_id: remoteId,
+        name: catName,
+        thumb,
+      });
+      setConfirmMetaOpen(false);
+      if (!catRes.ok) {
+        setMetaFeedback({
+          kind: 'error',
+          text:
+            catRes.data?.message ||
+            'عنوان اعمال شد ولی تغییر دسته ناموفق بود — اتصال کیک را بررسی کنید.',
+        });
+        return;
+      }
+      setStreamCatDraft(catName);
+      await refreshControlRoom().catch(() => undefined);
+      setMetaFeedback({
+        kind: 'success',
+        text: `عنوان و دسته‌ی «${catName}» با موفقیت روی کانال اعمال شد.`,
+      });
+    } catch {
+      setConfirmMetaOpen(false);
+      setMetaFeedback({ kind: 'error', text: 'ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.' });
+    }
+  };
 
   useEffect(() => {
     setStreamTitleDraft(streamMeta.title);
@@ -401,13 +421,18 @@ export function LiveCockpitPage() {
                 key={f.id}
                 type="button"
                 onClick={() => setFilter(f.id)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
                   filter === f.id
                     ? 'amber-cta'
                     : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {f.label}
+                <span>{f.label}</span>
+                {f.id === 'suspicious' && suspiciousCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-rose-500/25 text-rose-300 text-[10px] font-extrabold tabular-nums">
+                    {formatFaNumber(suspiciousCount)}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -421,7 +446,9 @@ export function LiveCockpitPage() {
               <span className="font-bold text-[var(--accent-ink)] shrink-0">
                 {pinnedMessage.displayName}:
               </span>
-              <span className="text-[var(--text-primary)] truncate">{pinnedMessage.text}</span>
+              <span className="text-[var(--text-primary)] truncate">
+                <ChatMessageText text={pinnedMessage.text} />
+              </span>
             </div>
             <button
               type="button"
@@ -491,12 +518,31 @@ export function LiveCockpitPage() {
                       <span className="text-[11px] text-[var(--text-muted)]">
                         (<Bdi>{msg.username}</Bdi>):
                       </span>
-                      <span className="text-[var(--text-primary)] break-words">{msg.text}</span>
+                      <span className="text-[var(--text-primary)] break-words">
+                        <ChatMessageText text={msg.text} />
+                      </span>
+                      {msg.isSuspicious && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">
+                          <ShieldAlert className="w-3 h-3" />
+                          پیام مشکوک
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center justify-end sm:justify-start gap-1 shrink-0">
+                  {msg.isSuspicious && (
+                    <button
+                      type="button"
+                      onClick={() => approveChatMessage(msg.id)}
+                      className="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold inline-flex items-center gap-1"
+                      title="تأیید پیام و رفع برچسب مشکوک"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      مطمئن است
+                    </button>
+                  )}
                   {/* Hover actions */}
                   <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center gap-1">
                     <button
@@ -632,17 +678,26 @@ export function LiveCockpitPage() {
             </button>
 
             {emotesOpen && (
-              <div className="absolute bottom-12 right-0 glass-card p-2 flex items-center gap-1 z-20">
-                {QUICK_EMOTES.map((em) => (
-                  <button
-                    key={em}
-                    type="button"
-                    onClick={() => setMessageInput((prev) => `${prev}${em} `)}
-                    className="w-8 h-8 rounded-lg hover:bg-[var(--bg-elevated)] text-base"
-                  >
-                    {em}
-                  </button>
-                ))}
+              <div className="absolute bottom-12 right-0 w-72 sm:w-80 glass-card p-3 space-y-2.5 z-20 shadow-2xl border border-[var(--accent-border)]">
+                <EmotePickerPanel
+                  onSelect={(token) =>
+                    setMessageInput(
+                      (prev) => `${prev}${prev && !prev.endsWith(' ') ? ' ' : ''}${emoteToken(token)} `
+                    )
+                  }
+                />
+                <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-1">
+                  {QUICK_EMOTES.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setMessageInput((prev) => `${prev}${em} `)}
+                      className="w-7 h-7 rounded-lg hover:bg-[var(--bg-elevated)] text-sm"
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -816,22 +871,7 @@ export function LiveCockpitPage() {
                 </div>
                 <div className="flex gap-2">
                   <AmberButton
-                    onClick={async () => {
-                      if (!streamTitleDraft.trim() || !streamCatDraft.trim()) {
-                        setMetaFeedback({
-                          kind: 'error',
-                          text: 'عنوان و دسته‌بندی هر دو الزامی هستند.',
-                        });
-                        setConfirmMetaOpen(false);
-                        return;
-                      }
-                      await updateStreamMeta(streamTitleDraft, streamCatDraft);
-                      setConfirmMetaOpen(false);
-                      setMetaFeedback({
-                        kind: 'success',
-                        text: `عنوان و دسته‌ی «${streamCatDraft.trim()}» با موفقیت اعمال شد.`,
-                      });
-                    }}
+                    onClick={() => void applyStreamMeta()}
                     className="flex-1 min-h-[32px] py-1 text-[11px]"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
