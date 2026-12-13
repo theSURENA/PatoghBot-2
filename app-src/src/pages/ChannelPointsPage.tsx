@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
-import { Flame, Mic, Music2, Plus, Sparkles, Zap } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Check, Flame, Mic, Music2, Pencil, Plus, Sparkles, Trash2, Zap } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
+import type { ChannelPointReward } from '../types/patogh';
 import { formatFaNumber } from '../utils/formatters';
 import { ActionChainEditor } from '../components/action-chain/ActionChainEditor';
-import { AmberButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 const REWARD_ICONS = {
@@ -15,25 +16,48 @@ const REWARD_ICONS = {
 };
 
 export function ChannelPointsPage() {
-  const { channelRewards, addChannelReward, toggleChannelReward, updateChannelRewardSteps } =
-    usePatogh();
+  const {
+    channelRewards,
+    addChannelReward,
+    updateChannelReward,
+    deleteChannelReward,
+    toggleChannelReward,
+    updateChannelRewardSteps,
+  } = usePatogh();
 
   const [selectedId, setSelectedId] = useState(channelRewards[0]?.id ?? '');
   const [title, setTitle] = useState('');
   const [cost, setCost] = useState(1000);
+  const [cooldownSec, setCooldownSec] = useState(60);
+  const [iconKey, setIconKey] = useState<ChannelPointReward['iconKey']>('sparkles');
   const [desc, setDesc] = useState('');
 
   const selectedReward =
     channelRewards.find((r) => r.id === selectedId) ?? channelRewards[0] ?? null;
+
+  const [editTitle, setEditTitle] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editCost, setEditCost] = useState(1000);
+  const [editCooldown, setEditCooldown] = useState(60);
+  const [editIconKey, setEditIconKey] = useState<ChannelPointReward['iconKey']>('flame');
+
+  useEffect(() => {
+    if (!selectedReward) return;
+    setEditTitle(selectedReward.title);
+    setEditDesc(selectedReward.description);
+    setEditCost(selectedReward.cost);
+    setEditCooldown(selectedReward.cooldownSec);
+    setEditIconKey(selectedReward.iconKey);
+  }, [selectedReward]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
     addChannelReward({
       title: title.trim(),
-      iconKey: 'sparkles',
+      iconKey,
       cost,
-      cooldownSec: 60,
+      cooldownSec: Math.max(5, cooldownSec),
       enabled: true,
       description: desc.trim() || 'پاداش اختصاصی چنل‌پوینت پاتوق',
       steps: [
@@ -54,6 +78,18 @@ export function ChannelPointsPage() {
     setDesc('');
   };
 
+  const handleSaveSelectedDetails = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedReward || !editTitle.trim()) return;
+    updateChannelReward(selectedReward.id, {
+      title: editTitle.trim(),
+      description: editDesc.trim(),
+      cost: Math.max(10, editCost),
+      cooldownSec: Math.max(5, editCooldown),
+      iconKey: editIconKey,
+    });
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Rewards Selector + Quick Add */}
@@ -63,7 +99,7 @@ export function ChannelPointsPage() {
             <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
             ساخت پاداش چنل‌پوینت
           </div>
-          <form onSubmit={handleCreate} className="space-y-3">
+          <form onSubmit={handleCreate} className="space-y-3 text-xs">
             <input
               type="text"
               value={title}
@@ -76,16 +112,37 @@ export function ChannelPointsPage() {
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
               placeholder="توضیح کوتاه برای بیننده"
-              className="glass-input w-full rounded-xl px-3.5 py-2 text-xs"
+              className="glass-input w-full rounded-xl px-3.5 py-2"
             />
-            <input
-              type="number"
-              min={50}
-              value={cost}
-              onChange={(e) => setCost(Number(e.target.value) || 500)}
-              placeholder="هزینه به امتیاز"
-              className="glass-input w-full rounded-xl px-3.5 py-2 text-xs tabular-nums"
-            />
+            <div className="grid grid-cols-3 gap-2">
+              <input
+                type="number"
+                min={50}
+                value={cost}
+                onChange={(e) => setCost(Number(e.target.value) || 500)}
+                placeholder="هزینه"
+                className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
+              />
+              <input
+                type="number"
+                min={5}
+                value={cooldownSec}
+                onChange={(e) => setCooldownSec(Number(e.target.value) || 60)}
+                placeholder="کول‌داون"
+                className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
+              />
+              <select
+                value={iconKey}
+                onChange={(e) => setIconKey(e.target.value as ChannelPointReward['iconKey'])}
+                className="glass-input w-full rounded-xl px-2 py-2"
+              >
+                <option value="sparkles">درخشش</option>
+                <option value="flame">آتش</option>
+                <option value="music">موسیقی</option>
+                <option value="mic">میکروفون</option>
+                <option value="zap">رعد</option>
+              </select>
+            </div>
             <AmberButton type="submit" className="w-full text-xs">
               افزودن پاداش جدید
             </AmberButton>
@@ -94,7 +151,7 @@ export function ChannelPointsPage() {
 
         <GlassCard className="lg:col-span-8 space-y-3">
           <div className="text-sm font-extrabold text-[var(--text-primary)]">
-            پاداش‌های چنل‌پوینت کانال (برای ویرایش زنجیره روی هر کارت کلیک کنید)
+            پاداش‌های چنل‌پوینت کانال (برای ویرایش اطلاعات و زنجیره روی هر کارت کلیک کنید)
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {channelRewards.map((rw) => {
@@ -133,7 +190,7 @@ export function ChannelPointsPage() {
                       {formatFaNumber(rw.cost)} سکه
                     </span>
                     <span className="text-[var(--text-muted)]">
-                      {formatFaNumber(rw.steps.length)} مرحله اکشن
+                      کول‌داون {formatFaNumber(rw.cooldownSec)}ث · {formatFaNumber(rw.steps.length)} اکشن
                     </span>
                   </div>
                 </div>
@@ -143,11 +200,90 @@ export function ChannelPointsPage() {
         </GlassCard>
       </div>
 
-      {/* Action Chain Editor for selected reward */}
+      {/* Selected Reward Metadata Editor + Action Chain Editor */}
       {selectedReward && (
-        <GlassCard className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+        <GlassCard className="space-y-5">
+          <form
+            onSubmit={handleSaveSelectedDetails}
+            className="glass-panel rounded-2xl p-4 space-y-3 border border-[var(--border-subtle)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                <Pencil className="w-4 h-4 text-[var(--accent-ink)]" />
+                ویرایش مشخصات پاداش «{selectedReward.title}»
+              </div>
+              <GlassButton
+                onClick={() => deleteChannelReward(selectedReward.id)}
+                className="min-h-[30px] px-3 py-1 text-[11px] text-rose-400"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                حذف این پاداش
+              </GlassButton>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+              <div className="lg:col-span-2">
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">نام ریوارد</label>
+                <input
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="glass-input w-full rounded-xl px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">هزینه (سکه)</label>
+                <input
+                  type="number"
+                  min={10}
+                  value={editCost}
+                  onChange={(e) => setEditCost(Number(e.target.value) || 100)}
+                  className="glass-input w-full rounded-xl px-3 py-2 tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">کول‌داون (ثانیه)</label>
+                <input
+                  type="number"
+                  min={5}
+                  value={editCooldown}
+                  onChange={(e) => setEditCooldown(Number(e.target.value) || 30)}
+                  className="glass-input w-full rounded-xl px-3 py-2 tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">آیکون کارت</label>
+                <select
+                  value={editIconKey}
+                  onChange={(e) => setEditIconKey(e.target.value as ChannelPointReward['iconKey'])}
+                  className="glass-input w-full rounded-xl px-3 py-2"
+                >
+                  <option value="flame">آتش</option>
+                  <option value="sparkles">درخشش</option>
+                  <option value="music">موسیقی</option>
+                  <option value="mic">میکروفون</option>
+                  <option value="zap">رعد</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                placeholder="توضیح پاداش"
+                className="glass-input flex-1 rounded-xl px-3 py-2 text-xs"
+              />
+              <AmberButton type="submit" className="min-h-[36px] px-4 py-1.5 text-xs shrink-0">
+                <Check className="w-3.5 h-3.5" />
+                ذخیره مشخصات ریوارد
+              </AmberButton>
+            </div>
+          </form>
+
+          <div>
+            <div className="mb-3">
               <h2 className="text-base font-extrabold text-[var(--text-primary)]">
                 زنجیره‌ی اکشن برای «{selectedReward.title}»
               </h2>
@@ -155,12 +291,12 @@ export function ChannelPointsPage() {
                 مراحل را جابه‌جا کنید، موقعیت و انیمیشن هر بخش را تنظیم و روی صحنه آزمایش کنید.
               </p>
             </div>
-          </div>
 
-          <ActionChainEditor
-            steps={selectedReward.steps}
-            onChange={(nextSteps) => updateChannelRewardSteps(selectedReward.id, nextSteps)}
-          />
+            <ActionChainEditor
+              steps={selectedReward.steps}
+              onChange={(nextSteps) => updateChannelRewardSteps(selectedReward.id, nextSteps)}
+            />
+          </div>
         </GlassCard>
       )}
     </div>

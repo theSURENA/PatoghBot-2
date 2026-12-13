@@ -1,7 +1,23 @@
-import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, HeartHandshake, RefreshCw, Shield } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  HeartHandshake,
+  Plus,
+  Radio,
+  RefreshCw,
+  RotateCcw,
+  Shield,
+} from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
-import { formatFaNumber, formatToman } from '../utils/formatters';
+import type { DonationRecord } from '../types/patogh';
+import {
+  formatFaNumber,
+  formatJalaliDateTimeFa,
+  formatRelativeTimeFa,
+  formatToman,
+} from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 
@@ -13,6 +29,38 @@ const DONOFA_STATUS_INFO = {
   pending: { label: 'در انتظار همگام‌سازی', tone: 'text-[var(--text-muted)]' },
 };
 
+function DonationRow({ don }: { don: DonationRecord }) {
+  const rel = don.createdAtMs ? formatRelativeTimeFa(don.createdAtMs) : don.timestamp;
+  const fullDateTime = don.createdAtMs ? formatJalaliDateTimeFa(don.createdAtMs) : '';
+
+  return (
+    <div className="glass-panel rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div className="space-y-1 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-bold text-[var(--text-primary)]">{don.donorName}</span>
+          <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[10px] font-bold">
+            {don.platform === 'reymit' ? 'ریمیت' : 'دونوفا'}
+          </span>
+          <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+            <Clock className="w-3 h-3 text-[var(--accent-ink)]" />
+            <span>{rel}</span>
+            {fullDateTime && (
+              <>
+                <span>·</span>
+                <span className="tabular-nums">{fullDateTime}</span>
+              </>
+            )}
+          </span>
+        </div>
+        <p className="text-xs text-[var(--text-secondary)]">{don.message}</p>
+      </div>
+      <span className="text-sm font-black text-[var(--accent-ink)] tabular-nums shrink-0">
+        {formatToman(don.amount)}
+      </span>
+    </div>
+  );
+}
+
 export function DonationsPage() {
   const {
     donationGoal,
@@ -20,12 +68,28 @@ export function DonationsPage() {
     updateDonationGoal,
     submitDonofaApiKey,
     syncDonofaNow,
+    resetCurrentStreamDonations,
+    addDemoDonation,
   } = usePatogh();
 
   const [goalTitle, setGoalTitle] = useState(donationGoal.title);
   const [goalTarget, setGoalTarget] = useState(donationGoal.targetAmount);
   const [apiKey, setApiKey] = useState('');
   const [syncing, setSyncing] = useState(false);
+
+  const [testDonor, setTestDonor] = useState('حامی_امشب');
+  const [testAmount, setTestAmount] = useState(120000);
+  const [testMsg, setTestMsg] = useState('دمت گرم استریم امشب عالیه!');
+
+  const currentStreamDonations = useMemo(
+    () => donations.filter((d) => d.isCurrentStream),
+    [donations]
+  );
+
+  const currentStreamTotal = useMemo(
+    () => currentStreamDonations.reduce((acc, d) => acc + d.amount, 0),
+    [currentStreamDonations]
+  );
 
   const pct = Math.min(
     100,
@@ -162,31 +226,105 @@ export function DonationsPage() {
         </GlassCard>
       </div>
 
-      {/* Recent Donations Table */}
+      {/* NEW SECTION: Current Stream Donations (دونیت‌های این استریم) */}
+      <GlassCard className="space-y-4 border-[var(--accent-border)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+              <Radio className="w-4 h-4 text-emerald-400" />
+              دونیت‌های این استریم
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              فقط حمایت‌های ثبت‌شده در استریم جاری را با جمع کل و تعداد مجزا از تاریخچه‌ی کلی نشان می‌دهد.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="glass-panel rounded-xl px-3.5 py-2 text-xs flex items-center gap-3">
+              <div>
+                <span className="text-[var(--text-muted)] ml-1">جمع این استریم:</span>
+                <span className="font-black text-[var(--accent-ink)] tabular-nums">
+                  {formatToman(currentStreamTotal)}
+                </span>
+              </div>
+              <span className="text-[var(--border-subtle)]">|</span>
+              <div>
+                <span className="text-[var(--text-muted)] ml-1">تعداد:</span>
+                <span className="font-black text-[var(--text-primary)] tabular-nums">
+                  {formatFaNumber(currentStreamDonations.length)}
+                </span>
+              </div>
+            </div>
+
+            <GlassButton
+              onClick={resetCurrentStreamDonations}
+              className="min-h-[34px] px-3 py-1 text-xs"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              شروع استریم جدید
+            </GlassButton>
+          </div>
+        </div>
+
+        {/* Quick test donation trigger */}
+        <div className="glass-panel rounded-2xl p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+          <input
+            type="text"
+            value={testDonor}
+            onChange={(e) => setTestDonor(e.target.value)}
+            placeholder="نام حامی"
+            className="glass-input sm:col-span-3 rounded-xl px-3 py-1.5 text-xs"
+          />
+          <input
+            type="number"
+            min={10000}
+            step={10000}
+            value={testAmount}
+            onChange={(e) => setTestAmount(Number(e.target.value) || 50000)}
+            className="glass-input sm:col-span-3 rounded-xl px-3 py-1.5 text-xs tabular-nums"
+          />
+          <input
+            type="text"
+            value={testMsg}
+            onChange={(e) => setTestMsg(e.target.value)}
+            placeholder="پیام دونیت آزمایشی"
+            className="glass-input sm:col-span-4 rounded-xl px-3 py-1.5 text-xs"
+          />
+          <AmberButton
+            onClick={() => addDemoDonation(testDonor, testAmount, testMsg, 'donofa')}
+            className="sm:col-span-2 min-h-[34px] py-1 text-xs w-full"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            تست دونیت
+          </AmberButton>
+        </div>
+
+        {currentStreamDonations.length === 0 ? (
+          <div className="glass-panel rounded-2xl p-6 text-center text-xs text-[var(--text-muted)]">
+            در این استریم هنوز دونیتی ثبت نشده است؛ پس از واریز، اینجا نمایش داده می‌شود.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {currentStreamDonations.map((don) => (
+              <DonationRow key={don.id} don={don} />
+            ))}
+          </div>
+        )}
+      </GlassCard>
+
+      {/* Overall Recent Donations History */}
       <GlassCard className="space-y-3">
-        <div className="text-sm font-extrabold text-[var(--text-primary)]">
-          دونیت‌های اخیر ({formatFaNumber(donations.length)})
+        <div className="flex items-center justify-between">
+          <div className="text-sm font-extrabold text-[var(--text-primary)]">
+            همه‌ی دونیت‌های اخیر ({formatFaNumber(donations.length)})
+          </div>
+          <span className="text-[11px] text-[var(--text-muted)]">
+            شامل زمان نسبی، تاریخ شمسی و ساعت دقیق
+          </span>
         </div>
         <div className="space-y-2.5">
           {donations.map((don) => (
-            <div
-              key={don.id}
-              className="glass-panel rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-            >
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-bold text-[var(--text-primary)]">{don.donorName}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[10px] font-bold">
-                    {don.platform === 'reymit' ? 'ریمیت' : 'دونوفا'}
-                  </span>
-                  <span className="text-[11px] text-[var(--text-muted)]">{don.timestamp}</span>
-                </div>
-                <p className="text-xs text-[var(--text-secondary)]">{don.message}</p>
-              </div>
-              <span className="text-sm font-black text-[var(--accent-ink)] tabular-nums shrink-0">
-                {formatToman(don.amount)}
-              </span>
-            </div>
+            <DonationRow key={don.id} don={don} />
           ))}
         </div>
       </GlassCard>

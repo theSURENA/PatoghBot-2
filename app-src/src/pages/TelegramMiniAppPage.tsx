@@ -1,225 +1,1294 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Bell,
+  CheckCircle2,
+  Clock,
+  CloudOff,
+  CornerUpLeft,
+  Flame,
   Gift,
   HeartHandshake,
+  History,
   MessageSquare,
+  Pin,
+  Plus,
   Radio,
+  RefreshCw,
+  Reply,
   Send,
   Settings,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  Trophy,
+  Users,
+  Wifi,
+  X,
+  Zap,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { miniAppApi } from '../api/miniapp';
 import { usePatogh } from '../context/PatoghContext';
-import { formatFaNumber, formatLocalTimeFa, formatToman } from '../utils/formatters';
-import { AmberButton, GlassCard } from '../components/ui/GlassPrimitives';
+import type { ChatMessage } from '../types/patogh';
+import {
+  formatDurationMinutes,
+  formatFaNumber,
+  formatJalaliDateTimeFa,
+  formatLocalTimeFa,
+  formatRelativeTimeFa,
+  formatToman,
+} from '../utils/formatters';
+import {
+  getTelegramWebApp,
+  resolveSafeTelegramPalette,
+  triggerTelegramHaptic,
+} from '../utils/telegramWebApp';
+import { Bdi } from '../components/ui/Bdi';
+import { AmberButton, GlassButton } from '../components/ui/GlassPrimitives';
 import { LivePulse } from '../components/ui/LivePulse';
 import { PatoghLogo } from '../components/ui/PatoghLogo';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
+import { RouletteWheelVisual } from './RaffleOverlayPage';
 
 type MiniTab = 'cockpit' | 'stream' | 'donations' | 'raffle' | 'quick';
+type MiniChatFilter = 'all' | 'commands' | 'donations';
+
+const QUICK_CATEGORIES = ['Just Chatting', 'Counter-Strike 2', 'Valorant', 'GTA V', 'IRL'];
 
 export function TelegramMiniAppPage() {
   const {
+    session,
     setPage,
+    showToast,
     chatMessages,
     sendChatMessage,
+    togglePinMessage,
+    deleteChatMessage,
+    timeoutChatUser,
+    quickCommands,
+    triggerTestAlert,
     streamMeta,
     toggleStreamLive,
+    updateStreamMeta,
+    events,
+    reports,
     donationGoal,
     donations,
+    syncDonofaNow,
     raffle,
+    startRaffle,
+    closeRaffle,
+    addDemoRaffleEntry,
     drawRaffleWinner,
+    updateRaffleConfig,
     settings,
     updateSettings,
+    telegramConfig,
+    updateTelegramConfig,
+    connections,
+    backendReachable,
   } = usePatogh();
 
   const [tab, setTab] = useState<MiniTab>('cockpit');
+  const [chatFilter, setChatFilter] = useState<MiniChatFilter>('all');
   const [msgText, setMsgText] = useState('');
+  const [replyTarget, setReplyTarget] = useState<ChatMessage | null>(null);
+  const [selectedMsg, setSelectedMsg] = useState<ChatMessage | null>(null);
+
+  const [titleInput, setTitleInput] = useState(streamMeta.title);
+  const [categoryInput, setCategoryInput] = useState(streamMeta.category);
+
+  const [demoEntry, setDemoEntry] = useState('');
+  const [wheelSpinning, setWheelSpinning] = useState(false);
+  const [wheelAngle, setWheelAngle] = useState(0);
+
+  const [followTgTheme, setFollowTgTheme] = useState(true);
+  const [tgThemeTick, setTgThemeTick] = useState(0);
+  const [miniDataSource, setMiniDataSource] = useState<'live' | 'fallback'>(
+    backendReachable ? 'live' : 'fallback'
+  );
+  const [miniSyncing, setMiniSyncing] = useState(false);
+  const [miniSyncError, setMiniSyncError] = useState<string | null>(null);
+  const [tgViewportHeight, setTgViewportHeight] = useState<number | null>(null);
+
+  const chatFeedRef = useRef<HTMLDivElement | null>(null);
+  const spinTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setTitleInput(streamMeta.title);
+  }, [streamMeta.title]);
+
+  useEffect(() => {
+    setCategoryInput(streamMeta.category);
+  }, [streamMeta.category]);
+
+  const tgPalette = useMemo(
+    () => resolveSafeTelegramPalette(followTgTheme),
+    // tgThemeTick triggers re-read when Telegram WebApp themeChanged event fires
+    [followTgTheme, tgThemeTick]
+  );
+
+  // Initialize Telegram WebApp SDK hooks when running inside Telegram
+  useEffect(() => {
+    const tg = getTelegramWebApp();
+    if (!tg) return;
+    try {
+      tg.ready?.();
+      tg.expand?.();
+      tg.setHeaderColor?.(tgPalette.canvasBg);
+      tg.setBackgroundColor?.(tgPalette.canvasBg);
+      if (typeof tg.viewportStableHeight === 'number' && tg.viewportStableHeight > 320) {
+        setTgViewportHeight(tg.viewportStableHeight);
+      }
+      const onThemeChanged = () => setTgThemeTick((v) => v + 1);
+      const onViewportChanged = () => {
+        if (typeof tg.viewportStableHeight === 'number' && tg.viewportStableHeight > 320) {
+          setTgViewportHeight(tg.viewportStableHeight);
+        }
+      };
+      tg.onEvent?.('themeChanged', onThemeChanged);
+      tg.onEvent?.('viewportChanged', onViewportChanged);
+      return () => {
+        tg.offEvent?.('themeChanged', onThemeChanged);
+        tg.offEvent?.('viewportChanged', onViewportChanged);
+      };
+    } catch {
+      return undefined;
+    }
+  }, [tgPalette.canvasBg]);
+
+  useEffect(() => {
+    return () => {
+      if (spinTimerRef.current !== null) {
+        window.clearTimeout(spinTimerRef.current);
+      }
+    };
+  }, []);
+
+  const refreshMiniAppBootstrap = useCallback(async () => {
+    setMiniSyncing(true);
+    setMiniSyncError(null);
+    const res = await miniAppApi.getBootstrap(tgPalette.initData);
+    setMiniSyncing(false);
+    if (res.ok && res.data) {
+      setMiniDataSource('live');
+      triggerTelegramHaptic('success');
+      showToast('اطلاعات مینی‌اپ از سرور به‌روزرسانی شد.', 'success');
+    } else {
+      setMiniDataSource(backendReachable ? 'live' : 'fallback');
+      setMiniSyncError(
+        res.error ? 'ارتباط مستقیم با سرور مینی‌اپ برقرار نشد؛ حالت هماهنگ با پنل فعال است.' : null
+      );
+    }
+  }, [backendReachable, showToast, tgPalette.initData]);
+
+  useEffect(() => {
+    let active = true;
+    async function initialSync() {
+      const res = await miniAppApi.getBootstrap(tgPalette.initData);
+      if (!active) return;
+      if (res.ok && res.data) {
+        setMiniDataSource('live');
+      }
+    }
+    void initialSync();
+    return () => {
+      active = false;
+    };
+  }, [tgPalette.initData]);
+
+  const pinnedMessage = useMemo(
+    () => chatMessages.find((m) => m.pinned && !m.deleted) ?? null,
+    [chatMessages]
+  );
+
+  const visibleMessages = useMemo(() => {
+    return chatMessages
+      .filter((m) => {
+        if (m.deleted || m.pinned) return false;
+        if (chatFilter === 'commands') return Boolean(m.isCommand || m.text.startsWith('!'));
+        if (chatFilter === 'donations') return Boolean(m.isDonationNotice);
+        return true;
+      })
+      .slice(-24);
+  }, [chatFilter, chatMessages]);
+
+  useEffect(() => {
+    if (tab === 'cockpit' && chatFeedRef.current) {
+      chatFeedRef.current.scrollTop = chatFeedRef.current.scrollHeight;
+    }
+  }, [tab, visibleMessages.length]);
+
+  const currentStreamDonations = useMemo(
+    () => donations.filter((d) => d.isCurrentStream),
+    [donations]
+  );
+
+  const currentStreamTotal = useMemo(
+    () => currentStreamDonations.reduce((acc, d) => acc + d.amount, 0),
+    [currentStreamDonations]
+  );
 
   const goalPct = Math.min(
     100,
     Math.round((donationGoal.currentAmount / Math.max(1, donationGoal.targetAmount)) * 100)
   );
 
-  return (
-    <div className="min-h-screen flex flex-col max-w-md mx-auto px-3 pt-3 pb-24">
-      {/* Mini-App Header */}
-      <header className="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 mb-4">
-        <PatoghLogo showBeta={false} size="sm" />
-        <span className="text-[11px] font-bold text-[var(--accent-ink)]">مینی‌اپ تلگرام</span>
-        <button
-          type="button"
-          onClick={() => setPage('cockpit')}
-          className="glass-btn px-3 py-1 rounded-full text-[11px] inline-flex items-center gap-1"
-        >
-          <ArrowRight className="w-3 h-3" />
-          داشبورد کامل
-        </button>
-      </header>
+  const handleTabSwitch = (next: MiniTab) => {
+    triggerTelegramHaptic('tap');
+    setTab(next);
+  };
 
-      {/* Content */}
-      <main className="flex-1 space-y-3">
-        {tab === 'cockpit' && (
-          <GlassCard padding="p-3.5" className="space-y-3">
-            <div className="flex items-center justify-between">
-              <LivePulse active={streamMeta.isLive} label="چت سریع موبایل" />
-              <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
-                {formatFaNumber(streamMeta.viewers)} بیننده
+  const handleSendChat = async (textToSend?: string) => {
+    const raw = (textToSend ?? msgText).trim();
+    if (!raw) return;
+    triggerTelegramHaptic('success');
+    sendChatMessage(
+      raw,
+      replyTarget
+        ? {
+            username: replyTarget.username,
+            text: replyTarget.text,
+          }
+        : undefined
+    );
+    if (!textToSend) {
+      setMsgText('');
+      setReplyTarget(null);
+    }
+    if (miniDataSource === 'live') {
+      await miniAppApi.sendChatMessage(tgPalette.initData, raw, replyTarget?.id);
+    }
+  };
+
+  const handleToggleLive = async () => {
+    triggerTelegramHaptic('success');
+    toggleStreamLive();
+    if (miniDataSource === 'live') {
+      await miniAppApi.updateStream(tgPalette.initData, { isLive: !streamMeta.isLive });
+    }
+  };
+
+  const handleSaveStreamMeta = async (e: React.FormEvent) => {
+    e.preventDefault();
+    triggerTelegramHaptic('success');
+    await updateStreamMeta(titleInput, categoryInput);
+    if (miniDataSource === 'live') {
+      await miniAppApi.updateStream(tgPalette.initData, {
+        title: titleInput.trim(),
+        category: categoryInput.trim(),
+      });
+    }
+  };
+
+  const handleSpinWheel = () => {
+    if (raffle.entries.length === 0 || wheelSpinning) {
+      triggerTelegramHaptic('error');
+      return;
+    }
+    triggerTelegramHaptic('tap');
+    setWheelSpinning(true);
+
+    const previouslyWonSet = new Set(raffle.winnerHistory.map((h) => h.username));
+    const filteredPool = raffle.excludePreviousWinners
+      ? raffle.entries.filter((entry) => !previouslyWonSet.has(entry))
+      : [...raffle.entries];
+    const pool = filteredPool.length > 0 ? filteredPool : [...raffle.entries];
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+
+    const sliceIdx = Math.max(0, raffle.entries.indexOf(chosen));
+    const sliceDeg = 360 / raffle.entries.length;
+    const centerClockwise = sliceIdx * sliceDeg + sliceDeg / 2;
+    const desiredMod = (360 - (centerClockwise % 360)) % 360;
+    const currentMod = ((wheelAngle % 360) + 360) % 360;
+    const deltaMod = (desiredMod - currentMod + 360) % 360;
+    setWheelAngle((prev) => prev + 5 * 360 + deltaMod);
+
+    spinTimerRef.current = window.setTimeout(async () => {
+      drawRaffleWinner(chosen);
+      setWheelSpinning(false);
+      triggerTelegramHaptic('success');
+      if (miniDataSource === 'live') {
+        await miniAppApi.drawRaffle(tgPalette.initData);
+      }
+    }, 4350);
+  };
+
+  const miniAppThemeVars = {
+    '--bg-canvas': tgPalette.canvasBg,
+    '--glass-bg': tgPalette.glassSurface,
+    '--bg-elevated': tgPalette.glassElevated,
+    '--text-primary': tgPalette.textPrimary,
+    '--text-secondary': tgPalette.textSecondary,
+    '--accent': tgPalette.accentHex,
+    minHeight: tgViewportHeight ? `${tgViewportHeight}px` : '100dvh',
+  } as React.CSSProperties;
+
+  const tabs: Array<{
+    id: MiniTab;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'cockpit', label: 'اتاق کنترل', icon: MessageSquare },
+    { id: 'stream', label: 'استریم', icon: Radio },
+    { id: 'donations', label: 'دونیت‌ها', icon: HeartHandshake },
+    { id: 'raffle', label: 'قرعه‌کشی', icon: Gift },
+    { id: 'quick', label: 'تنظیمات', icon: Settings },
+  ];
+
+  return (
+    <div
+      dir="rtl"
+      className="dark w-full flex flex-col relative text-[var(--text-primary)] bg-[var(--bg-canvas)] selection:bg-[#F5B544] selection:text-[#1A1206]"
+      style={miniAppThemeVars}
+    >
+      {/* Ambient Plum-Amber Backdrop inside Mini App */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      >
+        <div
+          className="absolute -top-24 -right-20 w-72 h-72 rounded-full blur-[95px]"
+          style={{ background: 'rgba(245, 181, 68, 0.14)' }}
+        />
+        <div
+          className="absolute bottom-12 -left-24 w-72 h-72 rounded-full blur-[110px]"
+          style={{ background: 'rgba(139, 124, 246, 0.12)' }}
+        />
+      </div>
+
+      {/* Compact Sticky Mobile Top Bar (<= 56px) */}
+      <header className="sticky top-0 z-30 h-14 px-3 sm:px-5 bg-[var(--bg-canvas)]/85 backdrop-blur-xl border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <PatoghLogo showBeta={false} size="sm" />
+          <div className="min-w-0">
+            <div className="text-xs font-extrabold text-[var(--text-primary)] truncate flex items-center gap-1.5">
+              <Bdi>@{session.channel}</Bdi>
+              <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
+              <span className={streamMeta.isLive ? 'text-emerald-400' : 'text-[var(--text-muted)]'}>
+                {streamMeta.isLive ? 'زنده' : 'آفلاین'}
               </span>
             </div>
-
-            <div className="space-y-2 max-h-[54vh] overflow-y-auto">
-              {chatMessages
-                .filter((m) => !m.deleted)
-                .slice(-8)
-                .map((m) => (
-                  <div key={m.id} className="glass-panel rounded-xl px-3 py-2 text-xs">
-                    <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
-                      <span className="font-bold" style={{ color: m.nameColor }}>
-                        {m.displayName}
-                      </span>
-                      <span>{formatLocalTimeFa(m.timestampMs)}</span>
-                    </div>
-                    <div className="text-[var(--text-primary)] mt-0.5">{m.text}</div>
-                  </div>
-                ))}
+            <div className="text-[10.5px] text-[var(--text-muted)] truncate">
+              {tgPalette.tgUserLabel ? (
+                <>
+                  تلگرام <Bdi>{tgPalette.tgUserLabel}</Bdi>
+                </>
+              ) : (
+                'مینی‌اپ تلگرام پاتوق‌بات'
+              )}
             </div>
+          </div>
+        </div>
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!msgText.trim()) return;
-                sendChatMessage(msgText);
-                setMsgText('');
-              }}
-              className="flex gap-2"
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => void refreshMiniAppBootstrap()}
+            disabled={miniSyncing}
+            aria-label="همگام‌سازی داده‌ی مینی‌اپ"
+            className="glass-btn min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center text-[var(--accent-ink)]"
+          >
+            <RefreshCw className={`w-4 h-4 ${miniSyncing ? 'animate-spin' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              triggerTelegramHaptic('tap');
+              setPage('cockpit');
+            }}
+            className="glass-btn min-h-[44px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <ArrowRight className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+            داشبورد
+          </button>
+        </div>
+      </header>
+
+      {/* Main Responsive Full-Screen Content */}
+      <main className="relative z-10 flex-1 w-full max-w-2xl lg:max-w-4xl mx-auto px-3.5 sm:px-5 pt-3 pb-24 space-y-3.5">
+        {miniSyncError && (
+          <div className="glass-panel rounded-xl px-3.5 py-2.5 text-xs text-amber-200 border border-[#F5B544]/30 flex items-center justify-between gap-2">
+            <span>{miniSyncError}</span>
+            <button
+              type="button"
+              onClick={() => setMiniSyncError(null)}
+              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-[var(--text-muted)]"
+              aria-label="بستن پیام"
             >
-              <input
-                type="text"
-                value={msgText}
-                onChange={(e) => setMsgText(e.target.value)}
-                placeholder="ارسال پیام سریع..."
-                className="glass-input flex-1 rounded-full px-3.5 py-2 text-xs"
-              />
-              <AmberButton type="submit" className="min-h-[36px] px-3.5 py-1 text-xs">
-                <Send className="w-3.5 h-3.5" />
-              </AmberButton>
-            </form>
-          </GlassCard>
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         )}
 
-        {tab === 'stream' && (
-          <GlassCard className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold">وضعیت استریم</span>
-              <LivePulse active={streamMeta.isLive} label={streamMeta.isLive ? 'آنلاین' : 'آفلاین'} />
-            </div>
-            <div className="glass-panel rounded-xl p-3 text-xs space-y-1">
-              <div className="font-bold">{streamMeta.title}</div>
-              <div className="text-[var(--text-secondary)]">دسته‌بندی: {streamMeta.category}</div>
-              <div className="text-[var(--accent-ink)] font-bold tabular-nums">
-                {formatFaNumber(streamMeta.viewers)} بیننده‌ی زنده
+        {/* TAB 1: COCKPIT & LIVE CHAT */}
+        {tab === 'cockpit' && (
+          <div className="space-y-3">
+            {/* Live Summary + Filters */}
+            <div className="glass-card p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <LivePulse
+                  active={streamMeta.isLive}
+                  label={streamMeta.isLive ? 'چت زنده کانال' : 'چت آماده است'}
+                />
+                <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)] tabular-nums">
+                  <span>{formatFaNumber(streamMeta.viewers)} بیننده</span>
+                  <span aria-hidden="true">·</span>
+                  <span className={miniDataSource === 'live' ? 'text-emerald-400' : 'text-[var(--accent-ink)]'}>
+                    {miniDataSource === 'live' ? 'متصل' : 'پیش‌نمایش'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Filter Tabs (Thumb-friendly >= 44px) */}
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'همه‌ی پیام‌ها' },
+                    { id: 'commands', label: 'دستورها' },
+                    { id: 'donations', label: 'دونیت‌ها' },
+                  ] as Array<{ id: MiniChatFilter; label: string }>
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      triggerTelegramHaptic('tap');
+                      setChatFilter(item.id);
+                    }}
+                    className={`min-h-[44px] px-2 rounded-xl text-xs font-bold transition-colors ${
+                      chatFilter === item.id
+                        ? 'amber-cta'
+                        : 'glass-panel text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
               </div>
             </div>
-            <AmberButton onClick={toggleStreamLive} className="w-full text-xs">
-              تغییر وضعیت پخش زنده
-            </AmberButton>
-          </GlassCard>
+
+            {/* Pinned Message Banner */}
+            {pinnedMessage && (
+              <div className="glass-panel rounded-2xl px-3.5 py-2.5 border border-[#F5B544]/35 flex items-center justify-between gap-2.5">
+                <div className="min-w-0 space-y-0.5">
+                  <div className="text-[11px] font-bold text-[var(--accent-ink)] inline-flex items-center gap-1">
+                    <Pin className="w-3.5 h-3.5" />
+                    پیام پین‌شده از <Bdi>{pinnedMessage.displayName}</Bdi>
+                  </div>
+                  <p className="text-xs text-[var(--text-primary)] truncate">{pinnedMessage.text}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerTelegramHaptic('tap');
+                    togglePinMessage(pinnedMessage.id);
+                  }}
+                  className="glass-btn min-h-[44px] px-3 rounded-xl text-xs font-semibold shrink-0"
+                >
+                  برداشتن پین
+                </button>
+              </div>
+            )}
+
+            {/* Live Chat Stream */}
+            <div className="glass-card p-3 sm:p-4 space-y-2.5">
+              <div
+                ref={chatFeedRef}
+                className="space-y-2 max-h-[42dvh] min-h-[210px] overflow-y-auto patogh-scroll pl-1"
+              >
+                {visibleMessages.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-[var(--text-muted)]">
+                    پیامی در این فیلتر ثبت نشده است.
+                  </div>
+                ) : (
+                  visibleMessages.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        triggerTelegramHaptic('tap');
+                        setSelectedMsg(m);
+                      }}
+                      className={`w-full text-right rounded-2xl px-3.5 py-2.5 transition-colors border block ${
+                        m.isDonationNotice
+                          ? 'bg-[#F5B544]/12 border-[#F5B544]/35'
+                          : m.isSuspicious
+                            ? 'bg-rose-500/10 border-rose-500/30'
+                            : 'glass-panel border-transparent hover:border-[var(--accent-border)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <div className="flex items-center gap-1.5 min-w-0 truncate">
+                          <span className="font-extrabold truncate" style={{ color: m.nameColor }}>
+                            {m.displayName}
+                          </span>
+                          {m.badges.includes('streamer') && (
+                            <span className="text-[10px] font-bold text-[var(--accent-ink)]">· استریمر</span>
+                          )}
+                          {m.badges.includes('mod') && (
+                            <span className="text-[10px] font-bold text-emerald-400">· ماد</span>
+                          )}
+                          {m.badges.includes('bot') && (
+                            <span className="text-[10px] font-bold text-amber-300">· بات</span>
+                          )}
+                        </div>
+                        <span className="text-[10.5px] text-[var(--text-muted)] shrink-0 tabular-nums">
+                          {formatLocalTimeFa(m.timestampMs)}
+                        </span>
+                      </div>
+
+                      {m.replyTo && (
+                        <div className="mt-1 text-[10.5px] text-[var(--text-muted)] truncate flex items-center gap-1">
+                          <CornerUpLeft className="w-3 h-3 shrink-0" />
+                          <span>پاسخ به <Bdi>{m.replyTo.username}</Bdi>: {m.replyTo.text}</span>
+                        </div>
+                      )}
+
+                      <div className="text-xs sm:text-sm text-[var(--text-primary)] mt-1 leading-6 break-words">
+                        {m.text}
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+
+              <div className="text-[11px] text-[var(--text-muted)] flex items-center justify-between pt-1">
+                <span>برای پاسخ، پین یا حذف روی هر پیام ضربه بزنید</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerTelegramHaptic('success');
+                    triggerTestAlert('آلرت آزمایشی از مینی‌اپ تلگرام');
+                  }}
+                  className="text-[var(--accent-ink)] font-bold min-h-[44px] px-2 inline-flex items-center gap-1"
+                >
+                  <Zap className="w-3.5 h-3.5" />
+                  آلرت تست
+                </button>
+              </div>
+
+              {/* Quick Commands Touch Strip */}
+              <div className="flex items-center gap-2 overflow-x-auto patogh-scroll pb-1">
+                {quickCommands.map((cmd) => (
+                  <button
+                    key={cmd}
+                    type="button"
+                    onClick={() => void handleSendChat(cmd)}
+                    className="glass-btn min-h-[44px] px-3.5 rounded-xl text-xs font-bold shrink-0 text-[var(--accent-ink)]"
+                  >
+                    <Bdi mono>{cmd}</Bdi>
+                  </button>
+                ))}
+              </div>
+
+              {/* Reply Target Banner */}
+              {replyTarget && (
+                <div className="glass-panel rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate text-[var(--text-secondary)]">
+                    در حال پاسخ به <strong className="text-[var(--accent-ink)]">{replyTarget.displayName}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReplyTarget(null)}
+                    className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center text-[var(--text-muted)]"
+                    aria-label="لغو پاسخ"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+
+              {/* Touch-Friendly Message Composer */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleSendChat();
+                }}
+                className="flex items-center gap-2"
+              >
+                <input
+                  type="text"
+                  value={msgText}
+                  onChange={(e) => setMsgText(e.target.value)}
+                  placeholder="پیام یا دستور (!دلار) بنویسید..."
+                  className="glass-input flex-1 min-h-[46px] rounded-2xl px-4 text-sm min-w-0"
+                />
+                <AmberButton
+                  type="submit"
+                  aria-label="ارسال پیام به چت"
+                  className="min-h-[46px] min-w-[48px] px-4 rounded-2xl shrink-0"
+                >
+                  <Send className="w-4 h-4" />
+                </AmberButton>
+              </form>
+            </div>
+          </div>
         )}
 
+        {/* TAB 2: STREAM STATUS & QUICK METADATA */}
+        {tab === 'stream' && (
+          <div className="space-y-3.5">
+            <div className="glass-card p-4 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-extrabold text-[var(--text-primary)]">وضعیت پخش زنده</h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    مدیریت سریع کانال <Bdi>@{session.channel}</Bdi>
+                  </p>
+                </div>
+                <LivePulse
+                  active={streamMeta.isLive}
+                  label={streamMeta.isLive ? 'آنلاین در Kick' : 'آفلاین'}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="glass-panel rounded-2xl p-3 space-y-0.5">
+                  <div className="text-[11px] text-[var(--text-muted)]">بیننده‌ی زنده</div>
+                  <div className="text-lg font-black text-[var(--accent-ink)] tabular-nums">
+                    {formatFaNumber(streamMeta.viewers)}
+                  </div>
+                  <div className="text-[10.5px] text-emerald-400 font-semibold">{streamMeta.viewersDelta}</div>
+                </div>
+
+                <div className="glass-panel rounded-2xl p-3 space-y-0.5">
+                  <div className="text-[11px] text-[var(--text-muted)]">مدت استریم</div>
+                  <div className="text-sm font-black text-[var(--text-primary)] pt-1">
+                    {formatDurationMinutes(streamMeta.uptimeMinutes)}
+                  </div>
+                  <div className="text-[10.5px] text-[var(--text-muted)] tabular-nums">
+                    {formatFaNumber(reports.today.messages)} پیام امروز
+                  </div>
+                </div>
+              </div>
+
+              <AmberButton
+                onClick={() => void handleToggleLive()}
+                className="w-full min-h-[48px] text-sm"
+              >
+                <Radio className="w-4 h-4" />
+                {streamMeta.isLive ? 'تغییر وضعیت به آفلاین' : 'تغییر وضعیت به پخش زنده'}
+              </AmberButton>
+            </div>
+
+            {/* Edit Stream Title & Category */}
+            <form onSubmit={(e) => void handleSaveStreamMeta(e)} className="glass-card p-4 space-y-3">
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                عنوان و دسته‌بندی استریم
+              </h3>
+
+              <label className="block space-y-1">
+                <span className="text-xs text-[var(--text-secondary)] font-semibold">عنوان استریم</span>
+                <input
+                  type="text"
+                  value={titleInput}
+                  onChange={(e) => setTitleInput(e.target.value)}
+                  className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-sm"
+                  placeholder="عنوان استریم..."
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs text-[var(--text-secondary)] font-semibold">دسته‌بندی / بازی</span>
+                <input
+                  type="text"
+                  value={categoryInput}
+                  onChange={(e) => setCategoryInput(e.target.value)}
+                  className="glass-input w-full min-h-[44px] rounded-xl px-3.5 text-sm"
+                  placeholder="نام بازی یا دسته..."
+                />
+              </label>
+
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      triggerTelegramHaptic('tap');
+                      setCategoryInput(cat);
+                    }}
+                    className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold ${
+                      categoryInput === cat
+                        ? 'bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)]'
+                        : 'glass-panel text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    <Bdi>{cat}</Bdi>
+                  </button>
+                ))}
+              </div>
+
+              <GlassButton type="submit" className="w-full min-h-[46px] text-sm">
+                اعمال عنوان و دسته‌بندی
+              </GlassButton>
+            </form>
+
+            {/* Recent Events */}
+            <div className="glass-card p-4 space-y-2.5">
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">آخرین رویدادهای کانال</h3>
+              <div className="space-y-2">
+                {events.slice(0, 5).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="glass-panel rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-[var(--text-primary)] truncate">{ev.title}</div>
+                      <div className="text-[11px] text-[var(--text-muted)] truncate">{ev.detail}</div>
+                    </div>
+                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">{ev.timestamp}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: DONATIONS & GOAL */}
         {tab === 'donations' && (
-          <GlassCard className="space-y-3">
-            <div className="flex justify-between text-xs font-bold">
-              <span>{donationGoal.title}</span>
-              <span className="text-[var(--accent-ink)]">{formatFaNumber(goalPct)}٪</span>
+          <div className="space-y-3.5">
+            {/* Current Stream Donations Card */}
+            <div className="glass-card p-4 space-y-3 border border-[#F5B544]/30">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                  <Flame className="w-4 h-4 text-[var(--accent-ink)]" />
+                  دونیت‌های این استریم
+                </h2>
+                <span className="text-xs font-bold text-[var(--accent-ink)] tabular-nums">
+                  {formatFaNumber(currentStreamDonations.length)} حمایت
+                </span>
+              </div>
+
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs text-[var(--text-secondary)]">مجموع این استریم</span>
+                <span className="text-xl font-black text-[var(--accent-ink)] tabular-nums">
+                  {formatToman(currentStreamTotal)}
+                </span>
+              </div>
             </div>
-            <div className="h-2.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-              <div className="h-full bg-[#F5B544]" style={{ width: `${goalPct}%` }} />
+
+            {/* Donation Goal */}
+            <div className="glass-card p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold text-[var(--text-primary)] truncate">
+                    {donationGoal.title}
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+                    {formatToman(donationGoal.currentAmount)} از {formatToman(donationGoal.targetAmount)}
+                  </div>
+                </div>
+                <span className="text-base font-black text-[var(--accent-ink)] tabular-nums shrink-0">
+                  {formatFaNumber(goalPct)}٪
+                </span>
+              </div>
+
+              <div className="h-3 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-300"
+                  style={{
+                    width: `${goalPct}%`,
+                    background: 'linear-gradient(90deg, #FFC966, #F5B544)',
+                  }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  آخرین همگام‌سازی: {donationGoal.lastSyncedAt}
+                </span>
+                <GlassButton
+                  onClick={() => {
+                    triggerTelegramHaptic('tap');
+                    void syncDonofaNow();
+                  }}
+                  className="min-h-[44px] px-3.5 text-xs"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  همگام‌سازی دونوفا
+                </GlassButton>
+              </div>
             </div>
-            <div className="space-y-2 pt-2">
-              {donations.slice(0, 4).map((d) => (
-                <div key={d.id} className="glass-panel rounded-xl p-2.5 text-xs flex justify-between">
-                  <span className="font-bold">{d.donorName}</span>
-                  <span className="text-[var(--accent-ink)] font-bold">
-                    {formatToman(d.amount)}
-                  </span>
+
+            {/* Recent Donations Feed */}
+            <div className="glass-card p-4 space-y-2.5">
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">حمایت‌های اخیر</h3>
+              <div className="space-y-2">
+                {donations.slice(0, 8).map((d) => (
+                  <div key={d.id} className="glass-panel rounded-2xl p-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-extrabold text-[var(--text-primary)] truncate">
+                        {d.donorName}
+                      </span>
+                      <span className="text-sm font-black text-[var(--accent-ink)] tabular-nums shrink-0">
+                        {formatToman(d.amount)}
+                      </span>
+                    </div>
+                    {d.message && (
+                      <p className="text-xs text-[var(--text-secondary)] leading-6">{d.message}</p>
+                    )}
+                    <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] pt-0.5">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {formatRelativeTimeFa(d.createdAtMs)}
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums">{formatJalaliDateTimeFa(d.createdAtMs)}</span>
+                      </span>
+                      <span>{d.platform === 'reymit' ? 'ریمیت' : 'دونوفا'}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: ROULETTE RAFFLE */}
+        {tab === 'raffle' && (
+          <div className="space-y-3.5">
+            <div className="glass-card p-4 space-y-4 text-center">
+              <div className="flex items-center justify-between gap-2 text-right">
+                <div className="min-w-0">
+                  <h2 className="text-base font-extrabold text-[var(--text-primary)] truncate">
+                    {raffle.prize}
+                  </h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                    دستور ورود چت:{' '}
+                    <Bdi mono className="text-[var(--accent-ink)] font-bold">
+                      {raffle.keyword}
+                    </Bdi>
+                  </p>
+                </div>
+                <span
+                  className={`text-xs font-bold shrink-0 ${
+                    raffle.active ? 'text-emerald-400' : 'text-[var(--text-muted)]'
+                  }`}
+                >
+                  {raffle.active ? 'باز در چت' : 'پایان‌یافته'}
+                </span>
+              </div>
+
+              <div className="flex justify-center py-1">
+                <RouletteWheelVisual
+                  entries={raffle.entries}
+                  rotationDeg={wheelAngle}
+                  spinning={wheelSpinning}
+                  sizePx={196}
+                  winner={wheelSpinning ? null : raffle.winner}
+                  prize={raffle.prize}
+                />
+              </div>
+
+              {raffle.winner && !wheelSpinning && (
+                <div className="glass-panel rounded-2xl p-3 border border-[#F5B544]/45 inline-flex items-center justify-center gap-2 text-sm font-black text-[var(--accent-ink)] w-full">
+                  <Trophy className="w-4 h-4 shrink-0" />
+                  <span>برنده‌ی نهایی:</span>
+                  <Bdi>{raffle.winner}</Bdi>
+                </div>
+              )}
+
+              <AmberButton
+                onClick={handleSpinWheel}
+                disabled={wheelSpinning || raffle.entries.length === 0}
+                className="w-full min-h-[48px] text-sm"
+              >
+                <Sparkles className="w-4 h-4" />
+                {wheelSpinning
+                  ? 'در حال چرخش گردونه...'
+                  : 'چرخش گردونه و انتخاب برنده‌ی قرعه‌کشی'}
+              </AmberButton>
+
+              <div className="grid grid-cols-2 gap-2">
+                <GlassButton
+                  onClick={() => {
+                    triggerTelegramHaptic('tap');
+                    startRaffle(raffle.prize, raffle.keyword);
+                  }}
+                  className="min-h-[44px] text-xs"
+                >
+                  شروع دور تازه
+                </GlassButton>
+                <GlassButton
+                  onClick={() => {
+                    triggerTelegramHaptic('tap');
+                    closeRaffle();
+                  }}
+                  disabled={!raffle.active}
+                  className="min-h-[44px] text-xs"
+                >
+                  بستن ثبت‌نام
+                </GlassButton>
+              </div>
+            </div>
+
+            {/* Add Entry & Quick Rule */}
+            <div className="glass-card p-4 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
+                  <Users className="w-4 h-4 text-[var(--accent-ink)]" />
+                  شرکت‌کننده‌ها ({formatFaNumber(raffle.entries.length)} نفر)
+                </span>
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={demoEntry}
+                  onChange={(e) => setDemoEntry(e.target.value)}
+                  placeholder="نام کاربری جدید..."
+                  className="glass-input flex-1 min-h-[44px] rounded-xl px-3.5 text-sm text-left min-w-0"
+                />
+                <GlassButton
+                  onClick={() => {
+                    if (!demoEntry.trim()) return;
+                    triggerTelegramHaptic('success');
+                    addDemoRaffleEntry(demoEntry);
+                    setDemoEntry('');
+                  }}
+                  className="min-h-[44px] px-4 text-xs shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  افزودن
+                </GlassButton>
+              </div>
+
+              <div className="glass-panel rounded-2xl px-3.5 py-3 flex items-center justify-between gap-3">
+                <div className="text-xs">
+                  <div className="font-bold text-[var(--text-primary)]">حذف برنده‌ی قبلی از دور بعد</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    جلوگیری از برنده شدن تکراری
+                  </div>
+                </div>
+                <SwitchToggle
+                  checked={raffle.excludePreviousWinners}
+                  onChange={() => {
+                    triggerTelegramHaptic('tap');
+                    updateRaffleConfig({
+                      excludePreviousWinners: !raffle.excludePreviousWinners,
+                    });
+                  }}
+                  label="حذف برنده‌ی قبلی"
+                />
+              </div>
+            </div>
+
+            {/* Winner History */}
+            {raffle.winnerHistory.length > 0 && (
+              <div className="glass-card p-4 space-y-2.5">
+                <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                  <History className="w-4 h-4 text-[var(--accent-ink)]" />
+                  آخرین برنده‌ها
+                </h3>
+                <div className="space-y-2">
+                  {raffle.winnerHistory.slice(0, 4).map((w) => (
+                    <div
+                      key={w.id}
+                      className="glass-panel rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs"
+                    >
+                      <span className="font-extrabold text-[var(--text-primary)]">
+                        <Bdi>{w.username}</Bdi>
+                      </span>
+                      <span className="text-[11px] text-[var(--text-muted)]">{w.drawnAt}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 5: QUICK SETTINGS & CONNECTIONS */}
+        {tab === 'quick' && (
+          <div className="space-y-3.5">
+            <div className="glass-card p-4 space-y-3">
+              <h2 className="text-base font-extrabold text-[var(--text-primary)]">
+                تنظیمات سریع ربات و تلگرام
+              </h2>
+
+              {[
+                {
+                  title: 'پاسخگویی کل ربات در چت',
+                  hint: 'فعال یا غیرفعال‌سازی آنی دستورات چت',
+                  checked: settings.botEnabled,
+                  onToggle: async () => {
+                    const next = { ...settings, botEnabled: !settings.botEnabled };
+                    await updateSettings(next);
+                    if (miniDataSource === 'live') {
+                      await miniAppApi.updateQuickSettings(tgPalette.initData, {
+                        botEnabled: next.botEnabled,
+                      });
+                    }
+                  },
+                },
+                {
+                  title: 'تشکر خودکار دونیت در چت',
+                  hint: 'ارسال پیام تشکر پس از ثبت دونیت جدید',
+                  checked: settings.donationThanksEnabled,
+                  onToggle: async () => {
+                    const next = {
+                      ...settings,
+                      donationThanksEnabled: !settings.donationThanksEnabled,
+                    };
+                    await updateSettings(next);
+                    if (miniDataSource === 'live') {
+                      await miniAppApi.updateQuickSettings(tgPalette.initData, {
+                        donationThanksEnabled: next.donationThanksEnabled,
+                      });
+                    }
+                  },
+                },
+                {
+                  title: 'پیام خوش‌آمدگویی بیننده',
+                  hint: 'خوش‌آمد خودکار به کاربران تازه در چت',
+                  checked: settings.welcomeEnabled,
+                  onToggle: async () => {
+                    const next = { ...settings, welcomeEnabled: !settings.welcomeEnabled };
+                    await updateSettings(next);
+                  },
+                },
+                {
+                  title: 'اعلان شروع استریم در تلگرام',
+                  hint: 'ارسال خودکار پیام به بات تلگرام هنگام آنلاین شدن',
+                  checked: telegramConfig.notifyStreamStart,
+                  onToggle: () => {
+                    updateTelegramConfig({
+                      notifyStreamStart: !telegramConfig.notifyStreamStart,
+                    });
+                  },
+                },
+                {
+                  title: 'گزارش لحظه‌ای دونیت در تلگرام',
+                  hint: 'دریافت مبلغ و متن دونیت در چت خصوصی بات',
+                  checked: telegramConfig.notifyDonations,
+                  onToggle: () => {
+                    updateTelegramConfig({
+                      notifyDonations: !telegramConfig.notifyDonations,
+                    });
+                  },
+                },
+              ].map((item) => (
+                <div
+                  key={item.title}
+                  className="glass-panel rounded-2xl px-4 py-3 min-h-[60px] flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+                      {item.title}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] mt-0.5">{item.hint}</div>
+                  </div>
+                  <SwitchToggle
+                    checked={item.checked}
+                    onChange={() => {
+                      triggerTelegramHaptic('tap');
+                      void item.onToggle();
+                    }}
+                    label={item.title}
+                  />
                 </div>
               ))}
             </div>
-          </GlassCard>
-        )}
 
-        {tab === 'raffle' && (
-          <GlassCard className="space-y-4 text-center">
-            <div className="text-sm font-extrabold">{raffle.prize}</div>
-            <div className="text-xs text-[var(--text-secondary)]">
-              {formatFaNumber(raffle.entries.length)} شرکت‌کننده ثبت‌شده
-            </div>
-            {raffle.winner && (
-              <div className="text-sm font-black text-[var(--accent-ink)]">
-                برنده: {raffle.winner}
+            {/* Telegram Theme Adaptation & Diagnostics */}
+            <div className="glass-card p-4 space-y-3">
+              <div className="glass-panel rounded-2xl px-4 py-3 min-h-[60px] flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+                    هماهنگی با تم تلگرام (با حفظ خوانایی)
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                    رنگ پس‌زمینه‌ی تیره‌ی تلگرام را با کنتراست بالا و سبک کهربایی تطبیق می‌دهد
+                  </div>
+                </div>
+                <SwitchToggle
+                  checked={followTgTheme}
+                  onChange={() => {
+                    triggerTelegramHaptic('tap');
+                    setFollowTgTheme((prev) => !prev);
+                  }}
+                  label="هماهنگی با تم تلگرام"
+                />
               </div>
-            )}
-            <AmberButton onClick={() => drawRaffleWinner()} className="w-full text-xs">
-              انتخاب برنده‌ی قرعه‌کشی
-            </AmberButton>
-          </GlassCard>
-        )}
 
-        {tab === 'quick' && (
-          <GlassCard className="space-y-3 text-xs">
-            <div className="font-bold text-sm">تنظیمات سریع ربات</div>
-            <div className="glass-panel rounded-xl px-3.5 py-3 flex items-center justify-between">
-              <span>پاسخگویی کل ربات</span>
-              <SwitchToggle
-                checked={settings.botEnabled}
-                onChange={() => void updateSettings({ ...settings, botEnabled: !settings.botEnabled })}
-                label="وضعیت ربات"
-              />
+              <div className="glass-panel rounded-2xl p-3.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-secondary)]">وضعیت دسترسی ماد در Kick</span>
+                  <span
+                    className={`font-bold inline-flex items-center gap-1 ${
+                      connections.botIsMod ? 'text-emerald-400' : 'text-amber-300'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {connections.botIsMod ? 'تاییدشده' : 'نیاز به /mod'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-secondary)]">اتصال ربات تلگرام</span>
+                  <span className="font-bold text-[var(--accent-ink)]">
+                    <Bdi>{telegramConfig.handle || '@PatoghKickBot'}</Bdi>
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[var(--text-secondary)]">وضعیت داده‌ی مینی‌اپ</span>
+                  <span className="font-bold inline-flex items-center gap-1 text-[var(--text-primary)]">
+                    {miniDataSource === 'live' ? (
+                      <>
+                        <Wifi className="w-3.5 h-3.5 text-emerald-400" />
+                        متصل به سرور زنده
+                      </>
+                    ) : (
+                      <>
+                        <CloudOff className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                        حالت نمایشی (آماده‌ی اتصال API)
+                      </>
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <AmberButton
+                  onClick={() => void refreshMiniAppBootstrap()}
+                  disabled={miniSyncing}
+                  className="w-full min-h-[46px] text-xs"
+                >
+                  <RefreshCw className={`w-4 h-4 ${miniSyncing ? 'animate-spin' : ''}`} />
+                  همگام‌سازی داده با سرور
+                </AmberButton>
+                <GlassButton
+                  onClick={() => {
+                    triggerTelegramHaptic('tap');
+                    setPage('telegram');
+                  }}
+                  className="w-full min-h-[46px] text-xs"
+                >
+                  <Bell className="w-4 h-4 text-[var(--accent-ink)]" />
+                  تنظیمات کامل تلگرام
+                </GlassButton>
+              </div>
             </div>
-            <div className="glass-panel rounded-xl px-3.5 py-3 flex items-center justify-between">
-              <span>تشکر خودکار دونیت</span>
-              <SwitchToggle
-                checked={settings.donationThanksEnabled}
-                onChange={() =>
-                  void updateSettings({
-                    ...settings,
-                    donationThanksEnabled: !settings.donationThanksEnabled,
-                  })
-                }
-                label="تشکر دونیت"
-              />
-            </div>
-          </GlassCard>
+          </div>
         )}
       </main>
 
-      {/* Bottom Mini-App Tab Bar (5 tabs) */}
-      <nav className="fixed bottom-3 inset-x-3 max-w-md mx-auto glass-panel rounded-2xl px-1.5 py-1.5 flex items-center justify-around z-40">
-        {(
-          [
-            { id: 'cockpit', label: 'اتاق کنترل', icon: MessageSquare },
-            { id: 'stream', label: 'استریم', icon: Radio },
-            { id: 'donations', label: 'دونیت‌ها', icon: HeartHandshake },
-            { id: 'raffle', label: 'قرعه‌کشی', icon: Gift },
-            { id: 'quick', label: 'تنظیمات', icon: Settings },
-          ] as Array<{ id: MiniTab; label: string; icon: React.ComponentType<{ className?: string }> }>
-        ).map((item) => {
-          const Icon = item.icon;
-          const active = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold ${
-                active ? 'text-[var(--accent-ink)] bg-[var(--accent-soft)]' : 'text-[var(--text-muted)]'
-              }`}
+      {/* Bottom Action Sheet for Tapped Chat Message */}
+      <AnimatePresence>
+        {selectedMsg && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end justify-center"
+            onClick={() => setSelectedMsg(null)}
+          >
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg glass-card rounded-t-3xl rounded-b-none p-4 pb-6 space-y-3 border-t border-[#F5B544]/35"
             >
-              <Icon className="w-4 h-4" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
+              <div className="w-10 h-1.5 rounded-full bg-white/20 mx-auto" aria-hidden="true" />
+              <div className="glass-panel rounded-2xl p-3 space-y-1 text-right">
+                <div className="text-xs font-extrabold" style={{ color: selectedMsg.nameColor }}>
+                  {selectedMsg.displayName}
+                </div>
+                <p className="text-xs text-[var(--text-primary)] leading-6">{selectedMsg.text}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerTelegramHaptic('tap');
+                    setReplyTarget(selectedMsg);
+                    setSelectedMsg(null);
+                  }}
+                  className="glass-btn min-h-[48px] rounded-2xl text-xs font-bold inline-flex items-center justify-center gap-2"
+                >
+                  <Reply className="w-4 h-4 text-[var(--accent-ink)]" />
+                  پاسخ به پیام
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerTelegramHaptic('success');
+                    togglePinMessage(selectedMsg.id);
+                    setSelectedMsg(null);
+                  }}
+                  className="glass-btn min-h-[48px] rounded-2xl text-xs font-bold inline-flex items-center justify-center gap-2"
+                >
+                  <Pin className="w-4 h-4 text-[var(--accent-ink)]" />
+                  {selectedMsg.pinned ? 'برداشتن پین' : 'پین پیام'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerTelegramHaptic('error');
+                    timeoutChatUser(selectedMsg.username, 5);
+                    setSelectedMsg(null);
+                  }}
+                  className="glass-btn min-h-[48px] rounded-2xl text-xs font-bold text-amber-300 inline-flex items-center justify-center gap-2"
+                >
+                  <ShieldAlert className="w-4 h-4" />
+                  تایم‌اوت ۵ دقیقه
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerTelegramHaptic('error');
+                    deleteChatMessage(selectedMsg.id);
+                    setSelectedMsg(null);
+                  }}
+                  className="glass-btn min-h-[48px] rounded-2xl text-xs font-bold text-rose-400 inline-flex items-center justify-center gap-2"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  حذف پیام
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Fixed Bottom Mobile Tab Bar (Touch Targets >= 48px) */}
+      <nav
+        aria-label="ناوبری مینی‌اپ تلگرام"
+        className="fixed bottom-0 inset-x-0 z-40 bg-[var(--bg-canvas)]/92 backdrop-blur-xl border-t border-[var(--border-subtle)] px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      >
+        <div className="max-w-2xl lg:max-w-4xl mx-auto grid grid-cols-5 gap-1">
+          {tabs.map((item) => {
+            const Icon = item.icon;
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleTabSwitch(item.id)}
+                className={`relative min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-1 px-1 transition-colors ${
+                  active
+                    ? 'text-[var(--accent-ink)] bg-[var(--accent-soft)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-[#F5B544]"
+                  />
+                )}
+                <Icon className="w-5 h-5 shrink-0" />
+                <span className="text-[10.5px] font-bold whitespace-nowrap">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </nav>
     </div>
   );

@@ -23,7 +23,10 @@ export type AppPage =
   | 'billing'
   | 'support'
   | 'miniapp'
-  | 'admin';
+  | 'admin'
+  | 'obs-monitor'
+  | 'raffle-overlay'
+  | 'not-found';
 
 export type PublicTab =
   | 'pricing'
@@ -88,6 +91,7 @@ export interface BuiltinCommand {
   sampleReply: string;
   group: BuiltinGroup;
   enabled: boolean;
+  cooldownSec?: number;
 }
 
 export interface ChatTimer {
@@ -109,6 +113,9 @@ export interface LeaderboardUser {
   streakDays: number;
 }
 
+export type ShopCategory = 'تعامل چت' | 'بازی و چالش' | 'موسیقی و صدا' | 'ویژه و VIP';
+export type ShopIconKey = 'music' | 'pin' | 'swords' | 'map' | 'mic' | 'sparkles' | 'crown' | 'gift';
+
 export interface ShopItem {
   id: string;
   title: string;
@@ -117,6 +124,10 @@ export interface ShopItem {
   enabled: boolean;
   cooldownMinutes: number;
   redemptions: number;
+  category: ShopCategory;
+  iconKey: ShopIconKey;
+  stock: number | null; // null = نامحدود
+  maxPerUser: number;
 }
 
 export interface PredictionOption {
@@ -183,8 +194,19 @@ export interface GifDonationTier {
   id: string;
   title: string;
   minAmount: number;
+  maxAmount?: number | null;
   enabled: boolean;
   steps: ActionStep[];
+}
+
+export type RaffleWeightMode = 'equal' | 'sub-2x' | 'points';
+
+export interface RaffleWinnerRecord {
+  id: string;
+  username: string;
+  prize: string;
+  drawnAt: string;
+  weightMode: RaffleWeightMode;
 }
 
 export interface RaffleState {
@@ -193,6 +215,13 @@ export interface RaffleState {
   prize: string;
   entries: string[];
   winner: string | null;
+  lastWinners: string[];
+  excludePreviousWinners: boolean;
+  winnerCount: number;
+  weightingMode: RaffleWeightMode;
+  winnerHistory: RaffleWinnerRecord[];
+  obsOverlayToken: string;
+  serverId?: string | null;
 }
 
 export interface PollOption {
@@ -224,7 +253,9 @@ export interface DonationRecord {
   amount: number;
   message: string;
   timestamp: string;
+  createdAtMs: number;
   platform: 'donofa' | 'reymit';
+  isCurrentStream?: boolean;
 }
 
 export interface DonationGoal {
@@ -289,6 +320,21 @@ export interface WidgetItem {
   serverType?: string;
   enabled?: boolean;
   tokenMasked?: boolean;
+}
+
+export type ObsDockLayout = 'chat-top' | 'goal-top' | 'chat-only' | 'compact-split';
+
+export interface ObsDockConfig {
+  theme: WidgetThemePack;
+  accentColor: string;
+  fontSize: number;
+  layout: ObsDockLayout;
+  showHeader: boolean;
+  showPinned: boolean;
+  showGoal: boolean;
+  showEvents: boolean;
+  showComposer: boolean;
+  showBadges: boolean;
 }
 
 export interface ModeratorItem {
@@ -368,6 +414,17 @@ export interface SocialLinks {
   twitch: string;
 }
 
+export interface SocialAccountStat {
+  id: string;
+  platform: 'kick' | keyof SocialLinks;
+  label: string;
+  handleOrUrl: string;
+  followersCount: number | null;
+  recentDelta: string | null;
+  updatedAt: string | null;
+  status: 'synced' | 'unavailable' | 'not_configured';
+}
+
 export interface BotSettings {
   botEnabled: boolean;
   welcomeEnabled: boolean;
@@ -442,6 +499,7 @@ export interface AdminStreamerRecord {
   isMod: boolean;
   isLive: boolean;
   lastActive: string;
+  messagesToday?: number | null;
 }
 
 export interface AdminBroadcast {
@@ -481,4 +539,12 @@ export interface DirectoryStreamer {
   category: string;
   isLive: boolean;
   updatedAt: string;
+}
+
+export interface AdminSystemLog {
+  id: string;
+  level: 'info' | 'warn' | 'error';
+  service: string;
+  message: string;
+  timestamp: string;
 }

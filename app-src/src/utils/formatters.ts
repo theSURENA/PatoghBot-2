@@ -5,6 +5,7 @@ import type {
   ChatMessage,
   CustomCommand,
   GifDonationTier,
+  ObsDockConfig,
   PollOption,
   SocialLinks,
 } from '../types/patogh';
@@ -58,6 +59,23 @@ export function formatJalaliDate(date: Date = new Date()): string {
   } catch {
     return '۱۴۰۳/۱۲/۲۵';
   }
+}
+
+export function formatRelativeTimeFa(timestampMs: number, nowMs: number = Date.now()): string {
+  const diffSec = Math.max(0, Math.floor((nowMs - timestampMs) / 1000));
+  if (diffSec < 45) return 'هم‌اکنون';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${formatFaNumber(diffMin)} دقیقه پیش`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${formatFaNumber(diffHour)} ساعت پیش`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay === 1) return 'دیروز';
+  return `${formatFaNumber(diffDay)} روز پیش`;
+}
+
+export function formatJalaliDateTimeFa(timestampMs: number): string {
+  const d = new Date(timestampMs);
+  return `${formatJalaliDate(d)} · ${formatLocalTimeFa(timestampMs)}`;
 }
 
 export function formatJalaliMonth(date: Date = new Date()): string {
@@ -118,10 +136,43 @@ export function buildObsOverlayUrl(
   return `${cleanOrigin}/widget/${encodeURIComponent(overlayKind)}?token=${cleanToken}`;
 }
 
-export function buildObsMonitorUrl(baseOrigin: string, monitorToken: string): string {
+export function buildRaffleOverlayUrl(
+  baseOrigin: string,
+  raffleToken: string,
+  theme = 'amber-glass'
+): string {
   const cleanOrigin = baseOrigin.replace(/\/+$/, '');
-  const cleanToken = encodeURIComponent(monitorToken.trim());
-  return `${cleanOrigin}/obs-monitor?dock_token=${cleanToken}`;
+  const params = new URLSearchParams({
+    token: raffleToken.trim(),
+    theme,
+  });
+  return `${cleanOrigin}/raffle-overlay?${params.toString()}`;
+}
+
+export function buildObsMonitorUrl(
+  baseOrigin: string,
+  monitorToken: string,
+  dockConfig?: Partial<ObsDockConfig>
+): string {
+  const cleanOrigin = baseOrigin.replace(/\/+$/, '');
+  const params = new URLSearchParams({
+    token: monitorToken.trim(),
+  });
+  if (dockConfig) {
+    if (dockConfig.theme) params.set('theme', dockConfig.theme);
+    if (dockConfig.accentColor) params.set('accent', dockConfig.accentColor);
+    if (typeof dockConfig.fontSize === 'number') params.set('font', String(dockConfig.fontSize));
+    if (dockConfig.layout) params.set('layout', dockConfig.layout);
+    const hidden: string[] = [];
+    if (dockConfig.showHeader === false) hidden.push('header');
+    if (dockConfig.showPinned === false) hidden.push('pinned');
+    if (dockConfig.showGoal === false) hidden.push('goal');
+    if (dockConfig.showEvents === false) hidden.push('events');
+    if (dockConfig.showComposer === false) hidden.push('composer');
+    if (dockConfig.showBadges === false) hidden.push('badges');
+    if (hidden.length > 0) params.set('hide', hidden.join(','));
+  }
+  return `${cleanOrigin}/monitor.html?${params.toString()}`;
 }
 
 export function buildSocialCommands(socials: SocialLinks): CustomCommand[] {
@@ -176,8 +227,18 @@ export function findMatchingGifTier(
   amount: number
 ): GifDonationTier | null {
   const eligible = tiers
-    .filter((t) => t.enabled && amount >= t.minAmount)
-    .sort((a, b) => b.minAmount - a.minAmount);
+    .filter(
+      (t) =>
+        t.enabled &&
+        amount >= t.minAmount &&
+        (t.maxAmount == null || t.maxAmount <= 0 || amount <= t.maxAmount)
+    )
+    .sort((a, b) => {
+      if (b.minAmount !== a.minAmount) return b.minAmount - a.minAmount;
+      const aMax = a.maxAmount ?? Number.POSITIVE_INFINITY;
+      const bMax = b.maxAmount ?? Number.POSITIVE_INFINITY;
+      return aMax - bMax;
+    });
   return eligible[0] ?? null;
 }
 

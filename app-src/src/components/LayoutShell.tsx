@@ -222,9 +222,9 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
 
         {/* Admin Impersonation Banner */}
         {adminViewingChannel && (
-          <div className="bg-[#8B7CF6]/15 border-b border-[#8B7CF6]/40 px-4 sm:px-6 py-2">
+          <div className="bg-[var(--accent-soft)] backdrop-blur-xl border-b border-[var(--accent-border)] px-4 sm:px-6 py-2">
             <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 font-semibold text-[#C4B5FD]">
+              <div className="flex items-center gap-2 font-extrabold text-[var(--accent-ink)]">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
                 <span>
                   حالت ادمین: در حال مشاهده‌ی داشبورد استریمر <Bdi>{adminViewingChannel}</Bdi>
@@ -233,7 +233,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={exitAdminView}
-                className="glass-btn px-3 py-1 rounded-full text-[11px] font-semibold"
+                className="amber-cta px-3.5 py-1 rounded-full text-[11px] font-bold"
               >
                 بازگشت به پنل ادمین
               </button>

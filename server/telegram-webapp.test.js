@@ -315,6 +315,9 @@ test('cockpit-tg.html is unlisted across public pages and has noindex + no Kick 
   for (const f of walk(pubDir)) {
     const rel = path.relative(pubDir, f).replace(/\\/g, '/');
     if (rel === 'cockpit-tg.html' || rel === 'js/cockpit-tg.js') continue;
+    // Batch 24: the SPA bundle contains the route string for page
+    // detection (mini-app now served at the same URL) — not a public link.
+    if (rel.startsWith('app/')) continue;
     const text = fs.readFileSync(f, 'utf8');
     assert.equal(text.includes('cockpit-tg'), false, `${rel} must NOT link or reference cockpit-tg`);
   }

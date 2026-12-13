@@ -165,7 +165,10 @@ const LEGACY_TO_SPA = {
 };
 app.use((req, res, next) => {
   if (req.method !== 'GET') return next();
-  if (req.path === '/' || req.path === '/app' || req.path === '/app/') {
+  if (req.path === '/' || req.path === '/app' || req.path === '/app/'
+    || req.path === '/cockpit-tg.html' || req.path === '/miniapp' || req.path === '/tg'
+    || req.path === '/monitor.html' || req.path === '/obs-monitor'
+    || req.path === '/raffle-overlay') {
     return res.sendFile(SPA_SHELL);
   }
   const target = LEGACY_TO_SPA[req.path];
@@ -251,6 +254,18 @@ try {
     if (!result) return res.status(401).json({ error: 'not_authorized' });
     res.setHeader('Cache-Control', 'no-store');
     res.json(result);
+  });
+  app.get('/api/overlay/raffle', rateLimit({ windowMs: 60e3, max: 300 }), (req, res) => {
+    const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') || '');
+    const channelId = match ? overlay.channelIdOfToken(match[1]) : null;
+    if (!channelId) return res.status(401).json({ error: 'not_authorized' });
+    const rafflesPolls = require('./raffles-polls');
+    const active = rafflesPolls.activeRaffle(channelId);
+    const latest = rafflesPolls.listRaffles(channelId, 1)[0] || null;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ active: active ? { id: active.id, title: active.title, keyword: active.keyword,
+      entries: (active.entries || []).map((e) => e.username), winner: active.winner_username || null } : null,
+      latest_winner: latest?.winner_username || null, latest_title: latest?.title || null });
   });
   app.get('/api/redeem-media/:id', rateLimit({ windowMs: 60e3, max: 300 }), (req, res) => {
     const media = require('./redeem-actions').mediaById(req.params.id);
@@ -441,7 +456,7 @@ try {
 app.use((req, res) => {
   const accept = String(req.get('accept') || '');
   if (req.method === 'GET' && accept.includes('text/html') && !req.path.startsWith('/api/') && !req.path.startsWith('/webhooks/') && !req.path.startsWith('/auth/')) {
-    return res.status(404).sendFile(path.join(__dirname, '..', 'public', '404.html'));
+    return res.status(404).sendFile(SPA_SHELL);
   }
   res.status(404).json({ error: 'not_found', message: 'پیدا نشد' });
 });

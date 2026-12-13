@@ -1,6 +1,7 @@
 import type {
   AdminBroadcast,
   AdminStreamerRecord,
+  AdminSystemLog,
   AppNotification,
   AuditLogEntry,
   BotSettings,
@@ -17,6 +18,7 @@ import type {
   GifDonationTier,
   LeaderboardUser,
   ModeratorItem,
+  ObsDockConfig,
   OnboardingState,
   PollState,
   PredictionState,
@@ -430,6 +432,10 @@ export const DEMO_SHOP_ITEMS: ShopItem[] = [
     enabled: true,
     cooldownMinutes: 10,
     redemptions: 48,
+    category: 'موسیقی و صدا',
+    iconKey: 'music',
+    stock: null,
+    maxPerUser: 3,
   },
   {
     id: 'shop-2',
@@ -439,6 +445,10 @@ export const DEMO_SHOP_ITEMS: ShopItem[] = [
     enabled: true,
     cooldownMinutes: 30,
     redemptions: 21,
+    category: 'تعامل چت',
+    iconKey: 'pin',
+    stock: 10,
+    maxPerUser: 2,
   },
   {
     id: 'shop-3',
@@ -448,15 +458,49 @@ export const DEMO_SHOP_ITEMS: ShopItem[] = [
     enabled: true,
     cooldownMinutes: 45,
     redemptions: 14,
+    category: 'بازی و چالش',
+    iconKey: 'swords',
+    stock: 5,
+    maxPerUser: 1,
   },
   {
     id: 'shop-4',
     title: 'تغییر نقشه یا مود بعدی',
     description: 'انتخاب مپ بعدی استریم با نظر مستقیم شما',
     cost: 2500,
-    enabled: false,
+    enabled: true,
     cooldownMinutes: 60,
     redemptions: 6,
+    category: 'بازی و چالش',
+    iconKey: 'map',
+    stock: 3,
+    maxPerUser: 1,
+  },
+  {
+    id: 'shop-5',
+    title: 'خواندن پیام با صدای TTS',
+    description: 'پیام کوتاه شما با صدای فارسی روی صحنه خوانده می‌شود',
+    cost: 1200,
+    enabled: true,
+    cooldownMinutes: 20,
+    redemptions: 33,
+    category: 'موسیقی و صدا',
+    iconKey: 'mic',
+    stock: null,
+    maxPerUser: 2,
+  },
+  {
+    id: 'shop-6',
+    title: 'رنگ ویژه و نشان VIP موقت',
+    description: 'دریافت نشان VIP چت برای کل استریم امشب',
+    cost: 4000,
+    enabled: true,
+    cooldownMinutes: 180,
+    redemptions: 9,
+    category: 'ویژه و VIP',
+    iconKey: 'crown',
+    stock: 2,
+    maxPerUser: 1,
   },
 ];
 
@@ -604,8 +648,9 @@ export const DEMO_CHANNEL_POINTS: ChannelPointReward[] = [
 export const DEMO_GIF_DONATIONS: GifDonationTier[] = [
   {
     id: 'tier-50k',
-    title: 'دونیت از ۵۰٬۰۰۰ تومان',
+    title: 'دونیت ۵۰ تا ۱۹۹ هزار تومان',
     minAmount: 50000,
+    maxAmount: 199999,
     enabled: true,
     steps: [
       {
@@ -645,8 +690,9 @@ export const DEMO_GIF_DONATIONS: GifDonationTier[] = [
   },
   {
     id: 'tier-200k',
-    title: 'دونیت از ۲۰۰٬۰۰۰ تومان',
+    title: 'دونیت ۲۰۰ تا ۹۹۹ هزار تومان',
     minAmount: 200000,
+    maxAmount: 999999,
     enabled: true,
     steps: [
       {
@@ -686,8 +732,9 @@ export const DEMO_GIF_DONATIONS: GifDonationTier[] = [
   },
   {
     id: 'tier-1m',
-    title: 'دونیت ویژه از ۱٬۰۰۰٬۰۰۰ تومان',
+    title: 'دونیت ویژه از ۱٬۰۰۰٬۰۰۰ تومان به بالا',
     minAmount: 1000000,
+    maxAmount: null,
     enabled: true,
     steps: [
       {
@@ -733,6 +780,27 @@ export const DEMO_RAFFLE: RaffleState = {
   prize: 'گیفت کارت ۵ دلاری استیم',
   entries: ['sara_gg', 'parsa_x', 'kian_fps', 'nima_dev', 'armin_k', 'helia_99', 'soheil_v'],
   winner: null,
+  lastWinners: [],
+  excludePreviousWinners: true,
+  winnerCount: 1,
+  weightingMode: 'equal',
+  winnerHistory: [
+    {
+      id: 'rw-1',
+      username: 'kian_fps',
+      prize: 'اسکین AK-47 Redline',
+      drawnAt: '۴۲ دقیقه پیش',
+      weightMode: 'equal',
+    },
+    {
+      id: 'rw-2',
+      username: 'sara_gg',
+      prize: 'اشتراک یک‌ماهه VIP پاتوق',
+      drawnAt: 'دیروز',
+      weightMode: 'sub-2x',
+    },
+  ],
+  obsOverlayToken: 'raf_obs_8f31c9a2',
 };
 
 export const DEMO_POLL: PollState = {
@@ -801,7 +869,9 @@ export const DEMO_DONATIONS: DonationRecord[] = [
     amount: 250000,
     message: 'دمت گرم امیر، اینم سهم ارتقای میکروفون!',
     timestamp: '۵ دقیقه پیش',
+    createdAtMs: now - 5 * 60_000,
     platform: 'donofa',
+    isCurrentStream: true,
   },
   {
     id: 'don-2',
@@ -809,7 +879,9 @@ export const DEMO_DONATIONS: DonationRecord[] = [
     amount: 100000,
     message: 'خسته نباشی رفیق، استریم‌های شبانه عالین.',
     timestamp: '۲۷ دقیقه پیش',
+    createdAtMs: now - 27 * 60_000,
     platform: 'donofa',
+    isCurrentStream: true,
   },
   {
     id: 'don-3',
@@ -817,7 +889,9 @@ export const DEMO_DONATIONS: DonationRecord[] = [
     amount: 500000,
     message: 'درود! برای هدف جدید استریم.',
     timestamp: '۱ ساعت پیش',
+    createdAtMs: now - 64 * 60_000,
     platform: 'donofa',
+    isCurrentStream: true,
   },
   {
     id: 'don-4',
@@ -825,7 +899,29 @@ export const DEMO_DONATIONS: DonationRecord[] = [
     amount: 150000,
     message: 'یک دست دیگه Counter-Strike 2 برو حال کنیم.',
     timestamp: '۲ ساعت پیش',
+    createdAtMs: now - 2 * 60 * 60_000,
     platform: 'reymit',
+    isCurrentStream: true,
+  },
+  {
+    id: 'don-5',
+    donorName: 'کیان_فپس',
+    amount: 320000,
+    message: 'بابت استریم دیشب و کلاچ راند آخر!',
+    timestamp: 'دیروز',
+    createdAtMs: now - 26 * 60 * 60_000,
+    platform: 'donofa',
+    isCurrentStream: false,
+  },
+  {
+    id: 'don-6',
+    donorName: 'پارسا',
+    amount: 180000,
+    message: 'انرژی مثبت برای ادامه هفته!',
+    timestamp: '۲ روز پیش',
+    createdAtMs: now - 51 * 60 * 60_000,
+    platform: 'reymit',
+    isCurrentStream: false,
   },
 ];
 
@@ -1507,6 +1603,19 @@ export const DEMO_ONBOARDING: OnboardingState = {
   dismissed: false,
 };
 
+export const DEMO_OBS_DOCK_CONFIG: ObsDockConfig = {
+  theme: 'amber-glass',
+  accentColor: '#F5B544',
+  fontSize: 13,
+  layout: 'chat-top',
+  showHeader: true,
+  showPinned: true,
+  showGoal: true,
+  showEvents: true,
+  showComposer: true,
+  showBadges: true,
+};
+
 export const DEMO_ADMIN_STREAMERS: AdminStreamerRecord[] = [
   {
     id: 'str-1',
@@ -1517,6 +1626,7 @@ export const DEMO_ADMIN_STREAMERS: AdminStreamerRecord[] = [
     isMod: true,
     isLive: true,
     lastActive: 'هم‌اکنون',
+    messagesToday: 2480,
   },
   {
     id: 'str-2',
@@ -1527,6 +1637,7 @@ export const DEMO_ADMIN_STREAMERS: AdminStreamerRecord[] = [
     isMod: true,
     isLive: false,
     lastActive: '۳ ساعت پیش',
+    messagesToday: 940,
   },
   {
     id: 'str-3',
@@ -1537,6 +1648,7 @@ export const DEMO_ADMIN_STREAMERS: AdminStreamerRecord[] = [
     isMod: false,
     isLive: false,
     lastActive: 'دیروز',
+    messagesToday: 310,
   },
   {
     id: 'str-4',
@@ -1547,6 +1659,38 @@ export const DEMO_ADMIN_STREAMERS: AdminStreamerRecord[] = [
     isMod: false,
     isLive: false,
     lastActive: '۴ روز پیش',
+    messagesToday: null,
+  },
+];
+
+export const DEMO_ADMIN_LOGS: AdminSystemLog[] = [
+  {
+    id: 'log-1',
+    level: 'info',
+    service: 'Kick Chat Relay',
+    message: 'اتصال وب‌سوکت PATOGHbot در چت‌روم ۳۸۴۹۲۰۱۴ پایدار است (تأخیر ۳۸ms).',
+    timestamp: '۳ دقیقه پیش',
+  },
+  {
+    id: 'log-2',
+    level: 'info',
+    service: 'Donofa Sync',
+    message: 'همگام‌سازی خودکار هدف دونیت برای ۶ کانال فعال با موفقیت انجام شد.',
+    timestamp: '۱۱ دقیقه پیش',
+  },
+  {
+    id: 'log-3',
+    level: 'warn',
+    service: 'Channel Health',
+    message: 'ربات در کانال farbod_live هنوز دسترسی /mod دریافت نکرده است.',
+    timestamp: '۲۹ دقیقه پیش',
+  },
+  {
+    id: 'log-4',
+    level: 'info',
+    service: 'Telegram Webhook',
+    message: 'اعلان شروع استریم به @amir_patogh_notify ارسال شد.',
+    timestamp: '۲ ساعت پیش',
   },
 ];
 

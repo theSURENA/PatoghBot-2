@@ -45,13 +45,17 @@ export function mapTimers(items: any[] = []): ChatTimer[] {
   }));
 }
 
-export function mapDonations(items: any[] = []): DonationRecord[] {
-  return items.map((d, i) => ({
-    id: String(d.id ?? i), donorName: d.donor || d.donorName || 'ناشناس',
-    amount: Number(d.amount) || 0, message: d.message || '',
-    timestamp: d.created_at ? faTime(d.created_at) : '—',
-    platform: d.source === 'reymit' ? 'reymit' : 'donofa',
-  }));
+export function mapDonations(items: any[] = [], streamStartedAt?: number | null): DonationRecord[] {
+  return items.map((d, i) => {
+    const ms = Number(d.created_at) || 0;
+    return {
+      id: String(d.id ?? i), donorName: d.donor || d.donorName || 'ناشناس',
+      amount: Number(d.amount) || 0, message: d.message || '',
+      timestamp: ms ? faTime(ms) : '—', createdAtMs: ms,
+      platform: d.source === 'reymit' ? 'reymit' : 'donofa',
+      isCurrentStream: !!(streamStartedAt && ms >= streamStartedAt),
+    };
+  });
 }
 
 export function mapLeaderboard(items: any[] = []): LeaderboardUser[] {

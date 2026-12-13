@@ -1,17 +1,72 @@
-import React, { useMemo, useState } from 'react';
-import { BarChart2, Gift, Plus, Sparkles, Trophy } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BarChart2,
+  Check,
+  Copy,
+  ExternalLink,
+  Gift,
+  History,
+  MonitorPlay,
+  Plus,
+  RefreshCw,
+  Scale,
+  Sparkles,
+  Trash2,
+  Trophy,
+  Users,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { usePatogh } from '../context/PatoghContext';
-import { calculatePollPercentages, formatFaNumber } from '../utils/formatters';
+import type { RaffleWeightMode } from '../types/patogh';
+import {
+  buildRaffleOverlayUrl,
+  calculatePollPercentages,
+  formatFaNumber,
+} from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
+import { SwitchToggle } from '../components/ui/SwitchToggle';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { RouletteWheelVisual } from './RaffleOverlayPage';
+
+const WEIGHT_MODE_LABELS: Record<RaffleWeightMode, { label: string; hint: string }> = {
+  equal: {
+    label: 'شانس مساوی',
+    hint: 'همه‌ی شرکت‌کننده‌ها شانس کاملاً برابر دارند',
+  },
+  'sub-2x': {
+    label: '۲ برابری ساب و ماد',
+    hint: 'ساب‌اسکرایبرها و مدیران شانس دو برابر دریافت می‌کنند',
+  },
+  points: {
+    label: 'بر اساس امتیاز تماشا',
+    hint: 'شانس بر اساس امتیاز کسب‌شده در کانال وزن‌دهی می‌شود',
+  },
+};
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const Ctor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  return new Ctor();
+}
 
 export function RafflePollPage() {
   const {
     raffle,
+    leaderboard,
     startRaffle,
+    updateRaffleConfig,
     addDemoRaffleEntry,
     drawRaffleWinner,
     closeRaffle,
+    regenerateRaffleToken,
+    clearRaffleHistory,
+    setPage,
+    showToast,
     poll,
     createPoll,
     votePollOption,
@@ -23,9 +78,94 @@ export function RafflePollPage() {
   const [demoEntry, setDemoEntry] = useState('');
   const [spinning, setSpinning] = useState(false);
   const [wheelAngle, setWheelAngle] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [stageCelebrationOpen, setStageCelebrationOpen] = useState(false);
+  const [copiedOverlayUrl, setCopiedOverlayUrl] = useState(false);
 
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptsRaw, setPollOptsRaw] = useState('Counter-Strike 2\nValorant\nگپ‌وگفت');
+
+  const spinTimersRef = useRef<number[]>([]);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    setPrizeInput(raffle.prize);
+  }, [raffle.prize]);
+
+  useEffect(() => {
+    setKeywordInput(raffle.keyword);
+  }, [raffle.keyword]);
+
+  useEffect(() => {
+    return () => {
+      spinTimersRef.current.forEach((id) => window.clearTimeout(id));
+      spinTimersRef.current = [];
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
+    };
+  }, []);
+
+  const ensureAudioCtx = () => {
+    if (!soundEnabled) return null;
+    try {
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = getAudioContext();
+      }
+      if (audioCtxRef.current && audioCtxRef.current.state === 'suspended') {
+        void audioCtxRef.current.resume().catch(() => {});
+      }
+      return audioCtxRef.current;
+    } catch {
+      return null;
+    }
+  };
+
+  const playWheelTick = (pitchFactor: number) => {
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(520 + pitchFactor * 260, now);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.045);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.055);
+    } catch {
+      // Ignore Web Audio blocks
+    }
+  };
+
+  const playWinnerFanfare = () => {
+    const ctx = ensureAudioCtx();
+    if (!ctx) return;
+    try {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const start = ctx.currentTime + idx * 0.095;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.11, start + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.45);
+      });
+    } catch {
+      // Ignore Web Audio blocks
+    }
+  };
 
   const pollWithPercent = useMemo(() => calculatePollPercentages(poll.options), [poll.options]);
   const totalVotes = useMemo(
@@ -33,18 +173,143 @@ export function RafflePollPage() {
     [poll.options]
   );
 
+  const previouslyWonSet = useMemo(
+    () => new Set(raffle.winnerHistory.map((h) => h.username)),
+    [raffle.winnerHistory]
+  );
+
+  const eligiblePool = useMemo(() => {
+    const filtered = raffle.excludePreviousWinners
+      ? raffle.entries.filter((entry) => !previouslyWonSet.has(entry))
+      : [...raffle.entries];
+    return filtered.length > 0 ? filtered : [...raffle.entries];
+  }, [previouslyWonSet, raffle.entries, raffle.excludePreviousWinners]);
+
+  const entryStats = useMemo(() => {
+    const weights = raffle.entries.map((user) => {
+      const excluded = raffle.excludePreviousWinners && previouslyWonSet.has(user) && eligiblePool.length > 0;
+      if (excluded && raffle.entries.some((e) => !previouslyWonSet.has(e))) {
+        return { user, weight: 0, excluded: true };
+      }
+      if (raffle.weightingMode === 'sub-2x') {
+        const boost = user.includes('sara') || user.includes('mod') || user.includes('parsa') ? 2 : 1;
+        return { user, weight: boost, excluded: false };
+      }
+      if (raffle.weightingMode === 'points') {
+        const found = leaderboard.find((l) => l.username === user);
+        return {
+          user,
+          weight: found ? Math.max(1, Math.round(found.points / 3000)) : 1,
+          excluded: false,
+        };
+      }
+      return { user, weight: 1, excluded: false };
+    });
+
+    const totalWeight = weights.reduce((acc, item) => acc + item.weight, 0);
+    return weights.map((item) => ({
+      ...item,
+      chancePercent: totalWeight > 0 ? Math.round((item.weight / totalWeight) * 100) : 0,
+    }));
+  }, [eligiblePool.length, leaderboard, previouslyWonSet, raffle.entries, raffle.excludePreviousWinners, raffle.weightingMode]);
+
+  const obsOverlayUrl = useMemo(() => {
+    const origin =
+      typeof window !== 'undefined' && window.location.origin
+        ? window.location.origin
+        : 'https://patoghbot.ir';
+    return buildRaffleOverlayUrl(origin, raffle.obsOverlayToken, 'amber-glass');
+  }, [raffle.obsOverlayToken]);
+
+  const handleCopyOverlayUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(obsOverlayUrl);
+      setCopiedOverlayUrl(true);
+      showToast('لینک گردونه‌ی OBS کپی شد.', 'success');
+      window.setTimeout(() => setCopiedOverlayUrl(false), 1800);
+    } catch {
+      showToast('امکان کپی خودکار نبود؛ لینک را به صورت دستی کپی کنید.', 'info');
+    }
+  };
+
+  const scheduleSpinTicks = () => {
+    spinTimersRef.current.forEach((id) => window.clearTimeout(id));
+    spinTimersRef.current = [];
+    if (!soundEnabled) return;
+
+    let elapsed = 80;
+    let step = 0;
+    while (elapsed < 4150) {
+      const progress = elapsed / 4150;
+      const interval = Math.round(68 + progress * progress * 310);
+      const t = elapsed;
+      const timerId = window.setTimeout(() => {
+        playWheelTick(1 - progress);
+      }, t);
+      spinTimersRef.current.push(timerId);
+      elapsed += interval;
+      step += 1;
+      if (step > 45) break;
+    }
+  };
+
   const handleSpinDraw = () => {
     if (raffle.entries.length === 0 || spinning) return;
-    setSpinning(true);
-    const pickedIndex = Math.floor(Math.random() * raffle.entries.length);
-    const chosen = raffle.entries[pickedIndex];
+
+    // Select weighted winners beforehand so the wheel lands accurately on the primary winner
+    const pool = [...eligiblePool];
+    const targetCount = Math.min(Math.max(1, raffle.winnerCount), pool.length);
+    const remaining = [...pool];
+    const picked: string[] = [];
+
+    for (let i = 0; i < targetCount && remaining.length > 0; i += 1) {
+      const weights = remaining.map((user) => {
+        if (raffle.weightingMode === 'sub-2x') {
+          return user.includes('sara') || user.includes('mod') || user.includes('parsa') ? 2 : 1;
+        }
+        if (raffle.weightingMode === 'points') {
+          const found = leaderboard.find((l) => l.username === user);
+          return found ? Math.max(1, Math.round(found.points / 3000)) : 1;
+        }
+        return 1;
+      });
+      const totalWeight = weights.reduce((a, b) => a + b, 0);
+      let roll = Math.random() * totalWeight;
+      let chosenIdx = 0;
+      for (let j = 0; j < remaining.length; j += 1) {
+        roll -= weights[j];
+        if (roll <= 0) {
+          chosenIdx = j;
+          break;
+        }
+      }
+      picked.push(remaining[chosenIdx]);
+      remaining.splice(chosenIdx, 1);
+    }
+
+    const primaryWinner = picked[0];
+    const sliceIndex = Math.max(0, raffle.entries.indexOf(primaryWinner));
     const sliceDeg = 360 / raffle.entries.length;
-    const nextAngle = wheelAngle + 1440 + pickedIndex * sliceDeg;
+    const sliceCenterClockwise = sliceIndex * sliceDeg + sliceDeg / 2;
+    const desiredMod = (360 - (sliceCenterClockwise % 360)) % 360;
+    const currentMod = ((wheelAngle % 360) + 360) % 360;
+    const deltaMod = (desiredMod - currentMod + 360) % 360;
+    const jitter = (Math.random() - 0.5) * Math.min(10, sliceDeg * 0.35);
+    const nextAngle = wheelAngle + 6 * 360 + deltaMod + jitter;
+
+    setStageCelebrationOpen(false);
+    setSpinning(true);
     setWheelAngle(nextAngle);
-    window.setTimeout(() => {
-      drawRaffleWinner(chosen);
+    scheduleSpinTicks();
+
+    const finishTimer = window.setTimeout(() => {
+      drawRaffleWinner(picked);
       setSpinning(false);
-    }, 1150);
+      setStageCelebrationOpen(true);
+      playWinnerFanfare();
+    }, 4450);
+
+    spinTimersRef.current.push(finishTimer);
   };
 
   const handleCreatePoll = (e: React.FormEvent) => {
@@ -58,191 +323,496 @@ export function RafflePollPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-      {/* Roulette Raffle Section */}
-      <GlassCard className="space-y-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-            <Gift className="w-4 h-4 text-[var(--accent-ink)]" />
-            قرعه‌کشی زنده با گردونه‌ی رولت
-          </h2>
-          <span
-            className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-              raffle.active
-                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/35'
-                : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
-            }`}
-          >
-            {raffle.active ? 'باز در چت' : 'پایان‌یافته'}
-          </span>
-        </div>
-
-        {/* Visual Roulette Wheel */}
-        <div className="glass-panel rounded-2xl p-5 flex flex-col items-center gap-4">
-          <div className="relative w-44 h-44 flex items-center justify-center">
-            {/* Pointer */}
-            <div className="absolute -top-2 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-t-[14px] border-t-[#FFC966] z-10" />
-            <div
-              className="w-40 h-40 rounded-full border-4 border-[#F5B544]/60 shadow-[0_0_32px_-8px_rgba(245,181,68,0.55)] flex items-center justify-center transition-transform duration-1000 ease-out"
-              style={{
-                transform: `rotate(${wheelAngle}deg)`,
-                background:
-                  'conic-gradient(from 0deg, rgba(245,181,68,0.42) 0deg 60deg, rgba(139,124,246,0.35) 60deg 120deg, rgba(255,201,102,0.45) 120deg 180deg, rgba(24,18,38,0.85) 180deg 240deg, rgba(245,181,68,0.35) 240deg 300deg, rgba(139,124,246,0.4) 300deg 360deg)',
-              }}
-            >
-              <div className="w-16 h-16 rounded-full glass-card flex flex-col items-center justify-center text-center">
-                <span className="text-sm font-black text-[var(--accent-ink)] tabular-nums">
-                  {formatFaNumber(raffle.entries.length)}
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Roulette Raffle Stage & Controls */}
+        <div className="lg:col-span-7 space-y-6">
+          <GlassCard className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                  <Gift className="w-4 h-4 text-[var(--accent-ink)]" />
+                  قرعه‌کشی زنده با گردونه‌ی شانس
+                </h2>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                    raffle.active
+                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/35'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {raffle.active ? 'باز در چت' : 'پایان‌یافته'}
                 </span>
-                <span className="text-[9px] text-[var(--text-muted)]">شرکت‌کننده</span>
               </div>
-            </div>
-          </div>
 
-          {raffle.winner && (
-            <div className="px-4 py-2 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs font-bold text-[var(--accent-ink)] inline-flex items-center gap-2">
-              <Trophy className="w-4 h-4" />
-              برنده‌ی نهایی: <Bdi>{raffle.winner}</Bdi>
-            </div>
-          )}
-
-          <div className="flex flex-wrap justify-center gap-2 w-full">
-            <AmberButton onClick={handleSpinDraw} disabled={spinning || raffle.entries.length === 0}>
-              <Sparkles className="w-4 h-4" />
-              {spinning ? 'در حال چرخش گردونه...' : 'چرخش گردونه و انتخاب برنده'}
-            </AmberButton>
-            {raffle.active && (
-              <GlassButton onClick={closeRaffle} className="text-xs">
-                بستن ثبت‌نام
-              </GlassButton>
-            )}
-          </div>
-        </div>
-
-        {/* Start New Raffle + Add Demo Entry */}
-        <div className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <input
-              type="text"
-              value={prizeInput}
-              onChange={(e) => setPrizeInput(e.target.value)}
-              placeholder="عنوان جایزه"
-              className="glass-input rounded-xl px-3 py-2 text-xs"
-            />
-            <input
-              type="text"
-              value={keywordInput}
-              onChange={(e) => setKeywordInput(e.target.value)}
-              placeholder="کلیدواژه (!شرکت)"
-              className="glass-input rounded-xl px-3 py-2 text-xs"
-            />
-          </div>
-          <GlassButton
-            onClick={() => startRaffle(prizeInput, keywordInput)}
-            className="w-full text-xs"
-          >
-            شروع قرعه‌کشی تازه
-          </GlassButton>
-
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={demoEntry}
-              onChange={(e) => setDemoEntry(e.target.value)}
-              placeholder="نام کاربری آزمایشی برای افزودن"
-              dir="ltr"
-              className="glass-input flex-1 rounded-xl px-3 py-2 text-xs text-left"
-            />
-            <GlassButton
-              onClick={() => {
-                addDemoRaffleEntry(demoEntry);
-                setDemoEntry('');
-              }}
-              className="min-h-[36px] text-xs"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              افزودن
-            </GlassButton>
-          </div>
-        </div>
-      </GlassCard>
-
-      {/* Poll Section */}
-      <GlassCard className="space-y-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-            <BarChart2 className="w-4 h-4 text-[var(--accent-ink)]" />
-            نظرسنجی زنده‌ی چت (<Bdi>{poll.command}</Bdi>)
-          </h2>
-          <span className="text-xs text-[var(--text-muted)] tabular-nums">
-            مجموع آرا: {formatFaNumber(totalVotes)}
-          </span>
-        </div>
-
-        <div className="glass-panel rounded-2xl p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-bold text-[var(--text-primary)]">{poll.question}</span>
-            {poll.active && (
               <button
                 type="button"
-                onClick={closePoll}
-                className="text-[11px] text-rose-400 hover:underline shrink-0"
+                onClick={() => setSoundEnabled((prev) => !prev)}
+                className="glass-btn px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
               >
-                پایان نظرسنجی
+                {soundEnabled ? (
+                  <>
+                    <Volume2 className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                    صدای گردونه روشن
+                  </>
+                ) : (
+                  <>
+                    <VolumeX className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                    بی‌صدا
+                  </>
+                )}
               </button>
-            )}
-          </div>
+            </div>
 
-          <div className="space-y-2.5">
-            {pollWithPercent.map((opt, idx) => (
-              <div key={opt.id} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <button
-                    type="button"
-                    onClick={() => votePollOption(opt.id)}
-                    className="font-semibold text-[var(--text-primary)] hover:text-[var(--accent-ink)]"
+            {/* Roulette Wheel Stage */}
+            <div className="glass-panel rounded-2xl p-5 sm:p-6 flex flex-col items-center gap-4 relative overflow-hidden">
+              <RouletteWheelVisual
+                entries={raffle.entries}
+                rotationDeg={wheelAngle}
+                spinning={spinning}
+                sizePx={272}
+                winner={spinning ? null : raffle.winner}
+                prize={raffle.prize}
+              />
+
+              {/* Multi-winner & On-stage celebration reveal */}
+              <AnimatePresence>
+                {stageCelebrationOpen && raffle.lastWinners.length > 0 && !spinning && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.94, y: 8 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.96 }}
+                    className="w-full rounded-2xl border border-[#F5B544]/55 bg-gradient-to-br from-[#F5B544]/20 via-[#1A1206]/90 to-[#8B7CF6]/15 p-4 text-center shadow-[0_0_36px_rgba(245,181,68,0.2)] space-y-2"
                   >
-                    {formatFaNumber(idx + 1)}. {opt.label} (+۱ رای تست)
-                  </button>
-                  <span className="font-bold text-[var(--accent-ink)] tabular-nums">
-                    {formatFaNumber(opt.percent)}٪ ({formatFaNumber(opt.votes)})
-                  </span>
-                </div>
-                <div className="h-2.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{
-                      width: `${opt.percent}%`,
-                      background: 'linear-gradient(90deg, #FFC966, #F5B544)',
+                    <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#FFC966]">
+                      <Trophy className="w-4 h-4" />
+                      اعلام برنده‌ی نهایی روی صحنه
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {raffle.lastWinners.map((winnerName, idx) => (
+                        <span
+                          key={`${winnerName}-${idx}`}
+                          className="px-3.5 py-1.5 rounded-xl bg-[#F5B544]/25 border border-[#FFC966]/50 text-sm font-black text-white inline-flex items-center gap-1.5"
+                        >
+                          <span className="text-[11px] text-[#FFC966] font-bold">
+                            #{formatFaNumber(idx + 1)}
+                          </span>
+                          <Bdi>{winnerName}</Bdi>
+                        </span>
+                      ))}
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)]">
+                      جایزه: <span className="font-bold text-[var(--text-primary)]">{raffle.prize}</span>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <div className="flex flex-wrap justify-center gap-2.5 w-full pt-1">
+                <AmberButton
+                  onClick={handleSpinDraw}
+                  disabled={spinning || raffle.entries.length === 0}
+                  className="min-w-[210px]"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  {spinning
+                    ? 'در حال چرخش گردونه...'
+                    : `چرخش گردونه (${formatFaNumber(raffle.winnerCount)} برنده)`}
+                </AmberButton>
+
+                {raffle.active && (
+                  <GlassButton onClick={closeRaffle} className="text-xs">
+                    بستن ثبت‌نام چت
+                  </GlassButton>
+                )}
+              </div>
+            </div>
+
+            {/* Start New Raffle + Keyword + Manual Add */}
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label className="space-y-1">
+                  <span className="text-[11px] text-[var(--text-muted)] font-semibold">عنوان جایزه</span>
+                  <input
+                    type="text"
+                    value={prizeInput}
+                    onChange={(e) => {
+                      setPrizeInput(e.target.value);
+                      updateRaffleConfig({ prize: e.target.value });
                     }}
+                    placeholder="عنوان جایزه"
+                    className="glass-input w-full rounded-xl px-3 py-2 text-xs"
                   />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-[11px] text-[var(--text-muted)] font-semibold">کلیدواژه‌ی ورود در چت</span>
+                  <input
+                    type="text"
+                    value={keywordInput}
+                    onChange={(e) => setKeywordInput(e.target.value)}
+                    onBlur={() => updateRaffleConfig({ keyword: keywordInput || '!شرکت' })}
+                    placeholder="!شرکت"
+                    className="glass-input w-full rounded-xl px-3 py-2 text-xs"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <GlassButton
+                  onClick={() => {
+                    setStageCelebrationOpen(false);
+                    startRaffle(prizeInput, keywordInput);
+                  }}
+                  className="w-full text-xs"
+                >
+                  شروع دور جدید قرعه‌کشی
+                </GlassButton>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={demoEntry}
+                    onChange={(e) => setDemoEntry(e.target.value)}
+                    placeholder="نام کاربری شرکت‌کننده"
+                    dir="ltr"
+                    className="glass-input flex-1 rounded-xl px-3 py-2 text-xs text-left min-w-0"
+                  />
+                  <GlassButton
+                    onClick={() => {
+                      addDemoRaffleEntry(demoEntry);
+                      setDemoEntry('');
+                    }}
+                    className="min-h-[36px] text-xs shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    افزودن
+                  </GlassButton>
                 </div>
               </div>
-            ))}
-          </div>
+
+              <p className="text-[11px] text-[var(--text-muted)]">
+                بینندگان زمانی که قرعه‌کشی باز باشد، با نوشتن{' '}
+                <Bdi mono className="text-[var(--accent-ink)] font-bold">
+                  {raffle.keyword}
+                </Bdi>{' '}
+                در چت خودکار وارد گردونه می‌شوند.
+              </p>
+            </div>
+          </GlassCard>
+
+          {/* Raffle Rules: Exclude previous, Multi-winner, Weighted Odds & Entries */}
+          <GlassCard className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                <Scale className="w-4 h-4 text-[var(--accent-ink)]" />
+                قوانین قرعه‌کشی و وزن‌دهی شانس
+              </h3>
+              <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                شرکت‌کننده‌ی مجاز: {formatFaNumber(eligiblePool.length)} از {formatFaNumber(raffle.entries.length)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Exclude previous winners */}
+              <div className="glass-panel rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-bold text-[var(--text-primary)]">
+                    حذف برنده‌ی قبلی در دور بعد
+                  </div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    افراد برنده در تاریخچه، شانس تکراری نگیرند
+                  </div>
+                </div>
+                <SwitchToggle
+                  checked={raffle.excludePreviousWinners}
+                  onChange={() =>
+                    updateRaffleConfig({ excludePreviousWinners: !raffle.excludePreviousWinners })
+                  }
+                  label="حذف برنده‌ی قبلی"
+                />
+              </div>
+
+              {/* Multi-winner count */}
+              <div className="glass-panel rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="text-xs font-bold text-[var(--text-primary)]">تعداد برنده‌ها</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">انتخاب هم‌زمان ۱ تا ۵ برنده</div>
+                </div>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      onClick={() => updateRaffleConfig({ winnerCount: count })}
+                      className={`w-7 h-7 rounded-lg text-xs font-extrabold transition-colors tabular-nums ${
+                        raffle.winnerCount === count
+                          ? 'bg-[#F5B544] text-[#1A1206]'
+                          : 'glass-btn text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {formatFaNumber(count)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Weighting Modes */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              {(Object.keys(WEIGHT_MODE_LABELS) as RaffleWeightMode[]).map((mode) => {
+                const active = raffle.weightingMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => updateRaffleConfig({ weightingMode: mode })}
+                    className={`rounded-xl p-3 text-right border transition-all ${
+                      active
+                        ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--text-primary)]'
+                        : 'glass-panel border-transparent text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <div className="text-xs font-extrabold text-[var(--accent-ink)]">
+                      {WEIGHT_MODE_LABELS[mode].label}
+                    </div>
+                    <div className="text-[10.5px] text-[var(--text-muted)] mt-1 leading-relaxed">
+                      {WEIGHT_MODE_LABELS[mode].hint}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Participant Pills */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                  لیست شرکت‌کننده‌های فعلی
+                </span>
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  درصد شانس بر اساس قوانین فعلی
+                </span>
+              </div>
+
+              {entryStats.length === 0 ? (
+                <div className="glass-panel rounded-xl p-4 text-center text-xs text-[var(--text-muted)]">
+                  هنوز شرکت‌کننده‌ای وارد نشده است. با دستور چت یا فرم بالا نفر اضافه کنید.
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {entryStats.map((entry) => (
+                    <div
+                      key={entry.user}
+                      className={`px-3 py-1.5 rounded-xl border text-xs inline-flex items-center gap-2 ${
+                        entry.excluded
+                          ? 'bg-[var(--bg-elevated)] border-[var(--border-subtle)] text-[var(--text-muted)] opacity-60 line-through'
+                          : 'glass-panel border-[var(--border-subtle)] text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <Bdi className="font-bold">{entry.user}</Bdi>
+                      <span className="text-[10.5px] font-bold text-[var(--accent-ink)] tabular-nums">
+                        {formatFaNumber(entry.chancePercent)}٪
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </GlassCard>
         </div>
 
-        <form onSubmit={handleCreatePoll} className="space-y-3">
-          <div className="text-xs font-bold text-[var(--text-primary)]">ساخت نظرسنجی جدید</div>
-          <input
-            type="text"
-            value={pollQuestion}
-            onChange={(e) => setPollQuestion(e.target.value)}
-            placeholder="سوال نظرسنجی..."
-            className="glass-input w-full rounded-xl px-3.5 py-2 text-xs sm:text-sm"
-          />
-          <textarea
-            rows={3}
-            value={pollOptsRaw}
-            onChange={(e) => setPollOptsRaw(e.target.value)}
-            placeholder="هر گزینه را در یک خط بنویسید"
-            className="glass-input w-full rounded-xl px-3.5 py-2 text-xs"
-          />
-          <AmberButton type="submit" className="w-full text-xs">
-            شروع نظرسنجی در چت
-          </AmberButton>
-        </form>
-      </GlassCard>
+        {/* Right Column: OBS Overlay Link, Winner History, Live Poll */}
+        <div className="lg:col-span-5 space-y-6">
+          {/* OBS Wheel Link Card */}
+          <GlassCard className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                <MonitorPlay className="w-4 h-4 text-[var(--accent-ink)]" />
+                لینک نمایش گردونه در OBS
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPage('raffle-overlay')}
+                className="text-xs font-bold text-[var(--accent-ink)] hover:underline inline-flex items-center gap-1"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                پیش‌نمایش صحنه
+              </button>
+            </div>
+
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              این لینک را به عنوان <Bdi className="font-semibold">Browser Source</Bdi> با ابعاد{' '}
+              <Bdi className="font-semibold">800×700</Bdi> در OBS اضافه کنید تا گردونه‌ی شانس به شکل
+              شفاف روی استریم نمایش داده شود.
+            </p>
+
+            <div className="glass-panel rounded-xl p-2.5 flex items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                dir="ltr"
+                value={obsOverlayUrl}
+                className="bg-transparent flex-1 text-[11px] font-mono text-[var(--text-secondary)] outline-none min-w-0"
+              />
+              <button
+                type="button"
+                onClick={handleCopyOverlayUrl}
+                className="glass-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1 shrink-0"
+              >
+                {copiedOverlayUrl ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    کپی شد
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    کپی لینک
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <AmberButton onClick={() => setPage('raffle-overlay')} className="flex-1 text-xs">
+                <MonitorPlay className="w-3.5 h-3.5" />
+                پیش‌نمایش صحنه‌ی OBS
+              </AmberButton>
+              <GlassButton onClick={regenerateRaffleToken} className="text-xs">
+                <RefreshCw className="w-3.5 h-3.5" />
+                تغییر توکن
+              </GlassButton>
+            </div>
+          </GlassCard>
+
+          {/* Winner History */}
+          <GlassCard className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                <History className="w-4 h-4 text-[var(--accent-ink)]" />
+                تاریخچه‌ی برنده‌ها
+              </h3>
+              {raffle.winnerHistory.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearRaffleHistory}
+                  className="text-[11px] text-rose-400 hover:underline inline-flex items-center gap-1"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  پاک‌سازی تاریخچه
+                </button>
+              )}
+            </div>
+
+            {raffle.winnerHistory.length === 0 ? (
+              <div className="glass-panel rounded-xl p-4 text-center text-xs text-[var(--text-muted)]">
+                هنوز برنده‌ای در این کانال ثبت نشده است.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-60 overflow-y-auto pl-1">
+                {raffle.winnerHistory.map((item) => (
+                  <div
+                    key={item.id}
+                    className="glass-panel rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
+                        <Trophy className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
+                        <Bdi>{item.username}</Bdi>
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)] truncate mt-0.5">
+                        {item.prize} · {WEIGHT_MODE_LABELS[item.weightMode]?.label ?? 'شانس مساوی'}
+                      </div>
+                    </div>
+                    <span className="text-[11px] text-[var(--text-secondary)] shrink-0">
+                      {item.drawnAt}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </GlassCard>
+
+          {/* Poll Section (Preserved intact) */}
+          <GlassCard className="space-y-5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                <BarChart2 className="w-4 h-4 text-[var(--accent-ink)]" />
+                نظرسنجی زنده‌ی چت (<Bdi>{poll.command}</Bdi>)
+              </h2>
+              <span className="text-xs text-[var(--text-muted)] tabular-nums">
+                مجموع آرا: {formatFaNumber(totalVotes)}
+              </span>
+            </div>
+
+            <div className="glass-panel rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-[var(--text-primary)]">{poll.question}</span>
+                {poll.active && (
+                  <button
+                    type="button"
+                    onClick={closePoll}
+                    className="text-[11px] text-rose-400 hover:underline shrink-0"
+                  >
+                    پایان نظرسنجی
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-2.5">
+                {pollWithPercent.map((opt, idx) => (
+                  <div key={opt.id} className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <button
+                        type="button"
+                        onClick={() => votePollOption(opt.id)}
+                        className="font-semibold text-[var(--text-primary)] hover:text-[var(--accent-ink)]"
+                      >
+                        {formatFaNumber(idx + 1)}. {opt.label} (+۱ رای تست)
+                      </button>
+                      <span className="font-bold text-[var(--accent-ink)] tabular-nums">
+                        {formatFaNumber(opt.percent)}٪ ({formatFaNumber(opt.votes)})
+                      </span>
+                    </div>
+                    <div className="h-2.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${opt.percent}%`,
+                          background: 'linear-gradient(90deg, #FFC966, #F5B544)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <form onSubmit={handleCreatePoll} className="space-y-3">
+              <div className="text-xs font-bold text-[var(--text-primary)]">ساخت نظرسنجی جدید</div>
+              <input
+                type="text"
+                value={pollQuestion}
+                onChange={(e) => setPollQuestion(e.target.value)}
+                placeholder="سوال نظرسنجی..."
+                className="glass-input w-full rounded-xl px-3.5 py-2 text-xs sm:text-sm"
+              />
+              <textarea
+                rows={3}
+                value={pollOptsRaw}
+                onChange={(e) => setPollOptsRaw(e.target.value)}
+                placeholder="هر گزینه را در یک خط بنویسید"
+                className="glass-input w-full rounded-xl px-3.5 py-2 text-xs"
+              />
+              <AmberButton type="submit" className="w-full text-xs">
+                شروع نظرسنجی در چت
+              </AmberButton>
+            </form>
+          </GlassCard>
+        </div>
+      </div>
     </div>
   );
 }

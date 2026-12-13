@@ -1,25 +1,66 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
+  Check,
   Coins,
+  Crown,
+  Eye,
   Gift,
+  Map as MapIcon,
+  Mic,
+  Music2,
+  Pencil,
+  Pin,
   Plus,
   ShoppingBag,
   Sparkles,
+  Swords,
+  Trash2,
   Trophy,
   Users,
+  X,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
+import type { ShopCategory, ShopIconKey, ShopItem } from '../types/patogh';
 import { formatDurationMinutes, formatFaNumber } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
+
+const SHOP_CATEGORIES: ShopCategory[] = [
+  'تعامل چت',
+  'بازی و چالش',
+  'موسیقی و صدا',
+  'ویژه و VIP',
+];
+
+const SHOP_ICONS: Array<{
+  key: ShopIconKey;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+  gradient: string;
+}> = [
+  { key: 'music', label: 'آهنگ', Icon: Music2, gradient: 'from-[#8B7CF6]/40 to-[#F5B544]/25' },
+  { key: 'pin', label: 'پین چت', Icon: Pin, gradient: 'from-[#F5B544]/40 to-[#F97316]/25' },
+  { key: 'swords', label: 'چالش بازی', Icon: Swords, gradient: 'from-rose-500/35 to-[#F5B544]/25' },
+  { key: 'map', label: 'نقشه / مود', Icon: MapIcon, gradient: 'from-emerald-500/35 to-[#8B7CF6]/25' },
+  { key: 'mic', label: 'صدا / TTS', Icon: Mic, gradient: 'from-sky-500/35 to-[#8B7CF6]/25' },
+  { key: 'crown', label: 'VIP', Icon: Crown, gradient: 'from-[#FFC966]/45 to-[#F5B544]/25' },
+  { key: 'sparkles', label: 'افکت', Icon: Sparkles, gradient: 'from-[#C084FC]/40 to-[#F5B544]/25' },
+  { key: 'gift', label: 'جایزه', Icon: Gift, gradient: 'from-[#F5B544]/35 to-[#8B7CF6]/30' },
+];
+
+function getShopIconMeta(key: ShopIconKey) {
+  return SHOP_ICONS.find((i) => i.key === key) ?? SHOP_ICONS[SHOP_ICONS.length - 1];
+}
 
 export function PointsShopPage() {
   const {
     leaderboard,
     shopItems,
     addShopItem,
+    updateShopItem,
+    deleteShopItem,
     toggleShopItem,
     redeemShopItemTest,
     transferUserPoints,
@@ -38,6 +79,16 @@ export function PointsShopPage() {
   const [itemTitle, setItemTitle] = useState('');
   const [itemDesc, setItemDesc] = useState('');
   const [itemCost, setItemCost] = useState(500);
+  const [itemCategory, setItemCategory] = useState<ShopCategory>('تعامل چت');
+  const [itemIconKey, setItemIconKey] = useState<ShopIconKey>('gift');
+  const [itemStock, setItemStock] = useState<string>('');
+  const [itemMaxPerUser, setItemMaxPerUser] = useState(1);
+
+  const [shopFilter, setShopFilter] = useState<'all' | ShopCategory>('all');
+  const [viewerPreviewOpen, setViewerPreviewOpen] = useState(false);
+  const [viewerBalance, setViewerBalance] = useState(6500);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<Partial<ShopItem>>({});
 
   const [fromUser, setFromUser] = useState(leaderboard[0]?.username ?? '');
   const [toUser, setToUser] = useState(leaderboard[1]?.username ?? '');
@@ -51,17 +102,45 @@ export function PointsShopPage() {
   const [queueUser, setQueueUser] = useState('');
   const [queueNote, setQueueNote] = useState('');
 
+  const visibleShopItems = useMemo(
+    () =>
+      shopFilter === 'all'
+        ? shopItems
+        : shopItems.filter((item) => item.category === shopFilter),
+    [shopFilter, shopItems]
+  );
+
   const handleAddItem = (e: React.FormEvent) => {
     e.preventDefault();
+    const parsedStock = itemStock.trim() ? Math.max(1, Number(itemStock)) : null;
     addShopItem({
       title: itemTitle,
       description: itemDesc || 'جایزه‌ی قابل دریافت با سکه‌ی پاتوق',
       cost: itemCost,
       enabled: true,
       cooldownMinutes: 15,
+      category: itemCategory,
+      iconKey: itemIconKey,
+      stock: Number.isFinite(parsedStock as number) ? parsedStock : null,
+      maxPerUser: Math.max(1, itemMaxPerUser),
     });
     setItemTitle('');
     setItemDesc('');
+    setItemStock('');
+  };
+
+  const startEditItem = (item: ShopItem) => {
+    setEditingItemId(item.id);
+    setEditDraft({
+      title: item.title,
+      description: item.description,
+      cost: item.cost,
+      category: item.category,
+      iconKey: item.iconKey,
+      stock: item.stock,
+      maxPerUser: item.maxPerUser,
+      cooldownMinutes: item.cooldownMinutes,
+    });
   };
 
   return (
@@ -199,7 +278,7 @@ export function PointsShopPage() {
             <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
             افزودن آیتم به فروشگاه
           </div>
-          <form onSubmit={handleAddItem} className="space-y-3">
+          <form onSubmit={handleAddItem} className="space-y-3 text-xs">
             <input
               type="text"
               value={itemTitle}
@@ -212,60 +291,350 @@ export function PointsShopPage() {
               value={itemDesc}
               onChange={(e) => setItemDesc(e.target.value)}
               placeholder="توضیح کوتاه برای بیننده"
-              className="glass-input w-full rounded-xl px-3.5 py-2 text-xs"
+              className="glass-input w-full rounded-xl px-3.5 py-2"
             />
-            <input
-              type="number"
-              min={50}
-              value={itemCost}
-              onChange={(e) => setItemCost(Number(e.target.value) || 500)}
-              placeholder="هزینه به سکه"
-              className="glass-input w-full rounded-xl px-3.5 py-2 text-xs tabular-nums"
-            />
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={itemCategory}
+                onChange={(e) => setItemCategory(e.target.value as ShopCategory)}
+                className="glass-input rounded-xl px-3 py-2"
+              >
+                {SHOP_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={itemIconKey}
+                onChange={(e) => setItemIconKey(e.target.value as ShopIconKey)}
+                className="glass-input rounded-xl px-3 py-2"
+              >
+                {SHOP_ICONS.map((ic) => (
+                  <option key={ic.key} value={ic.key}>
+                    آیکون: {ic.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <span className="block text-[10px] text-[var(--text-muted)] mb-1">قیمت (سکه)</span>
+                <input
+                  type="number"
+                  min={50}
+                  value={itemCost}
+                  onChange={(e) => setItemCost(Number(e.target.value) || 500)}
+                  className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
+                />
+              </div>
+              <div>
+                <span className="block text-[10px] text-[var(--text-muted)] mb-1">موجودی (خالی=∞)</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={itemStock}
+                  onChange={(e) => setItemStock(e.target.value)}
+                  placeholder="نامحدود"
+                  className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
+                />
+              </div>
+              <div>
+                <span className="block text-[10px] text-[var(--text-muted)] mb-1">سقف هر نفر</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={itemMaxPerUser}
+                  onChange={(e) => setItemMaxPerUser(Number(e.target.value) || 1)}
+                  className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
+                />
+              </div>
+            </div>
             <AmberButton type="submit" className="w-full">
               افزودن به فروشگاه
             </AmberButton>
           </form>
         </GlassCard>
 
-        <GlassCard className="lg:col-span-8 space-y-3">
-          <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-            <ShoppingBag className="w-4 h-4 text-[var(--accent-ink)]" />
-            آیتم‌های فروشگاه امتیاز
+        <GlassCard className="lg:col-span-8 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+              <ShoppingBag className="w-4 h-4 text-[var(--accent-ink)]" />
+              آیتم‌های فروشگاه امتیاز ({formatFaNumber(shopItems.length)})
+            </div>
+            <AmberButton
+              onClick={() => setViewerPreviewOpen(true)}
+              className="min-h-[34px] px-3.5 py-1 text-xs"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              پیش‌نمایش بیننده
+            </AmberButton>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {shopItems.map((item) => (
-              <div
-                key={item.id}
-                className="glass-panel rounded-2xl p-3.5 flex flex-col justify-between gap-3"
+
+          <div className="flex flex-wrap gap-1.5">
+            {(['all', ...SHOP_CATEGORIES] as const).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setShopFilter(cat)}
+                className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors ${
+                  shopFilter === cat
+                    ? 'amber-cta'
+                    : 'glass-panel text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="text-sm font-bold text-[var(--text-primary)]">{item.title}</div>
-                    <p className="text-xs text-[var(--text-secondary)] mt-1">{item.description}</p>
-                  </div>
-                  <SwitchToggle
-                    checked={item.enabled}
-                    onChange={() => toggleShopItem(item.id)}
-                    label={`وضعیت ${item.title}`}
-                  />
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-xs">
-                  <span className="font-black text-[var(--accent-ink)] tabular-nums">
-                    {formatFaNumber(item.cost)} سکه
-                  </span>
-                  <GlassButton
-                    onClick={() => redeemShopItemTest(item.id)}
-                    className="min-h-[32px] py-1 px-3 text-[11px]"
-                  >
-                    تست خرید ({formatFaNumber(item.redemptions)})
-                  </GlassButton>
-                </div>
-              </div>
+                {cat === 'all' ? 'همه‌ی دسته‌ها' : cat}
+              </button>
             ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {visibleShopItems.map((item) => {
+              const iconMeta = getShopIconMeta(item.iconKey);
+              const IconComp = iconMeta.Icon;
+              const isEditing = editingItemId === item.id;
+
+              return (
+                <div
+                  key={item.id}
+                  className="glass-panel rounded-2xl p-3.5 flex flex-col justify-between gap-3 border border-[var(--border-subtle)]"
+                >
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div
+                        className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${iconMeta.gradient} border border-white/15 flex items-center justify-center shrink-0`}
+                      >
+                        <IconComp className="w-5 h-5 text-[var(--accent-ink)]" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-sm font-bold text-[var(--text-primary)] truncate">
+                            {item.title}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[10px] font-semibold">
+                            {item.category}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[var(--text-secondary)] mt-1 leading-5">
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => (isEditing ? setEditingItemId(null) : startEditItem(item))}
+                        className="p-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                        title="ویرایش آیتم"
+                      >
+                        {isEditing ? <X className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
+                      </button>
+                      <SwitchToggle
+                        checked={item.enabled}
+                        onChange={() => toggleShopItem(item.id)}
+                        label={`وضعیت ${item.title}`}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Inventory & Limits */}
+                  <div className="flex flex-wrap items-center gap-2 text-[10px] text-[var(--text-muted)]">
+                    <span className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)]">
+                      موجودی:{' '}
+                      <strong className="text-[var(--text-primary)]">
+                        {item.stock === null ? 'نامحدود' : `${formatFaNumber(item.stock)} عدد`}
+                      </strong>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)]">
+                      سقف هر کاربر: {formatFaNumber(item.maxPerUser)} بار
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)]">
+                      کول‌داون: {formatFaNumber(item.cooldownMinutes)} دقیقه
+                    </span>
+                  </div>
+
+                  {isEditing && (
+                    <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2 text-xs">
+                      <input
+                        type="text"
+                        value={editDraft.title || ''}
+                        onChange={(e) => setEditDraft((p) => ({ ...p, title: e.target.value }))}
+                        className="glass-input w-full rounded-xl px-3 py-1.5"
+                        placeholder="عنوان آیتم"
+                      />
+                      <input
+                        type="text"
+                        value={editDraft.description || ''}
+                        onChange={(e) =>
+                          setEditDraft((p) => ({ ...p, description: e.target.value }))
+                        }
+                        className="glass-input w-full rounded-xl px-3 py-1.5"
+                        placeholder="توضیحات"
+                      />
+                      <div className="grid grid-cols-3 gap-2">
+                        <input
+                          type="number"
+                          value={editDraft.cost ?? 500}
+                          onChange={(e) =>
+                            setEditDraft((p) => ({ ...p, cost: Number(e.target.value) || 100 }))
+                          }
+                          className="glass-input rounded-xl px-2.5 py-1.5 tabular-nums"
+                          placeholder="سکه"
+                        />
+                        <input
+                          type="number"
+                          value={editDraft.stock ?? ''}
+                          onChange={(e) =>
+                            setEditDraft((p) => ({
+                              ...p,
+                              stock: e.target.value ? Number(e.target.value) : null,
+                            }))
+                          }
+                          className="glass-input rounded-xl px-2.5 py-1.5 tabular-nums"
+                          placeholder="موجودی (∞)"
+                        />
+                        <input
+                          type="number"
+                          min={1}
+                          value={editDraft.maxPerUser ?? 1}
+                          onChange={(e) =>
+                            setEditDraft((p) => ({
+                              ...p,
+                              maxPerUser: Number(e.target.value) || 1,
+                            }))
+                          }
+                          className="glass-input rounded-xl px-2.5 py-1.5 tabular-nums"
+                          placeholder="سقف نفر"
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <AmberButton
+                          onClick={() => {
+                            updateShopItem(item.id, editDraft);
+                            setEditingItemId(null);
+                          }}
+                          className="min-h-[30px] px-3 py-1 text-[11px]"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          ذخیره
+                        </AmberButton>
+                        <GlassButton
+                          onClick={() => deleteShopItem(item.id)}
+                          className="min-h-[30px] px-3 py-1 text-[11px] text-rose-400"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          حذف
+                        </GlassButton>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-xs">
+                    <span className="font-black text-[var(--accent-ink)] tabular-nums">
+                      {formatFaNumber(item.cost)} سکه
+                    </span>
+                    <GlassButton
+                      onClick={() => redeemShopItemTest(item.id)}
+                      className="min-h-[32px] py-1 px-3 text-[11px]"
+                    >
+                      تست خرید ({formatFaNumber(item.redemptions)})
+                    </GlassButton>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </GlassCard>
       </div>
+
+      {/* Viewer Preview Modal */}
+      {viewerPreviewOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="glass-card max-w-3xl w-full p-5 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto border border-[var(--accent-border)]">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
+              <div>
+                <h3 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                  <Eye className="w-4 h-4 text-[var(--accent-ink)]" />
+                  پیش‌نمایش فروشگاه از نگاه بیننده
+                </h3>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  بیننده این کارت‌ها را در صفحه‌ی فروشگاه کانال شما می‌بیند.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs font-black text-[var(--accent-ink)] tabular-nums">
+                  موجودی نمونه: {formatFaNumber(viewerBalance)} سکه
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setViewerPreviewOpen(false)}
+                  className="glass-btn w-8 h-8 rounded-full flex items-center justify-center"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {shopItems
+                .filter((i) => i.enabled)
+                .map((item) => {
+                  const iconMeta = getShopIconMeta(item.iconKey);
+                  const IconComp = iconMeta.Icon;
+                  const canAfford =
+                    viewerBalance >= item.cost && (item.stock === null || item.stock > 0);
+                  return (
+                    <div
+                      key={item.id}
+                      className="glass-panel rounded-2xl p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${iconMeta.gradient} border border-white/15 flex items-center justify-center shrink-0`}
+                        >
+                          <IconComp className="w-5 h-5 text-[var(--accent-ink)]" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-[var(--text-primary)]">
+                            {item.title}
+                          </div>
+                          <p className="text-xs text-[var(--text-secondary)] mt-0.5 leading-5">
+                            {item.description}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)] text-xs">
+                        <div className="space-y-0.5">
+                          <div className="font-black text-[var(--accent-ink)] tabular-nums">
+                            {formatFaNumber(item.cost)} سکه
+                          </div>
+                          <div className="text-[10px] text-[var(--text-muted)]">
+                            {item.stock === null
+                              ? 'موجودی نامحدود'
+                              : `${formatFaNumber(item.stock)} عدد باقی‌مانده`}
+                          </div>
+                        </div>
+                        <AmberButton
+                          disabled={!canAfford}
+                          onClick={() => {
+                            if (!canAfford) return;
+                            setViewerBalance((b) => b - item.cost);
+                            redeemShopItemTest(item.id);
+                          }}
+                          className="min-h-[32px] px-3.5 py-1 text-[11px]"
+                        >
+                          {item.stock === 0 ? 'ناموجود' : canAfford ? 'دریافت پاداش' : 'سکه ناکافی'}
+                        </AmberButton>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Live Prediction + Viewer Queue */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

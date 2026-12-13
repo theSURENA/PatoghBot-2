@@ -2105,7 +2105,9 @@ api.post('/songs/player/release', (req, res) => {
 
 api.get('/donations', wrap(async (req, res) => {
   const view = await donationView(req.channel.id, 100);
-  res.json({ items: view.donations, source: view.donations_source, donofa_public: view.donofa_public });
+  const live = db.prepare('SELECT is_live, started_at FROM live_state WHERE channel_id = ?').get(req.channel.id) || {};
+  res.json({ items: view.donations, source: view.donations_source, donofa_public: view.donofa_public,
+    stream: { is_live: !!live.is_live, started_at: live.is_live ? (live.started_at || null) : null } });
 }));
 
 // Donofa key: per streamer, stored server-side only, verified against

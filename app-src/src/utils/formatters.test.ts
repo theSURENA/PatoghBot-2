@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import {
   buildObsMonitorUrl,
   buildObsOverlayUrl,
+  buildRaffleOverlayUrl,
   buildReportCsv,
   buildSocialCommands,
   calculatePollPercentages,
   filterChatMessages,
   findMatchingGifTier,
   formatJalaliDate,
+  formatRelativeTimeFa,
   formatToman,
   normalizeCommandTrigger,
   reorderActionSteps,
@@ -19,6 +21,13 @@ import type { ActionStep, ChatMessage, GifDonationTier } from '../types/patogh';
 test('toPersianDigits and formatToman format numbers in Persian', () => {
   assert.equal(toPersianDigits('21:08'), '۲۱:۰۸');
   assert.equal(formatToman(250000), '۲۵۰٬۰۰۰ تومان');
+});
+
+test('formatRelativeTimeFa returns clear Persian relative durations', () => {
+  const now = 1_700_000_000_000;
+  assert.equal(formatRelativeTimeFa(now - 15_000, now), 'هم‌اکنون');
+  assert.equal(formatRelativeTimeFa(now - 5 * 60_000, now), '۵ دقیقه پیش');
+  assert.equal(formatRelativeTimeFa(now - 2 * 3600_000, now), '۲ ساعت پیش');
 });
 
 test('filterChatMessages excludes pinned/deleted and filters by category and query', () => {
@@ -85,12 +94,24 @@ test('calculatePollPercentages totals cleanly', () => {
   );
 });
 
-test('OBS overlay and private monitor URLs keep display tokens separate', () => {
+test('OBS overlay, raffle overlay, and private monitor URLs keep display tokens separate', () => {
   const ovUrl = buildObsOverlayUrl('https://patoghbot-2.fly.dev/', 'donation-goal', 'obs_ro_123');
   assert.equal(ovUrl, 'https://patoghbot-2.fly.dev/overlay/donation-goal?token=obs_ro_123');
 
   const monUrl = buildObsMonitorUrl('https://patoghbot-2.fly.dev/', 'mon_priv_99');
   assert.equal(monUrl, 'https://patoghbot-2.fly.dev/obs-monitor?dock_token=mon_priv_99');
+
+  const customMonUrl = buildObsMonitorUrl('https://patoghbot-2.fly.dev/', 'mon_priv_99', {
+    theme: 'purple-glass',
+    fontSize: 15,
+    showGoal: false,
+  });
+  assert.ok(customMonUrl.includes('theme=purple-glass'));
+  assert.ok(customMonUrl.includes('font=15'));
+  assert.ok(customMonUrl.includes('hide=goal'));
+
+  const rafUrl = buildRaffleOverlayUrl('https://patoghbot-2.fly.dev/', 'raf_123');
+  assert.equal(rafUrl, 'https://patoghbot-2.fly.dev/raffle-overlay?token=raf_123&theme=amber-glass');
 });
 
 test('buildSocialCommands auto-generates 6 social triggers including Discord and Twitch', () => {
@@ -108,14 +129,15 @@ test('buildSocialCommands auto-generates 6 social triggers including Discord and
   );
 });
 
-test('findMatchingGifTier selects highest eligible amount tier', () => {
+test('findMatchingGifTier selects highest eligible bounded or open-ended amount tier', () => {
   const tiers: GifDonationTier[] = [
-    { id: 't1', title: '۵۰ هزار', minAmount: 50000, enabled: true, steps: [] },
-    { id: 't2', title: '۲۰۰ هزار', minAmount: 200000, enabled: true, steps: [] },
-    { id: 't3', title: '۱ میلیون', minAmount: 1000000, enabled: false, steps: [] },
+    { id: 't1', title: '۵۰ تا ۱۹۹ هزار', minAmount: 50000, maxAmount: 199999, enabled: true, steps: [] },
+    { id: 't2', title: '۲۰۰ تا ۹۹۹ هزار', minAmount: 200000, maxAmount: 999999, enabled: true, steps: [] },
+    { id: 't3', title: '۱ میلیون به بالا', minAmount: 1000000, maxAmount: null, enabled: false, steps: [] },
   ];
+  assert.equal(findMatchingGifTier(tiers, 150000)?.id, 't1');
   assert.equal(findMatchingGifTier(tiers, 350000)?.id, 't2');
-  assert.equal(findMatchingGifTier(tiers, 1500000)?.id, 't2');
+  assert.equal(findMatchingGifTier(tiers, 1500000), null);
   assert.equal(findMatchingGifTier(tiers, 20000), null);
 });
 

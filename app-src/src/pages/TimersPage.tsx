@@ -1,16 +1,25 @@
 import React, { useState } from 'react';
-import { Clock, Plus, Trash2 } from 'lucide-react';
+import { Check, Clock, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
+import type { ChatTimer } from '../types/patogh';
 import { formatFaNumber } from '../utils/formatters';
-import { AmberButton, EmptyState, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, EmptyState, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 export function TimersPage() {
-  const { timers, addTimer, toggleTimer, deleteTimer } = usePatogh();
+  const { timers, addTimer, updateTimer, toggleTimer, deleteTimer } = usePatogh();
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const [intervalMinutes, setIntervalMinutes] = useState(15);
   const [minMessages, setMinMessages] = useState(8);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<{
+    name: string;
+    message: string;
+    intervalMinutes: number;
+    minMessages: number;
+  }>({ name: '', message: '', intervalMinutes: 15, minMessages: 8 });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -23,6 +32,27 @@ export function TimersPage() {
     });
     setName('');
     setMessage('');
+  };
+
+  const startEdit = (tm: ChatTimer) => {
+    setEditingId(tm.id);
+    setEditDraft({
+      name: tm.name,
+      message: tm.message,
+      intervalMinutes: tm.intervalMinutes,
+      minMessages: tm.minMessages,
+    });
+  };
+
+  const handleSaveEdit = async (id: string) => {
+    if (!editDraft.name.trim() || !editDraft.message.trim()) return;
+    await updateTimer(id, {
+      name: editDraft.name.trim(),
+      message: editDraft.message.trim(),
+      intervalMinutes: Math.max(2, editDraft.intervalMinutes),
+      minMessages: Math.max(0, editDraft.minMessages),
+    });
+    setEditingId(null);
   };
 
   return (
@@ -109,41 +139,126 @@ export function TimersPage() {
           />
         ) : (
           <div className="space-y-2.5">
-            {timers.map((tm) => (
-              <div
-                key={tm.id}
-                className="glass-panel rounded-2xl p-3.5 flex items-start justify-between gap-3"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-[var(--text-primary)]">{tm.name}</span>
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[10px] font-semibold">
-                      هر {formatFaNumber(tm.intervalMinutes)} دقیقه
-                    </span>
-                    <span className="text-[10px] text-[var(--text-muted)]">
-                      حداقل {formatFaNumber(tm.minMessages)} پیام · آخرین ارسال: {tm.lastSent || '—'}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[var(--text-secondary)] leading-6">{tm.message}</p>
-                </div>
+            {timers.map((tm) => {
+              const isEditing = editingId === tm.id;
+              return (
+                <div
+                  key={tm.id}
+                  className="glass-panel rounded-2xl p-3.5 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-[var(--text-primary)]">{tm.name}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[10px] font-semibold">
+                          هر {formatFaNumber(tm.intervalMinutes)} دقیقه
+                        </span>
+                        <span className="text-[10px] text-[var(--text-muted)]">
+                          حداقل {formatFaNumber(tm.minMessages)} پیام · آخرین ارسال: {tm.lastSent || '—'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)] leading-6">{tm.message}</p>
+                    </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                  <SwitchToggle
-                    checked={tm.enabled}
-                    onChange={() => void toggleTimer(tm.id)}
-                    label={`تغییر وضعیت ${tm.name}`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void deleteTimer(tm.id)}
-                    className="p-2 rounded-xl hover:bg-rose-500/15 text-[var(--text-muted)] hover:text-rose-400"
-                    title="حذف تایمر"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => (isEditing ? setEditingId(null) : startEdit(tm))}
+                        className="p-2 rounded-xl hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--accent-ink)]"
+                        title="ویرایش تایمر"
+                        aria-label={`ویرایش ${tm.name}`}
+                      >
+                        {isEditing ? <X className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
+                      </button>
+                      <SwitchToggle
+                        checked={tm.enabled}
+                        onChange={() => void toggleTimer(tm.id)}
+                        label={`تغییر وضعیت ${tm.name}`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void deleteTimer(tm.id)}
+                        className="p-2 rounded-xl hover:bg-rose-500/15 text-[var(--text-muted)] hover:text-rose-400"
+                        title="حذف تایمر"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isEditing && (
+                    <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input
+                          type="text"
+                          value={editDraft.name}
+                          onChange={(e) =>
+                            setEditDraft((p) => ({ ...p, name: e.target.value }))
+                          }
+                          placeholder="عنوان تایمر"
+                          className="glass-input rounded-xl px-3 py-1.5 sm:col-span-1"
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-[var(--text-muted)] shrink-0">بازه:</span>
+                          <input
+                            type="number"
+                            min={2}
+                            max={180}
+                            value={editDraft.intervalMinutes}
+                            onChange={(e) =>
+                              setEditDraft((p) => ({
+                                ...p,
+                                intervalMinutes: Number(e.target.value) || 15,
+                              }))
+                            }
+                            className="glass-input w-full rounded-xl px-3 py-1.5 tabular-nums"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] text-[var(--text-muted)] shrink-0">حداقل پیام:</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={editDraft.minMessages}
+                            onChange={(e) =>
+                              setEditDraft((p) => ({
+                                ...p,
+                                minMessages: Number(e.target.value) || 0,
+                              }))
+                            }
+                            className="glass-input w-full rounded-xl px-3 py-1.5 tabular-nums"
+                          />
+                        </div>
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={editDraft.message}
+                        onChange={(e) =>
+                          setEditDraft((p) => ({ ...p, message: e.target.value }))
+                        }
+                        className="glass-input w-full rounded-xl px-3 py-1.5"
+                      />
+                      <div className="flex gap-2">
+                        <AmberButton
+                          onClick={() => void handleSaveEdit(tm.id)}
+                          className="min-h-[32px] px-3.5 py-1 text-[11px]"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          ذخیره‌ی تغییرات تایمر
+                        </AmberButton>
+                        <GlassButton
+                          onClick={() => setEditingId(null)}
+                          className="min-h-[32px] px-3 py-1 text-[11px]"
+                        >
+                          انصراف
+                        </GlassButton>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </GlassCard>

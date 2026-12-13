@@ -5,6 +5,8 @@ import {
   CheckCircle2,
   HeartHandshake,
   MessageSquare,
+  RefreshCw,
+  Share2,
   Sparkles,
   Terminal,
   TrendingUp,
@@ -31,6 +33,8 @@ export function DashboardPage() {
     topDonorPeriod,
     setTopDonorPeriod,
     session,
+    socialStats,
+    refreshSocialStats,
   } = usePatogh();
 
   const [topDonorCount, setTopDonorCount] = useState<3 | 5 | 10>(3);
@@ -373,6 +377,89 @@ export function DashboardPage() {
           </div>
         </GlassCard>
       </div>
+
+      {/* Social Media Follower Stats (Honest availability; never fabricated) */}
+      <GlassCard className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+              <Share2 className="w-4 h-4 text-[var(--accent-ink)]" />
+              شبکه‌های اجتماعی و آمار دنبال‌کننده‌ها
+            </h3>
+            <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+              وضعیت هر حساب متصل با تعداد فالوور و تغییر اخیر — در صورت نبود اتصال مستقیم API، مقدار «در دسترس نیست» نمایش داده می‌شود.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <GlassButton onClick={refreshSocialStats} className="min-h-[32px] px-3 py-1 text-xs">
+              <RefreshCw className="w-3.5 h-3.5" />
+              بررسی آمار
+            </GlassButton>
+            <GlassButton onClick={() => setPage('settings')} className="min-h-[32px] px-3 py-1 text-xs">
+              مدیریت لینک‌ها
+            </GlassButton>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          {socialStats.map((item) => (
+            <div
+              key={item.id}
+              className="glass-panel rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-extrabold text-[var(--text-primary)]">{item.label}</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                    item.status === 'synced'
+                      ? 'bg-emerald-500/15 text-emerald-400'
+                      : item.status === 'unavailable'
+                      ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {item.status === 'synced'
+                    ? 'به‌روزرسانی‌شده'
+                    : item.status === 'unavailable'
+                    ? 'در دسترس نیست'
+                    : 'ثبت‌نشده'}
+                </span>
+              </div>
+
+              <div className="text-[11px] text-[var(--text-muted)] truncate" dir="ltr">
+                <Bdi>{item.handleOrUrl || 'حسابی تنظیم نشده'}</Bdi>
+              </div>
+
+              <div className="pt-1 border-t border-[var(--border-subtle)] flex items-baseline justify-between gap-2">
+                <div>
+                  <div className="text-[10px] text-[var(--text-muted)]">فالوور / عضو</div>
+                  <div
+                    className={`text-sm font-black tabular-nums ${
+                      item.followersCount !== null
+                        ? 'text-[var(--text-primary)]'
+                        : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {item.followersCount !== null
+                      ? formatFaNumber(item.followersCount)
+                      : 'در دسترس نیست'}
+                  </div>
+                </div>
+                <div className="text-left">
+                  <div className="text-[10px] text-[var(--text-muted)]">تغییر اخیر</div>
+                  <div className="text-[11px] font-semibold text-[var(--accent-ink)]">
+                    {item.recentDelta ?? 'در دسترس نیست'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="text-[10px] text-[var(--text-muted)]">
+                آخرین همگام‌سازی: {item.updatedAt ?? 'در دسترس نیست'}
+              </div>
+            </div>
+          ))}
+        </div>
+      </GlassCard>
     </div>
   );
 }

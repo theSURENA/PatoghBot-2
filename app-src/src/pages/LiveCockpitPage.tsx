@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
+  Check,
+  CheckCircle2,
   Clock,
   Eye,
   Flame,
+  Gamepad2,
   Gift,
   HeartHandshake,
   Music2,
@@ -17,9 +20,11 @@ import {
   Smile,
   Trash2,
   UserCheck,
+  XCircle,
   Zap,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
+import { patoghApi } from '../api/client';
 import type { ChatBadge, ChatFilter, ChatMessage } from '../types/patogh';
 import {
   filterChatMessages,
@@ -42,6 +47,148 @@ const BADGE_LABELS: Record<ChatBadge, { label: string; cls: string }> = {
 };
 
 const QUICK_EMOTES = ['🔥', '👏', '❤️', '😂', '⚡', '🎮', '☕', '🌟'];
+
+interface GameCategoryItem {
+  id: string;
+  name: string;
+  faName: string;
+  aliases: string[];
+  tag: string;
+  gradient: string;
+  glyph: string;
+  thumb?: string;
+}
+
+const GAME_CATEGORIES: GameCategoryItem[] = [
+  {
+    id: 'cs2',
+    name: 'Counter-Strike 2',
+    faName: 'کانتر استرایک ۲',
+    aliases: ['cs', 'csgo', 'cs2', 'کانتر', 'شوتر'],
+    tag: 'FPS',
+    gradient: 'from-[#F5B544] to-[#B45309]',
+    glyph: 'CS2',
+  },
+  {
+    id: 'just-chatting',
+    name: 'Just Chatting',
+    faName: 'گپ‌وگفت و گفت‌وگو',
+    aliases: ['chat', 'talk', 'irl', 'گپ', 'صحبت', 'چت', 'دورهمی'],
+    tag: 'گپ‌وگفت',
+    gradient: 'from-[#8B7CF6] to-[#4C1D95]',
+    glyph: 'گپ',
+  },
+  {
+    id: 'valorant',
+    name: 'Valorant',
+    faName: 'ولورانت',
+    aliases: ['val', 'valo', 'ولورانت', 'والورانت'],
+    tag: 'Tactical',
+    gradient: 'from-[#F43F5E] to-[#881337]',
+    glyph: 'VAL',
+  },
+  {
+    id: 'gtav',
+    name: 'Grand Theft Auto V',
+    faName: 'جی‌تی‌ای وی (RP)',
+    aliases: ['gta', 'gta5', 'rp', 'جی تی ای', 'رول پلی'],
+    tag: 'Roleplay',
+    gradient: 'from-[#10B981] to-[#065F46]',
+    glyph: 'GTA',
+  },
+  {
+    id: 'dota2',
+    name: 'Dota 2',
+    faName: 'دوتا ۲',
+    aliases: ['dota', 'دوتا'],
+    tag: 'MOBA',
+    gradient: 'from-[#EF4444] to-[#7F1D1D]',
+    glyph: 'D2',
+  },
+  {
+    id: 'fc25',
+    name: 'EA Sports FC 25',
+    faName: 'اف‌سی ۲۵ / فیفا',
+    aliases: ['fifa', 'fc', 'football', 'فیفا', 'فوتبال'],
+    tag: 'ورزشی',
+    gradient: 'from-[#34D399] to-[#047857]',
+    glyph: 'FC',
+  },
+  {
+    id: 'warzone',
+    name: 'Call of Duty: Warzone',
+    faName: 'کال‌آف‌دیوتی وارزون',
+    aliases: ['cod', 'warzone', 'کالاف', 'وارزون'],
+    tag: 'Battle Royale',
+    gradient: 'from-[#F59E0B] to-[#78350F]',
+    glyph: 'COD',
+  },
+  {
+    id: 'minecraft',
+    name: 'Minecraft',
+    faName: 'ماینکرفت',
+    aliases: ['mc', 'ماینکرافت', 'ماینکرفت'],
+    tag: 'Sandbox',
+    gradient: 'from-[#22C55E] to-[#14532D]',
+    glyph: 'MC',
+  },
+  {
+    id: 'fortnite',
+    name: 'Fortnite',
+    faName: 'فورتنایت',
+    aliases: ['fn', 'فورتنایت'],
+    tag: 'Action',
+    gradient: 'from-[#60A5FA] to-[#1E3A8A]',
+    glyph: 'FN',
+  },
+  {
+    id: 'lol',
+    name: 'League of Legends',
+    faName: 'لیگ آف لجندز',
+    aliases: ['lol', 'لول', 'لیگ'],
+    tag: 'MOBA',
+    gradient: 'from-[#38BDF8] to-[#0369A1]',
+    glyph: 'LoL',
+  },
+  {
+    id: 'irl',
+    name: 'IRL',
+    faName: 'ولاگ و زندگی روزمره',
+    aliases: ['vlog', 'ولاگ', 'بیرون', 'سفر'],
+    tag: 'IRL',
+    gradient: 'from-[#EC4899] to-[#831843]',
+    glyph: 'IRL',
+  },
+  {
+    id: 'music',
+    name: 'Music',
+    faName: 'موسیقی و دی‌جی',
+    aliases: ['dj', 'song', 'موزیک', 'آهنگ', 'موسیقی'],
+    tag: 'موسیقی',
+    gradient: 'from-[#A78BFA] to-[#5B21B6]',
+    glyph: '♫',
+  },
+  {
+    id: 'coding',
+    name: 'Software & Game Development',
+    faName: 'برنامه‌نویسی و توسعه بازی',
+    aliases: ['dev', 'code', 'کد', 'برنامه نویسی'],
+    tag: 'فنی',
+    gradient: 'from-[#06B6D4] to-[#164E63]',
+    glyph: '</>',
+  },
+];
+
+function CategoryCoverArt({ cat }: { cat: GameCategoryItem }) {
+  return (
+    <div
+      className={`w-10 h-12 rounded-lg bg-gradient-to-br ${cat.gradient} border border-white/20 flex flex-col items-center justify-center text-white shadow-inner shrink-0 relative overflow-hidden`}
+    >
+      <span className="text-[11px] font-black tracking-tight relative z-10">{cat.glyph}</span>
+      <span className="text-[8px] opacity-85 relative z-10">{cat.tag}</span>
+    </div>
+  );
+}
 
 export function LiveCockpitPage() {
   const {
@@ -76,6 +223,13 @@ export function LiveCockpitPage() {
 
   const [streamTitleDraft, setStreamTitleDraft] = useState(streamMeta.title);
   const [streamCatDraft, setStreamCatDraft] = useState(streamMeta.category);
+  const [catDropdownOpen, setCatDropdownOpen] = useState(false);
+  const [confirmMetaOpen, setConfirmMetaOpen] = useState(false);
+  const [metaFeedback, setMetaFeedback] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const catPickerRef = useRef<HTMLDivElement>(null);
 
   const feedRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
@@ -93,10 +247,59 @@ export function LiveCockpitPage() {
     [chatMessages, filter, searchQuery]
   );
 
+  const [remoteCategories, setRemoteCategories] = useState<GameCategoryItem[] | null>(null);
+  useEffect(() => {
+    const q = streamCatDraft.trim();
+    if (q.length < 3 || !catDropdownOpen) { setRemoteCategories(null); return; }
+    const timer = setTimeout(async () => {
+      const res = await patoghApi.searchCategories(q);
+      if (res.ok && Array.isArray(res.data?.items)) {
+        setRemoteCategories(res.data.items.map((c: any) => ({
+          id: String(c.id), name: c.name || '', faName: c.name || '', aliases: [],
+          tag: c.viewers != null ? `${c.viewers} بیننده` : 'Kick',
+          gradient: 'from-[#F5B544] to-[#B45309]', glyph: (c.name || '?').slice(0, 3),
+          thumb: c.thumb || c.thumbnail || undefined,
+        })));
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [streamCatDraft, catDropdownOpen]);
+
+  const matchingCategories = useMemo(() => {
+    if (remoteCategories && remoteCategories.length > 0) return remoteCategories;
+    const q = streamCatDraft.trim().toLowerCase();
+    if (!q) return GAME_CATEGORIES;
+    return GAME_CATEGORIES.filter((cat) =>
+      [cat.name, cat.faName, cat.tag, ...cat.aliases].some((token) =>
+        token.toLowerCase().includes(q)
+      )
+    );
+  }, [streamCatDraft, remoteCategories]);
+
+  const selectedCategoryObj = useMemo(
+    () =>
+      GAME_CATEGORIES.find(
+        (c) =>
+          c.name.toLowerCase() === streamCatDraft.trim().toLowerCase() ||
+          c.faName === streamCatDraft.trim()
+      ) ?? null,
+    [streamCatDraft]
+  );
+
   useEffect(() => {
     setStreamTitleDraft(streamMeta.title);
     setStreamCatDraft(streamMeta.category);
   }, [streamMeta.category, streamMeta.title]);
+
+  useEffect(() => {
+    const onPointer = (e: MouseEvent) => {
+      if (catPickerRef.current && !catPickerRef.current.contains(e.target as Node)) {
+        setCatDropdownOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointer);
+    return () => window.removeEventListener('mousedown', onPointer);
+  }, []);
 
   useEffect(() => {
     const el = feedRef.current;
@@ -486,29 +689,180 @@ export function LiveCockpitPage() {
             </button>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2.5">
+            <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
+              عنوان استریم
+            </label>
             <input
               type="text"
               value={streamTitleDraft}
-              onChange={(e) => setStreamTitleDraft(e.target.value)}
-              placeholder="عنوان استریم"
+              onChange={(e) => {
+                setStreamTitleDraft(e.target.value);
+                setMetaFeedback(null);
+              }}
+              placeholder="عنوان استریم را بنویسید..."
               className="glass-input w-full rounded-xl px-3 py-2 text-xs"
             />
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={streamCatDraft}
-                onChange={(e) => setStreamCatDraft(e.target.value)}
-                placeholder="دسته‌بندی بازی"
-                className="glass-input flex-1 rounded-xl px-3 py-2 text-xs"
-              />
-              <AmberButton
-                onClick={() => void updateStreamMeta(streamTitleDraft, streamCatDraft)}
-                className="min-h-[36px] px-4 py-1.5 text-xs"
-              >
-                ذخیره
-              </AmberButton>
+
+            <div className="space-y-1.5 relative" ref={catPickerRef}>
+              <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
+                جست‌وجو و انتخاب دسته‌ی بازی (فارسی یا انگلیسی)
+              </label>
+              <div className="flex items-center gap-2">
+                {selectedCategoryObj ? (
+                  <CategoryCoverArt cat={selectedCategoryObj} />
+                ) : (
+                  <div className="w-10 h-12 rounded-lg glass-panel flex items-center justify-center shrink-0">
+                    <Gamepad2 className="w-4 h-4 text-[var(--accent-ink)]" />
+                  </div>
+                )}
+
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={streamCatDraft}
+                    onFocus={() => setCatDropdownOpen(true)}
+                    onChange={(e) => {
+                      setStreamCatDraft(e.target.value);
+                      setCatDropdownOpen(true);
+                      setMetaFeedback(null);
+                    }}
+                    placeholder="مثلاً: کانتر، گپ‌وگفت، Valorant..."
+                    className="glass-input w-full rounded-xl pr-8 pl-3 py-2.5 text-xs"
+                  />
+                </div>
+              </div>
+
+              {catDropdownOpen && (
+                <div className="absolute right-0 left-0 top-full mt-1.5 z-30 glass-card p-2 max-h-64 overflow-y-auto space-y-1 shadow-2xl border border-[var(--accent-border)]">
+                  {matchingCategories.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-[var(--text-muted)]">
+                      دسته‌ای با نام «{streamCatDraft}» پیدا نشد؛ می‌توانید همین نام دلخواه را اعمال کنید.
+                    </div>
+                  ) : (
+                    matchingCategories.map((cat) => {
+                      const active = cat.name.toLowerCase() === streamCatDraft.trim().toLowerCase();
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => {
+                            setStreamCatDraft(cat.name);
+                            setCatDropdownOpen(false);
+                            setConfirmMetaOpen(true);
+                            setMetaFeedback(null);
+                          }}
+                          className={`w-full rounded-xl p-2 flex items-center justify-between gap-2.5 text-right transition-colors ${
+                            active
+                              ? 'bg-[var(--accent-soft)] border border-[var(--accent-border)]'
+                              : 'hover:bg-[var(--bg-elevated)]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <CategoryCoverArt cat={cat} />
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                                <Bdi>{cat.name}</Bdi>
+                              </div>
+                              <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                                {cat.faName} · {cat.tag}
+                              </div>
+                            </div>
+                          </div>
+                          {active && <Check className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
             </div>
+
+            {!confirmMetaOpen ? (
+              <AmberButton
+                onClick={() => {
+                  if (!streamTitleDraft.trim()) {
+                    setMetaFeedback({
+                      kind: 'error',
+                      text: 'عنوان استریم نمی‌تواند خالی باشد.',
+                    });
+                    return;
+                  }
+                  if (!streamCatDraft.trim()) {
+                    setMetaFeedback({
+                      kind: 'error',
+                      text: 'لطفاً یک دسته‌بندی بازی انتخاب یا وارد کنید.',
+                    });
+                    return;
+                  }
+                  setMetaFeedback(null);
+                  setConfirmMetaOpen(true);
+                }}
+                className="w-full min-h-[38px] text-xs"
+              >
+                بررسی و اعمال عنوان و دسته
+              </AmberButton>
+            ) : (
+              <div className="rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] p-3 space-y-2 text-xs">
+                <div className="font-bold text-[var(--accent-ink)]">
+                  تأیید اعمال تغییرات روی کانال زنده:
+                </div>
+                <div className="text-[11px] text-[var(--text-primary)] space-y-0.5">
+                  <div className="truncate">عنوان: {streamTitleDraft}</div>
+                  <div>
+                    دسته: <Bdi className="font-bold">{streamCatDraft}</Bdi>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <AmberButton
+                    onClick={async () => {
+                      if (!streamTitleDraft.trim() || !streamCatDraft.trim()) {
+                        setMetaFeedback({
+                          kind: 'error',
+                          text: 'عنوان و دسته‌بندی هر دو الزامی هستند.',
+                        });
+                        setConfirmMetaOpen(false);
+                        return;
+                      }
+                      await updateStreamMeta(streamTitleDraft, streamCatDraft);
+                      setConfirmMetaOpen(false);
+                      setMetaFeedback({
+                        kind: 'success',
+                        text: `عنوان و دسته‌ی «${streamCatDraft.trim()}» با موفقیت اعمال شد.`,
+                      });
+                    }}
+                    className="flex-1 min-h-[32px] py-1 text-[11px]"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    تأیید و اعمال
+                  </AmberButton>
+                  <GlassButton
+                    onClick={() => setConfirmMetaOpen(false)}
+                    className="min-h-[32px] px-3 py-1 text-[11px]"
+                  >
+                    انصراف
+                  </GlassButton>
+                </div>
+              </div>
+            )}
+
+            {metaFeedback && (
+              <div
+                className={`rounded-xl px-3 py-2 text-[11px] font-semibold flex items-center gap-2 ${
+                  metaFeedback.kind === 'success'
+                    ? 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-300'
+                    : 'bg-rose-500/15 border border-rose-500/35 text-rose-300'
+                }`}
+              >
+                {metaFeedback.kind === 'success' ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <XCircle className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{metaFeedback.text}</span>
+              </div>
+            )}
           </div>
         </GlassCard>
 

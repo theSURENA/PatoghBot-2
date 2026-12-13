@@ -1,11 +1,19 @@
-import React, { useState } from 'react';
-import { HeartHandshake, Plus, Sparkles } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Check,
+  FlaskConical,
+  HeartHandshake,
+  Pencil,
+  Plus,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
 import type { DonationPlatform } from '../types/patogh';
-import { formatFaNumber, formatToman } from '../utils/formatters';
+import { findMatchingGifTier, formatFaNumber, formatToman } from '../utils/formatters';
 import { ActionChainEditor } from '../components/action-chain/ActionChainEditor';
 import { Bdi } from '../components/ui/Bdi';
-import { AmberButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 export function GifDonationsPage() {
@@ -16,6 +24,8 @@ export function GifDonationsPage() {
     submitReymitToken,
     gifTiers,
     addGifTier,
+    updateGifTier,
+    deleteGifTier,
     toggleGifTier,
     updateGifTierSteps,
   } = usePatogh();
@@ -23,22 +33,55 @@ export function GifDonationsPage() {
   const [selectedTierId, setSelectedTierId] = useState(gifTiers[0]?.id ?? '');
   const [tierTitle, setTierTitle] = useState('');
   const [tierMin, setTierMin] = useState(100000);
+  const [tierMax, setTierMax] = useState<string>('');
   const [donofaKeyInput, setDonofaKeyInput] = useState('');
   const [reymitTokenInput, setReymitTokenInput] = useState('');
+  const [simAmount, setSimAmount] = useState(250000);
 
   const selectedTier = gifTiers.find((t) => t.id === selectedTierId) ?? gifTiers[0] ?? null;
+
+  const [editTitle, setEditTitle] = useState('');
+  const [editMin, setEditMin] = useState(50000);
+  const [editMax, setEditMax] = useState('');
+
+  useEffect(() => {
+    if (!selectedTier) return;
+    setEditTitle(selectedTier.title);
+    setEditMin(selectedTier.minAmount);
+    setEditMax(selectedTier.maxAmount != null ? String(selectedTier.maxAmount) : '');
+  }, [selectedTier]);
+
   const showDonofa = donationGoal.platform === 'donofa' || donationGoal.platform === 'both';
   const showReymit = donationGoal.platform === 'reymit' || donationGoal.platform === 'both';
 
+  const matchedSimTier = useMemo(
+    () => findMatchingGifTier(gifTiers, simAmount),
+    [gifTiers, simAmount]
+  );
+
   const handleCreateTier = (e: React.FormEvent) => {
     e.preventDefault();
-    addGifTier(tierTitle, tierMin);
+    const parsedMax = tierMax.trim() ? Number(tierMax) : null;
+    addGifTier(tierTitle, tierMin, parsedMax);
     setTierTitle('');
+    setTierMax('');
+  };
+
+  const handleSaveTierBounds = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTier || !editTitle.trim()) return;
+    const parsedMax = editMax.trim() ? Number(editMax) : null;
+    if (parsedMax != null && parsedMax > 0 && parsedMax < editMin) return;
+    updateGifTier(selectedTier.id, {
+      title: editTitle.trim(),
+      minAmount: Math.max(1000, editMin),
+      maxAmount: parsedMax && parsedMax > 0 ? parsedMax : null,
+    });
   };
 
   return (
     <div className="space-y-6">
-      {/* Platform Selector: Donofa / Reymit / Both (Reymit form shown only when selected) */}
+      {/* Platform Selector: Donofa / Reymit / Both */}
       <GlassCard className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
@@ -153,40 +196,82 @@ export function GifDonationsPage() {
         </div>
       </GlassCard>
 
-      {/* Tiers + Add Tier */}
+      {/* Tiers + Add Tier with Min & Max bounds + Simulator */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <GlassCard className="lg:col-span-4 space-y-3.5">
+        <GlassCard className="lg:col-span-4 space-y-4">
           <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
             <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
-            قانون مبلغی جدید
+            قانون مبلغی جدید (کف و سقف دقیق)
           </div>
-          <form onSubmit={handleCreateTier} className="space-y-3">
+          <form onSubmit={handleCreateTier} className="space-y-3 text-xs">
             <input
               type="text"
               value={tierTitle}
               onChange={(e) => setTierTitle(e.target.value)}
-              placeholder="عنوان قانون (مثلاً دونیت از ۵۰۰ هزار تومان)"
+              placeholder="عنوان قانون (مثلاً دونیت ۵۰۰ تا ۹۹۹ هزار تومان)"
               className="glass-input w-full rounded-xl px-3.5 py-2 text-xs sm:text-sm"
             />
-            <input
-              type="number"
-              min={10000}
-              step={10000}
-              value={tierMin}
-              onChange={(e) => setTierMin(Number(e.target.value) || 50000)}
-              placeholder="حداقل مبلغ به تومان"
-              className="glass-input w-full rounded-xl px-3.5 py-2 text-xs tabular-nums"
-            />
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">کف مبلغ (تومان)</label>
+                <input
+                  type="number"
+                  min={1000}
+                  step={10000}
+                  value={tierMin}
+                  onChange={(e) => setTierMin(Number(e.target.value) || 50000)}
+                  className="glass-input w-full rounded-xl px-3 py-2 tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">سقف مبلغ (خالی=بی‌نهایت)</label>
+                <input
+                  type="number"
+                  min={1000}
+                  step={10000}
+                  value={tierMax}
+                  onChange={(e) => setTierMax(e.target.value)}
+                  placeholder="بدون سقف"
+                  className="glass-input w-full rounded-xl px-3 py-2 tabular-nums"
+                />
+              </div>
+            </div>
             <AmberButton type="submit" className="w-full text-xs">
               ساخت قانون گیف دونیت
             </AmberButton>
           </form>
+
+          {/* Range Matching Simulator */}
+          <div className="glass-panel rounded-2xl p-3.5 space-y-2 border border-[var(--accent-border)] text-xs">
+            <div className="font-bold text-[var(--accent-ink)] inline-flex items-center gap-1.5">
+              <FlaskConical className="w-3.5 h-3.5" />
+              شبیه‌ساز تطبیق مبلغ دونیت
+            </div>
+            <input
+              type="number"
+              min={1000}
+              step={10000}
+              value={simAmount}
+              onChange={(e) => setSimAmount(Number(e.target.value) || 0)}
+              className="glass-input w-full rounded-xl px-3 py-1.5 tabular-nums"
+            />
+            <div className="text-[11px] text-[var(--text-secondary)]">
+              برای مبلغ <strong>{formatToman(simAmount)}</strong>:{' '}
+              {matchedSimTier ? (
+                <span className="text-emerald-400 font-bold">
+                  قانون «{matchedSimTier.title}» اجرا می‌شود
+                </span>
+              ) : (
+                <span className="text-rose-400 font-bold">هیچ قانون فعالی در این بازه نیست</span>
+              )}
+            </div>
+          </div>
         </GlassCard>
 
         <GlassCard className="lg:col-span-8 space-y-3">
           <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
-            قوانین مبلغی فعال (بالاترین بازه‌ی منطبق اجرا می‌شود)
+            قوانین مبلغی فعال (بالاترین قانون منطبق در بازه اجرا می‌شود)
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             {gifTiers.map((tier) => {
@@ -213,6 +298,9 @@ export function GifDonationsPage() {
                   </div>
                   <div className="text-xs font-black text-[var(--accent-ink)] tabular-nums">
                     از {formatToman(tier.minAmount)}
+                    {tier.maxAmount != null && tier.maxAmount > 0
+                      ? ` تا ${formatToman(tier.maxAmount)}`
+                      : ' به بالا'}
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)]">
                     {formatFaNumber(tier.steps.length)} مرحله روی صحنه
@@ -225,14 +313,77 @@ export function GifDonationsPage() {
       </div>
 
       {selectedTier && (
-        <GlassCard className="space-y-4">
-          <h2 className="text-base font-extrabold text-[var(--text-primary)]">
-            ویرایش زنجیره‌ی اکشن برای «{selectedTier.title}»
-          </h2>
-          <ActionChainEditor
-            steps={selectedTier.steps}
-            onChange={(nextSteps) => updateGifTierSteps(selectedTier.id, nextSteps)}
-          />
+        <GlassCard className="space-y-5">
+          {/* Editable Min / Max Bounds for Selected Tier */}
+          <form
+            onSubmit={handleSaveTierBounds}
+            className="glass-panel rounded-2xl p-4 space-y-3 border border-[var(--border-subtle)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+                <Pencil className="w-4 h-4 text-[var(--accent-ink)]" />
+                ویرایش بازه‌ی مبلغی «{selectedTier.title}»
+              </div>
+              <GlassButton
+                onClick={() => deleteGifTier(selectedTier.id)}
+                className="min-h-[30px] px-3 py-1 text-[11px] text-rose-400"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                حذف قانون
+              </GlassButton>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs items-end">
+              <div className="sm:col-span-4">
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">عنوان قانون</label>
+                <input
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="glass-input w-full rounded-xl px-3 py-2"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">کف مبلغ (تومان)</label>
+                <input
+                  type="number"
+                  min={1000}
+                  step={10000}
+                  value={editMin}
+                  onChange={(e) => setEditMin(Number(e.target.value) || 50000)}
+                  className="glass-input w-full rounded-xl px-3 py-2 tabular-nums"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">سقف مبلغ (خالی=بدون سقف)</label>
+                <input
+                  type="number"
+                  min={1000}
+                  step={10000}
+                  value={editMax}
+                  onChange={(e) => setEditMax(e.target.value)}
+                  placeholder="بدون سقف"
+                  className="glass-input w-full rounded-xl px-3 py-2 tabular-nums"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <AmberButton type="submit" className="w-full min-h-[36px] text-xs">
+                  <Check className="w-3.5 h-3.5" />
+                  ذخیره
+                </AmberButton>
+              </div>
+            </div>
+          </form>
+
+          <div>
+            <h2 className="text-base font-extrabold text-[var(--text-primary)] mb-3">
+              ویرایش زنجیره‌ی اکشن برای «{selectedTier.title}»
+            </h2>
+            <ActionChainEditor
+              steps={selectedTier.steps}
+              onChange={(nextSteps) => updateGifTierSteps(selectedTier.id, nextSteps)}
+            />
+          </div>
         </GlassCard>
       )}
     </div>

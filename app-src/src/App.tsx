@@ -29,9 +29,21 @@ const BillingPage = React.lazy(() => import('./pages/BillingPage').then(m => ({ 
 const SupportGuidePage = React.lazy(() => import('./pages/SupportGuidePage').then(m => ({ default: m.SupportGuidePage })));
 const TelegramMiniAppPage = React.lazy(() => import('./pages/TelegramMiniAppPage').then(m => ({ default: m.TelegramMiniAppPage })));
 const AdminPanelPage = React.lazy(() => import('./pages/AdminPanelPage').then(m => ({ default: m.AdminPanelPage })));
+const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
+const ObsMonitorDockPage = React.lazy(() => import('./pages/ObsMonitorDockPage').then(m => ({ default: m.ObsMonitorDockPage })));
+const RaffleOverlayPage = React.lazy(() => import('./pages/RaffleOverlayPage').then(m => ({ default: m.RaffleOverlayPage })));
 
 function AppRouter() {
   const { page } = usePatogh();
+
+  const isStandaloneOverlay = page === 'obs-monitor' || page === 'raffle-overlay';
+  const isChromeless =
+    page === 'landing' ||
+    page === 'login' ||
+    page === 'public' ||
+    page === 'miniapp' ||
+    page === 'not-found' ||
+    isStandaloneOverlay;
 
   const renderDashboardView = () => {
     switch (page) {
@@ -74,22 +86,25 @@ function AppRouter() {
       case 'admin':
         return <AdminPanelPage />;
       default:
-        return <LiveCockpitPage />;
+        return <NotFoundPage />;
     }
   };
 
   return (
     <>
-      <AuroraBackdrop />
+      {!isStandaloneOverlay && <AuroraBackdrop />}
       <CommandPalette />
       <ToastViewport />
-      <SupportChatWidget />
+      {!isStandaloneOverlay && page !== 'not-found' && page !== 'miniapp' && <SupportChatWidget />}
 
       {page === 'landing' && <LandingPage />}
       {page === 'login' && <LoginPage />}
       {page === 'public' && <Suspense fallback={null}><PublicPages /></Suspense>}
       {page === 'miniapp' && <Suspense fallback={null}><TelegramMiniAppPage /></Suspense>}
-      {page !== 'landing' && page !== 'login' && page !== 'public' && page !== 'miniapp' && (
+      {page === 'obs-monitor' && <Suspense fallback={null}><ObsMonitorDockPage /></Suspense>}
+      {page === 'raffle-overlay' && <Suspense fallback={null}><RaffleOverlayPage /></Suspense>}
+      {page === 'not-found' && <Suspense fallback={null}><NotFoundPage /></Suspense>}
+      {!isChromeless && (
         <LayoutShell>
           <AnimatePresence mode="wait">
             <motion.div
