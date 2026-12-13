@@ -760,15 +760,58 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (session.isDemo || !session.authenticated) return;
-    const id = setInterval(async () => {
+    let stopped = false;
+    let refreshTimer: number | undefined;
+    const refresh = async () => {
       const [cock, dash] = await Promise.all([patoghApi.getCockpit(), patoghApi.getDashboard()]);
+      if (stopped) return;
       if (cock.data?.chat) setChatMessages(mapChat(cock.data.chat));
       if ((dash.data as any)?.events) setEvents(mapEvents((dash.data as any).events));
       if ((dash.data as any)?.donations) setDonations(mapDonations((dash.data as any).donations));
       const c = (dash.data as any)?.counters;
       if (c) setStreamMeta((prev) => ({ ...prev, isLive: !!c.live, viewers: c.viewers ?? prev.viewers }));
-    }, 6000);
-    return () => clearInterval(id);
+    };
+    const refreshSoon = () => {
+      window.clearTimeout(refreshTimer);
+      refreshTimer = window.setTimeout(() => void refresh(), 250);
+    };
+    // Batch 30: live push over the existing /ws channel — chat, viewers,
+    // donations and events land instantly instead of waiting for the poll.
+    // Poll remains as a 10s safety net; focus/visibility refreshes at once.
+    let ws: WebSocket | null = null;
+    let wsRetry: number | undefined;
+    const connectWs = () => {
+      if (stopped) return;
+      try {
+        ws = new WebSocket(`${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`);
+      } catch { wsRetry = window.setTimeout(connectWs, 5000); return; }
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(String(ev.data || '{}'));
+          if (msg.type === 'viewers' && typeof msg.data?.viewers === 'number') {
+            setStreamMeta((prev) => ({ ...prev, isLive: true, viewers: msg.data.viewers }));
+          } else if (['chat', 'chat_update', 'donation', 'event', 'counters', 'pinned'].includes(msg.type)) {
+            refreshSoon();
+          }
+        } catch { /* ignore malformed frames */ }
+      };
+      ws.onclose = () => { if (!stopped) wsRetry = window.setTimeout(connectWs, 5000); };
+      ws.onerror = () => { try { ws?.close(); } catch { /* noop */ } };
+    };
+    connectWs();
+    const id = setInterval(() => { if (!document.hidden) void refresh(); }, 10000);
+    const onVis = () => { if (!document.hidden) void refresh(); };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', onVis);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+      window.clearTimeout(refreshTimer);
+      window.clearTimeout(wsRetry);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', onVis);
+      try { ws?.close(); } catch { /* noop */ }
+    };
   }, [session.isDemo, session.authenticated]);
 
   const enterDemoMode = useCallback(

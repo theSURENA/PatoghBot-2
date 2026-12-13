@@ -17,10 +17,13 @@ export function mapChat(items: any[] = []): ChatMessage[] {
     avatarInitials: (r.username || '?').slice(0, 2).toUpperCase(),
     text: r.content || '',
     timestampMs: r.created_at || Date.now(),
-    badges: (r.badges || []).map((b: any) => {
-      const t = typeof b === 'string' ? b : b.type;
-      return t === 'broadcaster' ? 'streamer' : t === 'moderator' ? 'mod' : t;
-    }).filter((t: string) => ['streamer','mod','vip','sub','follower','bot'].includes(t)),
+    badges: [
+      ...((r.badges || []).map((b: any) => {
+        const t = typeof b === 'string' ? b : b.type;
+        return t === 'broadcaster' ? 'streamer' : t === 'moderator' ? 'mod' : t;
+      }).filter((t: string) => ['streamer','mod','vip','sub','follower','bot'].includes(t))),
+      ...(r.guest_streamer ? ['guest'] : []),
+    ].filter((t: string, i: number, a: string[]) => a.indexOf(t) === i && !(t === 'streamer' && r.guest_streamer)),
     pinned: !!r.pinned,
     replyTo: r.reply_to_username ? { username: r.reply_to_username, text: r.reply_to_content || '' } : undefined,
     isCommand: !!r.is_command,

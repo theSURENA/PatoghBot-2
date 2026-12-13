@@ -52,6 +52,7 @@ const BADGE_LABELS: Record<ChatBadge, { label: string; cls: string }> = {
   sub: { label: 'ساب', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
   follower: { label: 'فالوور', cls: 'bg-white/10 text-[var(--text-muted)] border-white/10' },
   bot: { label: 'ربات', cls: 'bg-[#F5B544]/15 text-[#F5B544] border-[#F5B544]/40' },
+  guest: { label: 'استریمر مهمان', cls: 'bg-[#8B7CF6]/20 text-[#C4B5FD] border-[#8B7CF6]/45' },
 };
 
 const QUICK_EMOTES = ['🔥', '👏', '❤️', '😂', '⚡', '🎮', '☕', '🌟'];

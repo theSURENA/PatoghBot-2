@@ -17,6 +17,7 @@ const categories = require('./categories');
 const directory = require('./streamer-directory');
 const secrets = require('./secrets');
 const knownBots = require('./known-bots');
+const { isKnownStreamer } = require('./channels');
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -92,12 +93,14 @@ async function data(token) {
       // Normalize like the control room so known bots (e.g. the owner's
       // Khamseh account) carry the bot badge in the dock too, even on
       // rows stored before they were classified as bots.
+      const guest = directory.guestFields(r.username, { senderId: r.sender_id, ownerId: channelId, ownerSlug: ch.slug, knownStreamer: isKnownStreamer(r.sender_id, r.username) });
       const badges = knownBots.normalizeBadges(rawBadges, {
         channelId, senderId: r.sender_id, username: r.username,
-      });
+        knownStreamer: guest.guest_streamer ? false : isKnownStreamer(r.sender_id, r.username),
+      }).filter((b) => !(guest.guest_streamer && b.type === 'broadcaster'));
       return { id: r.id, username: r.username, color: r.color, badges, content: r.content, reply_to_id: r.reply_to_id || null, reply_to_username: r.reply_to_username || null, reply_to_content: r.reply_to_content || null, created_at: r.created_at,
         // «استریمر مهمان» guest-streamer badge fields (owner excluded).
-        ...directory.guestFields(r.username, { senderId: r.sender_id, ownerId: channelId, ownerSlug: ch.slug }) };
+        ...guest };
     });
   const lastDonation = donofa.hasKey(channelId)
     ? db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT 1').get(channelId) || null

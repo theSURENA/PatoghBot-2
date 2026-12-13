@@ -427,11 +427,20 @@ function guestInfo(username) {
 // Chat-payload fields for one sender. The channel owner is never a guest
 // in their own chat (matched by Kick user id and by slug); moderators who
 // stream elsewhere still get the badge.
-function guestFields(username, { senderId = null, ownerId = null, ownerSlug = '' } = {}) {
+function guestFields(username, { senderId = null, ownerId = null, ownerSlug = '', knownStreamer = false } = {}) {
   const off = { guest_streamer: false, guest_live: false, guest_viewers: null, guest_slug: null };
   if (senderId !== null && ownerId !== null && Number(senderId) > 0 && Number(senderId) === Number(ownerId)) return off;
   const info = guestInfo(username);
-  if (!info) return off;
+  if (!info) {
+    // A verified known streamer (live evidence) visiting another channel
+    // also carries «استریمر مهمان», even if not in the directory yet.
+    const slug = cleanSlug(String(username || '').replace(/^@/, ''));
+    if (knownStreamer && slug && !isExcluded(slug) && !knownBots.isKnownBotUsername(slug)
+      && !(ownerSlug && slug === cleanSlug(ownerSlug))) {
+      return { guest_streamer: true, guest_live: false, guest_viewers: null, guest_slug: slug };
+    }
+    return off;
+  }
   if (ownerSlug && info.slug === cleanSlug(ownerSlug)) return off;
   return {
     guest_streamer: true,

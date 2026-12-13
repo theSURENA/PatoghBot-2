@@ -37,7 +37,7 @@ export type PublicTab =
   | 'privacy'
   | 'terms';
 
-export type ChatBadge = 'streamer' | 'mod' | 'vip' | 'sub' | 'follower' | 'bot';
+export type ChatBadge = 'streamer' | 'guest' | 'mod' | 'vip' | 'sub' | 'follower' | 'bot';
 
 export type ChatFilter = 'all' | 'commands' | 'donations' | 'mods';
 

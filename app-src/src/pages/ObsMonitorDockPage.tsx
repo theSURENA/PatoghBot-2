@@ -146,6 +146,10 @@ function mapMonitorChat(rows: any[]): ChatMessage[] {
       const mapped = badgeMap[String(typeof b === 'string' ? b : b?.type || '').toLowerCase()];
       if (mapped && !badges.includes(mapped)) badges.push(mapped);
     }
+    if (m.guest_streamer) {
+      const i = badges.indexOf('streamer'); if (i >= 0) badges.splice(i, 1);
+      if (!badges.includes('guest')) badges.push('guest');
+    }
     const username = String(m.username || '');
     return {
       id: String(m.id),
@@ -258,8 +262,11 @@ export function ObsMonitorDockPreview({
   useEffect(() => {
     if (!monitorToken) return;
     void loadDockData();
-    const id = setInterval(() => void loadDockData(), 4000);
-    return () => clearInterval(id);
+    const id = setInterval(() => void loadDockData(), 2000);
+    const onVis = () => { if (!document.hidden) void loadDockData(); };
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', onVis);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', onVis); };
   }, [monitorToken, loadDockData]);
 
   const dockChat = useMemo<ChatMessage[]>(
@@ -705,6 +712,11 @@ export function ObsMonitorDockPreview({
                     }}
                   >
                     بات
+                  </span>
+                )}
+                {effective.showBadges && msg.badges.includes('guest') && (
+                  <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-[#8B7CF6]/30 text-[#DDD6FE] text-[9px] font-bold ml-1">
+                    استریمر مهمان
                   </span>
                 )}
                 {effective.showBadges && msg.badges.includes('streamer') && (

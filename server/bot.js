@@ -317,6 +317,7 @@ function toChatView(r, ctx = null) {
     senderId: r.sender_id,
     ownerId: r.channel_id,
     ownerSlug: safeCtx.channelSlug !== undefined ? safeCtx.channelSlug : channelSlugOf(r.channel_id),
+    knownStreamer,
   });
   const isTopChatter = !!(topChatterId && Number(r.sender_id) === Number(topChatterId));
   const badges = knownBots.normalizeBadges(rawBadges, {

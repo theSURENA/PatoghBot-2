@@ -6,9 +6,18 @@ const timers = require('./timers');
 const categories = require('./categories');
 const realtime = require('./realtime');
 const { log } = require('./log');
-const { DAY, isBotEnabled, isFeatureEnabled, getSettings, parseKickTime } = require('./channels');
+const { DAY, isBotEnabled, isFeatureEnabled, getSettings, parseKickTime, recordKnownStreamer } = require('./channels');
 
-const EVERY_MS = 15e3;
+// Batch 30 live-stats freshness: tick every 5s; LIVE channels sync every
+// tick (viewer count at most ~5s old server-side), offline channels only
+// every 30s (live-start detection). Rate math: one Kick channels call per
+// live channel per 5s = 12/min/channel; with a handful of channels that is
+// far below Kick limits, and it is one shared poll per channel regardless
+// of how many cockpits/docks are watching (clients read our DB/WS).
+const EVERY_MS = 5e3;
+const OFFLINE_EVERY_MS = 30e3;
+const lastSyncAt = new Map();
+const liveChannels = new Set();
 
 // The official /public/v1/channels payload carries NO followers_count
 // (verified against the live API shape), so the dashboard KPI stayed «—»
@@ -90,6 +99,7 @@ async function syncChannel(id) {
   }
 
   const live = !!c.stream?.is_live;
+  if (live) { liveChannels.add(id); recordKnownStreamer(id, c.slug || c.username || '', c.username || c.slug || ''); } else liveChannels.delete(id);
   const viewers = live ? Number(c.stream.viewer_count) || 0 : 0;
   stream.setState(id, {
     is_live: live,
@@ -134,14 +144,20 @@ function flushReminders(channelId = null) {
 
 async function tick() {
   const rows = db.prepare('SELECT id FROM channels WHERE access_token IS NOT NULL').all();
-  for (const { id } of rows) {
+  const now = Date.now();
+  // Parallel (capped by channel count, which is small): one slow channel
+  // must not delay every other channel's viewer count.
+  await Promise.all(rows.map(async ({ id }) => {
+    const due = liveChannels.has(id) || now - (lastSyncAt.get(id) || 0) >= OFFLINE_EVERY_MS;
+    if (!due) return;
+    lastSyncAt.set(id, now);
     try {
       await syncChannel(id);
       runTimers(id);
     } catch (e) {
       log('warn', 'poll', e.message, id);
     }
-  }
+  }));
   flushReminders();
   db.prepare('DELETE FROM viewer_samples WHERE at < ?').run(Date.now() - 2 * DAY);
 }
@@ -151,4 +167,4 @@ function start() {
   setInterval(tick, EVERY_MS).unref();
 }
 
-module.exports = { start, flushReminders, runTimers, parsePublicFollowers, fetchPublicFollowers, syncPublicFollowers };
+module.exports = { start, tick, flushReminders, runTimers, parsePublicFollowers, fetchPublicFollowers, syncPublicFollowers, EVERY_MS, OFFLINE_EVERY_MS };

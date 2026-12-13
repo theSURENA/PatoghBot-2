@@ -324,7 +324,8 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
         access_token = excluded.access_token, refresh_token = excluded.refresh_token, token_expires_at = excluded.token_expires_at,
         scopes = excluded.scopes`)
       .run(kickId, me.slug, me.slug, secrets.seal(tokens.access), secrets.seal(tokens.refresh ?? null), tokens.expiresAt, tokens.scope ?? null, Date.now());
-    recordKnownStreamer(kickId, me.slug, me.slug);
+    // Batch 30: logging into the site alone never grants the streamer
+    // tick — known-streamer status needs live evidence (poller/webhook).
     audit.record(kickId, me.slug, 'owner', 'login', 'ورود صاحب کانال با حساب Kick');
     kick.ensureSubscriptions(kickId).catch((e) => log('warn', 'kick', `اشتراک وب‌هوک: ${e.message}`, kickId));
     modVerify.verifyModerator(kickId).catch((e) => log('warn', 'connection', `بررسی مادریتور هنگام ورود: ${e.message}`, kickId));

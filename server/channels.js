@@ -242,9 +242,12 @@ function setChannelAdminFeature(channelId, featureKey, enabled) {
   return updateSettings(channelId, { admin_disabled_features: [...disabled] });
 }
 
+const NEVER_STREAMER_SLUGS = new Set(['thesurena', 'aghayekhamseh']);
 function recordKnownStreamer(kickUserId, slug, username) {
-  // Known bots are never streamers (owner order 2026-12-14).
+  // Known bots and owner-excluded accounts are never streamers.
   if (knownBots.isKnownBotUsername(slug) || knownBots.isKnownBotUsername(username)) return;
+  if (NEVER_STREAMER_SLUGS.has(String(slug || '').trim().toLowerCase())) return;
+  if (NEVER_STREAMER_SLUGS.has(String(username || '').trim().toLowerCase())) return;
   const id = Number(kickUserId);
   if (!Number.isSafeInteger(id) || id <= 0) return;
   const cleanSlug = String(slug || username || id).trim().slice(0, 80);
@@ -258,6 +261,7 @@ function recordKnownStreamer(kickUserId, slug, username) {
 
 function isKnownStreamer(kickUserId, username) {
   if (knownBots.isKnownBotUsername(username)) return false;
+  if (NEVER_STREAMER_SLUGS.has(String(username || '').trim().replace(/^@/, '').toLowerCase())) return false;
   const id = Number(kickUserId);
   const cleanName = String(username || '').trim().replace(/^@/, '').toLowerCase();
   if (Number.isSafeInteger(id) && id > 0) {
@@ -280,6 +284,7 @@ function setChatroomId(channelId, rawId) {
   return cid;
 }
 
+try { db.prepare("DELETE FROM known_streamers WHERE LOWER(slug) IN ('thesurena','aghayekhamseh') OR LOWER(username) IN ('thesurena','aghayekhamseh')").run(); } catch { /* table may not exist in unit DBs */ }
 module.exports = {
   DAY,
   DEFAULT_FEATURES,
