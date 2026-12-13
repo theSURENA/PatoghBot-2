@@ -435,6 +435,9 @@ try {
     if (!config.adminKey) log('warn', 'server', 'ADMIN_KEY تنظیم نشده؛ بخش مدیریت غیرفعال است');
     pruneLogs();
     setInterval(pruneLogs, DAY).unref();
+    // Repo-3 §4: expired-session cleanup at startup + daily.
+    try { require('./session').pruneExpiredSessions(); } catch { /* db not ready */ }
+    setInterval(() => { try { require('./session').pruneExpiredSessions(); } catch { /* ignore */ } }, DAY).unref();
     donofa.start();
     require('./reymit').start();
     telegram.start();

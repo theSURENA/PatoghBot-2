@@ -33,7 +33,13 @@ function sessionOf(req) {
   const token = readToken(req);
   if (!token) return null;
   const row = db.prepare('SELECT channel_id, role, kick_user_id, expires_at FROM sessions WHERE token = ?').get(token);
-  if (!row || row.expires_at < Date.now()) return null;
+  if (!row) return null;
+  if (row.expires_at < Date.now()) {
+    // Repo-3 §4: an expired row is deleted the moment it is seen, so dead
+    // sessions never accumulate or resurrect.
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    return null;
+  }
   if (row.expires_at - Date.now() < TTL_MS / 2) {
     db.prepare('UPDATE sessions SET expires_at = ? WHERE token = ?').run(Date.now() + TTL_MS, token);
     req._sessionRefreshed = token;
@@ -63,4 +69,10 @@ function deleteSession(req) {
 const setCookie = (req, token) => `${COOKIE}=${token}; Path=/; HttpOnly; ${cookieAttrs(req)}; Max-Age=${TTL_MS / 1000}`;
 const clearCookie = (req) => `${COOKIE}=; Path=/; HttpOnly; ${cookieAttrs(req)}; Max-Age=0`;
 
-module.exports = { createSession, channelIdOf, roleOf, sessionOf, deleteSession, setCookie, clearCookie, refreshCookie, cookieAttrs, TTL_MS };
+// Repo-3 §4: startup + daily cleanup of expired sessions. Live sessions
+// are never touched (only rows already past expiry).
+function pruneExpiredSessions(now = Date.now()) {
+  return db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now).changes;
+}
+
+module.exports = { createSession, pruneExpiredSessions, channelIdOf, roleOf, sessionOf, deleteSession, setCookie, clearCookie, refreshCookie, cookieAttrs, TTL_MS };

@@ -360,6 +360,9 @@ function requireChannel(req, res, next) {
   if (req.path.startsWith('/moderator/')) return next();
   // The login page asks /me?optional=1 to show the active-session card;
   // a guest gets { authenticated: false } with 200 instead of a 401.
+  // Repo-3 §4: light session probe for every session shape, including a
+  // moderator who has not picked a channel yet (channel_id 0).
+  if (req.path === '/session') return next();
   if (req.path === '/me' && req.query.optional) {
     req.optionalMe = true;
     return next();
@@ -590,6 +593,19 @@ function identityOf(sess) {
   };
 }
 
+api.get('/session', (req, res) => {
+  const sess = session.sessionOf(req);
+  if (!sess) return res.json({ authenticated: false });
+  session.refreshCookie(req, res);
+  res.json({
+    authenticated: true,
+    role: sess.role || 'owner',
+    channel_id: sess.channel_id || null,
+    kick_user_id: sess.kick_user_id || null,
+    expires_at: sess.expires_at,
+  });
+});
+
 api.get('/me', (req, res) => {
   if (req.optionalMe) {
     const sess = session.sessionOf(req);
@@ -707,6 +723,7 @@ api.delete('/moderators/:kick_user_id', requireOwner, (req, res) => {
 // those channels with their own channel alongside.
 api.get('/moderator/channels', (req, res) => {
   const sess = session.sessionOf(req);
+  session.refreshCookie(req, res);
   const kickUserId = sess?.role === 'moderator' ? sess.kick_user_id : sess?.channel_id;
   if (!sess || !kickUserId) {
     return res.status(401).json({ error: 'unauthorized', message: 'اول به‌عنوان مادریتور وارد شوید' });
@@ -774,6 +791,7 @@ api.post('/moderator/pick', (req, res) => {
 
 api.post('/moderator/telegram-link', wrap(async (req, res) => {
   const sess = session.sessionOf(req);
+  session.refreshCookie(req, res);
   const kickUserId = sess?.role === 'moderator' ? sess.kick_user_id : sess?.role === 'admin' ? null : sess?.channel_id;
   if (!sess || !kickUserId) {
     return res.status(401).json({ error: 'unauthorized', message: 'اول وارد شوید' });
