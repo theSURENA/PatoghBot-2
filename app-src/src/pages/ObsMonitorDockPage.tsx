@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
-  ArrowRight,
   Check,
   ChevronDown,
   ChevronUp,
@@ -185,7 +184,6 @@ export function ObsMonitorDockPreview({
     sendChatMessage,
     deleteChatMessage,
     session,
-    setPage,
   } = usePatogh();
 
   const effective = useMemo(
@@ -852,17 +850,6 @@ export function ObsMonitorDockPreview({
                 <RefreshCw className={`w-3 h-3 ${refreshing ? 'animate-spin' : ''}`} />
               </button>
 
-              {!embedded && (
-                <button
-                  type="button"
-                  onClick={() => setPage('connections')}
-                  className="px-2 py-1 rounded-full bg-black/25 hover:bg-black/40 text-[10px] font-semibold inline-flex items-center gap-1"
-                  title="بازگشت به تنظیمات داک"
-                >
-                  <ArrowRight className="w-3 h-3" />
-                  تنظیمات
-                </button>
-              )}
             </div>
           </div>
 
@@ -1028,9 +1015,6 @@ export function ObsMonitorDockPreview({
             <ShieldCheck className="w-3 h-3" />
             مانیتور خصوصی OBS
           </span>
-          <button type="button" onClick={() => setPage('connections')} className="underline">
-            تنظیمات
-          </button>
         </div>
       )}
     </div>
