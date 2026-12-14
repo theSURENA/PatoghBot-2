@@ -187,6 +187,8 @@ export interface ChannelPointReward {
   enabled: boolean;
   description: string;
   steps: ActionStep[];
+  // false = created in Kick's own dashboard; Kick refuses edits via API.
+  canManage?: boolean | null;
 }
 
 export type DonationPlatform = 'donofa' | 'reymit' | 'both';

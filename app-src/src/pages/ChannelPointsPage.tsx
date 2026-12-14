@@ -41,6 +41,7 @@ export function ChannelPointsPage() {
   const [editCooldown, setEditCooldown] = useState(60);
   const [editIconKey, setEditIconKey] = useState<ChannelPointReward['iconKey']>('flame');
 
+  const selectedIdRef = selectedReward?.id;
   useEffect(() => {
     if (!selectedReward) return;
     setEditTitle(selectedReward.title);
@@ -48,7 +49,10 @@ export function ChannelPointsPage() {
     setEditCost(selectedReward.cost);
     setEditCooldown(selectedReward.cooldownSec);
     setEditIconKey(selectedReward.iconKey);
-  }, [selectedReward]);
+    // Only on selection change: depending on the whole object reset the
+    // form mid-typing whenever context refreshed the rewards array.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedIdRef]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,21 +118,13 @@ export function ChannelPointsPage() {
               placeholder="توضیح کوتاه برای بیننده"
               className="glass-input w-full rounded-xl px-3.5 py-2"
             />
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <input
                 type="number"
                 min={50}
                 value={cost}
                 onChange={(e) => setCost(Number(e.target.value) || 500)}
                 placeholder="هزینه"
-                className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
-              />
-              <input
-                type="number"
-                min={5}
-                value={cooldownSec}
-                onChange={(e) => setCooldownSec(Number(e.target.value) || 60)}
-                placeholder="کول‌داون"
                 className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
               />
               <select
@@ -177,7 +173,7 @@ export function ChannelPointsPage() {
                     <div onClick={(e) => e.stopPropagation()}>
                       <SwitchToggle
                         checked={rw.enabled}
-                        onChange={() => toggleChannelReward(rw.id)}
+                        onChange={() => { if (rw.canManage !== false) toggleChannelReward(rw.id); }}
                         label={`وضعیت ${rw.title}`}
                       />
                     </div>
@@ -190,7 +186,7 @@ export function ChannelPointsPage() {
                       {formatFaNumber(rw.cost)} سکه
                     </span>
                     <span className="text-[var(--text-muted)]">
-                      کول‌داون {formatFaNumber(rw.cooldownSec)}ث · {formatFaNumber(rw.steps.length)} اکشن
+                      {formatFaNumber(rw.steps.length)} اکشن{rw.canManage === false ? ' · ساخته‌ی Kick' : ''}
                     </span>
                   </div>
                 </div>
@@ -213,7 +209,7 @@ export function ChannelPointsPage() {
                 ویرایش مشخصات پاداش «{selectedReward.title}»
               </div>
               <GlassButton
-                onClick={() => deleteChannelReward(selectedReward.id)}
+                onClick={() => { if (selectedReward.canManage !== false) deleteChannelReward(selectedReward.id); }}
                 className="min-h-[30px] px-3 py-1 text-[11px] text-rose-400"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -242,14 +238,10 @@ export function ChannelPointsPage() {
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-[var(--text-muted)] mb-1">کول‌داون (ثانیه)</label>
-                <input
-                  type="number"
-                  min={5}
-                  value={editCooldown}
-                  onChange={(e) => setEditCooldown(Number(e.target.value) || 30)}
-                  className="glass-input w-full rounded-xl px-3 py-2 tabular-nums"
-                />
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">کول‌داون</label>
+                <p className="rounded-xl px-3 py-2 text-[11px] text-[var(--text-muted)] border border-[var(--border-subtle)]" title="پاداش‌های Kick کول‌داون ندارند">
+                  Kick ندارد
+                </p>
               </div>
               <div>
                 <label className="block text-[10px] text-[var(--text-muted)] mb-1">آیکون کارت</label>
@@ -267,6 +259,11 @@ export function ChannelPointsPage() {
               </div>
             </div>
 
+            {selectedReward.canManage === false && (
+              <p className="rounded-xl px-3 py-2 bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px] font-semibold">
+                این پاداش در داشبورد خود Kick ساخته شده و Kick اجازه‌ی ویرایشش را از طریق پاتوق نمی‌دهد؛ نام و هزینه را از داشبورد Kick تغییر دهید. زنجیره‌ی اکشن پاتوق همچنان قابل ویرایش است.
+              </p>
+            )}
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
@@ -275,7 +272,7 @@ export function ChannelPointsPage() {
                 placeholder="توضیح پاداش"
                 className="glass-input flex-1 rounded-xl px-3 py-2 text-xs"
               />
-              <AmberButton type="submit" className="min-h-[36px] px-4 py-1.5 text-xs shrink-0">
+              <AmberButton type="submit" disabled={selectedReward.canManage === false} className="min-h-[36px] px-4 py-1.5 text-xs shrink-0 disabled:opacity-40">
                 <Check className="w-3.5 h-3.5" />
                 ذخیره مشخصات ریوارد
               </AmberButton>

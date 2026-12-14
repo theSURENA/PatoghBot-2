@@ -49,12 +49,16 @@ async function requestApi<T>(
     clearTimeout(timer);
 
     if (!res.ok) {
-      return {
-        ok: false,
-        data: null,
-        status: res.status,
-        error: `HTTP ${res.status}`,
-      };
+      // Surface the server's own Persian message — a bare HTTP code hid
+      // real save failures (e.g. Kick refusing a reward edit) behind a
+      // generic toast while the UI claimed success.
+      let message = `HTTP ${res.status}`;
+      try {
+        const body = (await res.json()) as any;
+        if (body?.message) message = String(body.message);
+        else if (body?.error) message = String(body.error);
+      } catch { /* non-JSON error body */ }
+      return { ok: false, data: null, status: res.status, error: message };
     }
 
     const contentType = res.headers.get('content-type') || '';

@@ -131,6 +131,24 @@ async function assertPublicHost(url) {
 
 function normalizeStep(raw, index) {
   const s = raw && typeof raw === 'object' ? raw : {};
+  // Tolerate the SPA editor shape {kind, content, delaySec, durationSec,
+  // position:'top-center', animation} alongside the canonical contract —
+  // sending editor steps raw used to 400 every action-chain save.
+  if (!s.type && s.kind) {
+    s.type = s.kind === 'audio' ? 'sound' : s.kind;
+    if (s.delay_ms === undefined && s.delaySec !== undefined) s.delay_ms = Number(s.delaySec) * 1000;
+    if (s.duration_ms === undefined && s.durationSec !== undefined) s.duration_ms = Number(s.durationSec) * 1000;
+    const pos = { 'top-right': 'top-end', 'top-center': 'top', 'top-left': 'top-start', 'bottom-right': 'bottom-end', 'bottom-center': 'bottom', 'bottom-left': 'bottom-start' };
+    if (pos[s.position]) s.position = pos[s.position];
+    if (!s.animation_in && s.animation) s.animation_in = s.animation === 'glass-bloom' ? 'pop' : s.animation;
+    if (['text', 'tts', 'chat'].includes(s.type) && !s.template) s.template = s.content || s.title || '';
+    if (s.type === 'webhook' && !s.url) s.url = s.content || '';
+    if (['sound', 'video', 'image'].includes(s.type) && !s.source) {
+      const v = String(s.content || '').trim();
+      s.source = /^https:\/\//.test(v) ? { kind: 'url', value: v }
+        : { kind: 'builtin', value: BUILTIN_SOUNDS.includes(v) ? v : 'ding' };
+    }
+  }
   const type = pick(s.type, TYPES, null);
   if (!type) throw httpError(400, `نوع اکشن شماره ${index + 1} معتبر نیست`);
   const step = {

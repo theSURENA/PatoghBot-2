@@ -376,6 +376,53 @@ function getInitialPage(): AppPage {
   return 'not-found';
 }
 
+
+// --- Channel-points action-step mapping (SPA editor <-> server contract) ---
+// The editor speaks {kind, content, delaySec}; the server/overlay contract
+// is {type, template/source, delay_ms}. Sending editor steps raw made every
+// action-chain save fail validation (400) while the UI toasted success.
+const SERVER_POS: Record<string, string> = {
+  'top-right': 'top-end', 'top-center': 'top', 'top-left': 'top-start',
+  center: 'center', 'bottom-right': 'bottom-end', 'bottom-center': 'bottom', 'bottom-left': 'bottom-start',
+};
+const SPA_POS: Record<string, ActionStep['position']> = {
+  'top-end': 'top-right', top: 'top-center', 'top-start': 'top-left',
+  center: 'center', 'bottom-end': 'bottom-right', bottom: 'bottom-center', 'bottom-start': 'bottom-left',
+};
+function spaStepsToServer(steps: ActionStep[]) {
+  return steps.map((st) => {
+    const type = st.kind === 'audio' ? 'sound' : st.kind;
+    const base: any = {
+      id: st.id, type, enabled: true,
+      delay_ms: Math.round((st.delaySec || 0) * 1000),
+      duration_ms: Math.round((st.durationSec || 4) * 1000),
+      position: SERVER_POS[st.position] || 'center',
+      animation_in: st.animation === 'glass-bloom' ? 'pop' : st.animation,
+      animation_out: 'fade',
+    };
+    if (['text', 'tts', 'chat'].includes(type)) base.template = st.content || st.title || 'پاداش اجرا شد!';
+    else if (type === 'webhook') base.url = st.content;
+    else if (type === 'sound' && !/^https:\/\//.test(st.content || '')) {
+      base.source = { kind: 'builtin', value: ['ding','pop','coin','fanfare','alert','chime'].includes(st.content) ? st.content : 'ding' };
+    } else base.source = { kind: 'url', value: st.content };
+    return base;
+  });
+}
+function serverStepsToSpa(action: any): ActionStep[] {
+  const steps = Array.isArray(action?.steps) ? action.steps : [];
+  return steps.map((st: any, i: number) => ({
+    id: String(st.id || `step-${i + 1}`),
+    kind: (st.type === 'sound' ? 'audio' : st.type) as ActionStep['kind'],
+    title: st.template || st.source?.value || st.url || st.type || '',
+    content: st.template || st.source?.value || st.url || '',
+    delaySec: Math.round((st.delay_ms || 0) / 1000),
+    durationSec: Math.max(1, Math.round((st.duration_ms || 4000) / 1000)),
+    position: SPA_POS[st.position] || 'center',
+    scalePercent: 100,
+    animation: (['fade','slide','pop'].includes(st.animation_in) ? st.animation_in : 'glass-bloom') as ActionStep['animation'],
+  }));
+}
+
 export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'dark';
@@ -478,12 +525,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }, 3600);
   }, []);
 
-  const realCall = useCallback((fn: () => Promise<{ ok: boolean; data?: any; error?: string }>, onOk?: (data: any) => void) => {
+  const realCall = useCallback((fn: () => Promise<{ ok: boolean; data?: any; error?: string }>, onOk?: (data: any) => void, onFail?: (error?: string) => void) => {
     if (!hasActiveSession) return;
     void fn().then((res) => {
       if (res.ok) { if (onOk) onOk(res.data); }
-      else showToast('ذخیره روی سرور انجام نشد؛ صفحه را تازه‌سازی کنید.', 'error');
-    }).catch(() => showToast('ذخیره روی سرور انجام نشد.', 'error'));
+      else {
+        showToast(res.error ? `ذخیره انجام نشد: ${res.error}` : 'ذخیره روی سرور انجام نشد؛ صفحه را تازه‌سازی کنید.', 'error');
+        if (onFail) onFail(res.error);
+      }
+    }).catch(() => {
+      showToast('ذخیره روی سرور انجام نشد.', 'error');
+      if (onFail) onFail(undefined);
+    });
   }, [hasActiveSession, showToast]);
 
   const dismissToast = useCallback((id: string) => {
@@ -719,7 +772,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(rewards)) setChannelRewards(rewards.map((r: any) => ({
           id: String(r.id), title: r.title || '', iconKey: 'sparkles', cost: r.cost || 0,
           cooldownSec: r.cooldown_sec || 0, enabled: r.enabled !== false,
-          description: r.description || '', steps: [] })));
+          description: r.description || '', canManage: r.can_manage ?? null,
+          steps: serverStepsToSpa(cpRes.data?.actions?.[String(r.id)]) })));
         const rules = gifRes.data?.rules || gifRes.data?.items || [];
         if (Array.isArray(rules)) setGifTiers(rules.map((r: any) => ({
           id: String(r.id), title: r.title || r.name || `قانون ${r.min_amount || 0}`,
@@ -762,7 +816,16 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     if (session.isDemo || !session.authenticated) return;
     let stopped = false;
     let refreshTimer: number | undefined;
+    let refreshInFlight = false;
+    let lastRefreshAt = 0;
     const refresh = async () => {
+      // One refresh at a time, at most every 2s: during a busy live chat
+      // every WS frame used to fire a full cockpit+dashboard fetch and
+      // re-render, which froze the page until a manual reload.
+      if (refreshInFlight || Date.now() - lastRefreshAt < 2000) return;
+      refreshInFlight = true;
+      lastRefreshAt = Date.now();
+      try {
       const [cock, dash] = await Promise.all([patoghApi.getCockpit(), patoghApi.getDashboard()]);
       if (stopped) return;
       if (cock.data?.chat) setChatMessages(mapChat(cock.data.chat));
@@ -770,6 +833,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       if ((dash.data as any)?.donations) setDonations(mapDonations((dash.data as any).donations));
       const c = (dash.data as any)?.counters;
       if (c) setStreamMeta((prev) => ({ ...prev, isLive: !!c.live, viewers: c.viewers ?? prev.viewers }));
+      } finally { refreshInFlight = false; }
     };
     const refreshSoon = () => {
       window.clearTimeout(refreshTimer);
@@ -1427,44 +1491,93 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const addChannelReward = useCallback(
     (reward: Omit<ChannelPointReward, 'id'>) => {
-      setChannelRewards((prev) => [{ ...reward, id: `cp-${Date.now()}` }, ...prev]);
-      realCall(() => patoghApi.createChannelReward({ title: reward.title, cost: reward.cost, description: reward.description, cooldown_sec: reward.cooldownSec, enabled: reward.enabled }));
-      showToast(`پاداش «${reward.title}» ساخته شد.`, 'success');
+      const tempId = `cp-${Date.now()}`;
+      setChannelRewards((prev) => [{ ...reward, id: tempId }, ...prev]);
+      realCall(
+        () => patoghApi.createChannelReward({ title: reward.title, cost: reward.cost, description: reward.description, enabled: reward.enabled }),
+        (data) => {
+          const real = data?.reward;
+          if (real?.id) {
+            // Adopt Kick's real id — keeping the temp id made every later
+            // edit/toggle/delete hit a non-existent reward and fail.
+            setChannelRewards((prev) => prev.map((r) => (r.id === tempId
+              ? { ...r, id: String(real.id), canManage: real.can_manage ?? true } : r)));
+            if (reward.steps.length) {
+              realCall(() => patoghApi.putChannelRewardActions(String(real.id), spaStepsToServer(reward.steps) as unknown[]));
+            }
+          }
+          showToast(`پاداش «${reward.title}» ساخته شد.`, 'success');
+        },
+        () => setChannelRewards((prev) => prev.filter((r) => r.id !== tempId))
+      );
     },
     [showToast, realCall]
   );
 
   const updateChannelReward = useCallback(
     (id: string, patch: Partial<Omit<ChannelPointReward, 'id'>>) => {
-      setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-      realCall(() => patoghApi.updateChannelReward(id, { title: patch.title, cost: patch.cost, description: patch.description, cooldown_sec: patch.cooldownSec, enabled: patch.enabled }));
-      showToast('مشخصات پاداش چنل‌پوینت ذخیره شد.', 'success');
+      let before: ChannelPointReward | undefined;
+      setChannelRewards((prev) => prev.map((r) => {
+        if (r.id === id) { before = r; return { ...r, ...patch }; }
+        return r;
+      }));
+      realCall(
+        () => patoghApi.updateChannelReward(id, { title: patch.title, cost: patch.cost, description: patch.description, enabled: patch.enabled }),
+        () => showToast('مشخصات پاداش چنل‌پوینت ذخیره شد.', 'success'),
+        () => { if (before) setChannelRewards((prev) => prev.map((r) => (r.id === id ? before! : r))); }
+      );
     },
     [showToast, realCall]
   );
 
   const deleteChannelReward = useCallback(
     (id: string) => {
-      setChannelRewards((prev) => prev.filter((r) => r.id !== id));
-      realCall(() => patoghApi.deleteChannelReward(id));
-      showToast('پاداش چنل‌پوینت حذف شد.', 'info');
+      let removed: ChannelPointReward | undefined;
+      setChannelRewards((prev) => prev.filter((r) => {
+        if (r.id === id) removed = r;
+        return r.id !== id;
+      }));
+      realCall(
+        () => patoghApi.deleteChannelReward(id),
+        () => showToast('پاداش چنل‌پوینت حذف شد.', 'info'),
+        () => { if (removed) setChannelRewards((prev) => [removed!, ...prev]); }
+      );
     },
     [showToast, realCall]
   );
 
   const toggleChannelReward = useCallback((id: string) => {
+    let nextEnabled: boolean | undefined;
     setChannelRewards((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, enabled: !r.enabled } : r))
+      prev.map((r) => {
+        if (r.id === id) { nextEnabled = !r.enabled; return { ...r, enabled: nextEnabled }; }
+        return r;
+      })
     );
-  }, []);
+    // Was local-only: the switch flipped in UI but Kick never heard it.
+    if (nextEnabled !== undefined) {
+      realCall(
+        () => patoghApi.updateChannelReward(id, { enabled: nextEnabled }),
+        undefined,
+        () => setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, enabled: !nextEnabled } : r)))
+      );
+    }
+  }, [realCall]);
 
   const updateChannelRewardSteps = useCallback(
     (id: string, steps: ActionStep[]) => {
+      let before: ActionStep[] | undefined;
       setChannelRewards((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, steps } : r))
+        prev.map((r) => {
+          if (r.id === id) { before = r.steps; return { ...r, steps }; }
+          return r;
+        })
       );
-      realCall(() => patoghApi.putChannelRewardActions(id, steps as unknown[]));
-      showToast('زنجیره‌ی اکشن چنل‌پوینت ذخیره شد.', 'success');
+      realCall(
+        () => patoghApi.putChannelRewardActions(id, spaStepsToServer(steps) as unknown[]),
+        () => showToast('زنجیره‌ی اکشن چنل‌پوینت ذخیره شد.', 'success'),
+        () => { if (before) setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, steps: before! } : r))); }
+      );
     },
     [showToast, realCall]
   );
