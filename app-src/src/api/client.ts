@@ -25,7 +25,7 @@ export interface ApiResult<T> {
   error?: string;
 }
 
-async function requestApi<T>(
+export async function requestApi<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<ApiResult<T>> {
@@ -189,7 +189,7 @@ export const patoghApi = {
   getSetup: () => requestApi<any>('/api/setup'),
 
   postSetup: (payload: Record<string, unknown>) =>
-    requestApi<Partial<ConnectionStatus>>('/api/setup', {
+    requestApi<any>('/api/setup', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

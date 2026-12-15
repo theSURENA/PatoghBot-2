@@ -146,6 +146,18 @@ function nightReport(id) {
   ].join('\n');
 }
 
+async function notifyChannel(id, donation) {
+  const prefs = getSettings(id).telegram_preferences || {};
+  if (donation ? !prefs.notifyDonations || donation.amount < (prefs.minDonationAlert ?? 20000)
+    : !prefs.notifyStreamStart) return;
+  const chatId = chatOf(id);
+  if (!chatId || !adminStore.isFlagEnabled('telegram_bot')) return;
+  const slug = getChannel(id).slug;
+  await send(chatId, donation
+    ? `دونیت برای ${slug} از ${donation.donor}، ${donation.amount} تومان\n${donation.message || ''}`
+    : `پخش زندهٔ ${slug} شروع شد.`);
+}
+
 async function sendNightReport(id) {
   const chatId = chatOf(id);
   if (!chatId) return;
@@ -292,6 +304,9 @@ async function handle(chatId, text, meta = {}) {
     return send(chatId, 'این چت به هیچ کانالی وصل نیست. از صفحه اتصال‌های PatoghBot کد اتصال بگیرید.');
   }
   const id = channel.id;
+  if (getSettings(id).telegram_preferences?.allowBotQuickCommands === false) {
+    return send(chatId, 'دستورهای سریع در پنل کانال غیرفعال شده‌اند.');
+  }
 
   try {
     switch (name) {
@@ -459,4 +474,4 @@ function start() {
   loop();
 }
 
-module.exports = { start, handle, createLinkCode, linkedChannel, linkInfo, chatOf, unlink, sendTest, sendBroadcast, botStatus, botUsername, nightReport, sendNightReport, configureMenuButton, miniAppUrl };
+module.exports = { notifyChannel, start, handle, createLinkCode, linkedChannel, linkInfo, chatOf, unlink, sendTest, sendBroadcast, botStatus, botUsername, nightReport, sendNightReport, configureMenuButton, miniAppUrl };

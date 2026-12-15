@@ -1,3 +1,4 @@
+import { TelegramLink } from '../components/TelegramLink';
 import React, { useState } from 'react';
 import {
   Check,
@@ -45,12 +46,14 @@ export function ConnectionsPage() {
     updateObsDockConfig,
     saveChatroomSetup,
     rotateMonitorToken,
+    session,
     sendTelegramTest,
     setPage,
     showToast,
   } = usePatogh();
 
   const [chatroomId, setChatroomId] = useState(connections.chatroomId);
+  React.useEffect(() => setChatroomId(connections.chatroomId), [connections.chatroomId]);
   const [tgHandle, setTgHandle] = useState(connections.telegramHandle);
   const [copiedMod, setCopiedMod] = useState(false);
   const [copiedMon, setCopiedMon] = useState(false);
@@ -155,6 +158,7 @@ export function ConnectionsPage() {
               {connections.telegramConnected ? 'متصل' : 'ثبت‌نشده'}
             </span>
           </div>
+        {session.isDemo ? <>
           <div className="flex gap-2">
             <input
               type="text"
@@ -172,6 +176,7 @@ export function ConnectionsPage() {
               ارسال پیام تست
             </AmberButton>
           </div>
+        </> : <TelegramLink />}
         </GlassCard>
 
         {/* Step 4 */}

@@ -1,3 +1,4 @@
+import { TelegramLink } from '../components/TelegramLink';
 import React, { useState } from 'react';
 import { Bell, CheckCircle2, Copy, Send, Smartphone } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -12,6 +13,7 @@ export function TelegramPage() {
   const {
     telegramConfig,
     updateTelegramConfig,
+    session,
     sendTelegramTest,
     setPage,
     showToast,
@@ -46,6 +48,7 @@ export function TelegramPage() {
           )}
         </div>
 
+        {session.isDemo ? <>
         <ol className="space-y-2 text-xs text-[var(--text-secondary)] leading-6">
           <li>
             ۱. در تلگرام ربات <Bdi className="text-[var(--accent-ink)] font-bold">@PatoghKickBot</Bdi>{' '}
@@ -68,6 +71,7 @@ export function TelegramPage() {
           </AmberButton>
         </div>
 
+        </> : <TelegramLink />}
         <div className="glass-panel rounded-2xl p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
@@ -187,8 +191,8 @@ export function TelegramPage() {
                     type="number"
                     min={0}
                     step={10000}
-                    value={telegramConfig.minDonationAlert ?? 20000}
-                    onChange={(e) =>
+                    defaultValue={telegramConfig.minDonationAlert ?? 20000}
+                    onBlur={(e) =>
                       updateTelegramConfig({
                         minDonationAlert: Math.max(0, Number(e.target.value) || 0),
                       })
@@ -203,6 +207,7 @@ export function TelegramPage() {
             )}
           </div>
 
+          {session.isDemo && <>
           <div className="glass-panel rounded-xl px-4 py-3 flex items-center justify-between">
             <div>
               <div className="font-bold text-[var(--text-primary)]">هشدار گزارش باگ (!باگ)</div>
@@ -253,6 +258,7 @@ export function TelegramPage() {
               </div>
             )}
           </div>
+          </>}
         </div>
       </GlassCard>
     </div>

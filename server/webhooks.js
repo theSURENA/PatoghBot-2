@@ -387,7 +387,10 @@ async function onStatus(channel, p) {
   if (live && !wasLive && greeting && isFeatureEnabled(settings, 'greeting')) {
     await bot.say(channel.id, greeting).catch((e) => log('warn', 'bot', e.message, channel.id));
   }
-  if (!live && wasLive) {
+  if (live && !wasLive && settings.telegram_preferences?.notifyStreamStart) {
+    await telegram.notifyChannel(channel.id).catch((e) => log('warn', 'telegram', e.message, channel.id));
+  }
+  if (!live && wasLive && settings.telegram_preferences?.notifyStreamOffline !== false) {
     // Stream ended: send the night report to the streamer's linked Telegram chat, if any.
     await telegram.sendNightReport(channel.id).catch((e) => log('warn', 'telegram', e.message, channel.id));
   }

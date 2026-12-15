@@ -69,6 +69,7 @@ export function TelegramMiniAppPage() {
     timeoutChatUser,
     quickCommands,
     triggerTestAlert,
+    applyMiniAppStatus,
     streamMeta,
     toggleStreamLive,
     updateStreamMeta,
@@ -172,7 +173,8 @@ export function TelegramMiniAppPage() {
     setMiniSyncError(null);
     const res = await miniAppApi.getBootstrap(tgPalette.initData);
     setMiniSyncing(false);
-    if (res.ok && res.data) {
+    if (res.ok && res.data?.status) {
+      applyMiniAppStatus(res.data);
       setMiniDataSource('live');
       triggerTelegramHaptic('success');
       showToast('اطلاعات مینی‌اپ از سرور به‌روزرسانی شد.', 'success');
@@ -182,7 +184,7 @@ export function TelegramMiniAppPage() {
         res.error ? 'ارتباط مستقیم با سرور مینی‌اپ برقرار نشد؛ حالت هماهنگ با پنل فعال است.' : null
       );
     }
-  }, [backendReachable, showToast, tgPalette.initData]);
+  }, [applyMiniAppStatus, backendReachable, showToast, tgPalette.initData]);
 
   useEffect(() => {
     let active = true;
@@ -263,24 +265,10 @@ export function TelegramMiniAppPage() {
     }
   };
 
-  const handleToggleLive = async () => {
-    triggerTelegramHaptic('success');
-    toggleStreamLive();
-    if (miniDataSource === 'live') {
-      await miniAppApi.updateStream(tgPalette.initData, { isLive: !streamMeta.isLive });
-    }
-  };
-
   const handleSaveStreamMeta = async (e: React.FormEvent) => {
     e.preventDefault();
-    triggerTelegramHaptic('success');
-    await updateStreamMeta(titleInput, categoryInput);
-    if (miniDataSource === 'live') {
-      await miniAppApi.updateStream(tgPalette.initData, {
-        title: titleInput.trim(),
-        category: categoryInput.trim(),
-      });
-    }
+    const saved = await updateStreamMeta(titleInput, categoryInput);
+    triggerTelegramHaptic(saved ? 'success' : 'error');
   };
 
   const handleSpinWheel = () => {
@@ -667,13 +655,13 @@ export function TelegramMiniAppPage() {
                 </div>
               </div>
 
-              <AmberButton
-                onClick={() => void handleToggleLive()}
+              {session.isDemo ? <AmberButton
+                onClick={toggleStreamLive}
                 className="w-full min-h-[48px] text-sm"
               >
                 <Radio className="w-4 h-4" />
                 {streamMeta.isLive ? 'تغییر وضعیت به آفلاین' : 'تغییر وضعیت به پخش زنده'}
-              </AmberButton>
+              </AmberButton> : <p className="text-xs">وضعیت پخش از Kick دریافت می‌شود.</p>}
             </div>
 
             {/* Edit Stream Title & Category */}

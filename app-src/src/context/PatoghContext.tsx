@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { patoghApi } from '../api/client';
+import { miniAppApi } from '../api/miniapp';
+import { patoghApi, requestApi } from '../api/client';
 import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
 import {
   adminApi,
@@ -103,6 +104,11 @@ export interface ToastItem {
   kind: 'success' | 'info' | 'error';
 }
 
+const telegramDefaults: TelegramConfig = {
+  connected: false, handle: '', notifyStreamStart: false, notifyStreamOffline: true,
+  notifyDonations: false, notifyWeeklyReport: false, allowBotQuickCommands: true, minDonationAlert: 20000,
+};
+
 interface PatoghContextValue {
   theme: ThemeMode;
   toggleTheme: () => void;
@@ -134,8 +140,9 @@ interface PatoghContextValue {
 
   streamMeta: StreamMeta;
   peakViewers: number;
+  applyMiniAppStatus: (data: any) => void;
   refreshControlRoom: () => Promise<void>;
-  updateStreamMeta: (title: string, category: string) => Promise<void>;
+  updateStreamMeta: (title: string, category: string) => Promise<boolean>;
   toggleStreamLive: () => void;
   chatMessages: ChatMessage[];
   sendChatMessage: (text: string, replyTo?: ChatMessage['replyTo']) => void;
@@ -681,6 +688,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           if (tgRes.ok) {
             const cock: any = await tgRes.json();
             setBackendReachable(true); setHasActiveSession(true);
+            setTelegramConfig({ ...telegramDefaults, ...cock.telegram_preferences, connected: !!cock.permissions?.is_owner });
             setChatMessages(mapChat(cock.chat || []));
             setEvents(mapEvents(cock.events || []));
             setDonations(mapDonations(cock.donations || [], cock.status?.started_at || null));
@@ -689,7 +697,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
               targetAmount: cock.goal.target ?? cock.goal.target_amount ?? prev.targetAmount }));
             setStreamMeta((prev) => ({ ...prev, isLive: !!cock.status?.is_live,
               viewers: cock.status?.viewers ?? cock.counters?.viewers ?? 0,
-              title: cock.status?.title || prev.title, category: cock.status?.category_name || cock.status?.category || prev.category }));
+              title: cock.status?.title || '', category: cock.status?.category_name || '' }));
             const slug = cock.channel?.slug || 'streamer';
             setSession({ authenticated: true, isDemo: false, role: 'streamer', channel: slug,
               displayName: slug, avatarInitials: slug.slice(0, 2).toUpperCase(), plan: 'free' } as UserSession);
@@ -714,6 +722,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setBuiltinCommands((prev) => prev.map((b) => ({ ...b })));
         setStreamMeta({ isLive: false, viewers: 0, title: '', category: '', viewersDelta: '', uptimeMinutes: 0 } as StreamMeta);
         setDonationGoal({ title: 'هدف دونیت', currentAmount: 0, targetAmount: 0, lastSyncedAt: '', hasApiKeyConfigured: false, hasReymitTokenConfigured: false, platform: 'donofa', donofaStatus: 'pending' });
+        setTelegramConfig(telegramDefaults);
         const full = await patoghApi.getMeFull();
         const planId = full.data?.plan?.id || meRes.data.channel?.plan || 'free';
         setSession({
@@ -747,7 +756,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
             socials,
           }));
         }
-        setConnections((prev) => ({ ...prev, kickConnected: true, botIsMod: true,
+        setConnections((prev) => ({ ...prev, kickConnected: true, botIsMod: full.data?.settings?.bot_mod_status === 'verified',
+          chatroomId: String(full.data?.chatroom_id || ''), telegramConnected: false, telegramHandle: '', reymitConnected: false,
           donofaConnected: !!full.data?.donofa_ready, botConnected: !!full.data?.bot_connected } as ConnectionStatus));
 
         const [dashRes, cockRes, cmdRes, timerRes, modRes, setupRes, notifRes, histRes, widRes, cpRes, gifRes, songRes, repRes, topRes, tgRes, donRes, rewRes, rafRes, socRes, monRes, ovlRes] =
@@ -766,6 +776,14 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         else if (dash?.stats) setReports(mapReports(dash.stats));
         if (Array.isArray(topRes.data?.items)) setTopDonors(topRes.data.items.map((d: any) => ({ name: d.donor, total: d.total, count: d.count })));
         if (dash?.donations || cock?.donations) setDonations(mapDonations(dash?.donations || cock?.donations));
+        const synced = dash?.donofa_status || full.data?.donofa_status;
+        setConnections(prev => ({ ...prev, reymitConnected: !!dash?.reymit_status?.configured,
+          telegramConnected: !!tgRes.data?.linked }));
+        setDonationGoal(prev => ({ ...prev, platform: dash?.donation_platform || 'donofa',
+          hasReymitTokenConfigured: !!dash?.reymit_status?.configured,
+          hasApiKeyConfigured: !!full.data?.donofa_ready,
+          lastSyncedAt: synced?.last_sync_at ? faTime(synced.last_sync_at) : '',
+          donofaStatus: synced?.status === 'connected' ? 'connected' : 'pending' }));
         const goal = dash?.goal || cock?.goal;
         if (goal) setDonationGoal((prev) => ({ ...prev, title: goal.title || prev.title,
           currentAmount: goal.current ?? goal.current_amount ?? goal.amount ?? 0,
@@ -776,7 +794,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setStreamMeta((prev) => ({ ...prev, isLive: !!(counters?.live ?? status?.is_live),
           viewers: counters?.viewers ?? status?.viewers ?? 0,
           
-          title: status?.title || prev.title, category: status?.category || prev.category }));
+          title: status?.title || prev.title, category: status?.category_name || status?.category || prev.category }));
         if (cmdRes.data?.items) setCustomCommands(mapCommands(cmdRes.data.items));
         if (timerRes.data?.items) setTimers(mapTimers(timerRes.data.items));
         const mods = modRes.data?.items || modRes.data?.moderators || modRes.data;
@@ -809,7 +827,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
             setNowPlaying({ id: String(s.id), title: s.title || '', artist: s.channel || '',
               requestedBy: s.requested_by || '', duration: s.duration || '', url: s.url, coverTone: '#F5B544' }); }
         }
-        if (tgRes.data) setTelegramConfig((prev) => ({ ...prev, connected: !!tgRes.data.linked }));
+        if (tgRes.data) setTelegramConfig((prev) => ({ ...prev, ...tgRes.data.preferences, connected: !!tgRes.data.linked }));
         if (Array.isArray(donRes.data?.items)) setDonations(mapDonations(donRes.data.items, (donRes.data as any)?.stream?.started_at || null));
         if (Array.isArray(rewRes.data?.items)) setShopItems(rewRes.data.items.map((r: any) => ({
           id: String(r.id), title: r.name || '', description: r.description || '',
@@ -833,10 +851,22 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const applyMiniAppStatus = useCallback((data: any) => {
+    if (data.goal) setDonationGoal(prev => ({ ...prev, title: data.goal.title, currentAmount: data.goal.current,
+      targetAmount: data.goal.target }));
+    const status = data.status;
+    setStreamMeta(prev => ({ ...prev, isLive: !!status.is_live, viewers: status.viewers ?? 0,
+      title: status.title || '', category: status.category_name || '' }));
+    if (data.chat) setChatMessages(mapChat(data.chat));
+    if (data.donations) setDonations(mapDonations(data.donations, status.started_at));
+    if (data.events) setEvents(mapEvents(data.events));
+  }, []);
+
   useEffect(() => {
     if (session.isDemo || !session.authenticated) return;
     let stopped = false;
     let refreshTimer: number | undefined;
+    const tgInit = (window as any).Telegram?.WebApp?.initData;
     let refreshInFlight = false;
     let lastRefreshAt = 0;
     const refresh = async () => {
@@ -847,6 +877,12 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       refreshInFlight = true;
       lastRefreshAt = Date.now();
       try {
+      if (tgInit) {
+        const { data } = await miniAppApi.getBootstrap(tgInit);
+        if (stopped || !data?.status) return;
+        applyMiniAppStatus(data);
+        return;
+      }
       const [cock, dash] = await Promise.all([patoghApi.getCockpit(), patoghApi.getDashboard()]);
       if (stopped) return;
       if (cock.data?.chat) setChatMessages(mapChat(cock.data.chat));
@@ -883,7 +919,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       ws.onclose = () => { if (!stopped) wsRetry = window.setTimeout(connectWs, 5000); };
       ws.onerror = () => { try { ws?.close(); } catch { /* noop */ } };
     };
-    connectWs();
+    if (!tgInit) connectWs();
     const id = setInterval(() => { if (!document.hidden) void refresh(); }, 10000);
     const onVis = () => { if (!document.hidden) void refresh(); };
     document.addEventListener('visibilitychange', onVis);
@@ -1010,30 +1046,35 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     showToast('اطلاعات اتاق کنترل و آمار بینندگان به‌روزرسانی شد.', 'success');
   }, [refreshServiceStatus, session.isDemo, showToast]);
 
-  const updateStreamMeta = useCallback(
-    async (title: string, category: string) => {
-      if (!title.trim()) {
-        showToast('عنوان استریم نمی‌تواند خالی باشد.', 'error');
-        return;
-      }
-      setStreamMeta((prev) => ({
-        ...prev,
-        title: title.trim(),
-        category: category.trim() || prev.category,
-      }));
-      if (!session.isDemo) {
-        await patoghApi.postSetup({ streamTitle: title.trim(), streamCategory: category.trim() });
-      }
-      appendAudit(`عنوان استریم را به «${title.trim()}» تغییر داد`);
-      showToast('مشخصات استریم به‌روزرسانی شد.', 'success');
-    },
-    [appendAudit, session.isDemo, showToast]
-  );
+  const updateStreamMeta = useCallback(async (title: string, category: string) => {
+    title = title.trim();
+    category = category.trim();
+    if (!title) {
+      showToast('عنوان استریم نمی‌تواند خالی باشد.', 'error');
+      return false;
+    }
+    const result = session.isDemo ? { title, category, error: '' }
+      : await miniAppApi.updateStream((window as any).Telegram?.WebApp?.initData || '',
+          title === streamMeta.title ? '' : title, category === streamMeta.category ? '' : category);
+    setStreamMeta(prev => ({ ...prev, title: result.title || prev.title, category: result.category || prev.category }));
+    if (result.error) {
+      showToast(result.error, 'error');
+      return false;
+    }
+    if (!result.title && !result.category) {
+      showToast('تغییری برای ذخیره وجود ندارد.', 'info');
+      return false;
+    }
+    appendAudit('مشخصات استریم را تغییر داد');
+    showToast('مشخصات استریم به‌روزرسانی شد.', 'success');
+    return true;
+  }, [appendAudit, session.isDemo, showToast, streamMeta.title, streamMeta.category]);
 
   const toggleStreamLive = useCallback(() => {
+    if (!session.isDemo) return;
     setStreamMeta((prev) => ({ ...prev, isLive: !prev.isLive }));
     showToast('وضعیت پخش زنده به‌روزرسانی شد.', 'info');
-  }, [showToast]);
+  }, [session.isDemo, showToast]);
 
   const sendChatMessage = useCallback(
     (text: string, replyTo?: ChatMessage['replyTo']) => {
@@ -2051,14 +2092,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         showToast('عنوان و مبلغ هدف معتبر وارد کنید.', 'error');
         return;
       }
-      setDonationGoal((prev) => ({
-        ...prev,
-        title: title.trim(),
-        targetAmount,
-      }));
+      title = title.trim();
       if (!session.isDemo) {
-        await patoghApi.postSetup({ donofaGoalTitle: title.trim(), donofaGoalTarget: targetAmount });
+        const res = await patoghApi.postSetup({ donofaGoalTitle: title, donofaGoalTarget: targetAmount });
+        const saved = res.data?.donation_settings;
+        if (!res.ok || !res.data?.ok || !saved?.goal_target) {
+          showToast(res.error || 'هدف ذخیره نشد.', 'error');
+          return;
+        }
+        title = saved.goal_title;
+        targetAmount = saved.goal_target;
       }
+      setDonationGoal(prev => ({ ...prev, title, targetAmount }));
       appendAudit(`هدف دونیت را به «${title.trim()}» تغییر داد`);
       showToast('هدف دونیت به‌روزرسانی شد.', 'success');
     },
@@ -2066,11 +2111,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setDonationPlatform = useCallback(
-    (platform: DonationPlatform) => {
+    async (platform: DonationPlatform) => {
+      if (!session.isDemo) {
+        const res = await requestApi<any>('/api/donations/settings', { method: 'PUT', body: JSON.stringify({ platform }) });
+        if (!res.ok || res.data?.platform !== platform) {
+          showToast(res.error || 'درگاه ذخیره نشد.', 'error');
+          return;
+        }
+      }
       setDonationGoal((prev) => ({ ...prev, platform }));
       showToast('درگاه فعال دونیت تغییر کرد.', 'info');
     },
-    [showToast]
+    [session.isDemo, showToast]
   );
 
   const submitDonofaApiKey = useCallback(
@@ -2080,18 +2132,23 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         showToast('کلید خام دونوفا نمی‌تواند خالی باشد.', 'error');
         return;
       }
+      let status: DonationGoal['donofaStatus'] = 'connected';
       if (!session.isDemo) {
         const res = await patoghApi.postSetup({ donofaApiKey: trimmed });
-        if (!res.ok) {
-          setDonationGoal((prev) => ({ ...prev, donofaStatus: 'invalid_key' }));
-          showToast('کلید نامعتبر است یا سرور در دسترس نیست.', 'error');
+        if (!res.ok || !res.data?.ok || !res.data.has_key) {
+          showToast(res.error || 'کلید ذخیره نشد.', 'error');
           return;
+        }
+        if (res.data.donofa_status?.status !== 'connected') status = 'pending';
+        if (res.data.warning) {
+          status = 'goal_not_found';
+          showToast(res.data.warning, 'info');
         }
       }
       setDonationGoal((prev) => ({
         ...prev,
         hasApiKeyConfigured: true,
-        donofaStatus: 'connected',
+        donofaStatus: status,
       }));
       setConnections((prev) => ({ ...prev, donofaConnected: true }));
       setOnboarding((prev) => ({ ...prev, donationConnected: true }));
@@ -2108,7 +2165,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (!session.isDemo) {
-        await patoghApi.postSetup({ reymitToken: trimmed });
+        const res = await patoghApi.postSetup({ reymitToken: trimmed });
+        if (!res.ok || !res.data?.ok || !res.data.has_token) {
+          showToast(res.error || 'توکن ریمیت ذخیره نشد.', 'error');
+          return;
+        }
       }
       setDonationGoal((prev) => ({ ...prev, hasReymitTokenConfigured: true }));
       setConnections((prev) => ({ ...prev, reymitConnected: true }));
@@ -2120,11 +2181,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const syncDonofaNow = useCallback(async () => {
     if (!session.isDemo) {
-      await patoghApi.postSetup({ action: 'sync_donofa' });
-      const dash = await patoghApi.getDashboard();
-      if (dash.ok && dash.data?.donationGoal) {
-        setDonationGoal((prev) => ({ ...prev, ...dash.data!.donationGoal }));
+      const init = (window as any).Telegram?.WebApp?.initData;
+      const res = init ? await requestApi<any>('/api/tg/donofa/sync', {
+        method: 'POST', headers: { 'X-Telegram-Init-Data': init },
+      }) : await patoghApi.postSetup({ action: 'sync_donofa' });
+      const goal = res.data?.goal;
+      if (!res.ok || !res.data?.ok || !goal || !res.data.synced_at) {
+        showToast(res.error || 'همگام‌سازی انجام نشد.', 'error');
+        return;
       }
+      setDonationGoal(prev => ({ ...prev, title: goal.title, targetAmount: goal.target,
+        currentAmount: goal.current, lastSyncedAt: faTime(res.data.synced_at), donofaStatus: 'connected' }));
+      if (Array.isArray(res.data.donations)) setDonations(mapDonations(res.data.donations));
     } else {
       const boost = 50000;
       const nowMs = Date.now();
@@ -2284,11 +2352,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (!session.isDemo) {
-        await patoghApi.postSetup({ chatroom_id: clean, botIsMod: true });
+        const res = await patoghApi.postSetup({ chatroom_id: clean });
+        if (!res.ok || !res.data?.ok || !res.data.chatroom_id) {
+          showToast(res.error || 'شناسه چت‌روم ذخیره نشد.', 'error');
+          return;
+        }
+        chatroomId = String(res.data.chatroom_id);
       }
-      setConnections((prev) => ({ ...prev, chatroomId: clean, botIsMod: true }));
-      setOnboarding((prev) => ({ ...prev, modVerified: true }));
-      showToast('شناسه‌ی چت‌روم کیک ذخیره و وضعیت ربات بررسی شد.', 'success');
+      setConnections(prev => ({ ...prev, chatroomId: chatroomId.trim() }));
+      showToast('شناسه چت‌روم ذخیره شد.', 'success');
     },
     [session.isDemo, showToast]
   );
@@ -2314,13 +2386,21 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const sendTelegramTest = useCallback(
     async (handle: string) => {
+      if (!session.isDemo) {
+        const res = await patoghApi.postSetup({ action: 'test_telegram' });
+        if (!res.ok || !res.data?.ok || !res.data.sent_at) {
+          showToast(res.error || 'ارسال پیام آزمایشی ناموفق بود.', 'error');
+          return;
+        }
+        setConnections(prev => ({ ...prev, telegramConnected: true }));
+        setTelegramConfig(prev => ({ ...prev, connected: true }));
+        showToast('پیام آزمایشی به چت متصل ارسال شد.', 'success');
+        return;
+      }
       const clean = handle.trim();
       if (!clean) {
         showToast('آیدی یا شناسه‌ی تلگرام را وارد کنید.', 'error');
         return;
-      }
-      if (!session.isDemo) {
-        await patoghApi.postSetup({ telegramHandle: clean, action: 'test_telegram' });
       }
       setConnections((prev) => ({ ...prev, telegramConnected: true, telegramHandle: clean }));
       setTelegramConfig((prev) => ({ ...prev, connected: true, handle: clean }));
@@ -2330,11 +2410,21 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateTelegramConfig = useCallback(
-    (patch: Partial<TelegramConfig>) => {
-      setTelegramConfig((prev) => ({ ...prev, ...patch }));
+    async (patch: Partial<TelegramConfig>) => {
+      if (!session.isDemo) {
+        const init = (window as any).Telegram?.WebApp?.initData;
+        const res = await requestApi<any>((init ? '/api/tg' : '/api') + '/telegram/preferences', {
+          method: 'PUT', headers: init ? { 'X-Telegram-Init-Data': init } : {}, body: JSON.stringify(patch),
+        });
+        if (!res.ok || !res.data?.ok || !res.data.preferences) {
+          showToast(res.error || 'تنظیمات تلگرام ذخیره نشد.', 'error');
+          return;
+        }
+        patch = res.data.preferences;
+      }
+      setTelegramConfig(prev => ({ ...prev, ...patch }));
       showToast('تنظیمات اعلان تلگرام ذخیره شد.', 'success');
-    },
-    [showToast]
+    }, [session.isDemo, showToast]
   );
 
   const updateSettings = useCallback(
@@ -2831,6 +2921,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       dismissOnboarding,
       streamMeta,
       peakViewers,
+      applyMiniAppStatus,
       refreshControlRoom,
       updateStreamMeta,
       toggleStreamLive,
@@ -3074,6 +3165,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       refreshAdminAuthStatus,
       refreshAdminData,
       adminLogin,
+      applyMiniAppStatus,
       refreshControlRoom,
       refreshServiceStatus,
       refreshSocialStats,

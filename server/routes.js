@@ -642,6 +642,7 @@ api.get('/me', (req, res) => {
     settings_error: settingsRes.error,
     quota: quotaOf(c),
     bot_connected,
+    chatroom_id: c.chatroom_id || null,
     donofa_ready: donofa.hasKey(c.id),
     donofa_status: donofa.statusOf(c.id),
     disabled_global_features: adminStore.disabledFlagKeys(),
@@ -821,9 +822,25 @@ api.get('/telegram', (req, res) => {
   res.json({
     enabled: !!config.telegram.token,
     linked: !!info,
+    preferences: getSettings(req.channel.id).telegram_preferences || {},
     linked_at: info?.linked_at || null,
   });
 });
+
+function saveTelegramPreferences(req, res) {
+  const patch = req.body;
+  const flags = ['notifyStreamStart', 'notifyStreamOffline', 'notifyDonations', 'allowBotQuickCommands'];
+  if (!patch || !Object.keys(patch).length || !Object.entries(patch).every(([key, value]) =>
+    key === 'minDonationAlert' ? Number.isSafeInteger(value) && value >= 0 && value <= 1e12
+      : flags.includes(key) && typeof value === 'boolean')) {
+    throw httpError(400, 'تنظیمات تلگرام معتبر نیست');
+  }
+  const id = req.channel.id;
+  const preferences = { ...getSettings(id).telegram_preferences, ...patch };
+  updateSettings(id, { telegram_preferences: preferences });
+  res.json({ ok: true, preferences });
+}
+api.put('/telegram/preferences', requireOwner, saveTelegramPreferences);
 
 api.post('/telegram/test', wrap(async (req, res) => {
   if (!adminStore.isFlagEnabled('telegram_bot')) {
@@ -1225,7 +1242,9 @@ api.post('/setup', wrap(async (req, res) => {
   if (b.action === 'sync_donofa') {
     if (!donofa.hasKey(id)) throw httpError(409, 'ابتدا کلید Donofa را ثبت کنید');
     await donofa.sync(id, { forceBackfill: true });
-    return res.json({ ok: true, synced_at: Date.now(), donofa_status: donofa.statusOf(id), goal: donofa.goalFor(id) });
+    const { errors } = donofa.statusOf(id);
+    if (errors.goal || errors.list) throw httpError(502, 'همگام‌سازی هدف یا فهرست دونیت‌ها کامل نشد');
+    return res.json({ ok: true, donations: recentDonations(id, 20), synced_at: Date.now(), donofa_status: donofa.statusOf(id), goal: donofa.goalFor(id) });
   }
   if (b.action === 'test_telegram' || b.telegramHandle !== undefined) {
     if (!adminStore.isFlagEnabled('telegram_bot')) {
@@ -2510,11 +2529,14 @@ function auditTg(req, action, details = '') {
   audit.record(req.channel.id, a.actor, a.role, action, details);
 }
 
+tg.put('/telegram/preferences', requireOwner, saveTelegramPreferences);
+
 tg.get('/cockpit', wrap(async (req, res) => {
   const payload = await buildCockpitPayload(req.channel, req.role, req.moderatorId);
   const owner = req.role === 'owner';
   res.json({
     ...payload,
+    telegram_preferences: getSettings(req.channel.id).telegram_preferences || {},
     tg_user: req.tgUser,
     channels: req.tgChannels,
     permissions: {
@@ -2611,6 +2633,8 @@ tg.post('/donofa/sync', wrap(async (req, res) => {
   const id = req.channel.id;
   if (!donofa.hasKey(id)) throw httpError(409, 'ابتدا کلید Donofa را در پنل وب ثبت کنید');
   await donofa.sync(id, { forceBackfill: true });
+  const { errors } = donofa.statusOf(id);
+  if (errors.goal || errors.list) throw httpError(502, 'همگام‌سازی هدف یا فهرست دونیت‌ها کامل نشد');
   res.json({
     ok: true,
     synced_at: Date.now(),

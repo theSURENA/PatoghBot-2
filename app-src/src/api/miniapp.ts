@@ -1,4 +1,4 @@
-import { API_BASE_URL, type ApiResult } from './client';
+import { requestApi, type ApiResult } from './client';
 import type {
   BotSettings,
   ChatMessage,
@@ -25,51 +25,15 @@ async function requestMiniAppApi<T>(
   initData: string,
   options: RequestInit = {}
 ): Promise<ApiResult<T>> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
-
-  try {
-    const hasBody = options.body !== undefined && options.body !== null;
-    const headers: Record<string, string> = {
-      ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
-      ...(initData ? { 'X-Telegram-Init-Data': initData } : {}),
-      ...((options.headers as Record<string, string>) || {}),
-    };
-
-    const res = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
-      credentials: 'include',
-      signal: controller.signal,
-      headers,
-    });
-
-    clearTimeout(timer);
-
-    if (!res.ok) {
-      return {
-        ok: false,
-        data: null,
-        status: res.status,
-        error: `HTTP ${res.status}`,
-      };
-    }
-
-    const contentType = res.headers.get('content-type') || '';
-    if (!contentType.includes('application/json')) {
-      return { ok: true, data: null, status: res.status };
-    }
-
-    const json = (await res.json()) as T;
-    return { ok: true, data: json, status: res.status };
-  } catch (err) {
-    clearTimeout(timer);
-    return {
-      ok: false,
-      data: null,
-      status: 0,
-      error: err instanceof Error ? err.message : 'Network error',
-    };
+  const result = await requestApi<T>(path, {
+    ...options,
+    headers: initData ? { 'X-Telegram-Init-Data': initData } : {},
+  });
+  const body = result.data as any;
+  if (result.ok && (!body || body.ok === false)) {
+    return { ...result, ok: false, error: body?.message || 'پاسخ سرور معتبر نیست' };
   }
+  return result;
 }
 
 export const miniAppApi = {
@@ -82,14 +46,29 @@ export const miniAppApi = {
       body: JSON.stringify({ text, reply_to_message_id: replyToId }),
     }),
 
-  updateStream: async (initData: string, payload: { isLive?: boolean; title?: string; category?: string }) => {
-    if (payload.title) await requestMiniAppApi<any>('/api/tg/stream/title', initData, {
-      method: 'POST', body: JSON.stringify({ title: payload.title }),
-    });
-    if (payload.category) return requestMiniAppApi<any>('/api/tg/stream/category', initData, {
-      method: 'POST', body: JSON.stringify({ name: payload.category }),
-    });
-    return { ok: true, data: null, status: 200 } as ApiResult<any>;
+  updateStream: async (initData: string, title: string, category: string) => {
+    const base = initData ? '/api/tg' : '/api';
+    let match;
+    if (category) {
+      const search = await requestMiniAppApi<any>(base + '/categories/search?q=' + encodeURIComponent(category), initData);
+      if (!search.ok) return { error: search.error };
+      match = search.data.items?.find((item: any) => item.name?.toLowerCase() === category.toLowerCase());
+      if (!match?.id) return { error: 'نام دقیق دسته‌بندی Kick را وارد کنید.' };
+    }
+    const post = (path: string, body: object) => requestMiniAppApi<any>(base + '/stream/' + path, initData,
+      { method: 'POST', body: JSON.stringify(body) });
+    let savedTitle;
+    if (title) {
+      const result = await post('title', { title });
+      if (!result.ok || !result.data?.title) return { error: result.error || 'عنوان ذخیره نشد' };
+      savedTitle = result.data.title;
+    }
+    if (match) {
+      const result = await post('category', { category_id: match.id, name: match.name });
+      if (!result.ok || !result.data?.ok) return { title: savedTitle,
+        error: (savedTitle ? 'عنوان ذخیره شد، اما دسته‌بندی تغییر نکرد. ' : '') + (result.error || 'خطای دسته‌بندی') };
+    }
+    return { title: savedTitle, category: match?.name };
   },
 
   drawRaffle: (_initData: string) =>

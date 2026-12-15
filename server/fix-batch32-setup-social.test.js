@@ -94,3 +94,31 @@ test('POST /api/setup حساب‌های نمایشی demo را ذخیره نمی
   const unknown = await request('POST', '/api/setup', { somethingElse: true });
   assert.equal(unknown.status, 400);
 });
+
+test('Telegram preferences survive reload and reject unsupported or malformed changes', async () => {
+  const put = patch => request('PUT', '/api/telegram/preferences', patch);
+  assert.equal((await put({ notifyStreamStart: true, notifyDonations: true })).status, 200);
+  assert.equal((await put({ minDonationAlert: 0, notifyStreamStart: false })).status, 200);
+  for (const patch of [{ connected: true }, { notifyDonations: 'false' }, { minDonationAlert: -1 }]) {
+    assert.equal((await put(patch)).status, 400);
+  }
+  const result = JSON.parse((await request('GET', '/api/telegram')).body);
+  assert.equal(result.linked, false);
+  assert.deepEqual(result.preferences, { notifyStreamStart: false, notifyDonations: true, minDonationAlert: 0 });
+});
+
+test('Goal and gateway persist independently and rejected saves preserve the previous values', async () => {
+  const setup = patch => request('POST', '/api/setup', patch);
+  const platform = value => request('PUT', '/api/donations/settings', { platform: value });
+  assert.equal((await platform('both')).status, 200);
+  assert.equal((await setup({ donofaGoalTitle: 'هدف', donofaGoalTarget: 120000 })).status, 200);
+  assert.equal((await platform('invalid')).status, 400);
+  assert.equal((await setup({ donofaGoalTarget: -1 })).status, 400);
+  const saved = JSON.parse((await request('GET', '/api/donations/settings')).body);
+  assert.equal(saved.platform, 'both');
+  assert.equal(saved.goal_title, 'هدف');
+  assert.equal(saved.goal_target, 120000);
+  for (const patch of [{ action: 'sync_donofa' }, { action: 'test_telegram' }, { chatroom_id: 'invalid' }, { reymitToken: '' }]) {
+    assert.ok((await setup(patch)).status >= 400);
+  }
+});

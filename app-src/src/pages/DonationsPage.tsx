@@ -74,6 +74,8 @@ export function DonationsPage() {
 
   const [goalTitle, setGoalTitle] = useState(donationGoal.title);
   const [goalTarget, setGoalTarget] = useState(donationGoal.targetAmount);
+  React.useEffect(() => setGoalTitle(donationGoal.title), [donationGoal.title]);
+  React.useEffect(() => setGoalTarget(donationGoal.targetAmount), [donationGoal.targetAmount]);
   const [apiKey, setApiKey] = useState('');
   const [syncing, setSyncing] = useState(false);
 
