@@ -69,3 +69,15 @@ test('create/update/remove validate and live_only defaults to live-only', () => 
   assert.equal(timers.remove(A, id), true);
   assert.throws(() => timers.remove(A, id), /تایمر پیدا نشد/);
 });
+
+test('timer respects the number of new visible chat messages since its last send', () => {
+  const id = timers.create(A, { name: 'threshold', message: 'test', interval_sec: 60, live_only: false });
+  db.prepare('UPDATE timers SET min_messages = 2, last_sent = ? WHERE id = ?').run(now, id);
+  const add = db.prepare("INSERT INTO chat_messages(id, channel_id, sender_id, username, content, created_at) VALUES (?, ?, 1, 'test', 'hello', ?)");
+  const ready = () => timers.dueTimers(A, now + 120000).some(t => t.id === id);
+  add.run('old', A, now - 1);
+  add.run('first', A, now + 1);
+  assert.equal(ready(), false);
+  add.run('second', A, now + 2);
+  assert.equal(ready(), true);
+});

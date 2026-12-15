@@ -52,6 +52,11 @@ function ComingSoonSection({ title }: { title: string }) {
   );
 }
 
+
+function Loading() {
+  return <div role="status" className="p-8 text-center text-sm text-[var(--text-secondary)]">در حال دریافت اطلاعات…</div>;
+}
+
 function AppRouter() {
   const { page } = usePatogh();
 
@@ -122,12 +127,12 @@ function AppRouter() {
 
       {page === 'landing' && <LandingPage />}
       {page === 'login' && <LoginPage />}
-      {page === 'public' && <Suspense fallback={null}><PublicPages /></Suspense>}
-      {page === 'miniapp' && <Suspense fallback={null}><TelegramMiniAppPage /></Suspense>}
-      {page === 'admin' && <Suspense fallback={null}><AdminPanelPage /></Suspense>}
-      {page === 'obs-monitor' && <Suspense fallback={null}><ObsMonitorDockPage /></Suspense>}
-      {page === 'raffle-overlay' && <Suspense fallback={null}><RaffleOverlayPage /></Suspense>}
-      {page === 'not-found' && <Suspense fallback={null}><NotFoundPage /></Suspense>}
+      {page === 'public' && <Suspense fallback={<Loading />}><PublicPages /></Suspense>}
+      {page === 'miniapp' && <Suspense fallback={<Loading />}><TelegramMiniAppPage /></Suspense>}
+      {page === 'admin' && <Suspense fallback={<Loading />}><AdminPanelPage /></Suspense>}
+      {page === 'obs-monitor' && <Suspense fallback={<Loading />}><ObsMonitorDockPage /></Suspense>}
+      {page === 'raffle-overlay' && <Suspense fallback={<Loading />}><RaffleOverlayPage /></Suspense>}
+      {page === 'not-found' && <Suspense fallback={<Loading />}><NotFoundPage /></Suspense>}
       {!isChromeless && (
         <LayoutShell>
           <AnimatePresence mode="wait">
@@ -138,7 +143,7 @@ function AppRouter() {
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.18, ease: 'easeOut' }}
             >
-              <Suspense fallback={null}>{renderDashboardView()}</Suspense>
+              <Suspense fallback={<Loading />}>{renderDashboardView()}</Suspense>
             </motion.div>
           </AnimatePresence>
         </LayoutShell>

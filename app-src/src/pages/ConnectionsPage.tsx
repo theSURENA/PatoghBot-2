@@ -1,3 +1,4 @@
+import { TelegramLink } from '../components/TelegramLink';
 import React, { useState } from 'react';
 import {
   Check,
@@ -45,12 +46,27 @@ export function ConnectionsPage() {
     updateObsDockConfig,
     saveChatroomSetup,
     rotateMonitorToken,
+    session,
     sendTelegramTest,
     setPage,
     showToast,
   } = usePatogh();
 
+  const [listening, setListening] = useState<boolean | null>(null);
+  React.useEffect(() => {
+    if (session.isDemo) return;
+    let stopped = false;
+    const check = async () => {
+      const res = await fetch('/api/chat/status', { signal: AbortSignal.timeout(8000) }).catch(() => null);
+      const data = res?.ok ? await res.json().catch(() => null) : null;
+      if (!stopped) setListening(data ? Boolean(data.listening && data.chatroom_id) : null);
+    };
+    void check();
+    const timer = setInterval(() => { if (!document.hidden) void check(); }, 15000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [session.isDemo, connections.chatroomId]);
   const [chatroomId, setChatroomId] = useState(connections.chatroomId);
+  React.useEffect(() => setChatroomId(connections.chatroomId), [connections.chatroomId]);
   const [tgHandle, setTgHandle] = useState(connections.telegramHandle);
   const [copiedMod, setCopiedMod] = useState(false);
   const [copiedMon, setCopiedMon] = useState(false);
@@ -93,7 +109,9 @@ export function ConnectionsPage() {
             </span>
           </div>
           <p className="text-xs text-[var(--text-secondary)] leading-6">
-            احراز هویت رسمی بدون نیاز به رمز عبور و فیلترشکن از طریق درگاه امن پاتوق‌بات.
+            برای تمدید دسترسی، دوباره با حساب Kick وارد شوید.
+            {!session.isDemo && <span role="status" className="block">{listening === null ? 'وضعیت چت نامشخص است.' :
+              listening ? 'ارتباط سرور با چت Kick برقرار است و شناسه ثبت شده است.' : 'اتصال چت یا شناسهٔ اتاق را بررسی کنید.'}</span>}
           </p>
           <a
             href={KICK_OAUTH_START_URL}
@@ -155,6 +173,7 @@ export function ConnectionsPage() {
               {connections.telegramConnected ? 'متصل' : 'ثبت‌نشده'}
             </span>
           </div>
+        {session.isDemo ? <>
           <div className="flex gap-2">
             <input
               type="text"
@@ -172,6 +191,7 @@ export function ConnectionsPage() {
               ارسال پیام تست
             </AmberButton>
           </div>
+        </> : <TelegramLink />}
         </GlassCard>
 
         {/* Step 4 */}

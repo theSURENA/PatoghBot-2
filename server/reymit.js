@@ -186,6 +186,7 @@ function ingest(channelId, raw, live) {
     VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 'reymit')`)
     .run(channelId, n.externalId, n.donor, n.amount, n.message, knownAt || 0, knownAt ? 1 : 0);
   if (live) {
+    require('./telegram').notifyChannel(channelId, n).catch((e) => log('warn', 'telegram', e.message, channelId));
     realtime.publish(channelId, 'donation', {
       donor: n.donor, amount: n.amount, message: n.message,
       at: knownAt, created_at: knownAt, time_known: knownAt ? 1 : 0, source: 'reymit',

@@ -215,10 +215,11 @@ test('per-streamer feature toggle only disables feature for that streamer', asyn
   });
   assert.equal(dis.status, 200);
 
-  const songA = await httpCall('POST', '/api/songs', { cookie: cookieA, body: { title: 'Track A' } });
+  const track = { video: { video_id: 'testTrack01', title: 'Local track', duration_sec: 90 } };
+  const songA = await httpCall('POST', '/api/songs', { cookie: cookieA, body: track });
   assert.equal(songA.status, 403);
 
-  const songB = await httpCall('POST', '/api/songs', { cookie: cookieB, body: { title: 'Track B' } });
+  const songB = await httpCall('POST', '/api/songs', { cookie: cookieB, body: track });
   assert.equal(songB.status, 200);
 
   await httpCall('PATCH', `/admin/api/streamers/${A}/feature`, {

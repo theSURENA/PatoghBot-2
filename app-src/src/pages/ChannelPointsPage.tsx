@@ -17,8 +17,7 @@ const REWARD_ICONS = {
 
 export function ChannelPointsPage() {
   const {
-    session,
-    channelRewards,
+    rewardError, session, channelRewards,
     addChannelReward,
     updateChannelReward,
     deleteChannelReward,
@@ -101,6 +100,7 @@ export function ChannelPointsPage() {
 
   return (
     <div className="space-y-6">
+      {!session.isDemo && rewardError && <p role="alert" className="glass-panel p-4 text-sm rounded-xl">{rewardError}</p>}
       {/* Top Rewards Selector + Quick Add */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <GlassCard className="lg:col-span-4 space-y-3.5">
@@ -137,7 +137,7 @@ export function ChannelPointsPage() {
                 className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
               />
               <select
-                value={iconKey}
+                disabled={!session.isDemo} title="آیکون سفارشی فقط در پیش‌نمایش" value={iconKey}
                 onChange={(e) => setIconKey(e.target.value as ChannelPointReward['iconKey'])}
                 className="glass-input w-full rounded-xl px-2 py-2"
               >
@@ -261,7 +261,7 @@ export function ChannelPointsPage() {
               <div>
                 <label className="block text-[10px] text-[var(--text-muted)] mb-1">آیکون کارت</label>
                 <select
-                  value={editIconKey}
+                  disabled={!session.isDemo} title="آیکون سفارشی فقط در پیش‌نمایش" value={editIconKey}
                   onChange={(e) => setEditIconKey(e.target.value as ChannelPointReward['iconKey'])}
                   className="glass-input w-full rounded-xl px-3 py-2"
                 >

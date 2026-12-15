@@ -58,5 +58,9 @@ test('yalda: homepage carries banner above headline, garland, corners, pins', ()
   assert.ok(css.includes('.yalda-only[hidden]{display:none!important}'));
   const pkg = JSON.parse(read('package.json'));
   assert.ok(pkg.scripts.check.includes('node --check public/js/yalda.js'));
-  assert.ok(pkg.scripts.test.includes('server/fix-batch20.test.js'));
+  assert.equal(pkg.scripts.test, 'node scripts/test-server.js');
+  const files = require('../scripts/test-server');
+  for (const name of ['fix-batch20', 'chatroom', 'emotes', 'monitor-ui']) {
+    assert.ok(files.includes('server/' + name + '.test.js'));
+  }
 });

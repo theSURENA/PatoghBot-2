@@ -69,11 +69,13 @@ export function DonationsPage() {
     submitDonofaApiKey,
     syncDonofaNow,
     resetCurrentStreamDonations,
-    addDemoDonation,
+    session, addDemoDonation,
   } = usePatogh();
 
   const [goalTitle, setGoalTitle] = useState(donationGoal.title);
   const [goalTarget, setGoalTarget] = useState(donationGoal.targetAmount);
+  React.useEffect(() => setGoalTitle(donationGoal.title), [donationGoal.title]);
+  React.useEffect(() => setGoalTarget(donationGoal.targetAmount), [donationGoal.targetAmount]);
   const [apiKey, setApiKey] = useState('');
   const [syncing, setSyncing] = useState(false);
 
@@ -256,17 +258,20 @@ export function DonationsPage() {
               </div>
             </div>
 
-            <GlassButton
+             {session.isDemo && (<>
+             <GlassButton
               onClick={resetCurrentStreamDonations}
               className="min-h-[34px] px-3 py-1 text-xs"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               شروع استریم جدید
             </GlassButton>
+          </>)}
           </div>
         </div>
 
-        {/* Quick test donation trigger */}
+         {session.isDemo && (<>
+         {/* Quick test donation trigger */}
         <div className="glass-panel rounded-2xl p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
           <input
             type="text"
@@ -299,6 +304,7 @@ export function DonationsPage() {
           </AmberButton>
         </div>
 
+          </>)}
         {currentStreamDonations.length === 0 ? (
           <div className="glass-panel rounded-2xl p-6 text-center text-xs text-[var(--text-muted)]">
             در این استریم هنوز دونیتی ثبت نشده است؛ پس از واریز، اینجا نمایش داده می‌شود.

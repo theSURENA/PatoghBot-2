@@ -56,7 +56,7 @@ function getAudioContext(): AudioContext | null {
 
 export function RafflePollPage() {
   const {
-    raffle,
+    session, raffle,
     leaderboard,
     startRaffle,
     updateRaffleConfig,
@@ -253,7 +253,7 @@ export function RafflePollPage() {
     }
   };
 
-  const handleSpinDraw = () => {
+  const handleSpinDraw = async () => {
     if (raffle.entries.length === 0 || spinning) return;
 
     // Select weighted winners beforehand so the wheel lands accurately on the primary winner
@@ -262,7 +262,13 @@ export function RafflePollPage() {
     const remaining = [...pool];
     const picked: string[] = [];
 
-    for (let i = 0; i < targetCount && remaining.length > 0; i += 1) {
+    if (!session.isDemo) {
+      setSpinning(true);
+      const winner = await drawRaffleWinner();
+      if (!winner) { setSpinning(false); return; }
+      picked.push(winner);
+    }
+    for (let i = 0; session.isDemo && i < targetCount && remaining.length > 0; i += 1) {
       const weights = remaining.map((user) => {
         if (raffle.weightingMode === 'sub-2x') {
           return user.includes('sara') || user.includes('mod') || user.includes('parsa') ? 2 : 1;
@@ -303,7 +309,7 @@ export function RafflePollPage() {
     scheduleSpinTicks();
 
     const finishTimer = window.setTimeout(() => {
-      drawRaffleWinner(picked);
+      if (session.isDemo) void drawRaffleWinner(picked);
       setSpinning(false);
       setStageCelebrationOpen(true);
       playWinnerFanfare();
@@ -312,14 +318,13 @@ export function RafflePollPage() {
     spinTimersRef.current.push(finishTimer);
   };
 
-  const handleCreatePoll = (e: React.FormEvent) => {
+  const handleCreatePoll = async (e: React.FormEvent) => {
     e.preventDefault();
     const opts = pollOptsRaw
       .split('\n')
       .map((s) => s.trim())
       .filter(Boolean);
-    createPoll(pollQuestion, opts);
-    setPollQuestion('');
+    if (await createPoll(pollQuestion, opts)) setPollQuestion('');
   };
 
   return (
@@ -411,7 +416,7 @@ export function RafflePollPage() {
               <div className="flex flex-wrap justify-center gap-2.5 w-full pt-1">
                 <AmberButton
                   onClick={handleSpinDraw}
-                  disabled={spinning || raffle.entries.length === 0}
+                  disabled={spinning || !raffle.active || raffle.entries.length === 0}
                   className="min-w-[210px]"
                 >
                   <Sparkles className="w-4 h-4" />
@@ -469,7 +474,8 @@ export function RafflePollPage() {
                   شروع دور جدید قرعه‌کشی
                 </GlassButton>
 
-                <div className="flex gap-2">
+                 {session.isDemo && (<>
+                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={demoEntry}
@@ -489,6 +495,7 @@ export function RafflePollPage() {
                     افزودن
                   </GlassButton>
                 </div>
+          </>)}
               </div>
 
               <p className="text-[11px] text-[var(--text-muted)]">
@@ -501,7 +508,8 @@ export function RafflePollPage() {
             </div>
           </GlassCard>
 
-          {/* Raffle Rules: Exclude previous, Multi-winner, Weighted Odds & Entries */}
+           {session.isDemo && (<>
+           {/* Raffle Rules: Exclude previous, Multi-winner, Weighted Odds & Entries */}
           <GlassCard className="space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
@@ -621,11 +629,13 @@ export function RafflePollPage() {
               )}
             </div>
           </GlassCard>
+          </>)}
         </div>
 
         {/* Right Column: OBS Overlay Link, Winner History, Live Poll */}
         <div className="lg:col-span-5 space-y-6">
-          {/* OBS Wheel Link Card */}
+           {session.isDemo && (<>
+           {/* OBS Wheel Link Card */}
           <GlassCard className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
@@ -687,6 +697,7 @@ export function RafflePollPage() {
             </div>
           </GlassCard>
 
+          </>)}
           {/* Winner History */}
           <GlassCard className="space-y-4">
             <div className="flex items-center justify-between gap-2">
@@ -694,7 +705,7 @@ export function RafflePollPage() {
                 <History className="w-4 h-4 text-[var(--accent-ink)]" />
                 تاریخچه‌ی برنده‌ها
               </h3>
-              {raffle.winnerHistory.length > 0 && (
+              {session.isDemo && raffle.winnerHistory.length > 0 && (
                 <button
                   type="button"
                   onClick={clearRaffleHistory}
@@ -767,10 +778,10 @@ export function RafflePollPage() {
                     <div className="flex items-center justify-between text-xs">
                       <button
                         type="button"
-                        onClick={() => votePollOption(opt.id)}
+                        disabled={!session.isDemo} onClick={() => votePollOption(opt.id)}
                         className="font-semibold text-[var(--text-primary)] hover:text-[var(--accent-ink)]"
                       >
-                        {formatFaNumber(idx + 1)}. {opt.label} (+۱ رای تست)
+                        {formatFaNumber(idx + 1)}. {opt.label} {session.isDemo && '(+۱ رای تست)'}
                       </button>
                       <span className="font-bold text-[var(--accent-ink)] tabular-nums">
                         {formatFaNumber(opt.percent)}٪ ({formatFaNumber(opt.votes)})

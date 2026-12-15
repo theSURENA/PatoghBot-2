@@ -1,5 +1,8 @@
+import { useStudioCommands } from './useStudioCommands';
+import { spaStepsToServer, serverStepsToSpa } from '../api/rewardSteps';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { patoghApi } from '../api/client';
+import { miniAppApi } from '../api/miniapp';
+import { channelPost, patoghApi, requestApi } from '../api/client';
 import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
 import {
   adminApi,
@@ -13,11 +16,9 @@ import {
   DEMO_ADMIN_STREAMERS,
   DEMO_AUDIT_LOG,
   DEMO_BUG_REPORTS,
-  DEMO_BUILTIN_COMMANDS,
   DEMO_CHANNEL_POINTS,
   DEMO_CHAT_MESSAGES,
   DEMO_CONNECTIONS,
-  DEMO_CUSTOM_COMMANDS,
   DEMO_DIRECTORY_STREAMERS,
   DEMO_DONATIONS,
   DEMO_DONATION_GOAL,
@@ -40,7 +41,6 @@ import {
   DEMO_STREAM_META,
   DEMO_TELEGRAM,
   DEMO_TICKETS,
-  DEMO_TIMERS,
   DEMO_VIEWER_QUEUE,
   DEMO_WIDGETS,
 } from '../data/demoData';
@@ -103,6 +103,11 @@ export interface ToastItem {
   kind: 'success' | 'info' | 'error';
 }
 
+const telegramDefaults: TelegramConfig = {
+  connected: false, handle: '', notifyStreamStart: false, notifyStreamOffline: true,
+  notifyDonations: false, notifyWeeklyReport: false, allowBotQuickCommands: true, minDonationAlert: 20000,
+};
+
 interface PatoghContextValue {
   theme: ThemeMode;
   toggleTheme: () => void;
@@ -119,6 +124,7 @@ interface PatoghContextValue {
   dismissToast: (id: string) => void;
 
   session: UserSession;
+  loadingSession: boolean;
   hasActiveSession: boolean;
   backendReachable: boolean;
   adminViewingChannel: string | null;
@@ -134,11 +140,12 @@ interface PatoghContextValue {
 
   streamMeta: StreamMeta;
   peakViewers: number;
+  applyMiniAppStatus: (data: any) => void;
   refreshControlRoom: () => Promise<void>;
-  updateStreamMeta: (title: string, category: string) => Promise<void>;
+  updateStreamMeta: (title: string, category: string) => Promise<boolean>;
   toggleStreamLive: () => void;
   chatMessages: ChatMessage[];
-  sendChatMessage: (text: string, replyTo?: ChatMessage['replyTo']) => void;
+  sendChatMessage: (text: string, replyTo?: ChatMessage['replyTo']) => Promise<boolean>;
   togglePinMessage: (id: string) => void;
   deleteChatMessage: (id: string) => void;
   timeoutChatUser: (username: string, minutes: number) => void;
@@ -155,8 +162,8 @@ interface PatoghContextValue {
     role: CustomCommand['role'],
     cooldownSec: number,
     minMessages?: number
-  ) => Promise<void>;
-  updateCustomCommand: (id: string, patch: Partial<Omit<CustomCommand, 'id' | 'usageCount'>>) => Promise<void>;
+  ) => Promise<boolean>;
+  updateCustomCommand: (id: string, patch: Partial<Omit<CustomCommand, 'id' | 'usageCount'>>) => Promise<boolean>;
   toggleCustomCommand: (id: string) => Promise<void>;
   deleteCustomCommand: (id: string) => Promise<void>;
   toggleBuiltinCommand: (id: string) => Promise<void>;
@@ -168,8 +175,8 @@ interface PatoghContextValue {
   ) => Promise<void>;
 
   timers: ChatTimer[];
-  addTimer: (timer: Omit<ChatTimer, 'id'>) => Promise<void>;
-  updateTimer: (id: string, patch: Partial<Omit<ChatTimer, 'id'>>) => Promise<void>;
+  addTimer: (timer: Omit<ChatTimer, 'id'>) => Promise<boolean>;
+  updateTimer: (id: string, patch: Partial<Omit<ChatTimer, 'id'>>) => Promise<boolean>;
   toggleTimer: (id: string) => Promise<void>;
   deleteTimer: (id: string) => Promise<void>;
 
@@ -195,6 +202,7 @@ interface PatoghContextValue {
   pickNextViewerFromQueue: () => void;
   clearViewerQueue: () => void;
 
+  rewardError: string;
   channelRewards: ChannelPointReward[];
   addChannelReward: (reward: Omit<ChannelPointReward, 'id'>) => void;
   updateChannelReward: (id: string, patch: Partial<Omit<ChannelPointReward, 'id'>>) => void;
@@ -213,13 +221,13 @@ interface PatoghContextValue {
   startRaffle: (prize: string, keyword: string) => void;
   updateRaffleConfig: (patch: Partial<Pick<RaffleState, 'prize' | 'keyword' | 'excludePreviousWinners' | 'winnerCount' | 'weightingMode'>>) => void;
   addDemoRaffleEntry: (username: string) => void;
-  drawRaffleWinner: (chosenWinner?: string | string[]) => void;
+  drawRaffleWinner: (chosenWinner?: string | string[]) => Promise<string | undefined>;
   closeRaffle: () => void;
   regenerateRaffleToken: () => void;
   clearRaffleHistory: () => void;
 
   poll: PollState;
-  createPoll: (question: string, options: string[]) => void;
+  createPoll: (question: string, options: string[]) => Promise<boolean>;
   votePollOption: (optionId: string) => void;
   closePoll: () => void;
 
@@ -377,52 +385,6 @@ function getInitialPage(): AppPage {
 }
 
 
-// --- Channel-points action-step mapping (SPA editor <-> server contract) ---
-// The editor speaks {kind, content, delaySec}; the server/overlay contract
-// is {type, template/source, delay_ms}. Sending editor steps raw made every
-// action-chain save fail validation (400) while the UI toasted success.
-const SERVER_POS: Record<string, string> = {
-  'top-right': 'top-end', 'top-center': 'top', 'top-left': 'top-start',
-  center: 'center', 'bottom-right': 'bottom-end', 'bottom-center': 'bottom', 'bottom-left': 'bottom-start',
-};
-const SPA_POS: Record<string, ActionStep['position']> = {
-  'top-end': 'top-right', top: 'top-center', 'top-start': 'top-left',
-  center: 'center', 'bottom-end': 'bottom-right', bottom: 'bottom-center', 'bottom-start': 'bottom-left',
-};
-function spaStepsToServer(steps: ActionStep[]) {
-  return steps.map((st) => {
-    const type = st.kind === 'audio' ? 'sound' : st.kind;
-    const base: any = {
-      id: st.id, type, enabled: true,
-      delay_ms: Math.round((st.delaySec || 0) * 1000),
-      duration_ms: Math.round((st.durationSec || 4) * 1000),
-      position: SERVER_POS[st.position] || 'center',
-      animation_in: st.animation === 'glass-bloom' ? 'pop' : st.animation,
-      animation_out: 'fade',
-    };
-    if (['text', 'tts', 'chat'].includes(type)) base.template = st.content || st.title || 'پاداش اجرا شد!';
-    else if (type === 'webhook') base.url = st.content;
-    else if (type === 'sound' && !/^https:\/\//.test(st.content || '')) {
-      base.source = { kind: 'builtin', value: ['ding','pop','coin','fanfare','alert','chime'].includes(st.content) ? st.content : 'ding' };
-    } else base.source = { kind: 'url', value: st.content };
-    return base;
-  });
-}
-function serverStepsToSpa(action: any): ActionStep[] {
-  const steps = Array.isArray(action?.steps) ? action.steps : [];
-  return steps.map((st: any, i: number) => ({
-    id: String(st.id || `step-${i + 1}`),
-    kind: (st.type === 'sound' ? 'audio' : st.type) as ActionStep['kind'],
-    title: st.template || st.source?.value || st.url || st.type || '',
-    content: st.template || st.source?.value || st.url || '',
-    delaySec: Math.round((st.delay_ms || 0) / 1000),
-    durationSec: Math.max(1, Math.round((st.duration_ms || 4000) / 1000)),
-    position: SPA_POS[st.position] || 'center',
-    scalePercent: 100,
-    animation: (['fade','slide','pop'].includes(st.animation_in) ? st.animation_in : 'glass-bloom') as ActionStep['animation'],
-  }));
-}
-
 export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'dark';
@@ -437,6 +399,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const [session, setSession] = useState<UserSession>(DEMO_SESSION);
+  const [loadingSession, setLoadingSession] = useState(true);
   const [hasActiveSession, setHasActiveSession] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.localStorage.getItem('patogh_demo_session') === '1';
@@ -451,9 +414,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [quickCommands, setQuickCommands] = useState<string[]>(['!دلار', '!تایم', '!شرکت', '!رای', '!دیسکورد']);
   const [events, setEvents] = useState<StreamEvent[]>(DEMO_EVENTS);
 
-  const [customCommands, setCustomCommands] = useState<CustomCommand[]>(DEMO_CUSTOM_COMMANDS);
-  const [builtinCommands, setBuiltinCommands] = useState<BuiltinCommand[]>(DEMO_BUILTIN_COMMANDS);
-  const [timers, setTimers] = useState<ChatTimer[]>(DEMO_TIMERS);
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardUser[]>(DEMO_LEADERBOARD);
   const [shopItems, setShopItems] = useState<ShopItem[]>(DEMO_SHOP_ITEMS);
@@ -461,6 +421,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [prediction, setPrediction] = useState<PredictionState>(DEMO_PREDICTION);
   const [viewerQueue, setViewerQueue] = useState<ViewerQueueItem[]>(DEMO_VIEWER_QUEUE);
 
+  const [rewardError, setRewardError] = useState('');
   const [channelRewards, setChannelRewards] = useState<ChannelPointReward[]>(DEMO_CHANNEL_POINTS);
   const [gifTiers, setGifTiers] = useState<GifDonationTier[]>(DEMO_GIF_DONATIONS);
 
@@ -577,6 +538,20 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     [session.channel, session.role]
   );
 
+  const {
+    customCommands, setCustomCommands, builtinCommands, setBuiltinCommands, timers, setTimers,
+    addCustomCommand,
+    updateCustomCommand,
+    toggleCustomCommand,
+    deleteCustomCommand,
+    toggleBuiltinCommand,
+    updateBuiltinCommand,
+    addTimer,
+    updateTimer,
+    toggleTimer,
+    deleteTimer,
+  } = useStudioCommands(session, showToast, appendAudit);
+
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -638,7 +613,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         services:
           res.data.services && res.data.services.length > 0
             ? res.data.services
-            : DEMO_SERVICE_STATUS.services,
+            : [],
       });
     } else {
       setServiceStatus((prev) => ({ ...prev, source: 'demo' }));
@@ -661,6 +636,24 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    let hasAnnouncement = false;
+    function resetPreview() {
+      if (!hasAnnouncement) setAdminBroadcast(prev => ({ ...prev, active: false }));
+      setRaffle({ ...DEMO_RAFFLE, active: false, entries: [], prize: '', winnerHistory: [], obsOverlayToken: '', excludePreviousWinners: false });
+      setPoll({ active: false, question: '', options: [], command: '!رای' });
+      setPrediction({ id: '', title: '', status: 'resolved', winnerOptionId: null, options: [] });
+      setSettings(prev => ({ ...prev, socials: { instagram: '', x: '', telegram: '', youtube: '', discord: '', twitch: '' },
+        welcomeMessage: '', donationThanksTemplate: '', pointsPer5Min: 0, dailyBonusPoints: 0 }));
+      setCustomCommands([]); setTimers([]); setBuiltinCommands([]); setModerators([]); setWidgets([]);
+      setViewerQueue([]); setPeakViewers(0); setLeaderboard([]); setTopDonors([]); setReports(EMPTY_REPORTS);
+      setNowPlaying(null); setSongQueue([]); setSongPlaying(false); setNotifications([]); setAuditLog([]);
+      setChannelRewards([]); setGifTiers([]); setShopItems([]); setTickets([]); setBugReports([]);
+      setOnboarding(prev => ({ ...prev, donationConnected: false, modVerified: false }));
+      setConnections({ kickConnected: false, botIsMod: false, chatroomId: '', telegramConnected: false,
+        telegramHandle: '', donofaConnected: false, reymitConnected: false, obsDisplayToken: '', obsMonitorToken: '' });
+      setDonationGoal({ title: 'هدف دونیت', currentAmount: 0, targetAmount: 0, lastSyncedAt: '',
+        hasApiKeyConfigured: false, hasReymitTokenConfigured: false, platform: 'donofa', donofaStatus: 'pending' });
+    }
     async function bootstrap() {
       const [meRes, statusRes, yaldaRes, announcementRes] = await Promise.all([
         patoghApi.getMe(),
@@ -675,6 +668,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       // Site header announcement comes from the server (admin-editable);
       // demo seed is only a fallback when the backend is unreachable.
       if (announcementRes.ok && announcementRes.data) {
+        hasAnnouncement = true;
         setAdminBroadcast(announcementRes.data);
       }
 
@@ -687,7 +681,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           services:
             statusRes.data.services && statusRes.data.services.length > 0
               ? statusRes.data.services
-              : DEMO_SERVICE_STATUS.services,
+              : [],
         });
       }
 
@@ -698,8 +692,12 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           const tgRes = await fetch('/api/tg/cockpit', { headers: { 'X-Telegram-Init-Data': tgInitData } });
           if (tgRes.ok) {
             const cock: any = await tgRes.json();
+            if (cancelled) return;
+            resetPreview();
+            applyMiniAppStatus(cock);
             setBackendReachable(true); setHasActiveSession(true);
-            setChatMessages(mapChat(cock.chat || []));
+            setTelegramConfig({ ...telegramDefaults, ...cock.telegram_preferences, connected: !!cock.permissions?.is_owner });
+            if (!cock.chat) setChatMessages([]);
             setEvents(mapEvents(cock.events || []));
             setDonations(mapDonations(cock.donations || [], cock.status?.started_at || null));
             if (cock.goal) setDonationGoal((prev) => ({ ...prev, title: cock.goal.title || prev.title,
@@ -707,7 +705,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
               targetAmount: cock.goal.target ?? cock.goal.target_amount ?? prev.targetAmount }));
             setStreamMeta((prev) => ({ ...prev, isLive: !!cock.status?.is_live,
               viewers: cock.status?.viewers ?? cock.counters?.viewers ?? 0,
-              title: cock.status?.title || prev.title, category: cock.status?.category_name || cock.status?.category || prev.category }));
+              title: cock.status?.title || '', category: cock.status?.category_name || '' }));
             const slug = cock.channel?.slug || 'streamer';
             setSession({ authenticated: true, isDemo: false, role: 'streamer', channel: slug,
               displayName: slug, avatarInitials: slug.slice(0, 2).toUpperCase(), plan: 'free' } as UserSession);
@@ -717,6 +715,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (meRes.ok && meRes.data && meRes.data.authenticated) {
+        resetPreview();
         const slug = meRes.data.channel?.slug || meRes.data.own_channel?.slug || 'streamer';
         setBackendReachable(true);
         setHasActiveSession(true);
@@ -732,7 +731,17 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setBuiltinCommands((prev) => prev.map((b) => ({ ...b })));
         setStreamMeta({ isLive: false, viewers: 0, title: '', category: '', viewersDelta: '', uptimeMinutes: 0 } as StreamMeta);
         setDonationGoal({ title: 'هدف دونیت', currentAmount: 0, targetAmount: 0, lastSyncedAt: '', hasApiKeyConfigured: false, hasReymitTokenConfigured: false, platform: 'donofa', donofaStatus: 'pending' });
-        const full = await patoghApi.getMeFull();
+        setTelegramConfig(telegramDefaults);
+        setBuiltinCommands([]);
+        const [full, builtin] = await Promise.all([patoghApi.getMeFull(), requestApi<any>('/api/commands/builtins')]);
+        if (cancelled) return;
+        if (Array.isArray(builtin.data?.items)) setBuiltinCommands(builtin.data.items.map((b: any) => ({
+          id: b.key, trigger: (b.prefix || '!') + b.name, description: b.description || '', enabled: b.enabled,
+          example: b.example || '', group: b.key.startsWith('social_') ? 'social' : /امتیاز|وفاداری/.test(b.category) ? 'points'
+            : /نرخ|بازار/.test(b.category) ? 'market' : /سرگرمی|بازی/.test(b.category) ? 'fun' : 'stream',
+          cooldownSec: b.cooldown_sec,
+          sampleReply: (b.aliases || []).map((a: string) => (b.prefix || '!') + a).join(' · '),
+        })));
         const planId = full.data?.plan?.id || meRes.data.channel?.plan || 'free';
         setSession({
           authenticated: true,
@@ -765,36 +774,46 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
             socials,
           }));
         }
-        setConnections((prev) => ({ ...prev, kickConnected: true, botIsMod: true,
+        setConnections((prev) => ({ ...prev, kickConnected: true, botIsMod: full.data?.settings?.bot_mod_status === 'verified',
+          chatroomId: String(full.data?.chatroom_id || ''), telegramConnected: false, telegramHandle: '', reymitConnected: false,
           donofaConnected: !!full.data?.donofa_ready, botConnected: !!full.data?.bot_connected } as ConnectionStatus));
 
-        const [dashRes, cockRes, cmdRes, timerRes, modRes, setupRes, notifRes, histRes, widRes, cpRes, gifRes, songRes, repRes, topRes, tgRes, donRes, rewRes, rafRes, socRes, monRes, ovlRes] =
+        const [dashRes, cockRes, cmdRes, timerRes, modRes, setupRes, notifRes, histRes, widRes, cpRes, gifRes, songRes, repRes, tgRes, donRes, rewRes, rafRes, socRes, monRes, ovlRes] =
           await Promise.all([
             patoghApi.getDashboard(), patoghApi.getCockpit(), patoghApi.getCommands(),
             patoghApi.getTimers(), patoghApi.getModerators(), patoghApi.getSetup(),
             patoghApi.getNotifications(), patoghApi.getHistory(), patoghApi.getWidgets(),
-            patoghApi.getChannelPoints(), patoghApi.getDonationGif(), patoghApi.getSongs(), patoghApi.getReports(), patoghApi.getTopDonors('month', 10), patoghApi.getTelegram(), patoghApi.getDonations(), patoghApi.getRewards(), patoghApi.getRaffles(), patoghApi.getSocialStats(), patoghApi.getMonitorToken(), patoghApi.getOverlayToken(),
+            patoghApi.getChannelPoints(), patoghApi.getDonationGif(), patoghApi.getSongs(), patoghApi.getReports(), patoghApi.getTelegram(), patoghApi.getDonations(), patoghApi.getRewards(), patoghApi.getRaffles(), patoghApi.getSocialStats(), patoghApi.getMonitorToken(), patoghApi.getOverlayToken(),
           ]);
         if (cancelled) return;
         const dash: any = dashRes.data; const cock: any = cockRes.data;
-        if (cock?.chat) setChatMessages(mapChat(cock.chat));
+        if (cock?.status) applyMiniAppStatus(cock);
+        if (!cock && !dash) showToast('دریافت داده‌های زنده ناموفق بود. اتصال را بررسی کنید.', 'error');
         if (dash?.events || cock?.events) setEvents(mapEvents(dash?.events || cock?.events));
         if (dash?.leaderboard) setLeaderboard(mapLeaderboard(dash.leaderboard));
         if (repRes.data?.stats) setReports(mapReports(repRes.data.stats));
         else if (dash?.stats) setReports(mapReports(dash.stats));
-        if (Array.isArray(topRes.data?.items)) setTopDonors(topRes.data.items.map((d: any) => ({ name: d.donor, total: d.total, count: d.count })));
-        if (dash?.donations || cock?.donations) setDonations(mapDonations(dash?.donations || cock?.donations));
+        if (dash?.donations || cock?.donations) setDonations(mapDonations(dash?.donations || cock?.donations, cock?.status?.started_at));
+        const synced = dash?.donofa_status || full.data?.donofa_status;
+        setConnections(prev => ({ ...prev, reymitConnected: !!dash?.reymit_status?.configured,
+          telegramConnected: !!tgRes.data?.linked }));
+        setDonationGoal(prev => ({ ...prev, platform: dash?.donation_platform || 'donofa',
+          hasReymitTokenConfigured: !!dash?.reymit_status?.configured,
+          hasApiKeyConfigured: !!full.data?.donofa_ready,
+          lastSyncedAt: synced?.last_sync_at ? faTime(synced.last_sync_at) : '',
+          donofaStatus: synced?.status === 'connected' ? 'connected' : 'pending' }));
         const goal = dash?.goal || cock?.goal;
         if (goal) setDonationGoal((prev) => ({ ...prev, title: goal.title || prev.title,
           currentAmount: goal.current ?? goal.current_amount ?? goal.amount ?? 0,
           targetAmount: goal.target ?? goal.target_amount ?? prev.targetAmount,
           hasApiKeyConfigured: !!full.data?.donofa_ready }));
         const counters = dash?.counters || cock?.counters;
+        if (counters) setReports(prev => ({ ...prev, today: { ...prev.today, followers: counters.followers_count ?? null } }));
         const status = cock?.status;
         setStreamMeta((prev) => ({ ...prev, isLive: !!(counters?.live ?? status?.is_live),
           viewers: counters?.viewers ?? status?.viewers ?? 0,
-          
-          title: status?.title || prev.title, category: status?.category || prev.category }));
+
+          title: status?.title || prev.title, category: status?.category_name || status?.category || prev.category }));
         if (cmdRes.data?.items) setCustomCommands(mapCommands(cmdRes.data.items));
         if (timerRes.data?.items) setTimers(mapTimers(timerRes.data.items));
         const mods = modRes.data?.items || modRes.data?.moderators || modRes.data;
@@ -807,6 +826,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           id: String(h.id), actor: h.actor || '', actorRole: h.role || 'streamer',
           action: h.details || h.action || '', timestamp: h.created_at ? faTime(h.created_at) : '' })));
         if (widRes.data?.widgets) setWidgets(mapWidgets(widRes.data.widgets));
+        setRewardError(cpRes.error || cpRes.data?.error || cpRes.data?.guidance || '');
         const rewards = cpRes.data?.rewards || cpRes.data?.items || [];
         if (Array.isArray(rewards)) setChannelRewards(rewards.map((r: any) => ({
           id: String(r.id), title: r.title || '', iconKey: (['flame', 'music', 'sparkles', 'mic', 'zap'].includes(r.icon_key) ? r.icon_key : 'sparkles'), cost: r.cost || 0,
@@ -827,12 +847,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
             setNowPlaying({ id: String(s.id), title: s.title || '', artist: s.channel || '',
               requestedBy: s.requested_by || '', duration: s.duration || '', url: s.url, coverTone: '#F5B544' }); }
         }
-        if (tgRes.data) setTelegramConfig((prev) => ({ ...prev, connected: !!tgRes.data.linked }));
+        if (tgRes.data) setTelegramConfig((prev) => ({ ...prev, ...tgRes.data.preferences, connected: !!tgRes.data.linked }));
         if (Array.isArray(donRes.data?.items)) setDonations(mapDonations(donRes.data.items, (donRes.data as any)?.stream?.started_at || null));
         if (Array.isArray(rewRes.data?.items)) setShopItems(rewRes.data.items.map((r: any) => ({
           id: String(r.id), title: r.name || '', description: r.description || '',
           cost: r.cost_points || 0, stock: r.stock ?? null, enabled: r.enabled !== false,
           category: 'تعامل چت', iconKey: 'gift', maxPerUser: 1, redemptions: 0 } as any)));
+        if (rafRes.data?.items) setRaffle(prev => ({ ...prev, winnerHistory: rafRes.data.items
+          .filter((a: any) => a.winner_username).map((a: any) => ({ id: String(a.id), username: a.winner_username,
+            prize: a.title, drawnAt: faTime(a.ended_at), weightMode: 'equal' })) }));
         if (rafRes.data?.active) { const a = rafRes.data.active;
           setRaffle((prev) => ({ ...prev, active: true, serverId: String(a.id),
             prize: a.title || prev.prize, keyword: a.keyword ? `!${a.keyword}` : prev.keyword,
@@ -841,20 +864,74 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setConnections((prev) => ({ ...prev,
           obsMonitorToken: monRes.data?.token || (monRes.data?.url ? String(monRes.data.url).split('token=')[1] : '') || '' } as ConnectionStatus));
         if (ovlRes.data?.token) setRaffle((prev) => ({ ...prev, obsOverlayToken: ovlRes.data.token }));
-        if (setupRes.data) setOnboarding((prev) => ({ ...prev,
-          modVerified: !!setupRes.data.bot_mod_verified || setupRes.data.steps?.mod?.done || prev.modVerified }));
+        setOnboarding(prev => ({ ...prev, firstWidgetCreated: !!widRes.data?.widgets?.length,
+          donationConnected: !!full.data?.donofa_ready || !!dash?.reymit_status?.configured,
+          modVerified: !!setupRes.data?.steps?.find((step: any) => step.id === 'bot_mod')?.done
+            || full.data?.settings?.bot_mod_status === 'verified' }));
       }
     }
-    void bootstrap();
+    void bootstrap().catch(() => {
+      if (!cancelled) showToast('دریافت اطلاعات کانال کامل نشد. صفحه را تازه کنید.', 'error');
+    }).finally(() => { if (!cancelled) setLoadingSession(false); });
     return () => {
       cancelled = true;
     };
   }, []);
 
+  const applyMiniAppStatus = useCallback((data: any) => {
+    if ('active_raffle' in data) {
+      const a = data.active_raffle;
+      setRaffle(prev => a ? { ...prev, active: true, serverId: String(a.id), winner: null, lastWinners: [],
+        prize: a.title, keyword: '!' + a.keyword, entries: (a.entries || []).map((e: any) => e.username) }
+        : prev.active ? { ...prev, active: false, serverId: undefined } : prev);
+    }
+    if ('active_poll' in data) {
+      const poll = data.active_poll;
+      setPoll(prev => poll ? { active: true, question: poll.question, command: '!رای', serverId: String(poll.id),
+        options: poll.options.map((o: any) => ({ ...o, id: String(o.index) })) }
+        : prev.active ? { ...prev, active: false } : prev);
+    }
+    if (data.counters) {
+      const c = data.counters;
+      setReports(prev => ({ ...prev, today: { ...prev.today, messages: c.chat_today ?? prev.today.messages,
+        followers: c.followers_count ?? null }}));
+      setPeakViewers(c.peak_viewers ?? data.status.viewers ?? 0);
+    }
+    if (data.goal) setDonationGoal(prev => ({ ...prev, title: data.goal.title, currentAmount: data.goal.current,
+      targetAmount: data.goal.target }));
+    const status = data.status;
+    setStreamMeta(prev => ({ ...prev, isLive: !!status.is_live, viewers: status.viewers ?? 0,
+      title: status.title || '', category: status.category_name || '' }));
+    if (data.songs && 'current' in data.songs) {
+      const song = data.songs.current;
+      setNowPlaying(prev => !song ? null : prev?.id === String(song.id) ? prev : {
+        id: String(song.id), title: song.title, artist: song.channel_title || '', durationSec: song.duration_sec,
+        requestedBy: song.requested_by || '', duration: '', coverTone: '#F5B544',
+      });
+    }
+    if (data.chat) {
+      const rows = data.pinned && !data.chat.some((m: any) => m.id === data.pinned.id)
+        ? [data.pinned, ...data.chat] : data.chat;
+      setChatMessages(mapChat(rows));
+    }
+    if (data.donations) {
+      const recent = mapDonations(data.donations, status.started_at);
+      setDonations(prev => {
+        if (recent.length < 10 || data.donations_source === 'public') return recent;
+        const seen = new Set(recent.map(d => d.platform + ':' + d.id));
+        const older = prev.filter(d => !seen.has(d.platform + ':' + d.id))
+          .map(d => ({ ...d, isCurrentStream: !!status.started_at && (d.createdAtMs || 0) >= status.started_at }));
+        return [...recent, ...older].slice(0, 100);
+      });
+    }
+    if (data.events) setEvents(mapEvents(data.events));
+  }, []);
+
   useEffect(() => {
-    if (session.isDemo || !session.authenticated) return;
+    if (loadingSession || session.isDemo || !session.authenticated) return;
     let stopped = false;
     let refreshTimer: number | undefined;
+    const tgInit = (window as any).Telegram?.WebApp?.initData;
     let refreshInFlight = false;
     let lastRefreshAt = 0;
     const refresh = async () => {
@@ -865,18 +942,23 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       refreshInFlight = true;
       lastRefreshAt = Date.now();
       try {
-      const [cock, dash] = await Promise.all([patoghApi.getCockpit(), patoghApi.getDashboard()]);
-      if (stopped) return;
-      if (cock.data?.chat) setChatMessages(mapChat(cock.data.chat));
-      if ((dash.data as any)?.events) setEvents(mapEvents((dash.data as any).events));
-      if ((dash.data as any)?.donations) setDonations(mapDonations((dash.data as any).donations));
-      const c = (dash.data as any)?.counters;
-      if (c) setStreamMeta((prev) => ({ ...prev, isLive: !!c.live, viewers: c.viewers ?? prev.viewers }));
+      if (tgInit) {
+        const { data } = await miniAppApi.getBootstrap(tgInit);
+        if (stopped || !data?.status) return;
+        applyMiniAppStatus(data);
+        return;
+      }
+      const cock = await patoghApi.getCockpit();
+      if (!stopped && cock.data?.status) applyMiniAppStatus(cock.data);
       } finally { refreshInFlight = false; }
     };
     const refreshSoon = () => {
-      window.clearTimeout(refreshTimer);
-      refreshTimer = window.setTimeout(() => void refresh(), 250);
+      if (refreshTimer !== undefined || document.hidden || stopped) return;
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = undefined;
+        if (refreshInFlight) refreshSoon();
+        else void refresh();
+      }, Math.max(250, 2005 - (Date.now() - lastRefreshAt)));
     };
     // Batch 30: live push over the existing /ws channel — chat, viewers,
     // donations and events land instantly instead of waiting for the poll.
@@ -888,12 +970,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       try {
         ws = new WebSocket(`${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`);
       } catch { wsRetry = window.setTimeout(connectWs, 5000); return; }
+      ws.onopen = refreshSoon;
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(String(ev.data || '{}'));
-          if (msg.type === 'viewers' && typeof msg.data?.viewers === 'number') {
-            setStreamMeta((prev) => ({ ...prev, isLive: true, viewers: msg.data.viewers }));
-          } else if (['chat', 'chat_update', 'donation', 'event', 'counters', 'pinned'].includes(msg.type)) {
+          if (msg.type === 'chat' && msg.data?.id && !document.hidden) {
+            const incoming = mapChat([msg.data])[0];
+            setChatMessages(prev => prev.some(m => m.id === incoming.id) ? prev : [...prev.slice(-149), incoming]);
+            refreshSoon();
+          } else if (msg.type === 'viewers' && typeof msg.data?.viewers === 'number') {
+            setStreamMeta(prev => ({ ...prev, viewers: msg.data.viewers }));
+            refreshSoon();
+          } else if (['chat', 'chat_update', 'donation', 'event', 'counters', 'pinned', 'songs', 'goal', 'poll', 'raffle', 'stream', 'status'].includes(msg.type)) {
             refreshSoon();
           }
         } catch { /* ignore malformed frames */ }
@@ -901,7 +989,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       ws.onclose = () => { if (!stopped) wsRetry = window.setTimeout(connectWs, 5000); };
       ws.onerror = () => { try { ws?.close(); } catch { /* noop */ } };
     };
-    connectWs();
+    if (!tgInit) connectWs();
     const id = setInterval(() => { if (!document.hidden) void refresh(); }, 10000);
     const onVis = () => { if (!document.hidden) void refresh(); };
     document.addEventListener('visibilitychange', onVis);
@@ -915,7 +1003,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('focus', onVis);
       try { ws?.close(); } catch { /* noop */ }
     };
-  }, [session.isDemo, session.authenticated]);
+  }, [loadingSession, session.isDemo, session.authenticated, applyMiniAppStatus]);
 
   const enterDemoMode = useCallback(
     (targetPage: AppPage = 'cockpit') => {
@@ -973,8 +1061,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     [setPage, showToast]
   );
 
-  const logout = useCallback(() => {
-    void patoghApi.logout();
+  const logout = useCallback(async () => {
+    if (!session.isDemo) {
+      const result = await patoghApi.logout();
+      if (!result.ok) return showToast(result.error || 'خروج انجام نشد.', 'error');
+    }
     setSession(DEMO_SESSION);
     setHasActiveSession(false);
     setAdminViewingChannel(null);
@@ -983,13 +1074,24 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }
     setPage('landing');
     showToast('از حساب کاربری خارج شدید.', 'info');
-  }, [setPage, showToast]);
+  }, [session.isDemo, setPage, showToast]);
 
-  const verifyBotModOnboarding = useCallback(() => {
+  const verifyBotModOnboarding = useCallback(async () => {
+    if (!session.isDemo) {
+      const result = await channelPost('/connection/verify', { force: true });
+      if (!result.ok || result.data?.mod_status !== 'verified') {
+        if (result.data?.mod_status === 'not_mod') {
+          setConnections(prev => ({ ...prev, botIsMod: false }));
+          setOnboarding(prev => ({ ...prev, modVerified: false }));
+        }
+        showToast(result.error || 'دسترسی مدیریت ربات هنوز تأیید نشده است.', 'error');
+        return;
+      }
+    }
     setOnboarding((prev) => ({ ...prev, modVerified: true }));
     setConnections((prev) => ({ ...prev, botIsMod: true }));
     showToast('دسترسی مدیر PATOGHbot در چت کانال تایید شد.', 'success');
-  }, [showToast]);
+  }, [session.isDemo, showToast]);
 
   const dismissOnboarding = useCallback(() => {
     setOnboarding((prev) => ({ ...prev, dismissed: true }));
@@ -1012,9 +1114,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       showToast('به‌روزرسانی اتاق کنترل انجام نشد؛ سرور پاسخ نداد.', 'error');
       return;
     }
-    if (cock?.chat) setChatMessages(mapChat(cock.chat));
+    if (cock?.status) applyMiniAppStatus(cock);
     if (dash?.events || cock?.events) setEvents(mapEvents(dash?.events || cock?.events));
-    if (dash?.donations || cock?.donations) setDonations(mapDonations(dash?.donations || cock?.donations));
+    if (dash?.donations || cock?.donations) setDonations(mapDonations(dash?.donations || cock?.donations, cock?.status?.started_at));
     const goal = dash?.goal || cock?.goal;
     if (goal) setDonationGoal((prev) => ({ ...prev, title: goal.title || prev.title,
       currentAmount: goal.current ?? goal.current_amount ?? goal.amount ?? 0,
@@ -1024,39 +1126,52 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     setStreamMeta((prev) => ({ ...prev,
       isLive: !!(counters?.live ?? status?.is_live ?? prev.isLive),
       viewers: counters?.viewers ?? status?.viewers ?? prev.viewers,
-      title: status?.title || prev.title, category: status?.category || prev.category }));
+      title: status?.title || prev.title, category: status?.category_name || status?.category || prev.category }));
     showToast('اطلاعات اتاق کنترل و آمار بینندگان به‌روزرسانی شد.', 'success');
   }, [refreshServiceStatus, session.isDemo, showToast]);
 
-  const updateStreamMeta = useCallback(
-    async (title: string, category: string) => {
-      if (!title.trim()) {
-        showToast('عنوان استریم نمی‌تواند خالی باشد.', 'error');
-        return;
-      }
-      setStreamMeta((prev) => ({
-        ...prev,
-        title: title.trim(),
-        category: category.trim() || prev.category,
-      }));
-      if (!session.isDemo) {
-        await patoghApi.postSetup({ streamTitle: title.trim(), streamCategory: category.trim() });
-      }
-      appendAudit(`عنوان استریم را به «${title.trim()}» تغییر داد`);
-      showToast('مشخصات استریم به‌روزرسانی شد.', 'success');
-    },
-    [appendAudit, session.isDemo, showToast]
-  );
+  const updateStreamMeta = useCallback(async (title: string, category: string) => {
+    title = title.trim();
+    category = category.trim();
+    if (!title) {
+      showToast('عنوان استریم نمی‌تواند خالی باشد.', 'error');
+      return false;
+    }
+    const result = session.isDemo ? { title, category, error: '' }
+      : await miniAppApi.updateStream((window as any).Telegram?.WebApp?.initData || '',
+          title === streamMeta.title ? '' : title, category === streamMeta.category ? '' : category);
+    setStreamMeta(prev => ({ ...prev, title: result.title || prev.title, category: result.category || prev.category }));
+    if (result.error) {
+      showToast(result.error, 'error');
+      return false;
+    }
+    if (!result.title && !result.category) {
+      showToast('تغییری برای ذخیره وجود ندارد.', 'info');
+      return false;
+    }
+    appendAudit('مشخصات استریم را تغییر داد');
+    showToast('مشخصات استریم به‌روزرسانی شد.', 'success');
+    return true;
+  }, [appendAudit, session.isDemo, showToast, streamMeta.title, streamMeta.category]);
 
   const toggleStreamLive = useCallback(() => {
+    if (!session.isDemo) return;
     setStreamMeta((prev) => ({ ...prev, isLive: !prev.isLive }));
     showToast('وضعیت پخش زنده به‌روزرسانی شد.', 'info');
-  }, [showToast]);
+  }, [session.isDemo, showToast]);
 
   const sendChatMessage = useCallback(
-    (text: string, replyTo?: ChatMessage['replyTo']) => {
+    async (text: string, replyTo?: ChatMessage['replyTo']) => {
       const trimmed = text.trim();
-      if (!trimmed) return;
+      if (!trimmed) return false;
+      if (!session.isDemo) {
+        const result = await channelPost('/chat/say', { text: trimmed, reply_to_message_id: replyTo?.id });
+        if (!result.ok || !result.data?.ok) {
+          showToast(result.error || 'ارسال پیام انجام نشد.', 'error');
+          return false;
+        }
+        return true;
+      }
       const msg: ChatMessage = {
         id: `m-${Date.now()}`,
         username: session.channel,
@@ -1113,34 +1228,51 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           }, 260);
         }
       }
+      return true;
     },
-    [builtinCommands, customCommands, raffle.active, raffle.keyword, raffle.prize, session]
+    [showToast, builtinCommands, customCommands, raffle.active, raffle.keyword, raffle.prize, session]
   );
 
   const togglePinMessage = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      let pinned: boolean | undefined;
+      if (!session.isDemo) {
+        const result = await channelPost('/chat/' + encodeURIComponent(id) + '/pin');
+        pinned = result.data?.pinned;
+        if (!result.ok) return showToast(result.error || 'تغییر پیام انجام نشد.', 'error');
+      }
       setChatMessages((prev) =>
-        prev.map((m) => (m.id === id ? { ...m, pinned: !m.pinned } : m))
+        prev.map((m) => (m.id === id ? { ...m, pinned: pinned ?? !m.pinned } : { ...m, pinned: false }))
       );
       showToast('وضعیت پین پیام به‌روزرسانی شد.', 'info');
     },
-    [showToast]
+    [session.isDemo, showToast]
   );
 
 
   const deleteChatMessage = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      if (!session.isDemo) {
+        const result = await channelPost('/chat/' + encodeURIComponent(id) + '/delete');
+        if (!result.ok) return showToast(result.error || 'تغییر پیام انجام نشد.', 'error');
+      }
       setChatMessages((prev) =>
         prev.map((m) => (m.id === id ? { ...m, deleted: true, pinned: false } : m))
       );
       appendAudit('یک پیام چت را حذف کرد');
       showToast('پیام از چت حذف شد.', 'info');
     },
-    [appendAudit, showToast]
+    [appendAudit, session.isDemo, showToast]
   );
 
   const timeoutChatUser = useCallback(
-    (username: string, minutes: number) => {
+    async (username: string, minutes: number) => {
+      if (!session.isDemo) {
+        const user_id = chatMessages.find(m => m.username === username)?.senderId;
+        if (!user_id) return showToast('شناسه کاربر در دسترس نیست.', 'error');
+        const res = await channelPost('/moderation/bans', { user_id, duration: minutes });
+        if (!res.ok) return showToast(res.error || 'محدودیت اعمال نشد.', 'error');
+      }
       setChatMessages((prev) =>
         prev.map((m) =>
           m.username === username ? { ...m, deleted: true, pinned: false } : m
@@ -1149,11 +1281,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       appendAudit(`کاربر ${username} را به مدت ${toPersianDigits(minutes)} دقیقه تایم‌اوت کرد`);
       showToast(`کاربر ${username} به مدت ${toPersianDigits(minutes)} دقیقه محدود شد.`, 'info');
     },
-    [appendAudit, showToast]
+    [session.isDemo, chatMessages, appendAudit, showToast]
   );
 
   const triggerTestAlert = useCallback(
     (label = 'آلرت آزمایشی روی صحنه') => {
+      if (!session.isDemo) {
+        const alert = widgets.find(w => w.enabled && w.kind === 'event-alerts');
+        if (!alert) return showToast('ابتدا در بخش ویجت‌ها یک هشدار فعال بسازید.', 'error');
+        void channelPost('/widgets/' + alert.id + '/test').then(r =>
+          showToast(r.ok ? 'هشدار آزمایشی ارسال شد.' : r.error || 'ارسال ناموفق بود.', r.ok ? 'success' : 'error'));
+        return;
+      }
       const newEvent: StreamEvent = {
         id: `ev-${Date.now()}`,
         type: 'system',
@@ -1164,203 +1303,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       setEvents((prev) => [newEvent, ...prev]);
       showToast('آلرت آزمایشی ارسال شد.', 'success');
     },
-    [showToast]
-  );
-
-  const addCustomCommand = useCallback(
-    async (
-      triggerRaw: string,
-      responseRaw: string,
-      role: CustomCommand['role'],
-      cooldownSec: number,
-      minMessages = 0
-    ) => {
-      const trigger = normalizeCommandTrigger(triggerRaw);
-      const response = responseRaw.trim();
-      if (!trigger || !response) {
-        showToast('نام دستور و متن پاسخ هر دو الزامی هستند.', 'error');
-        return;
-      }
-      const optimistic: CustomCommand = {
-        id: `cmd-${Date.now()}`,
-        trigger,
-        response,
-        enabled: true,
-        cooldownSec: Math.max(3, cooldownSec),
-        minMessages: Math.max(0, minMessages),
-        role,
-        usageCount: 0,
-      };
-      if (!session.isDemo) {
-        const res = await patoghApi.createCommand({ trigger, response, cooldownSec, role, minMessages });
-        if (res.ok && res.data) {
-          setCustomCommands((prev) => [{ ...res.data!, minMessages: Math.max(0, minMessages) }, ...prev]);
-          appendAudit(`دستور ${trigger} را ایجاد کرد`);
-          showToast(`دستور ${trigger} ذخیره شد.`, 'success');
-          return;
-        }
-        showToast(res.error || 'ذخیره‌ی دستور روی سرور انجام نشد.', 'error');
-        return;
-      }
-      setCustomCommands((prev) => [optimistic, ...prev]);
-      appendAudit(`دستور ${trigger} را ایجاد کرد`);
-      showToast(`دستور ${trigger} ایجاد شد.`, 'success');
-    },
-    [appendAudit, session.isDemo, showToast]
-  );
-
-  const updateCustomCommand = useCallback(
-    async (id: string, patch: Partial<Omit<CustomCommand, 'id' | 'usageCount'>>) => {
-      const normalizedTrigger = patch.trigger ? normalizeCommandTrigger(patch.trigger) : undefined;
-      setCustomCommands((prev) =>
-        prev.map((c) =>
-          c.id === id
-            ? {
-                ...c,
-                ...patch,
-                ...(normalizedTrigger ? { trigger: normalizedTrigger } : {}),
-              }
-            : c
-        )
-      );
-      if (!session.isDemo) {
-        await patoghApi.updateCommand(id, patch);
-      }
-      appendAudit('یک دستور سفارشی را ویرایش کرد');
-      showToast('تغییرات دستور ذخیره شد.', 'success');
-    },
-    [appendAudit, session.isDemo, showToast]
-  );
-
-  const toggleCustomCommand = useCallback(
-    async (id: string) => {
-      const target = customCommands.find((c) => c.id === id);
-      if (!target) return;
-      const nextEnabled = !target.enabled;
-      setCustomCommands((prev) =>
-        prev.map((c) => (c.id === id ? { ...c, enabled: nextEnabled } : c))
-      );
-      if (!session.isDemo) {
-        await patoghApi.updateCommand(id, { enabled: nextEnabled });
-      }
-    },
-    [customCommands, session.isDemo]
-  );
-
-  const deleteCustomCommand = useCallback(
-    async (id: string) => {
-      setCustomCommands((prev) => prev.filter((c) => c.id !== id));
-      if (!session.isDemo) {
-        await patoghApi.deleteCommand(id);
-      }
-      showToast('دستور حذف شد.', 'info');
-    },
-    [session.isDemo, showToast]
-  );
-
-  const toggleBuiltinCommand = useCallback(
-    async (id: string) => {
-      const target = builtinCommands.find((b) => b.id === id);
-      if (!target) return;
-      const nextEnabled = !target.enabled;
-      setBuiltinCommands((prev) =>
-        prev.map((b) => (b.id === id ? { ...b, enabled: nextEnabled } : b))
-      );
-      if (!session.isDemo) {
-        await patoghApi.updateCommand(id, { enabled: nextEnabled });
-      }
-      showToast(`${target.trigger} ${nextEnabled ? 'فعال' : 'غیرفعال'} شد.`, 'info');
-    },
-    [builtinCommands, session.isDemo, showToast]
-  );
-
-  const updateBuiltinCommand = useCallback(
-    async (
-      id: string,
-      patch: Partial<
-        Pick<BuiltinCommand, 'trigger' | 'description' | 'sampleReply' | 'enabled' | 'cooldownSec' | 'minMessages'>
-      >
-    ) => {
-      const normalizedTrigger = patch.trigger ? normalizeCommandTrigger(patch.trigger) : undefined;
-      setBuiltinCommands((prev) =>
-        prev.map((b) =>
-          b.id === id
-            ? {
-                ...b,
-                ...patch,
-                ...(normalizedTrigger ? { trigger: normalizedTrigger } : {}),
-              }
-            : b
-        )
-      );
-      if (!session.isDemo) {
-        await patoghApi.updateCommand(id, patch);
-      }
-      appendAudit('یک دستور پیش‌فرض فارسی را ویرایش کرد');
-      showToast('دستور پیش‌فرض به‌روزرسانی شد.', 'success');
-    },
-    [appendAudit, session.isDemo, showToast]
-  );
-
-  const addTimer = useCallback(
-    async (timerInput: Omit<ChatTimer, 'id'>) => {
-      if (!timerInput.name.trim() || !timerInput.message.trim()) {
-        showToast('عنوان و متن پیام تایمر الزامی است.', 'error');
-        return;
-      }
-      const created: ChatTimer = { ...timerInput, id: `tm-${Date.now()}`, lastSent: 'جدید' };
-      if (!session.isDemo) {
-        const res = await patoghApi.createTimer(timerInput);
-        if (res.ok && res.data) {
-          setTimers((prev) => [res.data!, ...prev]);
-          showToast('تایمر جدید ثبت شد.', 'success');
-          return;
-        }
-        showToast(res.error || 'ثبت تایمر روی سرور انجام نشد.', 'error');
-        return;
-      }
-      setTimers((prev) => [created, ...prev]);
-      showToast('تایمر جدید اضافه شد.', 'success');
-    },
-    [session.isDemo, showToast]
-  );
-
-  const updateTimer = useCallback(
-    async (id: string, patch: Partial<Omit<ChatTimer, 'id'>>) => {
-      setTimers((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-      if (!session.isDemo) {
-        await patoghApi.updateTimer(id, patch);
-      }
-      appendAudit('تنظیمات یک تایمر را ویرایش کرد');
-      showToast('تغییرات تایمر ذخیره شد.', 'success');
-    },
-    [appendAudit, session.isDemo, showToast]
-  );
-
-  const toggleTimer = useCallback(
-    async (id: string) => {
-      const target = timers.find((t) => t.id === id);
-      if (!target) return;
-      const nextEnabled = !target.enabled;
-      setTimers((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, enabled: nextEnabled } : t))
-      );
-      if (!session.isDemo) {
-        await patoghApi.updateTimer(id, { enabled: nextEnabled });
-      }
-    },
-    [session.isDemo, timers]
-  );
-
-  const deleteTimer = useCallback(
-    async (id: string) => {
-      setTimers((prev) => prev.filter((t) => t.id !== id));
-      if (!session.isDemo) {
-        await patoghApi.deleteTimer(id);
-      }
-      showToast('تایمر حذف شد.', 'info');
-    },
-    [session.isDemo, showToast]
+    [session.isDemo, widgets, showToast]
   );
 
   const addShopItem = useCallback(
@@ -1536,6 +1479,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         () => patoghApi.createChannelReward({ title: reward.title, cost: reward.cost, description: reward.description, enabled: reward.enabled, icon_key: reward.iconKey }),
         (data) => {
           const real = data?.reward;
+          if (!real?.id) {
+            setChannelRewards(prev => prev.filter(r => r.id !== tempId));
+            showToast('شناسه پاداش از Kick دریافت نشد.', 'error');
+            return;
+          }
           if (real?.id) {
             // Adopt Kick's real id — keeping the temp id made every later
             // edit/toggle/delete hit a non-existent reward and fail.
@@ -1557,9 +1505,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const updateChannelReward = useCallback(
     (id: string, patch: Partial<Omit<ChannelPointReward, 'id'>>) => {
-      let before: ChannelPointReward | undefined;
+      const before = channelRewards.find(r => r.id === id);
       setChannelRewards((prev) => prev.map((r) => {
-        if (r.id === id) { before = r; return { ...r, ...patch }; }
+        if (r.id === id) { return { ...r, ...patch }; }
         return r;
       }));
       realCall(
@@ -1581,14 +1529,13 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         { retry: true }
       );
     },
-    [showToast, realCall]
+    [channelRewards, showToast, realCall]
   );
 
   const deleteChannelReward = useCallback(
     (id: string) => {
-      let removed: ChannelPointReward | undefined;
+      const removed = channelRewards.find(r => r.id === id);
       setChannelRewards((prev) => prev.filter((r) => {
-        if (r.id === id) removed = r;
         return r.id !== id;
       }));
       realCall(
@@ -1603,14 +1550,16 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         { retry: true }
       );
     },
-    [showToast, realCall]
+    [channelRewards, showToast, realCall]
   );
 
   const toggleChannelReward = useCallback((id: string) => {
-    let nextEnabled: boolean | undefined;
+    const target = channelRewards.find(r => r.id === id);
+    if (!target) return;
+    const nextEnabled = !target.enabled;
     setChannelRewards((prev) =>
       prev.map((r) => {
-        if (r.id === id) { nextEnabled = !r.enabled; return { ...r, enabled: nextEnabled }; }
+        if (r.id === id) { return { ...r, enabled: nextEnabled }; }
         return r;
       })
     );
@@ -1628,7 +1577,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         { retry: true }
       );
     }
-  }, [realCall]);
+  }, [channelRewards, realCall]);
 
   // Action editor fires onChange per keystroke. Saving every keystroke
   // raced itself: a slow earlier PUT could land after a newer one and
@@ -1637,10 +1586,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const stepsSaveRef = useRef<Record<string, { timer: number; seq: number; lastSaved: ActionStep[] | null }>>({});
   const updateChannelRewardSteps = useCallback(
     (id: string, steps: ActionStep[]) => {
-      let before: ActionStep[] | undefined;
+      const before = channelRewards.find(r => r.id === id)?.steps;
       setChannelRewards((prev) =>
         prev.map((r) => {
-          if (r.id === id) { before = r.steps; return { ...r, steps }; }
+          if (r.id === id) { return { ...r, steps }; }
           return r;
         })
       );
@@ -1667,7 +1616,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       }, 700);
       stepsSaveRef.current[id] = slot;
     },
-    [showToast, realCall]
+    [channelRewards, showToast, realCall]
   );
 
   const addGifTier = useCallback(
@@ -1745,15 +1694,21 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   );
 
   const startRaffle = useCallback(
-    (prize: string, keyword: string) => {
+    async (prize: string, keyword: string) => {
       const cleanPrize = prize.trim() || 'جایزه‌ی ویژه‌ی استریم';
       const cleanKeyword = normalizeCommandTrigger(keyword || '!شرکت');
+      let serverId;
+      if (!session.isDemo) {
+        const res = await channelPost('/raffles', { title: cleanPrize, keyword: cleanKeyword.replace(/^!/, '') });
+        if (!res.ok || !res.data?.item?.id) return showToast(res.error || 'قرعه‌کشی شروع نشد.', 'error');
+        serverId = String(res.data.item.id);
+      }
       setRaffle((prev) => ({
         ...prev,
         active: true,
         prize: cleanPrize,
         keyword: cleanKeyword,
-        entries: hasActiveSession ? [] : ['sara_gg', 'parsa_x', 'nima_dev', 'kian_fps', 'armin_k'],
+        serverId, entries: !session.isDemo ? [] : ['sara_gg', 'parsa_x', 'nima_dev', 'kian_fps', 'armin_k'],
         winner: null,
         lastWinners: [],
       }));
@@ -1767,11 +1722,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         },
         ...prev,
       ]);
-      realCall(() => patoghApi.createRaffle({ title: cleanPrize, keyword: cleanKeyword.replace(/^!/, '') }),
-        (d) => { if (d?.item?.id) setRaffle((prev) => ({ ...prev, serverId: String(d.item.id) })); });
       showToast(`قرعه‌کشی «${cleanPrize}» باز شد.`, 'success');
     },
-    [showToast, realCall, hasActiveSession]
+    [showToast, session.isDemo]
   );
 
   const updateRaffleConfig = useCallback(
@@ -1803,7 +1756,16 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   );
 
   const drawRaffleWinner = useCallback(
-    (chosenWinner?: string | string[]) => {
+    async (chosenWinner?: string | string[]) => {
+      if (!session.isDemo) {
+        if (!raffle.active || !raffle.serverId) return;
+        const res = await channelPost('/raffles/' + raffle.serverId + '/draw');
+        if (!res.ok || !res.data?.item?.winner_username) {
+          showToast(res.error || 'انتخاب برنده انجام نشد.', 'error');
+          return;
+        }
+        chosenWinner = res.data.item.winner_username;
+      }
       if (raffle.entries.length === 0) {
         showToast('هنوز شرکت‌کننده‌ای ثبت نشده است.', 'error');
         return;
@@ -1900,9 +1862,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           : `برنده‌ی قرعه‌کشی: ${primaryWinner}`,
         'success'
       );
+      return primaryWinner;
     },
     [
-      leaderboard,
+      session.isDemo, raffle.serverId, raffle.active, leaderboard,
       raffle.entries,
       raffle.excludePreviousWinners,
       raffle.prize,
@@ -1913,10 +1876,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  const closeRaffle = useCallback(() => {
+  const closeRaffle = useCallback(async () => {
+    if (!session.isDemo) {
+      if (!raffle.serverId) return;
+      const res = await channelPost('/raffles/' + raffle.serverId + '/close');
+      if (!res.ok) return showToast(res.error || 'قرعه‌کشی بسته نشد.', 'error');
+    }
     setRaffle((prev) => ({ ...prev, active: false }));
     showToast('قرعه‌کشی بسته شد.', 'info');
-  }, [showToast]);
+  }, [session.isDemo, raffle.serverId, showToast]);
 
   const regenerateRaffleToken = useCallback(() => {
     const token = `raf_obs_${Math.random().toString(36).slice(2, 10)}`;
@@ -1930,14 +1898,23 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   }, [showToast]);
 
   const createPoll = useCallback(
-    (question: string, options: string[]) => {
+    async (question: string, options: string[]) => {
       const validOpts = options.map((o) => o.trim()).filter(Boolean);
       if (!question.trim() || validOpts.length < 2) {
         showToast('سوال نظرسنجی و حداقل ۲ گزینه وارد کنید.', 'error');
-        return;
+        return false;
+      }
+      let serverId;
+      if (!session.isDemo) {
+        const res = await channelPost('/polls', { question, options: validOpts });
+        if (!res.ok || !res.data?.item?.id) {
+          showToast(res.error || 'نظرسنجی شروع نشد.', 'error');
+          return false;
+        }
+        serverId = String(res.data.item.id);
       }
       setPoll({
-        active: true,
+        serverId, active: true,
         question: question.trim(),
         command: '!رای',
         options: validOpts.map((label, idx) => ({
@@ -1947,8 +1924,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         })),
       });
       showToast('نظرسنجی جدید در چت فعال شد.', 'success');
+      return true;
     },
-    [showToast]
+    [session.isDemo, showToast]
   );
 
   const votePollOption = useCallback((optionId: string) => {
@@ -1960,10 +1938,16 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const closePoll = useCallback(() => {
+  const closePoll = useCallback(async () => {
+    if (!session.isDemo) {
+      if (!poll.serverId) return;
+      const res = await channelPost('/polls/' + poll.serverId + '/close');
+      if (!res.ok) return showToast(res.error || 'نظرسنجی بسته نشد.', 'error');
+      if (res.data?.item?.options) setPoll(prev => ({ ...prev, options: res.data.item.options.map((o: any) => ({ ...o, id: String(o.index) })) }));
+    }
     setPoll((prev) => ({ ...prev, active: false }));
     showToast('نظرسنجی پایان یافت.', 'info');
-  }, [showToast]);
+  }, [poll.serverId, session.isDemo, showToast]);
 
   const setSongOutputMode = useCallback(
     (mode: 'obs' | 'web') => {
@@ -1983,7 +1967,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     return nowPlaying.durationSec ?? parseDurationToSeconds(nowPlaying.duration);
   }, [nowPlaying]);
 
-  const skipSong = useCallback(() => {
+  const skipSong = useCallback(async () => {
+    if (!session.isDemo) {
+      const result = await channelPost('/songs/control', { action: 'skip' });
+      if (!result.ok || !result.data?.view) return showToast(result.error || 'تغییر آهنگ انجام نشد.', 'error');
+      const current = result.data.view.current;
+      setNowPlaying(current ? { id: String(current.id), title: current.title, artist: current.channel_title || '',
+        requestedBy: current.requested_by || '', duration: '', durationSec: current.duration_sec, coverTone: '#F5B544' } : null);
+      return;
+    }
     setSongQueue((prev) => {
       const [nextUp, ...rest] = prev;
       setNowPlaying(nextUp ?? null);
@@ -1992,7 +1984,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       return rest;
     });
     showToast('آهنگ بعدی در حال پخش است.', 'info');
-  }, [showToast]);
+  }, [session.isDemo, showToast]);
 
   useEffect(() => {
     if (!nowPlaying || !songPlaying || nowPlayingDurationSec <= 0) return;
@@ -2118,14 +2110,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         showToast('عنوان و مبلغ هدف معتبر وارد کنید.', 'error');
         return;
       }
-      setDonationGoal((prev) => ({
-        ...prev,
-        title: title.trim(),
-        targetAmount,
-      }));
+      title = title.trim();
       if (!session.isDemo) {
-        await patoghApi.postSetup({ donofaGoalTitle: title.trim(), donofaGoalTarget: targetAmount });
+        const res = await patoghApi.postSetup({ donofaGoalTitle: title, donofaGoalTarget: targetAmount });
+        const saved = res.data?.donation_settings;
+        if (!res.ok || !res.data?.ok || !saved?.goal_target) {
+          showToast(res.error || 'هدف ذخیره نشد.', 'error');
+          return;
+        }
+        title = saved.goal_title;
+        targetAmount = saved.goal_target;
       }
+      setDonationGoal(prev => ({ ...prev, title, targetAmount }));
       appendAudit(`هدف دونیت را به «${title.trim()}» تغییر داد`);
       showToast('هدف دونیت به‌روزرسانی شد.', 'success');
     },
@@ -2133,11 +2129,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setDonationPlatform = useCallback(
-    (platform: DonationPlatform) => {
+    async (platform: DonationPlatform) => {
+      if (!session.isDemo) {
+        const res = await requestApi<any>('/api/donations/settings', { method: 'PUT', body: JSON.stringify({ platform }) });
+        if (!res.ok || res.data?.platform !== platform) {
+          showToast(res.error || 'درگاه ذخیره نشد.', 'error');
+          return;
+        }
+      }
       setDonationGoal((prev) => ({ ...prev, platform }));
       showToast('درگاه فعال دونیت تغییر کرد.', 'info');
     },
-    [showToast]
+    [session.isDemo, showToast]
   );
 
   const submitDonofaApiKey = useCallback(
@@ -2147,18 +2150,23 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         showToast('کلید خام دونوفا نمی‌تواند خالی باشد.', 'error');
         return;
       }
+      let status: DonationGoal['donofaStatus'] = 'connected';
       if (!session.isDemo) {
         const res = await patoghApi.postSetup({ donofaApiKey: trimmed });
-        if (!res.ok) {
-          setDonationGoal((prev) => ({ ...prev, donofaStatus: 'invalid_key' }));
-          showToast('کلید نامعتبر است یا سرور در دسترس نیست.', 'error');
+        if (!res.ok || !res.data?.ok || !res.data.has_key) {
+          showToast(res.error || 'کلید ذخیره نشد.', 'error');
           return;
+        }
+        if (res.data.donofa_status?.status !== 'connected') status = 'pending';
+        if (res.data.warning) {
+          status = 'goal_not_found';
+          showToast(res.data.warning, 'info');
         }
       }
       setDonationGoal((prev) => ({
         ...prev,
         hasApiKeyConfigured: true,
-        donofaStatus: 'connected',
+        donofaStatus: status,
       }));
       setConnections((prev) => ({ ...prev, donofaConnected: true }));
       setOnboarding((prev) => ({ ...prev, donationConnected: true }));
@@ -2175,7 +2183,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (!session.isDemo) {
-        await patoghApi.postSetup({ reymitToken: trimmed });
+        const res = await patoghApi.postSetup({ reymitToken: trimmed });
+        if (!res.ok || !res.data?.ok || !res.data.has_token) {
+          showToast(res.error || 'توکن ریمیت ذخیره نشد.', 'error');
+          return;
+        }
       }
       setDonationGoal((prev) => ({ ...prev, hasReymitTokenConfigured: true }));
       setConnections((prev) => ({ ...prev, reymitConnected: true }));
@@ -2187,10 +2199,23 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const syncDonofaNow = useCallback(async () => {
     if (!session.isDemo) {
-      await patoghApi.postSetup({ action: 'sync_donofa' });
-      const dash = await patoghApi.getDashboard();
-      if (dash.ok && dash.data?.donationGoal) {
-        setDonationGoal((prev) => ({ ...prev, ...dash.data!.donationGoal }));
+      const init = (window as any).Telegram?.WebApp?.initData;
+      const res = init ? await requestApi<any>('/api/tg/donofa/sync', {
+        method: 'POST', headers: { 'X-Telegram-Init-Data': init },
+      }) : await patoghApi.postSetup({ action: 'sync_donofa' });
+      const goal = res.data?.goal;
+      if (!res.ok || !res.data?.ok || !goal || !res.data.synced_at) {
+        showToast(res.error || 'همگام‌سازی انجام نشد.', 'error');
+        return;
+      }
+      setDonationGoal(prev => ({ ...prev, title: goal.title, targetAmount: goal.target,
+        currentAmount: goal.current, lastSyncedAt: faTime(res.data.synced_at), donofaStatus: 'connected' }));
+      if (init) {
+        const snapshot = await miniAppApi.getBootstrap(init);
+        if (snapshot.data?.status) applyMiniAppStatus(snapshot.data);
+      } else {
+        const snapshot = await patoghApi.getDonations();
+        if (snapshot.data?.items) setDonations(mapDonations(snapshot.data.items, snapshot.data.stream?.started_at));
       }
     } else {
       const boost = 50000;
@@ -2351,11 +2376,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (!session.isDemo) {
-        await patoghApi.postSetup({ chatroom_id: clean, botIsMod: true });
+        const res = await patoghApi.postSetup({ chatroom_id: clean });
+        if (!res.ok || !res.data?.ok || !res.data.chatroom_id) {
+          showToast(res.error || 'شناسه چت‌روم ذخیره نشد.', 'error');
+          return;
+        }
+        chatroomId = String(res.data.chatroom_id);
       }
-      setConnections((prev) => ({ ...prev, chatroomId: clean, botIsMod: true }));
-      setOnboarding((prev) => ({ ...prev, modVerified: true }));
-      showToast('شناسه‌ی چت‌روم کیک ذخیره و وضعیت ربات بررسی شد.', 'success');
+      setConnections(prev => ({ ...prev, chatroomId: chatroomId.trim() }));
+      showToast('شناسه چت‌روم ذخیره شد.', 'success');
     },
     [session.isDemo, showToast]
   );
@@ -2381,13 +2410,21 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const sendTelegramTest = useCallback(
     async (handle: string) => {
+      if (!session.isDemo) {
+        const res = await patoghApi.postSetup({ action: 'test_telegram' });
+        if (!res.ok || !res.data?.ok || !res.data.sent_at) {
+          showToast(res.error || 'ارسال پیام آزمایشی ناموفق بود.', 'error');
+          return;
+        }
+        setConnections(prev => ({ ...prev, telegramConnected: true }));
+        setTelegramConfig(prev => ({ ...prev, connected: true }));
+        showToast('پیام آزمایشی به چت متصل ارسال شد.', 'success');
+        return;
+      }
       const clean = handle.trim();
       if (!clean) {
         showToast('آیدی یا شناسه‌ی تلگرام را وارد کنید.', 'error');
         return;
-      }
-      if (!session.isDemo) {
-        await patoghApi.postSetup({ telegramHandle: clean, action: 'test_telegram' });
       }
       setConnections((prev) => ({ ...prev, telegramConnected: true, telegramHandle: clean }));
       setTelegramConfig((prev) => ({ ...prev, connected: true, handle: clean }));
@@ -2397,11 +2434,21 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateTelegramConfig = useCallback(
-    (patch: Partial<TelegramConfig>) => {
-      setTelegramConfig((prev) => ({ ...prev, ...patch }));
+    async (patch: Partial<TelegramConfig>) => {
+      if (!session.isDemo) {
+        const init = (window as any).Telegram?.WebApp?.initData;
+        const res = await requestApi<any>((init ? '/api/tg' : '/api') + '/telegram/preferences', {
+          method: 'PUT', headers: init ? { 'X-Telegram-Init-Data': init } : {}, body: JSON.stringify(patch),
+        });
+        if (!res.ok || !res.data?.ok || !res.data.preferences) {
+          showToast(res.error || 'تنظیمات تلگرام ذخیره نشد.', 'error');
+          return;
+        }
+        patch = res.data.preferences;
+      }
+      setTelegramConfig(prev => ({ ...prev, ...patch }));
       showToast('تنظیمات اعلان تلگرام ذخیره شد.', 'success');
-    },
-    [showToast]
+    }, [session.isDemo, showToast]
   );
 
   const updateSettings = useCallback(
@@ -2491,10 +2538,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       platform: 'kick',
       label: 'کیک (Kick)',
       handleOrUrl: session.channel,
-      followersCount: backendReachable && reports.today.followers > 0 ? reports.today.followers : null,
+      followersCount: backendReachable && reports.today.followers != null ? reports.today.followers : null,
       recentDelta: backendReachable && reports.today.followersDelta ? reports.today.followersDelta : null,
       updatedAt: backendReachable ? 'هم‌اکنون' : null,
-      status: backendReachable && reports.today.followers > 0 ? 'synced' : 'unavailable',
+      status: backendReachable && reports.today.followers != null ? 'synced' : 'unavailable',
     };
 
     const configuredPlatforms: SocialAccountStat[] = platformDefs.map((def) => {
@@ -2885,7 +2932,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       showToast,
       dismissToast,
       session,
-      hasActiveSession,
+      loadingSession, hasActiveSession,
       backendReachable,
       adminViewingChannel,
       exitAdminView,
@@ -2898,6 +2945,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       dismissOnboarding,
       streamMeta,
       peakViewers,
+      applyMiniAppStatus,
       refreshControlRoom,
       updateStreamMeta,
       toggleStreamLive,
@@ -2939,7 +2987,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       addViewerToQueue,
       pickNextViewerFromQueue,
       clearViewerQueue,
-      channelRewards,
+      rewardError, channelRewards,
       addChannelReward,
       updateChannelReward,
       deleteChannelReward,
@@ -3081,7 +3129,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       backendReachable,
       bugReports,
       builtinCommands,
-      channelRewards,
+      rewardError, channelRewards,
       chatMessages,
       claimAdminKey,
       clearRaffleHistory,
@@ -3111,7 +3159,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       events,
       exitAdminView,
       gifTiers,
-      hasActiveSession,
+      loadingSession, hasActiveSession,
       impersonateStreamer,
       leaderboard,
       loginAsModerator,
@@ -3141,6 +3189,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       refreshAdminAuthStatus,
       refreshAdminData,
       adminLogin,
+      applyMiniAppStatus,
       refreshControlRoom,
       refreshServiceStatus,
       refreshSocialStats,

@@ -1,3 +1,4 @@
+import { requestApi } from '../api/client';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -175,7 +176,7 @@ export function ObsMonitorDockPreview({
     obsDockConfig,
     streamMeta,
     peakViewers,
-    refreshControlRoom,
+    showToast, refreshControlRoom,
     updateStreamMeta,
     chatMessages,
     events,
@@ -233,8 +234,10 @@ export function ObsMonitorDockPreview({
   const [dockError, setDockError] = useState<string | null>(null);
   const [dockPeakViewers, setDockPeakViewers] = useState(0);
 
+  const dockBusy = useRef(false);
   const loadDockData = useCallback(async () => {
-    if (!monitorToken) return;
+    if (!monitorToken || dockBusy.current) return;
+    dockBusy.current = true;
     try {
       const res = await fetch(`/api/monitor/data?token=${encodeURIComponent(monitorToken)}`, {
         signal: AbortSignal.timeout(8000),
@@ -254,7 +257,7 @@ export function ObsMonitorDockPreview({
       }
     } catch {
       setDockError('اتصال به سرور داک برقرار نشد؛ در حال تلاش دوباره…');
-    }
+    } finally { dockBusy.current = false; }
   }, [monitorToken]);
 
   useEffect(() => {
@@ -306,7 +309,7 @@ export function ObsMonitorDockPreview({
   const latestDonation = isMonitor
     ? monitorLastDonation
       ? {
-          id: `md-${monitorLastDonation.created_at || ''}-${monitorLastDonation.donor || ''}-${monitorLastDonation.amount || ''}`,
+          id: monitorLastDonation.id != null ? String(monitorLastDonation.id) : `md-${monitorLastDonation.created_at || ''}-${monitorLastDonation.donor || ''}-${monitorLastDonation.amount || ''}`,
           donorName: String(monitorLastDonation.donor || ''),
           amount: Number(monitorLastDonation.amount || 0),
           message: String(monitorLastDonation.message || ''),
@@ -441,19 +444,21 @@ export function ObsMonitorDockPreview({
     setPendingUnread(0);
   };
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
     if (isMonitor) {
-      void postJson('/api/monitor/send', {
+      const sent = await requestApi<any>('/api/monitor/send', { method: 'POST', body: JSON.stringify({
         token: monitorToken,
         text: draft.trim(),
         reply_to_message_id: replyingTo?.id || null,
-      }).then(() => loadDockData());
+      }) });
+      if (!sent.ok || !sent.data?.ok) return showToast(sent.error || 'پیام ارسال نشد.', 'error');
+      void loadDockData();
     } else {
-      sendChatMessage(draft, replyingTo ?? undefined);
+      if (!await sendChatMessage(draft, replyingTo ?? undefined)) return;
     }
-    setDraft('');
+    setDraft(prev => prev === draft ? '' : prev);
     setReplyingTo(null);
     setEmotesOpen(false);
     setAutoScroll(true);
@@ -726,7 +731,7 @@ export function ObsMonitorDockPreview({
                   {msg.displayName}:
                 </span>
                 <span className={palette.textPrimary}>
-                  <ChatMessageText text={msg.text} compact />
+                  <bdi dir="auto"><ChatMessageText text={msg.text} compact /></bdi>
                 </span>
               </div>
 

@@ -52,7 +52,7 @@ kick.api = async (pathname, opts = {}) => {
   }
   return { data: [] };
 };
-liveData.weatherText = async (city) => `آب‌وهوای ${city || 'تهران'}: ۲۴ درجه، آفتابی`;
+require('./weather').replyWeather = async (city) => `آب‌وهوای ${city || 'تهران'}: ۲۴ درجه، آفتابی`;
 liveData.rateText = async (kind) => `نرخ ${kind}: ۱۰٬۰۰۰٬۰۰۰ تومان`;
 liveData.fxSummaryText = async () => 'دلار: ۹۰٬۰۰۰ · یورو: ۹۸٬۰۰۰ · سکه: ۷۵٬۰۰۰٬۰۰۰ تومان';
 

@@ -45,6 +45,7 @@ const SUGGESTED_TIMERS: Array<Omit<ChatTimer, 'id' | 'lastSent'>> = [
 ];
 
 export function TimersPage() {
+  const [saving, setSaving] = useState(false);
   const { timers, addTimer, updateTimer, toggleTimer, deleteTimer } = usePatogh();
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
@@ -61,13 +62,17 @@ export function TimersPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    await addTimer({
+    if (saving) return;
+    setSaving(true);
+    const saved = await addTimer({
       name,
       message,
       intervalMinutes,
       minMessages,
       enabled: true,
     });
+    setSaving(false);
+    if (!saved) return;
     setName('');
     setMessage('');
   };
@@ -94,12 +99,12 @@ export function TimersPage() {
 
   const handleSaveEdit = async (id: string) => {
     if (!editDraft.name.trim() || !editDraft.message.trim()) return;
-    await updateTimer(id, {
+    if (!await updateTimer(id, {
       name: editDraft.name.trim(),
       message: editDraft.message.trim(),
       intervalMinutes: Math.max(2, editDraft.intervalMinutes),
       minMessages: Math.max(0, editDraft.minMessages),
-    });
+    })) return;
     setEditingId(null);
   };
 
@@ -223,7 +228,7 @@ export function TimersPage() {
             </div>
           </div>
 
-          <AmberButton type="submit" className="w-full">
+          <AmberButton type="submit" disabled={saving} aria-busy={saving} className="w-full">
             ایجاد تایمر جدید
           </AmberButton>
         </form>

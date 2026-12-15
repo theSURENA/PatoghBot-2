@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { patoghApi, requestApi } from '../src/api/client';
+import { mapChat, mapCommands, mapTimers, mapDonations } from '../src/api/real';
+import { miniAppApi } from '../src/api/miniapp';
+
+test('command editor converts both RTL and Latin triggers and roles in both directions', async t => {
+  const calls: any[] = [];
+  t.mock.method(globalThis, 'fetch', async (_path: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    calls.push(body);
+    return Response.json({ ok: true, item: { id: 13, ...body } });
+  });
+  const create = await patoghApi.createCommand({ trigger: '!درود', response: 'hello', role: 'everyone' });
+  assert.equal(calls[0].required_role, 'all');
+  assert.equal(mapCommands([create.data.item])[0].trigger, '!درود');
+  const edit = await patoghApi.updateCommand('13', { trigger: '!hi', role: 'mod', cooldownSec: 8, minMessages: 3 });
+  assert.deepEqual(calls[1], { name: 'hi', required_role: 'moderator', cooldown_sec: 8, min_messages: 3 });
+  assert.equal(mapCommands([edit.data.item])[0].role, 'mod');
+});
+
+test('timer edits preserve minute units and the zero message threshold', async t => {
+  t.mock.method(globalThis, 'fetch', async (_path: string, init: RequestInit) =>
+    Response.json({ ok: true, item: JSON.parse(String(init.body)) }));
+  const edit = await patoghApi.updateTimer('7', { intervalMinutes: 3, minMessages: 0, enabled: false });
+  assert.deepEqual(edit.data.item, { interval_sec: 180, min_messages: 0, enabled: false });
+  assert.equal(mapTimers([edit.data.item])[0].intervalMinutes, 3);
+});
+
+test('a second click cannot duplicate the pending save and failure releases the lock', async t => {
+  const mock = t.mock.method(globalThis, 'fetch', async () => Response.json({ ok: false, message: 'خطا' }));
+  const send = () => requestApi('/api/commands', { method: 'POST' });
+  const [first, second] = await Promise.all([send(), send()]);
+  assert.equal(first.error, 'خطا');
+  assert.equal(second.status, 409);
+  assert.equal(mock.mock.callCount(), 1);
+  await send();
+  assert.equal(mock.mock.callCount(), 2);
+});
+
+test('duplicate donation IDs collapse without merging distinct payments or platforms', () => {
+  const payment = { source: 'donofa', id: 9, amount: 1000, created_at: 200 };
+  const donations = mapDonations([payment, payment, { ...payment, id: 10 }, { ...payment, source: 'reymit' }], 100);
+  assert.equal(donations.length, 3);
+  assert.ok(donations.every(d => d.isCurrentStream));
+});
+
+test('chat keeps reply metadata and subscriber badge and sends only one Telegram reply', async t => {
+  const [message] = mapChat([{ id: 'm1', sender_id: 42, username: 'User', content: 'پیام', badges: [{type:'subscriber'}] }]);
+  assert.equal(message.senderId, 42);
+  assert.ok(message.badges.includes('sub'));
+  const mock = t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    assert.equal(path, '/api/tg/chat/say');
+    assert.equal(JSON.parse(String(init.body)).reply_to_message_id, 'm1');
+    return Response.json({ ok: true });
+  });
+  assert.ok((await miniAppApi.sendChatMessage('fixture', 'درود', message.id)).ok);
+  assert.equal(mock.mock.callCount(), 1);
+});

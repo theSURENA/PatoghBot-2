@@ -276,7 +276,7 @@ async function onChat(channel, p) {
   if (isExternalBot) {
     db.prepare('DELETE FROM users WHERE channel_id = ? AND kick_user_id = ?').run(channel.id, s.user_id);
     realtime.publish(channel.id, 'chat', bot.toChatView({
-      id: p.message_id, sender_id: s.user_id, username: s.username, color, badges: JSON.stringify(badges),
+      channel_id: channel.id, id: p.message_id, sender_id: s.user_id, username: s.username, color, badges: JSON.stringify(badges),
       content, reply_to_id: reply?.id || null, reply_to_username: reply?.username || null, reply_to_content: reply?.content || null,
       flagged, flag_reason: flagReason, pinned: 0, deleted: 0, is_command: isCommand, created_at: createdAt,
     }, { knownStreamer: false, topChatterId: null }));
@@ -293,7 +293,7 @@ async function onChat(channel, p) {
   const topChatterId = session ? bot.topChatterOf(channel.id) : null;
 
   const view = bot.toChatView({
-    id: p.message_id, sender_id: s.user_id, username: s.username, color, badges: JSON.stringify(badges),
+    channel_id: channel.id, id: p.message_id, sender_id: s.user_id, username: s.username, color, badges: JSON.stringify(badges),
     content, reply_to_id: reply?.id || null, reply_to_username: reply?.username || null, reply_to_content: reply?.content || null,
     flagged, flag_reason: flagReason, pinned: 0, deleted: 0, is_command: isCommand, created_at: createdAt,
   }, { knownStreamer, topChatterId });
@@ -387,7 +387,10 @@ async function onStatus(channel, p) {
   if (live && !wasLive && greeting && isFeatureEnabled(settings, 'greeting')) {
     await bot.say(channel.id, greeting).catch((e) => log('warn', 'bot', e.message, channel.id));
   }
-  if (!live && wasLive) {
+  if (live && !wasLive && settings.telegram_preferences?.notifyStreamStart) {
+    await telegram.notifyChannel(channel.id).catch((e) => log('warn', 'telegram', e.message, channel.id));
+  }
+  if (!live && wasLive && settings.telegram_preferences?.notifyStreamOffline !== false) {
     // Stream ended: send the night report to the streamer's linked Telegram chat, if any.
     await telegram.sendNightReport(channel.id).catch((e) => log('warn', 'telegram', e.message, channel.id));
   }

@@ -497,7 +497,7 @@ function publicTop(donView) {
 // (keeping the row with the message), then slice — the list can never
 // show the screenshot pairs again, migration or not.
 const recentDonations = (id, limit) => donofa.collapseDonations(
-  db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id, source FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT ?')
+  db.prepare('SELECT id, donor, amount, message, created_at, time_known, goal_id, source FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT ?')
     .all(id, Math.max(limit * 3, limit + 20)),
 ).slice(0, limit);
 
@@ -642,6 +642,7 @@ api.get('/me', (req, res) => {
     settings_error: settingsRes.error,
     quota: quotaOf(c),
     bot_connected,
+    chatroom_id: c.chatroom_id || null,
     donofa_ready: donofa.hasKey(c.id),
     donofa_status: donofa.statusOf(c.id),
     disabled_global_features: adminStore.disabledFlagKeys(),
@@ -821,9 +822,25 @@ api.get('/telegram', (req, res) => {
   res.json({
     enabled: !!config.telegram.token,
     linked: !!info,
+    preferences: getSettings(req.channel.id).telegram_preferences || {},
     linked_at: info?.linked_at || null,
   });
 });
+
+function saveTelegramPreferences(req, res) {
+  const patch = req.body;
+  const flags = ['notifyStreamStart', 'notifyStreamOffline', 'notifyDonations', 'allowBotQuickCommands'];
+  if (!patch || !Object.keys(patch).length || !Object.entries(patch).every(([key, value]) =>
+    key === 'minDonationAlert' ? Number.isSafeInteger(value) && value >= 0 && value <= 1e12
+      : flags.includes(key) && typeof value === 'boolean')) {
+    throw httpError(400, 'تنظیمات تلگرام معتبر نیست');
+  }
+  const id = req.channel.id;
+  const preferences = { ...getSettings(id).telegram_preferences, ...patch };
+  updateSettings(id, { telegram_preferences: preferences });
+  res.json({ ok: true, preferences });
+}
+api.put('/telegram/preferences', requireOwner, saveTelegramPreferences);
 
 api.post('/telegram/test', wrap(async (req, res) => {
   if (!adminStore.isFlagEnabled('telegram_bot')) {
@@ -1246,7 +1263,9 @@ api.post('/setup', wrap(async (req, res) => {
   if (b.action === 'sync_donofa') {
     if (!donofa.hasKey(id)) throw httpError(409, 'ابتدا کلید Donofa را ثبت کنید');
     await donofa.sync(id, { forceBackfill: true });
-    return res.json({ ok: true, synced_at: Date.now(), donofa_status: donofa.statusOf(id), goal: donofa.goalFor(id) });
+    const { errors } = donofa.statusOf(id);
+    if (errors.goal || errors.list) throw httpError(502, 'همگام‌سازی هدف یا فهرست دونیت‌ها کامل نشد');
+    return res.json({ ok: true, donations: recentDonations(id, 20), synced_at: Date.now(), donofa_status: donofa.statusOf(id), goal: donofa.goalFor(id) });
   }
   if (b.action === 'test_telegram' || b.telegramHandle !== undefined) {
     if (!adminStore.isFlagEnabled('telegram_bot')) {
@@ -1652,9 +1671,9 @@ api.put('/settings', (req, res) => {
 
 api.get('/settings/export', (req, res) => {
   const s = getSettings(req.channel.id);
-  const commands = db.prepare('SELECT name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, required_role, live_only FROM commands WHERE channel_id = ? ORDER BY id')
+  const commands = db.prepare('SELECT name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, min_messages, required_role, live_only FROM commands WHERE channel_id = ? ORDER BY id')
     .all(req.channel.id).map((c) => ({ ...c, aliases: parseAliases(c.aliases), enabled: !!c.enabled, live_only: !!c.live_only }));
-  const timers = db.prepare('SELECT name, message, interval_sec, enabled FROM timers WHERE channel_id = ? ORDER BY id')
+  const timers = db.prepare('SELECT name, message, interval_sec, min_messages, enabled FROM timers WHERE channel_id = ? ORDER BY id')
     .all(req.channel.id).map((t) => ({ ...t, enabled: !!t.enabled }));
   res.setHeader('Cache-Control', 'no-store');
   res.json({
@@ -1743,7 +1762,9 @@ api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
     if (![cooldown, userCooldown].every((value) => Number.isInteger(value) && value >= 0 && value <= 3600)) {
       throw httpError(400, 'کول‌داون دستور باید عدد صحیح بین صفر و ۳۶۰۰ باشد');
     }
-    return { name, response, aliases, enabled: item.enabled !== false, cooldown, userCooldown, role, liveOnly: item.live_only === true };
+    const minimum = Number(item.min_messages ?? 0);
+    if (!Number.isInteger(minimum) || minimum < 0 || minimum > 1000) throw httpError(400, 'حداقل پیام دستور معتبر نیست');
+    return { name, response, aliases, minimum, enabled: item.enabled !== false, cooldown, userCooldown, role, liveOnly: item.live_only === true };
   });
 
   const timers = body.timers.map((item) => {
@@ -1755,7 +1776,7 @@ api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
     if (!name || !message || !Number.isInteger(interval) || interval < 60 || interval > 86400 || interval % 60 !== 0) {
       throw httpError(400, 'نام، متن یا فاصله‌ی یکی از تایمرها معتبر نیست');
     }
-    return { name, message, interval, enabled: item.enabled !== false };
+    return { name, message, interval, minimum: timerMinimum(item.min_messages ?? 0), enabled: item.enabled !== false };
   });
 
   const id = req.channel.id;
@@ -1763,11 +1784,11 @@ api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
     const next = updateSettings(id, settings);
     db.prepare('DELETE FROM commands WHERE channel_id = ?').run(id);
     db.prepare('DELETE FROM timers WHERE channel_id = ?').run(id);
-    const addCommand = db.prepare(`INSERT INTO commands (channel_id, name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, required_role, live_only, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-    commands.forEach((c) => addCommand.run(id, c.name, c.response, JSON.stringify(c.aliases), c.enabled ? 1 : 0, c.cooldown, c.userCooldown, c.role, c.liveOnly ? 1 : 0, Date.now()));
-    const addTimer = db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec, enabled) VALUES (?, ?, ?, ?, ?)');
-    timers.forEach((t) => addTimer.run(id, t.name, t.message, t.interval, t.enabled ? 1 : 0));
+    const addCommand = db.prepare(`INSERT INTO commands (channel_id, name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, min_messages, required_role, live_only, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    commands.forEach((c) => addCommand.run(id, c.name, c.response, JSON.stringify(c.aliases), c.enabled ? 1 : 0, c.cooldown, c.userCooldown, c.minimum, c.role, c.liveOnly ? 1 : 0, Date.now()));
+    const addTimer = db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec, min_messages, enabled) VALUES (?, ?, ?, ?, ?, ?)');
+    timers.forEach((t) => addTimer.run(id, t.name, t.message, t.interval, t.minimum, t.enabled ? 1 : 0));
     return next;
   });
   const nextSettings = apply();
@@ -1837,29 +1858,36 @@ api.get('/raffles', (req, res) => {
   res.json({ active: rafflesPolls.activeRaffle(id), items: rafflesPolls.listRaffles(id) });
 });
 
-api.post('/raffles', (req, res) => {
+function startDraw(req, res) {
   const id = req.channel.id;
+  const keyword = str(req.body?.keyword, 30).replace(/^[!؟?]/u, '').toLowerCase();
+  if (keyword && (/\s/u.test(keyword) || bot.BUILTIN_CATALOG.some(b => b.key !== 'enter' && [b.name, ...(b.aliases || [])].some(alias => alias.toLowerCase() === keyword)))) {
+    throw httpError(400, 'برای قرعه‌کشی یک کلمهٔ بدون فاصله و متفاوت از دستورهای داخلی انتخاب کنید.');
+  }
   const item = rafflesPolls.createRaffle(id, req.body || {});
   const s = getSettings(id);
   const prefix = s.prefix || '!';
   if (isFeatureEnabled(s, 'raffles_polls')) {
-    bot.say(id, `قرعه‌کشی «${item.title}» شروع شد! برای شرکت در چت بنویسید: ${prefix}شرکت`).catch(() => {});
+    bot.say(id, `قرعه‌کشی «${item.title}» شروع شد! برای شرکت در چت بنویسید: ${prefix}${item.keyword}`).catch(() => {});
   }
   res.json({ ok: true, item });
-});
+}
+api.post('/raffles', startDraw);
 
-api.post('/raffles/:id/draw', (req, res) => {
+function pickWinner(req, res) {
   const id = req.channel.id;
   const item = rafflesPolls.drawRaffle(id, req.params.id);
   if (isFeatureEnabled(getSettings(id), 'raffles_polls')) {
     bot.say(id, `برنده قرعه‌کشی «${item.title}»: @${item.winner_username} (از بین ${item.entries_count} شرکت‌کننده)!`).catch(() => {});
   }
   res.json({ ok: true, item });
-});
+}
+api.post('/raffles/:id/draw', pickWinner);
 
-api.post('/raffles/:id/close', (req, res) => {
+function endDraw(req, res) {
   res.json(rafflesPolls.closeRaffle(req.channel.id, req.params.id));
-});
+}
+api.post('/raffles/:id/close', endDraw);
 
 // Live Chat Polls
 api.get('/polls', (req, res) => {
@@ -1986,149 +2014,13 @@ function commandName(value) {
   return str(value, 30).toLowerCase().replace(/^[!؟?]/, '');
 }
 
-api.get('/commands', (req, res) => {
-  const query = str(req.query.q, 40).toLocaleLowerCase();
-  const rows = db.prepare('SELECT id, name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, min_messages, required_role, live_only, uses FROM commands WHERE channel_id = ? ORDER BY name LIMIT 200')
-    .all(req.channel.id)
-    .map((row) => ({ ...row, aliases: parseAliases(row.aliases), live_only: !!row.live_only }));
-  res.json({
-    items: query ? rows.filter((row) => `${row.name} ${row.aliases.join(' ')}`.toLocaleLowerCase().includes(query)) : rows,
-    limit: planOfChannel(req.channel).commands,
-  });
-});
+function timerMinimum(value) {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 10000) throw httpError(400, 'حداقل پیام معتبر نیست');
+  return value;
+}
 
-api.post('/commands', (req, res) => {
-  const id = req.channel.id;
-  const body = req.body || {};
-  const name = commandName(body.name);
-  const response = str(body.response, 400);
-  if (!COMMAND_NAME.test(name)) throw httpError(400, 'نام دستور فقط حروف، عدد و _ (حداکثر ۳۰ نویسه)');
-  if (!response) throw httpError(400, 'پاسخ دستور خالی است');
-  if (name === 'امتیاز') throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
-  if (countOf('commands', id) >= planOfChannel(req.channel).commands) throw httpError(409, 'به سقف دستورهای پلن خود رسیده‌اید');
-
-  const aliasInput = body.aliases === undefined ? [] : body.aliases;
-  if (!Array.isArray(aliasInput) || aliasInput.length > 10) throw httpError(400, 'حداکثر ۱۰ نام جایگزین برای هر دستور ثبت کنید');
-  const aliases = [...new Set(aliasInput.map(commandName).filter(Boolean))];
-  if (aliases.some((alias) => !COMMAND_NAME.test(alias) || alias === name)) throw httpError(400, 'نام جایگزین معتبر نیست');
-  if (aliases.includes('امتیاز')) throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
-  if (aliases.length !== aliasInput.filter((alias) => str(alias, 30).trim()).length) throw httpError(400, 'نام‌های جایگزین تکراری هستند');
-  const existing = db.prepare('SELECT name, aliases FROM commands WHERE channel_id = ?').all(id);
-  const usedNames = new Set(existing.flatMap((row) => [row.name, ...parseAliases(row.aliases)]));
-  if ([name, ...aliases].some((value) => usedNames.has(value))) throw httpError(409, 'این نام یا نام جایگزین از قبل استفاده شده است');
-
-  const role = str(body.required_role || 'all', 20);
-  if (!COMMAND_ROLES.includes(role)) throw httpError(400, 'سطح دسترسی دستور معتبر نیست');
-  const cooldownValue = Number(body.cooldown_sec);
-  const userCooldownValue = Number(body.user_cooldown_sec);
-  const cooldown = Number.isFinite(cooldownValue) ? Math.max(0, Math.min(cooldownValue, 3600)) : 10;
-  const userCooldown = Number.isFinite(userCooldownValue) ? Math.max(0, Math.min(userCooldownValue, 3600)) : 0;
-  if (!Number.isInteger(cooldown) || !Number.isInteger(userCooldown)) throw httpError(400, 'کول‌داون باید عدد صحیح باشد');
-  const minMessages = Math.max(0, Math.min(1000, Math.floor(Number(body.min_messages) || 0)));
-  db.prepare(`INSERT INTO commands (channel_id, name, response, aliases, cooldown_sec, user_cooldown_sec, min_messages, required_role, live_only, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-    id, name, response, JSON.stringify(aliases), cooldown, userCooldown, minMessages, role, body.live_only === true ? 1 : 0, Date.now(),
-  );
-  auditReq(req, 'command_create', `ساخت دستور سفارشی !${name}`);
-  res.json({ ok: true });
-});
-
-api.patch('/commands/:id', (req, res) => {
-  const id = Number(req.params.id) || 0;
-  const channelId = req.channel.id;
-  const current = db.prepare('SELECT * FROM commands WHERE id = ? AND channel_id = ?').get(id, channelId);
-  if (!current) throw httpError(404, 'دستور پیدا نشد');
-  const body = req.body || {};
-  if (Object.keys(body).length === 1 && typeof body.enabled === 'boolean') {
-    db.prepare('UPDATE commands SET enabled = ? WHERE id = ? AND channel_id = ?').run(body.enabled ? 1 : 0, id, channelId);
-    auditReq(req, 'command_toggle', `دستور !${current.name}: ${body.enabled ? 'روشن' : 'خاموش'}`);
-    return res.json({ ok: true });
-  }
-
-  const name = commandName(body.name ?? current.name);
-  const response = str(body.response ?? current.response, 400);
-  const aliasInput = body.aliases === undefined ? parseAliases(current.aliases) : body.aliases;
-  if (!COMMAND_NAME.test(name) || !response) throw httpError(400, 'نام یا پاسخ دستور معتبر نیست');
-  if (name === 'امتیاز') throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
-  if (!Array.isArray(aliasInput) || aliasInput.length > 10) throw httpError(400, 'حداکثر ۱۰ نام جایگزین برای هر دستور ثبت کنید');
-  const aliases = [...new Set(aliasInput.map(commandName).filter(Boolean))];
-  if (aliases.length !== aliasInput.filter((alias) => str(alias, 30).trim()).length || aliases.some((alias) => !COMMAND_NAME.test(alias) || alias === name)) {
-    throw httpError(400, 'نام جایگزین معتبر نیست یا تکراری است');
-  }
-  if (aliases.includes('امتیاز')) throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
-  const existing = db.prepare('SELECT name, aliases FROM commands WHERE channel_id = ? AND id != ?').all(channelId, id);
-  const usedNames = new Set(existing.flatMap((row) => [row.name, ...parseAliases(row.aliases)]));
-  if ([name, ...aliases].some((value) => usedNames.has(value))) throw httpError(409, 'این نام یا نام جایگزین از قبل استفاده شده است');
-
-  const role = str(body.required_role ?? current.required_role, 20);
-  const cooldown = Number(body.cooldown_sec ?? current.cooldown_sec);
-  const userCooldown = Number(body.user_cooldown_sec ?? current.user_cooldown_sec);
-  const enabled = body.enabled === undefined ? !!current.enabled : body.enabled;
-  const liveOnly = body.live_only === undefined ? !!current.live_only : body.live_only;
-  if (!COMMAND_ROLES.includes(role)) throw httpError(400, 'سطح دسترسی دستور معتبر نیست');
-  if (![cooldown, userCooldown].every((value) => Number.isInteger(value) && value >= 0 && value <= 3600)) throw httpError(400, 'کول‌داون باید عدد صحیح بین صفر و ۳۶۰۰ باشد');
-  if (typeof enabled !== 'boolean' || typeof liveOnly !== 'boolean') throw httpError(400, 'وضعیت روشن/خاموش دستور معتبر نیست');
-
-  const minMessages = Math.max(0, Math.min(1000, Math.floor(Number(body.min_messages ?? current.min_messages) || 0)));
-  db.prepare(`UPDATE commands SET name = ?, response = ?, aliases = ?, enabled = ?, cooldown_sec = ?, user_cooldown_sec = ?, min_messages = ?, required_role = ?, live_only = ?
-    WHERE id = ? AND channel_id = ?`).run(
-    name, response, JSON.stringify(aliases), enabled ? 1 : 0, cooldown, userCooldown, minMessages, role, liveOnly ? 1 : 0, id, channelId,
-  );
-  auditReq(req, 'command_edit', `ویرایش دستور سفارشی !${name}`);
-  res.json({ ok: true });
-});
-
-api.delete('/commands/:id', (req, res) => {
-  const row = db.prepare('SELECT name FROM commands WHERE id = ? AND channel_id = ?').get(Number(req.params.id) || 0, req.channel.id);
-  db.prepare('DELETE FROM commands WHERE id = ? AND channel_id = ?').run(Number(req.params.id) || 0, req.channel.id);
-  if (row) auditReq(req, 'command_delete', `حذف دستور سفارشی !${row.name}`);
-  res.json({ ok: true });
-});
-
-api.get('/timers', (req, res) => {
-  res.json({
-    items: db.prepare('SELECT id, name, message, interval_sec, enabled FROM timers WHERE channel_id = ? ORDER BY id').all(req.channel.id),
-    limit: planOfChannel(req.channel).timers,
-  });
-});
-
-api.post('/timers', (req, res) => {
-  const id = req.channel.id;
-  const name = str(req.body.name, 40);
-  const message = str(req.body.message, 400);
-  const interval = Math.max(60, Math.min(Number(req.body.interval_sec) || 900, 86400));
-  if (!name || !message) throw httpError(400, 'نام و متن تایمر لازم است');
-  if (countOf('timers', id) >= planOfChannel(req.channel).timers) throw httpError(409, 'به سقف تایمرهای پلن خود رسیده‌اید');
-  db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec) VALUES (?, ?, ?, ?)').run(id, name, message, interval);
-  auditReq(req, 'timer_create', `ساخت تایمر «${name}»`);
-  res.json({ ok: true });
-});
-
-api.patch('/timers/:id', (req, res) => {
-  const id = Number(req.params.id) || 0;
-  const channelId = req.channel.id;
-  const current = db.prepare('SELECT * FROM timers WHERE id = ? AND channel_id = ?').get(id, channelId);
-  if (!current) throw httpError(404, 'تایمر پیدا نشد');
-  const body = req.body || {};
-  const name = str(body.name ?? current.name, 40);
-  const message = str(body.message ?? current.message, 400);
-  const intervalValue = body.interval_sec === undefined ? current.interval_sec : Number(body.interval_sec);
-  const enabled = body.enabled === undefined ? !!current.enabled : body.enabled;
-  if (!name || !message || !Number.isInteger(intervalValue) || intervalValue < 60 || intervalValue > 86400 || intervalValue % 60 !== 0) {
-    throw httpError(400, 'نام، متن یا فاصله‌ی تایمر معتبر نیست');
-  }
-  if (typeof enabled !== 'boolean') throw httpError(400, 'وضعیت روشن/خاموش تایمر معتبر نیست');
-  db.prepare('UPDATE timers SET name = ?, message = ?, interval_sec = ?, enabled = ? WHERE id = ? AND channel_id = ?')
-    .run(name, message, intervalValue, enabled ? 1 : 0, id, channelId);
-  auditReq(req, 'timer_edit', `ویرایش تایمر «${name}» (${enabled ? 'روشن' : 'خاموش'})`);
-  res.json({ ok: true });
-});
-
-api.delete('/timers/:id', (req, res) => {
-  const row = db.prepare('SELECT name FROM timers WHERE id = ? AND channel_id = ?').get(Number(req.params.id) || 0, req.channel.id);
-  db.prepare('DELETE FROM timers WHERE id = ? AND channel_id = ?').run(Number(req.params.id) || 0, req.channel.id);
-  if (row) auditReq(req, 'timer_delete', `حذف تایمر «${row.name}»`);
-  res.json({ ok: true });
+require('./studio-routes')(api, {
+  str, parseAliases, commandName, COMMAND_NAME, COMMAND_ROLES, countOf, auditReq, timerMinimum,
 });
 
 // ---- Song queue (batch 12): YouTube search, best match, one player ----
@@ -2531,11 +2423,14 @@ function auditTg(req, action, details = '') {
   audit.record(req.channel.id, a.actor, a.role, action, details);
 }
 
+tg.put('/telegram/preferences', requireOwner, saveTelegramPreferences);
+
 tg.get('/cockpit', wrap(async (req, res) => {
   const payload = await buildCockpitPayload(req.channel, req.role, req.moderatorId);
   const owner = req.role === 'owner';
   res.json({
     ...payload,
+    telegram_preferences: getSettings(req.channel.id).telegram_preferences || {},
     tg_user: req.tgUser,
     channels: req.tgChannels,
     permissions: {
@@ -2559,6 +2454,9 @@ tg.get('/chat', (req, res) => {
   res.json({ items: rows.map((row) => bot.toChatView(row, { topChatterId })) });
 });
 
+tg.post('/raffles', requireOwner, startDraw);
+tg.post('/raffles/:id/draw', requireOwner, pickWinner);
+tg.post('/raffles/:id/close', requireOwner, endDraw);
 tg.post('/chat/say', wrap(async (req, res) => {
   const opts = req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : { as: 'channel' };
   const replyTo = str(req.body?.reply_to_message_id, 64) || null;
@@ -2632,6 +2530,8 @@ tg.post('/donofa/sync', wrap(async (req, res) => {
   const id = req.channel.id;
   if (!donofa.hasKey(id)) throw httpError(409, 'ابتدا کلید Donofa را در پنل وب ثبت کنید');
   await donofa.sync(id, { forceBackfill: true });
+  const { errors } = donofa.statusOf(id);
+  if (errors.goal || errors.list) throw httpError(502, 'همگام‌سازی هدف یا فهرست دونیت‌ها کامل نشد');
   res.json({
     ok: true,
     synced_at: Date.now(),

@@ -558,6 +558,7 @@ function ingest(channelId, raw, live, opts = {}) {
     s.errors.ws = null;
     realtime.publish(channelId, 'donation', { donor: n.donor, amount: n.amount, message: n.message, at, created_at: at, time_known: at ? 1 : 0 });
     if (inserted) {
+      require('./telegram').notifyChannel(channelId, n).catch((e) => log('warn', 'telegram', e.message, channelId));
       // Automatic thanks, only when bot + donofa_thanks are enabled and amount clears threshold.
       const ds = getSettings(channelId);
       const chSettings = getChannelSettings(channelId);
