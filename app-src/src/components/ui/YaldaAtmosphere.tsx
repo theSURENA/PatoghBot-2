@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { BookOpen, Flame, RefreshCw, Sparkles, X } from 'lucide-react';
+import { BookOpen, RefreshCw, Sparkles, X } from 'lucide-react';
 import { usePatogh } from '../../context/PatoghContext';
 
 const HAFEZ_OMENS: Array<{
@@ -40,15 +40,6 @@ const HAFEZ_OMENS: Array<{
   },
 ];
 
-const SEEDS = [
-  { id: 1, left: '6%', delay: 0, duration: 9, size: 7 },
-  { id: 2, left: '19%', delay: 2.1, duration: 11, size: 6 },
-  { id: 3, left: '34%', delay: 4.5, duration: 10, size: 8 },
-  { id: 4, left: '62%', delay: 1.4, duration: 12, size: 6 },
-  { id: 5, left: '78%', delay: 3.3, duration: 9.5, size: 7 },
-  { id: 6, left: '91%', delay: 0.7, duration: 10.5, size: 6 },
-];
-
 export function YaldaAtmosphere() {
   const { yaldaEnabled, page } = usePatogh();
   const [falOpen, setFalOpen] = useState(false);
@@ -63,6 +54,33 @@ export function YaldaAtmosphere() {
     return () => window.removeEventListener('patogh:yalda-fal', open);
   }, []);
 
+  useEffect(() => {
+    if (!falOpen || !yaldaEnabled) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFalOpen(false);
+      if (event.key !== 'Tab') return;
+      const buttons = document.querySelectorAll<HTMLButtonElement>('#yalda-fal-dialog button:not([disabled])');
+      const first = buttons[0];
+      const last = buttons[buttons.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', close);
+    const frame = requestAnimationFrame(() => document.getElementById('yalda-fal-close')?.focus());
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', close);
+      previous?.focus();
+    };
+  }, [falOpen, yaldaEnabled]);
+
   if (!yaldaEnabled || page === 'obs-monitor' || page === 'raffle-overlay') {
     return null;
   }
@@ -73,52 +91,22 @@ export function YaldaAtmosphere() {
 
   return (
     <>
-      {/* Gentle non-intrusive Yalda pomegranate seeds & corner motif layer */}
-      <div
-        className="pointer-events-none fixed inset-0 z-10 overflow-hidden"
-        aria-hidden="true"
-      >
-        {/* Subtle ruby-amber glow at top corner */}
+      {/* Calm seasonal tint only; the landing page has its own illustrated card. */}
+      {page !== 'landing' && (
         <div
-          className="absolute -top-24 -right-24 w-80 h-80 rounded-full opacity-20 blur-3xl"
-          style={{
-            background:
-              'radial-gradient(circle, rgba(225,29,72,0.55) 0%, rgba(245,181,68,0.22) 55%, transparent 75%)',
-          }}
-        />
-
-        {/* Floating pomegranate ruby seeds */}
-        {SEEDS.map((s) => (
-          <motion.span
-            key={s.id}
-            initial={{ y: -24, opacity: 0 }}
-            animate={{
-              y: ['0vh', '104vh'],
-              opacity: [0, 0.55, 0.45, 0],
-              rotate: [0, 120, 260],
-            }}
-            transition={{
-              duration: s.duration,
-              delay: s.delay,
-              repeat: Infinity,
-              ease: 'linear',
-            }}
-            className="absolute -top-4 rounded-full"
-            style={{
-              left: s.left,
-              width: `${s.size}px`,
-              height: `${s.size + 2}px`,
-              background: 'linear-gradient(135deg, #FB7185 0%, #BE123C 100%)',
-              boxShadow: '0 0 8px rgba(244, 63, 94, 0.45)',
-            }}
+          className="pointer-events-none fixed inset-0 z-10 overflow-hidden"
+          aria-hidden="true"
+        >
+          <div
+            className="absolute -top-28 -right-28 w-72 h-72 rounded-full opacity-15 blur-3xl"
+            style={{ background: 'radial-gradient(circle, #d7516b50, transparent 72%)' }}
           />
-        ))}
-
-      </div>
+        </div>
+      )}
 
       {/* Collapsible Hafez Omen & Korsi corner button */}
       <div className="fixed bottom-[76px] lg:bottom-6 right-3 sm:right-6 z-30">
-        {!falOpen ? (
+        {!falOpen && page !== 'landing' ? (
           <button
             type="button"
             onClick={() => setFalOpen(true)}
@@ -145,7 +133,9 @@ export function YaldaAtmosphere() {
               transition={{ duration: 0.2 }}
               onClick={(e) => e.stopPropagation()}
               className="w-full max-w-md rounded-3xl bg-[#1f0a14]/92 backdrop-blur-2xl border border-rose-400/35 p-5 space-y-4 shadow-2xl text-[#FCE7F3]"
+              id="yalda-fal-dialog"
               role="dialog"
+              aria-modal="true"
               aria-label="فال حافظ شب یلدا"
             >
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-rose-300/15">
@@ -168,6 +158,7 @@ export function YaldaAtmosphere() {
                   type="button"
                   onClick={() => setFalOpen(false)}
                   className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center"
+                  id="yalda-fal-close"
                   aria-label="بستن فال حافظ"
                 >
                   <X className="w-4 h-4" />
