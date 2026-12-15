@@ -246,22 +246,12 @@ export function TelegramMiniAppPage() {
   const handleSendChat = async (textToSend?: string) => {
     const raw = (textToSend ?? msgText).trim();
     if (!raw) return;
-    triggerTelegramHaptic('success');
-    sendChatMessage(
-      raw,
-      replyTarget
-        ? {
-            username: replyTarget.username,
-            text: replyTarget.text,
-          }
-        : undefined
-    );
+    const sent = await sendChatMessage(raw, replyTarget || undefined);
+    triggerTelegramHaptic(sent ? 'success' : 'error');
+    if (!sent) return;
     if (!textToSend) {
       setMsgText('');
       setReplyTarget(null);
-    }
-    if (miniDataSource === 'live') {
-      await miniAppApi.sendChatMessage(tgPalette.initData, raw, replyTarget?.id);
     }
   };
 
@@ -271,7 +261,7 @@ export function TelegramMiniAppPage() {
     triggerTelegramHaptic(saved ? 'success' : 'error');
   };
 
-  const handleSpinWheel = () => {
+  const handleSpinWheel = async () => {
     if (raffle.entries.length === 0 || wheelSpinning) {
       triggerTelegramHaptic('error');
       return;
@@ -284,7 +274,8 @@ export function TelegramMiniAppPage() {
       ? raffle.entries.filter((entry) => !previouslyWonSet.has(entry))
       : [...raffle.entries];
     const pool = filteredPool.length > 0 ? filteredPool : [...raffle.entries];
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    const chosen = session.isDemo ? pool[Math.floor(Math.random() * pool.length)] : await drawRaffleWinner();
+    if (!chosen) { setWheelSpinning(false); return; }
 
     const sliceIdx = Math.max(0, raffle.entries.indexOf(chosen));
     const sliceDeg = 360 / raffle.entries.length;
@@ -295,12 +286,9 @@ export function TelegramMiniAppPage() {
     setWheelAngle((prev) => prev + 5 * 360 + deltaMod);
 
     spinTimerRef.current = window.setTimeout(async () => {
-      drawRaffleWinner(chosen);
+      if (session.isDemo) void drawRaffleWinner(chosen);
       setWheelSpinning(false);
       triggerTelegramHaptic('success');
-      if (miniDataSource === 'live') {
-        await miniAppApi.drawRaffle(tgPalette.initData);
-      }
     }, 4350);
   };
 
@@ -538,7 +526,7 @@ export function TelegramMiniAppPage() {
                       )}
 
                       <div className="text-xs sm:text-sm text-[var(--text-primary)] mt-1 leading-6 break-words">
-                        <ChatMessageText text={m.text} compact />
+                        <bdi dir="auto"><ChatMessageText text={m.text} compact /></bdi>
                       </div>
                     </button>
                   ))
@@ -883,7 +871,7 @@ export function TelegramMiniAppPage() {
 
               <AmberButton
                 onClick={handleSpinWheel}
-                disabled={wheelSpinning || raffle.entries.length === 0}
+                disabled={wheelSpinning || !raffle.active || raffle.entries.length === 0}
                 className="w-full min-h-[48px] text-sm"
               >
                 <Sparkles className="w-4 h-4" />
@@ -915,7 +903,8 @@ export function TelegramMiniAppPage() {
               </div>
             </div>
 
-            {/* Add Entry & Quick Rule */}
+             {session.isDemo && (<>
+             {/* Add Entry & Quick Rule */}
             <div className="glass-card p-4 space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
@@ -967,6 +956,7 @@ export function TelegramMiniAppPage() {
               </div>
             </div>
 
+          </>)}
             {/* Winner History */}
             {raffle.winnerHistory.length > 0 && (
               <div className="glass-card p-4 space-y-2.5">

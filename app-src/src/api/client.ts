@@ -25,7 +25,37 @@ export interface ApiResult<T> {
   error?: string;
 }
 
-export async function requestApi<T>(
+export function channelPost(path: string, body: object = {}) {
+  const init = (window as any).Telegram?.WebApp?.initData;
+  return requestApi<any>((init ? '/api/tg' : '/api') + path, {
+    method: 'POST', headers: init ? { 'X-Telegram-Init-Data': init } : {}, body: JSON.stringify(body),
+  });
+}
+
+const pendingWrites = new Set<string>();
+
+export async function requestApi<T>(path: string, options: RequestInit = {}): Promise<ApiResult<T>> {
+  if (!options.method || options.method === 'GET') return performRequest<T>(path, options);
+  if (pendingWrites.has(path)) return { ok: false, status: 409, data: null, error: 'درخواست قبلی هنوز در حال انجام است.' };
+  pendingWrites.add(path);
+  try {
+    const result = await performRequest<T>(path, options);
+    if (result.ok && (!result.data || (result.data as any).ok === false)) {
+      return { ...result, ok: false, error: (result.data as any)?.message || 'سرور تغییر را تأیید نکرد.' };
+    }
+    return result;
+  } finally {
+    pendingWrites.delete(path);
+  }
+}
+
+const commandRole = (role?: string) => role === 'mod' ? 'moderator' : role === 'sub' ? 'subscriber' : role === 'everyone' ? 'all' : role;
+const timerBody = (timer: Partial<ChatTimer>) => JSON.stringify({
+  name: timer.name, message: timer.message, enabled: timer.enabled, min_messages: timer.minMessages,
+  interval_sec: timer.intervalMinutes === undefined ? undefined : timer.intervalMinutes * 60,
+});
+
+async function performRequest<T>(
   path: string,
   options: RequestInit = {}
 ): Promise<ApiResult<T>> {
@@ -74,7 +104,7 @@ export async function requestApi<T>(
       ok: false,
       data: null,
       status: 0,
-      error: err instanceof Error ? err.message : 'Network error',
+      error: controller.signal.aborted ? 'زمان پاسخ سرور تمام شد.' : 'ارتباط با سرور برقرار نشد.',
     };
   }
 }
@@ -133,12 +163,13 @@ export const patoghApi = {
     requestApi<any>('/api/commands'),
 
   createCommand: (payload: { trigger: string; response: string; cooldownSec?: number; role?: string; minMessages?: number }) =>
-    requestApi<any>('/api/commands', { method: 'POST', body: JSON.stringify({ name: payload.trigger.replace(/^!/, ''), response: payload.response, cooldown_sec: payload.cooldownSec, required_role: payload.role, min_messages: payload.minMessages || 0 }) }),
+    requestApi<any>('/api/commands', { method: 'POST', body: JSON.stringify({ name: payload.trigger.replace(/^!/, ''), response: payload.response, cooldown_sec: payload.cooldownSec, required_role: commandRole(payload.role), min_messages: payload.minMessages || 0 }) }),
 
   updateCommand: (id: string, payload: Partial<CustomCommand>) =>
-    requestApi<CustomCommand>(`/api/commands/${encodeURIComponent(id)}`, {
+    requestApi<any>(`/api/commands/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ name: payload.trigger?.replace(/^!/, ''), response: payload.response,
+        enabled: payload.enabled, required_role: commandRole(payload.role), cooldown_sec: payload.cooldownSec, min_messages: payload.minMessages }),
     }),
 
   deleteCommand: (id: string) =>
@@ -149,15 +180,15 @@ export const patoghApi = {
   getTimers: () => requestApi<any>('/api/timers'),
 
   createTimer: (payload: Omit<ChatTimer, 'id'>) =>
-    requestApi<ChatTimer>('/api/timers', {
+    requestApi<any>('/api/timers', {
       method: 'POST',
-      body: JSON.stringify({ name: (payload as any).name, message: (payload as any).message, interval_sec: ((payload as any).intervalMinutes || 15) * 60 }),
+      body: timerBody(payload),
     }),
 
   updateTimer: (id: string, payload: Partial<ChatTimer>) =>
-    requestApi<ChatTimer>(`/api/timers/${encodeURIComponent(id)}`, {
+    requestApi<any>(`/api/timers/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: JSON.stringify(payload),
+      body: timerBody(payload),
     }),
 
   deleteTimer: (id: string) =>

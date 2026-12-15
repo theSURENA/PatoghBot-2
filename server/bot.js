@@ -1186,7 +1186,10 @@ async function runCommand(channelId, sender, content) {
   const name = (parts.shift() || '').toLowerCase();
   if (!name) return;
 
-  const builtin = BUILTIN_COMMANDS.get(name);
+  const raffleKeyword = settings.features?.raffles_polls !== false && !BUILTIN_COMMANDS.has(name)
+    ? db.prepare("SELECT keyword FROM raffles WHERE channel_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1").get(channelId)?.keyword
+    : null;
+  const builtin = BUILTIN_COMMANDS.get(name) || (raffleKeyword?.toLowerCase() === name ? 'enter' : null);
   if (builtin) {
     if (LOYALTY_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'loyalty')) {
       logLoudOnce(channelId, 'gate:loyalty', 'warn', 'bot', `دستور ${name} رسید اما ویژگی وفاداری خاموش است`, 10 * 60e3);

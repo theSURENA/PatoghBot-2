@@ -497,7 +497,7 @@ function publicTop(donView) {
 // (keeping the row with the message), then slice — the list can never
 // show the screenshot pairs again, migration or not.
 const recentDonations = (id, limit) => donofa.collapseDonations(
-  db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id, source FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT ?')
+  db.prepare('SELECT id, donor, amount, message, created_at, time_known, goal_id, source FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT ?')
     .all(id, Math.max(limit * 3, limit + 20)),
 ).slice(0, limit);
 
@@ -1650,9 +1650,9 @@ api.put('/settings', (req, res) => {
 
 api.get('/settings/export', (req, res) => {
   const s = getSettings(req.channel.id);
-  const commands = db.prepare('SELECT name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, required_role, live_only FROM commands WHERE channel_id = ? ORDER BY id')
+  const commands = db.prepare('SELECT name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, min_messages, required_role, live_only FROM commands WHERE channel_id = ? ORDER BY id')
     .all(req.channel.id).map((c) => ({ ...c, aliases: parseAliases(c.aliases), enabled: !!c.enabled, live_only: !!c.live_only }));
-  const timers = db.prepare('SELECT name, message, interval_sec, enabled FROM timers WHERE channel_id = ? ORDER BY id')
+  const timers = db.prepare('SELECT name, message, interval_sec, min_messages, enabled FROM timers WHERE channel_id = ? ORDER BY id')
     .all(req.channel.id).map((t) => ({ ...t, enabled: !!t.enabled }));
   res.setHeader('Cache-Control', 'no-store');
   res.json({
@@ -1741,7 +1741,9 @@ api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
     if (![cooldown, userCooldown].every((value) => Number.isInteger(value) && value >= 0 && value <= 3600)) {
       throw httpError(400, 'کول‌داون دستور باید عدد صحیح بین صفر و ۳۶۰۰ باشد');
     }
-    return { name, response, aliases, enabled: item.enabled !== false, cooldown, userCooldown, role, liveOnly: item.live_only === true };
+    const minimum = Number(item.min_messages ?? 0);
+    if (!Number.isInteger(minimum) || minimum < 0 || minimum > 1000) throw httpError(400, 'حداقل پیام دستور معتبر نیست');
+    return { name, response, aliases, minimum, enabled: item.enabled !== false, cooldown, userCooldown, role, liveOnly: item.live_only === true };
   });
 
   const timers = body.timers.map((item) => {
@@ -1753,7 +1755,7 @@ api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
     if (!name || !message || !Number.isInteger(interval) || interval < 60 || interval > 86400 || interval % 60 !== 0) {
       throw httpError(400, 'نام، متن یا فاصله‌ی یکی از تایمرها معتبر نیست');
     }
-    return { name, message, interval, enabled: item.enabled !== false };
+    return { name, message, interval, minimum: timerMinimum(item.min_messages ?? 0), enabled: item.enabled !== false };
   });
 
   const id = req.channel.id;
@@ -1761,11 +1763,11 @@ api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
     const next = updateSettings(id, settings);
     db.prepare('DELETE FROM commands WHERE channel_id = ?').run(id);
     db.prepare('DELETE FROM timers WHERE channel_id = ?').run(id);
-    const addCommand = db.prepare(`INSERT INTO commands (channel_id, name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, required_role, live_only, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-    commands.forEach((c) => addCommand.run(id, c.name, c.response, JSON.stringify(c.aliases), c.enabled ? 1 : 0, c.cooldown, c.userCooldown, c.role, c.liveOnly ? 1 : 0, Date.now()));
-    const addTimer = db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec, enabled) VALUES (?, ?, ?, ?, ?)');
-    timers.forEach((t) => addTimer.run(id, t.name, t.message, t.interval, t.enabled ? 1 : 0));
+    const addCommand = db.prepare(`INSERT INTO commands (channel_id, name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, min_messages, required_role, live_only, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    commands.forEach((c) => addCommand.run(id, c.name, c.response, JSON.stringify(c.aliases), c.enabled ? 1 : 0, c.cooldown, c.userCooldown, c.minimum, c.role, c.liveOnly ? 1 : 0, Date.now()));
+    const addTimer = db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec, min_messages, enabled) VALUES (?, ?, ?, ?, ?, ?)');
+    timers.forEach((t) => addTimer.run(id, t.name, t.message, t.interval, t.minimum, t.enabled ? 1 : 0));
     return next;
   });
   const nextSettings = apply();
@@ -1835,29 +1837,36 @@ api.get('/raffles', (req, res) => {
   res.json({ active: rafflesPolls.activeRaffle(id), items: rafflesPolls.listRaffles(id) });
 });
 
-api.post('/raffles', (req, res) => {
+function startDraw(req, res) {
   const id = req.channel.id;
+  const keyword = str(req.body?.keyword, 30).replace(/^[!؟?]/u, '').toLowerCase();
+  if (keyword && (/\s/u.test(keyword) || bot.BUILTIN_CATALOG.some(b => b.key !== 'enter' && [b.name, ...(b.aliases || [])].some(alias => alias.toLowerCase() === keyword)))) {
+    throw httpError(400, 'برای قرعه‌کشی یک کلمهٔ بدون فاصله و متفاوت از دستورهای داخلی انتخاب کنید.');
+  }
   const item = rafflesPolls.createRaffle(id, req.body || {});
   const s = getSettings(id);
   const prefix = s.prefix || '!';
   if (isFeatureEnabled(s, 'raffles_polls')) {
-    bot.say(id, `قرعه‌کشی «${item.title}» شروع شد! برای شرکت در چت بنویسید: ${prefix}شرکت`).catch(() => {});
+    bot.say(id, `قرعه‌کشی «${item.title}» شروع شد! برای شرکت در چت بنویسید: ${prefix}${item.keyword}`).catch(() => {});
   }
   res.json({ ok: true, item });
-});
+}
+api.post('/raffles', startDraw);
 
-api.post('/raffles/:id/draw', (req, res) => {
+function pickWinner(req, res) {
   const id = req.channel.id;
   const item = rafflesPolls.drawRaffle(id, req.params.id);
   if (isFeatureEnabled(getSettings(id), 'raffles_polls')) {
     bot.say(id, `برنده قرعه‌کشی «${item.title}»: @${item.winner_username} (از بین ${item.entries_count} شرکت‌کننده)!`).catch(() => {});
   }
   res.json({ ok: true, item });
-});
+}
+api.post('/raffles/:id/draw', pickWinner);
 
-api.post('/raffles/:id/close', (req, res) => {
+function endDraw(req, res) {
   res.json(rafflesPolls.closeRaffle(req.channel.id, req.params.id));
-});
+}
+api.post('/raffles/:id/close', endDraw);
 
 // Live Chat Polls
 api.get('/polls', (req, res) => {
@@ -2023,12 +2032,12 @@ api.post('/commands', (req, res) => {
   const userCooldown = Number.isFinite(userCooldownValue) ? Math.max(0, Math.min(userCooldownValue, 3600)) : 0;
   if (!Number.isInteger(cooldown) || !Number.isInteger(userCooldown)) throw httpError(400, 'کول‌داون باید عدد صحیح باشد');
   const minMessages = Math.max(0, Math.min(1000, Math.floor(Number(body.min_messages) || 0)));
-  db.prepare(`INSERT INTO commands (channel_id, name, response, aliases, cooldown_sec, user_cooldown_sec, min_messages, required_role, live_only, created_at)
+  const created = db.prepare(`INSERT INTO commands (channel_id, name, response, aliases, cooldown_sec, user_cooldown_sec, min_messages, required_role, live_only, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     id, name, response, JSON.stringify(aliases), cooldown, userCooldown, minMessages, role, body.live_only === true ? 1 : 0, Date.now(),
   );
   auditReq(req, 'command_create', `ساخت دستور سفارشی !${name}`);
-  res.json({ ok: true });
+  res.json({ ok: true, item: db.prepare('SELECT * FROM commands WHERE id = ? AND channel_id = ?').get(created.lastInsertRowid, req.channel.id) });
 });
 
 api.patch('/commands/:id', (req, res) => {
@@ -2073,7 +2082,7 @@ api.patch('/commands/:id', (req, res) => {
     name, response, JSON.stringify(aliases), enabled ? 1 : 0, cooldown, userCooldown, minMessages, role, liveOnly ? 1 : 0, id, channelId,
   );
   auditReq(req, 'command_edit', `ویرایش دستور سفارشی !${name}`);
-  res.json({ ok: true });
+  res.json({ ok: true, item: db.prepare('SELECT * FROM commands WHERE id = ? AND channel_id = ?').get(id, req.channel.id) });
 });
 
 api.delete('/commands/:id', (req, res) => {
@@ -2083,9 +2092,14 @@ api.delete('/commands/:id', (req, res) => {
   res.json({ ok: true });
 });
 
+function timerMinimum(value) {
+  if (!Number.isSafeInteger(value) || value < 0 || value > 10000) throw httpError(400, 'حداقل پیام معتبر نیست');
+  return value;
+}
+
 api.get('/timers', (req, res) => {
   res.json({
-    items: db.prepare('SELECT id, name, message, interval_sec, enabled FROM timers WHERE channel_id = ? ORDER BY id').all(req.channel.id),
+    items: db.prepare('SELECT id, name, message, interval_sec, enabled, min_messages, last_sent FROM timers WHERE channel_id = ? ORDER BY id').all(req.channel.id),
     limit: planOfChannel(req.channel).timers,
   });
 });
@@ -2097,9 +2111,10 @@ api.post('/timers', (req, res) => {
   const interval = Math.max(60, Math.min(Number(req.body.interval_sec) || 900, 86400));
   if (!name || !message) throw httpError(400, 'نام و متن تایمر لازم است');
   if (countOf('timers', id) >= planOfChannel(req.channel).timers) throw httpError(409, 'به سقف تایمرهای پلن خود رسیده‌اید');
-  db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec) VALUES (?, ?, ?, ?)').run(id, name, message, interval);
+  const created = db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec, min_messages, enabled) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, name, message, interval, timerMinimum(req.body.min_messages ?? 0), req.body.enabled === false ? 0 : 1);
   auditReq(req, 'timer_create', `ساخت تایمر «${name}»`);
-  res.json({ ok: true });
+  res.json({ ok: true, item: db.prepare('SELECT * FROM timers WHERE id = ? AND channel_id = ?').get(created.lastInsertRowid, req.channel.id) });
 });
 
 api.patch('/timers/:id', (req, res) => {
@@ -2116,10 +2131,10 @@ api.patch('/timers/:id', (req, res) => {
     throw httpError(400, 'نام، متن یا فاصله‌ی تایمر معتبر نیست');
   }
   if (typeof enabled !== 'boolean') throw httpError(400, 'وضعیت روشن/خاموش تایمر معتبر نیست');
-  db.prepare('UPDATE timers SET name = ?, message = ?, interval_sec = ?, enabled = ? WHERE id = ? AND channel_id = ?')
-    .run(name, message, intervalValue, enabled ? 1 : 0, id, channelId);
+  db.prepare('UPDATE timers SET name = ?, message = ?, interval_sec = ?, enabled = ?, min_messages = ? WHERE id = ? AND channel_id = ?')
+    .run(name, message, intervalValue, enabled ? 1 : 0, timerMinimum(body.min_messages ?? current.min_messages), id, channelId);
   auditReq(req, 'timer_edit', `ویرایش تایمر «${name}» (${enabled ? 'روشن' : 'خاموش'})`);
-  res.json({ ok: true });
+  res.json({ ok: true, item: db.prepare('SELECT * FROM timers WHERE id = ? AND channel_id = ?').get(id, req.channel.id) });
 });
 
 api.delete('/timers/:id', (req, res) => {
@@ -2560,6 +2575,9 @@ tg.get('/chat', (req, res) => {
   res.json({ items: rows.map((row) => bot.toChatView(row, { topChatterId })) });
 });
 
+tg.post('/raffles', requireOwner, startDraw);
+tg.post('/raffles/:id/draw', requireOwner, pickWinner);
+tg.post('/raffles/:id/close', requireOwner, endDraw);
 tg.post('/chat/say', wrap(async (req, res) => {
   const opts = req.role === 'moderator' ? { as: 'moderator', moderatorId: req.moderatorId } : { as: 'channel' };
   const replyTo = str(req.body?.reply_to_message_id, 64) || null;

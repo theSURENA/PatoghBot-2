@@ -89,6 +89,9 @@ function dueTimers(channelId, now = Date.now()) {
     .all(channelId)
     .filter((t) => t.live_only ? live : true)
     .filter((t) => now - Number(t.last_sent || 0) >= t.interval_sec * 1000)
+    .filter(t => !t.min_messages || db.prepare(
+      'SELECT COUNT(*) AS n FROM chat_messages WHERE channel_id = ? AND created_at > ? AND deleted = 0'
+    ).get(channelId, t.last_sent || 0).n >= t.min_messages)
     .map(rowOut);
 }
 

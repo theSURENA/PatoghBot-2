@@ -212,3 +212,21 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Studio content, including mixed Persian and Latin chat on narrow screens. */
+.studio-content { overflow-wrap: anywhere; }
+.studio-content :where(input, textarea, select, fieldset, form, .glass-panel, .glass-card) { min-width: 0; max-width: 100%; }
+.studio-content :where(bdi, code, [dir=ltr]) { unicode-bidi: isolate; }
+.studio-content :where(input[dir=ltr], textarea[dir=ltr]) { text-align: left; }
+.studio-content :where(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+@media (max-width: 1023px) {
+  .studio-nav { bottom: calc(.75rem + env(safe-area-inset-bottom)); }
+  .studio-content { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
+  header.sticky { padding-top: calc(.75rem + env(safe-area-inset-top)); }
+}
+@media (max-width: 640px) {
+  .studio-content :where(.grid, .flex) > :where(div, section, label, article) { min-width: 0; }
+  .studio-content :is(input:not([type=checkbox],[type=radio],[type=range]), textarea, select) { font-size: 16px; }
+  .studio-content :is(.glass-btn, .amber-cta) { white-space: normal; min-height: 44px; max-width: 100%; }
+  .studio-nav button { min-width: 0; padding-inline: .35rem; min-height: 44px; }
+}

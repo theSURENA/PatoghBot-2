@@ -81,7 +81,8 @@ async function data(token) {
   const st = db.prepare('SELECT * FROM live_state WHERE channel_id = ?').get(channelId) || {};
   // No key → labeled public-page fallback (or explicit unconfigured state);
   // the dock must never show a silently-wrong empty donation card.
-  const pub = donofa.hasKey(channelId) ? null : await donofa.publicDonations(channelId).catch(() => null);
+  const storedDonations = donofa.hasKey(channelId) || require('./reymit').hasToken(channelId);
+  const pub = storedDonations ? null : await donofa.publicDonations(channelId).catch(() => null);
   const goal = donofa.goalFor(channelId);
   const donofaStatus = donofa.statusOf(channelId);
   const emotes = await categories.channelEmotes(ch.slug).catch(() => []);
@@ -102,8 +103,8 @@ async function data(token) {
         // «استریمر مهمان» guest-streamer badge fields (owner excluded).
         ...guest };
     });
-  const lastDonation = donofa.hasKey(channelId)
-    ? db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT 1').get(channelId) || null
+  const lastDonation = storedDonations
+    ? donofa.collapseDonations(db.prepare('SELECT id, source, donor, amount, message, created_at, time_known, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT 30').all(channelId))[0] || null
     : (pub?.donations?.[0] || null);
   return {
     channel: { slug: ch.slug, username: ch.username },

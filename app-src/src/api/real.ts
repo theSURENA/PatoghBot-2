@@ -10,7 +10,7 @@ export const faTime = (ms: number) =>
 
 export function mapChat(items: any[] = []): ChatMessage[] {
   return items.map((r) => ({
-    id: String(r.id),
+    id: String(r.id), senderId: r.sender_id,
     username: r.username || '',
     displayName: r.username || '',
     nameColor: r.color || '#FFC966',
@@ -20,7 +20,7 @@ export function mapChat(items: any[] = []): ChatMessage[] {
     badges: [
       ...((r.badges || []).map((b: any) => {
         const t = typeof b === 'string' ? b : b.type;
-        return t === 'broadcaster' ? 'streamer' : t === 'moderator' ? 'mod' : t;
+        return t === 'broadcaster' ? 'streamer' : t === 'moderator' ? 'mod' : t === 'subscriber' ? 'sub' : t;
       }).filter((t: string) => ['streamer','mod','vip','sub','follower','bot'].includes(t))),
       ...(r.guest_streamer ? ['guest'] : []),
     ].filter((t: string, i: number, a: string[]) => a.indexOf(t) === i && !(t === 'streamer' && r.guest_streamer)),
@@ -34,21 +34,30 @@ export function mapCommands(items: any[] = []): CustomCommand[] {
   return items.map((r) => ({
     id: String(r.id), trigger: '!' + r.name, response: r.response || '',
     enabled: !!r.enabled, cooldownSec: r.cooldown_sec || 0,
-    role: r.required_role === 'mod' ? 'mod' : r.required_role === 'sub' ? 'sub' : 'everyone',
+    role: r.required_role === 'moderator' ? 'mod' : r.required_role === 'subscriber' ? 'sub'
+      : ['vip', 'broadcaster'].includes(r.required_role) ? r.required_role : 'everyone',
+    minMessages: r.min_messages ?? 0,
     usageCount: r.uses || 0,
   }));
 }
 
 export function mapTimers(items: any[] = []): ChatTimer[] {
   return items.map((r) => ({
-    id: String(r.id), name: r.name || '', message: r.message || '',
+    id: String(r.id), name: r.name || '', lastSent: faTime(r.last_sent), message: r.message || '',
     intervalMinutes: Math.max(1, Math.round((r.interval_sec || 900) / 60)),
     minMessages: r.min_messages || 0, enabled: !!r.enabled,
   }));
 }
 
 export function mapDonations(items: any[] = [], streamStartedAt?: number | null): DonationRecord[] {
-  return items.map((d, i) => {
+  const ids = new Set<string>();
+  return items.filter(d => {
+    if (d.id == null && !d.external_id) return true;
+    const key = [d.source, d.id ?? d.external_id].join(':');
+    if (ids.has(key)) return false;
+    ids.add(key);
+    return true;
+  }).map((d, i) => {
     const ms = Number(d.created_at) || 0;
     return {
       id: String(d.id ?? i), donorName: d.donor || d.donorName || 'ناشناس',

@@ -42,6 +42,7 @@ export type ChatBadge = 'streamer' | 'guest' | 'mod' | 'vip' | 'sub' | 'follower
 export type ChatFilter = 'all' | 'commands' | 'donations' | 'mods';
 
 export interface ChatMessage {
+  senderId?: number;
   id: string;
   username: string;
   displayName: string;
@@ -54,6 +55,7 @@ export interface ChatMessage {
   deleted?: boolean;
   timedOutUntil?: number;
   replyTo?: {
+    id?: string;
     username: string;
     text: string;
   };
@@ -77,7 +79,7 @@ export interface CustomCommand {
   enabled: boolean;
   cooldownSec: number;
   minMessages?: number;
-  role: 'everyone' | 'sub' | 'mod';
+  role: 'everyone' | 'sub' | 'mod' | 'vip' | 'broadcaster';
   usageCount: number;
 }
 
@@ -234,6 +236,7 @@ export interface PollOption {
 }
 
 export interface PollState {
+  serverId?: string;
   active: boolean;
   question: string;
   command: string;

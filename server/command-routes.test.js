@@ -100,3 +100,26 @@ test('ویرایش دستور یا تایمر کانال دیگر با نشست 
   assert.equal(db.prepare('SELECT enabled FROM commands WHERE id = ?').get(commandB).enabled, 1);
   assert.equal(db.prepare('SELECT enabled FROM timers WHERE id = ?').get(timerB).enabled, 1);
 });
+
+test('Studio receives persistent command and timer ids and message thresholds', async () => {
+  const command = await request('POST', '/api/commands', sessions[A], {
+    name: 'خوشامد', response: 'درود', required_role: 'moderator', min_messages: 3,
+  });
+  assert.equal(command.status, 200);
+  const item = JSON.parse(command.body).item;
+  assert.ok(item.id);
+  assert.equal(item.required_role, 'moderator');
+  assert.equal(item.min_messages, 3);
+  assert.equal((await request("DELETE", "/api/timers/" + timerA, sessions[A])).status, 200);
+  const timer = await request('POST', '/api/timers', sessions[A], {
+    name: 'خبر', message: 'درود', interval_sec: 600, min_messages: 5,
+  });
+  assert.equal(timer.status, 200);
+  const id = JSON.parse(timer.body).item.id;
+  const change = await request('PATCH', '/api/timers/' + id, sessions[A], { min_messages: 7 });
+  assert.equal(JSON.parse(change.body).item.min_messages, 7);
+  const bad = await request('PATCH', '/api/timers/' + id, sessions[A], { min_messages: -1 });
+  assert.equal(bad.status, 400);
+  const list = await request('GET', '/api/timers', sessions[A]);
+  assert.equal(JSON.parse(list.body).items.find(t => t.id === id).min_messages, 7);
+});

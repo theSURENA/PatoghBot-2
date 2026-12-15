@@ -205,7 +205,7 @@ export function DashboardPage() {
             <Users className="w-4 h-4 text-[var(--accent-ink)]" />
           </div>
           <div className="text-2xl font-black text-[var(--text-primary)]">
-            <AnimatedCounter value={reports.today.followers} />
+            {reports.today.followers == null ? '—' : <AnimatedCounter value={reports.today.followers} />}
           </div>
           <div className="text-[11px] text-emerald-400 font-semibold">
             {reports.today.followersDelta}

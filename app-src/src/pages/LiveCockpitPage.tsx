@@ -147,7 +147,8 @@ export function LiveCockpitPage() {
   const feedRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
   const [pendingUnread, setPendingUnread] = useState(0);
-  const prevCountRef = useRef(chatMessages.length);
+  const lastChatId = chatMessages.at(-1)?.id;
+  const previousChatId = useRef(lastChatId);
 
   // Pinned message is rendered once cleanly at top (and excluded by filterChatMessages)
   const pinnedMessage = useMemo(
@@ -323,11 +324,12 @@ export function LiveCockpitPage() {
     if (autoScroll) {
       el.scrollTop = el.scrollHeight;
       setPendingUnread(0);
-    } else if (chatMessages.length > prevCountRef.current) {
-      setPendingUnread((p) => p + (chatMessages.length - prevCountRef.current));
+    } else if (lastChatId !== previousChatId.current) {
+      const last = chatMessages.findIndex(m => m.id === previousChatId.current);
+      if (last >= 0) setPendingUnread(n => n + chatMessages.length - last - 1);
     }
-    prevCountRef.current = chatMessages.length;
-  }, [autoScroll, chatMessages.length, visibleMessages.length]);
+    previousChatId.current = lastChatId;
+  }, [autoScroll, lastChatId, visibleMessages.length]);
 
   const handleFeedScroll = () => {
     const el = feedRef.current;
@@ -345,11 +347,11 @@ export function LiveCockpitPage() {
     setPendingUnread(0);
   };
 
-  const handleSend = (e: React.FormEvent) => {
+  const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!messageInput.trim()) return;
-    sendChatMessage(messageInput, replyingTo ?? undefined);
-    setMessageInput('');
+    if (!await sendChatMessage(messageInput, replyingTo ?? undefined)) return;
+    setMessageInput(prev => prev === messageInput ? '' : prev);
     setReplyingTo(null);
     setEmotesOpen(false);
     setAutoScroll(true);
@@ -373,7 +375,7 @@ export function LiveCockpitPage() {
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
       {/* BIGGEST PANEL: LIVE CHAT (8 cols on xl) */}
-      <GlassCard padding="p-0" className="xl:col-span-8 flex flex-col h-[calc(100vh-128px)] min-h-[560px] overflow-hidden">
+      <GlassCard padding="p-0" className="xl:col-span-8 flex flex-col h-[calc(100dvh-180px)] lg:h-[calc(100dvh-128px)] min-h-[420px] overflow-hidden">
         {/* Chat Toolbar */}
         <div className="p-4 border-b border-[var(--border-subtle)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -507,7 +509,7 @@ export function LiveCockpitPage() {
                         (<Bdi>{msg.username}</Bdi>):
                       </span>
                       <span className="text-[var(--text-primary)] break-words">
-                        <ChatMessageText text={msg.text} />
+                        <bdi dir="auto"><ChatMessageText text={msg.text} /></bdi>
                       </span>
                     </div>
                   </div>
@@ -518,7 +520,7 @@ export function LiveCockpitPage() {
                   <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => setReplyingTo({ username: msg.username, text: msg.text })}
+                      onClick={() => setReplyingTo({ id: msg.id, username: msg.username, text: msg.text })}
                       className="p-1.5 rounded-lg hover:bg-[var(--bg-glass-strong)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
                       title="پاسخ"
                     >

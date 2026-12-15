@@ -59,9 +59,9 @@ export const SIDEBAR_NAV_ITEMS: NavEntry[] = [
   { id: 'channel-points', label: 'چنل‌پوینت', icon: Flame },
   { id: 'gif-donations', label: 'گیف دونیت', icon: Sparkles },
   { id: 'raffle', label: 'قرعه‌کشی و نظرسنجی', icon: Gift },
-  { id: 'songs', label: 'صف آهنگ', icon: Music2, comingSoon: true },
+  { id: 'songs', label: 'صف آهنگ', icon: Music2 },
   { id: 'donations', label: 'دونیت‌ها', icon: HeartHandshake },
-  { id: 'widgets', label: 'ویجت‌ها', icon: Layers, comingSoon: true },
+  { id: 'widgets', label: 'ویجت‌ها', icon: Layers },
   { id: 'moderators', label: 'مدیران چت', icon: Users },
   { id: 'connections', label: 'اتصال‌ها و OBS', icon: Link2 },
   { id: 'reports', label: 'گزارش‌ها', icon: BarChart3 },
@@ -504,14 +504,14 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Unified Width Page Content */}
-        <main className="flex-1 px-4 sm:px-6 pt-5 pb-28 lg:pb-10">
+        <main className="studio-content flex-1 min-w-0 px-4 sm:px-6 pt-5 pb-28 lg:pb-10">
           <div className="max-w-7xl mx-auto">{children}</div>
         </main>
       </div>
 
       {/* Mobile Bottom Dock */}
       <nav
-        className="lg:hidden fixed bottom-3 inset-x-3 z-30 glass-panel rounded-2xl px-2 py-1.5 flex items-center justify-around"
+        className="studio-nav lg:hidden fixed bottom-3 inset-x-3 z-30 glass-panel rounded-2xl px-2 py-1.5 flex items-center justify-around"
         aria-label="نوار پایین موبایل"
       >
         {[
@@ -533,11 +533,6 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
             >
               <Icon className="w-4 h-4" />
               <span>{item.label}</span>
-              {item.id === 'widgets' && (
-                <span className="px-1 py-px rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[8px] font-extrabold leading-none">
-                  درحال ساخت
-                </span>
-              )}
             </button>
           );
         })}

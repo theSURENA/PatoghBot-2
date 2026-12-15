@@ -38,15 +38,13 @@ test('no suspicious UI left in SPA source', () => {
   }
 });
 
-test('widgets and songs closed with درحال ساخت badge; yalda pill in sidebar', () => {
+test('widgets and songs use the live tools with separate previews and a Yalda sidebar pill', () => {
   const shell = read('app-src/src/components/LayoutShell.tsx');
-  assert.match(shell, /id: 'widgets'.*comingSoon: true/);
-  assert.match(shell, /id: 'songs'.*comingSoon: true/);
-  assert.ok(shell.includes('درحال ساخت'));
+  assert.doesNotMatch(shell, /id: '(widgets|songs)'.*comingSoon: true/);
   assert.ok(shell.includes('شب یلدای پاتوق'));
   const app = read('app-src/src/App.tsx');
-  assert.match(app, /case 'widgets':\s*\n\s*return <ComingSoonSection/);
-  assert.match(app, /case 'songs':\s*\n\s*return <ComingSoonSection/);
+  assert.ok(app.includes('session.isDemo ? <WidgetsPage /> : <WidgetStudio />'));
+  assert.ok(app.includes('session.isDemo ? <SongsPage /> : <LiveSongs />'));
   const yalda = read('app-src/src/components/ui/YaldaAtmosphere.tsx');
   assert.ok(!yalda.includes('شب یلدای پاتوق'), 'floating pill removed');
   const floating = read('app-src/src/components/ui/FloatingNowPlayingWidget.tsx');

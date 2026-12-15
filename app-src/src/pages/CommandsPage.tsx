@@ -23,8 +23,9 @@ const VARIABLE_CHIPS = [
 ];
 
 export function CommandsPage() {
+  const [saving, setSaving] = useState(false);
   const {
-    customCommands,
+    session, customCommands,
     builtinCommands,
     addCustomCommand,
     updateCustomCommand,
@@ -62,7 +63,11 @@ export function CommandsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await addCustomCommand(trigger, response, role, cooldown, minMessages);
+    if (saving) return;
+    setSaving(true);
+    const saved = await addCustomCommand(trigger, response, role, cooldown, minMessages);
+    setSaving(false);
+    if (!saved) return;
     setTrigger('');
     setResponse('');
     setMinMessages(0);
@@ -80,7 +85,7 @@ export function CommandsPage() {
   };
 
   const saveEditCustom = async (id: string) => {
-    await updateCustomCommand(id, editCustomDraft);
+    if (!await updateCustomCommand(id, editCustomDraft)) return;
     setEditingCustomId(null);
   };
 
@@ -229,7 +234,7 @@ export function CommandsPage() {
                     onChange={(e) => setRole(e.target.value as CustomCommand['role'])}
                     className="glass-input w-full rounded-xl px-3 py-2 text-xs"
                   >
-                    <option value="everyone">همه‌ی بینندگان</option>
+                    <option value="vip">VIP</option><option value="broadcaster">استریمر</option><option value="everyone">همه‌ی بینندگان</option>
                     <option value="sub">فقط ساب‌ها</option>
                     <option value="mod">فقط مادها</option>
                   </select>
@@ -264,7 +269,7 @@ export function CommandsPage() {
                 </div>
               </div>
 
-              <AmberButton type="submit" className="w-full">
+              <AmberButton disabled={saving} aria-busy={saving} type="submit" className="w-full">
                 ذخیره و فعال‌سازی دستور
               </AmberButton>
             </form>
@@ -375,7 +380,7 @@ export function CommandsPage() {
                               }
                               className="glass-input rounded-xl px-3 py-1.5"
                             >
-                              <option value="everyone">همه‌ی بینندگان</option>
+                              <option value="vip">VIP</option><option value="broadcaster">استریمر</option><option value="everyone">همه‌ی بینندگان</option>
                               <option value="sub">فقط ساب‌ها</option>
                               <option value="mod">فقط مادها</option>
                             </select>
@@ -482,6 +487,7 @@ export function CommandsPage() {
                             </div>
                           </div>
 
+                          {cmd.id.startsWith('social_') ? <span className="text-xs">مدیریت از تنظیمات</span> : (
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
@@ -498,6 +504,7 @@ export function CommandsPage() {
                               label={`فعال‌سازی ${cmd.trigger}`}
                             />
                           </div>
+                          )}
                         </div>
 
                         {isEditing && (
@@ -505,7 +512,7 @@ export function CommandsPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                               <input
                                 type="text"
-                                value={editBuiltinDraft.trigger}
+                                disabled={!session.isDemo} value={editBuiltinDraft.trigger}
                                 onChange={(e) =>
                                   setEditBuiltinDraft((p) => ({ ...p, trigger: e.target.value }))
                                 }
@@ -533,7 +540,7 @@ export function CommandsPage() {
                                   type="number"
                                   min={0}
                                   max={100}
-                                  value={editBuiltinDraft.minMessages}
+                                  disabled={!session.isDemo} value={editBuiltinDraft.minMessages}
                                   onChange={(e) =>
                                     setEditBuiltinDraft((p) => ({
                                       ...p,
@@ -546,7 +553,7 @@ export function CommandsPage() {
                             </div>
                             <input
                               type="text"
-                              value={editBuiltinDraft.description}
+                              disabled={!session.isDemo} value={editBuiltinDraft.description}
                               onChange={(e) =>
                                 setEditBuiltinDraft((p) => ({ ...p, description: e.target.value }))
                               }
@@ -555,7 +562,7 @@ export function CommandsPage() {
                             />
                             <input
                               type="text"
-                              value={editBuiltinDraft.sampleReply}
+                              disabled={!session.isDemo} value={editBuiltinDraft.sampleReply}
                               onChange={(e) =>
                                 setEditBuiltinDraft((p) => ({ ...p, sampleReply: e.target.value }))
                               }
