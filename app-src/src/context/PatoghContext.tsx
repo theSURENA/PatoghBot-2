@@ -725,7 +725,28 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           avatarInitials: slug.slice(0, 2).toUpperCase(),
           plan: planId === 'pro' ? 'pro' : 'free',
         } as UserSession);
-        if (full.data?.settings) setSettings((prev) => ({ ...prev, ...full.data.settings }));
+        if (full.data?.settings) {
+          // Server settings use snake_case + social account lists; map them
+          // onto BotSettings so the settings page shows this streamer's real
+          // saved values (it used to keep the demo placeholders, and saving
+          // them back would have wiped the real socials).
+          const srv = full.data.settings as any;
+          const socials = { instagram: '', x: '', telegram: '', youtube: '', discord: '', twitch: '' } as BotSettings['socials'];
+          for (const key of Object.keys(socials) as (keyof BotSettings['socials'])[]) {
+            const accounts = srv.social?.[key];
+            const primary = Array.isArray(accounts) ? accounts[0] : null;
+            if (primary?.handle) socials[key] = primary.handle;
+            else if (typeof accounts === 'string') socials[key] = accounts;
+          }
+          setSettings((prev) => ({
+            ...prev,
+            botEnabled: srv.bot_enabled !== false,
+            welcomeEnabled: srv.features?.greeting !== false,
+            donationThanksEnabled: srv.features?.donofa_thanks !== false,
+            welcomeMessage: typeof srv.greeting === 'string' && srv.greeting ? srv.greeting : prev.welcomeMessage,
+            socials,
+          }));
+        }
         setConnections((prev) => ({ ...prev, kickConnected: true, botIsMod: true,
           donofaConnected: !!full.data?.donofa_ready, botConnected: !!full.data?.bot_connected } as ConnectionStatus));
 
@@ -2318,15 +2339,21 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const updateSettings = useCallback(
     async (next: BotSettings) => {
-      setSettings(next);
       const generatedSocials = buildSocialCommands(next.socials);
+      if (!session.isDemo) {
+        const res = await patoghApi.postSetup({ settings: next });
+        if (!res.ok) {
+          // Never claim success on a failed save: the streamer would walk
+          // away thinking !اینستا/!تلگرام work while nothing was stored.
+          showToast(res.error || 'ذخیره تنظیمات ناموفق بود؛ دوباره تلاش کنید.', 'error');
+          return;
+        }
+      }
+      setSettings(next);
       setCustomCommands((prev) => {
         const withoutOldSocials = prev.filter((c) => !c.id.startsWith('social-'));
         return [...generatedSocials, ...withoutOldSocials];
       });
-      if (!session.isDemo) {
-        await patoghApi.postSetup({ settings: next });
-      }
       appendAudit('تنظیمات عمومی پاتوق‌بات و شبکه‌های اجتماعی را ذخیره کرد');
       showToast(
         generatedSocials.length > 0

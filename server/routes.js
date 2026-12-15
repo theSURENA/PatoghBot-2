@@ -1196,6 +1196,113 @@ api.post('/telegram/link', requireOwner, wrap(async (req, res) => {
   res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code });
 }));
 
+// Batch 32: the Studio SPA saves through POST /api/setup (postSetup in
+// app-src/src/api/client.ts) — settings/socials, chatroom id, Donofa and
+// Reymit keys, donation goal, stream title. That route never existed, so
+// every save 404ed while the UI kept the values locally and claimed
+// success: a real streamer's social commands (!تلگرام/!اینستا) stayed
+// silent because nothing reached the DB. This adapter translates each
+// payload onto the same server logic the dedicated routes use.
+api.post('/setup', wrap(async (req, res) => {
+  const b = req.body || {};
+  const id = req.channel.id;
+  const ownerOnly = () => {
+    if (req.role !== 'owner' && req.role !== 'admin') {
+      throw httpError(403, 'این بخش فقط برای صاحب کانال است');
+    }
+  };
+
+  if (b.donofaApiKey !== undefined) {
+    ownerOnly();
+    req.body = { api_key: b.donofaApiKey };
+    return saveDonofaKey(req, res);
+  }
+  if (b.reymitToken !== undefined) {
+    ownerOnly();
+    req.body = { api_token: b.reymitToken };
+    return saveReymitToken(req, res);
+  }
+  if (b.action === 'sync_donofa') {
+    if (!donofa.hasKey(id)) throw httpError(409, 'ابتدا کلید Donofa را ثبت کنید');
+    await donofa.sync(id, { forceBackfill: true });
+    return res.json({ ok: true, synced_at: Date.now(), donofa_status: donofa.statusOf(id), goal: donofa.goalFor(id) });
+  }
+  if (b.action === 'test_telegram' || b.telegramHandle !== undefined) {
+    if (!adminStore.isFlagEnabled('telegram_bot')) {
+      throw httpError(503, 'ربات تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است');
+    }
+    return res.json(await telegram.sendTest(id));
+  }
+
+  const out = { ok: true };
+  let touched = false;
+
+  if (b.settings && typeof b.settings === 'object' && !Array.isArray(b.settings)) {
+    const s = b.settings;
+    const patch = {};
+    if (s.botEnabled !== undefined) patch.bot_enabled = s.botEnabled === true;
+    if (s.bot_enabled !== undefined) patch.bot_enabled = s.bot_enabled === true;
+    const features = {};
+    if (s.welcomeEnabled !== undefined) features.greeting = s.welcomeEnabled === true;
+    if (s.donationThanksEnabled !== undefined) features.donofa_thanks = s.donationThanksEnabled === true;
+    if (Object.keys(features).length) patch.features = features;
+    if (s.welcomeMessage !== undefined) patch.greeting = str(s.welcomeMessage, 300);
+    const socialInput = s.socials !== undefined ? s.socials : s.social;
+    if (socialInput !== undefined) {
+      if (!socialInput || typeof socialInput !== 'object' || Array.isArray(socialInput)) {
+        throw httpError(400, 'بخش شبکه‌های اجتماعی معتبر نیست');
+      }
+      // An old cached SPA still carries the demo placeholder accounts;
+      // never persist them as a real streamer's socials.
+      const cleaned = {};
+      for (const [key, value] of Object.entries(socialInput)) {
+        cleaned[key] = typeof value === 'string' && value.includes('demo_streamer') ? '' : value;
+      }
+      try {
+        patch.social = social.cleanSocial(cleaned);
+      } catch (e) {
+        throw httpError(400, e.message);
+      }
+    }
+    if (Object.keys(patch).length) {
+      out.settings = updateSettings(id, patch);
+      auditReq(req, patch.social ? 'social_edit' : 'settings_edit',
+        patch.social ? 'ویرایش آیدی شبکه‌های اجتماعی' : 'ویرایش تنظیمات ربات');
+      realtime.publish(id, 'settings', out.settings);
+      touched = true;
+    }
+  }
+
+  if (b.chatroom_id !== undefined) {
+    const cid = kickChat.setChatroomId(id, Number(b.chatroom_id));
+    if (!cid) throw httpError(400, 'شناسه چت‌روم معتبر نیست');
+    out.chatroom_id = cid;
+    touched = true;
+  }
+
+  if (b.donofaGoalTitle !== undefined || b.donofaGoalTarget !== undefined) {
+    const patch = {};
+    if (b.donofaGoalTitle !== undefined) patch.goal_title = str(b.donofaGoalTitle, 100) || null;
+    if (b.donofaGoalTarget !== undefined) {
+      const t = Number(b.donofaGoalTarget);
+      if (!Number.isInteger(t) || t < 0 || t > 1e12) throw httpError(400, 'مبلغ هدف نامعتبر است');
+      patch.goal_target = t;
+    }
+    out.donation_settings = donofa.saveSettings(id, patch);
+    auditReq(req, 'donation_settings', 'ویرایش تنظیمات دونیت و هدف');
+    touched = true;
+  }
+
+  if (b.streamTitle !== undefined && str(b.streamTitle, 140)) {
+    out.title = await stream.setTitle(id, b.streamTitle);
+    auditReq(req, 'stream_title', `تغییر عنوان استریم: ${str(out.title, 80)}`);
+    touched = true;
+  }
+
+  if (!touched) throw httpError(400, 'درخواست راه‌اندازی شناخته نشد');
+  return res.json(out);
+}));
+
 api.get('/dashboard', wrap(async (req, res) => {
   const id = req.channel.id;
   const now = Date.now();
