@@ -1,3 +1,4 @@
+import type { CommandRow, TimerRow } from './studio';
 // Real-backend adapter: maps live PatoghBot API payloads onto the Studio
 // UI state shapes. Demo data is never mixed into a real session.
 import type {
@@ -30,20 +31,20 @@ export function mapChat(items: any[] = []): ChatMessage[] {
   }));
 }
 
-export function mapCommands(items: any[] = []): CustomCommand[] {
+export function mapCommands(items: CommandRow[] = []): CustomCommand[] {
   return items.map((r) => ({
     id: String(r.id), trigger: '!' + r.name, response: r.response || '',
     enabled: !!r.enabled, cooldownSec: r.cooldown_sec || 0,
     role: r.required_role === 'moderator' ? 'mod' : r.required_role === 'subscriber' ? 'sub'
-      : ['vip', 'broadcaster'].includes(r.required_role) ? r.required_role : 'everyone',
+      : r.required_role === 'vip' || r.required_role === 'broadcaster' ? r.required_role : 'everyone',
     minMessages: r.min_messages ?? 0,
     usageCount: r.uses || 0,
   }));
 }
 
-export function mapTimers(items: any[] = []): ChatTimer[] {
+export function mapTimers(items: TimerRow[] = []): ChatTimer[] {
   return items.map((r) => ({
-    id: String(r.id), name: r.name || '', lastSent: faTime(r.last_sent), message: r.message || '',
+    id: String(r.id), name: r.name || '', lastSent: faTime(r.last_sent ?? 0), message: r.message || '',
     intervalMinutes: Math.max(1, Math.round((r.interval_sec || 900) / 60)),
     minMessages: r.min_messages || 0, enabled: !!r.enabled,
   }));

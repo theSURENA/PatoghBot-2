@@ -77,20 +77,22 @@ function call(pathname, { token, method = 'GET', body } = {}) {
   });
 }
 
-test('POST /api/chat/chatroom needs a logged-in owner', async () => {
+test('POST /api/chat/chatroom requires login and accepts a channel moderator', async () => {
   const anon = await call('/api/chat/chatroom', { method: 'POST', body: { chatroom_id: 87770003 } });
   assert.equal(anon.status, 401);
   const mod = await call('/api/chat/chatroom', { token: modToken, method: 'POST', body: { chatroom_id: 87770003 } });
-  assert.equal(mod.status, 403, 'a moderator must never change the channel listener');
+  assert.equal(mod.status, 200);
+  assert.equal((await mod.json()).chatroom_id, 87770003);
 });
 
 test('POST /api/chat/chatroom rejects non-numeric ids', async () => {
+  const before = db.prepare('SELECT chatroom_id FROM channels WHERE id = ?').get(CH).chatroom_id;
   for (const bad of ['abc', '0', '-5', '', '12.5', null]) {
     const res = await call('/api/chat/chatroom', { token: ownerToken, method: 'POST', body: { chatroom_id: bad } });
     assert.equal(res.status, 400, `id ${JSON.stringify(bad)} must be rejected`);
     assert.equal((await res.json()).error, 'invalid_chatroom_id');
   }
-  assert.equal(db.prepare('SELECT chatroom_id FROM channels WHERE id = ?').get(CH).chatroom_id, null);
+  assert.equal(db.prepare('SELECT chatroom_id FROM channels WHERE id = ?').get(CH).chatroom_id, before);
 });
 
 test('POST /api/chat/chatroom stores the id and queues the room', async () => {

@@ -69,7 +69,8 @@ test('monitor data carries the full emote list (channel + global + emoji)', asyn
   assert.ok(names.includes('smile'), 'emoji must be present');
 });
 
-test('monitor data carries the last donation with its timestamp', async () => {
+test('monitor data carries the last donation with its timestamp', async t => {
+  t.mock.method(require('./donofa'), 'hasKey', () => true);
   const token = monitor.rotate(CH);
   const d = await monitor.data(token);
   assert.equal(d.last_donation.donor, 'alice');
@@ -95,7 +96,7 @@ test('monitor send route: token-gated, channel identity, hard rate limit', () =>
   const src = fs.readFileSync(path.join(__dirname, 'index.js'), 'utf8');
   assert.match(src, /app\.post\('\/api\/monitor\/send'/, 'send route must exist beside the data route');
   assert.match(src, /monitor\.channelIdOfToken\(String\(req\.body\?\.token/, 'send must validate the monitor token, not a session');
-  assert.match(src, /bot\.say\(channelId, text, \{ as: 'channel' \}\)/, 'send must post as the channel (the streamer)');
+  assert.match(src, /bot\.say\(channelId, text, \{ as: 'channel', replyTo \}\)/, 'send must post as the channel (the streamer)');
   assert.match(src, /'\/api\/monitor\/send', rateLimit\(\{ windowMs: 60e3, max: 20 \}\)/, 'send must be hard rate-limited');
 });
 

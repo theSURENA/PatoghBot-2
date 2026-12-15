@@ -1,3 +1,5 @@
+import { useStudioCommands } from './useStudioCommands';
+import { spaStepsToServer, serverStepsToSpa } from '../api/rewardSteps';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { miniAppApi } from '../api/miniapp';
 import { channelPost, patoghApi, requestApi } from '../api/client';
@@ -14,11 +16,9 @@ import {
   DEMO_ADMIN_STREAMERS,
   DEMO_AUDIT_LOG,
   DEMO_BUG_REPORTS,
-  DEMO_BUILTIN_COMMANDS,
   DEMO_CHANNEL_POINTS,
   DEMO_CHAT_MESSAGES,
   DEMO_CONNECTIONS,
-  DEMO_CUSTOM_COMMANDS,
   DEMO_DIRECTORY_STREAMERS,
   DEMO_DONATIONS,
   DEMO_DONATION_GOAL,
@@ -41,7 +41,6 @@ import {
   DEMO_STREAM_META,
   DEMO_TELEGRAM,
   DEMO_TICKETS,
-  DEMO_TIMERS,
   DEMO_VIEWER_QUEUE,
   DEMO_WIDGETS,
 } from '../data/demoData';
@@ -386,52 +385,6 @@ function getInitialPage(): AppPage {
 }
 
 
-// --- Channel-points action-step mapping (SPA editor <-> server contract) ---
-// The editor speaks {kind, content, delaySec}; the server/overlay contract
-// is {type, template/source, delay_ms}. Sending editor steps raw made every
-// action-chain save fail validation (400) while the UI toasted success.
-const SERVER_POS: Record<string, string> = {
-  'top-right': 'top-end', 'top-center': 'top', 'top-left': 'top-start',
-  center: 'center', 'bottom-right': 'bottom-end', 'bottom-center': 'bottom', 'bottom-left': 'bottom-start',
-};
-const SPA_POS: Record<string, ActionStep['position']> = {
-  'top-end': 'top-right', top: 'top-center', 'top-start': 'top-left',
-  center: 'center', 'bottom-end': 'bottom-right', bottom: 'bottom-center', 'bottom-start': 'bottom-left',
-};
-function spaStepsToServer(steps: ActionStep[]) {
-  return steps.map((st) => {
-    const type = st.kind === 'audio' ? 'sound' : st.kind;
-    const base: any = {
-      id: st.id, type, enabled: true,
-      delay_ms: Math.round((st.delaySec || 0) * 1000),
-      duration_ms: Math.round((st.durationSec || 4) * 1000),
-      position: SERVER_POS[st.position] || 'center',
-      animation_in: st.animation === 'glass-bloom' ? 'pop' : st.animation,
-      animation_out: 'fade',
-    };
-    if (['text', 'tts', 'chat'].includes(type)) base.template = st.content || st.title || 'پاداش اجرا شد!';
-    else if (type === 'webhook') base.url = st.content;
-    else if (type === 'sound' && !/^https:\/\//.test(st.content || '')) {
-      base.source = { kind: 'builtin', value: ['ding','pop','coin','fanfare','alert','chime'].includes(st.content) ? st.content : 'ding' };
-    } else base.source = { kind: 'url', value: st.content };
-    return base;
-  });
-}
-function serverStepsToSpa(action: any): ActionStep[] {
-  const steps = Array.isArray(action?.steps) ? action.steps : [];
-  return steps.map((st: any, i: number) => ({
-    id: String(st.id || `step-${i + 1}`),
-    kind: (st.type === 'sound' ? 'audio' : st.type) as ActionStep['kind'],
-    title: st.template || st.source?.value || st.url || st.type || '',
-    content: st.template || st.source?.value || st.url || '',
-    delaySec: Math.round((st.delay_ms || 0) / 1000),
-    durationSec: Math.max(1, Math.round((st.duration_ms || 4000) / 1000)),
-    position: SPA_POS[st.position] || 'center',
-    scalePercent: 100,
-    animation: (['fade','slide','pop'].includes(st.animation_in) ? st.animation_in : 'glass-bloom') as ActionStep['animation'],
-  }));
-}
-
 export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'dark';
@@ -461,9 +414,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [quickCommands, setQuickCommands] = useState<string[]>(['!دلار', '!تایم', '!شرکت', '!رای', '!دیسکورد']);
   const [events, setEvents] = useState<StreamEvent[]>(DEMO_EVENTS);
 
-  const [customCommands, setCustomCommands] = useState<CustomCommand[]>(DEMO_CUSTOM_COMMANDS);
-  const [builtinCommands, setBuiltinCommands] = useState<BuiltinCommand[]>(DEMO_BUILTIN_COMMANDS);
-  const [timers, setTimers] = useState<ChatTimer[]>(DEMO_TIMERS);
 
   const [leaderboard, setLeaderboard] = useState<LeaderboardUser[]>(DEMO_LEADERBOARD);
   const [shopItems, setShopItems] = useState<ShopItem[]>(DEMO_SHOP_ITEMS);
@@ -569,6 +519,20 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     },
     [session.channel, session.role]
   );
+
+  const {
+    customCommands, setCustomCommands, builtinCommands, setBuiltinCommands, timers, setTimers,
+    addCustomCommand,
+    updateCustomCommand,
+    toggleCustomCommand,
+    deleteCustomCommand,
+    toggleBuiltinCommand,
+    updateBuiltinCommand,
+    addTimer,
+    updateTimer,
+    toggleTimer,
+    deleteTimer,
+  } = useStudioCommands(session, showToast, appendAudit);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -1322,214 +1286,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       showToast('آلرت آزمایشی ارسال شد.', 'success');
     },
     [session.isDemo, widgets, showToast]
-  );
-
-  const addCustomCommand = useCallback(
-    async (
-      triggerRaw: string,
-      responseRaw: string,
-      role: CustomCommand['role'],
-      cooldownSec: number,
-      minMessages = 0
-    ) => {
-      const trigger = normalizeCommandTrigger(triggerRaw);
-      const response = responseRaw.trim();
-      if (!trigger || !response) {
-        showToast('نام دستور و متن پاسخ هر دو الزامی هستند.', 'error');
-        return false;
-      }
-      const optimistic: CustomCommand = {
-        id: `cmd-${Date.now()}`,
-        trigger,
-        response,
-        enabled: true,
-        cooldownSec: Math.max(3, cooldownSec),
-        minMessages: Math.max(0, minMessages),
-        role,
-        usageCount: 0,
-      };
-      if (!session.isDemo) {
-        const res = await patoghApi.createCommand({ trigger, response, cooldownSec, role, minMessages });
-        if (res.ok && res.data?.item?.id) {
-          setCustomCommands((prev) => [...mapCommands([res.data.item]), ...prev]);
-          appendAudit(`دستور ${trigger} را ایجاد کرد`);
-          showToast(`دستور ${trigger} ذخیره شد.`, 'success');
-          return true;
-        }
-        showToast(res.error || 'ذخیره‌ی دستور روی سرور انجام نشد.', 'error');
-        return false;
-      }
-      setCustomCommands((prev) => [optimistic, ...prev]);
-      appendAudit(`دستور ${trigger} را ایجاد کرد`);
-      showToast(`دستور ${trigger} ایجاد شد.`, 'success');
-      return true;
-    },
-    [appendAudit, session.isDemo, showToast]
-  );
-
-  const updateCustomCommand = useCallback(
-    async (id: string, patch: Partial<Omit<CustomCommand, 'id' | 'usageCount'>>) => {
-
-      if (!session.isDemo) {
-        const res = await patoghApi.updateCommand(id, patch);
-        if (!res.ok || !res.data?.item?.id) {
-          showToast(res.error || 'تغییرات ذخیره نشد.', 'error');
-          return false;
-        }
-        patch = mapCommands([res.data.item])[0];
-      }
-      setCustomCommands((prev) =>
-        prev.map((c) =>
-          c.id === id
-            ? {
-                ...c,
-                ...patch,
-                ...(patch.trigger ? { trigger: normalizeCommandTrigger(patch.trigger) } : {}),
-              }
-            : c
-        )
-      );
-      appendAudit('یک دستور سفارشی را ویرایش کرد');
-      showToast('تغییرات دستور ذخیره شد.', 'success');
-      return true;
-    },
-    [appendAudit, session.isDemo, showToast]
-  );
-
-  const toggleCustomCommand = useCallback(
-    async (id: string) => {
-      const target = customCommands.find((c) => c.id === id);
-      if (!target) return;
-      await updateCustomCommand(id, { enabled: !target.enabled });
-    },
-    [customCommands, updateCustomCommand]
-  );
-
-  const deleteCustomCommand = useCallback(
-    async (id: string) => {
-      if (!session.isDemo) {
-        const res = await patoghApi.deleteCommand(id);
-        if (!res.ok) return showToast(res.error || 'حذف انجام نشد.', 'error');
-      }
-      setCustomCommands((prev) => prev.filter((c) => c.id !== id));
-      showToast('دستور حذف شد.', 'info');
-    },
-    [session.isDemo, showToast]
-  );
-
-  const toggleBuiltinCommand = useCallback(
-    async (id: string) => {
-      const target = builtinCommands.find((b) => b.id === id);
-      if (!target) return;
-      const nextEnabled = !target.enabled;
-      if (!session.isDemo) {
-        const result = await requestApi<any>('/api/commands/builtins/' + encodeURIComponent(id), {
-          method: 'PUT', body: JSON.stringify({ enabled: nextEnabled }),
-        });
-        if (!result.ok) return showToast(result.error || 'دستور ذخیره نشد.', 'error');
-      }
-      setBuiltinCommands((prev) =>
-        prev.map((b) => (b.id === id ? { ...b, enabled: nextEnabled } : b))
-      );
-
-      showToast(`${target.trigger} ${nextEnabled ? 'فعال' : 'غیرفعال'} شد.`, 'info');
-    },
-    [builtinCommands, session.isDemo, showToast]
-  );
-
-  const updateBuiltinCommand = useCallback(
-    async (
-      id: string,
-      patch: Partial<
-        Pick<BuiltinCommand, 'trigger' | 'description' | 'sampleReply' | 'enabled' | 'cooldownSec' | 'minMessages'>
-      >
-    ) => {
-      const normalizedTrigger = patch.trigger ? normalizeCommandTrigger(patch.trigger) : undefined;
-      if (!session.isDemo) {
-        const result = await requestApi<any>('/api/commands/builtins/' + encodeURIComponent(id), {
-          method: 'PUT', body: JSON.stringify({ cooldown_sec: patch.cooldownSec }),
-        });
-        if (!result.ok) return showToast(result.error || 'دستور ذخیره نشد.', 'error');
-      }
-      setBuiltinCommands((prev) =>
-        prev.map((b) =>
-          b.id === id
-            ? {
-                ...b,
-                ...patch,
-                ...(normalizedTrigger ? { trigger: normalizedTrigger } : {}),
-              }
-            : b
-        )
-      );
-
-      appendAudit('یک دستور پیش‌فرض فارسی را ویرایش کرد');
-      showToast('دستور پیش‌فرض به‌روزرسانی شد.', 'success');
-    },
-    [appendAudit, session.isDemo, showToast]
-  );
-
-  const addTimer = useCallback(
-    async (timerInput: Omit<ChatTimer, 'id'>) => {
-      if (!timerInput.name.trim() || !timerInput.message.trim()) {
-        showToast('عنوان و متن پیام تایمر الزامی است.', 'error');
-        return false;
-      }
-      const created: ChatTimer = { ...timerInput, id: `tm-${Date.now()}`, lastSent: 'جدید' };
-      if (!session.isDemo) {
-        const res = await patoghApi.createTimer(timerInput);
-        if (res.ok && res.data?.item?.id) {
-          setTimers((prev) => [...mapTimers([res.data.item]), ...prev]);
-          showToast('تایمر جدید ثبت شد.', 'success');
-          return true;
-        }
-        showToast(res.error || 'ثبت تایمر روی سرور انجام نشد.', 'error');
-        return false;
-      }
-      setTimers((prev) => [created, ...prev]);
-      showToast('تایمر جدید اضافه شد.', 'success');
-      return true;
-    },
-    [session.isDemo, showToast]
-  );
-
-  const updateTimer = useCallback(
-    async (id: string, patch: Partial<Omit<ChatTimer, 'id'>>) => {
-      if (!session.isDemo) {
-        const res = await patoghApi.updateTimer(id, patch);
-        if (!res.ok || !res.data?.item?.id) {
-          showToast(res.error || 'تغییرات ذخیره نشد.', 'error');
-          return false;
-        }
-        patch = mapTimers([res.data.item])[0];
-      }
-      setTimers((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-      appendAudit('تنظیمات یک تایمر را ویرایش کرد');
-      showToast('تغییرات تایمر ذخیره شد.', 'success');
-      return true;
-    },
-    [appendAudit, session.isDemo, showToast]
-  );
-
-  const toggleTimer = useCallback(
-    async (id: string) => {
-      const target = timers.find((t) => t.id === id);
-      if (!target) return;
-      await updateTimer(id, { enabled: !target.enabled });
-    },
-    [updateTimer, timers]
-  );
-
-  const deleteTimer = useCallback(
-    async (id: string) => {
-      if (!session.isDemo) {
-        const res = await patoghApi.deleteTimer(id);
-        if (!res.ok) return showToast(res.error || 'حذف انجام نشد.', 'error');
-      }
-      setTimers((prev) => prev.filter((t) => t.id !== id));
-      showToast('تایمر حذف شد.', 'info');
-    },
-    [session.isDemo, showToast]
   );
 
   const addShopItem = useCallback(

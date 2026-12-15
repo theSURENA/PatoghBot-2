@@ -18,7 +18,6 @@ export default defineConfig({
     outDir: path.resolve(__dirname, '../public/widgets'),
     emptyOutDir: true,
     sourcemap: false,
-    minify: 'esbuild',
     // Few, small files for the snapshot-push budget: renderer chunks stay
     // lazy (OBS loads only its widget), everything else is one bundle.
     chunkSizeWarningLimit: 1200,

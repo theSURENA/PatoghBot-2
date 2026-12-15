@@ -1,3 +1,4 @@
+import type { CommandRow, TimerRow, StudioList, StudioSave } from './studio';
 import type {
   AppNotification,
   BotSettings,
@@ -50,6 +51,10 @@ export async function requestApi<T>(path: string, options: RequestInit = {}): Pr
 }
 
 const commandRole = (role?: string) => role === 'mod' ? 'moderator' : role === 'sub' ? 'subscriber' : role === 'everyone' ? 'all' : role;
+const commandBody = (payload: Partial<CustomCommand>) => JSON.stringify({
+  name: payload.trigger?.replace(/^!/, ''), response: payload.response, enabled: payload.enabled,
+  required_role: commandRole(payload.role), cooldown_sec: payload.cooldownSec, min_messages: payload.minMessages,
+});
 const timerBody = (timer: Partial<ChatTimer>) => JSON.stringify({
   name: timer.name, message: timer.message, enabled: timer.enabled, min_messages: timer.minMessages,
   interval_sec: timer.intervalMinutes === undefined ? undefined : timer.intervalMinutes * 60,
@@ -160,16 +165,15 @@ export const patoghApi = {
   getDashboard: () => requestApi<DashboardPayload>('/api/dashboard'),
 
   getCommands: () =>
-    requestApi<any>('/api/commands'),
+    requestApi<StudioList<CommandRow>>('/api/commands'),
 
-  createCommand: (payload: { trigger: string; response: string; cooldownSec?: number; role?: string; minMessages?: number }) =>
-    requestApi<any>('/api/commands', { method: 'POST', body: JSON.stringify({ name: payload.trigger.replace(/^!/, ''), response: payload.response, cooldown_sec: payload.cooldownSec, required_role: commandRole(payload.role), min_messages: payload.minMessages || 0 }) }),
+  createCommand: (payload: { trigger: string; response: string; cooldownSec?: number; role?: CustomCommand['role']; minMessages?: number }) =>
+    requestApi<StudioSave<CommandRow>>('/api/commands', { method: 'POST', body: commandBody(payload) }),
 
   updateCommand: (id: string, payload: Partial<CustomCommand>) =>
-    requestApi<any>(`/api/commands/${encodeURIComponent(id)}`, {
+    requestApi<StudioSave<CommandRow>>(`/api/commands/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      body: JSON.stringify({ name: payload.trigger?.replace(/^!/, ''), response: payload.response,
-        enabled: payload.enabled, required_role: commandRole(payload.role), cooldown_sec: payload.cooldownSec, min_messages: payload.minMessages }),
+      body: commandBody(payload),
     }),
 
   deleteCommand: (id: string) =>
@@ -177,16 +181,16 @@ export const patoghApi = {
       method: 'DELETE',
     }),
 
-  getTimers: () => requestApi<any>('/api/timers'),
+  getTimers: () => requestApi<StudioList<TimerRow>>('/api/timers'),
 
   createTimer: (payload: Omit<ChatTimer, 'id'>) =>
-    requestApi<any>('/api/timers', {
+    requestApi<StudioSave<TimerRow>>('/api/timers', {
       method: 'POST',
       body: timerBody(payload),
     }),
 
   updateTimer: (id: string, payload: Partial<ChatTimer>) =>
-    requestApi<any>(`/api/timers/${encodeURIComponent(id)}`, {
+    requestApi<StudioSave<TimerRow>>(`/api/timers/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: timerBody(payload),
     }),
