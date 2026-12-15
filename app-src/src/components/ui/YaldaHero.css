@@ -1,0 +1,134 @@
+/* Seasonal landing-only card. No canvas, particle loops or remote assets. */
+.yalda-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, .78fr);
+  align-items: center;
+  min-height: 202px;
+  overflow: hidden;
+  border: 1px solid #75414a;
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 20% 88%, #184b3a70 0%, transparent 45%),
+    radial-gradient(ellipse at 25% 40%, #93344942 0%, transparent 56%),
+    linear-gradient(115deg, #15251f 0%, #321821 55%, #2a121c 100%);
+  color: #fff0e9;
+  box-shadow: inset 0 1px 0 #ffe7cd12, 0 18px 46px -30px #000a;
+  margin-bottom: 28px;
+}
+.yalda-hero::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+  inset: 8px;
+  border: 1px solid #e5b77f15;
+  border-radius: 17px;
+}
+.yalda-hero-copy {
+  padding: clamp(20px, 3vw, 30px);
+  padding-inline-end: 0;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+.yalda-hero-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .76rem;
+  font-weight: 700;
+  color: #f4c998;
+}
+.yalda-hero-kicker > span {
+  background: #ef7b85;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #cb52652a;
+  flex: none;
+}
+.yalda-hero h2 {
+  margin: 8px 0 2px;
+  font-size: clamp(1.65rem, 3.1vw, 2.75rem);
+  font-weight: 900;
+  line-height: 1.45;
+  color: #ffe8cc;
+}
+.yalda-hero p {
+  font-size: clamp(.88rem, 1.6vw, 1.08rem);
+  line-height: 1.8;
+  color: #e8c7c9;
+  margin: 0;
+}
+.yalda-hero-fal {
+  color: #ffe8cc;
+  border: 1px solid #c48b716b;
+  border-radius: 12px;
+  background: #fff0e511;
+  padding: 8px 14px;
+  min-height: 44px;
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 800;
+  margin-top: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color .2s, border-color .2s;
+}
+.yalda-hero-fal:hover { background: #ffe8cc20; border-color: #f4c998; }
+.yalda-hero-fal:focus-visible { outline: 2px solid #ffe8cc; outline-offset: 3px; }
+.yalda-hero-fal svg { color: #f4c998; flex: none; }
+.yalda-hero-art {
+  height: clamp(178px, 20vw, 215px);
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+}
+.yalda-hero-arch {
+  color: #dfa579;
+  opacity: .23;
+  position: absolute;
+  height: 100%;
+  max-width: 90%;
+  top: 3%;
+}
+.yalda-hero-art img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: contain;
+  filter: drop-shadow(0 15px 17px #08040885);
+}
+@media (max-width: 639px) {
+  .yalda-hero {
+    grid-template-columns: minmax(0, 1fr) minmax(105px, 35%);
+    min-height: 170px;
+    border-radius: 20px;
+    margin-bottom: 22px;
+  }
+  .yalda-hero-copy { padding: 19px 17px 19px 0; }
+  .yalda-hero h2 { font-size: clamp(1.35rem, 6.2vw, 1.85rem); }
+  .yalda-hero-kicker { font-size: .65rem; }
+  .yalda-hero p { font-size: .8rem; line-height: 1.8; }
+  .yalda-hero-fal { margin-top: 11px; padding-inline: 10px; font-size: .74rem; gap: 5px; }
+  .yalda-hero-fal svg { width: 14px; height: 14px; }
+  .yalda-hero-art { height: 100%; min-height: 145px; }
+  .yalda-hero-art img { width: 128%; height: 100%; inset-inline-start: -12%; inset-inline-end: auto; max-width: none; }
+  .yalda-hero-arch { max-width: 100%; height: 80%; top: 14%; }
+}
+@media (max-width: 359px) {
+  .yalda-hero { grid-template-columns: minmax(0, 1fr) 88px; }
+  .yalda-hero-fal svg:last-child { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .yalda-hero-fal { transition: none; }
+}

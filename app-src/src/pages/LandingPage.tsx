@@ -25,6 +25,7 @@ import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { LivePulse } from '../components/ui/LivePulse';
 import { PublicChrome } from '../components/ui/PublicChrome';
+import { YaldaHero } from '../components/ui/YaldaHero';
 
 type ShowcaseTab = 'chat' | 'goal' | 'song' | 'poll';
 
@@ -59,6 +60,7 @@ export function LandingPage() {
   return (
     <PublicChrome>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 space-y-20">
+        <YaldaHero />
         {/* HERO SECTION */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <motion.div
