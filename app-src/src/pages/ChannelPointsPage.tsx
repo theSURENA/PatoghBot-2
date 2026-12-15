@@ -17,6 +17,7 @@ const REWARD_ICONS = {
 
 export function ChannelPointsPage() {
   const {
+    session,
     channelRewards,
     addChannelReward,
     updateChannelReward,
@@ -24,6 +25,10 @@ export function ChannelPointsPage() {
     toggleChannelReward,
     updateChannelRewardSteps,
   } = usePatogh();
+  // Server: create/edit-fields/delete are owner-only; moderators toggle
+  // and edit action chains. The form used to look fully editable for a
+  // moderator and every save 403'd («اعمال نمیشه»).
+  const isModerator = session.role === 'moderator' && !session.isDemo;
 
   const [selectedId, setSelectedId] = useState(channelRewards[0]?.id ?? '');
   const [title, setTitle] = useState('');
@@ -88,7 +93,7 @@ export function ChannelPointsPage() {
     updateChannelReward(selectedReward.id, {
       title: editTitle.trim(),
       description: editDesc.trim(),
-      cost: Math.max(10, editCost),
+      cost: Math.max(1, editCost),
       cooldownSec: Math.max(5, editCooldown),
       iconKey: editIconKey,
     });
@@ -106,6 +111,8 @@ export function ChannelPointsPage() {
           <form onSubmit={handleCreate} className="space-y-3 text-xs">
             <input
               type="text"
+              maxLength={50}
+              disabled={isModerator}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="نام پاداش (مثلاً تغییر نور استریم)"
@@ -113,6 +120,8 @@ export function ChannelPointsPage() {
             />
             <input
               type="text"
+              maxLength={200}
+              disabled={isModerator}
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
               placeholder="توضیح کوتاه برای بیننده"
@@ -121,7 +130,7 @@ export function ChannelPointsPage() {
             <div className="grid grid-cols-2 gap-2">
               <input
                 type="number"
-                min={50}
+                min={1}
                 value={cost}
                 onChange={(e) => setCost(Number(e.target.value) || 500)}
                 placeholder="هزینه"
@@ -139,9 +148,12 @@ export function ChannelPointsPage() {
                 <option value="zap">رعد</option>
               </select>
             </div>
-            <AmberButton type="submit" className="w-full text-xs">
+            <AmberButton type="submit" disabled={isModerator} className="w-full text-xs disabled:opacity-40">
               افزودن پاداش جدید
             </AmberButton>
+            {isModerator && (
+              <p className="text-[11px] text-[var(--text-muted)]">ساخت و ویرایش مشخصات پاداش فقط برای صاحب کانال است؛ شما می‌توانید پاداش‌ها را روشن/خاموش کنید و زنجیره‌ی اکشن را ویرایش کنید.</p>
+            )}
           </form>
         </GlassCard>
 
@@ -209,7 +221,8 @@ export function ChannelPointsPage() {
                 ویرایش مشخصات پاداش «{selectedReward.title}»
               </div>
               <GlassButton
-                onClick={() => { if (selectedReward.canManage !== false) deleteChannelReward(selectedReward.id); }}
+                disabled={isModerator}
+                onClick={() => { if (selectedReward.canManage !== false && !isModerator) deleteChannelReward(selectedReward.id); }}
                 className="min-h-[30px] px-3 py-1 text-[11px] text-rose-400"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -222,6 +235,8 @@ export function ChannelPointsPage() {
                 <label className="block text-[10px] text-[var(--text-muted)] mb-1">نام ریوارد</label>
                 <input
                   type="text"
+                  maxLength={50}
+                  disabled={isModerator}
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
                   className="glass-input w-full rounded-xl px-3 py-2"
@@ -231,7 +246,7 @@ export function ChannelPointsPage() {
                 <label className="block text-[10px] text-[var(--text-muted)] mb-1">هزینه (سکه)</label>
                 <input
                   type="number"
-                  min={10}
+                  min={1}
                   value={editCost}
                   onChange={(e) => setEditCost(Number(e.target.value) || 100)}
                   className="glass-input w-full rounded-xl px-3 py-2 tabular-nums"
@@ -267,12 +282,14 @@ export function ChannelPointsPage() {
             <div className="flex flex-col sm:flex-row gap-2">
               <input
                 type="text"
+                maxLength={200}
+                disabled={isModerator}
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
                 placeholder="توضیح پاداش"
                 className="glass-input flex-1 rounded-xl px-3 py-2 text-xs"
               />
-              <AmberButton type="submit" disabled={selectedReward.canManage === false} className="min-h-[36px] px-4 py-1.5 text-xs shrink-0 disabled:opacity-40">
+              <AmberButton type="submit" disabled={selectedReward.canManage === false || isModerator} className="min-h-[36px] px-4 py-1.5 text-xs shrink-0 disabled:opacity-40">
                 <Check className="w-3.5 h-3.5" />
                 ذخیره مشخصات ریوارد
               </AmberButton>

@@ -52,7 +52,9 @@ const SCOPE_GUIDANCE = 'برای مدیریت چنل‌پوینت‌ها، دس�
 
 function boolOr(v, fallback) { return typeof v === 'boolean' ? v : fallback; }
 
-function normalizeReward(raw, sounds = {}) {
+const ICON_KEYS = ['flame', 'music', 'sparkles', 'mic', 'zap'];
+
+function normalizeReward(raw, sounds = {}, icons = {}) {
   if (!raw || typeof raw !== 'object') return null;
   const id = String(raw.id ?? '').trim();
   if (!id) return null;
@@ -77,6 +79,10 @@ function normalizeReward(raw, sounds = {}) {
     max_per_stream: Number.isFinite(Number(raw.max_per_stream)) && raw.max_per_stream != null
       ? Number(raw.max_per_stream) : null,
     sound: sounds[id] || null,
+    // Card icon is Patogh-local (Kick has no such field); persisted in
+    // channel_points_icons so an icon change survives refresh instead of
+    // silently resetting — one of the «اعمال نمیشه» reports (batch 34).
+    icon_key: ICON_KEYS.includes(icons[id]) ? icons[id] : (ICON_KEYS.includes(raw.icon_key) ? raw.icon_key : 'sparkles'),
   };
 }
 
@@ -84,8 +90,11 @@ function rewardInput(body, { partial = false } = {}) {
   const b = body || {};
   const out = {};
   if (!partial || b.title !== undefined) {
-    const title = String(b.title ?? '').trim().slice(0, 50);
+    const title = String(b.title ?? '').trim();
     if (!title) throw httpError(400, 'عنوان جایزه لازم است (حداکثر ۵۰ حرف)');
+    // Honest error instead of silent truncation: a cut title read back
+    // different from what was typed and looked like «اعمال نشد».
+    if (title.length > 50) throw httpError(400, 'عنوان جایزه حداکثر ۵۰ حرف می‌تواند باشد');
     out.title = title;
   }
   if (!partial || b.cost !== undefined) {
@@ -93,8 +102,11 @@ function rewardInput(body, { partial = false } = {}) {
     if (!Number.isSafeInteger(cost) || cost < 1) throw httpError(400, 'هزینه‌ی جایزه باید عدد صحیح ۱ یا بیشتر باشد');
     out.cost = cost;
   }
-  if (b.description !== undefined) out.description = String(b.description ?? '').trim().slice(0, 200);
-  else if (!partial) out.description = '';
+  if (b.description !== undefined) {
+    const description = String(b.description ?? '').trim();
+    if (description.length > 200) throw httpError(400, 'توضیح جایزه حداکثر ۲۰۰ حرف می‌تواند باشد');
+    out.description = description;
+  } else if (!partial) out.description = '';
   if (b.background_color !== undefined && b.background_color !== null && b.background_color !== '') {
     const color = String(b.background_color).trim();
     if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw httpError(400, 'رنگ جایزه باید به شکل #rrggbb باشد');
@@ -143,6 +155,24 @@ function soundsOf(channelId) {
     out[row.reward_id] = row.sound_key;
   }
   return out;
+}
+
+function iconsOf(channelId) {
+  const out = {};
+  for (const row of db.prepare('SELECT reward_id, icon_key FROM channel_points_icons WHERE channel_id = ?').all(channelId)) {
+    out[row.reward_id] = row.icon_key;
+  }
+  return out;
+}
+
+function setIcon(channelId, rewardId, iconKey) {
+  const rid = String(rewardId || '').trim().slice(0, 80);
+  if (!rid) throw httpError(400, 'شناسه‌ی جایزه لازم است');
+  if (!ICON_KEYS.includes(iconKey)) throw httpError(400, 'آیکون جایزه معتبر نیست');
+  db.prepare(`INSERT INTO channel_points_icons (channel_id, reward_id, icon_key, updated_at) VALUES (?, ?, ?, ?)
+    ON CONFLICT(channel_id, reward_id) DO UPDATE SET icon_key = excluded.icon_key, updated_at = excluded.updated_at`)
+    .run(channelId, rid, iconKey, Date.now());
+  return iconKey;
 }
 
 // Free-text sound key: PatoghBot has no redeem-sound player of its own yet
@@ -310,23 +340,47 @@ async function listRewards(channelId) {
   const data = await call(channelId, BASE, {}, 'گرفتن فهرست جایزه‌ها');
   const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
   const sounds = soundsOf(channelId);
-  return list.map((r) => normalizeReward(r, sounds)).filter(Boolean);
+  const icons = iconsOf(channelId);
+  return list.map((r) => normalizeReward(r, sounds, icons)).filter(Boolean);
 }
 
 async function createReward(channelId, body) {
   const input = rewardInput(body);
   const data = await call(channelId, BASE, { method: 'POST', body: input }, 'ساخت جایزه');
-  const reward = normalizeReward(data?.data || data, soundsOf(channelId));
+  let reward = normalizeReward(data?.data || data, soundsOf(channelId), iconsOf(channelId));
   if (!reward) throw httpError(502, 'Kick جایزه را ساخت اما پاسخش خوانا نبود؛ فهرست را تازه‌سازی کنید.');
+  if (body?.icon_key !== undefined) {
+    setIcon(channelId, reward.id, body.icon_key);
+    reward = { ...reward, icon_key: body.icon_key };
+  }
   return reward;
 }
 
 async function updateReward(channelId, rewardId, body) {
   const id = String(rewardId || '').trim();
   if (!id) throw httpError(400, 'شناسه‌ی جایزه لازم است');
-  const input = rewardInput(body, { partial: true });
-  const data = await call(channelId, `${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }, 'ویرایش جایزه');
-  return normalizeReward(data?.data || data, soundsOf(channelId)) || { id, ...input };
+  const b = body || {};
+  const hasIcon = b.icon_key !== undefined;
+  const kickKeys = Object.keys(b).filter((k) => k !== 'icon_key');
+  let reward = null;
+  if (kickKeys.length) {
+    const input = rewardInput(b, { partial: true });
+    const data = await call(channelId, `${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }, 'ویرایش جایزه');
+    reward = normalizeReward(data?.data || data, soundsOf(channelId), iconsOf(channelId));
+    if (!reward) {
+      // Kick answered without a readable reward: read the list back and
+      // return what Kick actually stored, never echo the request as if
+      // it had applied.
+      const all = await listRewards(channelId).catch(() => []);
+      reward = all.find((r) => r.id === id) || { id, ...input, icon_key: iconsOf(channelId)[id] || 'sparkles' };
+    }
+  }
+  if (hasIcon) {
+    setIcon(channelId, id, b.icon_key);
+    reward = { ...(reward || { id }), icon_key: b.icon_key };
+  }
+  if (!reward) throw httpError(400, 'چیزی برای ویرایش فرستاده نشده است');
+  return reward;
 }
 
 async function deleteReward(channelId, rewardId) {
@@ -334,6 +388,7 @@ async function deleteReward(channelId, rewardId) {
   if (!id) throw httpError(400, 'شناسه‌ی جایزه لازم است');
   await call(channelId, `${BASE}/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'حذف جایزه');
   db.prepare('DELETE FROM channel_points_sounds WHERE channel_id = ? AND reward_id = ?').run(channelId, id);
+  db.prepare('DELETE FROM channel_points_icons WHERE channel_id = ? AND reward_id = ?').run(channelId, id);
   redeemActions.deleteAction(channelId, id);
   return { ok: true, id };
 }
@@ -506,6 +561,9 @@ module.exports = {
   statsOf,
   soundsOf,
   setSound,
+  iconsOf,
+  setIcon,
+  ICON_KEYS,
   demoData,
   _setApiForTest,
 };

@@ -1018,23 +1018,39 @@ api.get('/channel-points', wrap(async (req, res) => {
   res.json(await channelPoints.overview(req.channel.id));
 }));
 api.post('/channel-points/rewards', requireOwner, wrap(async (req, res) => {
-  const reward = await channelPoints.createReward(req.channel.id, req.body || {});
-  auditReq(req, 'channel_reward_create', `ساخت جایزه چنل‌پوینت: ${reward.title} (${reward.cost})`);
-  res.json({ ok: true, reward });
+  try {
+    const reward = await channelPoints.createReward(req.channel.id, req.body || {});
+    auditReq(req, 'channel_reward_create', `ساخت جایزه چنل‌پوینت: ${reward.title} (${reward.cost})`);
+    res.json({ ok: true, reward });
+  } catch (err) {
+    // Save failures used to leave no trace anywhere (batch 34).
+    log('error', 'channel-points', `ساخت جایزه چنل‌پوینت ناموفق: ${err.message}`, req.channel.id);
+    throw err;
+  }
 }));
 api.patch('/channel-points/rewards/:id', wrap(async (req, res) => {
   const body = req.body || {};
   const toggleOnly = Object.keys(body).length > 0
-    && Object.keys(body).every((k) => ['enabled', 'is_enabled', 'is_paused'].includes(k));
+    && Object.keys(body).every((k) => ['enabled', 'is_enabled', 'is_paused', 'icon_key'].includes(k));
   if (!toggleOnly && req.role !== 'owner' && req.role !== 'admin') {
     return res.status(403).json({ error: 'forbidden', message: 'ویرایش جایزه چنل‌پوینت فقط برای صاحب کانال است؛ مادریتور می‌تواند آن را روشن/خاموش کند' });
   }
-  const reward = await channelPoints.updateReward(req.channel.id, req.params.id, body);
-  auditReq(req, 'channel_reward_update', `${toggleOnly ? 'روشن/خاموش‌کردن' : 'ویرایش'} جایزه چنل‌پوینت ${str(req.params.id, 40)}`);
-  res.json({ ok: true, reward });
+  try {
+    const reward = await channelPoints.updateReward(req.channel.id, req.params.id, body);
+    auditReq(req, 'channel_reward_update', `${toggleOnly ? 'روشن/خاموش‌کردن' : 'ویرایش'} جایزه چنل‌پوینت ${str(req.params.id, 40)}`);
+    res.json({ ok: true, reward });
+  } catch (err) {
+    log('error', 'channel-points', `ویرایش جایزه چنل‌پوینت ${str(req.params.id, 40)} ناموفق: ${err.message}`, req.channel.id);
+    throw err;
+  }
 }));
 api.delete('/channel-points/rewards/:id', requireOwner, wrap(async (req, res) => {
-  await channelPoints.deleteReward(req.channel.id, req.params.id);
+  try {
+    await channelPoints.deleteReward(req.channel.id, req.params.id);
+  } catch (err) {
+    log('error', 'channel-points', `حذف جایزه چنل‌پوینت ${str(req.params.id, 40)} ناموفق: ${err.message}`, req.channel.id);
+    throw err;
+  }
   auditReq(req, 'channel_reward_delete', `حذف جایزه چنل‌پوینت ${str(req.params.id, 40)}`);
   res.json({ ok: true });
 }));
@@ -1055,9 +1071,14 @@ api.get('/channel-points/rewards/:id/actions', (req, res) => {
   res.json({ ok: true, action: redeemActions.getAction(req.channel.id, req.params.id) });
 });
 api.put('/channel-points/rewards/:id/actions', (req, res) => {
-  const action = redeemActions.setAction(req.channel.id, req.params.id, req.body || {});
-  auditReq(req, 'channel_reward_actions', `اکشن‌های جایزه چنل‌پوینت ${str(req.params.id, 40)}: ${action.steps.length} اکشن`);
-  res.json({ ok: true, action });
+  try {
+    const action = redeemActions.setAction(req.channel.id, req.params.id, req.body || {});
+    auditReq(req, 'channel_reward_actions', `اکشن‌های جایزه چنل‌پوینت ${str(req.params.id, 40)}: ${action.steps.length} اکشن`);
+    res.json({ ok: true, action });
+  } catch (err) {
+    log('error', 'channel-points', `ذخیره اکشن جایزه چنل‌پوینت ${str(req.params.id, 40)} ناموفق: ${err.message}`, req.channel.id);
+    throw err;
+  }
 });
 api.post('/channel-points/rewards/:id/actions/test', (req, res) => {
   const run = redeemActions.testRun(req.channel.id, req.params.id, str(req.body?.reward_title, 120));

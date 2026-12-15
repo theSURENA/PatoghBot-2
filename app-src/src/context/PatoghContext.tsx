@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { patoghApi } from '../api/client';
 import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
 import {
@@ -525,19 +525,37 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }, 3600);
   }, []);
 
-  const realCall = useCallback((fn: () => Promise<{ ok: boolean; data?: any; error?: string }>, onOk?: (data: any) => void, onFail?: (error?: string) => void) => {
-    if (!hasActiveSession) return;
-    void fn().then((res) => {
-      if (res.ok) { if (onOk) onOk(res.data); }
-      else {
-        showToast(res.error ? `ذخیره انجام نشد: ${res.error}` : 'ذخیره روی سرور انجام نشد؛ صفحه را تازه‌سازی کنید.', 'error');
-        if (onFail) onFail(res.error);
-      }
-    }).catch(() => {
-      showToast('ذخیره روی سرور انجام نشد.', 'error');
-      if (onFail) onFail(undefined);
-    });
-  }, [hasActiveSession, showToast]);
+  const realCall = useCallback((fn: () => Promise<{ ok: boolean; data?: any; error?: string; status?: number }>, onOk?: (data: any) => void, onFail?: (error?: string) => void, opts?: { retry?: boolean }) => {
+    if (session.isDemo) return; // demo mode is local-only by design
+    if (!hasActiveSession) {
+      // Was a silent return: the UI kept the optimistic change, showed no
+      // error, and the save simply never happened («اعمال نمیشه»).
+      showToast('ذخیره انجام نشد: نشست فعال نیست؛ صفحه را تازه‌سازی کنید و دوباره وارد شوید.', 'error');
+      if (onFail) onFail('no-session');
+      return;
+    }
+    const attempt = (triesLeft: number): void => {
+      void fn().then((res) => {
+        if (res.ok) { if (onOk) onOk(res.data); }
+        else if (opts?.retry && res.status === 0 && triesLeft > 0) {
+          // Network died mid-save (e.g. server restart): idempotent saves
+          // retry instead of rolling back a change the user just made.
+          window.setTimeout(() => attempt(triesLeft - 1), 3000);
+        } else {
+          showToast(res.error ? `ذخیره انجام نشد: ${res.error}` : 'ذخیره روی سرور انجام نشد؛ صفحه را تازه‌سازی کنید.', 'error');
+          if (onFail) onFail(res.error);
+        }
+      }).catch(() => {
+        if (opts?.retry && triesLeft > 0) {
+          window.setTimeout(() => attempt(triesLeft - 1), 3000);
+          return;
+        }
+        showToast('ذخیره روی سرور انجام نشد.', 'error');
+        if (onFail) onFail(undefined);
+      });
+    };
+    attempt(opts?.retry ? 2 : 0);
+  }, [hasActiveSession, session.isDemo, showToast]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -791,7 +809,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         if (widRes.data?.widgets) setWidgets(mapWidgets(widRes.data.widgets));
         const rewards = cpRes.data?.rewards || cpRes.data?.items || [];
         if (Array.isArray(rewards)) setChannelRewards(rewards.map((r: any) => ({
-          id: String(r.id), title: r.title || '', iconKey: 'sparkles', cost: r.cost || 0,
+          id: String(r.id), title: r.title || '', iconKey: (['flame', 'music', 'sparkles', 'mic', 'zap'].includes(r.icon_key) ? r.icon_key : 'sparkles'), cost: r.cost || 0,
           cooldownSec: r.cooldown_sec || 0, enabled: r.enabled !== false,
           description: r.description || '', canManage: r.can_manage ?? null,
           steps: serverStepsToSpa(cpRes.data?.actions?.[String(r.id)]) })));
@@ -1515,16 +1533,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       const tempId = `cp-${Date.now()}`;
       setChannelRewards((prev) => [{ ...reward, id: tempId }, ...prev]);
       realCall(
-        () => patoghApi.createChannelReward({ title: reward.title, cost: reward.cost, description: reward.description, enabled: reward.enabled }),
+        () => patoghApi.createChannelReward({ title: reward.title, cost: reward.cost, description: reward.description, enabled: reward.enabled, icon_key: reward.iconKey }),
         (data) => {
           const real = data?.reward;
           if (real?.id) {
             // Adopt Kick's real id — keeping the temp id made every later
             // edit/toggle/delete hit a non-existent reward and fail.
             setChannelRewards((prev) => prev.map((r) => (r.id === tempId
-              ? { ...r, id: String(real.id), canManage: real.can_manage ?? true } : r)));
+              ? { ...r, id: String(real.id), title: real.title ?? r.title, cost: real.cost ?? r.cost,
+                  description: real.description ?? r.description, enabled: real.enabled !== false,
+                  iconKey: real.icon_key ?? r.iconKey, canManage: real.can_manage ?? true } : r)));
             if (reward.steps.length) {
-              realCall(() => patoghApi.putChannelRewardActions(String(real.id), spaStepsToServer(reward.steps) as unknown[]));
+              realCall(() => patoghApi.putChannelRewardActions(String(real.id), spaStepsToServer(reward.steps) as unknown[]), undefined, undefined, { retry: true });
             }
           }
           showToast(`پاداش «${reward.title}» ساخته شد.`, 'success');
@@ -1543,9 +1563,22 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         return r;
       }));
       realCall(
-        () => patoghApi.updateChannelReward(id, { title: patch.title, cost: patch.cost, description: patch.description, enabled: patch.enabled }),
-        () => showToast('مشخصات پاداش چنل‌پوینت ذخیره شد.', 'success'),
-        () => { if (before) setChannelRewards((prev) => prev.map((r) => (r.id === id ? before! : r))); }
+        () => patoghApi.updateChannelReward(id, { title: patch.title, cost: patch.cost, description: patch.description, enabled: patch.enabled, icon_key: patch.iconKey }),
+        (data) => {
+          // Adopt what the server/Kick actually stored — showing the typed
+          // values until refresh made normalized saves look unapplied.
+          const real = data?.reward;
+          if (real) {
+            setChannelRewards((prev) => prev.map((r) => (r.id === id
+              ? { ...r, title: real.title ?? r.title, cost: real.cost ?? r.cost,
+                  description: real.description ?? r.description,
+                  enabled: typeof real.enabled === 'boolean' ? real.enabled : r.enabled,
+                  iconKey: real.icon_key ?? r.iconKey } : r)));
+          }
+          showToast('مشخصات پاداش چنل‌پوینت ذخیره شد.', 'success');
+        },
+        () => { if (before) setChannelRewards((prev) => prev.map((r) => (r.id === id ? before! : r))); },
+        { retry: true }
       );
     },
     [showToast, realCall]
@@ -1559,9 +1592,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         return r.id !== id;
       }));
       realCall(
-        () => patoghApi.deleteChannelReward(id),
+        async () => {
+          const res = await patoghApi.deleteChannelReward(id);
+          // A retried delete after a lost response 404s because the first
+          // attempt already deleted it — that is success, not failure.
+          return res.status === 404 ? { ...res, ok: true } : res;
+        },
         () => showToast('پاداش چنل‌پوینت حذف شد.', 'info'),
-        () => { if (removed) setChannelRewards((prev) => [removed!, ...prev]); }
+        () => { if (removed) setChannelRewards((prev) => [removed!, ...prev]); },
+        { retry: true }
       );
     },
     [showToast, realCall]
@@ -1579,12 +1618,23 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     if (nextEnabled !== undefined) {
       realCall(
         () => patoghApi.updateChannelReward(id, { enabled: nextEnabled }),
-        undefined,
-        () => setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, enabled: !nextEnabled } : r)))
+        (data) => {
+          const real = data?.reward;
+          if (real && typeof real.enabled === 'boolean') {
+            setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, enabled: real.enabled } : r)));
+          }
+        },
+        () => setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, enabled: !nextEnabled } : r))),
+        { retry: true }
       );
     }
   }, [realCall]);
 
+  // Action editor fires onChange per keystroke. Saving every keystroke
+  // raced itself: a slow earlier PUT could land after a newer one and
+  // resurrect old steps, and one failed PUT rolled back fresh typing.
+  // Debounce per reward + sequence guard: only the latest save counts.
+  const stepsSaveRef = useRef<Record<string, { timer: number; seq: number; lastSaved: ActionStep[] | null }>>({});
   const updateChannelRewardSteps = useCallback(
     (id: string, steps: ActionStep[]) => {
       let before: ActionStep[] | undefined;
@@ -1594,11 +1644,28 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           return r;
         })
       );
-      realCall(
-        () => patoghApi.putChannelRewardActions(id, spaStepsToServer(steps) as unknown[]),
-        () => showToast('زنجیره‌ی اکشن چنل‌پوینت ذخیره شد.', 'success'),
-        () => { if (before) setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, steps: before! } : r))); }
-      );
+      const slot = stepsSaveRef.current[id] || { timer: 0, seq: 0, lastSaved: null };
+      if (slot.lastSaved === null && before) slot.lastSaved = before;
+      slot.seq += 1;
+      const seq = slot.seq;
+      window.clearTimeout(slot.timer);
+      slot.timer = window.setTimeout(() => {
+        realCall(
+          () => patoghApi.putChannelRewardActions(id, spaStepsToServer(steps) as unknown[]),
+          () => {
+            if (stepsSaveRef.current[id]?.seq !== seq) return; // newer edit pending
+            stepsSaveRef.current[id].lastSaved = steps;
+            showToast('زنجیره‌ی اکشن چنل‌پوینت ذخیره شد.', 'success');
+          },
+          () => {
+            if (stepsSaveRef.current[id]?.seq !== seq) return; // newer edit pending
+            const saved = stepsSaveRef.current[id]?.lastSaved;
+            if (saved) setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, steps: saved } : r)));
+          },
+          { retry: true }
+        );
+      }, 700);
+      stepsSaveRef.current[id] = slot;
     },
     [showToast, realCall]
   );

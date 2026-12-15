@@ -696,6 +696,13 @@ CREATE TABLE IF NOT EXISTS channel_points_sounds (
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (channel_id, reward_id)
 );
+CREATE TABLE IF NOT EXISTS channel_points_icons (
+  channel_id INTEGER NOT NULL,
+  reward_id TEXT NOT NULL,
+  icon_key TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (channel_id, reward_id)
+);
 `);
 
 // Batch 14: Reymit token (sealed at rest like the Donofa key) + BotRix-style
