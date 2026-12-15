@@ -49,7 +49,7 @@ export function GifDonationsPage() {
     setEditTitle(selectedTier.title);
     setEditMin(selectedTier.minAmount);
     setEditMax(selectedTier.maxAmount != null ? String(selectedTier.maxAmount) : '');
-  }, [selectedTier]);
+  }, [selectedTier?.id, selectedTier?.title, selectedTier?.minAmount, selectedTier?.maxAmount]);
 
   const showDonofa = donationGoal.platform === 'donofa' || donationGoal.platform === 'both';
   const showReymit = donationGoal.platform === 'reymit' || donationGoal.platform === 'both';
@@ -59,10 +59,10 @@ export function GifDonationsPage() {
     [gifTiers, simAmount]
   );
 
-  const handleCreateTier = (e: React.FormEvent) => {
+  const handleCreateTier = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsedMax = tierMax.trim() ? Number(tierMax) : null;
-    addGifTier(tierTitle, tierMin, parsedMax);
+    if (!await addGifTier(tierTitle, tierMin, parsedMax)) return;
     setTierTitle('');
     setTierMax('');
   };
@@ -71,10 +71,10 @@ export function GifDonationsPage() {
     e.preventDefault();
     if (!selectedTier || !editTitle.trim()) return;
     const parsedMax = editMax.trim() ? Number(editMax) : null;
-    if (parsedMax != null && parsedMax > 0 && parsedMax < editMin) return;
+
     updateGifTier(selectedTier.id, {
       title: editTitle.trim(),
-      minAmount: Math.max(1000, editMin),
+      minAmount: editMin,
       maxAmount: parsedMax && parsedMax > 0 ? parsedMax : null,
     });
   };

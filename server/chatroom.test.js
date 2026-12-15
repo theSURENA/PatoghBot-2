@@ -128,3 +128,23 @@ test('connections wizard has the manual chatroom id UI', () => {
   assert.match(js, /chatroomApiLink/);
   assert.match(js, /chatroom_id/);
 });
+
+test('automatic discovery is channel-bound, idempotent and preserves manual choices', async () => {
+  const id = CH + 1;
+  db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)')
+    .run(id, 'fixture-room-b', 'fixture-room-b', Date.now());
+  const token = session.createSession(id);
+  const save = (room, channel = id) => call('/api/chat/chatroom', {
+    token, method: 'POST', body: { channel_id: channel, automatic: true, chatroom_id: room },
+  });
+  assert.equal((await save(87770004, CH)).status, 409);
+  assert.equal((await save(87770003)).status, 409);
+  assert.equal((await save(87770004)).status, 200);
+  assert.equal((await save(87770004)).status, 200);
+  assert.equal((await save(87770005)).status, 409);
+  const data = await (await call('/api/chat/status', { token })).json();
+  assert.equal(data.channel_id, id);
+  assert.equal(data.chatroom_id, 87770004);
+  assert.equal(data.subscribed, false);
+  assert.equal((await (await call('/api/me', { token: ownerToken })).json()).chatroom_id, 87770003);
+});

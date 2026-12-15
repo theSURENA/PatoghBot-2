@@ -219,6 +219,17 @@ test('Mini App API rejects browser cookies/missing initData, enforces isolation,
     assert.equal(modData.donations.length, 1);
     assert.equal(modData.goal.target, 1000000);
 
+    const toggle = body => fetch(`${base}/api/tg/quick-settings`, {
+      method: 'POST', headers: { 'X-Telegram-Init-Data': modInit, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    assert.equal((await toggle({ welcomeEnabled: false, botEnabled: false })).status, 400);
+    assert.equal((await toggle({ welcomeEnabled: false })).status, 200);
+    const reloaded = await fetch(`${base}/api/tg/cockpit`, { headers: { 'X-Telegram-Init-Data': owner1Init } });
+    const quick = (await reloaded.json()).quick_settings;
+    assert.deepEqual(quick, { ...modData.quick_settings, welcomeEnabled: false });
+    assert.equal((await toggle({ welcomeEnabled: modData.quick_settings.welcomeEnabled })).status, 200);
+
     // Moderator can pin a message
     const pinOk = await fetch(`${base}/api/tg/chat/msg-111/pin`, {
       method: 'POST',

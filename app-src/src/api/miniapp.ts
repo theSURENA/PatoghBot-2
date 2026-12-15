@@ -73,7 +73,4 @@ export const miniAppApi = {
 
   drawRaffle: (_initData: string) =>
     Promise.resolve({ ok: false, data: null, status: 501, error: 'قرعه‌کشی از پنل وب انجام می‌شود' } as ApiResult<any>),
-
-  updateQuickSettings: (_initData: string, _payload: Partial<BotSettings>) =>
-    Promise.resolve({ ok: false, data: null, status: 501, error: 'تنظیمات سریع از پنل وب انجام می‌شود' } as ApiResult<any>),
 };

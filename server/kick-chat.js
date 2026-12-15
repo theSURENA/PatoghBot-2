@@ -471,5 +471,6 @@ module.exports = {
   syncChannel,
   setChatroomId,
   normalizePusherChat,
+  isSubscribed: (channelId, roomId) => confirmedRooms.has(roomId) && roomToChannel.get(roomId) === channelId,
   status,
 };

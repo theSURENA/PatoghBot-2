@@ -64,7 +64,7 @@ export function DashboardPage() {
   const completedSteps = [
     onboarding.modVerified,
     onboarding.donationConnected,
-    onboarding.firstWidgetCreated,
+    Boolean(connections.chatroomId),
   ].filter(Boolean).length;
 
   return (
@@ -79,7 +79,7 @@ export function DashboardPage() {
                 چک‌لیست راه‌اندازی سریع ({formatFaNumber(completedSteps)} از ۳ انجام‌شده)
               </h2>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                با تکمیل این سه مرحله، پاتوق‌بات به‌طور کامل در استریم شما فعال می‌شود.
+                دسترسی ربات، درگاه دونیت و شناسهٔ چت را بررسی کنید.
               </p>
             </div>
             <button
@@ -100,7 +100,7 @@ export function DashboardPage() {
                   {onboarding.modVerified && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
                 </div>
                 <p className="text-[11px] text-[var(--text-secondary)] leading-5">
-                  دستور <Bdi mono>/mod PATOGHbot</Bdi> را در چت کیک ارسال کنید.
+                  دستور <Bdi mono>/mod PATOGHbot</Bdi> را در چت کانال خودتان در کیک بفرستید. بدون این دسترسی کیک پاسخ‌های ربات را رد می‌کند.
                 </p>
               </div>
               <GlassButton
@@ -134,20 +134,20 @@ export function DashboardPage() {
             <div className="glass-panel rounded-2xl p-3.5 flex flex-col justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-[var(--text-primary)]">۳. انتخاب اولین ویجت OBS</span>
-                  {onboarding.firstWidgetCreated && (
+                  <span className="text-[var(--text-primary)]">۳. ثبت شناسهٔ اتاق چت</span>
+                  {Boolean(connections.chatroomId) && (
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                   )}
                 </div>
                 <p className="text-[11px] text-[var(--text-secondary)] leading-5">
-                  از میان ۲۴ ویجت شیشه‌ای، چت یا نوار هدف را روی استریم بگذارید.
+                  {connections.chatroomId ? 'شناسه ثبت شده است. وضعیت دریافت پیام را در اتصالات بررسی کنید.' : 'شناسه به‌صورت خودکار از کیک دریافت می‌شود. اگر ثبت نشد، به اتصالات بروید.'}
                 </p>
               </div>
               <AmberButton
-                onClick={() => setPage('widgets')}
+                onClick={() => setPage('connections')}
                 className="min-h-[34px] py-1 text-xs w-full"
               >
-                باز کردن ویجت‌ها
+                بررسی اتصال چت
                 <ArrowLeft className="w-3.5 h-3.5" />
               </AmberButton>
             </div>

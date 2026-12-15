@@ -639,6 +639,7 @@ api.get('/me', (req, res) => {
     plan_state: req.role === 'moderator' ? null : planStateOf(c),
     plans: req.role === 'moderator' ? [] : Object.values(PLANS),
     settings: settingsRes.settings,
+    donation_thanks_text: donofa.getSettings(c.id).thanks_text,
     settings_error: settingsRes.error,
     quota: quotaOf(c),
     bot_connected,
@@ -1279,6 +1280,13 @@ api.post('/setup', wrap(async (req, res) => {
 
   if (b.settings && typeof b.settings === 'object' && !Array.isArray(b.settings)) {
     const s = b.settings;
+    if (b.channel_id !== undefined && b.channel_id !== id) throw httpError(409, 'کانال فعال تغییر کرده است.');
+    if (s.pointsPer5Min || s.dailyBonusPoints)
+      throw httpError(400, 'تغییر نرخ تماشا و جایزهٔ روزانه هنوز فعال نیست.');
+    for (const field of ['welcomeMessage', 'donationThanksTemplate']) {
+      if (s[field] !== undefined && (typeof s[field] !== 'string' || s[field].length > 300))
+        throw httpError(400, 'متن خوش‌آمد یا تشکر باید حداکثر ۳۰۰ نویسه باشد.');
+    }
     const patch = {};
     if (s.botEnabled !== undefined) patch.bot_enabled = s.botEnabled === true;
     if (s.bot_enabled !== undefined) patch.bot_enabled = s.bot_enabled === true;
@@ -1300,12 +1308,27 @@ api.post('/setup', wrap(async (req, res) => {
       }
       try {
         patch.social = social.cleanSocial(cleaned);
+        // The SPA edits only the primary account. Preserve labels, Discord
+        // link kinds, secondary accounts and omitted networks.
+        const current = getSettings(id).social;
+        for (const key of Object.keys(patch.social)) {
+          const previous = current[key] || [];
+          const value = cleaned[key];
+          if (value === undefined || (typeof value === 'string' && value === previous[0]?.handle))
+            patch.social[key] = previous;
+          else if (typeof value === 'string' && previous.length)
+            patch.social[key].push(...previous.slice(1));
+        }
       } catch (e) {
         throw httpError(400, e.message);
       }
     }
-    if (Object.keys(patch).length) {
-      out.settings = updateSettings(id, patch);
+    if (Object.keys(patch).length || s.donationThanksTemplate !== undefined) {
+      db.transaction(() => {
+        out.settings = updateSettings(id, patch);
+        if (s.donationThanksTemplate !== undefined)
+          out.donation_thanks_text = donofa.saveSettings(id, { thanks_text: s.donationThanksTemplate.trim() }).thanks_text;
+      })();
       auditReq(req, patch.social ? 'social_edit' : 'settings_edit',
         patch.social ? 'ویرایش آیدی شبکه‌های اجتماعی' : 'ویرایش تنظیمات ربات');
       realtime.publish(id, 'settings', out.settings);
@@ -2219,6 +2242,8 @@ api.get('/chat/status', (req, res) => {
   const settings = getSettings(req.channel.id);
   const botRow = db.prepare('SELECT access_token FROM bot_account WHERE id = 1').get();
   res.json({
+    channel_id: req.channel.id,
+    subscribed: kickChat.isSubscribed(req.channel.id, req.channel.chatroom_id),
     listening: !!s.connected,
     subscribed_rooms: s.subscribed_rooms,
     chatroom_id: req.channel.chatroom_id || null,
@@ -2243,6 +2268,17 @@ api.post('/chat/chatroom', wrap(async (req, res) => {
   const id = Number(String(req.body?.chatroom_id ?? '').trim());
   if (!Number.isSafeInteger(id) || id <= 0) {
     return res.status(400).json({ error: 'invalid_chatroom_id', message: 'شناسه چت‌روم باید یک عدد معتبر باشد' });
+  }
+  if (req.body.channel_id !== undefined && req.body.channel_id !== req.channel.id)
+    throw httpError(409, 'کانال فعال تغییر کرده است. صفحه را تازه کنید.');
+  if (req.body.automatic === true) {
+    if (req.role !== 'owner' || req.body.channel_id !== req.channel.id)
+      throw httpError(403, 'اتصال خودکار فقط برای صاحب کانال است.');
+    const saved = getChannel(req.channel.id).chatroom_id;
+    if (saved && saved !== id) throw httpError(409, 'شناسهٔ دیگری قبلاً ثبت شده است.');
+    if (db.prepare('SELECT 1 FROM channels WHERE chatroom_id = ? AND id <> ?').get(id, req.channel.id))
+      throw httpError(409, 'شناسهٔ اتاق چت با کانال مطابقت ندارد.');
+    if (saved) return res.json({ ok: true, chatroom_id: saved });
   }
   const cid = kickChat.setChatroomId(req.channel.id, id);
   if (!cid) {
@@ -2425,11 +2461,35 @@ function auditTg(req, action, details = '') {
 
 tg.put('/telegram/preferences', requireOwner, saveTelegramPreferences);
 
+function quickSettings(settings) {
+  return {
+    botEnabled: settings.bot_enabled !== false,
+    welcomeEnabled: settings.features.greeting !== false,
+    donationThanksEnabled: settings.features.donofa_thanks !== false,
+  };
+}
+
+tg.post('/quick-settings', (req, res) => {
+  const body = req.body || {};
+  const keys = Object.keys(body);
+  const fields = { welcomeEnabled: 'greeting', donationThanksEnabled: 'donofa_thanks' };
+  const key = keys[0];
+  if (keys.length !== 1 || typeof body[key] !== 'boolean' ||
+      (key !== 'botEnabled' && !Object.hasOwn(fields, key)))
+    return res.status(400).json({ message: 'تنظیم درخواستی معتبر نیست.' });
+  const patch = key === 'botEnabled' ? { bot_enabled: body[key] } : { features: { [fields[key]]: body[key] } };
+  const saved = updateSettings(req.channel.id, patch);
+  auditTg(req, 'settings_edit', 'ویرایش تنظیمات سریع ربات');
+  realtime.publish(req.channel.id, 'settings', saved);
+  res.json({ ok: true, settings: quickSettings(getSettings(req.channel.id)) });
+});
+
 tg.get('/cockpit', wrap(async (req, res) => {
   const payload = await buildCockpitPayload(req.channel, req.role, req.moderatorId);
   const owner = req.role === 'owner';
   res.json({
     ...payload,
+    quick_settings: quickSettings(getSettings(req.channel.id)),
     telegram_preferences: getSettings(req.channel.id).telegram_preferences || {},
     tg_user: req.tgUser,
     channels: req.tgChannels,

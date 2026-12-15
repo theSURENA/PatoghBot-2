@@ -120,20 +120,21 @@ export function PointsShopPage() {
     [shopFilter, shopItems]
   );
 
-  const handleAddItem = (e: React.FormEvent) => {
+  const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
     const parsedStock = itemStock.trim() ? Math.max(1, Number(itemStock)) : null;
-    addShopItem({
+    const saved = await addShopItem({
       title: itemTitle,
       description: itemDesc || 'جایزه‌ی قابل دریافت با سکه‌ی پاتوق',
       cost: itemCost,
       enabled: true,
-      cooldownMinutes: 15,
+      cooldownMinutes: 0,
       category: itemCategory,
       iconKey: itemIconKey,
       stock: Number.isFinite(parsedStock as number) ? parsedStock : null,
       maxPerUser: Math.max(1, itemMaxPerUser),
     });
+    if (!saved) return;
     setItemTitle('');
     setItemDesc('');
     setItemStock('');
@@ -468,7 +469,7 @@ export function PointsShopPage() {
                       </strong>
                     </span>
                     <span className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)]">
-                      سقف هر کاربر: {formatFaNumber(item.maxPerUser)} بار
+                      سقف هر کاربر: {item.maxPerUser ? formatFaNumber(item.maxPerUser) + ' بار' : 'نامحدود'}
                     </span>
                     <span className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)]">
                       کول‌داون: {formatFaNumber(item.cooldownMinutes)} دقیقه
@@ -518,7 +519,7 @@ export function PointsShopPage() {
                         <input
                           type="number"
                           min={1}
-                          value={editDraft.maxPerUser ?? 1}
+                          value={editDraft.maxPerUser || ''}
                           onChange={(e) =>
                             setEditDraft((p) => ({
                               ...p,
@@ -531,8 +532,8 @@ export function PointsShopPage() {
                       </div>
                       <div className="flex gap-2">
                         <AmberButton
-                          onClick={() => {
-                            updateShopItem(item.id, editDraft);
+                          onClick={async () => {
+                            if (!await updateShopItem(item.id, editDraft)) return;
                             setEditingItemId(null);
                           }}
                           className="min-h-[30px] px-3 py-1 text-[11px]"

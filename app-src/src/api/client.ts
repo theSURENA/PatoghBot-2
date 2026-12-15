@@ -203,7 +203,7 @@ export const patoghApi = {
   getModerators: () => requestApi<any>('/api/moderators'),
 
   addModerator: (payload: { username: string; canEditCommands?: boolean; canManageRaffle?: boolean }) =>
-    requestApi<ModeratorItem>('/api/moderators', {
+    requestApi<{ ok: boolean; kick_user_id: number; username: string }>('/api/moderators', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

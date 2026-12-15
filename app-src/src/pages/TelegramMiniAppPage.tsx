@@ -998,11 +998,6 @@ export function TelegramMiniAppPage() {
                   onToggle: async () => {
                     const next = { ...settings, botEnabled: !settings.botEnabled };
                     await updateSettings(next);
-                    if (miniDataSource === 'live') {
-                      await miniAppApi.updateQuickSettings(tgPalette.initData, {
-                        botEnabled: next.botEnabled,
-                      });
-                    }
                   },
                 },
                 {
@@ -1015,11 +1010,6 @@ export function TelegramMiniAppPage() {
                       donationThanksEnabled: !settings.donationThanksEnabled,
                     };
                     await updateSettings(next);
-                    if (miniDataSource === 'live') {
-                      await miniAppApi.updateQuickSettings(tgPalette.initData, {
-                        donationThanksEnabled: next.donationThanksEnabled,
-                      });
-                    }
                   },
                 },
                 {

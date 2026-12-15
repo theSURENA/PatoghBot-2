@@ -122,3 +122,36 @@ test('Goal and gateway persist independently and rejected saves preserve the pre
     assert.ok((await setup(patch)).status >= 400);
   }
 });
+
+test('SPA primary edit retains secondary accounts and loads the active donation template', async () => {
+  const post = settings => request('POST', '/api/setup', { channel_id: A, settings });
+  const telegram = [{ handle: 'fixture_pb_01', label: 'اول' }, { handle: 'fixture_pb_02', label: 'دوم' }];
+  assert.equal((await post({ socials: { telegram } })).status, 200);
+  const donationThanksTemplate = 'درود {donor} برای {amount}';
+  assert.equal((await post({ donationThanksTemplate, socials: { telegram: telegram[0].handle } })).status, 200);
+  const read = JSON.parse((await request('GET', '/api/me')).body);
+  assert.deepEqual(read.settings.social.telegram, telegram);
+  assert.equal(read.donation_thanks_text, donationThanksTemplate);
+  assert.equal(require('./donofa').getSettings(A).thanks_text, donationThanksTemplate);
+  assert.equal((await post({ socials: { telegram: 'fixture_pb_03' } })).status, 200);
+  const reply = social.socialCommandReplies(getSettings(A)).get('تلگرام');
+  assert.match(reply, /fixture_pb_02/);
+  assert.match(reply, /fixture_pb_03/);
+  assert.equal((await post({ pointsPer5Min: 5, donationThanksTemplate: '' })).status, 400);
+  assert.equal((await post({ welcomeMessage: 'x'.repeat(301) })).status, 400);
+  assert.equal(require('./donofa').getSettings(A).thanks_text, donationThanksTemplate);
+});
+
+test('donation rule survives edits, matches live amount and stops matching when disabled', async () => {
+  const route = '/api/donation-gif/rules';
+  const post = await request('POST', route, { title: 'آزمون', min_amount: 31, steps: [{ type: 'text', template: '{amount}' }] });
+  assert.equal(post.status, 201);
+  const id = JSON.parse(post.body).rule.id;
+  assert.equal((await request('PATCH', route + '/' + id, { steps: [{ type: 'text', template: 'درود {name}' }] })).status, 200);
+  const read = JSON.parse((await request('GET', route)).body).rules.find(rule => rule.id === id);
+  assert.equal(read.title, 'آزمون');
+  const gif = require('./donation-gif');
+  assert.equal(gif.matchRule(A, 32).config.steps[0].template, 'درود {name}');
+  assert.equal((await request('PATCH', route + '/' + id, { enabled: false })).status, 200);
+  assert.equal(gif.matchRule(A, 32), null);
+});

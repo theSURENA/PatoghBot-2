@@ -154,3 +154,17 @@ test('فروشگاه هزینه‌ی نامعتبر و خرید بدون امت�
   assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(B, 8112).points, 5);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM reward_redemptions WHERE channel_id = ?').get(B).count, 0);
 });
+
+test('stored shop options apply to purchases and a disabled reward cannot be bought', () => {
+  const store = require('./rewards');
+  const id = store.create(A, { name: 'آزمون', cost_points: 1, maxPerUser: 1, iconKey: 'gift', category: 'تعامل چت' });
+  store.update(A, id, { name: 'آزمون دوم' });
+  const row = store.list(A).items.find(item => item.id === id);
+  assert.equal(row.iconKey, 'gift');
+  assert.equal(row.maxPerUser, 1);
+  db.prepare('UPDATE users SET points = 10 WHERE channel_id = ? AND kick_user_id = ?').run(A, 8111);
+  store.purchase(A, 8111, 'fixture-pb', id);
+  assert.throws(() => store.purchase(A, 8111, 'fixture-pb', id), /سقف/);
+  store.update(A, id, { enabled: false });
+  assert.throws(() => store.purchase(A, 8111, 'fixture-pb', id), /بسته/);
+});
