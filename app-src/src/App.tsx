@@ -115,7 +115,7 @@ function AppRouter() {
 
   return (
     <>
-      {!isStandaloneOverlay && <AuroraBackdrop />}
+      {!isStandaloneOverlay && page !== 'landing' && <AuroraBackdrop />}
       <YaldaAtmosphere />
       <FloatingNowPlayingWidget />
       <CommandPalette />
