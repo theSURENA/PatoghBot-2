@@ -76,7 +76,7 @@ export function PublicPages() {
     <PublicChrome>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
         {/* Sub-navigation tabs */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="بخش‌های عمومی" className="flex flex-wrap items-center gap-2">
           {PUBLIC_TABS.map((tab) => {
             const Icon = tab.icon;
             const active = publicTab === tab.id;
@@ -104,7 +104,7 @@ export function PublicPages() {
                 تعرفه‌های پاتوق‌بات — ساده و شفاف
               </h1>
               <p className="text-sm text-[var(--text-secondary)] leading-7">
-                شروع کار با همه‌ی ابزارهای اصلی کاملاً رایگان است. اشتراک حرفه‌ای برای استریمرهایی طراحی شده که محدودیت‌های بیشتر و امکانات پیشرفته‌ی صحنه می‌خواهند.
+                شروع کار با همه‌ی ابزارهای اصلی کاملاً رایگان است. اشتراک حرفه‌ای برای استریمرهایی طراحی شده که ظرفیت بیشتر و امکانات پیشرفته‌ی صحنه می‌خواهند.
               </p>
             </div>
 
@@ -118,18 +118,17 @@ export function PublicPages() {
                       پایه و همیشگی
                     </span>
                   </div>
-                  <div className="text-3xl font-black text-[var(--text-primary)]">۰ تومان</div>
                   <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-                    مناسب برای شروع استریم حرفه‌ای در <Bdi>Kick</Bdi> بدون هزینه
+                    مناسب برای شروع رایگان استریم
                   </p>
                   <ul className="space-y-2.5 text-xs sm:text-sm text-[var(--text-primary)] pt-2">
                     {[
                       'اتصال چت زنده و اتاق کنترل کامل',
                       'تمامی دستورات بومی (!دلار، !طلا، !هوا، !فال و ...)',
                       'ساخت تا ۱۵ دستور سفارشی و ۵ تایمر خودکار',
-                      'قرعه‌کشی رولتی، نظرسنجی و صف آهنگ',
+                      'قرعه‌کشی و نظرسنجی',
                       'اتصال دونوفا و نمایش هدف دونیت',
-                      'ویجت‌های اصلی OBS و ربات تلگرام',
+                      'داک OBS و ربات تلگرام',
                     ].map((feat) => (
                       <li key={feat} className="flex items-start gap-2">
                         <Check className="w-4 h-4 text-[var(--accent-ink)] shrink-0 mt-0.5" />
@@ -142,7 +141,7 @@ export function PublicPages() {
                   onClick={() => setPage(hasActiveSession ? 'cockpit' : 'login')}
                   className="w-full"
                 >
-                  {hasActiveSession ? 'بازگشت به داشبورد' : 'شروع رایگان با Kick'}
+                  {hasActiveSession ? 'بازگشت به داشبورد' : 'شروع رایگان'}
                 </GlassButton>
               </GlassCard>
 
@@ -167,7 +166,6 @@ export function PublicPages() {
                       'دستورهای سفارشی و تایمرهای نامحدود',
                       'زنجیره‌ی اکشن چندمرحله‌ای در چنل‌پوینت و گیف دونیت',
                       'همگام‌سازی هم‌زمان دونوفا و ریمیت همراه با خوانش صوتی (TTS)',
-                      'دسترسی کامل به هر ۲۴ ویجت شیشه‌ای OBS و تم‌های اختصاصی',
                       'مدیریت پیشرفته مادریتورها با لاگ رویدادها و گزارش‌گیری CSV',
                       'پشتیبانی اولویت‌دار در تیکت و مینی‌اپ تلگرام',
                     ].map((feat) => (
@@ -273,7 +271,7 @@ export function PublicPages() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <GlassCard className="space-y-3">
               <h2 className="text-lg font-bold text-[var(--text-primary)]">
-                اتصال <Bdi>PATOGHbot</Bdi> به چت <Bdi>Kick</Bdi>
+                اتصال <Bdi>PATOGHbot</Bdi> به چت کانال
               </h2>
               <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-7">
                 ۱) با دکمه‌ی ورود وارد داشبورد شوید. ۲) در چت کانال خود دستور{' '}
@@ -321,7 +319,7 @@ export function PublicPages() {
                 مدیریت دستورها از داخل چت
               </h2>
               <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-7">
-                استریمر و مادریتورهای مجاز می‌توانند مستقیماً در چت کیک با دستور{' '}
+                استریمر و مادریتورهای مجاز می‌توانند مستقیماً در چت کانال با دستور{' '}
                 <Bdi mono className="text-[var(--accent-ink)]">
                   !addcom !نام متن_پاسخ
                 </Bdi>{' '}
@@ -460,7 +458,7 @@ export function PublicPages() {
             </h1>
             <div className="space-y-3 text-xs sm:text-sm text-[var(--text-secondary)] leading-7">
               <p>
-                ۱. احراز هویت استریمر از طریق مسیر رسمی <Bdi>Kick OAuth</Bdi> و نشست امن سمت
+                ۱. احراز هویت استریمر از طریق درگاه رسمی سرویس پخش و نشست امن سمت
                 سرور انجام می‌شود.
               </p>
               <p>
@@ -488,7 +486,7 @@ export function PublicPages() {
             <div className="space-y-3 text-xs sm:text-sm text-[var(--text-secondary)] leading-7">
               <p>
                 ۱. استفاده از پاتوق‌بات برای مدیریت چت و ویجت‌های استریم تابع قوانین پلتفرم{' '}
-                <Bdi>Kick</Bdi> و احترام متقابل میان کاربران است.
+                پخش و احترام متقابل میان کاربران است.
               </p>
               <p>
                 ۲. مسئولیت محتوای دستورهای سفارشی، تایمرها و رسانه‌های بارگذاری‌شده در بخش چنل‌پوینت

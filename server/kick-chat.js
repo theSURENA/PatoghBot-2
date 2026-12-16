@@ -244,7 +244,7 @@ function armTokenRefresh(ttlSeconds) {
 function armPingWatchdog() {
   clearTimeout(pingWatchdog);
   pingWatchdog = setTimeout(() => {
-    log('warn', 'kick-chat', '۶۰ ثانیه داده‌ای از چت Kick نرسید — اتصال دوباره');
+    log('warn', 'kick-chat', '۶۰ ثانیه داده‌ای از چت کانال نرسید — اتصال دوباره');
     reconnect('ping-timeout');
   }, PING_WATCHDOG_MS);
   if (typeof pingWatchdog.unref === 'function') pingWatchdog.unref();
@@ -282,7 +282,7 @@ function reconnect(reason) {
   confirmedRooms.clear();
   pendingSubscribes.clear();
   clearTimers();
-  log('info', 'kick-chat', `اتصال دوباره به چت Kick (${reason})`);
+  log('info', 'kick-chat', `اتصال دوباره به چت کانال (${reason})`);
   scheduleReconnect();
 }
 
@@ -323,9 +323,9 @@ function handleFrame(line) {
       .catch((e) => log('error', 'kick-chat', `همگام‌سازی چت پس از اتصال ناموفق بود: ${e.message}`))
       .finally(() => {
         if (roomToChannel.size === 0) {
-          log('warn', 'kick-chat', 'شنود زنده چت Kick (Centrifugo) متصل شد اما هیچ چت‌رومی برای شنود نیست — شناسه چت‌روم هیچ کانالی حل نشده است');
+          log('warn', 'kick-chat', 'شنود زنده چت کانال (Centrifugo) متصل شد اما هیچ چت‌رومی برای شنود نیست — شناسه چت‌روم هیچ کانالی حل نشده است');
         } else {
-          log('info', 'kick-chat', 'شنود زنده چت Kick (Centrifugo) متصل شد');
+          log('info', 'kick-chat', 'شنود زنده چت کانال (Centrifugo) متصل شد');
         }
       });
     return;
@@ -372,15 +372,15 @@ async function connect() {
     );
     const conns = (connData.data && connData.data.connections) || [];
     const conn = conns.find((x) => x.provider === 'centrifugo') || conns[0];
-    if (!conn) throw new Error('Kick اتصال زنده برنگرداند');
+    if (!conn) throw new Error('سرویس پخش اتصال زنده برنگرداند');
     if (conn.provider !== 'centrifugo') {
       throw new Error(`ارائه‌دهنده چت زنده پشتیبانی نمی‌شود: ${conn.provider}`);
     }
     const url = conn.credentials && conn.credentials.url;
-    if (!url) throw new Error('Kick نشانی Centrifugo برنگرداند');
+    if (!url) throw new Error('سرویس پخش نشانی Centrifugo برنگرداند');
     const tokenData = await postJson(protocol.realtimeAuthUrl(), { client_id: clientId });
     const token = tokenData.data && tokenData.data.token;
-    if (!token) throw new Error('Kick توکن چت زنده برنگرداند');
+    if (!token) throw new Error('سرویس پخش توکن چت زنده برنگرداند');
 
     const sock = new WebSocket(url);
     ws = sock;
@@ -396,7 +396,7 @@ async function connect() {
       }
     });
     sock.on('error', (e) => {
-      log('warn', 'kick-chat', `وب‌سوکت چت Kick: ${e.message}`);
+      log('warn', 'kick-chat', `وب‌سوکت چت کانال: ${e.message}`);
     });
     sock.on('close', (code, reason) => {
       connecting = false;
@@ -407,12 +407,12 @@ async function connect() {
       clearTimers();
       // Never fail silently: the old Pusher code died here with no log line
       // at all while claiming to be "connected".
-      log('warn', 'kick-chat', `اتصال چت Kick قطع شد (کد ${code}) ${String(reason || '').slice(0, 120)}`);
+      log('warn', 'kick-chat', `اتصال چت کانال قطع شد (کد ${code}) ${String(reason || '').slice(0, 120)}`);
       scheduleReconnect();
     });
   } catch (e) {
     connecting = false;
-    log('warn', 'kick-chat', `خطا در اتصال چت Kick: ${e.message}`);
+    log('warn', 'kick-chat', `خطا در اتصال چت کانال: ${e.message}`);
     scheduleReconnect();
   }
 }

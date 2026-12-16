@@ -12,7 +12,7 @@
     founder: { cls: 'og', label: 'بنیان‌گذار', icon: 'M12 3c3.5 3.5 5 6 5 9a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 3 3.5-1-3 0-6 0-8z' },
     og: { cls: 'og', label: 'OG', icon: 'M12 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM8.5 14l-1.5 7 5-2.5 5 2.5-1.5-7' },
     verified: { cls: 'verified', label: 'تأییدشده', icon: 'M12 2l2.4 2.1 3.1-.3.8 3 2.7 1.6-1 3 1 3-2.7 1.6-.8 3-3.1-.3L12 22l-2.4-2.1-3.1.3-.8-3-2.7-1.6 1-3-1-3 2.7-1.6.8-3 3.1.3zM9 12l2 2 4-4' },
-    staff: { cls: 'staff', label: 'تیم Kick', icon: 'M13 2L4 14h7l-1 8 9-12h-7z' },
+    staff: { cls: 'staff', label: 'تیم پلتفرم', icon: 'M13 2L4 14h7l-1 8 9-12h-7z' },
     top_chatter: { cls: 'top_chatter', label: 'تاپ چتر', icon: 'M12 2l2.9 6.1 6.7.9-4.8 4.7 1.1 6.7L12 17.2 6.1 20.4l1.1-6.7L2.4 9l6.7-.9z' },
     bot: { cls: 'bot', label: 'ربات', icon: 'M5 8h14v10H5zM9 4h6M12 4v4M9 13h.01M15 13h.01' },
   };
@@ -670,7 +670,7 @@
     span.append(document.createTextNode('استریمر مهمان'));
     if (m.guest_live) span.append(el('span', 'guest-live-dot'));
     const slug = String(m.guest_slug || m.username || '').toLowerCase();
-    span.title = `استریمر مهمان — kick.com/${slug}`
+    span.title = `استریمر مهمان — ${slug}`
       + (m.guest_live ? ` · الان در کانال خودش زنده است${m.guest_viewers ? ` (${toFa(m.guest_viewers)} بیننده)` : ''}` : '');
     return span;
   }
@@ -786,8 +786,8 @@
     pinButton.dataset.pinAction = '';
     acts.append(
       pinButton,
-      actionBtn('حذف از Kick', () => {
-        if (!confirm(`پیام «${m.username}» از چت Kick حذف شود؟`)) return;
+      actionBtn('حذف از سرویس پخش', () => {
+        if (!confirm(`پیام «${m.username}» از چت کانال حذف شود؟`)) return;
         return requestApi(`/chat/${encodeURIComponent(m.id)}/delete`, { method: 'POST' });
       }, 'chip'),
     );
@@ -855,7 +855,7 @@
       list.append(emptyState({
         icon: 'chat',
         title: items.length ? 'پیامی با این فیلتر پیدا نشد' : 'هنوز پیامی ثبت نشده',
-        note: items.length ? 'فیلتر یا عبارت جست‌وجو را تغییر دهید.' : 'با اولین پیام در چت کانال Kick، گفت‌وگو اینجا ظاهر می‌شود.',
+        note: items.length ? 'فیلتر یا عبارت جست‌وجو را تغییر دهید.' : 'با اولین پیام در چت کانال استریم، گفت‌وگو اینجا ظاهر می‌شود.',
       }));
     }
     guardSoon(list);
@@ -1221,7 +1221,7 @@
     const emptyNotes = {
       favorites: 'هنوز کتگوری ستاره‌دار ندارید؛ روی ★ بالای هر کارت بزنید.',
       suggested: 'با اولین تغییر کتگوری، پیشنهادهای هوشمند شما اینجا جمع می‌شوند.',
-      trending: 'فهرست ترند Kick فعلاً در دسترس نیست.',
+      trending: 'فهرست ترند سرویس پخش فعلاً در دسترس نیست.',
       all: 'فهرست کتگوری‌ها فعلاً در دسترس نیست.',
     };
     showCats(listMap[tab] || listMap.all, emptyNotes[tab] || emptyNotes.all);
@@ -1563,7 +1563,7 @@
     }
     body.replaceChildren();
     if (!cpScopeOk) {
-      body.append(el('p', 'muted u-fs13-m0', 'دسترسی چنل‌پوینت Kick فعال نیست؛ از داشبورد، بخش چنل‌پوینت‌ها راه فعال‌سازی را ببینید.'));
+      body.append(el('p', 'muted u-fs13-m0', 'دسترسی چنل‌پوینت فعال نیست؛ از داشبورد، بخش چنل‌پوینت‌ها راه فعال‌سازی را ببینید.'));
       return;
     }
     if (!cpPending.length) {
@@ -1643,8 +1643,8 @@
       const acts = el('div', 'row');
       acts.append(
         actionBtn('تأیید', () => requestApi(`/chat/${encodeURIComponent(m.id)}/approve`, { method: 'POST' }).then(loadApproval)),
-        actionBtn('حذف از Kick', () => {
-          if (!confirm(`پیام «${m.username}» از چت Kick حذف شود؟`)) return;
+        actionBtn('حذف از سرویس پخش', () => {
+          if (!confirm(`پیام «${m.username}» از چت کانال حذف شود؟`)) return;
           return requestApi(`/chat/${encodeURIComponent(m.id)}/delete`, { method: 'POST' }).then(loadApproval);
         }),
       );

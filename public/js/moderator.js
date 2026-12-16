@@ -93,7 +93,7 @@
     }
     d.items.forEach((c) => list.append(channelCard(c)));
     const hint = el('p', 'muted u-fs14');
-    hint.textContent = `${toFa(d.items.length)} کانال — روی هر کانال بزنید تا کاکپیت آن باز شود.`;
+    hint.textContent = `${toFa(d.items.length)} کانال — روی هر کانال بزنید تا اتاق کنترل آن باز شود.`;
     list.append(hint);
   }
 

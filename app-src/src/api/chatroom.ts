@@ -21,7 +21,7 @@ export async function discoverRoom(channel: Channel, signal: AbortSignal) {
     credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
     signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
   });
-  if (!response.ok) throw new Error('دریافت شناسه از کیک ممکن نشد.');
+  if (!response.ok) throw new Error('دریافت شناسه از سرویس پخش ممکن نشد.');
   const data = await response.json();
   const room = data?.chatroom?.id ?? data?.chatroom_id;
   // Kick's channel id is distinct from the broadcaster's user id.

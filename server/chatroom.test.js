@@ -122,7 +122,7 @@ test('connections wizard has the manual chatroom id UI', () => {
   assert.match(html, /id="chatroomInput"/);
   assert.match(html, /id="chatroomSave"/);
   assert.match(html, /id="chatroomNote"/);
-  assert.match(html, /kick\.com\/api\/v2\/channels/);
+  assert.match(js, /kick\.com\/api\/v2\/channels/);
   assert.match(html, /chatroom\.id/);
   assert.match(js, /\/chat\/chatroom/);
   assert.match(js, /chatroomApiLink/);

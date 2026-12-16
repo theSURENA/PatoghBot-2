@@ -53,7 +53,7 @@ export const miniAppApi = {
       const search = await requestMiniAppApi<any>(base + '/categories/search?q=' + encodeURIComponent(category), initData);
       if (!search.ok) return { error: search.error };
       match = search.data.items?.find((item: any) => item.name?.toLowerCase() === category.toLowerCase());
-      if (!match?.id) return { error: 'نام دقیق دسته‌بندی Kick را وارد کنید.' };
+      if (!match?.id) return { error: 'نام دقیق دسته‌بندی پخش را وارد کنید.' };
     }
     const post = (path: string, body: object) => requestMiniAppApi<any>(base + '/stream/' + path, initData,
       { method: 'POST', body: JSON.stringify(body) });

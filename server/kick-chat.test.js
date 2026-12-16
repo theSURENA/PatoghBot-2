@@ -275,6 +275,10 @@ test('setChatroomId while connected subscribes the new room immediately', async 
     const deadline = Date.now() + 5000;
     while (!kickChat.status().connected && Date.now() < deadline) await new Promise((r) => setTimeout(r, 25));
     assert.ok(kickChat.status().connected, 'listener must connect to the local server');
+    // A successful handshake precedes the individual room acknowledgements.
+    while (kickChat.status().subscribed_rooms < 3 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
     const before = kickChat.status().subscribed_rooms;
     assert.ok(before >= 3, 'the previously resolved rooms subscribe first');
     assert.equal(kickChat.setChatroomId(MANUAL_CH, MANUAL_ROOM), MANUAL_ROOM);

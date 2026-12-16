@@ -290,7 +290,7 @@ export function WidgetRenderer({ widget, compact = false }: WidgetRendererProps)
           <div>
             <div className="text-[0.78em] opacity-75">معرفی کانال مهمان</div>
             <div className="font-bold" style={{ color: accent }}>
-              <Bdi>kick.com/pardis_play</Bdi>
+              کانال نمایشی
             </div>
           </div>
           <Sparkles className="w-4 h-4" style={{ color: accent }} />

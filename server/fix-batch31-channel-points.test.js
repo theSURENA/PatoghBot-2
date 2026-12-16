@@ -78,5 +78,5 @@ test('channel-points form does not reset mid-typing; Kick-made rewards labeled',
   const page = read('app-src/src/pages/ChannelPointsPage.tsx');
   assert.match(page, /\[selectedIdRef\]/);
   assert.match(page, /canManage === false/);
-  assert.match(page, /Kick ندارد/);
+  assert.match(page, /زمان انتظار ندارد/);
 });

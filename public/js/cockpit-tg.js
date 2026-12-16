@@ -2,7 +2,7 @@
   'use strict';
 
   const { $, $$, el, fmt, toFa, clock, dateTimeText, toast } = PB;
-  const LOCK_MSG = 'این کاکپیت فقط از داخل تلگرام باز می‌شود';
+  const LOCK_MSG = 'این اتاق کنترل فقط از داخل تلگرام باز می‌شود';
 
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 
@@ -212,7 +212,7 @@
         // «استریمر مهمان» — visiting Persian Kick streamer (directory).
         const guest = el('span', 'badge guest', 'استریمر مهمان');
         if (m.guest_live) guest.append(el('span', 'guest-live-dot'));
-        guest.title = `استریمر مهمان — kick.com/${String(m.guest_slug || m.username || '').toLowerCase()}`;
+        guest.title = `استریمر مهمان — ${String(m.guest_slug || m.username || '').toLowerCase()}`;
         meta.append(guest);
       }
       (m.badges || []).slice(0, 4).forEach((b) => {
@@ -529,7 +529,7 @@
       syncTelegramViewport();
     } catch (e) {
       if (e.status === 401) {
-        showGate(LOCK_MSG, 'برای باز کردن کاکپیت از دکمه‌ی ربات در تلگرام وارد شوید.');
+        showGate(LOCK_MSG, 'برای باز کردن اتاق کنترل از دکمه‌ی ربات در تلگرام وارد شوید.');
       } else if (e.status === 403) {
         showGate('حساب تلگرام متصل نیست', e.message || 'ابتدا حساب تلگرام خود را به کانال لینک کنید.');
       } else {

@@ -48,7 +48,7 @@ function scopeState(channelId) {
   return { read, write, ok: read && write, scopes };
 }
 
-const SCOPE_GUIDANCE = 'برای مدیریت چنل‌پوینت‌ها، دسترسی channel:rewards:read و channel:rewards:write باید در پنل توسعه‌دهنده‌ی Kick (Developer Portal) برای اپ فعال شود و بعد استریمر یک‌بار دوباره با Kick وارد شود تا دسترسی تازه گرفته شود.';
+const SCOPE_GUIDANCE = 'برای مدیریت چنل‌پوینت‌ها، دسترسی channel:rewards:read و channel:rewards:write باید در پنل توسعه‌دهنده‌ی سرویس پخش (Developer Portal) برای اپ فعال شود و بعد استریمر یک‌بار دوباره با حساب استریم وارد شود تا دسترسی تازه گرفته شود.';
 
 function boolOr(v, fallback) { return typeof v === 'boolean' ? v : fallback; }
 
@@ -126,15 +126,15 @@ function rewardInput(body, { partial = false } = {}) {
 function mapKickError(err, action) {
   const status = err?.upstreamStatus || err?.status || null;
   if (status === 401 || status === 403) {
-    const e = httpError(403, `Kick دسترسی چنل‌پوینت را نداد (${action}). ${SCOPE_GUIDANCE}`);
+    const e = httpError(403, `سرویس پخش دسترسی چنل‌پوینت را نداد (${action}). ${SCOPE_GUIDANCE}`);
     e.code = 'scope_missing';
     e.upstreamStatus = status;
     return e;
   }
-  if (status === 404) return httpError(404, 'این جایزه یا درخواست در Kick پیدا نشد؛ شاید حذف شده باشد. فهرست را تازه‌سازی کنید.');
-  if (status === 429) return httpError(429, 'Kick موقتاً درخواست‌ها را محدود کرده است؛ کمی بعد دوباره تلاش کنید.');
-  if (status === 400) return httpError(400, `Kick این درخواست را نپذیرفت (${action}): ${err.message || 'ورودی نامعتبر'}`);
-  const e = httpError(502, `ارتباط با Kick برای ${action} ناموفق بود${err?.message ? `: ${err.message}` : ''}`);
+  if (status === 404) return httpError(404, 'این جایزه یا درخواست در سرویس پخش پیدا نشد؛ شاید حذف شده باشد. فهرست را تازه‌سازی کنید.');
+  if (status === 429) return httpError(429, 'سرویس پخش موقتاً درخواست‌ها را محدود کرده است؛ کمی بعد دوباره تلاش کنید.');
+  if (status === 400) return httpError(400, `سرویس پخش این درخواست را نپذیرفت (${action}): ${err.message || 'ورودی نامعتبر'}`);
+  const e = httpError(502, `ارتباط با سرویس پخش برای ${action} ناموفق بود${err?.message ? `: ${err.message}` : ''}`);
   e.upstreamStatus = status;
   return e;
 }
@@ -348,7 +348,7 @@ async function createReward(channelId, body) {
   const input = rewardInput(body);
   const data = await call(channelId, BASE, { method: 'POST', body: input }, 'ساخت جایزه');
   let reward = normalizeReward(data?.data || data, soundsOf(channelId), iconsOf(channelId));
-  if (!reward) throw httpError(502, 'Kick جایزه را ساخت اما پاسخش خوانا نبود؛ فهرست را تازه‌سازی کنید.');
+  if (!reward) throw httpError(502, 'سرویس پخش جایزه را ساخت اما پاسخش خوانا نبود؛ فهرست را تازه‌سازی کنید.');
   if (body?.icon_key !== undefined) {
     setIcon(channelId, reward.id, body.icon_key);
     reward = { ...reward, icon_key: body.icon_key };
@@ -400,9 +400,9 @@ async function fetchKickRedemptions(channelId, status = 'pending') {
 
 const FAIL_REASONS = {
   NOT_PENDING: 'این درخواست دیگر در صف انتظار نیست؛ شاید قبلاً تعیین تکلیف شده باشد.',
-  NOT_FOUND: 'این درخواست در Kick پیدا نشد.',
-  NOT_OWNED: 'این جایزه را اپ دیگری ساخته است و PatoghBot نمی‌تواند درخواستش را تعیین تکلیف کند؛ از داشبورد خود Kick اقدام کنید.',
-  UNKNOWN: 'Kick دلیل مشخصی برای ناموفق‌بودن نداد.',
+  NOT_FOUND: 'این درخواست در سرویس پخش پیدا نشد.',
+  NOT_OWNED: 'این جایزه را اپ دیگری ساخته است و PatoghBot نمی‌تواند درخواستش را تعیین تکلیف کند؛ از داشبورد خود سرویس پخش اقدام کنید.',
+  UNKNOWN: 'سرویس پخش دلیل مشخصی برای ناموفق‌بودن نداد.',
 };
 
 async function decideRedemption(channelId, redemptionId, decision) {

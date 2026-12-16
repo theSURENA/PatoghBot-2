@@ -21,6 +21,7 @@ const bugReports = require('./bug-reports');
 const directory = require('./streamer-directory');
 const knownBots = require('./known-bots');
 const support = require('./support');
+const { hasAccessClaim, publicCopy } = require('./public-copy');
 const secrets = require('./secrets');
 
 const router = express.Router();
@@ -437,6 +438,10 @@ router.get('/api/site-announcement', (req, res) => {
 });
 
 router.put('/api/site-announcement', (req, res) => {
+  const text = [req.body?.title, req.body?.message].join(' ');
+  if (req.body?.active !== false && (hasAccessClaim(text) || publicCopy(text) !== text)) {
+    return res.status(400).json({ error: 'پیش از انتشار، نام سرویس پخش و ادعای دسترسی را از متن اعلان بردارید.' });
+  }
   const item = adminStore.setSiteAnnouncement({
     title: str(req.body?.title, 160),
     message: str(req.body?.message, 500),

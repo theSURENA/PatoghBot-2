@@ -16,7 +16,7 @@
   "features": [
     {
       "id": "kick-login",
-      "name_fa": "ورود با Kick",
+      "name_fa": "ورود با حساب استریم",
       "status": "live",
       "group": "works",
       "icon": "key",
@@ -30,7 +30,7 @@
       "group": "works",
       "icon": "chat",
       "spec": "۱۱",
-      "note_fa": "از وب‌هوک Kick و سوکت زنده‌ی همین سایت."
+      "note_fa": "از وب‌هوک سرویس پخش و سوکت زنده‌ی همین سایت."
     },
     {
       "id": "moderation-pin",
@@ -43,12 +43,12 @@
     },
     {
       "id": "moderation-delete",
-      "name_fa": "حذف پیام از Kick",
+      "name_fa": "حذف پیام از سرویس پخش",
       "status": "live",
       "group": "works",
       "icon": "trash",
       "spec": "۱۳.۱",
-      "note_fa": "حذف پیام از Kick با توکن حساب ربات؛ تست سرتاسری دارد."
+      "note_fa": "حذف پیام از سرویس پخش با توکن حساب ربات؛ تست سرتاسری دارد."
     },
     {
       "id": "moderation-timeout",
@@ -57,7 +57,7 @@
       "group": "works",
       "icon": "shield",
       "spec": "۷.۱ / ۸.۲ / ۱۳",
-      "note_fa": "اقدام دستی از کاکپیت؛ نیازمند فعال‌کردن moderation:ban در اپ Kick و احراز هویت دوباره است."
+      "note_fa": "اقدام دستی از اتاق کنترل؛ نیازمند فعال‌کردن moderation:ban در اپ سرویس پخش و احراز هویت دوباره است."
     },
     {
       "id": "commands",
@@ -120,16 +120,16 @@
       "group": "works",
       "icon": "ticket",
       "spec": "۱۴",
-      "note_fa": "هر ۱۰ دقیقه فعالیت چت یک بلیت؛ تخمین حضور است، نه داده رسمی زمان تماشای Kick."
+      "note_fa": "هر ۱۰ دقیقه فعالیت چت یک بلیت؛ تخمین حضور است، نه داده رسمی زمان تماشای سرویس پخش."
     },
     {
       "id": "song-queue",
       "name_fa": "صف آهنگ",
-      "status": "live",
-      "group": "works",
+      "status": "soon",
+      "group": "soon",
       "icon": "music",
       "spec": "۱۲.۴",
-      "note_fa": "مدیریت صف؛ پخش خودکار ندارد."
+      "note_fa": "درحال ساخت"
     },
     {
       "id": "category-title",
@@ -165,7 +165,7 @@
       "group": "works",
       "icon": "star",
       "spec": "—",
-      "note_fa": "جایزه‌های چنل‌پوینت Kick و صف درخواست‌ها، مستقیم از داشبورد."
+      "note_fa": "جایزه‌های چنل‌پوینت سرویس پخش و صف درخواست‌ها، مستقیم از داشبورد."
     },
     {
       "id": "telegram-control",
@@ -174,7 +174,7 @@
       "group": "works",
       "icon": "send",
       "spec": "۱۰.۲",
-      "note_fa": "/live /title /category /say /addsong /queue /delete /pause /resume /week در چت خصوصی یا گروه؛ پیام آزمایشی و گزارش پایان استریم."
+      "note_fa": "/live /title /category /say /week در چت خصوصی یا گروه؛ پیام آزمایشی و گزارش پایان استریم."
     },
     {
       "id": "connections",
@@ -183,7 +183,7 @@
       "group": "works",
       "icon": "plug",
       "spec": "۶",
-      "note_fa": "ویزارد ۴ مرحله‌ای راه‌اندازی و بررسی زنده Kick، PATOGHbot، دونوفا و تلگرام."
+      "note_fa": "ویزارد ۴ مرحله‌ای راه‌اندازی و بررسی زنده سرویس پخش، PATOGHbot، دونوفا و تلگرام."
     },
     {
       "id": "giveaways-polls",
@@ -237,7 +237,7 @@
       "group": "soon",
       "icon": "film",
       "spec": "۱۸",
-      "note_fa": "API عمومی Kick مسیر کلیپ ندارد. دستور !کلیپ فقط نشانی کانال و ثبت لحظه را می‌دهد و کلیپ نمی‌سازد."
+      "note_fa": "API عمومی سرویس پخش مسیر کلیپ ندارد. دستور !کلیپ فقط نشانی کانال و ثبت لحظه را می‌دهد و کلیپ نمی‌سازد."
     },
     {
       "id": "persian-moderation",
@@ -350,11 +350,11 @@
     {
       "id": "widgets",
       "name_fa": "ویجت‌های استریم",
-      "status": "live",
-      "group": "works",
+      "status": "soon",
+      "group": "soon",
       "icon": "layers",
       "spec": "",
-      "note_fa": "۲۹ ویجت قابل تنظیم برای OBS با داده زنده کانال: هشدار، چت، هدف دونیت، چنل‌پوینت و بیشتر."
+      "note_fa": "درحال ساخت"
     },
     {
       "id": "reymit-donations",

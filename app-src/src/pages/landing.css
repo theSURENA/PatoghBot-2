@@ -37,9 +37,9 @@
 .lp-hero { position: relative; z-index: 1; text-align: center; padding: 3svh 12px 0 }
 .lp-hero p:first-child { font-size: clamp(15px,1.4vw,19px); color: var(--amber); font-weight: 600 }
 .lp-hero p:last-of-type { font-size: clamp(15px,4.2vw,23px); color: #ded8e3; text-wrap: balance }
-.lp h1 { margin: 12px 0; font-size: clamp(34px,11.6vw,74px); font-weight: 900; line-height: 1.22 }
+.lp h1 { margin: 12px 0; font-size: clamp(34px,10.5vw,74px); font-weight: 900; line-height: 1.22 }
 .lp h1 em {
-  display: block; color: var(--amber); font-style: normal;
+  display: inline; color: var(--amber); font-style: normal;
   background: linear-gradient(120deg,#ffdf9f,#f5b544);
   background-clip: text; -webkit-text-fill-color: transparent;
 }
@@ -171,7 +171,7 @@
   .lp-header nav, .lp-header nav[data-open=true] { display: flex; position: static; padding: 0; border: 0; background: none; box-shadow: none; gap: 40px }
   .lp-login { padding-inline: 24px }
   .lp-hero { padding-top: clamp(24px,5svh,65px) }
-  .lp h1 { font-size: min(6.85vw,100px); margin: 16px 0 }
+  .lp h1 { font-size: min(8.3vw,118px); margin: 16px 0 }
   .lp h1 em { display: inline }
   .lp .lp-cta { min-height: 56px; margin-top: 26px; font-size: 20px }
   .lp-tour { margin-top: clamp(42px,6svh,80px) }

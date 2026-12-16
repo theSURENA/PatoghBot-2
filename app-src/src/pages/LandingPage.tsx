@@ -10,8 +10,8 @@ import { PatoghLogo } from '../components/ui/PatoghLogo';
 import './landing.css';
 
 const questions = [
-  ['کجا به VPN نیاز ندارم؟', 'در ایران می‌تونی اتاق کنترل پاتوق‌بات رو بدون VPN باز کنی. دسترسی به خود سایت و پخش Kick به اتصال اینترنتت بستگی داره.'],
-  ['چطور ربات رو به کانالم وصل کنم؟', 'با حساب Kick وارد شو و دسترسی‌ها رو تأیید کن. بعد دستور مدیریت ربات رو از راهنمای اتصال کپی کن و توی چت کانالت بفرست تا ربات بتونه جواب بده.'],
+  ['قبل از ورود چطور امتحانش کنم؟', 'همین‌جا یه پیام رو پین کن یا پاداش رو اجرا کن. این پیش‌نمایش به کانال واقعی وصل نیست.'],
+  ['چطور ربات رو به کانالم وصل کنم؟', 'با حساب استریم خودت وارد شو و دسترسی‌ها رو تأیید کن. بعد دستور مدیریت ربات رو از راهنمای اتصال کپی کن و توی چت کانالت بفرست تا ربات بتونه جواب بده.'],
   ['برای دونیت باید سرویس جدیدی بسازم؟', 'اگه دونوفا یا ریمیت داری، کافیه از بخش اتصالات همون حساب رو به پاتوق‌بات وصل کنی.'],
 ];
 
@@ -219,7 +219,7 @@ export function LandingPage() {
   const menuButton = useRef<HTMLButtonElement>(null);
   const login = () => setPage(hasActiveSession ? 'cockpit' : 'login');
   const cta = <button className="lp-cta" onClick={login}>
-    <span>{hasActiveSession ? 'اتاق کنترل من' : <>ورود با <bdi>Kick</bdi></>}</span><ArrowLeft size={20}/>
+    <span>{hasActiveSession ? 'اتاق کنترل من' : 'ورود به پاتوق‌بات'}</span><ArrowLeft size={20}/>
   </button>;
   function visit(tab: Parameters<typeof setPublicTab>[0]) {
     setPublicTab(tab);
@@ -234,7 +234,7 @@ export function LandingPage() {
       <button className="lp-menu" ref={menuButton} aria-controls="lp-nav" aria-expanded={menu} aria-label="منو"
         onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
       <nav id="lp-nav" data-open={menu} aria-label="منوی اصلی">
-        <button onClick={() => go('lp-preview')}>اتاق کنترل</button>
+        <button onClick={() => go('lp-preview')}>پیش‌نمایش</button>
         <button onClick={() => visit('guide')}>راهنما</button>
         <button onClick={() => go('lp-faq')}>پرسش‌های متداول</button>
       </nav>
@@ -243,8 +243,8 @@ export function LandingPage() {
     <main>
       <section className="lp-hero">
         <p>فارسی، مخصوص استریمر ایرانی</p>
-        <h1>اتاق کنترل استریم، <em>بدون <bdi>VPN</bdi></em></h1>
-        <p>چت، دونیت و چنل‌پوینت <bdi>Kick</bdi> رو یک‌جا مدیریت کن.</p>
+        <h1>اتاق کنترل <em>استریم</em></h1>
+        <p>چت، دونیت و چنل‌پوینت رو یک‌جا مدیریت کن.</p>
         {cta}
       </section>
       <ControlRoom/>

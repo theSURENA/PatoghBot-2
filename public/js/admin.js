@@ -166,7 +166,7 @@
     const grid = el('div', 'adm-kpi-grid');
     grid.append(
       kpiCard('استریمرهای واقعی پاتوق', fmt(d.streamers.actual_streamers ?? d.streamers.total), `حساب ثبت‌شده: ${fmt(d.streamers.registered ?? d.streamers.total)} · بدون استریم: ${fmt(d.streamers.never_streamed || 0)}`),
-      kpiCard('زنده الان (پاتوق / کیک فارسی)', `${fmt(d.streamers.live_now)} / ${fmt(d.streamers.directory_live_now || 0)}`, `بینندگان کانال‌های پاتوق: ${fmt(d.streamers.live_viewers)} · دایرکتوری: ${fmt(d.streamers.directory_total || 0)} استریمر`),
+      kpiCard('زنده الان (پاتوق / سرویس پخش فارسی)', `${fmt(d.streamers.live_now)} / ${fmt(d.streamers.directory_live_now || 0)}`, `بینندگان کانال‌های پاتوق: ${fmt(d.streamers.live_viewers)} · دایرکتوری: ${fmt(d.streamers.directory_total || 0)} استریمر`),
       kpiCard('پیام چت امروز', fmt(d.activity_today.chat_messages), `پیام ربات امروز: ${fmt(d.activity_today.bot_messages)}`),
       kpiCard('دونیت امروز', fmt(d.activity_today.donations_count), `${fmt(d.activity_today.donations_amount)} تومان`),
       kpiCard('درخواست API امروز', fmt(d.api_usage.today.total_requests), `خطای سرور: ${fmt(d.api_usage.today.error_requests)}`),
@@ -183,7 +183,7 @@
       ['حافظه مصرفی', `${fmt(d.system.memory_mb)} مگابایت (${d.system.node})`],
       ['اتصال تلگرام استریمرها', `${fmt(d.streamers.telegram_linked)} کانال`],
       ['اتصال Donofa استریمرها', `${fmt(d.streamers.donofa_connected)} کانال`],
-      ['وب‌سوکت چت Kick', d.system.kick_chat_ws.connected ? `متصل (${fmt(d.system.kick_chat_ws.subscribed_rooms)} روم)` : 'قطع / در انتظار'],
+      ['وب‌سوکت چت کانال', d.system.kick_chat_ws.connected ? `متصل (${fmt(d.system.kick_chat_ws.subscribed_rooms)} روم)` : 'قطع / در انتظار'],
     ];
     sysRows.forEach(([k, v]) => {
       const kv = el('div', 'adm-kv');
@@ -195,9 +195,9 @@
     apiCard.append(el('h3', 'adm-card-title', 'مصرف API به تفکیک مسیر (امروز)'));
     const t = d.api_usage.today;
     const apiRows = [
-      ['API داشبورد و کاکپیت (/api)', fmt(t.api_requests)],
+      ['API داشبورد و اتاق کنترل (/api)', fmt(t.api_requests)],
       ['مینی‌اپ تلگرام (/api/tg)', fmt(t.tg_requests)],
-      ['وب‌هوک‌های Kick (/webhooks)', fmt(t.webhook_requests)],
+      ['وب‌هوک‌های سرویس پخش (/webhooks)', fmt(t.webhook_requests)],
       ['احراز هویت (/auth)', fmt(t.auth_requests)],
       ['پنل مدیریت (/admin/api)', fmt(t.admin_requests)],
       ['جمع کل ثبت‌شده از ابتدا', fmt(d.api_usage.totals.total_requests)],
@@ -395,9 +395,9 @@
         });
         location.href = r.redirect || '/dashboard.html';
       });
-      const cockpitBtn = el('button', 'btn sm ghost', 'کاکپیت');
+      const cockpitBtn = el('button', 'btn sm ghost', 'اتاق کنترل');
       cockpitBtn.type = 'button';
-      cockpitBtn.title = 'ورود به کاکپیت این کانال در حالت ادمین';
+      cockpitBtn.title = 'ورود به اتاق کنترل این کانال در حالت ادمین';
       cockpitBtn.addEventListener('click', async () => {
         const r = await adminApi(`/streamers/${s.id}/view-as`, {
           method: 'POST', body: { target: 'cockpit' }, credentials: 'same-origin',
@@ -707,9 +707,9 @@
     c1.append(el('h3', 'adm-card-title', 'سرویس‌ها و اتصالات'));
     [
       ['دیتابیس', h.database.ok ? `سالم (${fmt(h.database.size_kb)} KB)` : 'خطا'],
-      ['اپ Kick', h.kick.client_configured ? `تنظیم‌شده (${h.kick.client_id_hint})` : 'تنظیم‌نشده'],
+      ['اپ سرویس پخش', h.kick.client_configured ? `تنظیم‌شده (${h.kick.client_id_hint})` : 'تنظیم‌نشده'],
       ['حساب PATOGHbot', h.kick.bot_account.configured ? `@${h.kick.bot_account.username}` : 'متصل نیست'],
-      ['وب‌سوکت چت Kick', h.kick.chat_ws.connected ? `متصل (${fmt(h.kick.chat_ws.subscribed_rooms)} روم)` : 'در انتظار'],
+      ['وب‌سوکت چت کانال', h.kick.chat_ws.connected ? `متصل (${fmt(h.kick.chat_ws.subscribed_rooms)} روم)` : 'در انتظار'],
       ['ربات تلگرام', h.telegram.configured ? `@${h.telegram.username || 'bot'} (${fmt(h.telegram.linked_channels)} کانال)` : 'تنظیم‌نشده'],
       ['سرویس Donofa', `${fmt(h.donofa.connected_channels)} از ${fmt(h.donofa.configured_channels)} کانال زنده`],
     ].forEach(([k, v]) => {
@@ -736,7 +736,7 @@
       updKv.append(el('span', '', 'آخرین اتصال'), el('strong', '', ago(botAcc.updated_at)));
       botCard.append(updKv);
     }
-    botCard.append(el('p', 'adm-sub', 'با حساب PATOGHbot در Kick وارد شوید؛ اگر حساب دیگری وارد شود، چیزی ذخیره نمی‌شود. بعد از اتصال برای برگشت به پنل، کلید مالک را دوباره وارد کنید.'));
+    botCard.append(el('p', 'adm-sub', 'با حساب PATOGHbot در سرویس پخش وارد شوید؛ اگر حساب دیگری وارد شود، چیزی ذخیره نمی‌شود. بعد از اتصال برای برگشت به پنل، کلید مالک را دوباره وارد کنید.'));
     const botActions = el('div', 'row');
     const connectBtn = el('button', 'btn sm kick', botAcc.configured ? 'اتصال دوباره حساب ربات' : 'اتصال حساب ربات');
     connectBtn.type = 'button';
@@ -1191,7 +1191,7 @@
     aCat.placeholder = 'دسته‌بندی (مثلاً اتصال‌ها)';
     aCat.value = 'عمومی';
     const aKeys = el('input', 'adm-input adm-form-full');
-    aKeys.placeholder = 'کلمات کلیدی برای جستجو (مثلاً kick vpn donofa)';
+    aKeys.placeholder = 'کلمات کلیدی برای جستجو (مثلاً چت دونیت تلگرام)';
     const aBody = el('textarea', 'adm-textarea adm-form-full');
     aBody.placeholder = 'متن کامل پاسخ راهنما...';
     aBody.required = true;
@@ -1419,8 +1419,8 @@
   function sourceLabel(sources) {
     const hasKick = (sources || []).includes('kick');
     const hasTf = (sources || []).includes('twitchfarsi');
-    if (hasKick && hasTf) return 'کیک + فهرست فارسی';
-    if (hasKick) return 'کیک';
+    if (hasKick && hasTf) return 'سرویس پخش + فهرست فارسی';
+    if (hasKick) return 'سرویس پخش';
     if (hasTf) return 'فهرست فارسی';
     return '—';
   }
@@ -1438,8 +1438,8 @@
     const panel = PANELS.directory();
     clearNode(panel);
     const head = el('div', 'adm-sec-head');
-    head.append(el('h2', '', 'استریمرهای فارسی کیک'));
-    head.append(el('p', 'adm-sub', 'استریم‌های فارسی کیک + فهرست زنده‌ی فارسی و دایرکتوری استریمرهای فارسی. «تایید شده» یعنی کانال کیک مشخص است. فقط در پنل ادمین دیده می‌شود.'));
+    head.append(el('h2', '', 'استریمرهای فارسی سرویس پخش'));
+    head.append(el('p', 'adm-sub', 'استریم‌های فارسی سرویس پخش + فهرست زنده‌ی فارسی و دایرکتوری استریمرهای فارسی. «تایید شده» یعنی کانال استریم مشخص است. فقط در پنل ادمین دیده می‌شود.'));
     panel.append(head);
 
     const params = new URLSearchParams({ q: directoryState.q, limit: '300' });
@@ -1449,12 +1449,12 @@
 
     const grid = el('div', 'adm-kpi-grid');
     grid.append(
-      kpiCard('زنده الان', fmt(counts.live_now || 0), 'استریم فارسی روی کیک'),
-      kpiCard('تایید شده', fmt(counts.verified ?? counts.with_kick_slug ?? 0), 'کانال کیکشان مشخص است'),
-      kpiCard('وضعیت نامشخص', fmt(counts.unknown || 0), 'هنوز کانال کیکشان پیدا نشده'),
+      kpiCard('زنده الان', fmt(counts.live_now || 0), 'استریم فارسی روی سرویس پخش'),
+      kpiCard('تایید شده', fmt(counts.verified ?? counts.with_kick_slug ?? 0), 'کانال استریمشان مشخص است'),
+      kpiCard('وضعیت نامشخص', fmt(counts.unknown || 0), 'هنوز کانال استریمشان پیدا نشده'),
       kpiCard('کل دایرکتوری', fmt(counts.total || 0), 'همه‌ی استریمرهای فارسی شناخته‌شده'),
       kpiCard('عضو پاتوق', fmt(counts.registered || 0), 'از دایرکتوری، کانال ثبت‌شده دارند'),
-      kpiCard('لایو در هفته‌ی اخیر', fmt(counts.seen_live_week || 0), 'در ۷ روز گذشته روی کیک زنده دیده شده‌اند'),
+      kpiCard('لایو در هفته‌ی اخیر', fmt(counts.seen_live_week || 0), 'در ۷ روز گذشته روی سرویس پخش زنده دیده شده‌اند'),
     );
     panel.append(grid);
 
@@ -1507,7 +1507,7 @@
       const when = st.last_success_at ? `آخرین همگام‌سازی موفق ${ago(st.last_success_at)}` : 'هنوز همگام‌سازی موفقی نداشته';
       return st.last_error ? `${label}: ${when} · خطای اخیر: در دسترس نیست` : `${label}: ${when}`;
     };
-    barCard.append(el('p', 'adm-sub', `${syncLine('کیک', sync.kick)} · ${syncLine('فهرست زنده‌ی فارسی', sync.tf_live)} · ${syncLine('دایرکتوری فارسی', sync.twitchfarsi)} · ${syncLine('به‌روزرسانی کامل هفتگی', sync.full)}`));
+    barCard.append(el('p', 'adm-sub', `${syncLine('سرویس پخش', sync.kick)} · ${syncLine('فهرست زنده‌ی فارسی', sync.tf_live)} · ${syncLine('دایرکتوری فارسی', sync.twitchfarsi)} · ${syncLine('به‌روزرسانی کامل هفتگی', sync.full)}`));
     const enr = counts.enrichment || {};
     if ((enr.pending || counts.profiles_pending || 0) > 0) {
       const totalProfiles = (enr.checked || 0) + (enr.pending || 0);
@@ -1520,16 +1520,16 @@
       prog.append(track);
       const eta = etaText(enr.eta_minutes);
       prog.append(el('p', 'adm-sub',
-        `بررسی پروفایل‌ها برای پیدا کردن کانال کیک: ${fmt(enr.checked || 0)} بررسی‌شده، ${fmt(enr.pending || 0)} در صف`
+        `بررسی پروفایل‌ها برای پیدا کردن کانال استریم: ${fmt(enr.checked || 0)} بررسی‌شده، ${fmt(enr.pending || 0)} در صف`
         + (eta ? ` · زمان تقریبی باقی‌مانده با نرخ فعلی: ${eta}` : '')
         + (enr.backoff_until ? ' · به‌خاطر محدودیت منبع، موقتاً مکث کرده است' : '')
         + ' (خودکار، در پس‌زمینه)'));
       barCard.append(prog);
     } else if (counts.total > 0) {
-      barCard.append(el('p', 'adm-sub', 'بررسی پروفایل‌ها کامل است؛ کانال کیک همه‌ی استریمرهای شناخته‌شده بررسی شده است.'));
+      barCard.append(el('p', 'adm-sub', 'بررسی پروفایل‌ها کامل است؛ کانال استریم همه‌ی استریمرهای شناخته‌شده بررسی شده است.'));
     }
     if (sync.kick && sync.kick.last_error) {
-      barCard.append(el('p', 'adm-sub', 'منبع کیک در دسترس نیست — آخرین داده‌ی ذخیره‌شده نمایش داده می‌شود.'));
+      barCard.append(el('p', 'adm-sub', 'منبع سرویس پخش در دسترس نیست — آخرین داده‌ی ذخیره‌شده نمایش داده می‌شود.'));
     }
     panel.append(barCard);
 
@@ -1572,7 +1572,7 @@
       if (d.registered_channel_id) titleLine.append(el('span', 'adm-tag ok', 'عضو پاتوق'));
       nameTexts.append(titleLine);
       if (d.kick_url) {
-        const a = el('a', 'adm-sub ltr adm-dir-link', `kick.com/${d.slug}`);
+        const a = el('a', 'adm-sub ltr adm-dir-link', d.slug);
         a.href = d.kick_url;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
@@ -1581,7 +1581,7 @@
         nameTexts.append(el('div', 'adm-sub ltr', d.slug));
       }
       if (!d.kick_url && d.profile_checked_at) {
-        nameTexts.append(el('div', 'adm-sub', 'بررسی شده — کانال کیک پیدا نشد'));
+        nameTexts.append(el('div', 'adm-sub', 'بررسی شده — کانال استریم پیدا نشد'));
       }
       nameBox.append(nameTexts);
       nameTd.append(nameBox);

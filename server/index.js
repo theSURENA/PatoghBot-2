@@ -1,3 +1,4 @@
+const { hasAccessClaim, publicCopy } = require('./public-copy');
 process.on('uncaughtException', (e) => console.error('uncaughtException', e));
 process.on('unhandledRejection', (e) => console.error('unhandledRejection', e));
 
@@ -124,9 +125,15 @@ app.get('/api/status', (req, res) => {
 // Site header announcement: public read, admin-editable (batch 28).
 app.get('/api/announcement', (req, res) => {
   try {
-    const item = require('./admin-store').getSiteAnnouncement();
+    const { getSiteAnnouncement, DEFAULT_ANNOUNCEMENT } = require('./admin-store');
+    const item = getSiteAnnouncement();
     res.setHeader('Cache-Control', 'no-store');
-    return res.json({ ok: true, item });
+    // Hide the old widget launch notice while widgets are closed. Keep the original in the editor.
+    const oldNotice = item.title === DEFAULT_ANNOUNCEMENT.title && item.message === DEFAULT_ANNOUNCEMENT.message;
+    if (oldNotice || hasAccessClaim(item.title + ' ' + item.message)) {
+      return res.json({ ok: true, item: { title: '', message: '', audience: 'all', active: false } });
+    }
+    return res.json({ ok: true, item: { ...item, title: publicCopy(item.title), message: publicCopy(item.message) } });
   } catch {
     return res.json({ ok: true, item: { title: '', message: '', audience: 'all', active: false } });
   }
@@ -388,7 +395,7 @@ try {
       res.json({ ok: true, id });
     } catch (e) {
       log('warn', 'server', `monitor send failed: ${e.message}`);
-      res.status(502).json({ error: 'send_failed', message: 'ارسال پیام ناموفق بود — اتصال کیک را بررسی کنید' });
+      res.status(502).json({ error: 'send_failed', message: 'ارسال پیام ناموفق بود — اتصال سرویس پخش را بررسی کنید' });
     }
   });
   // Monitor title/category edits (2026-12-11): same private token, same
@@ -406,7 +413,7 @@ try {
       res.json({ ok: true, title: saved });
     } catch (e) {
       log('warn', 'server', `monitor title failed: ${e.message}`);
-      res.status(e.httpStatus && e.httpStatus < 500 ? e.httpStatus : 502).json({ error: 'title_failed', message: e.httpStatus && e.httpStatus < 500 ? e.message : 'تغییر عنوان ناموفق بود — کیک درخواست را رد کرد؛ اتصال کیک را بررسی کنید' });
+      res.status(e.httpStatus && e.httpStatus < 500 ? e.httpStatus : 502).json({ error: 'title_failed', message: e.httpStatus && e.httpStatus < 500 ? e.message : 'تغییر عنوان ناموفق بود — سرویس پخش درخواست را رد کرد؛ اتصال سرویس پخش را بررسی کنید' });
     }
   });
   app.post('/api/monitor/category', monitorWriteLimit, async (req, res) => {
@@ -421,7 +428,7 @@ try {
       res.json({ ok: true, category_id: categoryId });
     } catch (e) {
       log('warn', 'server', `monitor category failed: ${e.message}`);
-      res.status(e.httpStatus && e.httpStatus < 500 ? e.httpStatus : 502).json({ error: 'category_failed', message: e.httpStatus && e.httpStatus < 500 ? e.message : 'تغییر کتگوری ناموفق بود — کیک درخواست را رد کرد؛ اتصال کیک را بررسی کنید' });
+      res.status(e.httpStatus && e.httpStatus < 500 ? e.httpStatus : 502).json({ error: 'category_failed', message: e.httpStatus && e.httpStatus < 500 ? e.message : 'تغییر کتگوری ناموفق بود — سرویس پخش درخواست را رد کرد؛ اتصال سرویس پخش را بررسی کنید' });
     }
   });
   // Name-only category search for the dock picker (same data as cockpit).

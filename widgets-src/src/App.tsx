@@ -20,6 +20,10 @@ import {
   updateWidget,
 } from './store/api';
 
+// Keep direct editor bookmarks in the same closed state as the main navigation.
+// Both existing OBS link formats continue through PureRenderPage.
+const GALLERY_CLOSED = true;
+
 type RouteState =
   | { view: 'gallery' }
   | { view: 'editor'; instanceId: string }
@@ -73,7 +77,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (route.view === 'render') return;
+    if (route.view === 'render' || GALLERY_CLOSED) return;
     let alive = true;
     listWidgets()
       .then((items) => {
@@ -251,6 +255,16 @@ export default function App() {
     return <PureRenderPage type={route.type} token={route.token} />;
   }
 
+  if (GALLERY_CLOSED) {
+    return (
+      <main dir="rtl" style={{ minHeight: '100dvh', display: 'grid', placeContent: 'center', textAlign: 'center', color: '#F5B544', background: '#0C0A12' }}>
+        <h1>ویجت‌ها</h1>
+        <p>درحال ساخت</p>
+        <a href="/app/#/dashboard" style={{color: 'inherit'}}>بازگشت به داشبورد</a>
+      </main>
+    );
+  }
+
   const editingWidget =
     route.view === 'editor' ? widgets.find((w) => w.id === route.instanceId) ?? null : null;
 
@@ -268,7 +282,7 @@ export default function App() {
           <div className="text-[13px] text-[#9AA7B4]">{loadError}</div>
           <div className="flex items-center gap-2">
             <a href="/login.html" className="px-4 py-2 rounded-xl bg-[#B5F23D] text-[#0B0D10] text-[13px] font-extrabold">
-              ورود با Kick
+              ورود با حساب استریم
             </a>
             <a href="/" className="px-4 py-2 rounded-xl border border-white/15 bg-white/5 text-[#F2F5F7] text-[13px] font-bold">
               خانه

@@ -125,7 +125,7 @@ export const KICK_EMOTES: KickEmoteDef[] = [
   {
     id: '37225',
     code: 'KickHeart',
-    labelFa: 'قلب کیک',
+    labelFa: 'قلب',
     bg: 'rgba(83, 252, 24, 0.18)',
     border: 'rgba(83, 252, 24, 0.52)',
     fg: '#53FC18',
@@ -202,6 +202,7 @@ export function EmoteImage({
   name: string;
   compact?: boolean;
 }) {
+  if (name === 'KickHeart') name = 'قلب';
   const [failed, setFailed] = React.useState(false);
   if (failed || !/^\d{1,20}$/.test(id)) {
     return (
@@ -300,7 +301,7 @@ export function EmotePickerPanel({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] px-1">
-        <span>ایموت‌های سریع Kick و پاتوق</span>
+        <span>ایموت‌های سریع چت</span>
         <span>کلیک برای درج</span>
       </div>
       <div className={`grid gap-1.5 ${compact ? 'grid-cols-4' : 'grid-cols-4 sm:grid-cols-6'}`}>
@@ -309,7 +310,7 @@ export function EmotePickerPanel({
             key={em.code}
             type="button"
             onClick={() => onSelect(em.code)}
-            title={`${em.code} (${em.labelFa})`}
+            title={em.labelFa}
             className="rounded-xl px-2 py-1.5 border text-center hover:scale-[1.03] transition-transform flex flex-col items-center justify-center gap-0.5"
             style={{
               backgroundColor: em.bg,
@@ -320,7 +321,7 @@ export function EmotePickerPanel({
             {em.kickStyle ? (
               <img
                 src={kickEmoteUrl(em.id)}
-                alt={em.code}
+                alt={em.labelFa}
                 loading="lazy"
                 referrerPolicy="no-referrer"
                 className="w-7 h-7 object-contain"
@@ -329,7 +330,7 @@ export function EmotePickerPanel({
               <span className="text-base leading-none">{em.glyph}</span>
             )}
             <span className="text-[9px] font-extrabold truncate max-w-full" dir="ltr">
-              {em.code}
+              {em.code === 'KickHeart' ? em.labelFa : em.code}
             </span>
           </button>
         ))}

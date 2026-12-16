@@ -51,7 +51,7 @@ function validateRedirectUri(raw) {
 // so on multi-instance hosting the callback can land on an instance that never saw the INSERT. The cookie travels
 // with the browser, so it reaches the callback on any instance. Returns { url, stateCookie }.
 function authorizeUrl(role, base, scope = K.scopes) {
-  if (!K.clientId) throw httpError(503, 'KICK_CLIENT_ID تنظیم نشده است');
+  if (!K.clientId) throw httpError(503, 'درگاه ورود تنظیم نشده است');
   const now = Date.now();
   db.prepare('DELETE FROM oauth_states WHERE created_at < ?').run(now - 15 * 60e3);
 
@@ -112,7 +112,7 @@ async function tokenRequest(params) {
   const { data, raw } = await parseTokenResponse(res);
   if (!res.ok || !data.access_token) {
     const desc = data.error_description || data.error_hint || data.message || data.error || (raw ? raw.slice(0, 240) : 'بدون توکن');
-    const err = httpError(502, `Kick: خطای ${res.status} در ورود (${desc})`);
+    const err = httpError(502, `سرویس پخش: خطای ${res.status} در ورود (${desc})`);
     err.upstreamStatus = res.status;
     err.oauthErrorCode = String(data.error || data.error_code || `http_${res.status}`).slice(0, 160);
     err.oauthErrorDescription = String(desc || 'Kick token exchange failed.').slice(0, 1000);
@@ -193,11 +193,11 @@ async function refreshWithLock(key, fn) {
 async function accessToken(kind, channelId) {
   const row = load(kind, channelId);
   if (!row?.access_token) {
-    throw httpError(409, kind === 'bot' ? 'حساب ربات متصل نیست' : 'دوباره با Kick وارد شوید');
+    throw httpError(409, kind === 'bot' ? 'حساب ربات متصل نیست' : 'دوباره با حساب استریم وارد شوید');
   }
   if (row.token_expires_at - Date.now() > 60e3) return row.access_token;
   if (!row.refresh_token) {
-    throw httpError(409, kind === 'bot' ? 'حساب ربات دوباره متصل شود' : 'دوباره با Kick وارد شوید');
+    throw httpError(409, kind === 'bot' ? 'حساب ربات دوباره متصل شود' : 'دوباره با حساب استریم وارد شوید');
   }
   const key = `${kind}:${channelId ?? 'bot'}`;
   return refreshWithLock(key, async () => {
@@ -224,7 +224,7 @@ async function request(token, path, { method = 'GET', query, body } = {}) {
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = httpError(502, `Kick: خطای ${res.status} (${data.message || 'درخواست ناموفق'})`);
+    const err = httpError(502, `سرویس پخش: خطای ${res.status} (${data.message || 'درخواست ناموفق'})`);
     err.upstreamStatus = res.status;
     throw err;
   }
@@ -290,7 +290,7 @@ async function appAccessToken() {
     signal: AbortSignal.timeout(8000),
   });
   const { data } = await parseTokenResponse(res);
-  if (!res.ok || !data.access_token) throw httpError(502, `Kick: توکن اپ در دسترس نیست (${res.status})`);
+  if (!res.ok || !data.access_token) throw httpError(502, `سرویس پخش: توکن اپ در دسترس نیست (${res.status})`);
   appTokenCache = { access: data.access_token, expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000 };
   return appTokenCache.access;
 }

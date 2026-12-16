@@ -1,3 +1,4 @@
+const { hasAccessClaim, publicCopy } = require('./public-copy');
 // چت پشتیبانی زنده PatoghBot — مغز Gemini با زنجیره مدل جایگزین.
 // کلید فقط از process.env.GEMINI_API_KEY خوانده می‌شود؛ هرگز در فایل، لاگ
 // یا تست نوشته نمی‌شود. بدون کلید، جواب مودبانه فارسی برمی‌گردد و سوال
@@ -166,8 +167,9 @@ function createRouter({ fetchImpl, getKey } = {}) {
       return res.json({ ok: true, ai_available: true, answered: false, reply: result.reply, question_id: questionId });
     }
 
-    const unanswered = isUnanswered(result.reply);
-    const reply = stripMarker(result.reply);
+    const unsupported = hasAccessClaim(result.reply);
+    const unanswered = unsupported || isUnanswered(result.reply);
+    const reply = unsupported ? 'دربارهٔ شرایط دسترسی اطلاعات تأییدشده‌ای ندارم.' : publicCopy(stripMarker(result.reply));
     let questionId = null;
     if (unanswered) questionId = recordUnanswered({ ...asker, question });
     return res.json({ ok: true, ai_available: true, answered: !unanswered, reply, question_id: questionId });

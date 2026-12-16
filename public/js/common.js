@@ -27,7 +27,7 @@
   // ---- device-local time (batch 7) ----
   // Every timestamp the server sends is epoch ms; the browser formats it
   // in the VIEWER's own device timezone. No fixed timeZone option is ever
-  // passed (no Tehran, no UTC), so a VPN exit location can never change
+  // passed (no Tehran, no UTC), so a network change can never change
   // the clock a streamer sees on their phone/PC — only the device zone can.
   // toEpochMs also accepts epoch seconds and ISO strings defensively; a
   // naive "YYYY-MM-DD HH:mm:ss" string is read as UTC (source zone), never
@@ -239,13 +239,11 @@
     const head = el('div', 'oauth-diag-head');
     const code = data?.error_code || 'kick_login_failed';
     const stageLabels = {
-      before_authorize: 'قبل از ارسال به Kick',
-      at_kick_authorize: 'بلافاصله بعد از Authorize در صفحه Kick',
+      before_authorize: 'قبل از ارسال به سرویس پخش',
+      at_kick_authorize: 'بلافاصله بعد از Authorize در صفحه سرویس پخش',
       after_callback_return: 'بعد از برگشت به سایت',
     };
-    const title = el('b', '', data?.error_description && data.error_description !== code
-      ? `ورود با Kick ناموفق بود (${code}): ${data.error_description}`
-      : `ورود با Kick ناموفق بود (${code})`);
+    const title = el('b', '', 'ورود با حساب استریم ناموفق بود. دوباره تلاش کنید.');
     head.append(title);
     const stageText = stageLabels[data?.fail_stage] || stageLabels.after_callback_return;
     head.append(el('span', 'oauth-diag-stage', `مرحلهٔ خطا: ${stageText}`));
@@ -259,14 +257,14 @@
     const botAccountError = code === 'wrong_bot_account' || code === 'bot_connect_admin_only';
 
     if (data?.provider_side || code === 'invalid_authorization_request' || code === 'invalid_request') {
-      list.append(el('li', '', 'اگر این خطا در صفحه‌ی خود Kick (id.kick.com / api.kick.com) نمایش داده شده، مشکل از سایت PatoghBot نیست؛ Kick درخواست را قبل از بازگشت رد کرده است.'));
+      list.append(el('li', '', 'اگر این خطا در صفحه‌ی خود سرویس پخش نمایش داده شده، مشکل از سایت PatoghBot نیست؛ سرویس پخش درخواست را قبل از بازگشت رد کرده است.'));
     }
     if (botAccountError) {
       list.append(el('li', '', code === 'wrong_bot_account'
-        ? 'حساب ربات ذخیره نشد. در صفحه ورود Kick با حساب PATOGHbot وارد شوید (نه حساب استریمر) و دوباره از پنل مدیریت تلاش کنید.'
+        ? 'حساب ربات ذخیره نشد. در صفحه ورود استریمر با حساب PATOGHbot وارد شوید (نه حساب استریمر) و دوباره از پنل مدیریت تلاش کنید.'
         : 'اتصال حساب ربات فقط از پنل مدیریت مالک سایت انجام می‌شود؛ استریمرها نیازی به این کار ندارند.'));
     } else {
-      list.append(el('li', '', 'در داشبورد توسعه‌دهنده‌ی Kick (اپلیکیشن PatoghKickBot ← بخش Redirect URIs)، دقیقاً این نشانی بازگشت بدون اسلش انتهایی باید ثبت باشد:'));
+      list.append(el('li', '', 'در داشبورد توسعه‌دهندهٔ سرویس پخش (اپلیکیشن پاتوق‌بات ← بخش Redirect URIs)، نشانی بازگشت را با دکمهٔ زیر کپی و بدون اسلش پایانی ثبت کنید.'));
     }
     if (data?.state_diag) {
       list.append(el('li', '', `جزئیات بررسی state: ${data.state_diag}`));
@@ -275,7 +273,6 @@
 
     if (!botAccountError) {
       const uriRow = el('div', 'oauth-diag-uri');
-      uriRow.append(el('code', 'ltr', exactRedirect));
       const copyBtn = el('button', 'btn sm ghost', 'کپی نشانی بازگشت');
       copyBtn.type = 'button';
       copyBtn.addEventListener('click', () => copyText(exactRedirect, 'نشانی Redirect URI'));
@@ -600,7 +597,7 @@
       if (me.role === 'admin') pill.append(el('span', 'user-role-tag admin', 'ادمین'));
       if (me.view_as && !document.querySelector('.admin-view-banner')) {
         const banner = el('div', 'admin-view-banner');
-        banner.append(el('span', '', `حالت ادمین — مشاهده کانال @${me.view_as.slug} · پیام چت از کاکپیت با نام استریمر فرستاده می‌شود`));
+        banner.append(el('span', '', `حالت ادمین — مشاهده کانال @${me.view_as.slug} · پیام چت از اتاق کنترل با نام استریمر فرستاده می‌شود`));
         const exit = el('button', 'btn sm', 'خروج از حالت ادمین');
         exit.type = 'button';
         exit.addEventListener('click', async () => {

@@ -8,7 +8,7 @@
 
   const eventTitle = (type) => ({
     follow: 'فالو تازه', sub: 'اشتراک تازه', renew: 'تمدید اشتراک', gift: 'اشتراک هدیه',
-    reward: 'پاداش کانال', kicks: 'هدیه KICKs',
+    reward: 'پاداش کانال', kicks: 'هدیهٔ کانال',
   }[type] || 'رویداد تازه');
 
   function show(title, detail) {

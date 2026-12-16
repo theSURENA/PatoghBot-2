@@ -1,3 +1,4 @@
+import { SurfaceState } from '../components/ui/SurfaceState';
 import { requestApi } from '../api/client';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -501,7 +502,7 @@ export function ObsMonitorDockPreview({
           (c) => String(c.name || '').toLowerCase() === catName.toLowerCase()
         );
         if (!exact) {
-          setHeaderError(`دسته‌ی «${catDraftClean}» در کیک پیدا نشد؛ از پیشنهادها انتخاب کنید.`);
+          setHeaderError(`دسته‌ی «${catDraftClean}» در فهرست دسته‌ها پیدا نشد؛ از پیشنهادها انتخاب کنید.`);
           return;
         }
         const titleRes = await postJson('/api/monitor/title', { token: monitorToken, title });
@@ -537,7 +538,7 @@ export function ObsMonitorDockPreview({
         (c) => String(c.name || '').toLowerCase() === catName.toLowerCase()
       );
       if (!exact) {
-        setHeaderError(`دسته‌ی «${catDraftClean}» در کیک پیدا نشد؛ از پیشنهادها انتخاب کنید.`);
+        setHeaderError(`دسته‌ی «${catDraftClean}» در فهرست دسته‌ها پیدا نشد؛ از پیشنهادها انتخاب کنید.`);
         return;
       }
       const titleRes = await postJson('/api/stream/title', { title });
@@ -651,7 +652,7 @@ export function ObsMonitorDockPreview({
 
   const renderChatFeed = () => (
     <div
-      className={`flex-1 min-h-0 rounded-2xl border p-2.5 flex flex-col gap-2 overflow-hidden relative ${palette.card}`}
+      className={`dock-chat flex-1 min-h-0 rounded-2xl border p-2.5 flex flex-col gap-2 overflow-hidden relative ${palette.card}`}
     >
       {effective.showPinned && pinnedMessage && (
         <div
@@ -674,6 +675,8 @@ export function ObsMonitorDockPreview({
         onScroll={handleFeedScroll}
         className="flex-1 overflow-y-auto space-y-1.5 pl-0.5"
       >
+        {!visibleChat.length && (!isMonitor || dockData) &&
+          <SurfaceState compact title="منتظر اولین پیام چت"/>}
         {visibleChat.map((msg) => {
           const isFresh = Boolean(highlightedMsgIds[msg.id]);
           return (
@@ -780,21 +783,26 @@ export function ObsMonitorDockPreview({
     </div>
   );
 
+  if (isMonitor && !dockData) {
+    return <div className="studio-wait dark" dir="rtl">
+      <SurfaceState kind={dockError ? 'error' : 'loading'} title={dockError || 'در حال اتصال به اتاق کنترل…'}
+        onAction={dockError ? loadDockData : undefined}/>
+    </div>;
+  }
+
   return (
     <div
-      className={`flex flex-col gap-2.5 p-3 rounded-[22px] border backdrop-blur-2xl shadow-2xl overflow-hidden ${palette.shell} ${
+      data-theme={effective.theme}
+      className={`studio-dock flex flex-col gap-2.5 p-3 rounded-[22px] border backdrop-blur-2xl shadow-2xl overflow-hidden ${palette.shell} ${
         embedded ? 'h-[620px] w-full' : 'h-screen w-full rounded-none border-0'
       }`}
       style={maxWidthPx ? { maxWidth: `${maxWidthPx}px` } : undefined}
     >
-      {isMonitor && dockError && !dockData && (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-[11px] leading-5 text-rose-200 shrink-0">
-          {dockError}
-        </div>
-      )}
+      {isMonitor && dockError && dockData &&
+        <SurfaceState compact kind="error" title="ارتباط قطع شده؛ داده‌ها مربوط به آخرین دریافت است." onAction={loadDockData}/>}
       {/* Header with Live Stream Title, Editable Category, Peak Viewers & Refresh */}
       {effective.showHeader && (
-        <div className={`rounded-2xl border px-3 py-2 space-y-2 shrink-0 ${palette.card}`}>
+        <div className={`dock-head rounded-2xl border px-3 py-2 space-y-2 shrink-0 ${palette.card}`}>
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-start gap-2 min-w-0 flex-1">
               <span
@@ -989,7 +997,7 @@ export function ObsMonitorDockPreview({
               type="button"
               onClick={() => setEmotesOpen((v) => !v)}
               className="p-2 rounded-xl bg-black/25 hover:bg-black/40 shrink-0"
-              title="ایموت‌های Kick"
+              title="ایموت‌های چت"
               aria-label="ایموت‌ها"
             >
               <Smile className="w-4 h-4" style={{ color: effective.accentColor }} />
@@ -1028,7 +1036,7 @@ export function ObsMonitorDockPreview({
 
 export function ObsMonitorDockPage() {
   return (
-    <div className="min-h-screen w-full flex justify-center bg-[#09070d]">
+    <div className="min-h-screen w-full flex justify-center bg-[#0c0a12]">
       <ObsMonitorDockPreview embedded={false} />
     </div>
   );

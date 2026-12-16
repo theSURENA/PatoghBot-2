@@ -19,7 +19,7 @@
   <button class="btn sm ghost menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">منو</button>
   <nav class="nav" id="nav" aria-label="بخش‌های سایت">
     <a href="/">خانه</a>
-    <a href="/cockpit.html">کاکپیت زنده</a>
+    <a href="/cockpit.html">اتاق کنترل زنده</a>
     <a href="/dashboard.html">داشبورد</a>
     <a href="/widgets">ویجت‌ها</a>
     <a href="/connections.html" aria-current="page">اتصال‌ها</a>
@@ -28,7 +28,7 @@
   </nav>
   <div class="grow"></div>
   <div class="row">
-    <a class="btn sm kick" href="/cockpit.html">کاکپیت زنده</a>
+    <a class="btn sm kick" href="/cockpit.html">اتاق کنترل زنده</a>
   </div>
 </header>
 
@@ -37,7 +37,7 @@
     <div class="row u-jcb-g16">
       <div>
         <h1 class="u-fs-h2-m0">مرکز اتصال‌ها و راه‌اندازی</h1>
-        <p class="muted u-m600">Kick، مادریتور شدن PATOGHbot، تلگرام (خصوصی یا گروه) و Donofa — همه‌چیز در یک صفحه با بررسی زنده.</p>
+        <p class="muted u-m600">سرویس پخش، مادریتور شدن PATOGHbot، تلگرام (خصوصی یا گروه) و Donofa — همه‌چیز در یک صفحه با بررسی زنده.</p>
       </div>
       <div class="seg" role="group" aria-label="حالت نمایش">
         <button type="button" data-mode="live" class="on">زنده</button>
@@ -68,7 +68,7 @@
   <div class="cols u-mt-gap">
     <section class="card" id="kick-connect">
       <div class="row between">
-        <h3 class="u-m0">۱. کانال Kick</h3>
+        <h3 class="u-m0">۱. کانال استریم</h3>
         <span class="status" id="kickStatus"><i></i><span>در حال بررسی…</span></span>
       </div>
       <p class="muted u-fs14">ورود استریمر با OAuth 2.1 و PKCE برای خواندن چت زنده، رویدادها، عنوان و تغییر کتگوری.</p>
@@ -115,7 +115,7 @@
       <div class="stack u-mt10" id="chatroomWrap">
         <small class="muted">شناسه چت‌روم — سرور نمی‌تواند خودش این شناسه را پیدا کند، پس خودتان از مرورگر بگیرید:</small>
         <ol class="muted u-fs13" id="chatroomSteps">
-          <li>در مرورگر خودتان این نشانی را باز کنید: <a class="ltr" id="chatroomApiLink" href="#" target="_blank" rel="noopener">kick.com/api/v2/channels/…</a></li>
+          <li>در مرورگر خودتان این نشانی را باز کنید: <a class="ltr" id="chatroomApiLink" href="#" target="_blank" rel="noopener">اطلاعات کانال</a></li>
           <li>در JSON بازشده، عدد <code class="ltr">chatroom.id</code> را پیدا کنید.</li>
           <li>همان عدد را اینجا بچسبانید و ذخیره کنید — شنود چت همان لحظه وصل می‌شود.</li>
         </ol>
@@ -158,8 +158,8 @@
   </div>
 
   <section class="card u-mt-gap">
-    <h3>تنظیم Redirect URL و دسترسی‌های Kick در داشبورد Kick</h3>
-    <p class="u-fs14-m0">اگر در صفحه‌ی Kick خطای <code class="ltr">{"message":"invalid authorization request"}</code> می‌بینید، نشانی بازگشت (Redirect URL) زیر را عیناً بدون اسلش انتهایی در اپ <bdi>PatoghKickBot</bdi> اضافه کنید:</p>
+    <h3>تنظیم Redirect URL و دسترسی‌های سرویس پخش در داشبورد سرویس پخش</h3>
+    <p class="u-fs14-m0">اگر در صفحه‌ی سرویس پخش خطای <code class="ltr">{"message":"invalid authorization request"}</code> می‌بینید، نشانی بازگشت (Redirect URL) زیر را عیناً بدون اسلش انتهایی در اپ <bdi>Patoghربات دیگر</bdi> اضافه کنید:</p>
     <div class="notice warn u-mt10" id="redirectWarn" hidden></div>
     <div class="stack u-mt10">
       <div class="code-copy-row">
@@ -180,7 +180,7 @@
     </div>
     <p class="u-fs13-m600 muted" id="redirectSourceNote"></p>
     <div class="row u-mt10">
-      <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود با Kick</a>
+      <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود با حساب استریم</a>
           </div>
   </section>
 

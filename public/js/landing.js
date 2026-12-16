@@ -132,7 +132,7 @@
           icon: 'plug',
           title: 'هنوز استریمر متصلی نیست',
           note: 'به محض ورود اولین استریمر و دریافت پیام یا استریم زنده، آمار واقعی اینجا نمایش داده می‌شود.',
-          ctaText: 'ورود با Kick',
+          ctaText: 'ورود با حساب استریم',
           ctaHref: '/auth/kick/start?role=streamer',
         }));
         PB.reveal(emptyBox.parentElement || document, { animateVisible: true });

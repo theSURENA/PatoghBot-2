@@ -229,7 +229,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
 
   if (!row) {
     const diagText = {
-      query_state_missing: 'پارامتر state از سمت Kick خالی برگشته است (query_state_missing).',
+      query_state_missing: 'پارامتر state از سمت سرویس پخش خالی برگشته است (query_state_missing).',
       stored_state_missing: 'مقدار state ذخیره‌شده در نشست مرورگر و سرور پیدا نشد (stored_state_missing)؛ احتمالاً کوکی از مبدأ دیگری برگشته یا پاک شده است.',
       cookie_state_invalid_or_expired: 'کوکی state منقضی یا نامعتبر است (cookie_state_invalid_or_expired).',
       state_mismatch: 'مقدار state برگشتی با آخرین تلاش ورود مطابقت ندارد (state_mismatch)؛ ممکن است دو بار روی دکمه ورود کلیک شده باشد.',
@@ -309,7 +309,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
           .run(me.slug, secrets.seal(tokens.access), secrets.seal(tokens.refresh ?? null), tokens.expiresAt, c.channel_id, kickId);
       }
       if (chans.length === 1) {
-        audit.record(chans[0].channel_id, me.slug, 'moderator', 'login', 'ورود مادریتور با حساب Kick');
+        audit.record(chans[0].channel_id, me.slug, 'moderator', 'login', 'ورود مادریتور با حساب استریم');
         res.setHeader('Set-Cookie', [session.setCookie(req, session.createSession(chans[0].channel_id, 'moderator', kickId)), clearOauth]);
         return res.redirect('/dashboard.html?auth=ok');
       }
@@ -326,7 +326,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
       .run(kickId, me.slug, me.slug, secrets.seal(tokens.access), secrets.seal(tokens.refresh ?? null), tokens.expiresAt, tokens.scope ?? null, Date.now());
     // Batch 30: logging into the site alone never grants the streamer
     // tick — known-streamer status needs live evidence (poller/webhook).
-    audit.record(kickId, me.slug, 'owner', 'login', 'ورود صاحب کانال با حساب Kick');
+    audit.record(kickId, me.slug, 'owner', 'login', 'ورود صاحب کانال با حساب استریم');
     kick.ensureSubscriptions(kickId).catch((e) => log('warn', 'kick', `اشتراک وب‌هوک: ${e.message}`, kickId));
     modVerify.verifyModerator(kickId).catch((e) => log('warn', 'connection', `بررسی مادریتور هنگام ورود: ${e.message}`, kickId));
     kickChat.syncChannel(kickId).catch(() => {});
@@ -371,11 +371,11 @@ function requireChannel(req, res, next) {
   }
   const sess = session.sessionOf(req);
   if (!sess || sess.role === 'moderator' && sess.channel_id === 0) {
-    return res.status(401).json({ error: 'unauthorized', message: 'اول با Kick وارد شوید' });
+    return res.status(401).json({ error: 'unauthorized', message: 'اول با حساب استریم وارد شوید' });
   }
   session.refreshCookie(req, res);
   const channel = getChannel(sess.channel_id);
-  if (!channel) return res.status(401).json({ error: 'unauthorized', message: 'اول با Kick وارد شوید' });
+  if (!channel) return res.status(401).json({ error: 'unauthorized', message: 'اول با حساب استریم وارد شوید' });
   req.channel = channel;
   req.role = sess.role || 'owner';
   req.moderatorId = sess.role === 'moderator' ? sess.kick_user_id : null;
@@ -677,10 +677,10 @@ async function kickUserIdOf(username) {
     signal: AbortSignal.timeout(8000),
     headers: { Accept: 'application/json' },
   });
-  if (!res.ok) throw httpError(404, 'کاربری با این نام در Kick پیدا نشد');
+  if (!res.ok) throw httpError(404, 'کاربری با این نام در سرویس پخش پیدا نشد');
   const data = await res.json().catch(() => null);
   const id = Number(data?.user_id || data?.id);
-  if (!Number.isSafeInteger(id) || id <= 0) throw httpError(404, 'کاربری با این نام در Kick پیدا نشد');
+  if (!Number.isSafeInteger(id) || id <= 0) throw httpError(404, 'کاربری با این نام در سرویس پخش پیدا نشد');
   return { id, slug: String(data?.slug || username) };
 }
 
@@ -868,13 +868,13 @@ function setupWizardFor(channel) {
     {
       id: 'kick_login',
       step: 1,
-      title: 'ورود و اتصال کانال Kick',
-      desc: 'اتصال حساب استریمر با OAuth رسمی Kick برای خواندن چت، رویدادها و عنوان استریم.',
+      title: 'ورود و اتصال کانال استریم',
+      desc: 'اتصال حساب استریمر با OAuth رسمی سرویس پخش برای خواندن چت، رویدادها و عنوان استریم.',
       done: kickOk,
       status: kickOk ? 'done' : 'pending',
       checked_at: channel.created_at || null,
       href: '/auth/kick/start',
-      cta: kickOk ? 'متصل' : 'ورود با Kick',
+      cta: kickOk ? 'متصل' : 'ورود با حساب استریم',
     },
     {
       id: 'bot_mod',
@@ -903,7 +903,7 @@ function setupWizardFor(channel) {
       id: 'donofa',
       step: 4,
       title: 'ثبت کلید Donofa',
-      desc: 'نمایش دونیت‌های زنده، حلقه هدف و تشکر خودکار در چت و کاکپیت.',
+      desc: 'نمایش دونیت‌های زنده، حلقه هدف و تشکر خودکار در چت و اتاق کنترل.',
       done: donofaOk,
       status: donofaOk ? 'done' : 'pending',
       checked_at: donofa.statusOf(id).last_sync_at || null,
@@ -1571,7 +1571,7 @@ api.get('/chat', (req, res) => {
 // timeout all need the mode switched off first.
 function requireNotViewOnly(req, res, next) {
   if (getSettings(req.channel.id).stream_safe === true) {
-    return res.status(409).json({ error: 'view_only', message: 'در حالت نگاه، اقدامات مادریشن غیرفعال است؛ اول حالت نگاه را از کاکپیت خاموش کنید' });
+    return res.status(409).json({ error: 'view_only', message: 'در حالت نگاه، اقدامات مادریشن غیرفعال است؛ اول حالت نگاه را از اتاق کنترل خاموش کنید' });
   }
   next();
 }
@@ -2339,7 +2339,7 @@ api.post('/points/adjust', (req, res) => {
 // admin-routes), else clear the cookie. Lands back on /admin.
 api.post('/view-as/exit', (req, res) => {
   if (req.role !== 'admin') return res.status(403).json({ error: 'forbidden', message: 'حالت ادمین فعال نیست' });
-  auditReq(req, 'admin_view_exit', 'خروج ادمین از داشبورد/کاکپیت کانال');
+  auditReq(req, 'admin_view_exit', 'خروج ادمین از داشبورد/اتاق کنترل کانال');
   session.deleteSession(req);
   const cookies = [];
   const prev = readCookie(req, 'pb_prev_session');
@@ -2415,7 +2415,7 @@ function requireTgChannel(req, res, next) {
   if (!adminStore.isFlagEnabled('telegram_bot')) {
     return res.status(503).json({
       error: 'feature_disabled',
-      message: 'ربات و کاکپیت تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است',
+      message: 'ربات و اتاق کنترل تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است',
     });
   }
   const initData = String(req.get('x-telegram-init-data') || '').trim();
@@ -2423,7 +2423,7 @@ function requireTgChannel(req, res, next) {
   if (!verified.ok) {
     return res.status(401).json({
       error: verified.error || 'telegram_auth_required',
-      message: verified.message || 'این کاکپیت فقط از داخل تلگرام باز می‌شود',
+      message: verified.message || 'این اتاق کنترل فقط از داخل تلگرام باز می‌شود',
     });
   }
   const requestedChannelId = Number(req.get('x-channel-id') || req.query.channel_id) || null;

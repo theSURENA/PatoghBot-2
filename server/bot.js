@@ -416,7 +416,7 @@ async function say(channelId, content, { as = 'bot', moderatorId = null, replyTo
   return row.id;
 }
 
-const DELETE_SCOPE_ERROR = 'حساب ربات اجازه‌ی حذف پیام ندارد؛ scope «moderation:chat_message:manage» را در اپ Kick فعال کنید و حساب ربات را دوباره متصل کنید.';
+const DELETE_SCOPE_ERROR = 'حساب ربات اجازه‌ی حذف پیام ندارد؛ scope «moderation:chat_message:manage» را در اپ سرویس پخش فعال کنید و حساب ربات را دوباره متصل کنید.';
 
 async function remove(channelId, messageId, { as = 'bot', moderatorId = null } = {}) {
   if (as === 'bot') assertBotIdentity(channelId);
@@ -792,7 +792,7 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
     const chan = db.prepare('SELECT followers_count, followers_updated_at FROM channels WHERE id = ?').get(channelId);
     return chan?.followers_updated_at
       ? `${channel?.username || 'کانال'} ${faN(chan.followers_count)} فالوور دارد.`
-      : 'تعداد فالوورها هنوز از کیک گرفته نشده است.';
+      : 'تعداد فالوورها هنوز از سرویس پخش گرفته نشده است.';
   }
   if (command === 'pdrops') return handleDropCommand(channelId, sender, settings, args);
   if (command === 'bet') return handleBetCommand(channelId, sender, settings, args);

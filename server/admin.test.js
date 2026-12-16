@@ -333,10 +333,13 @@ test('broadcast requires confirm and delivers to linked Telegram streamers', asy
 
 test('support FAQ matching, unanswered logging, and owner publish-to-FAQ', async () => {
   const authHeaders = { Authorization: `Bearer ${adminToken}` };
-  const hit = await httpCall('POST', '/api/support/ask', { body: { question: 'آیا به VPN نیاز دارم؟' } });
+  const archived = adminStore.createHelpArticle({ title: 'دسترسی', content: 'بدون VPN', keywords: 'نسخه‌قدیمی' });
+  assert.ok(!adminStore.listHelpArticles({ enabledOnly: true }).some(row => row.id === archived.id));
+  assert.equal(adminStore.listHelpArticles().find(row => row.id === archived.id).content, archived.content);
+  const hit = await httpCall('POST', '/api/support/ask', { body: { question: 'چطور اتاق کنترل را امتحان کنم؟' } });
   assert.equal(hit.status, 200);
   assert.equal(hit.json.answered, true);
-  assert.match(hit.json.article.content, /خود PatoghBot به VPN نیاز ندارد/);
+  assert.match(hit.json.article.content, /نسخهٔ نمایشی/);
 
   const miss = await httpCall('POST', '/api/support/ask', { body: { question: 'چطور رنک کوکی ماینکرفت تنظیم کنم؟' } });
   assert.equal(miss.status, 200);
@@ -375,4 +378,24 @@ test('plans config editing persists and audit log captures all actions', async (
   assert.ok(actions.includes('global_flag_toggle'));
   assert.ok(actions.includes('global_command_create'));
   assert.ok(actions.includes('plan_config_update'));
+});
+
+test('public help and announcements respect copy rules without editing stored rows', async () => {
+  const { hasAccessClaim, publicCopy } = require('./public-copy');
+  for (const phrase of ['V.P.N', 'فیلتر‌شکن', 'وی پی ان', 'بدون نیاز به تغییر IP', 'بدون پروکسی']) {
+    assert.equal(hasAccessClaim(phrase), true);
+  }
+  assert.equal(publicCopy('تفکیک پیام‌ها'), 'تفکیک پیام‌ها');
+  const old = adminStore.createHelpArticle({ title: 'ورود با Kick', content: 'در کیک', keywords: 'kIcK' });
+  const entry = adminStore.listHelpArticles({ enabledOnly: true }).find(row => row.id === old.id);
+  assert.doesNotMatch(JSON.stringify(entry), /kick|کیک/i);
+  assert.equal(adminStore.listHelpArticles().find(row => row.id === old.id).title, old.title);
+  const prior = adminStore.getSiteAnnouncement();
+  for (const message of ['بدون VPN', 'ورود با Kick']) {
+    const result = await httpCall('PUT', '/admin/api/site-announcement', {
+      headers: { Authorization: `Bearer ${adminToken}` }, body: { title: 'اعلان', message, active: true },
+    });
+    assert.equal(result.status, 400);
+  }
+  assert.deepEqual(adminStore.getSiteAnnouncement(), prior);
 });
