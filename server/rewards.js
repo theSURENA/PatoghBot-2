@@ -32,7 +32,7 @@ function itemInput(body, current = {}) {
   const name = String(body.name ?? current.name ?? '').trim().slice(0, 80);
   const description = String(body.description ?? current.description ?? '').trim().slice(0, 300);
   const cost = Number(body.cost_points ?? current.cost_points);
-  if (!name || !Number.isSafeInteger(cost) || cost < 1) throw httpError(400, 'نام جایزه و هزینه‌ی معتبر بر پایه‌ی امتیاز لازم است');
+  if (!name || !Number.isSafeInteger(cost) || cost < 1) throw httpError(400, 'نام جایزه و هزینه‌ی معتبر بر پایه‌ی سکه لازم است');
   return { name, description, cost };
 }
 
@@ -88,13 +88,15 @@ function disable(channelId, itemId) {
   if (!result.changes) throw httpError(404, 'جایزه پیدا نشد');
 }
 
-function purchase(channelId, userId, username, itemId) {
+function purchase(channelId, userId, username, itemId, input = '') {
   const item = db.prepare('SELECT id, name, cost_points, stock, shop_options FROM reward_items WHERE id = ? AND channel_id = ? AND enabled = 1').get(itemId, channelId);
   if (!item) throw httpError(404, 'شماره‌ی جایزه پیدا نشد یا فروش آن بسته است');
   if (item.stock !== null && item.stock !== undefined && item.stock <= 0) throw httpError(409, 'موجودی این جایزه تمام شده است');
   const now = Date.now();
   const createRedemption = db.transaction(() => {
-    const { maxPerUser } = JSON.parse(item.shop_options || '{}');
+    const { maxPerUser,iconKey } = JSON.parse(item.shop_options || '{}');
+    const speech = iconKey==='mic' ? String(input).trim() : '';
+    if (speech.length>180) throw httpError(400,'متن خواندنی باید حداکثر ۱۸۰ نویسه باشد.');
     if (maxPerUser) {
       const { count } = db.prepare(`SELECT COUNT(*) AS count FROM reward_redemptions
         WHERE channel_id = ? AND reward_id = ? AND kick_user_id = ? AND status <> 'cancelled'`)
@@ -102,8 +104,8 @@ function purchase(channelId, userId, username, itemId) {
       if (count >= maxPerUser) throw httpError(409, 'به سقف خرید این جایزه رسیده‌اید');
     }
     const user = db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(channelId, userId);
-    if (!user) throw httpError(409, 'برای خرید، ابتدا در چت امتیاز بگیرید');
-    if (user.points < item.cost_points) throw httpError(409, `امتیاز کافی نیست؛ هزینه ${item.cost_points} امتیاز است`);
+    if (!user) throw httpError(409, 'برای خرید، ابتدا در چت سکه بگیرید');
+    if (user.points < item.cost_points) throw httpError(409, `سکه کافی نیست؛ هزینه ${item.cost_points} سکه است`);
     // Re-check stock inside the transaction so two simultaneous buys
     // cannot oversell the last item.
     if (item.stock !== null && item.stock !== undefined) {
@@ -117,6 +119,7 @@ function purchase(channelId, userId, username, itemId) {
       VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)`).run(channelId, item.id, userId, username, item.name, item.cost_points, now, now);
     db.prepare('INSERT INTO point_transactions (channel_id, kick_user_id, delta, type, note, created_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(channelId, userId, -item.cost_points, 'redeem', item.name, now);
+    if (speech) db.prepare('UPDATE reward_redemptions SET speech=? WHERE id=?').run(speech,redemption.lastInsertRowid);
     return { id: redemption.lastInsertRowid, name: item.name, cost_points: item.cost_points };
   });
   return createRedemption();
@@ -128,6 +131,12 @@ function setRedemptionStatus(channelId, redemptionId, status) {
     const row = db.prepare('SELECT * FROM reward_redemptions WHERE id = ? AND channel_id = ?').get(redemptionId, channelId);
     if (!row) throw httpError(404, 'خرید پیدا نشد');
     if (row.status !== 'pending') throw httpError(409, 'این خرید قبلاً تعیین تکلیف شده است');
+    if (status === 'fulfilled' && row.speech) {
+      const actions = require('./redeem-actions');
+      const config=actions.validateConfig({steps:[{type:'tts',template:'{input}',duration_ms:12000}]});
+      const run=actions.queueRun(channelId,{config,ctx:{input:row.speech,user:row.username,reward:row.reward_name},redemptionId:'shop:'+row.id});
+      if (run?.status!=='queued') throw httpError(409,'پخش ثبت نشد. وضعیت ربات را بررسی کنید.');
+    }
     if (status === 'cancelled') {
       db.prepare('UPDATE users SET points = points + ? WHERE channel_id = ? AND kick_user_id = ?')
         .run(row.cost_points, channelId, row.kick_user_id);

@@ -76,7 +76,7 @@ test('built-in commands return channel-scoped loyalty and live information', asy
   await bot.runCommand(501, { ...viewer, badges: [{ type: 'moderator' }] }, '!commands');
 
   const replies = calls.map((call) => call.body.content);
-  assert.equal(replies[0], '@viewer امتیاز: 27 | استریک: 4 روز');
+  assert.equal(replies[0], '@viewer سکه: 27 | استریک: 4 روز');
   assert.equal(replies[1], '@viewer استریک فعلی: 4 روز');
   assert.equal(replies[2], '@viewer بلیت تماشا: 3');
   assert.equal(replies[3], '@viewer حضور فعال تخمینی: 32 دقیقه | پیشرفت بلیت بعدی: 2/10 دقیقه');
@@ -86,7 +86,7 @@ test('built-in commands return channel-scoped loyalty and live information', asy
   assert.equal(replies[6], 'کتگوری استریم: Game');
   assert.equal(replies[7], 'بینندگان فعلی: 42');
   assert.match(replies[8], /^مدت استریم: \d+ ساعت و \d+ دقیقه$/);
-  assert.match(replies[9], /!امتیاز/);
+  assert.match(replies[9], /!سکه/);
   assert.match(replies[9], /!hello/);
   assert.ok(calls.every((call) => call.auth === 'Bearer bot-token'));
 
@@ -109,8 +109,8 @@ test('built-in commands support channel-scoped score lookup and safe chat games'
   await bot.runCommand(501, viewer, '!معما جواب');
 
   const replies = calls.map((call) => call.body.content);
-  assert.equal(replies[0], '@champion امتیاز: 40');
-  assert.equal(replies[1], 'برای این کاربر هنوز امتیازی ثبت نشده است');
+  assert.equal(replies[0], '@champion سکه: 40');
+  assert.equal(replies[1], 'برای این کاربر هنوز سکه‌ای ثبت نشده است');
   assert.match(replies[2], /^@viewer /);
   assert.ok(replies[3].length > 0);
   // !معما asks a random riddle from the FunStore pool and points at
@@ -144,7 +144,7 @@ test('XP levels and separate leaderboards report channel-scoped data', async () 
   assert.doesNotMatch(replies.join(' '), /secret/);
 });
 
-test('امتیاز فقط به کاربر همان کانال منتقل می‌شود و سقف و کول‌داون اعمال می‌شوند', async () => {
+test('سکه فقط به کاربر همان کانال منتقل می‌شود و سقف و کول‌داون اعمال می‌شوند', async () => {
   db.prepare(`INSERT INTO users (channel_id, kick_user_id, username, points, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)`)
     .run(501, 506, 'recipient', 5, now, now);
   calls.length = 0;
@@ -154,11 +154,11 @@ test('امتیاز فقط به کاربر همان کانال منتقل می‌
   await bot.runCommand(501, viewer, '!give @secret 5');
   assert.match(calls.at(-1).body.content, /کاربر مقصد در این کانال پیدا نشد/);
   await bot.runCommand(501, viewer, '!give @champion 28');
-  assert.match(calls.at(-1).body.content, /امتیاز کافی/);
+  assert.match(calls.at(-1).body.content, /سکه کافی/);
   await bot.runCommand(501, viewer, '!give @champion 1001');
   assert.match(calls.at(-1).body.content, /حداکثر 1000/);
   await bot.runCommand(501, viewer, '!give @champion 10');
-  assert.match(calls.at(-1).body.content, /10 امتیاز به @champion منتقل شد/);
+  assert.match(calls.at(-1).body.content, /10 سکه به @champion منتقل شد/);
   await bot.runCommand(501, viewer, '!give @recipient 1');
   assert.match(calls.at(-1).body.content, /صبر کنید/);
   assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(501, 502).points, 17);
@@ -211,11 +211,11 @@ test('دستورهای سرگرمی: معما/جواب، تریویا، دوئل
   assert.match(replies[9], /آوردم/);
   assert.match(replies[10], /^viewer: \d+ \(از 100\)$/);
   assert.match(replies[11], /^viewer: \d+ \(از 6\)$/);
-  assert.match(replies[12], /@viewer \| امتیاز: 65 \(رتبه #1 از 3\) \| سطح 3 \| استریک: 4 روز/);
-  assert.match(replies[13], /@champion \| امتیاز: 50/);
-  assert.equal(replies[14], 'برای این کاربر هنوز امتیازی ثبت نشده است');
+  assert.match(replies[12], /@viewer \| سکه: 65 \(رتبه #1 از 3\) \| سطح 3 \| استریک: 4 روز/);
+  assert.match(replies[13], /@champion \| سکه: 50/);
+  assert.equal(replies[14], 'برای این کاربر هنوز سکه‌ای ثبت نشده است');
   assert.match(replies[15], /چقدر شرط می‌بندی؟/);
-  assert.match(replies[16], /امتیازت کمه! داری: 65/);
+  assert.match(replies[16], /سکه‌ات کمه! داری: 65/);
   assert.match(replies[17], /حداکثر شرط ۱۰۰۰/);
   assert.match(replies[18], /! (بردی|باختی)!/);
   const finalPoints = db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(501, 502).points;

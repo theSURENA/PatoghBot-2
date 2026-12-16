@@ -4,7 +4,8 @@
 (function () {
   const stage = document.getElementById('redeemStage');
   const state = document.getElementById('overlayState');
-  const token = location.hash.slice(1);
+  const scoped = location.hash.startsWith('#r.');
+  const token = location.hash.slice(scoped ? 3 : 1);
   let cursor = null;
   let busy = false;
   if (!token) {
@@ -18,7 +19,7 @@
     try {
       const query = new URLSearchParams();
       if (cursor !== null) query.set('redeems', String(cursor));
-      const response = await fetch(`/api/overlay/events?${query}`, {
+      const response = await fetch(`/api/overlay/${scoped ? 'redeems' : 'events'}?${query}`, {
         headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
       });
       if (!response.ok) throw new Error('اورلی غیرفعال است یا پیوند آن لغو شده');

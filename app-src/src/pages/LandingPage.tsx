@@ -83,7 +83,7 @@ function Reward() {
       sound.current = undefined;
     };
   }, [step]);
-  const labels = ['۵۰۰ امتیاز', 'امتیاز خرج شد', 'نمایش افکت', 'تشویق شدی!'];
+  const labels = ['۵۰۰ سکه', 'سکه خرج شد', 'نمایش افکت', 'تشویق شدی!'];
   function redeem() {
     setStep(1);
     try { sound.current = playChime(); } catch { /* Audio may be unavailable in embedded browsers. */ }
@@ -106,7 +106,7 @@ function Reward() {
 const chapters = [
   { label: 'چت', title: 'پیام مهم گم نمی‌شه.', copy: 'سؤال «بازی بعدی چیه؟» رو پین کن تا بالای چت بمونه.' },
   { label: 'دونیت', title: 'دونوفا و ریمیت، کنار هم.', copy: 'یه دونیت آزمایشی بزن و ببین چقدر به میکروفون جدید نزدیک می‌شی.' },
-  { label: 'چنل‌پوینت', title: 'حالا نوبت بیننده‌هاست.', copy: 'با ۵۰۰ امتیاز، صدا و افکت تشویق رو امتحان کن.' },
+  { label: 'چنل‌پوینت', title: 'حالا نوبت بیننده‌هاست.', copy: 'با ۵۰۰ سکه، صدا و افکت تشویق رو امتحان کن.' },
 ];
 
 function ControlRoom() {
@@ -140,8 +140,8 @@ const slides = [
   { icon: Smartphone, name: 'همراه تلگرام', title: 'از گوشی هم کنترل کن.', lines: ['شروع پخش زنده', 'دریافت اعلان دونیت', 'پاسخ از مینی‌اپ'] },
   { icon: MessageSquare, name: 'اتاق کنترل', title: 'گفت‌وگو را دنبال کن.', lines: ['پیام تازه در چت', 'پین پرسش مهم', 'پاسخ از اتاق کنترل'] },
   { icon: Heart, name: 'حمایت مالی', title: 'حمایت‌ها را یک‌جا ببین.', lines: ['اتصال دونوفا و ریمیت', 'رسیدن به ۸۰٪ هدف', 'تشکر خودکار در چت'] },
-  { icon: Coins, name: 'چنل‌پوینت', title: 'به چت نقش بده.', lines: ['انتخاب پاداش', 'خرج امتیاز بیننده', 'اجرای زنجیرهٔ واکنش‌ها'] },
-  { icon: Radio, name: 'داک خصوصی', title: 'کنار تصویر بمان.', lines: ['چیدمان دلخواه', 'چت و اتفاقات استریم', 'نمایش در OBS و Melt'] },
+  { icon: Coins, name: 'چنل‌پوینت', title: 'به چت نقش بده.', lines: ['انتخاب پاداش', 'خرج سکه بیننده', 'اجرای زنجیرهٔ واکنش‌ها'] },
+  { icon: Radio, name: 'داک خصوصی', title: 'کنار تصویر بمان.', lines: ['چیدمان دلخواه', 'چت و اتفاقات استریم', 'نمایش در OBS و Meld Studio'] },
 ];
 function Companion() {
   const [index, setIndex] = useState(0);

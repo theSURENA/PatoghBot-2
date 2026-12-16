@@ -46,7 +46,7 @@ export function PublicChrome({ children }: PublicChromeProps) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col relative">
+    <div className="studio-public min-h-screen flex flex-col relative">
       {/* Top Public Navigation */}
       <header className="sticky top-0 z-40 px-4 sm:px-6 pt-3">
         <div className="max-w-7xl mx-auto glass-panel rounded-[20px] px-4 sm:px-5 h-16 flex items-center justify-between gap-3">
@@ -97,7 +97,7 @@ export function PublicChrome({ children }: PublicChromeProps) {
               <div className="hidden sm:flex items-center gap-2">
                 <div className="glass-btn px-3 py-1.5 rounded-full inline-flex items-center gap-2">
                   <span className="w-6 h-6 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[11px] font-bold flex items-center justify-center">
-                    {session.avatarInitials}
+                    {session.avatarUrl?.startsWith('https://') ? <img src={session.avatarUrl} alt="" className="size-full object-cover rounded-full" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true; }}/>: <span aria-label="کانال">◉</span>}
                   </span>
                   <span className="text-xs font-semibold text-[var(--text-primary)]">
                     {session.displayName}

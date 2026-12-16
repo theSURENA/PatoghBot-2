@@ -44,9 +44,9 @@ export function ModeratorsPage() {
                 dir="ltr"
                 className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-left"
               />
-              {session.isDemo ? <div className="space-y-2 text-xs">
+              <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span>اجازه‌ی ویرایش دستورها و تایمرها</span>
+                  <span>ویرایش دستورها، تایمرها و اتوماسیون</span>
                   <SwitchToggle
                     checked={canCommands}
                     onChange={() => setCanCommands((v) => !v)}
@@ -54,16 +54,16 @@ export function ModeratorsPage() {
                   />
                 </div>
                 <div className="flex items-center justify-between">
-                  <span>اجازه‌ی مدیریت قرعه‌کشی و نظرسنجی</span>
+                  <span>اجازه‌ی مدیریت قرعه‌کشی و نظرسنجی و نظرسنجی</span>
                   <SwitchToggle
                     checked={canRaffle}
                     onChange={() => setCanRaffle((v) => !v)}
-                    label="مدیریت قرعه‌کشی"
+                    label="مدیریت قرعه‌کشی و نظرسنجی"
                   />
                 </div>
-              </div> : <p className="text-xs">مدیر به همهٔ ابزارهای عملیاتی ربات و مینی‌اپ دسترسی خواهد داشت.</p>}
+              </div>
               <AmberButton type="submit" className="w-full text-xs">
-                ثبت مادریتور
+                ثبت یا تغییر دسترسی
               </AmberButton>
             </form>
           </GlassCard>
@@ -102,7 +102,7 @@ export function ModeratorsPage() {
                 >
                   <div className="space-y-1">
                     <div className="font-bold text-sm text-[var(--text-primary)]">
-                      <Bdi>{m.username}</Bdi>
+                      <Bdi>{m.username}</Bdi> <button type="button" className="text-[var(--accent-ink)]" onClick={() => {setUsername(m.username);setCanCommands(m.canEditCommands);setCanRaffle(m.canManageRaffle);window.scrollTo({top:0})}}>ویرایش</button>
                     </div>
                     <div className="flex flex-wrap gap-1.5 text-[10px]">
                       <span

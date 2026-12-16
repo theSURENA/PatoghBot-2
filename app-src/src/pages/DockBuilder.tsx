@@ -1,3 +1,4 @@
+import { PrivateInput } from '../components/PrivateInput';
 import { ToastViewport } from '../components/ui/ToastViewport';
 import { BadgePicker } from '../components/chat/Badges';
 import React, { useState } from 'react';
@@ -35,6 +36,7 @@ const DOCK_LAYOUTS: Array<{ id: ObsDockLayout; label: string }> = [
 
 export function DockBuilder() {
   const { connections, obsDockConfig, updateObsDockConfig, rotateMonitorToken, session, showToast } = usePatogh();
+  const [guide,openGuide] = useState('');
   const [copiedMon, setCopiedMon] = useState(false);
   const [previewWidth, setPreviewWidth] = useState<300 | 360 | 420>(360);
 
@@ -60,16 +62,33 @@ export function DockBuilder() {
           <div>
             <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
               <Monitor className="w-4 h-4 text-[var(--accent-ink)]" />
-              طراحی و پیش‌نمایش داک مانیتور <Bdi>OBS و Melt</Bdi>
+              طراحی و پیش‌نمایش داک مانیتور <Bdi>OBS و Meld Studio</Bdi>
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">
               پیش از کپی کردن لینک، تم، رنگ کهربایی، اندازه‌ی متن، چیدمان چت و بخش‌های داک را شخصی‌سازی کنید.
             </p>
           </div>
-          <p className="text-xs leading-6">لینک خصوصی را در داک مرورگر OBS یا پنل وب Melt وارد کنید. دارندهٔ لینک امکان ارسال پیام دارد. آن را روی تصویر پخش نگذارید.</p>
+          <p className="text-xs leading-6">لینک خصوصی را در داک مرورگر OBS یا پنل وب Meld Studio وارد کنید. دارندهٔ لینک امکان ارسال پیام دارد. آن را روی تصویر پخش نگذارید.</p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-12 flex gap-3 flex-wrap">
+            {['OBS','Meld Studio'].map(app=><GlassButton key={app} onClick={()=>openGuide(app)}>راهنمای تصویری {app}</GlassButton>)}
+            {guide && <dialog ref={d=>{if(d&&!d.open)d.showModal()}} onClose={()=>openGuide('')} dir="rtl" className="m-auto max-w-[94vw] w-[460px] rounded-3xl p-6 bg-[#191422] text-white backdrop:bg-black/70">
+              <h2>نصب داک در {guide}</h2>
+              <ol className="space-y-4 my-5 text-sm leading-7">
+                <li>۱. لینک خصوصی داک را از همین صفحه کپی کنید.</li>
+                <li>۲. {guide==='OBS'?'از منوی Docks گزینهٔ Custom Browser Docks را بزنید.':'در چیدمان محیط کار، یک پنل مرورگر وب اضافه کنید. اگر نسخهٔ شما پنل وب ندارد، داک را در پنجرهٔ مرورگر کنار برنامه بگذارید.'}
+                  <div aria-hidden dir="ltr" className="mt-2 rounded-xl overflow-hidden border border-white/20 text-xs">
+                    <div className="p-2 bg-white/10">{guide}　›　{guide==='OBS'?'Docks　›　Custom Browser Docks':'Layout　›　Web'}</div>
+                    <div className="flex gap-2 p-3"><span>Patogh</span><span className="flex-1 bg-black/50 text-amber-300 px-2 rounded">URL　••••••</span><span>✓</span></div>
+                  </div>
+                </li>
+                <li>۳. نام و لینک را وارد کنید، ذخیره کنید و داک را کنار پیش‌نمایش بگذارید. آن را به صحنهٔ پخش اضافه نکنید.</li>
+              </ol>
+              <GlassButton onClick={()=>openGuide('')}>بازگشت به طراحی داک</GlassButton>
+            </dialog>}
+          </div>
           {/* Customizer Controls */}
           <div className="lg:col-span-7 space-y-4">
             <div className="glass-panel rounded-2xl p-4 space-y-4">
@@ -78,6 +97,13 @@ export function DockBuilder() {
                 ظاهر، رنگ و تایپوگرافی داک
               </div>
 
+              <div className="flex flex-wrap gap-4 items-center text-sm">
+                <label>قلم چت <select className="glass-input p-2 rounded-xl" value={obsDockConfig.family || 'dastkhat'} onChange={e=>updateObsDockConfig({family:e.target.value as typeof obsDockConfig.family})}>
+                  <option value="dastkhat">دست‌خط</option><option value="system">سیستم</option><option value="serif">سریف</option></select></label>
+                <label>فاصلهٔ سطرها <input type="range" min="1.25" max="2.4" step=".05" value={obsDockConfig.lineHeight || 1.75} onChange={e=>updateObsDockConfig({lineHeight:+e.target.value})}/></label>
+                <label><input type="checkbox" checked={!!obsDockConfig.bold} onChange={e=>updateObsDockConfig({bold:e.target.checked})}/> ضخیم</label>
+                <label>رنگ دلخواه <input type="color" value={obsDockConfig.accentColor} onChange={e=>updateObsDockConfig({accentColor:e.target.value})}/></label>
+              </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {DOCK_THEMES.map((t) => (
                   <button
@@ -187,8 +213,7 @@ export function DockBuilder() {
                 لینک اختصاصی داک OBS (همراه با تنظیمات بالا):
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
-                <input
-                  type="text"
+                <PrivateInput
                   readOnly
                   dir="ltr"
                   placeholder={session.isDemo ? 'پیش‌نمایش بدون لینک واقعی' : 'لینک خصوصی در دسترس نیست'}

@@ -296,7 +296,7 @@ async function me(token) {
   const u = await request(token, '/public/v1/users').catch(() => null);
   const user = u?.data?.[0];
   if (!user?.user_id) return null;
-  return { broadcaster_user_id: user.user_id, slug: user.name || String(user.user_id) };
+  return { broadcaster_user_id: user.user_id, slug: user.name || String(user.user_id), ...(user.profile_picture ? {profile_picture:user.profile_picture} : {}) };
 }
 
 // The role=bot OAuth callback must store ONLY the genuine PATOGHbot

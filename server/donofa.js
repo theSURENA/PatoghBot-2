@@ -158,7 +158,7 @@ function deleteKey(channelId) {
   // Deleting the key purges the stored donation rows and goal cache too —
   // the UI confirm text says so explicitly. Nothing stale may linger and
   // later be mistaken for live data.
-  db.prepare('DELETE FROM donations WHERE channel_id = ?').run(channelId);
+  db.prepare("DELETE FROM donations WHERE channel_id = ? AND source <> 'reymit'").run(channelId);
   try { db.prepare('DELETE FROM donation_aliases WHERE channel_id = ?').run(channelId); } catch { /* pre-batch19 db */ }
   const s = state.get(channelId);
   if (s) {

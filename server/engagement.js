@@ -28,7 +28,7 @@ function activeDrop(channelId) {
 function startDrop(channelId, { amount, minutes = 5, claimCommand = 'دریافت', maxClaims = 0, by = '' } = {}) {
   const amt = Number(amount);
   if (!Number.isSafeInteger(amt) || amt < 1 || amt > 100000) {
-    throw httpError(400, 'مقدار دراپ باید بین ۱ تا ۱۰۰٬۰۰۰ امتیاز باشد');
+    throw httpError(400, 'مقدار دراپ باید بین ۱ تا ۱۰۰٬۰۰۰ سکه باشد');
   }
   const mins = Math.max(1, Math.min(120, Number(minutes) || 5));
   const claim = String(claimCommand || 'دریافت').trim().replace(/^!+/, '').toLowerCase().slice(0, 30) || 'دریافت';
@@ -62,7 +62,7 @@ function claimDrop(channelId, sender) {
   } catch {
     return { claimed: false, reason: 'already', drop };
   }
-  points.awardPoints(channelId, sender.id, sender.username, drop.amount, 'bonus', 'دراپ امتیاز');
+  points.awardPoints(channelId, sender.id, sender.username, drop.amount, 'bonus', 'دراپ سکه');
   return { claimed: true, amount: drop.amount, claims: drop.claims + 1, drop };
 }
 
@@ -103,7 +103,7 @@ function debit(channelId, sender, amount, type, note) {
     const user = db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?')
       .get(channelId, sender.id);
     if (!user || user.points < amount) {
-      throw httpError(400, `امتیاز کافی نداری (موجودی: ${faNum(user?.points || 0)})`);
+      throw httpError(400, `سکه کافی نداری (موجودی: ${faNum(user?.points || 0)})`);
     }
     db.prepare('UPDATE users SET points = points - ? WHERE channel_id = ? AND kick_user_id = ?')
       .run(amount, channelId, sender.id);
@@ -123,7 +123,7 @@ function placeBet(channelId, sender, optionIndex, amount) {
   }
   const amt = Number(amount);
   if (!Number.isSafeInteger(amt) || amt < 1 || amt > 100000) {
-    throw httpError(400, 'مقدار شرط باید بین ۱ تا ۱۰۰٬۰۰۰ امتیاز باشد');
+    throw httpError(400, 'مقدار شرط باید بین ۱ تا ۱۰۰٬۰۰۰ سکه باشد');
   }
   const existing = db.prepare('SELECT id FROM prediction_bets WHERE prediction_id = ? AND kick_user_id = ?')
     .get(pred.id, sender.id);

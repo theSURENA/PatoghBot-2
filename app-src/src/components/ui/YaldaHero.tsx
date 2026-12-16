@@ -4,21 +4,27 @@ import { usePatogh } from '../../context/PatoghContext';
 import fruitArtwork from '../../assets/yalda-still-life.webp';
 import './YaldaHero.css';
 
-const YALDA_NIGHT = Date.parse('2026-12-21T16:00:00+03:30');
+const YALDA_NIGHT = Date.parse('2026-12-21T00:00:00+03:30');
 
 export function YaldaHero() {
   const { yaldaEnabled } = usePatogh();
   // The existing, server-owned Yalda flag stays authoritative, including its
   // Tehran cutoff and the administrator's choice. Only the greeting is local.
+  const [now, setNow] = React.useState(Date.now);
+  React.useEffect(() => {
+    if (!yaldaEnabled) return;
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, [yaldaEnabled]);
   if (!yaldaEnabled) return null;
-  const greeting = Date.now() < YALDA_NIGHT ? 'یلدا پیشاپیش مبارک' : 'یلدا مبارک';
+  const greeting = now < YALDA_NIGHT ? 'تا شب یلدا' : 'یلدا مبارک';
 
   return (
-    <section className="yalda-hero" aria-labelledby="yalda-hero-title" dir="rtl">
+    <section className="yalda-hero" data-night={now >= YALDA_NIGHT} aria-labelledby="yalda-hero-title" dir="rtl">
       <div className="yalda-hero-copy">
         <div className="yalda-hero-kicker"><span aria-hidden="true" /> شب چله در پاتوق · ۱۴۰۵</div>
         <h2 id="yalda-hero-title">{greeting}</h2>
-        <p>بلندترین شب سال، گرم‌ترین پاتوق ماست.</p>
+        <p>{now >= YALDA_NIGHT ? 'امشب یک فال برای همهٔ چت بگیر.' : '۳۰ آذر، بلندترین شب سال را با هم می‌گذرانیم.'}</p>
         <button
           type="button"
           className="yalda-hero-fal"

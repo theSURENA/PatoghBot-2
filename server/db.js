@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   is_command INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS chat_by_sender ON chat_messages(channel_id,sender_id,deleted);
 CREATE INDEX IF NOT EXISTS chat_channel_time ON chat_messages(channel_id, created_at);
 CREATE TABLE IF NOT EXISTS commands (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -393,6 +394,12 @@ if (db.prepare('PRAGMA foreign_key_list(sessions)').all().some((f) => f.table ==
 
 // Migrate columns added to existing user, chat and command tables.
 for (const [table, col] of [
+  ['moderators', 'edit_commands INTEGER NOT NULL DEFAULT 1'],
+  ['moderators', 'manage_raffle INTEGER NOT NULL DEFAULT 1'],
+  ['timers', 'rotation INTEGER NOT NULL DEFAULT 0'],
+  ['reward_redemptions', 'speech TEXT'],
+  ['raffles', 'rules TEXT'],
+  ['raffles', 'winners TEXT'],
   ['channels', 'scopes TEXT'],
   ['bot_account', 'scopes TEXT'],
   ['chat_messages', 'reply_to_id TEXT'],
@@ -661,7 +668,7 @@ CREATE TABLE IF NOT EXISTS api_metrics (
 
 // Batch 5 columns for pre-existing directory tables (fresh DBs get them
 // from the CREATE TABLE above).
-for (const col of ['tf_followers INTEGER', 'profile_checked_at INTEGER']) {
+for (const col of ['tf_followers INTEGER', 'profile_checked_at INTEGER', 'manual_badge INTEGER NOT NULL DEFAULT 0']) {
   const name = col.split(' ')[0];
   const has = db.prepare('PRAGMA table_info(directory_streamers)').all().some((c) => c.name === name);
   if (!has) db.exec(`ALTER TABLE directory_streamers ADD COLUMN ${col}`);

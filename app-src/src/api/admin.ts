@@ -58,7 +58,7 @@ export interface AdminAuthTokenResponse {
 
 const faWhen = (ms: number) => (ms ? new Date(ms).toLocaleString('fa-IR') : '—');
 
-async function requestAdmin<T>(
+export async function requestAdmin<T>(
   path: string,
   options: RequestInit = {},
   token?: string | null
@@ -298,6 +298,7 @@ export const adminApi = {
     const items = res.data?.items || [];
     return { ok: true, status: res.status, data: (Array.isArray(items) ? items : []).map((d: any) => ({
       id: String(d.slug ?? ''),
+      manualBadge: !!d.manual_badge,
       handle: d.slug || '',
       displayName: d.display_name || d.slug || '',
       platform: !d.kick_url && Array.isArray(d.sources) && d.sources.includes('twitchfarsi') ? 'twitch' : 'kick',

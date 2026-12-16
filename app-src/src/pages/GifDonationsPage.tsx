@@ -1,3 +1,5 @@
+import { PrivateInput } from '../components/PrivateInput';
+import { RedeemSource } from '../components/RedeemSource';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
@@ -18,7 +20,7 @@ import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 export function GifDonationsPage() {
   const {
-    donationGoal,
+    session, donationGoal,
     setDonationPlatform,
     submitDonofaApiKey,
     submitReymitToken,
@@ -51,8 +53,8 @@ export function GifDonationsPage() {
     setEditMax(selectedTier.maxAmount != null ? String(selectedTier.maxAmount) : '');
   }, [selectedTier?.id, selectedTier?.title, selectedTier?.minAmount, selectedTier?.maxAmount]);
 
-  const showDonofa = donationGoal.platform === 'donofa' || donationGoal.platform === 'both';
-  const showReymit = donationGoal.platform === 'reymit' || donationGoal.platform === 'both';
+  const showDonofa = session.role!=='moderator' && (donationGoal.platform === 'donofa' || donationGoal.platform === 'both');
+  const showReymit = session.role!=='moderator' && (donationGoal.platform === 'reymit' || donationGoal.platform === 'both');
 
   const matchedSimTier = useMemo(
     () => findMatchingGifTier(gifTiers, simAmount),
@@ -81,6 +83,7 @@ export function GifDonationsPage() {
 
   return (
     <div className="space-y-6">
+      <RedeemSource tier={selectedTier?.id || ''}/>
       {/* Platform Selector: Donofa / Reymit / Both */}
       <GlassCard className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -134,7 +137,7 @@ export function GifDonationsPage() {
                 </span>
               </div>
               <div className="flex gap-2">
-                <input
+                <PrivateInput
                   type="password"
                   value={donofaKeyInput}
                   onChange={(e) => setDonofaKeyInput(e.target.value)}
@@ -143,9 +146,8 @@ export function GifDonationsPage() {
                   className="glass-input flex-1 rounded-xl px-3 py-2 text-xs text-left"
                 />
                 <AmberButton
-                  onClick={() => {
-                    void submitDonofaApiKey(donofaKeyInput);
-                    setDonofaKeyInput('');
+                  onClick={async () => {
+                    if (await submitDonofaApiKey(donofaKeyInput)) setDonofaKeyInput('');
                   }}
                   className="min-h-[36px] px-4 py-1 text-xs"
                 >
@@ -173,18 +175,17 @@ export function GifDonationsPage() {
                 </span>
               </div>
               <div className="flex gap-2">
-                <input
+                <PrivateInput
                   type="password"
                   value={reymitTokenInput}
                   onChange={(e) => setReymitTokenInput(e.target.value)}
-                  placeholder="Reymit Webhook / Token"
+                  placeholder="کلید API ریمیت"
                   dir="ltr"
                   className="glass-input flex-1 rounded-xl px-3 py-2 text-xs text-left"
                 />
                 <AmberButton
-                  onClick={() => {
-                    void submitReymitToken(reymitTokenInput);
-                    setReymitTokenInput('');
+                  onClick={async () => {
+                    if (await submitReymitToken(reymitTokenInput)) setReymitTokenInput('');
                   }}
                   className="min-h-[36px] px-4 py-1 text-xs"
                 >

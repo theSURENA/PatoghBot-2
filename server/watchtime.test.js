@@ -42,8 +42,8 @@ test('GET /api/watch/:channel returns { channel, is_live, top } with no login', 
     channel: 'sample_channel',
     is_live: true,
     top: [
-      { userId: 1, username: 'viewer-a', minutes: 2 },
-      { userId: 2, username: 'viewer-b', minutes: 1 },
+      { points: 0, streak: 0, username: 'viewer-a', minutes: 2 },
+      { points: 0, streak: 0, username: 'viewer-b', minutes: 1 },
     ],
   });
 });
@@ -53,7 +53,7 @@ test('channel slug matches case-insensitively; limit is clamped; offline is repo
   watchtime.handler({ params: { channel: 'SaMpLe_ChAnNeL' }, query: { limit: '1' } }, res);
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.channel, 'sample_channel');
-  assert.deepEqual(res.body.top, [{ userId: 1, username: 'viewer-a', minutes: 2 }]);
+  assert.deepEqual(res.body.top, [{ points: 0, streak: 0, username: 'viewer-a', minutes: 2 }]);
 
   stream.setState(101, { is_live: false });
   const offline = fakeRes();
@@ -71,4 +71,13 @@ test('unknown channel is a 404, not an empty leaderboard', () => {
   const empty = fakeRes();
   watchtime.handler({ params: { channel: '' }, query: {} }, empty);
   assert.equal(empty.statusCode, 404);
+});
+
+test('rank by the stronger presence signal before limiting and exclude bots', () => {
+  db.prepare('INSERT INTO users(channel_id,kick_user_id,username,watch_minutes,streak_days,points,first_seen,last_seen) VALUES(101,2,?,8,4,42,1,2)').run('viewer-b');
+  db.prepare('INSERT INTO watch_presence(channel_id,kick_user_id,username,minute) VALUES(101,3,?,?)').run('patoghbot',1);
+  const res = fakeRes();
+  watchtime.handler({ params:{channel:'sample_channel'},query:{limit:1} },res);
+  assert.deepEqual(res.body.top,[{username:'viewer-b',minutes:8,points:42,streak:4}]);
+  assert.equal(presence.publicBoard(101,10).length,2);
 });

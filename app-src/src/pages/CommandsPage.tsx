@@ -12,7 +12,7 @@ const GROUP_LABELS: Record<BuiltinGroup, string> = {
   market: 'بازار، ارز و ساعت',
   stream: 'اطلاعات و مدیریت استریم',
   social: 'شبکه‌های اجتماعی',
-  points: 'امتیاز و رتبه‌بندی',
+  points: 'سکه و رتبه‌بندی',
   fun: 'سرگرمی و چت',
 };
 

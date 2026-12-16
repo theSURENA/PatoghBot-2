@@ -36,7 +36,7 @@ const SUGGESTED_TIMERS: Array<Omit<ChatTimer, 'id' | 'lastSent'>> = [
     enabled: true,
   },
   {
-    name: 'اطلاع‌رسانی قرعه‌کشی و امتیاز',
+    name: 'اطلاع‌رسانی قرعه‌کشی و سکه',
     message: 'با بودن در چت سکه جمع کنید و با دستور !فروشگاه یا !قرعه‌کشی جوایز استریم رو ببرید.',
     intervalMinutes: 22,
     minMessages: 9,
@@ -110,7 +110,7 @@ export function TimersPage() {
 
   return (
     <div className="space-y-5">
-      <p className="text-sm leading-7">در متن تایمر از «{'{حمایت}'}» برای لینک‌های بخش دونیت و «{'{شبکه‌ها}'}» برای شبکه‌های ثبت‌شده استفاده کنید. اگر لینکی ثبت نشده باشد پیامی فرستاده نمی‌شود.</p>
+      <p className="text-sm leading-7">در متن تایمر از «{'{حمایت}'}» برای لینک‌های بخش دونیت و «{'{شبکه‌ها}'}» برای شبکه‌های ثبت‌شده استفاده کنید. در هر نوبتِ تایمر فقط یک شبکه به ترتیب فرستاده می‌شود. اگر لینکی ثبت نشده باشد پیامی فرستاده نمی‌شود.</p>
       {/* Suggested 1-click preset timers */}
       <GlassCard className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

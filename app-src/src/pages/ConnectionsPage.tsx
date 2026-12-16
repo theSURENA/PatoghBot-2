@@ -1,3 +1,4 @@
+import { PrivateInput } from '../components/PrivateInput';
 import { TelegramLink } from '../components/TelegramLink';
 import React, { useState } from 'react';
 import {
@@ -107,8 +108,7 @@ export function ConnectionsPage() {
             </a>
           )}
           <div className="flex gap-2">
-            <input
-              type="text"
+            <PrivateInput
               value={chatroomId}
               onChange={(e) => setChatroomId(e.target.value)}
               placeholder="chatroom.id"
@@ -136,7 +136,7 @@ export function ConnectionsPage() {
           </div>
         {session.isDemo ? <>
           <div className="flex gap-2">
-            <input
+            <PrivateInput
               type="text"
               value={tgHandle}
               onChange={(e) => setTgHandle(e.target.value)}
@@ -162,7 +162,7 @@ export function ConnectionsPage() {
               ۴. اتصال دونوفا و ریمیت
             </span>
             <span className="text-xs font-semibold text-emerald-400">
-              {connections.donofaConnected ? 'دونوفا فعال' : 'در انتظار اتصال'}
+              {connections.donofaConnected ? 'دونوفا فعال' : 'دونوفا ثبت نشده'} · {connections.reymitConnected ? 'ریمیت فعال' : 'ریمیت ثبت نشده'}
             </span>
           </div>
           <p className="text-xs text-[var(--text-secondary)] leading-6">
@@ -170,10 +170,10 @@ export function ConnectionsPage() {
           </p>
           <div className="flex flex-wrap gap-2">
             <GlassButton onClick={() => setPage('donations')} className="text-xs">
-              تنظیم دونوفا
+              کلیدهای دونوفا و ریمیت
             </GlassButton>
             <GlassButton onClick={() => setPage('gif-donations')} className="text-xs">
-              تنظیم گیف دونیت و ریمیت
+              تنظیم گیف دونیت
             </GlassButton>
           </div>
         </GlassCard>

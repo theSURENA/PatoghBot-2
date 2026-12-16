@@ -136,3 +136,15 @@
   .pb-popover.glass-card { position:fixed; inset:70px 4vw auto; width:92vw; max-width:none; margin:0 }
   .studio-chat-tools { padding:12px }
 }
+
+.studio-public {background:radial-gradient(ellipse 54% 390px at 74% 0,var(--accent-soft),transparent),var(--bg-canvas)}
+.studio-public .glass-card,.studio-public header>.glass-panel{background:linear-gradient(115deg,#ffffff06,transparent),var(--glass-bg-strong);border:1px solid var(--glass-border);border-radius:24px;box-shadow:var(--glass-highlight),0 16px 36px #08061021}
+.studio-public main{line-height:1.95}
+.studio-public h1{font-size:clamp(22px,3vw,34px);line-height:1.6}
+.studio-public h2{color:var(--accent-ink)}
+:root[data-palette=platform]{--accent:#53e535;--accent-ink:#176b11;--accent-soft:#53e53521;--accent-border:#46c13266;--accent-bright:#86ff70}
+:root.dark[data-palette=platform]{--accent-ink:#88ff75;--bg-canvas:#0b100f}
+@media(prefers-reduced-motion:no-preference){
+  [aria-busy=true],.surface-state:has(.animate-spin){animation:breathing 1s ease-in-out infinite alternate}
+}
+@keyframes breathing{to{opacity:.52}}

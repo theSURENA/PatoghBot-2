@@ -76,7 +76,7 @@ test('ربات هرگز به پیام خودش جواب نمی‌دهد', async 
   const before = chatCalls.length;
   await webhooks.onChat(channel, {
     message_id: 'msg-bot-self',
-    content: '!امتیاز',
+    content: '!سکه',
     created_at: new Date().toISOString(),
     sender: { user_id: BOT_KICK_ID, username: 'PATOGHbot', identity: { badges: [{ type: 'bot', text: 'bot' }] } },
   });

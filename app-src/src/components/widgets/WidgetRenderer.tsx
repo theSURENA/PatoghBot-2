@@ -149,7 +149,7 @@ export function WidgetRenderer({ widget, compact = false }: WidgetRendererProps)
         <div className="space-y-1.5 text-[0.84em]">
           <div className="font-bold flex items-center gap-1.5 pb-1 border-b border-white/10" style={{ color: accent }}>
             <Trophy className="w-3.5 h-3.5" />
-            لیدربورد امتیاز پاتوق
+            لیدربورد سکه پاتوق
           </div>
           <div className="flex justify-between">
             <span>۱. pb_demo_01</span>

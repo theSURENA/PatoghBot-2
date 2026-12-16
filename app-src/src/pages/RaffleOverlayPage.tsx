@@ -171,7 +171,7 @@ export function RouletteWheelVisual({
 }
 
 export function RaffleOverlayPage() {
-  const { raffle: ctxRaffle, setPage } = usePatogh();
+  const { raffle: ctxRaffle, setPage,session,loadingSession } = usePatogh();
   // Real OBS overlay: ?token=<overlay token> polls the live raffle.
   const [live, setLive] = useState<any>(null);
   const token = typeof window !== 'undefined'
@@ -182,8 +182,10 @@ export function RaffleOverlayPage() {
     const load = async () => {
       try {
         const res = await fetch('/api/overlay/raffle', { headers: { Authorization: `Bearer ${token}` } });
-        if (res.ok && alive) setLive(await res.json());
-      } catch { /* keep last */ }
+        if (!res.ok) throw Error();
+        const draw = await res.json();
+        if (alive) {setLive(draw);notice('')}
+      } catch { if (alive) notice('دریافت گردونه انجام نشد. لینک و اتصال را بررسی کنید.') }
     };
     void load();
     const id = setInterval(load, 3000);
@@ -197,6 +199,46 @@ export function RaffleOverlayPage() {
           prize: live.latest_title || ctxRaffle.prize, lastWinners: [] }
       : ctxRaffle;
 
+  const [turn,setTurn] = useState(0);
+  const [rolling,spin] = useState(false);
+  const [result,announce] = useState('');
+  const [message,notice] = useState('');
+  useEffect(() => {
+    if (token || loadingSession || session.isDemo || !session.authenticated) return;
+    let alive = true, last = 0, active = 0, timer: number;
+    async function refresh() {
+      try {
+        const res = await fetch('/api/raffles',{cache:'no-store'});
+        if (!res.ok) throw Error();
+        const {active:draw,items} = await res.json();
+        if (!alive) return;
+        notice('');
+        if (draw) {
+          if (active !== draw.id) {clearTimeout(timer);announce('');spin(false);setTurn(0)}
+          active = draw.id;
+          setLive({active:{...draw,entries:draw.entries.map((e:any)=>e.username)}});
+        } else if (items[0]?.status === 'drawn' && last !== items[0].id) {
+          const latest = items[0];
+          last = latest.id;
+          if (last === active) {
+            const names = await fetch('/api/raffles/'+last+'/entries',{cache:'no-store'}).then(r=>r.json());
+            if (!alive || active !== last || !names.entries) return;
+            setLive({active:{...latest,entries:names.entries}});
+            const pos = names.entries.indexOf(latest.winner_username);
+            setTurn(2160-(pos+.5)*360/names.entries.length);
+            spin(true);
+          }
+          timer = window.setTimeout(()=>{spin(false);announce(latest.winners?.map((w:any)=>w.username).join('، ') || latest.winner_username)}, last===active ? 5200 : 0);
+        } else if (!items.length || items[0].status==='closed') {setLive({}); announce('')}
+      } catch { if(alive) notice('دریافت گردونه انجام نشد.') }
+    }
+    void refresh();
+    const interval = setInterval(refresh,2000);
+    return ()=>{alive=false;clearTimeout(timer);clearInterval(interval)};
+  },[token,session.isDemo,session.authenticated,loadingSession]);
+  if (token && !live && message) return <div role="alert">{message}</div>;
+  if (loadingSession || (token && !live)) return <div aria-busy>دریافت گردونه…</div>;
+  if (!token && !session.authenticated) return <button onClick={()=>setPage('login')}>ورود برای نمایش گردونه</button>;
   const isPreviewInBrowser =
     typeof window !== 'undefined' && !window.location.search.includes('obs=1');
 
@@ -227,12 +269,13 @@ export function RaffleOverlayPage() {
           برای شرکت در چت بنویسید: <Bdi mono className="text-[var(--accent-ink)] font-bold">{raffle.keyword}</Bdi>
         </p>
 
+        {message && <p role="alert">{message}</p>}
         <RouletteWheelVisual
           entries={raffle.entries}
-          rotationDeg={0}
-          spinning={false}
+          rotationDeg={turn}
+          spinning={rolling}
           sizePx={260}
-          winner={raffle.winner}
+          winner={result || raffle.winner}
           prize={raffle.prize}
         />
 

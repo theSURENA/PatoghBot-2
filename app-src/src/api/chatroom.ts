@@ -30,9 +30,12 @@ export async function discoverRoom(channel: Channel, signal: AbortSignal, follow
       (data.chatroom?.channel_id != null && Number(data.chatroom.channel_id) !== Number(data.id)) ||
       !validId(room)) throw new Error('اطلاعات اتاق با کانال مطابقت ندارد.');
   signal.throwIfAborted();
+  const avatar = data.user?.profile_pic || data.profile_picture;
+  const avatar_url = typeof avatar === 'string' && avatar.startsWith('https://') ? avatar : undefined;
+  if(avatar_url && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('patogh:avatar',{detail:{slug:channel.slug,avatar_url}}));
   const count = data.followers_count ?? data.followersCount;
   if (/^\d+$/.test(String(count)) && Number.isSafeInteger(Number(count))) {
-    await requestApi('/api/chat/followers', {method:'POST',body:JSON.stringify({channel_id:channel.id, followers_count:Number(count)})});
+    await requestApi('/api/chat/followers', {method:'POST',body:JSON.stringify({channel_id:channel.id, followers_count:Number(count),avatar_url})});
   }
   if (followersOnly) return String(room);
   return saveRoom(channel, String(room), true);

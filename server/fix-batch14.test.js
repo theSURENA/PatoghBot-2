@@ -106,7 +106,7 @@ test('followage + followers commands (honest sources)', async () => {
 test('point drop: mod starts, viewers claim once via claim word', async () => {
   calls.length = 0;
   await bot.runCommand(C, mod, '!دراپ 100 5');
-  assert.match(lastReply(), /دراپ امتیاز شروع شد/);
+  assert.match(lastReply(), /دراپ سکه شروع شد/);
   const before = points.getBalance(C, viewer.id).points;
   await bot.runCommand(C, viewer, '!دریافت');
   assert.match(lastReply(), /گرفتی/);
@@ -144,7 +144,7 @@ test('prediction: create, bet, resolve pays proportionally; cancel refunds', asy
   assert.equal(points.getBalance(C, viewer.id).points, c1);
   // Insufficient balance is rejected without debit.
   engagement.createPrediction(C, { title: 'سوم', options: ['الف', 'ب'], by: 'modOne' });
-  assert.throws(() => engagement.placeBet(C, viewer2, 0, 999999), /امتیاز کافی نداری|مقدار شرط/);
+  assert.throws(() => engagement.placeBet(C, viewer2, 0, 999999), /سکه کافی نداری|مقدار شرط/);
   engagement.cancelPrediction(C);
 });
 
@@ -170,10 +170,10 @@ test('addcom/editcom/delcom + variables expansion in chat', async () => {
   calls.length = 0;
   await bot.runCommand(C, viewer, '!addcom سلام درود');
   assert.equal(calls.length, 0, 'non-mod cannot addcom');
-  await bot.runCommand(C, mod, '!addcom سلام درود $(sender) امتیازت $(points) است $(variable)');
+  await bot.runCommand(C, mod, '!addcom سلام درود $(sender) سکه‌ات $(points) است $(variable)');
   assert.match(lastReply(), /ساخته شد/);
   await bot.runCommand(C, viewer, '!سلام رفیق');
-  assert.match(lastReply(), /درود viewerOne امتیازت \d+ است رفیق/);
+  assert.match(lastReply(), /درود viewerOne سکه‌ات \d+ است رفیق/);
   await bot.runCommand(C, mod, '!editcom سلام پاسخ تازه $(v1)');
   assert.match(lastReply(), /به‌روز شد/);
   await bot.runCommand(C, viewer, '!سلام تست');

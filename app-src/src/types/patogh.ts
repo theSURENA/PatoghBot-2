@@ -7,6 +7,8 @@ export type AppPage =
   | 'cockpit'
   | 'dashboard'
   | 'commands'
+  | 'automations'
+  | 'raids'
   | 'timers'
   | 'points'
   | 'channel-points'
@@ -48,6 +50,7 @@ export interface ChatMessage {
   username: string;
   displayName: string;
   nameColor: string;
+  avatarUrl?: string;
   avatarInitials: string;
   text: string;
   timestampMs: number;
@@ -336,6 +339,9 @@ export interface WidgetItem {
 export type ObsDockLayout = 'chat-top' | 'goal-top' | 'chat-only' | 'compact-split';
 
 export interface ObsDockConfig {
+  family?: 'dastkhat'|'system'|'serif';
+  lineHeight?: number;
+  bold?: boolean;
   hiddenBadges?: ChatBadge[];
   theme: WidgetThemePack;
   accentColor: string;
@@ -493,6 +499,7 @@ export interface UserSession {
   role: 'streamer' | 'moderator' | 'admin';
   channel: string;
   displayName: string;
+  avatarUrl?: string;
   avatarInitials: string;
   plan: 'free' | 'pro';
 }
@@ -556,6 +563,7 @@ export interface BugReportItem {
 }
 
 export interface DirectoryStreamer {
+  manualBadge?: boolean;
   id: string;
   handle: string;
   displayName: string;

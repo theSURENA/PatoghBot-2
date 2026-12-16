@@ -1,9 +1,9 @@
 // server/watchtime.js — public watch-time leaderboard endpoint.
 //
-// GET /api/watch/:channel  ->  { channel, is_live, top: [{ userId, username, minutes }] }
+// GET /api/watch/:channel  ->  { channel, is_live, top: [{ username, minutes, points, streak }] }
 // Public, no login: the link is meant to be shared like BotRix's public
 // watch-time page (e.g. /watch.html?channel=sample_channel). Only aggregate
-// minutes are exposed — no per-minute rows, no tokens, no settings.
+// totals are exposed — no per-minute rows, no tokens, no settings.
 
 const db = require('./db');
 const presence = require('./presence');
@@ -35,7 +35,7 @@ function handler(req, res) {
   res.json({
     channel: channel.slug,
     is_live: isLive,
-    top: presence.getTopWatchers(channel.id, limit),
+    top: presence.publicBoard(channel.id,limit),
   });
 }
 

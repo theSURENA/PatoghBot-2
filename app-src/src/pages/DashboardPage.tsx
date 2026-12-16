@@ -12,6 +12,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { PrivateInput } from '../components/PrivateInput';
 import { usePatogh } from '../context/PatoghContext';
 import { formatFaNumber, formatJalaliMonth, formatToman } from '../utils/formatters';
 import { AnimatedCounter } from '../components/ui/AnimatedCounter';
@@ -27,7 +28,7 @@ export function DashboardPage() {
     donations,
     setPage,
     connections,
-    topDonors: realTopDonors,
+    donorState, topDonors: realTopDonors,
     topDonorPeriod,
     setTopDonorPeriod,
     session,
@@ -250,10 +251,11 @@ export function DashboardPage() {
           </div>
 
           <div className="space-y-2">
-            {topDonors.length === 0 && (
+            {!session.isDemo && donorState!=='ready' && <SurfaceState compact kind={donorState} title={donorState==='loading'?'دریافت حمایت‌ها…':'دریافت حمایت‌ها انجام نشد.'}/>}
+            {(session.isDemo || donorState==='ready') && topDonors.length === 0 && (
               <SurfaceState title="هنوز حمایتی ثبت نشده">بازهٔ دیگری را انتخاب کن یا اتصال دونیت را بررسی کن.</SurfaceState>
             )}
-            {topDonors.map((d, idx) => (
+            {(session.isDemo || donorState==='ready') && topDonors.map((d, idx) => (
               <div
                 key={d.name}
                 style={{background: `linear-gradient(to left, var(--accent-soft) ${100*d.total/Math.max(1,topDonors[0].total)}%,transparent 0)`}}
@@ -357,7 +359,7 @@ export function DashboardPage() {
               </div>
 
               <div className="text-[11px] text-[var(--text-muted)] truncate" dir="ltr">
-                <Bdi>{item.handleOrUrl || 'حسابی تنظیم نشده'}</Bdi>
+                {item.handleOrUrl ? <PrivateInput className="min-w-0 flex-1 bg-transparent" readOnly value={item.handleOrUrl}/> : 'حسابی تنظیم نشده'}
               </div>
 
               <div className="pt-1 border-t border-[var(--border-subtle)] flex items-baseline justify-between gap-2">

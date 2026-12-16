@@ -30,14 +30,14 @@ module.exports = function registerStudioRoutes(api, {
     const response = str(body.response, 400);
     if (!COMMAND_NAME.test(name)) throw httpError(400, 'نام دستور فقط حروف، عدد و _ (حداکثر ۳۰ نویسه)');
     if (!response) throw httpError(400, 'پاسخ دستور خالی است');
-    if (name === 'امتیاز') throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
+    if (name === 'سکه') throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
     if (countOf('commands', id) >= planOfChannel(req.channel).commands) throw httpError(409, 'به سقف دستورهای پلن خود رسیده‌اید');
 
     const aliasInput = body.aliases === undefined ? [] : body.aliases;
     if (!Array.isArray(aliasInput) || aliasInput.length > 10) throw httpError(400, 'حداکثر ۱۰ نام جایگزین برای هر دستور ثبت کنید');
     const aliases = [...new Set(aliasInput.map(commandName).filter(Boolean))];
     if (aliases.some((alias) => !COMMAND_NAME.test(alias) || alias === name)) throw httpError(400, 'نام جایگزین معتبر نیست');
-    if (aliases.includes('امتیاز')) throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
+    if (aliases.includes('سکه')) throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
     if (aliases.length !== aliasInput.filter((alias) => str(alias, 30).trim()).length) throw httpError(400, 'نام‌های جایگزین تکراری هستند');
     const existing = db.prepare('SELECT name, aliases FROM commands WHERE channel_id = ?').all(id);
     const usedNames = new Set(existing.flatMap((row) => [row.name, ...parseAliases(row.aliases)]));
@@ -75,13 +75,13 @@ module.exports = function registerStudioRoutes(api, {
     const response = str(body.response ?? current.response, 400);
     const aliasInput = body.aliases === undefined ? parseAliases(current.aliases) : body.aliases;
     if (!COMMAND_NAME.test(name) || !response) throw httpError(400, 'نام یا پاسخ دستور معتبر نیست');
-    if (name === 'امتیاز') throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
+    if (name === 'سکه') throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
     if (!Array.isArray(aliasInput) || aliasInput.length > 10) throw httpError(400, 'حداکثر ۱۰ نام جایگزین برای هر دستور ثبت کنید');
     const aliases = [...new Set(aliasInput.map(commandName).filter(Boolean))];
     if (aliases.length !== aliasInput.filter((alias) => str(alias, 30).trim()).length || aliases.some((alias) => !COMMAND_NAME.test(alias) || alias === name)) {
       throw httpError(400, 'نام جایگزین معتبر نیست یا تکراری است');
     }
-    if (aliases.includes('امتیاز')) throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
+    if (aliases.includes('سکه')) throw httpError(409, 'این نام برای دستور داخلی رزرو شده است');
     const existing = db.prepare('SELECT name, aliases FROM commands WHERE channel_id = ? AND id != ?').all(channelId, id);
     const usedNames = new Set(existing.flatMap((row) => [row.name, ...parseAliases(row.aliases)]));
     if ([name, ...aliases].some((value) => usedNames.has(value))) throw httpError(409, 'این نام یا نام جایگزین از قبل استفاده شده است');

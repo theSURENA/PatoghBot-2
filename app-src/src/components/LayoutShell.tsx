@@ -55,8 +55,10 @@ export const SIDEBAR_NAV_ITEMS: NavEntry[] = [
   { id: 'cockpit', label: 'اتاق کنترل', icon: Radio },
   { id: 'dashboard', label: 'داشبورد', icon: LayoutDashboard },
   { id: 'commands', label: 'دستورات چت', icon: Terminal },
+  { id: 'automations', label: 'اتوماسیون', icon: Sparkles },
+  { id: 'raids', label: 'رید و کیف پول', icon: Radio },
   { id: 'timers', label: 'تایمرها', icon: Clock },
-  { id: 'points', label: 'امتیاز و فروشگاه', icon: Trophy },
+  { id: 'points', label: 'سکه و فروشگاه', icon: Trophy },
   { id: 'channel-points', label: 'چنل‌پوینت', icon: Flame },
   { id: 'gif-donations', label: 'گیف دونیت', icon: Sparkles },
   { id: 'raffle', label: 'قرعه‌کشی و نظرسنجی', icon: Gift },
@@ -64,7 +66,7 @@ export const SIDEBAR_NAV_ITEMS: NavEntry[] = [
   { id: 'donations', label: 'دونیت‌ها', icon: HeartHandshake },
   { id: 'widgets', label: 'ویجت‌ها', icon: Layers, comingSoon: true },
   { id: 'moderators', label: 'مدیران چت', icon: Users },
-  { id: 'dock', label: 'داک OBS و Melt', icon: Layers },
+  { id: 'dock', label: 'داک OBS و Meld Studio', icon: Layers },
   { id: 'connections', label: 'اتصال‌ها', icon: Link2 },
   { id: 'reports', label: 'گزارش‌ها', icon: BarChart3 },
   { id: 'telegram', label: 'تلگرام', icon: Send },
@@ -389,7 +391,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                   className="glass-btn pl-2.5 pr-1.5 py-1 rounded-full inline-flex items-center gap-2 text-xs font-semibold"
                 >
                   <span className="w-7 h-7 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[11px] font-extrabold flex items-center justify-center">
-                    {session.avatarInitials}
+                    {session.avatarUrl?.startsWith('https://') ? <img src={session.avatarUrl} alt="" className="size-full object-cover rounded-full" referrerPolicy="no-referrer" onError={e => { e.currentTarget.hidden = true; }}/>: <span aria-label="کانال">◉</span>}
                   </span>
                   <span className="hidden sm:inline max-w-[96px] truncate">
                     {session.displayName}

@@ -418,6 +418,25 @@ router.post('/api/bug-reports/:id/resolve', (req, res) => {
 // ---------- 2c. Persian streamer directory (استریمرهای کیک) ----------
 
 // Public directory (Kick fa live list + twitchfarsi), admin-only view.
+router.get('/api/raids',(req,res)=>{
+  require('./stream-tools');
+  res.json({items:db.prepare("SELECT r.*, c.slug FROM raid_requests r JOIN channels c ON c.id=r.channel_id WHERE r.state='pending' ORDER BY r.id LIMIT 100").all()});
+});
+router.post('/api/raids/:id',(req,res)=>{
+  require('./stream-tools').review(req.params.id,req.body?.viewers,req.body?.days);
+  adminStore.recordAudit(req.adminActor,'raid_review',req.params.id,'بررسی رید و اعتبار '+req.body.days,clientIp(req));
+  res.json({ok:true});
+});
+router.post('/api/directory/badge',(req,res)=>{
+  const slug = str(req.body?.slug,64).toLowerCase();
+  if (!/^[a-z0-9_-]+$/.test(slug) || directory.isExcluded(slug) || knownBots.isKnownBotUsername(slug) ||
+      typeof req.body.enabled !== 'boolean') throw httpError(400,'این شناسه مجاز نیست.');
+  if (!db.prepare('UPDATE directory_streamers SET manual_badge=? WHERE slug=?').run(+req.body.enabled,slug).changes)
+    throw httpError(404,'شناسه در دایرکتوری پیدا نشد.');
+  directory.refreshGuestIndex();
+  adminStore.recordAudit(req.adminActor,'directory_badge',slug,req.body.enabled?'اعطای نشان':'برداشتن نشان دستی',clientIp(req));
+  res.json({ok:true});
+});
 router.get('/api/directory', (req, res) => {
   res.json(directory.listDirectory({ q: str(req.query.q, 80), limit: req.query.limit }));
 });

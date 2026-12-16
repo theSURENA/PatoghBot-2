@@ -97,10 +97,10 @@ function dueTimers(channelId, now = Date.now()) {
 async function runDue(channelId, send, now = Date.now()) {
   const sent = [];
   for (const t of dueTimers(channelId, now)) {
-    const text = require('./channel-links').timerText(channelId, t.message);
+    const text = require('./channel-links').timerText(channelId, t.message, t.rotation);
     if (!text) continue;
     await send(channelId, text);
-    db.prepare('UPDATE timers SET last_sent = ? WHERE id = ?').run(now, t.id);
+    db.prepare('UPDATE timers SET rotation = rotation + 1, last_sent = ? WHERE id = ?').run(now, t.id);
     sent.push(t);
   }
   return sent;

@@ -1,3 +1,4 @@
+import {requestApi} from '../api/client';
 import React, { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
@@ -56,6 +57,43 @@ function getShopIconMeta(key: ShopIconKey) {
   return SHOP_ICONS.find((i) => i.key === key) ?? SHOP_ICONS[SHOP_ICONS.length - 1];
 }
 
+type Order = {id:number;username:string;reward_name:string;cost_points:number;speech:string|null};
+function Orders(){
+  const {showToast} = usePatogh();
+  const [orders,setOrders]=useState<Order[]>();
+  const [error,fail]=useState('');
+  const latest = React.useRef(0);
+  async function load() {
+    const version=++latest.current;
+    const res=await requestApi<{items:Order[]}>('/api/rewards/pending',{cache:'no-store'});
+    if(version!==latest.current) return;
+    if(!res.ok || !res.data?.items) return fail(res.error || 'خریدها دریافت نشدند.');
+    fail('');setOrders(res.data.items);
+  }
+  React.useEffect(()=>{
+    void load();
+    const timer=setInterval(()=>{if(!document.hidden) void load()},15000);
+    return ()=>{clearInterval(timer);latest.current++};
+  },[]);
+  async function finish(id:number,status:'fulfilled'|'cancelled'){
+    const res=await requestApi('/api/rewards/redemptions/'+id+'/status',{method:'POST',body:JSON.stringify({status})});
+    if(!res.ok) return showToast(res.error || 'ثبت نتیجهٔ خرید انجام نشد.','error');
+    await load();
+  }
+  return <GlassCard className="space-y-3 text-sm">
+    <h2>خریدهای منتظر تحویل</h2>
+    {error ? <p role="alert">{error}</p> : !orders ? <p aria-busy>در حال دریافت…</p> : !orders.length ? 'درخواستی برای تحویل ندارید.' :
+    orders.map(o=><div key={o.id} className="border-t border-white/10 py-2 space-y-2">
+      <p><bdi>{o.username}</bdi> · {o.reward_name} · {formatFaNumber(o.cost_points)} سکه</p>
+      {o.speech && <p className="break-words">{o.speech}</p>}
+      <div className="flex flex-wrap gap-2">
+        <GlassButton onClick={()=>finish(o.id,'fulfilled')}>{o.speech?'تأیید متن و ارسال به صف پخش':'تحویل شد'}</GlassButton>
+        <GlassButton onClick={()=>finish(o.id,'cancelled')}>لغو و بازگرداندن سکه</GlassButton>
+      </div>
+    </div>)}
+  </GlassCard>
+}
+
 export function PointsShopPage() {
   const {
     leaderboard,
@@ -65,7 +103,7 @@ export function PointsShopPage() {
     deleteShopItem,
     toggleShopItem,
     redeemShopItemTest,
-    transferUserPoints,
+    session, queueOpen, gamesReady, gameError, gameAction, transferUserPoints,
     triggerPointsDrop,
     prediction,
     createPrediction,
@@ -94,8 +132,8 @@ export function PointsShopPage() {
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Partial<ShopItem>>({});
 
-  const [fromUser, setFromUser] = useState(leaderboard[0]?.username ?? '');
-  const [toUser, setToUser] = useState(leaderboard[1]?.username ?? '');
+  const [fromUser, setFromUser] = useState('');
+  const [toUser, setToUser] = useState('');
   const [transferAmt, setTransferAmt] = useState(200);
   const [dropAmt, setDropAmt] = useState(100);
 
@@ -156,18 +194,25 @@ export function PointsShopPage() {
 
   return (
     <div className="space-y-6">
+      <GlassCard className="space-y-2 text-sm leading-8">
+        <h2>از چت تا فروشگاه</h2>
+        <p>بیننده با <bdi>!سکه</bdi> موجودی و با <bdi>!فروشگاه</bdi> فهرست را می‌بیند. با <bdi>!خرید ۱</bdi> آیتم شمارهٔ ۱ را می‌خرد و سکه کم می‌شود. برای انتقال، <bdi>!انتقال @نام ۵۰</bdi> را می‌فرستد.</p>
+        <p>برای خواندن متن، آیتم با نشان میکروفن بسازید. بیننده بعد از شمارهٔ خرید متن می‌نویسد، مثلاً <bdi>!خرید ۱ درود</bdi>. پس از تأیید شما، صدا از منبع مرورگر ریدیم OBS پخش می‌شود. خواندن فارسی به صدای نصب‌شده در مرورگر بستگی دارد.</p>
+        <p>برای بازی فوری در چت، <bdi>!حدس ۴۲</bdi> را امتحان کنید یا با <bdi>!تریویا</bdi> یک مسابقهٔ ۱۰ سکه‌ای شروع کنید.</p>
+      </GlassCard>
+      {!session.isDemo && <Orders/>}
       {/* Earn rules + Drop + Transfer */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <GlassCard className="lg:col-span-4 space-y-3.5">
           <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]">
             <Coins className="w-4 h-4 text-[var(--accent-ink)]" />
-            نرخ امتیازدهی و دراپ سکه
+            دریافت سکه و دراپ سکه
           </div>
           <div className="grid grid-cols-2 gap-2.5 text-xs">
             <div className="glass-panel rounded-xl p-3">
-              <div className="text-[var(--text-muted)]">هر ۵ دقیقه تماشا</div>
+              <div className="text-[var(--text-muted)]">فعالیت در چت زنده</div>
               <div className="text-base font-black text-[var(--accent-ink)] mt-1 tabular-nums">
-                {formatFaNumber(settings.pointsPer5Min)} سکه
+                ۱ سکه با فاصلهٔ ۵ دقیقه
               </div>
             </div>
             <div className="glass-panel rounded-xl p-3">
@@ -192,18 +237,7 @@ export function PointsShopPage() {
             </AmberButton>
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              void updateSettings({
-                ...settings,
-                pointsPer5Min: settings.pointsPer5Min + 5,
-              })
-            }
-            className="text-[11px] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
-          >
-            افزایش نرخ تماشا به {formatFaNumber(settings.pointsPer5Min + 5)} سکه در ۵ دقیقه
-          </button>
+          <p className="text-xs leading-6">بیننده تا ۵ دقیقه با <bdi>!دریافت</bdi> سکه می‌گیرد. جایزهٔ اولین پیام روز را در تنظیمات تغییر دهید.</p>
         </GlassCard>
 
         {/* Leaderboard (Bot never included) */}
@@ -211,7 +245,7 @@ export function PointsShopPage() {
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
               <Trophy className="w-4 h-4 text-[var(--accent-ink)]" />
-              جدول امتیاز بینندگان
+              لیدربورد بینندگان
             </h2>
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-[var(--text-muted)]">بدون حساب ربات</span>
@@ -219,7 +253,7 @@ export function PointsShopPage() {
                 type="button"
                 onClick={() => setLeaderboardModalOpen(true)}
                 className="glass-btn px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 hover:text-[var(--accent-ink)]"
-                title="نمای تمام‌صفحه جدول امتیاز"
+                title="نمای تمام‌صفحه لیدربورد"
               >
                 <Maximize2 className="w-3 h-3" />
                 بزرگ‌نمایی
@@ -241,7 +275,7 @@ export function PointsShopPage() {
                       <Bdi>{u.username}</Bdi>
                     </div>
                     <div className="text-[10px] text-[var(--text-muted)]">
-                      {formatDurationMinutes(u.watchMinutes)} · استریک {formatFaNumber(u.streakDays)} روز
+                      {formatFaNumber(u.watchMinutes)} دقیقه · استریک {formatFaNumber(u.streakDays)} روز
                     </div>
                   </div>
                 </div>
@@ -257,14 +291,14 @@ export function PointsShopPage() {
         <GlassCard className="lg:col-span-3 space-y-3">
           <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-1.5">
             <ArrowLeftRight className="w-4 h-4 text-[var(--accent-ink)]" />
-            انتقال امتیاز
+            انتقال سکه
           </div>
           <div className="space-y-2.5 text-xs">
             <input
               type="text"
               value={fromUser}
               onChange={(e) => setFromUser(e.target.value)}
-              placeholder="نام کاربر مبدا"
+              placeholder="مبدأ (خالی برای هدیه)"
               dir="ltr"
               className="glass-input w-full rounded-xl px-3 py-2 text-left"
             />
@@ -287,7 +321,7 @@ export function PointsShopPage() {
               onClick={() => transferUserPoints(fromUser, toUser, transferAmt)}
               className="w-full"
             >
-              انتقال سکه
+              {fromUser.trim() ? 'انتقال سکه' : 'هدیه به مقصد'}
             </GlassButton>
           </div>
         </GlassCard>
@@ -382,7 +416,7 @@ export function PointsShopPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
               <ShoppingBag className="w-4 h-4 text-[var(--accent-ink)]" />
-              آیتم‌های فروشگاه امتیاز ({formatFaNumber(shopItems.length)})
+              آیتم‌های فروشگاه سکه ({formatFaNumber(shopItems.length)})
             </div>
             <AmberButton
               onClick={() => setViewerPreviewOpen(true)}
@@ -556,12 +590,12 @@ export function PointsShopPage() {
                     <span className="font-black text-[var(--accent-ink)] tabular-nums">
                       {formatFaNumber(item.cost)} سکه
                     </span>
-                    <GlassButton
+                    {session.isDemo ? <GlassButton
                       onClick={() => redeemShopItemTest(item.id)}
                       className="min-h-[32px] py-1 px-3 text-[11px]"
                     >
                       تست خرید ({formatFaNumber(item.redemptions)})
-                    </GlassButton>
+                    </GlassButton> : <bdi>!خرید {item.id}</bdi>}
                   </div>
                 </div>
               );
@@ -584,7 +618,7 @@ export function PointsShopPage() {
               <div>
                 <h3 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
                   <Trophy className="w-5 h-5 text-[var(--accent-ink)]" />
-                  جدول کامل امتیاز بینندگان کانال
+                  لیدربورد بینندگان کانال
                 </h3>
                 <p className="text-[11px] text-[var(--text-secondary)]">
                   رتبه‌بندی بر اساس سکه‌ی پاتوق، مدت تماشا، پیام‌ها و استریک حضور
@@ -605,7 +639,7 @@ export function PointsShopPage() {
                   type="button"
                   onClick={() => setLeaderboardModalOpen(false)}
                   className="glass-btn w-9 h-9 rounded-full flex items-center justify-center"
-                  aria-label="بستن جدول امتیاز"
+                  aria-label="بستن لیدربورد"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -667,7 +701,7 @@ export function PointsShopPage() {
                           {formatFaNumber(u.points)}
                         </td>
                         <td className="py-2.5 px-2 tabular-nums">
-                          {formatDurationMinutes(u.watchMinutes)}
+                          {formatFaNumber(u.watchMinutes)} دقیقه
                         </td>
                         <td className="py-2.5 px-2 tabular-nums">
                           {formatFaNumber(u.messagesCount)}
@@ -699,7 +733,7 @@ export function PointsShopPage() {
                   پیش‌نمایش فروشگاه از نگاه بیننده
                 </h3>
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  بیننده این کارت‌ها را در صفحه‌ی فروشگاه کانال شما می‌بیند.
+                  این نما آزمایشی است. خرید واقعی از چت انجام می‌شود.
                 </p>
               </div>
 
@@ -776,7 +810,13 @@ export function PointsShopPage() {
         </div>
       )}
 
-      {/* Live Prediction + Viewer Queue */}
+      {!session.isDemo && <GlassCard className="space-y-3 text-sm">
+        <h2>هم‌بازی امشب</h2>
+        <p>صف را باز کنید. هر بیننده با <bdi>!ورودصف</bdi> یک نوبت می‌گیرد. با انتخاب نفر بعد، ربات نامش را در چت صدا می‌زند.</p>
+        {gameError ? <p role="alert">{gameError}</p> : !gamesReady ? <p aria-busy>دریافت وضعیت…</p> :
+        <GlassButton onClick={()=>gameAction('/engagement/queue',{action:queueOpen?'close':'open'})}>{queueOpen?'بستن ورودی صف':'باز کردن صف بازی'}</GlassButton>}
+      </GlassCard>}
+      {(session.isDemo || gamesReady) && <>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <GlassCard className="space-y-4">
           <div className="flex items-center justify-between">
@@ -864,7 +904,7 @@ export function PointsShopPage() {
                 نفر بعدی
               </AmberButton>
               <GlassButton
-                onClick={clearViewerQueue}
+                onClick={()=>{if(confirm('صف بازی پاک شود؟'))clearViewerQueue()}}
                 className="min-h-[32px] px-3 py-1 text-[11px]"
               >
                 پاک‌سازی
@@ -919,6 +959,7 @@ export function PointsShopPage() {
           </div>
         </GlassCard>
       </div>
+      </>}
     </div>
   );
 }

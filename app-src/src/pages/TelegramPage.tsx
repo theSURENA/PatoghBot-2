@@ -1,3 +1,4 @@
+import { PrivateInput } from '../components/PrivateInput';
 import { TelegramLink } from '../components/TelegramLink';
 import React, { useState } from 'react';
 import { Bell, CheckCircle2, Copy, Send, Smartphone } from 'lucide-react';
@@ -58,7 +59,7 @@ export function TelegramPage() {
         </ol>
 
         <div className="flex gap-2">
-          <input
+          <PrivateInput
             type="text"
             dir="ltr"
             value={handleInput}

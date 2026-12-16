@@ -233,7 +233,7 @@ export const patoghApi = {
   getStatus: () => requestApi<Partial<ServiceStatusPayload>>('/api/status'),
 
   getWatchLeaderboard: (channel: string) =>
-    requestApi<{ channel: string; top: {username: string; minutes: number}[] }>(
+    requestApi<{ channel: string; top: {username: string; minutes: number; points: number; streak: number}[] }>(
       `/api/watch/${encodeURIComponent(channel)}`
     ),
 

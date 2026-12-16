@@ -121,6 +121,8 @@ async function data(token) {
     donofa_status: donofaStatus,
     donofa_public: pub,
     donations_source: donofa.hasKey(channelId) ? 'donofa' : (pub ? 'public' : 'unconfigured'),
+    events: db.prepare(`SELECT id,type,username,amount,created_at FROM events WHERE channel_id=?
+      AND type IN ('sub','renew','gift','raid','kicks') ORDER BY id DESC LIMIT 12`).all(channelId),
     last_donation: lastDonation,
     emotes,
     chat,

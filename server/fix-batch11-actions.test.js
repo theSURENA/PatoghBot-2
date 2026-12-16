@@ -256,6 +256,6 @@ test('UI: chat-like list, builder, preview, redeem overlay page wired', () => {
   assert.match(js, /openCpEditor/);
   assert.match(js, /previewCpActions/);
   const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'redeem-overlay.html'), 'utf8');
-  assert.match(page, /redeem-overlay\.js\?v=1/);
+  assert.match(page, /redeem-overlay\.js\?v=2/);
   assert.match(page, /overlay\.css\?v=7/);
 });

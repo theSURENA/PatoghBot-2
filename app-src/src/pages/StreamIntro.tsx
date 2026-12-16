@@ -3,19 +3,20 @@ import { AudioLines, ChevronDown, Gift, House, LayoutDashboard, MessageSquare, S
 import './stream-intro.css';
 
 const scenes = [
-  { name: 'شروع', Icon: House, kicker: 'استریمر هستی؟', title: 'اتاق کنترل', accent: 'استریم', line: 'چت و دونیتت رو همین‌جا، کنار هم داشته باش.' },
+  { name: 'شروع', Icon: House, kicker: 'از اولین پیام تا آخرین رید', title: 'اتاق کنترل', accent: 'استریم', line: 'چت رو مدیریت کن، حمایت‌ها رو ببین و با بیننده‌هات بازی کن.' },
   { name: 'چت', Icon: MessageSquare, kicker: 'چت شلوغ شده؟', title: 'پیام مهم رو', accent: 'پین کن', line: '«بازی بعدی چیه؟» رو بالای چت نگه دار.' },
   { name: 'حمایت', Icon: Gift, kicker: 'وسط بازی کی حمایت کرد؟', title: 'دونیت و', accent: 'گیفت', line: 'حمایت‌ها رو همون لحظه کنار چت ببین.' },
-  { name: 'داک', Icon: LayoutDashboard, kicker: 'مدام پنجره عوض می‌کنی؟', title: 'چت کنار', accent: 'بازی', line: 'از داک پاتوق توی OBS یا Melt جواب بده.' },
+  { name: 'داک', Icon: LayoutDashboard, kicker: 'مدام پنجره عوض می‌کنی؟', title: 'چت کنار', accent: 'بازی', line: 'از داک پاتوق توی OBS یا Meld Studio جواب بده.' },
   { name: 'تلگرام', Icon: Send, kicker: 'از میز دوری؟', title: 'پاتوق توی', accent: 'تلگرام', line: 'از گوشی هم حواست به چت استریمت هست.' },
   { name: 'پاتوق', Icon: Sparkles, kicker: 'این‌جا پاتوق توئه', title: 'همه‌چی', accent: 'یه‌جا', line: 'تو بازی کن، چت و حمایت‌ها جلوی چشمته.' },
 ];
 
 function Display({scene}: {scene: number}) {
-  if (!scene) return null;
+
   const Icon = scenes[scene].Icon;
   return <svg className="si-display" viewBox="0 0 240 120" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round">
     <rect width="240" height="120" rx="5" fill="#180f29" stroke="none" />
+    {scene === 0 && Array.from({length: 17}, (_,i) => <path key={i} className="signal-line" style={{animationDelay: (-i*.31)+'s'}} d={`M${24+i*12} 32v56`} stroke={i%3 ? '#ffc966' : '#ad91ff'} />)}
     {scene === 3 && <>
       <rect x="8" y="10" width="112" height="99" rx="7" fill="#392353" stroke="none"/>
       <AudioLines x={32} y={27} size={64}/>

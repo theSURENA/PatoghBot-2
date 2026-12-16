@@ -32,7 +32,7 @@ function getBalance(channelId, kickUserId) {
 function awardPoints(channelId, kickUserId, username, amount, type = 'earn', note = '') {
   const uid = Number(kickUserId);
   if (!Number.isSafeInteger(uid) || uid <= 0) throw httpError(400, 'شناسه کاربری معتبر نیست');
-  if (!Number.isSafeInteger(amount) || amount < 1) throw httpError(400, 'مقدار امتیاز باید عدد صحیح مثبت باشد');
+  if (!Number.isSafeInteger(amount) || amount < 1) throw httpError(400, 'مقدار سکه باید عدد صحیح مثبت باشد');
   const name = String(username || '').trim().slice(0, 30);
   if (!name) throw httpError(400, 'نام کاربری لازم است');
   const now = Date.now();
@@ -119,23 +119,24 @@ function transfer(channelId, senderId, recipientName, amount) {
   const username = String(recipientName || '').trim().replace(/^@/, '');
   if (!/^[a-z0-9_]{1,30}$/i.test(username)) throw httpError(400, 'نام کاربری مقصد معتبر نیست');
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > MAX_GIFT) {
-    throw httpError(400, `مقدار انتقال باید عدد صحیح بین ۱ تا ${MAX_GIFT} امتیاز باشد`);
+    throw httpError(400, `مقدار انتقال باید عدد صحیح بین ۱ تا ${MAX_GIFT} سکه باشد`);
   }
 
   const movePoints = db.transaction(() => {
     const sender = db.prepare('SELECT username, points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(channelId, senderId);
-    if (!sender) throw httpError(409, 'ابتدا در چت کانال فعالیت کنید تا امتیاز ثبت شود');
+    if (!sender) throw httpError(409, 'ابتدا در چت کانال فعالیت کنید تا سکه ثبت شود');
     const recipient = db.prepare('SELECT kick_user_id, username, points FROM users WHERE channel_id = ? AND username = ? COLLATE NOCASE').get(channelId, username);
     if (!recipient) throw httpError(404, 'کاربر مقصد در این کانال پیدا نشد');
-    if (Number(recipient.kick_user_id) === Number(senderId)) throw httpError(400, 'نمی‌توانید امتیاز را به خودتان منتقل کنید');
+    if (Number(recipient.kick_user_id) === Number(senderId)) throw httpError(400, 'نمی‌توانید سکه را به خودتان منتقل کنید');
     const bot = db.prepare('SELECT kick_user_id FROM bot_account WHERE id = 1').get();
-    if (bot && Number(recipient.kick_user_id) === Number(bot.kick_user_id)) throw httpError(400, 'انتقال امتیاز به ربات مجاز نیست');
-    if (sender.points < amount) throw httpError(409, 'امتیاز کافی برای انتقال ندارید');
+    if (knownBots.isKnownBotUsername(recipient.username) || knownBots.isKnownBotUsername(sender.username)) throw httpError(400,'انتقال برای ربات مجاز نیست');
+    if (bot && Number(recipient.kick_user_id) === Number(bot.kick_user_id)) throw httpError(400, 'انتقال سکه به ربات مجاز نیست');
+    if (sender.points < amount) throw httpError(409, 'سکه کافی برای انتقال ندارید');
     if (recipient.points > Number.MAX_SAFE_INTEGER - amount) throw httpError(409, 'موجودی مقصد بیش از حد مجاز است');
 
     const debit = db.prepare('UPDATE users SET points = points - ? WHERE channel_id = ? AND kick_user_id = ? AND points >= ?')
       .run(amount, channelId, senderId, amount);
-    if (!debit.changes) throw httpError(409, 'امتیاز کافی برای انتقال ندارید');
+    if (!debit.changes) throw httpError(409, 'سکه کافی برای انتقال ندارید');
     db.prepare('UPDATE users SET points = points + ? WHERE channel_id = ? AND kick_user_id = ?').run(amount, channelId, recipient.kick_user_id);
     const addTransaction = db.prepare('INSERT INTO point_transactions (channel_id, kick_user_id, delta, type, note, created_at) VALUES (?, ?, ?, ?, ?, ?)');
     const now = Date.now();
@@ -153,11 +154,12 @@ function adjustPoints(channelId, username, delta, note = '') {
   const name = String(username || '').trim().replace(/^@/, '').slice(0, 30);
   if (!name) throw httpError(400, 'نام کاربری لازم است');
   if (!Number.isSafeInteger(delta) || delta === 0 || Math.abs(delta) > 1000000) {
-    throw httpError(400, 'مقدار تغییر امتیاز باید عدد صحیح غیرصفر (حداکثر ۱٬۰۰۰٬۰۰۰) باشد');
+    throw httpError(400, 'مقدار تغییر سکه باید عدد صحیح غیرصفر (حداکثر ۱٬۰۰۰٬۰۰۰) باشد');
   }
   const user = db.prepare('SELECT kick_user_id, username, points FROM users WHERE channel_id = ? AND username = ? COLLATE NOCASE')
     .get(channelId, name);
-  if (!user) throw httpError(404, 'این کاربر هنوز در این کانال امتیازی ندارد');
+  if (!user) throw httpError(404, 'این کاربر هنوز در این کانال سکه‌ای ندارد');
+  if (knownBots.isKnownBotUsername(user.username)) throw httpError(400,'تغییر سکه ربات مجاز نیست');
   const applied = delta > 0 ? delta : -Math.min(user.points, -delta);
   if (applied !== 0) {
     const now = Date.now();

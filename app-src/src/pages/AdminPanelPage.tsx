@@ -1,3 +1,5 @@
+import { RaidReviews } from './StreamTools';
+import { requestAdmin } from '../api/admin';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -30,7 +32,7 @@ import {
   Users,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
-import type { AdminBroadcast, DirectoryStreamer } from '../types/patogh';
+import type { AdminBroadcast } from '../types/patogh';
 import { formatFaNumber, formatToman } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
 import { PatoghLogo } from '../components/ui/PatoghLogo';
@@ -89,8 +91,7 @@ export function AdminPanelPage() {
     bugReports,
     markBugReviewed,
     directoryStreamers,
-    addDirectoryStreamer,
-    removeDirectoryStreamer,
+    adminSessionToken, showToast,
     adminLogs,
     adminBotAccountConnected,
     toggleAdminBotAccount,
@@ -119,11 +120,7 @@ export function AdminPanelPage() {
   const [ticketReplies, setTicketReplies] = useState<Record<string, string>>({});
 
   const [dirQuery, setDirQuery] = useState('');
-  const [dirName, setDirName] = useState('');
   const [dirHandle, setDirHandle] = useState('');
-  const [dirPlatform, setDirPlatform] = useState<DirectoryStreamer['platform']>('kick');
-  const [dirCategory, setDirCategory] = useState('Just Chatting');
-  const [dirIsLive, setDirIsLive] = useState(false);
 
   const [logLevelFilter, setLogLevelFilter] = useState<'all' | 'info' | 'warn' | 'error'>('all');
 
@@ -167,18 +164,11 @@ export function AdminPanelPage() {
     [adminLogs, logLevelFilter]
   );
 
-  const handleAddDirectory = async (e: React.FormEvent) => {
-    e.preventDefault();
-    await addDirectoryStreamer({
-      displayName: dirName,
-      handle: dirHandle,
-      platform: dirPlatform,
-      category: dirCategory.trim() || 'گفت‌وگو',
-      isLive: dirIsLive,
-    });
-    setDirName('');
+  const changeBadge = async (slug:string,enabled:boolean) => {
+    const res = await requestAdmin('/admin/api/directory/badge',{method:'POST',body:JSON.stringify({slug,enabled})},adminSessionToken);
+    if(!res.ok) return showToast(res.error || 'نشان تغییر نکرد.','error');
+    await refreshAdminData();
     setDirHandle('');
-    setDirIsLive(false);
   };
 
   const handleKeySubmit = async (e: React.FormEvent) => {
@@ -896,57 +886,14 @@ export function AdminPanelPage() {
             <GlassCard className="lg:col-span-4 space-y-3.5">
               <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
                 <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
-                افزودن به دایرکتوری فارسی
+                نشان استریمر مهمان
               </h3>
-              <p className="text-[11px] text-[var(--text-muted)] leading-5">
-                برای کانال‌های <Bdi>Twitch</Bdi> عمداً هیچ آمار یا عدد فالوور/بیننده‌ای ذخیره و نمایش داده نمی‌شود.
-              </p>
-              <form onSubmit={handleAddDirectory} className="space-y-2.5">
-                <input
-                  type="text"
-                  value={dirName}
-                  onChange={(e) => setDirName(e.target.value)}
-                  placeholder="نام نمایشی استریمر"
-                  className="glass-input w-full rounded-xl px-3 py-2 text-xs"
-                />
-                <input
-                  type="text"
-                  value={dirHandle}
-                  onChange={(e) => setDirHandle(e.target.value)}
-                  placeholder="آیدی کانال (مثلاً streamer_fa)"
-                  dir="ltr"
-                  className="glass-input w-full rounded-xl px-3 py-2 text-xs text-left"
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={dirPlatform}
-                    onChange={(e) => setDirPlatform(e.target.value as DirectoryStreamer['platform'])}
-                    className="glass-input rounded-xl px-3 py-2 text-xs"
-                  >
-                    <option value="kick">سرویس اصلی</option>
-                    <option value="twitch">Twitch (بدون آمار)</option>
-                  </select>
-                  <input
-                    type="text"
-                    value={dirCategory}
-                    onChange={(e) => setDirCategory(e.target.value)}
-                    placeholder="دسته‌بندی"
-                    className="glass-input rounded-xl px-3 py-2 text-xs"
-                  />
-                </div>
-                <label className="flex items-center justify-between text-xs glass-panel rounded-xl px-3 py-2">
-                  <span>اکنون در حال پخش؟</span>
-                  <SwitchToggle
-                    checked={dirIsLive}
-                    onChange={() => setDirIsLive((v) => !v)}
-                    label="وضعیت آنلاین استریمر دایرکتوری"
-                  />
-                </label>
-                <AmberButton type="submit" className="w-full text-xs">
-                  <Plus className="w-3.5 h-3.5" />
-                  ثبت در دایرکتوری
-                </AmberButton>
+              <p className="text-xs leading-6">برای اعضای دایرکتوری، نام دقیق کانال را بررسی کنید. نشان بنفش در چت سایر کانال‌ها دیده می‌شود. برداشتن نشان دستی روی تشخیص خودکار استریمرها اثری ندارد.</p>
+              <form className="space-y-3" onSubmit={e=>{e.preventDefault();void changeBadge(dirHandle.trim(),true)}}>
+                <input className="glass-input w-full rounded-xl p-2" dir="ltr" placeholder="شناسه در دایرکتوری" required value={dirHandle} onChange={e=>setDirHandle(e.target.value)}/>
+                <AmberButton type="submit">اعطای نشان</AmberButton>
               </form>
+              <RaidReviews/>
             </GlassCard>
 
             <GlassCard className="lg:col-span-8 space-y-3.5">
@@ -994,14 +941,7 @@ export function AdminPanelPage() {
                       >
                         {d.platform === 'kick' ? 'سرویس اصلی' : d.platform}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => void removeDirectoryStreamer(d.id)}
-                        className="p-1.5 rounded-lg hover:bg-rose-500/15 text-rose-400"
-                        aria-label="حذف از دایرکتوری"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <GlassButton onClick={()=>void changeBadge(d.id,!d.manualBadge)}>{d.manualBadge?'برداشتن نشان دستی':'اعطای نشان'}</GlassButton>
                     </div>
                   </div>
                 ))}

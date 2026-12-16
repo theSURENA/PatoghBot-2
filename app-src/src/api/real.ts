@@ -74,7 +74,7 @@ export function mapDonations(items: any[] = [], streamStartedAt?: number | null)
 export function mapLeaderboard(items: any[] = []): LeaderboardUser[] {
   return items.map((u, i) => ({
     rank: i + 1, username: u.username || '', points: u.points || 0,
-    watchMinutes: u.watch_minutes || 0, messagesCount: 0, streakDays: u.streak_days || 0,
+    watchMinutes: u.watch_minutes || 0, messagesCount: u.message_count || 0, streakDays: u.streak_days || 0,
   }));
 }
 
@@ -91,7 +91,7 @@ export function mapModerators(items: any[] = []): ModeratorItem[] {
   return items.map((m) => ({
     id: String(m.kick_user_id ?? m.id), username: m.username || '',
     displayName: m.username || '', addedAt: m.added_at ? faTime(m.added_at) : '—',
-    canEditCommands: true, canManageRaffle: true, canViewDonations: true,
+    canEditCommands: m.edit_commands !== 0, canManageRaffle: m.manage_raffle !== 0, canViewDonations: true,
   } as unknown as ModeratorItem));
 }
 

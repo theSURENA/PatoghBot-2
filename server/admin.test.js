@@ -238,9 +238,9 @@ test('turning off a global feature flag disables it for ALL streamers, and turni
   db.prepare('INSERT OR REPLACE INTO users (channel_id, kick_user_id, username, points, first_seen, last_seen) VALUES (?, ?, ?, 30, ?, ?)')
     .run(B, 501, 'viewer1', now, now);
 
-  // Baseline: !امتیاز works on both A and B
-  await bot.runCommand(A, { id: 501, username: 'viewer1', badges: [] }, '!امتیاز');
-  await bot.runCommand(B, { id: 501, username: 'viewer1', badges: [] }, '!امتیاز');
+  // Baseline: !سکه works on both A and B
+  await bot.runCommand(A, { id: 501, username: 'viewer1', badges: [] }, '!سکه');
+  await bot.runCommand(B, { id: 501, username: 'viewer1', badges: [] }, '!سکه');
   assert.equal(chatReplies.length, 2);
 
   // Disable loyalty globally
@@ -251,8 +251,8 @@ test('turning off a global feature flag disables it for ALL streamers, and turni
   assert.equal(off.status, 200);
 
   chatReplies.length = 0;
-  await bot.runCommand(A, { id: 501, username: 'viewer1', badges: [] }, '!امتیاز');
-  await bot.runCommand(B, { id: 501, username: 'viewer1', badges: [] }, '!امتیاز');
+  await bot.runCommand(A, { id: 501, username: 'viewer1', badges: [] }, '!سکه');
+  await bot.runCommand(B, { id: 501, username: 'viewer1', badges: [] }, '!سکه');
   assert.equal(chatReplies.length, 0, 'Loyalty commands must not reply for ANY channel when global flag is OFF');
 
   // Also test onChat point earning is disabled globally when loyalty flag is OFF
@@ -273,8 +273,8 @@ test('turning off a global feature flag disables it for ALL streamers, and turni
 
   // Restore loyalty globally -> works again for both streamers
   await httpCall('PATCH', '/admin/api/flags/loyalty', { headers: authHeaders, body: { enabled: true } });
-  await bot.runCommand(A, { id: 501, username: 'viewer1', badges: [] }, '!امتیاز');
-  await bot.runCommand(B, { id: 501, username: 'viewer1', badges: [] }, '!امتیاز');
+  await bot.runCommand(A, { id: 501, username: 'viewer1', badges: [] }, '!سکه');
+  await bot.runCommand(B, { id: 501, username: 'viewer1', badges: [] }, '!سکه');
   assert.equal(chatReplies.length, 2);
 });
 

@@ -7,26 +7,29 @@ function activeRaffle(channelId) {
   const row = db.prepare("SELECT * FROM raffles WHERE channel_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1").get(channelId);
   if (!row) return null;
   const entries = db.prepare('SELECT kick_user_id, username, created_at FROM raffle_entries WHERE raffle_id = ? ORDER BY created_at ASC').all(row.id);
-  return { ...row, entries_count: entries.length, entries };
+  return { ...row, ...JSON.parse(row.rules || "{}"), entries_count: entries.length, entries };
 }
 
 function listRaffles(channelId, limit = 10) {
   const rows = db.prepare('SELECT * FROM raffles WHERE channel_id = ? ORDER BY id DESC LIMIT ?').all(channelId, limit);
   return rows.map((r) => ({
-    ...r,
+    ...r, ...JSON.parse(r.rules || '{}'), winners: JSON.parse(r.winners || '[]'),
     entries_count: db.prepare('SELECT COUNT(*) AS n FROM raffle_entries WHERE raffle_id = ?').get(r.id).n,
   }));
 }
 
-function createRaffle(channelId, { title, keyword } = {}) {
+function createRaffle(channelId, { title, keyword, winnerCount = 1, weightingMode = 'equal', excludePreviousWinners = false } = {}) {
+  if (!Number.isInteger(winnerCount) || winnerCount < 1 || winnerCount > 10 || !['equal','points','sub-2x'].includes(weightingMode))
+    throw httpError(400, 'قوانین قرعه‌کشی نامعتبر است.');
+  const rules = JSON.stringify({winnerCount, weightingMode, excludePreviousWinners: !!excludePreviousWinners});
   const cleanTitle = String(title || '').trim().slice(0, 100);
   if (!cleanTitle) throw httpError(400, 'عنوان قرعه‌کشی لازم است');
   const cleanKeyword = String(keyword || 'شرکت').trim().replace(/^[!؟?]/, '').slice(0, 30) || 'شرکت';
   const now = Date.now();
   const id = db.transaction(() => {
     db.prepare("UPDATE raffles SET status = 'closed', ended_at = ? WHERE channel_id = ? AND status = 'open'").run(now, channelId);
-    const r = db.prepare('INSERT INTO raffles (channel_id, title, keyword, status, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(channelId, cleanTitle, cleanKeyword, 'open', now);
+    const r = db.prepare('INSERT INTO raffles (channel_id, title, keyword, status, created_at, rules) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(channelId, cleanTitle, cleanKeyword, 'open', now, rules);
     return Number(r.lastInsertRowid);
   })();
   const active = activeRaffle(channelId);
@@ -54,12 +57,36 @@ function drawRaffle(channelId, raffleId) {
   if (!r) throw httpError(404, 'قرعه‌کشی پیدا نشد');
   const entries = db.prepare('SELECT kick_user_id, username FROM raffle_entries WHERE raffle_id = ? ORDER BY created_at ASC').all(r.id);
   if (!entries.length) throw httpError(409, 'هنوز کسی در قرعه‌کشی شرکت نکرده است');
-  const pick = entries[crypto.randomInt(entries.length)];
+  if (r.status !== 'open') throw httpError(409, 'این دور به پایان رسیده است.');
+  const rules = JSON.parse(r.rules || '{}');
+  const excluded = new Set();
+  if (rules.excludePreviousWinners) {
+    for (const old of db.prepare("SELECT winner_id,winners FROM raffles WHERE channel_id=? AND winner_id IS NOT NULL").all(channelId)) {
+      excluded.add(old.winner_id);
+      for (const winner of JSON.parse(old.winners || '[]')) excluded.add(winner.kick_user_id);
+    }
+  }
+  const points = db.prepare('SELECT points FROM users WHERE channel_id=? AND kick_user_id=?');
+  const badges = db.prepare('SELECT badges FROM chat_messages WHERE channel_id=? AND sender_id=? ORDER BY created_at DESC LIMIT 1');
+  const pool = entries.filter(e => !excluded.has(e.kick_user_id)).map(entry => {
+    let weight = 1;
+    if (rules.weightingMode === 'points') weight = Math.max(1, Math.round((points.get(channelId,entry.kick_user_id)?.points || 0)/3000));
+    if (rules.weightingMode === 'sub-2x' && /"(subscriber|moderator)"/i.test(badges.get(channelId, entry.kick_user_id)?.badges || '')) weight = 2;
+    return {entry, weight};
+  });
+  if (!pool.length) throw httpError(409, 'همهٔ شرکت‌کنندگان قبلاً برنده شده‌اند.');
+  const winners = [];
+  while (pool.length && winners.length < (rules.winnerCount || 1)) {
+    let roll = crypto.randomInt(pool.reduce((n,e) => n + e.weight, 0));
+    const idx = pool.findIndex(e => (roll -= e.weight) < 0);
+    winners.push(pool.splice(idx, 1)[0].entry);
+  }
+  const pick = winners[0];
   const now = Date.now();
-  db.prepare("UPDATE raffles SET status = 'drawn', winner_id = ?, winner_username = ?, ended_at = ? WHERE id = ?")
-    .run(pick.kick_user_id, pick.username, now, r.id);
+  db.prepare("UPDATE raffles SET status = 'drawn', winner_id = ?, winner_username = ?, ended_at = ?, winners=? WHERE id = ?")
+    .run(pick.kick_user_id, pick.username, now, JSON.stringify(winners), r.id);
   realtime.publish(channelId, 'raffle', null);
-  return { ...r, status: 'drawn', winner_id: pick.kick_user_id, winner_username: pick.username, ended_at: now, entries_count: entries.length };
+  return { ...r, winners, status: 'drawn', winner_id: pick.kick_user_id, winner_username: pick.username, ended_at: now, entries_count: entries.length };
 }
 
 function closeRaffle(channelId, raffleId) {
