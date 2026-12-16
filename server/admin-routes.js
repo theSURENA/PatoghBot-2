@@ -431,8 +431,8 @@ router.post('/api/directory/badge',(req,res)=>{
   const slug = str(req.body?.slug,64).toLowerCase();
   if (!/^[a-z0-9_-]+$/.test(slug) || directory.isExcluded(slug) || knownBots.isKnownBotUsername(slug) ||
       typeof req.body.enabled !== 'boolean') throw httpError(400,'این شناسه مجاز نیست.');
-  if (!db.prepare('UPDATE directory_streamers SET manual_badge=? WHERE slug=?').run(+req.body.enabled,slug).changes)
-    throw httpError(404,'شناسه در دایرکتوری پیدا نشد.');
+  if (!db.prepare('UPDATE directory_streamers SET manual_badge=? WHERE slug=? AND kick_url IS NOT NULL').run(+req.body.enabled,slug).changes)
+    throw httpError(404,'شناسه در فهرست کانال‌های تأییدشده پیدا نشد.');
   directory.refreshGuestIndex();
   adminStore.recordAudit(req.adminActor,'directory_badge',slug,req.body.enabled?'اعطای نشان':'برداشتن نشان دستی',clientIp(req));
   res.json({ok:true});

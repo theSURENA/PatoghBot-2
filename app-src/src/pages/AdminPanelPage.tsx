@@ -888,7 +888,7 @@ export function AdminPanelPage() {
                 <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
                 نشان استریمر مهمان
               </h3>
-              <p className="text-xs leading-6">برای اعضای دایرکتوری، نام دقیق کانال را بررسی کنید. نشان بنفش در چت سایر کانال‌ها دیده می‌شود. برداشتن نشان دستی روی تشخیص خودکار استریمرها اثری ندارد.</p>
+              <p className="text-xs leading-6">برای اعضای دایرکتوری، نام دقیق کانال را بررسی کنید. تیک طلایی روی نشان بنفش مهمان در چت و داک کانال‌های دیگر ظاهر می‌شود. برداشتن نشان دستی روی تشخیص خودکار استریمرها اثری ندارد.</p>
               <form className="space-y-3" onSubmit={e=>{e.preventDefault();void changeBadge(dirHandle.trim(),true)}}>
                 <input className="glass-input w-full rounded-xl p-2" dir="ltr" placeholder="شناسه در دایرکتوری" required value={dirHandle} onChange={e=>setDirHandle(e.target.value)}/>
                 <AmberButton type="submit">اعطای نشان</AmberButton>

@@ -19,13 +19,15 @@ const badges = {
   level: ['لول', TrendingUp, '#ffd166'],
 } as const;
 
-export function Badges({items, hidden, level}: {items: ChatBadge[]; hidden?: ChatBadge[]; level?: number | null}) {
+export function Badges({items, hidden, level, endorsed}: {endorsed?:boolean; items: ChatBadge[]; hidden?: ChatBadge[]; level?: number | null}) {
   return <>{items.map(key => {
     if (!badges[key] || hidden?.includes(key)) return null;
     const [label, Icon, color] = badges[key];
     return <span key={key} style={{color, borderColor: color+'77', background: key==='guest' ? '#4a2670' : '#191520'}}
       className="inline-flex items-center gap-1 border rounded-full px-1.5 text-[10px] leading-5 font-bold mx-0.5">
-      <Icon size={13}/>{key==='level' && level ? `لول ${level.toLocaleString('fa-IR')}` : label}
+      {key==='guest' && endorsed
+        ? <span title="نشان استریمر از پشتیبانی پاتوق" aria-label="تأیید پاتوق"><BadgeCheck size={15} color="#ffc966"/></span>
+        : <Icon size={13}/>}{key==='level' && level ? `لول ${level.toLocaleString('fa-IR')}` : label}
     </span>;
   })}</>;
 }

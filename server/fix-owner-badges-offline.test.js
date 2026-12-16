@@ -21,12 +21,15 @@ const directory = require('./streamer-directory');
 const { updateSettings } = require('./channels');
 const now = Date.now();
 const C = 7101;
+const excludedFixture = 'fixture_pb_excluded_7101';
+directory.EXCLUDED_SLUGS.add(excludedFixture);
+test.after(() => directory.EXCLUDED_SLUGS.delete(excludedFixture));
 db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)').run(C, 'fictional_channel', 'fictional_channel', now);
 db.prepare('INSERT INTO bot_account (id, kick_user_id, username, access_token, token_expires_at, updated_at) VALUES (1, ?, ?, ?, ?, ?)')
   .run(900, 'PatoghKickBot', 'bot-token', now + 3600e3, now);
 stream.setState(C, { is_live: false });
 db.prepare(`INSERT INTO users (channel_id, kick_user_id, username, points, experience, first_seen, last_seen)
-  VALUES (?, ?, ?, ?, ?, ?, ?)`).run(C, 4242, 'thesurena', 50, 350, now, now);
+  VALUES (?, ?, ?, ?, ?, ?, ?)`).run(C, 4242, excludedFixture, 50, 350, now, now);
 db.prepare(`INSERT INTO users (channel_id, kick_user_id, username, points, experience, first_seen, last_seen)
   VALUES (?, ?, ?, ?, ?, ?, ?)`).run(C, 5555, 'fictional_viewer', 10, 120, now, now);
 
@@ -36,14 +39,14 @@ const row = (sender_id, username, badges = '[]') => ({
 });
 
 test('excluded owner keeps real badges + level, no guest badge, not in directory', () => {
-  const view = bot.toChatView(row(4242, 'thesurena', JSON.stringify([{ type: 'moderator' }, { type: 'og' }])));
+  const view = bot.toChatView(row(4242, excludedFixture, JSON.stringify([{ type: 'moderator' }, { type: 'og' }])));
   const types = view.badges.map((b) => b.type);
   assert.ok(types.includes('moderator'));
   assert.ok(types.includes('og'));
   assert.ok(types.includes('level'));
   assert.equal(view.level, 4);
   assert.equal(view.guest_streamer, false);
-  assert.ok(!directory.listDirectory({ limit: 500 }).items.some((i) => i.slug === 'thesurena'));
+  assert.ok(!directory.listDirectory({ limit: 500 }).items.some((i) => i.slug === excludedFixture));
 });
 
 test('level badge number follows experience', () => {

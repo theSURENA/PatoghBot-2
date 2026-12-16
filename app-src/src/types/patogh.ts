@@ -55,6 +55,7 @@ export interface ChatMessage {
   text: string;
   timestampMs: number;
   badges: ChatBadge[];
+  guestEndorsed?: boolean;
   level?: number | null;
   pinned?: boolean;
   deleted?: boolean;

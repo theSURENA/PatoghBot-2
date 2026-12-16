@@ -238,6 +238,18 @@ test('admin directory endpoints: auth-gated, counts honest, manual refresh audit
   assert.equal(search.json.items.length, 1);
   assert.equal(search.json.items[0].slug, 'fictional_kick_only');
 
+  const slug = search.json.items[0].slug;
+  for (const enabled of [true,false]) {
+    const result = await httpCall('POST','/admin/api/directory/badge',{headers:auth,body:{slug,enabled}});
+    assert.equal(result.status,200);
+    const saved = await httpCall('GET','/admin/api/directory?q=kick_only',{headers:auth});
+    assert.equal(saved.json.items[0].manual_badge,enabled);
+    const guest = directory.guestFields(slug,{ownerSlug:'fixture_other_channel'});
+    assert.equal(guest.guest_streamer,true);
+    assert.equal(!!guest.guest_endorsed,enabled);
+    assert.equal(directory.guestFields(slug,{ownerSlug:slug}).guest_streamer,false);
+  }
+
   const ov = await httpCall('GET', '/admin/api/overview', { headers: auth });
   assert.equal(ov.json.streamers.total, 3, 'legacy total = registered accounts');
   assert.equal(ov.json.streamers.registered, 3);

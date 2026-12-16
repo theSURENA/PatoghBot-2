@@ -166,6 +166,7 @@ function mapMonitorChat(rows: any[]): ChatMessage[] {
       text: String(m.content || ''),
       timestampMs: Number(m.created_at) || Date.now(),
       badges,
+      guestEndorsed: m.guest_endorsed === true,
       level: typeof m.level === 'number' ? m.level : null,
       replyTo: m.reply_to_username
         ? { username: String(m.reply_to_username), text: String(m.reply_to_content || '') }
@@ -673,7 +674,7 @@ export function ObsMonitorDockPreview({
                 <span className={`text-[10px] ml-1.5 tabular-nums ${palette.textMuted}`}>
                   {formatLocalTimeFa(msg.timestampMs)}
                 </span>
-                {effective.showBadges && <Badges items={msg.badges} hidden={effective.hiddenBadges} level={msg.level}/>}
+                {effective.showBadges && <Badges items={msg.badges} hidden={effective.hiddenBadges} level={msg.level} endorsed={msg.guestEndorsed}/>}
                 <span className="font-extrabold ml-1.5" style={{ color: msg.nameColor }}>
                   {msg.displayName}:
                 </span>

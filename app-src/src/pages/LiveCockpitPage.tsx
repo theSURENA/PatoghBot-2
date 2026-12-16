@@ -431,7 +431,7 @@ export function LiveCockpitPage() {
                       </div>
                     )}
                     <div className="text-xs sm:text-sm leading-6 flex flex-wrap items-center gap-1.5">
-                      <Badges items={msg.badges} hidden={obsDockConfig.hiddenBadges} level={msg.level}/>
+                      <Badges items={msg.badges} hidden={obsDockConfig.hiddenBadges} level={msg.level} endorsed={msg.guestEndorsed}/>
                       <bdi className="font-bold" style={{color:msg.nameColor}}>{msg.displayName || msg.username}</bdi>
                       <span className="text-[var(--text-primary)] break-words">
                         <bdi dir="auto"><ChatMessageText text={msg.text} /></bdi>

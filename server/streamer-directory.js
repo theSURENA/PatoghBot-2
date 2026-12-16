@@ -400,13 +400,13 @@ let guestIndex = new Map();
 function refreshGuestIndex() {
   try {
     const rows = db.prepare(
-      'SELECT slug, is_live, last_viewers FROM directory_streamers WHERE kick_url IS NOT NULL',
+      'SELECT slug, is_live, last_viewers, manual_badge FROM directory_streamers WHERE kick_url IS NOT NULL',
     ).all();
     const next = new Map();
     for (const r of rows) {
       const slug = cleanSlug(r.slug);
       if (slug && !isExcluded(slug) && !knownBots.isKnownBotUsername(slug)) {
-        next.set(slug, { live: Boolean(r.is_live), viewers: Number(r.last_viewers) || 0 });
+        next.set(slug, { manual: Boolean(r.manual_badge), live: Boolean(r.is_live), viewers: Number(r.last_viewers) || 0 });
       }
     }
     guestIndex = next;
@@ -445,6 +445,7 @@ function guestFields(username, { senderId = null, ownerId = null, ownerSlug = ''
   return {
     guest_streamer: true,
     guest_live: info.live,
+    ...(guestIndex.get(info.slug)?.manual ? { guest_endorsed: true } : {}),
     guest_viewers: info.live ? info.viewers : null,
     guest_slug: info.slug,
   };
