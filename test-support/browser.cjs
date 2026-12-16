@@ -130,9 +130,25 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     page.on('pageerror', err => errors.push(err.message));
     await page.goto(origin);
     await page.locator('.lp-room').waitFor();
-    assert.equal(await page.locator('h1').textContent(), 'اتاق کنترل استریم');
-    assert.match(await page.locator('.lp-hero').innerText(), /فارسی، مخصوص استریمر ایرانی/);
-    assert.equal(await page.locator('.lp-hero button').count(), 1);
+    await page.locator('.si-copy').waitFor();
+    assert.equal(await page.locator('.si-copy h1').textContent(), 'اتاق کنترل استریم');
+    assert.match(await page.locator('.si-copy').innerText(), /استریمر هستی/);
+    assert.equal(await page.locator('.si-actions .lp-cta').count(), 1);
+    const intro = page.locator('.si-stage');
+    await page.waitForFunction(() => document.querySelector('.si-art img')?.naturalWidth > 0);
+    assert.equal(await intro.evaluate(el => getComputedStyle(el).position), mobile ? 'static' : 'sticky');
+    for (const i of [1, 2, 3, 4, 5, 0]) {
+      if (mobile) await intro.locator('.si-steps button').nth(i).tap();
+      else await intro.evaluate((el, i) => {
+        const track = el.parentElement;
+        const distance = track.offsetHeight - el.offsetHeight;
+        window.scrollBy({ top: track.getBoundingClientRect().top - parseFloat(getComputedStyle(el).top) + distance * i / 5, behavior: 'instant' });
+      }, i);
+      await page.locator(`.si-stage[data-scene="${i}"]`).waitFor();
+      assert.equal(await intro.locator('.si-steps button').nth(i).getAttribute('aria-pressed'), 'true');
+      assert.equal(await intro.locator('.si-display').count(), i ? 1 : 0);
+    }
+    assert.doesNotMatch(await intro.innerText(), /kick|بدون VPN|@/i);
     assert.equal(await page.locator('.lp-room').count(), 1);
     assert.doesNotMatch(await page.locator('main').innerText(), /ویجت|صف آهنگ|کاکپیت/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
@@ -239,7 +255,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   check('catalog', [...catalog.groups, ...catalog.features].flatMap(f => [f.name_fa, f.note_fa]).join('\n'));
   await page.goto(origin);
   await page.locator('.lp-faq details').first().waitFor({ state: 'attached' });
-  assert.equal(await page.locator('h1').textContent(), 'اتاق کنترل استریم');
+  assert.equal(await page.locator('.si-copy h1').textContent(), 'اتاق کنترل استریم');
   await snapshot('landing + FAQ');
   for (const [route, group, count] of [['login', 'روش ورود', 3], ['public', 'بخش‌های عمومی', 7]]) {
     await page.goto(origin + '/#/' + route);

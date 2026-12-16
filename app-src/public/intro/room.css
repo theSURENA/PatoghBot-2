@@ -1,0 +1,84 @@
+.si-track { position:relative; isolation:isolate; background:linear-gradient(transparent,#0c0a12 85%); }
+.si-stage {
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+  min-height:calc(100svh - 90px); padding:10px 0 22px;
+  background:radial-gradient(ellipse 38% 50% at 27% 47%,#45235d77,transparent);
+}
+.si-main {
+  margin:auto; display:grid; grid-template-columns:46% 54%; align-items:center;
+  width:min(92%,1210px);
+}
+.si-copy { position:relative; z-index:1; padding-right:5%; }
+.si-kicker { display:flex; align-items:center; gap:10px; color:#ffc966; font-size:clamp(18px,1.65vw,24px); font-weight:700; }
+.lp .si-copy h1 { font-size:clamp(42px,5.3vw,74px); margin:14px 0; line-height:1.42; }
+.si-line { color:#cec6d6; font-size:clamp(17px,1.55vw,22px); text-wrap:balance; min-height:1.9em; }
+.si-actions { display:flex; white-space:nowrap; align-items:center; gap:clamp(16px,2.3vw,36px); margin-top:24px; }
+.lp .si-actions .lp-cta { margin:0; }
+.lp .si-actions button+button { color:#e5dcee; font-size:17px; }
+.si-art {
+  position:relative; width:min(100%,73svh); aspect-ratio:1; justify-self:center;
+  color:#ffce72; transform-origin:58% 40%;
+}
+.si-art img { display:block; width:100%; height:auto; }
+.si-art::after {
+  content:''; position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(ellipse 29% 22% at 58% 40%,#a473ff4a,transparent);
+}
+[data-scene="0"] .si-art::after, [data-scene="2"] .si-art::after { background:radial-gradient(ellipse 28% 20% at 58% 40%,#ffa32333,transparent); }
+.si-display {
+  position:absolute; left:39.55%; top:27.65%; width:38.3%; height:19%;
+  transform-origin:0 0; transform:matrix(1,.135,-.036,1,0,0);
+  clip-path:polygon(0 0,100% 0,100% 100%,17% 100%,15% 86%,10% 82%,9% 76%,0 80%);
+}
+.si-fallback { width:45%; height:45%; position:absolute; inset:27.5%; }
+.si-steps { display:flex; width:min(90%,640px); margin:12px auto 0; }
+.lp .si-steps button {
+  flex:1; position:relative; color:#b6afbf; min-height:52px; border-top:1px solid #ffffff26;
+  font-size:16px; gap:7px;
+}
+.si-steps button::before { content:''; position:absolute; top:-2px; width:0; height:3px; background:#f5b544; border-radius:6px; }
+.si-steps button[aria-pressed=true]::before { width:100%; box-shadow:0 0 14px #f5b54488; }
+.lp .si-steps button:is(:hover,[aria-pressed=true]) { color:#ffc966; }
+@media (max-width:759px) {
+  .si-stage { min-height:calc(100svh - 70px); padding:12px 0; background:radial-gradient(ellipse 65% 33% at 50% 60%,#45235d66,transparent); }
+  .si-main { display:flex; flex-direction:column; width:96%; gap:10px; }
+  .si-copy { text-align:center; padding:0; }
+  .si-kicker,.si-actions { justify-content:center; }
+  .lp .si-copy h1 { font-size:clamp(34px,10.8vw,54px); margin:4px 0; }
+  .si-line { min-height:0; font-size:clamp(15px,4.2vw,18px); }
+  .si-art { width:min(93vw,49svh,450px); }
+  .si-actions { margin-top:16px; }
+  .lp .si-actions button+button { font-size:15px; gap:3px; }
+  .lp .si-actions .lp-cta { padding-inline:16px; gap:10px; min-height:46px; font-size:16px; }
+  .lp .si-steps button { flex-direction:column; font-size:14px; gap:2px; padding-top:8px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  @media (min-width:760px) and (min-height:570px), (max-width:759px) and (min-height:640px) {
+    .si-track::after { content:''; display:block; height:145svh; }
+    .si-stage { position:sticky; top:32px; }
+  }
+  .si-track[data-lite=false] .si-art { transition:transform .6s cubic-bezier(.22,.8,.22,1); }
+  .si-track[data-lite=false] :is([data-scene="1"],[data-scene="3"]) .si-art { transform:scale(1.09); }
+  .si-track[data-lite=false] [data-scene="2"] .si-art { transform:translateY(-2%) scale(1.04); }
+  .si-track[data-lite=false] .si-message>div { animation:si-rise .32s ease-out; }
+  .si-track[data-lite=false] .si-display { animation:si-light .35s ease-out; }
+  .si-steps button::before { transition:width .24s; }
+}
+@keyframes si-rise { from { opacity:.35; translate:0 8px; } }
+@keyframes si-light { from { opacity:.15; } }
+/* Trace the outer edge of the diorama so the page glow stays visible around it. */
+.si-art img {
+  clip-path:polygon(3.5% 20%,4% 17%,5% 16%,38% 5.9%,40% 5.8%,95% 14.4%,96.5% 15.6%,96.5% 74%,73% 91.5%,35% 94.3%,3% 78%,3% 73.5%,3.5% 73%);
+}
+@media (min-width:760px) {
+  .lp .si-copy h1 em { display:block; width:fit-content; }
+}
+@media (max-width:980px) {
+  .lp .si-actions .lp-cta { font-size:16px; padding-inline:15px; gap:9px; }
+  .si-actions { gap:14px; }
+}
+@media (max-width:360px) {
+  .lp .si-actions .lp-cta { font-size:15px; padding-inline:12px; }
+  .lp .si-actions button+button { font-size:14px; }
+  .si-actions { gap:10px; }
+}
