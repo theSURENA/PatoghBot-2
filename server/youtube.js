@@ -115,7 +115,7 @@ function rankResults(query, items, { maxDurationSec = 600, limit = 8 } = {}) {
 }
 
 function parseDurationText(text) {
-  const parts = String(text || '').trim().split(':').map((p) => Number(p));
+  const parts = String(text || '').replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16)).trim().split(':').map((p) => Number(p));
   if (!parts.length || parts.some((p) => !Number.isFinite(p))) return null;
   return parts.reduce((acc, p) => acc * 60 + p, 0);
 }
@@ -132,7 +132,7 @@ const runsText = (node) => (node?.runs || []).map((r) => r.text || '').join('')
   || node?.simpleText || '';
 
 function collectVideoRenderers(node, out, depth = 0) {
-  if (!node || typeof node !== 'object' || depth > 14) return;
+  if (!node || typeof node !== 'object' || depth > 32) return;
   if (node.videoRenderer) out.push(node.videoRenderer);
   for (const value of Object.values(node)) {
     if (Array.isArray(value)) value.forEach((v) => collectVideoRenderers(v, out, depth + 1));
@@ -162,10 +162,10 @@ async function innertubeSearch(query, fetchImpl) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'User-Agent': UA, 'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8' },
     body: JSON.stringify({
-      context: { client: { clientName: 'WEB', clientVersion: '2.20241201.00.00', hl: 'fa', gl: 'IR' } },
+      context: { client: { clientName: 'WEB', clientVersion: '2.20241201.00.00', hl: 'fa' } },
       query,
     }),
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(7500),
   });
   if (!res.ok) throw new Error(`innertube ${res.status}`);
   const data = await res.json();
@@ -177,7 +177,7 @@ async function innertubeSearch(query, fetchImpl) {
 async function pageSearch(query, fetchImpl) {
   const res = await fetchImpl(`https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=fa`, {
     headers: { 'User-Agent': UA, 'Accept-Language': 'fa-IR,fa;q=0.9,en;q=0.8' },
-    signal: AbortSignal.timeout(12000),
+    signal: AbortSignal.timeout(7500),
   });
   if (!res.ok) throw new Error(`search page ${res.status}`);
   const html = await res.text();
@@ -189,13 +189,17 @@ async function pageSearch(query, fetchImpl) {
 }
 
 // -> { ok:true, items:[ranked] } | { ok:false, error }
-async function search(query, { fetchImpl = globalThis.fetch, maxDurationSec = 600, limit = 8 } = {}) {
+async function search(query, { fetchImpl = globalThis.fetch, maxDurationSec = 600, limit = 8, firstPlayable = false } = {}) {
   const q = String(query || '').trim().slice(0, 150);
   if (!q) return { ok: false, error: 'empty_query', items: [] };
   let lastError = null;
   for (const attempt of [innertubeSearch, pageSearch]) {
     try {
       const raw = await attempt(q, fetchImpl);
+      if (raw.length && firstPlayable) {
+        const first = raw.find(it => VIDEO_ID.test(it.video_id || '') && !it.is_live && it.duration_sec > 0 && it.duration_sec <= maxDurationSec);
+        return {ok:true,items:first ? [first] : []};
+      }
       if (raw.length) return { ok: true, items: rankResults(q, raw, { maxDurationSec, limit }) };
       lastError = new Error('no results');
     } catch (e) { lastError = e; }
@@ -211,10 +215,10 @@ async function videoInfo(videoId, { fetchImpl = globalThis.fetch } = {}) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
       body: JSON.stringify({
-        context: { client: { clientName: 'WEB', clientVersion: '2.20241201.00.00', hl: 'fa', gl: 'IR' } },
+        context: { client: { clientName: 'WEB', clientVersion: '2.20241201.00.00', hl: 'fa' } },
         videoId,
       }),
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(7500),
     });
     if (res.ok) {
       const d = (await res.json())?.videoDetails;

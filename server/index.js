@@ -19,10 +19,11 @@ app.set('trust proxy', true);
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  const scriptSrc = req.path === '/cockpit-tg.html' ? "script-src 'self' https://telegram.org" : "script-src 'self'";
+  const songPage = req.path === '/song-player.html';
+  const scriptSrc = songPage ? "script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com" : req.path === '/cockpit-tg.html' ? "script-src 'self' https://telegram.org" : "script-src 'self'";
   const isWidgetPage = req.path === '/widgets' || req.path.startsWith('/widgets/') || req.path.startsWith('/widget/');
   const isAppPage = req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
-  const styleSrc = (isWidgetPage || isAppPage) ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
+  const styleSrc = (isWidgetPage || isAppPage || songPage) ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
   const fontSrc = (isWidgetPage || isAppPage) ? "font-src 'self' data: https://fonts.gstatic.com" : "font-src 'self'";
   const mediaSrc = isWidgetPage ? "media-src 'self' https: data:; " : '';
   res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}base-uri 'self'; form-action 'self'`);
@@ -366,7 +367,7 @@ try {
   const songsModule = require('./songs');
   const songPlayerChannel = (req) => {
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') || '');
-    return match ? overlay.channelIdOfToken(match[1]) : null;
+    return match ? require('./song-source').resolve(match[1]) || overlay.channelIdOfToken(match[1]) : null;
   };
   app.post('/api/song-player/claim', rateLimit({ windowMs: 60e3, max: 120 }), (req, res) => {
     const channelId = songPlayerChannel(req);

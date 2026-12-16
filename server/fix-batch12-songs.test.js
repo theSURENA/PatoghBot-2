@@ -190,3 +190,23 @@ test('catalog: song commands exist with Persian aliases, no alias collisions', (
   assert.ok(sr.aliases.includes('play') && sr.aliases.includes('sr'));
   assert.equal(sr.name, 'آهنگ');
 });
+
+test('song link can be reissued without changing existing OBS overlays',()=>{
+  const src=require('./song-source');
+  const overlay=require('./overlay');
+  const old=overlay.rotate(C);
+  const key=src.source(C);
+  assert.equal(src.source(C),key);
+  assert.equal(src.resolve(key),C);
+  assert.equal(overlay.channelIdOfToken(key),null);
+  src.source(C,true);
+  assert.equal(src.resolve(key),undefined);
+  assert.equal(overlay.channelIdOfToken(old),C);
+});
+
+test('stop clears the active row without leaving the next song playing',()=>{
+  songs.addResolved(C,item('iiiiiiiiii9','Another song'),'fixture_pb_z');
+  songs.control(C,'stop');
+  assert.equal(songs.view(C).current,null);
+  assert.deepEqual(songs.view(C).queue,[]);
+});

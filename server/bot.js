@@ -137,7 +137,7 @@ const BUILTIN_CATALOG = [
   { key: 'gamble', name: 'شرط', aliases: ['gamble', 'شرط'], role: 'all', category: 'تعامل و سرگرمی', description: 'شرط سکه‌ای با تاس ۱ تا ۱۰۰ (حداکثر ۱۰۰۰)', example: '!شرط 10' },
   { key: 'bug', name: 'باگ', aliases: ['bug', 'گزارش'], role: 'all', category: 'عمومی', description: 'گزارش باگ به تیم پاتوق‌بات با زمینه‌ی چت (برای هر بیننده)', example: '!باگ دستور دلار جواب نمی‌ده' },
   { key: 'user', name: 'کاربر', aliases: ['user', 'profile', 'پروفایل'], role: 'all', category: 'وفاداری', description: 'کارت پروفایل: سکه، رتبه، سطح و استریک', example: '!کاربر @user' },
-  { key: 'songrequest', name: 'آهنگ', aliases: ['play', 'sr', 'درخواست‌آهنگ', 'درخواست'], role: 'all', category: 'صف آهنگ', description: 'درخواست آهنگ از یوتیوب با نام یا لینک؛ بهترین نتیجه به صف اضافه می‌شود', example: '!آهنگ نام خواننده نام آهنگ' },
+  { key: 'songrequest', name: 'آهنگ', aliases: ['play', 'sr', 'درخواست‌آهنگ', 'درخواست'], role: 'all', category: 'صف آهنگ', description: 'درخواست آهنگ از یوتیوب با نام یا لینک؛ اولین نتیجهٔ مجاز به صف اضافه می‌شود', example: '!آهنگ نام خواننده نام آهنگ' },
   { key: 'currentsong', name: 'آهنگ‌فعلی', aliases: ['song', 'currentsong', 'الان‌چی‌پخش‌میشه'], role: 'all', category: 'صف آهنگ', description: 'آهنگ در حال پخش و درخواست‌دهنده‌اش', example: '!آهنگ‌فعلی' },
   { key: 'songqueue', name: 'صف‌آهنگ', aliases: ['queue', 'صف', 'songs'], role: 'all', category: 'صف آهنگ', description: 'فهرست صف آهنگ', example: '!صف‌آهنگ' },
   { key: 'songskip', name: 'ردکن', aliases: ['skip', 'اسکیپ'], role: 'all', category: 'صف آهنگ', description: 'رد کردن آهنگ فعلی (درخواست‌دهنده و ماد فوری، بقیه با رأی)', example: '!ردکن' },
@@ -1106,14 +1106,14 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
       realtime.publish(channelId, 'songs', songs.view(channelId));
       const dur = r.song.duration_sec ? ` (${youtube.fmtDuration(r.song.duration_sec)})` : '';
       return r.now_playing
-        ? `🎵 در حال پخش: «${r.song.title}»${dur} — درخواست @${sender.username}`
+        ? `🎵 انتخاب اول صف: «${r.song.title}»${dur} — درخواست @${sender.username}`
         : `🎵 «${r.song.title}»${dur} به صف اضافه شد؛ جایگاه ${r.position} — درخواست @${sender.username}`;
     }
     const v = songs.view(channelId);
     if (command === 'currentsong') {
       if (!v.current) return 'الان آهنگی در حال پخش نیست. با !آهنگ درخواست بده!';
       const dur = v.current.duration_sec ? ` (${youtube.fmtDuration(v.current.duration_sec)})` : '';
-      return `🎵 در حال پخش: «${v.current.title}»${dur}${v.current.requested_by ? ` — درخواست @${v.current.requested_by}` : ''}${v.paused ? ' (متوقف)' : ''}`;
+      return `🎵 ${v.player.active&&!v.paused?'در حال پخش':'اول صف'}: «${v.current.title}»${dur}${v.current.requested_by ? ` — درخواست @${v.current.requested_by}` : ''}${v.paused ? ' (متوقف)' : ''}`;
     }
     if (command === 'songqueue') {
       const items = [v.current, ...v.queue].filter(Boolean);

@@ -2167,20 +2167,23 @@ api.put('/songs/settings', (req, res) => {
   res.json({ ok: true, settings: next.song, view: songs.view(req.channel.id) });
 });
 
-// Browser Source player link. Shares the overlay token (one private
-// link family per channel); creating it here also enables the overlay.
-api.get('/songs/player-link', (req, res) => {
-  requireSongs(req);
-  const st = overlay.status(req.channel.id);
-  res.json({ enabled: st.enabled, path: '/song-player.html', shared_with_overlay: true });
+// Song-only links are independent of existing overlay sources.
+const songSource = require('./song-source');
+api.get('/songs/player-link', requireOwner, (req,res) => {
+  res.json({enabled:songSource.exists(req.channel.id),path:'/song-player.html',shared_with_overlay:false});
 });
-api.post('/songs/player-link', (req, res) => {
+api.post('/songs/player-link', requireOwner, (req,res) => {
   requireSongs(req);
-  const token = overlay.rotate(req.channel.id);
-  auditReq(req, 'song_player_link', 'ساخت/چرخش لینک پخش‌کننده آهنگ OBS');
-  res.json({ ok: true, url: `/song-player.html#${token}` });
+  const token = songSource.source(req.channel.id,req.body?.rotate===true);
+  res.setHeader('Cache-Control','no-store');
+  res.json({ok:true,url:'/song-player.html#'+token});
 });
 
+api.use('/songs/player',(req,res,next)=>{
+  if(req.body?.channel && req.body.channel!==req.channel.slug)
+    throw httpError(409,'کانال فعال تغییر کرد.');
+  next();
+});
 // Site player (dashboard/cockpit): same claim rules as the browser
 // source, kind 'site'. Exactly one player holds the claim.
 api.post('/songs/player/claim', (req, res) => {

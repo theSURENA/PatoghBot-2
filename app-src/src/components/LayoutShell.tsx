@@ -62,7 +62,7 @@ export const SIDEBAR_NAV_ITEMS: NavEntry[] = [
   { id: 'channel-points', label: 'چنل‌پوینت', icon: Flame },
   { id: 'gif-donations', label: 'گیف دونیت', icon: Sparkles },
   { id: 'raffle', label: 'قرعه‌کشی و نظرسنجی', icon: Gift },
-  { id: 'songs', label: 'صف آهنگ', icon: Music2, comingSoon: true },
+  { id: 'songs', label: 'صف آهنگ', icon: Music2 },
   { id: 'donations', label: 'دونیت‌ها', icon: HeartHandshake },
   { id: 'widgets', label: 'ویجت‌ها', icon: Layers, comingSoon: true },
   { id: 'moderators', label: 'مدیران چت', icon: Users },

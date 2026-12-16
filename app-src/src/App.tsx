@@ -12,6 +12,7 @@ import { YaldaAtmosphere } from './components/ui/YaldaAtmosphere';
 import { LayoutShell } from './components/LayoutShell';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
+const SongsPage = React.lazy(() => import('./pages/SongsPage'));
 const Automations = React.lazy(() => import('./pages/StreamTools').then(m => ({default:m.Automations})));
 const Raids = React.lazy(() => import('./pages/StreamTools').then(m => ({default:m.Raids})));
 const PublicPages = React.lazy(() => import('./pages/PublicPages').then(m => ({ default: m.PublicPages })));
@@ -23,7 +24,6 @@ const PointsShopPage = React.lazy(() => import('./pages/PointsShopPage').then(m 
 const ChannelPointsPage = React.lazy(() => import('./pages/ChannelPointsPage').then(m => ({ default: m.ChannelPointsPage })));
 const GifDonationsPage = React.lazy(() => import('./pages/GifDonationsPage').then(m => ({ default: m.GifDonationsPage })));
 const RafflePollPage = React.lazy(() => import('./pages/RafflePollPage').then(m => ({ default: m.RafflePollPage })));
-const SongsPage = React.lazy(() => import('./pages/SongsPage').then(m => ({ default: m.SongsPage })));
 const DonationsPage = React.lazy(() => import('./pages/DonationsPage').then(m => ({ default: m.DonationsPage })));
 const WidgetsPage = React.lazy(() => import('./pages/WidgetsPage').then(m => ({ default: m.WidgetsPage })));
 const ModeratorsPage = React.lazy(() => import('./pages/ModeratorsPage').then(m => ({ default: m.ModeratorsPage })));
@@ -40,7 +40,7 @@ const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage').then(m => (
 const ObsMonitorDockPage = React.lazy(() => import('./pages/ObsMonitorDockPage').then(m => ({ default: m.ObsMonitorDockPage })));
 const RaffleOverlayPage = React.lazy(() => import('./pages/RaffleOverlayPage').then(m => ({ default: m.RaffleOverlayPage })));
 
-// Temporarily closed sections (batch 28): widgets + song queue show a
+// Temporarily closed sections (batch 28): widgets show a
 // coming-soon state; existing OBS widget token URLs are server routes and
 // keep working untouched.
 function ComingSoonSection({ title }: { title: string }) {
@@ -119,7 +119,7 @@ function AppRouter() {
       case 'raffle':
         return <RafflePollPage />;
       case 'songs':
-        return <ComingSoonSection title="صف آهنگ" />;
+        return <SongsPage />;
       case 'donations':
         return <DonationsPage />;
       case 'widgets':
@@ -148,7 +148,7 @@ function AppRouter() {
     <>
       {!isStandaloneOverlay && page !== 'landing' && <AuroraBackdrop />}
       <YaldaAtmosphere />
-      {/* Music remains unavailable while the queue is under construction. */}
+      {/* The player lives only on the song page to avoid duplicate audio. */}
       <CommandPalette />
       <ToastViewport />
       {!isStandaloneOverlay &&

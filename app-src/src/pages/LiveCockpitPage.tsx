@@ -860,7 +860,7 @@ export function LiveCockpitPage() {
             </AmberButton>
           </div>
 
-          <div className="studio-closed"><span>صف آهنگ</span><span>درحال ساخت</span></div>
+          <a className="glass-btn block text-center p-3" href="#/songs">مدیریت صف آهنگ</a>
 
           <GlassButton onClick={() => triggerTestAlert()} className="w-full text-xs">
             <Flame className="w-3.5 h-3.5 text-[var(--accent-ink)]" />

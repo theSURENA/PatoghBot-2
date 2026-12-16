@@ -171,7 +171,7 @@ async function requestSong(channelId, query, requestedBy, { source = 'chat', byp
     if (!info.ok) return { ok: false, message: 'یوتیوب الان در دسترس نیست؛ آهنگ اضافه نشد. کمی بعد دوباره تلاش کن.' };
     item = info.item;
   } else {
-    const found = await youtube.search(q, { fetchImpl, maxDurationSec: settings.song.max_duration_sec });
+    const found = await youtube.search(q, { fetchImpl, maxDurationSec: settings.song.max_duration_sec, firstPlayable: true });
     if (!found.ok) return { ok: false, message: 'یوتیوب الان در دسترس نیست؛ آهنگ اضافه نشد. کمی بعد دوباره تلاش کن.' };
     if (!found.items.length) return { ok: false, message: `برای «${q}» آهنگ مناسبی در یوتیوب پیدا نشد.` };
     item = found.items[0];
@@ -199,8 +199,9 @@ function control(channelId, action, value) {
     db.prepare('UPDATE song_state SET volume = ?, updated_at = ? WHERE channel_id = ?').run(v, Date.now(), channelId);
   } else if (action === 'skip') finishCurrent(channelId, 'skipped');
   else if (action === 'stop') {
-    finishCurrent(channelId, 'skipped');
+    // Clear queued rows first so finishCurrent cannot promote a ghost track.
     db.prepare("UPDATE songs SET status = 'skipped' WHERE channel_id = ? AND status = 'queued'").run(channelId);
+    finishCurrent(channelId, 'skipped');
     db.prepare('UPDATE song_state SET paused = 1, current_song_id = NULL, updated_at = ? WHERE channel_id = ?')
       .run(Date.now(), channelId);
   } else return { ok: false, message: 'دستور نامعتبر است' };
@@ -234,9 +235,10 @@ function claim(channelId, playerId, kind) {
   const mode = settings.song.mode;
   const st = stateRow(channelId);
   const now = Date.now();
-  const allowed = mode === 'both' || mode === kind;
+  const enabled = isFeatureEnabled(settings,'song_queue');
+  const allowed = enabled && (mode === 'both' || mode === kind);
   if (!allowed) {
-    return { claimed: false, standby: false, reason: mode === 'off' ? 'off' : 'mode', view: view(channelId) };
+    return { claimed: false, standby: false, reason: !enabled || mode === 'off' ? 'off' : 'mode', view: view(channelId) };
   }
   const heldByOther = st.player_id && st.player_id !== playerId && st.claim_expires_at > now;
   if (heldByOther) return { claimed: false, standby: true, reason: 'other_player', view: view(channelId) };
@@ -255,7 +257,7 @@ function release(channelId, playerId) {
 // may advance the queue, and only for the song it was playing.
 function playerEnded(channelId, playerId, songId, errored = false) {
   const st = stateRow(channelId);
-  if (!st.player_id || st.player_id !== playerId) return { ok: false, reason: 'not_claimed', view: view(channelId) };
+  if (!st.player_id || st.player_id !== playerId || st.claim_expires_at <= Date.now() || !isFeatureEnabled(getSettings(channelId),'song_queue')) return { ok: false, reason: 'not_claimed', view: view(channelId) };
   const current = currentOf(channelId);
   if (!current || current.id !== Number(songId)) return { ok: false, reason: 'stale', view: view(channelId) };
   finishCurrent(channelId, errored ? 'skipped' : 'done');

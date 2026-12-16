@@ -333,7 +333,7 @@ test('mobile workspace handles empty data, dock failure, retry and closed sectio
     assert.doesNotMatch(await page.locator('body').innerText(), /kick|vpn/i);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   }
-  for (const section of ['widgets', 'songs']) {
+  for (const section of ['widgets']) {
     await page.goto(origin + '/#/' + section);
     await page.locator('main').getByText('درحال ساخت', { exact: true }).waitFor();
   }
@@ -529,4 +529,53 @@ test('dedicated OBS source displays a saved reward in Chromium and reports a rev
   await page.locator('#redeemStage .redeem-text').filter({hasText:'پخش ستاره'}).waitFor();
   source.source(id,true);
   await page.locator('#overlayState').filter({hasText:'لغو شده'}).waitFor();
+});
+
+test('song requests persist across reload, site player advances on YouTube end and leaves widgets closed', {timeout:40000}, async t=>{
+  const id=987,slug='fixture_pb_'+id;
+  db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)')
+    .run(id,slug,slug,'fixture',Date.now());
+  require('../server/channels').updateSettings(id,{bot_mod_status:'verified'});
+  const songs=require('../server/songs');
+  const app=express();
+  app.use(express.static('public'));
+  app.use(express.json());
+  app.use('/api',(req,res,next)=>{
+    if(req.path==='/me'||req.path.startsWith('/songs'))return next();
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:850}});
+  page.setDefaultTimeout(8500);
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await page.route('**/*',r=>{
+    if(r.request().url()==='https://www.youtube.com/iframe_api')return r.fulfill({contentType:'application/javascript',body:`
+      window.YT={PlayerState:{ENDED:0,PLAYING:1,PAUSED:2},Player:class {
+        constructor(id,o){window.endTrack=()=>o.events.onStateChange({data:0});setTimeout(o.events.onReady,10)}
+        loadVideoById(id){document.getElementById('ytPlayer').textContent=id}
+        setVolume(){} getPlayerState(){return 1} stopVideo(){}
+      }};window.onYouTubeIframeAPIReady();`});
+    return new URL(r.request().url()).origin===origin?r.continue():r.abort();
+  });
+  const fetchImpl=async()=>({ok:true,json:async()=>({items:['aaaaaaaaaa1','bbbbbbbbbb2'].map((videoId,i)=>({
+    videoRenderer:{videoId,title:{simpleText:i?'Other official audio':'آهنگ اول'},lengthText:{simpleText:'۳:۰۵'}}
+  }))})});
+  assert.equal((await songs.requestSong(id,'Other official audio','fixture_pb_987',{fetchImpl})).song.video_id,'aaaaaaaaaa1');
+  songs.addResolved(id,{video_id:'bbbbbbbbbb2',title:'آهنگ دوم'},'fixture_pb_988');
+  await page.goto(origin+'/app/#/songs');
+  await page.getByRole('button',{name:'سایت',exact:true}).click();
+  const player=page.frameLocator('iframe[title="پخش یوتیوب"]');
+  await player.getByText('aaaaaaaaaa1').waitFor();
+  await page.reload();
+  await page.getByText('آهنگ دوم',{exact:true}).waitFor();
+  await player.getByText('aaaaaaaaaa1').waitFor();
+  await player.locator('#ytPlayer').evaluate(el=>el.ownerDocument.defaultView.endTrack());
+  await player.getByText('bbbbbbbbbb2').waitFor();
+  assert.equal(songs.view(id).current.title,'آهنگ دوم');
+  assert.equal(songs.view(id).history[0].status,'done');
 });
