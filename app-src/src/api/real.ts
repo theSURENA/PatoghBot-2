@@ -109,11 +109,59 @@ export const EMPTY_REPORTS: ReportsData = {
 export function mapReports(stats: any): ReportsData {
   if (!stats) return EMPTY_REPORTS;
   return {
-    today: { ...EMPTY_REPORTS.today, ...(stats.today || {}) },
+    currentWeekIndex: stats.currentWeekIndex,
+    today: { ...EMPTY_REPORTS.today, ...(stats.today || {}),
+      followers: stats.today?.followersKnown === false ? null : stats.today?.followers ?? null },
     week: { ...EMPTY_REPORTS.week, ...(stats.week || {}) },
     month: { ...EMPTY_REPORTS.month, ...(stats.month || {}) },
     dailySeries: Array.isArray(stats.dailySeries) ? stats.dailySeries : [],
     monthlyDonations: Array.isArray(stats.monthlyDonations) ? stats.monthlyDonations : [],
+  };
+}
+
+type LiveCounters = {
+  chat_today?: number; commands_today?: number; donations_today?: number; donations_source?: string;
+  follows_today?: number; followers_count?: number | null; followers_updated_at?: number | null;
+};
+
+function delta(today: number, yesterday: number) {
+  if (!yesterday) return today ? 'دیروز داده‌ای نبود' : 'بدون تغییر نسبت به دیروز';
+  const percent = Math.round(100 * (today - yesterday) / yesterday);
+  return (percent > 0 ? '+' : '') + percent.toLocaleString('fa-IR') + '٪ نسبت به دیروز';
+}
+
+// Apply one snapshot to the cards, comparisons and chart buckets together.
+// Repeated WS and polling snapshots must never add a donation twice.
+export function withLiveCounters(report: ReportsData, c: LiveCounters): ReportsData {
+  const { today: prev, dailySeries } = report;
+  const messages = c.chat_today ?? prev.messages;
+  const commandsRun = c.commands_today ?? prev.commandsRun;
+  const donationsTotal = c.donations_today ?? prev.donationsTotal;
+  const latest = dailySeries.at(-1);
+  const yesterday = dailySeries.at(-2);
+  const follows = c.follows_today ?? latest?.newFollowers;
+  const adjust = (period: ReportsData['week']) => ({
+    ...period, messages: period.messages + messages - prev.messages,
+    commandsRun: period.commandsRun + commandsRun - prev.commandsRun,
+    donationsTotal: period.donationsTotal + donationsTotal - prev.donationsTotal,
+  });
+  return {
+    ...report,
+    followersUpdatedAt: c.followers_updated_at ?? report.followersUpdatedAt,
+    donationSource: c.donations_source ?? report.donationSource,
+    today: {
+      ...prev, messages, commandsRun, donationsTotal,
+      followers: c.followers_count === undefined ? prev.followers : c.followers_count,
+      followersDelta: follows === undefined ? prev.followersDelta : follows ? '+' + follows.toLocaleString('fa-IR') + ' نفر امروز' : 'امروز فالو جدیدی ثبت نشده',
+      messagesDelta: yesterday ? delta(messages, yesterday.messages) : prev.messagesDelta,
+      commandsDelta: yesterday ? delta(commandsRun, yesterday.commands) : prev.commandsDelta,
+      donationsDelta: yesterday ? delta(donationsTotal, yesterday.donationsTotal) : prev.donationsDelta,
+    },
+    week: adjust(report.week), month: adjust(report.month),
+    dailySeries: latest ? [...dailySeries.slice(0,-1), { ...latest, messages, commands: commandsRun,
+      newFollowers: follows ?? latest.newFollowers, donationsTotal }] : [],
+    monthlyDonations: report.monthlyDonations.map((week,i) => i === report.currentWeekIndex
+      ? { ...week, amount: week.amount + donationsTotal - prev.donationsTotal } : week),
   };
 }
 

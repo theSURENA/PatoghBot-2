@@ -4,7 +4,7 @@ import { spaStepsToServer, serverStepsToSpa } from '../api/rewardSteps';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { miniAppApi } from '../api/miniapp';
 import { channelPost, patoghApi, requestApi } from '../api/client';
-import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
+import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, withLiveCounters, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
 import {
   adminApi,
   adminAuthApi,
@@ -488,6 +488,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [connections, setConnections] = useState<ConnectionStatus>(DEMO_CONNECTIONS);
   const [telegramConfig, setTelegramConfig] = useState<TelegramConfig>(DEMO_TELEGRAM);
   const [reports, setReports] = useState<ReportsData>(DEMO_REPORTS);
+  const liveCounters = useRef<Parameters<typeof withLiveCounters>[1]>({});
   const [topDonors, setTopDonors] = useState<Array<{ name: string; total: number; count: number }>>([]);
   const [topDonorPeriod, setTopDonorPeriodState] = useState<'today' | 'week' | 'month' | 'all'>('month');
   const [settings, setSettings] = useState<BotSettings>(DEMO_SETTINGS);
@@ -837,10 +838,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           currentAmount: goal.current ?? goal.current_amount ?? goal.amount ?? 0,
           targetAmount: goal.target ?? goal.target_amount ?? prev.targetAmount,
           hasApiKeyConfigured: !!full.data?.donofa_ready }));
-        const counters = dash?.counters || cock?.counters;
-        if (counters) setReports(prev => ({ ...prev, today: { ...prev.today,
-          messages: counters.chat_today ?? prev.today.messages, commandsRun: counters.commands_today ?? prev.today.commandsRun,
-          donationsTotal: counters.donations_today ?? prev.today.donationsTotal, followers: counters.followers_count ?? prev.today.followers } }));
+        const counters = (cock?.fetched_at > dash?.fetched_at ? cock?.counters : dash?.counters) || cock?.counters;
+        if (counters) {
+          liveCounters.current = counters;
+          setReports(prev => withLiveCounters(prev, counters));
+        }
         const status = cock?.status;
         setStreamMeta((prev) => ({ ...prev, isLive: !!(counters?.live ?? status?.is_live),
           viewers: counters?.viewers ?? status?.viewers ?? 0,
@@ -923,9 +925,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }
     if (data.counters) {
       const c = data.counters;
-      setReports(prev => ({ ...prev, today: { ...prev.today, messages: c.chat_today ?? prev.today.messages,
-        commandsRun: c.commands_today ?? prev.today.commandsRun, donationsTotal: c.donations_today ?? prev.today.donationsTotal,
-        followers: c.followers_count ?? null }}));
+      liveCounters.current = c;
+      setReports(prev => withLiveCounters(prev, c));
       setPeakViewers(c.peak_viewers ?? data.status.viewers ?? 0);
     }
     if (data.goal) setDonationGoal(prev => ({ ...prev, title: data.goal.title, currentAmount: data.goal.current,
@@ -2391,9 +2392,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       if (items) setNotifications(items);
       if (dash?.data?.leaderboard) setLeaderboard(mapLeaderboard(dash.data.leaderboard));
       if (report?.data?.stats) {
-        const next = mapReports(report.data.stats);
-        setReports(prev => ({ ...next, today: { ...next.today, messages: prev.today.messages,
-          commandsRun: prev.today.commandsRun, followers: prev.today.followers, donationsTotal: prev.today.donationsTotal } }));
+        setReports(withLiveCounters(mapReports(report.data.stats), liveCounters.current));
       }
     }, 30000);
     return () => { stopped = true; clearInterval(timer); };
@@ -2617,7 +2616,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       handleOrUrl: session.channel,
       followersCount: backendReachable && reports.today.followers != null ? reports.today.followers : null,
       recentDelta: backendReachable && reports.today.followersDelta ? reports.today.followersDelta : null,
-      updatedAt: backendReachable ? 'هم‌اکنون' : null,
+      updatedAt: reports.followersUpdatedAt ? faTime(reports.followersUpdatedAt) : null,
       status: backendReachable && reports.today.followers != null ? 'synced' : 'unavailable',
     };
 
@@ -2657,7 +2656,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     });
 
     return [kickStat, ...configuredPlatforms];
-  }, [backendReachable, reports.today.followers, reports.today.followersDelta, session.channel, settings.socials, socialApiStats]);
+  }, [backendReachable, reports.followersUpdatedAt, reports.today.followers, reports.today.followersDelta, session.channel, settings.socials, socialApiStats]);
 
   useEffect(() => {
     if (!liveWeb) return;

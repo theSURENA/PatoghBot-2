@@ -316,6 +316,7 @@ function dashboardStats(channelId, { followers = null, now = Date.now() } = {}) 
       watchDelta: 'مجموع واچ‌تایم ثبت‌شده',
     },
     week, month, dailySeries, monthlyDonations,
+    currentWeekIndex: Math.min(3, Math.floor((jp.day - 1) / 7)),
     monthLabel: jp.monthName,
   };
 }

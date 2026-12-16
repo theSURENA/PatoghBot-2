@@ -35,6 +35,7 @@ export function DashboardPage() {
     refreshSocialStats,
   } = usePatogh();
 
+  const donationMissing = !reports.today.donationsTotal && ['unconfigured', 'public'].includes(reports.donationSource || '');
   const [topDonorCount, setTopDonorCount] = useState<3 | 5 | 10>(3);
 
   const maxChatVal = useMemo(
@@ -107,11 +108,11 @@ export function DashboardPage() {
             <HeartHandshake className="w-4 h-4 text-[var(--accent-ink)]" />
           </div>
           <div className="text-2xl font-black text-[var(--text-primary)]">
-            <AnimatedCounter value={reports.today.donationsTotal} suffix="تومان" />
+            {donationMissing ? '—' : <AnimatedCounter value={reports.today.donationsTotal} suffix="تومان" />}
           </div>
           <div className="text-[11px] text-[var(--accent-ink)] font-semibold inline-flex items-center gap-1">
             <TrendingUp className="w-3 h-3" />
-            {reports.today.donationsDelta}
+            {donationMissing ? 'برای مجموع روزانه، سرویس حمایت را وصل کنید.' : reports.today.donationsDelta}
           </div>
         </GlassCard>
 
@@ -163,7 +164,10 @@ export function DashboardPage() {
                       title={`${day.label}: ${formatFaNumber(day.messages)} پیام`}
                     />
                   </div>
-                  <span className="text-[11px] text-[var(--text-muted)]">{day.label}</span>
+                  <span title={day.label} className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">
+                    <span className="sm:hidden">{day.label.slice(0, 1)}</span>
+                    <span className="hidden sm:inline">{day.label}</span>
+                  </span>
                 </div>
               );
             })}
@@ -210,14 +214,15 @@ export function DashboardPage() {
       {/* Bottom Row: Top Donors 3/5/10 + Recent Events + Connection Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <GlassCard className="lg:col-span-6 space-y-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-extrabold text-[var(--text-primary)]">برترین حامیان</h3>
-            <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-extrabold text-[var(--text-primary)] whitespace-nowrap">برترین حامیان</h3>
+            <div className="flex flex-wrap items-center gap-1 whitespace-nowrap" role="group" aria-label="بازهٔ حمایت">
+
               {([['today', 'امروز'], ['week', 'این هفته'], ['month', 'این ماه'], ['all', 'همه']] as const).map(([per, label]) => (
                 <button
                   key={per}
                   type="button"
-                  onClick={() => setTopDonorPeriod(per)}
+                  aria-pressed={topDonorPeriod === per} onClick={() => setTopDonorPeriod(per)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
                     topDonorPeriod === per ? 'amber-cta' : 'glass-btn text-[var(--text-secondary)]'
                   }`}
@@ -225,11 +230,13 @@ export function DashboardPage() {
                   {label}
                 </button>
               ))}
+            </div>
+            <div className="flex items-center gap-1 whitespace-nowrap" role="group" aria-label="تعداد حامیان">
               {([3, 5, 10] as const).map((n) => (
                 <button
                   key={n}
                   type="button"
-                  onClick={() => setTopDonorCount(n)}
+                  aria-pressed={topDonorCount === n} onClick={() => setTopDonorCount(n)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
                     topDonorCount === n
                       ? 'amber-cta'

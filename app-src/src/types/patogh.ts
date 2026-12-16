@@ -390,6 +390,9 @@ export interface ActivityDay {
 }
 
 export interface ReportsData {
+  currentWeekIndex?: number;
+  followersUpdatedAt?: number | null;
+  donationSource?: string;
   today: {
     messages: number;
     messagesDelta: string;

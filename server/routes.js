@@ -416,6 +416,7 @@ function countersOf(id, donView = null) {
     known_viewers: q('SELECT COUNT(*) AS n FROM users WHERE channel_id = ?').n,
     chat_today: q('SELECT COUNT(*) AS n FROM chat_messages WHERE channel_id = ? AND deleted = 0 AND created_at >= ?', dayStart()).n,
     commands_today: q('SELECT COUNT(*) AS n FROM chat_messages WHERE channel_id = ? AND deleted = 0 AND is_command = 1 AND created_at >= ?', dayStart()).n,
+    follows_today: q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'follow' AND created_at >= ?", dayStart(now)).n,
     follows: q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'follow'").n,
     subs: q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'sub'").n,
     gifted_subs: q("SELECT COALESCE(SUM(amount), 0) AS n FROM events WHERE channel_id = ? AND type = 'gift'").n,
@@ -439,8 +440,9 @@ function donationCounters(id, donView) {
     // Batch 19: collapsed rows only — exact-signature pairs never
     // double-count, even before the cleanup migration has run.
     const rows = donofa.collapseDonations(db.prepare('SELECT donor, amount, message, created_at, time_known, source FROM donations WHERE channel_id = ?').all(id));
+    const today = dayStart();
     return {
-      donations_today: rows.filter(r => r.created_at >= dayStart()).reduce((sum, r) => sum + Number(r.amount || 0), 0),
+      donations_today: rows.filter(r => r.created_at >= today).reduce((sum, r) => sum + Number(r.amount || 0), 0),
       donations_count: rows.length,
       donations_total: rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
       donations_source: donView?.donations_source || 'donofa',
