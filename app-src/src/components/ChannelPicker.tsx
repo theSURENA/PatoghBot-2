@@ -1,3 +1,4 @@
+import { SurfaceState } from '../components/ui/SurfaceState';
 import { useState } from 'react';
 import { requestApi } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
@@ -20,7 +21,7 @@ export function ChannelPicker() {
   }}>
     <summary className="cursor-pointer text-[var(--accent-ink)]">حالت مادریتوری استریمر</summary>
     <div className="grid gap-2 py-2 max-h-52 overflow-auto">
-      {!options && (error || 'در حال دریافت…')}
+      {!options && (error || <SurfaceState compact kind="loading" title="در حال دریافت…"/>)}
       {session.role === 'moderator' && options?.own_channel &&
         <button onClick={() => switchToModeratedChannel(options.own_channel!.slug)}>بازگشت به کانال خودم</button>}
       {options?.items.length === 0 && 'هنوز به کانالی اضافه نشده‌اید.'}

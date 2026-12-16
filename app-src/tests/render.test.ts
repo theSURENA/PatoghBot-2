@@ -39,3 +39,15 @@ for (const [name, Page] of Object.entries(pages)) {
     assert.match(markup, /[آ-ی]/u);
   });
 }
+
+test('loading keeps its readable label and one decorative loop in both sizes', async () => {
+  const { SurfaceState } = await import('../src/components/ui/SurfaceState');
+  for (const compact of [true, false]) {
+    const html = renderToStaticMarkup(createElement(SurfaceState, { compact, kind: 'loading', title: 'در حال دریافت اطلاعات…' }));
+    assert.match(html, /aria-busy="true"/);
+    assert.match(html, /role="status"/);
+    assert.match(html, /در حال دریافت اطلاعات/);
+    assert.equal(html.match(/class="studio-loop"/g)?.length, 1);
+  }
+  assert.doesNotMatch(renderToStaticMarkup(createElement(SurfaceState, { kind: 'error', title: 'خطا' })), /studio-loop/);
+});

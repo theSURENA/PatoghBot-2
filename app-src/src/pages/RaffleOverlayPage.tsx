@@ -1,3 +1,4 @@
+import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Gift, Sparkles, Trophy } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -237,7 +238,7 @@ export function RaffleOverlayPage() {
     return ()=>{alive=false;clearTimeout(timer);clearInterval(interval)};
   },[token,session.isDemo,session.authenticated,loadingSession]);
   if (token && !live && message) return <div role="alert">{message}</div>;
-  if (loadingSession || (token && !live)) return <div aria-busy>دریافت گردونه…</div>;
+  if (loadingSession || (token && !live)) return <SurfaceState compact kind="loading" title="دریافت گردونه…"/>;
   if (!token && !session.authenticated) return <button onClick={()=>setPage('login')}>ورود برای نمایش گردونه</button>;
   const isPreviewInBrowser =
     typeof window !== 'undefined' && !window.location.search.includes('obs=1');

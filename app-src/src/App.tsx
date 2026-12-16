@@ -59,9 +59,8 @@ function ComingSoonSection({ title }: { title: string }) {
 
 
 function Loading() {
-  return <div className="w-full max-w-xl space-y-4" aria-busy>
+  return <div className="studio-progress-view">
     <SurfaceState kind="loading" title="در حال دریافت اطلاعات…"/>
-    <div aria-hidden className="grid grid-cols-3 gap-3">{[1,2,3].map(i=><div key={i} className="h-16 rounded-2xl bg-[var(--accent-soft)]"/>)}</div>
   </div>;
 }
 

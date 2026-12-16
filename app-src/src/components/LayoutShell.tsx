@@ -82,6 +82,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     theme,
     toggleTheme,
     setPaletteOpen,
+    setSupportChatOpen,
     session,
     logout,
     connections,
@@ -450,12 +451,17 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 <PatoghLogo showBeta size="sm" />
                 <button
                   type="button"
+                  aria-label="بستن منو"
                   onClick={() => setMobileMenuOpen(false)}
                   className="glass-btn w-8 h-8 rounded-full flex items-center justify-center"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
+              <button type="button" className="glass-btn mb-2 rounded-xl min-h-11 text-sm"
+                onClick={() => { setMobileMenuOpen(false); setSupportChatOpen(true); }}>
+                پشتیبانی هوشمند
+              </button>
               <nav className="flex-1 overflow-y-auto space-y-1">
                 {SIDEBAR_NAV_ITEMS.map((item) => {
                   const Icon = item.icon;

@@ -67,17 +67,17 @@ export function SongsPage(){
     [ids[index],ids[index+d]]=[ids[index+d],ids[index]];
     void write('/reorder',{ids});
   };
-  return <div className="space-y-4 text-sm leading-7">
+  return <div className="studio-music space-y-4 text-sm leading-7">
     {error && <SurfaceState kind="error" title={error} onAction={()=>reload(n=>n+1)}/>}
-    <GlassCard className="space-y-4">
-      <h2 className="flex items-center gap-2 font-bold"><Music2 size={20}/> درخواست آهنگ از یوتیوب</h2>
-      <p>در چت بنویسید <bdi>!آهنگ نام آهنگ</bdi> یا لینک یوتیوب را پس از فرمان بگذارید. اولین نتیجهٔ غیرزنده تا {fa(settings.max_duration_sec/60)} دقیقه وارد صف می‌شود. برای دیدن نوبت‌ها <bdi>!صف‌آهنگ</bdi> را بفرستید.</p>
+    <GlassCard className="music-search space-y-4">
+      <h2 className="flex items-center gap-2 font-bold"><span className="music-icon"><Music2 size={20}/></span> درخواست آهنگ</h2>
+      <details><summary>درخواست از چت و محدودیت زمان</summary><p>در چت بنویسید <bdi>!آهنگ نام آهنگ</bdi> یا لینک یوتیوب را پس از فرمان بگذارید. اولین نتیجهٔ غیرزنده تا {fa(settings.max_duration_sec/60)} دقیقه وارد صف می‌شود. برای دیدن نوبت‌ها <bdi>!صف‌آهنگ</bdi> را بفرستید.</p></details>
       <form className="flex flex-wrap gap-2" onSubmit={async e=>{e.preventDefault();if(await write('',{query}))search('')}}>
-        <input className="glass-input min-w-0 flex-1 rounded-xl p-3" placeholder="نام آهنگ یا لینک یوتیوب" dir="auto" maxLength={150} required value={query} onChange={e=>search(e.target.value)}/>
+        <input className="glass-input min-w-0 flex-1 rounded-xl p-3" aria-label="نام آهنگ یا لینک یوتیوب" placeholder="نام آهنگ یا لینک یوتیوب" dir="auto" maxLength={150} required value={query} onChange={e=>search(e.target.value)}/>
         <AmberButton disabled={busy||!query.trim()} type="submit">{busy?'در حال بررسی…':'افزودن به صف'}</AmberButton>
       </form>
     </GlassCard>
-    <div className="grid lg:grid-cols-2 gap-4 items-start">
+    <div className="grid xl:grid-cols-2 gap-4 items-start">
       <GlassCard className="space-y-4 min-w-0">
         <div className="flex items-center gap-2 text-[var(--accent-ink)]"><Radio size={18}/>
           {error?'وضعیت پخش نامشخص است':!current?'آمادهٔ درخواست':paused?'مکث':settings.mode==='off'?'پخش خاموش است':!player.active?'در انتظار پخش‌کننده':player.kind==='site'?'پخش در سایت':'پخش در OBS'}</div>
@@ -103,13 +103,13 @@ export function SongsPage(){
         </>}
       </GlassCard>
       <GlassCard className="space-y-4 min-w-0">
-        <h2 className="font-bold">نوبت‌های بعدی · {fa(queue.length)}</h2>
+        <h2 className="flex items-center justify-between font-bold">نوبت‌های بعدی <span className="music-count">{fa(queue.length)}</span></h2>
         <p>{queue.length?'پس از پایان آهنگ، نفر اول این فهرست خودکار پخش می‌شود.':'درخواست دیگری در صف نیست.'}</p>
-        {queue.map((track,i)=><div key={track.id} className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-          <span>{fa(i+1)}</span><TrackInfo track={track}/>
+        {queue.map((track,i)=><div key={track.id} className="music-track">
+          <span>{fa(i+1)}</span><TrackInfo track={track}/><div className="flex">
           <button className="p-2 disabled:opacity-30" aria-label="جلو بردن" disabled={busy||i===0} onClick={()=>move(i,-1)}><ArrowUp size={17}/></button>
           <button className="p-2 disabled:opacity-30" aria-label="عقب بردن" disabled={busy||i===queue.length-1} onClick={()=>move(i,1)}><ArrowDown size={17}/></button>
-          <button className="p-2" aria-label="حذف از صف" disabled={busy} onClick={()=>write('/'+track.id+'/remove',{})}><Trash2 size={17}/></button></div>)}
+          <button className="p-2" aria-label="حذف از صف" disabled={busy} onClick={()=>write('/'+track.id+'/remove',{})}><Trash2 size={17}/></button></div></div>)}
         <details><summary className="cursor-pointer">تاریخچهٔ پخش</summary>{board.history.map(s=><div key={s.id} className="py-2"><TrackInfo track={s}/>{s.status==='skipped'?'رد شده':'پایان یافته'}</div>)}</details>
       </GlassCard>
     </div>

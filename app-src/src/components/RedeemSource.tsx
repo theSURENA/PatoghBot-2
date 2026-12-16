@@ -1,3 +1,4 @@
+import { SurfaceState } from '../components/ui/SurfaceState';
 import React from 'react';
 import { requestApi } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
@@ -51,7 +52,7 @@ export function RedeemSource({reward, tier}:{reward?:string;tier?:string}) {
     {link && <PrivateInput dir="ltr" readOnly className="glass-input w-full" value={link}/>}
     {!gif && <details><summary className="cursor-pointer">ریز ریدیم‌ها به تفکیک بیننده و جایزه</summary>
       <input className="glass-input rounded-xl p-2 my-3" placeholder="جست‌وجوی بیننده یا جایزه" value={query} onChange={e=>filter(e.target.value)}/>
-      {error ? <p role="alert">{error}</p> : !rows ? <p aria-busy>در حال دریافت…</p> : !rows.length ? 'هنوز ریدیمی ثبت نشده' :
+      {error ? <p role="alert">{error}</p> : !rows ? <SurfaceState compact kind="loading" title="در حال دریافت…"/> : !rows.length ? 'هنوز ریدیمی ثبت نشده' :
       <div className="max-h-64 overflow-auto">{rows.filter(r=>(r.username+' '+r.title).toLowerCase().includes(query.toLowerCase())).map((r,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-b border-white/10 py-2"><bdi>{r.username}</bdi><span>{r.title}</span><strong>{r.total.toLocaleString('fa')} بار · {r.rejected.toLocaleString('fa')} رد شده</strong></div>)}</div>}
     </details>}
   </GlassCard>

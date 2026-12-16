@@ -1,3 +1,4 @@
+import { SurfaceState } from '../components/ui/SurfaceState';
 import {requestApi} from '../api/client';
 import React, { useMemo, useState } from 'react';
 import {
@@ -82,7 +83,7 @@ function Orders(){
   }
   return <GlassCard className="space-y-3 text-sm">
     <h2>خریدهای منتظر تحویل</h2>
-    {error ? <p role="alert">{error}</p> : !orders ? <p aria-busy>در حال دریافت…</p> : !orders.length ? 'درخواستی برای تحویل ندارید.' :
+    {error ? <p role="alert">{error}</p> : !orders ? <SurfaceState compact kind="loading" title="در حال دریافت…"/> : !orders.length ? 'درخواستی برای تحویل ندارید.' :
     orders.map(o=><div key={o.id} className="border-t border-white/10 py-2 space-y-2">
       <p><bdi>{o.username}</bdi> · {o.reward_name} · {formatFaNumber(o.cost_points)} سکه</p>
       {o.speech && <p className="break-words">{o.speech}</p>}
@@ -813,7 +814,7 @@ export function PointsShopPage() {
       {!session.isDemo && <GlassCard className="space-y-3 text-sm">
         <h2>هم‌بازی امشب</h2>
         <p>صف را باز کنید. هر بیننده با <bdi>!ورودصف</bdi> یک نوبت می‌گیرد. با انتخاب نفر بعد، ربات نامش را در چت صدا می‌زند.</p>
-        {gameError ? <p role="alert">{gameError}</p> : !gamesReady ? <p aria-busy>دریافت وضعیت…</p> :
+        {gameError ? <p role="alert">{gameError}</p> : !gamesReady ? <SurfaceState compact kind="loading" title="دریافت وضعیت…"/> :
         <GlassButton onClick={()=>gameAction('/engagement/queue',{action:queueOpen?'close':'open'})}>{queueOpen?'بستن ورودی صف':'باز کردن صف بازی'}</GlassButton>}
       </GlassCard>}
       {(session.isDemo || gamesReady) && <>

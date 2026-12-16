@@ -73,7 +73,7 @@ export function SupportChatWidget() {
   if ((page === 'landing' || page === 'cockpit') && !supportChatOpen) return null;
 
   return (
-    <div className="fixed bottom-[76px] lg:bottom-6 left-3 sm:left-6 z-40">
+    <div className={`fixed bottom-[92px] lg:bottom-6 left-3 sm:left-6 z-40 ${!supportChatOpen && hasActiveSession && page !== 'public' && page !== 'login' ? 'hidden lg:block' : ''}`}>
       {!supportChatOpen ? (
         <button
           type="button"
@@ -86,7 +86,7 @@ export function SupportChatWidget() {
         </button>
       ) : (
         <div
-          className="w-[350px] max-w-[calc(100vw-2rem)] glass-card p-3.5 space-y-3 shadow-2xl"
+          className="max-h-[calc(100dvh-110px)] overflow-y-auto w-[350px] max-w-[calc(100vw-2rem)] glass-card p-3.5 space-y-3 shadow-2xl"
           role="dialog"
           aria-label="پشتیبانی آنلاین پاتوق‌بات"
         >

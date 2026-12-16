@@ -1,3 +1,4 @@
+import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useEffect, useRef, useState } from 'react';
 import { requestApi } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
@@ -65,7 +66,7 @@ export function LiveSongs() {
   }
   return <div className="space-y-4">
     {error && <div role="alert">{error} <GlassButton onClick={load}>تلاش دوباره</GlassButton></div>}
-    {!view && !error && <p role="status">در حال دریافت صف آهنگ…</p>}
+    {!view && !error && <SurfaceState compact kind="loading" title="در حال دریافت صف آهنگ…"/>}
     {view && <>
       <GlassCard className="space-y-4">
         <h2 className="font-bold">پخش آهنگ</h2>
