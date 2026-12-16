@@ -9,6 +9,21 @@ const SKIP_PATH = /\/events(\?|$)/;
 const MIN_BYTES = 1024;
 const MAX_BUFFER = 4 * 1024 * 1024;
 
+// Gzip cache for immutable hashed assets: without it every request
+// re-gzipped the SPA bundle/CSS on a shared CPU (main awake slowness).
+const gzipCache = new Map();
+const GZIP_CACHE_MAX = 64;
+function gzipCached(buf, etag) {
+  if (!etag) return zlib.gzipSync(buf, { level: 6 });
+  const key = `${etag}:${buf.length}`;
+  const hit = gzipCache.get(key);
+  if (hit) { gzipCache.delete(key); gzipCache.set(key, hit); return hit; }
+  const gz = zlib.gzipSync(buf, { level: 6 });
+  gzipCache.set(key, gz);
+  while (gzipCache.size > GZIP_CACHE_MAX) gzipCache.delete(gzipCache.keys().next().value);
+  return gz;
+}
+
 function compress() {
   return (req, res, next) => {
     const accept = String(req.headers['accept-encoding'] || '');
@@ -57,7 +72,7 @@ function compress() {
       }
       let gz;
       try {
-        gz = zlib.gzipSync(Buffer.concat(chunks), { level: 6 });
+        gz = gzipCached(Buffer.concat(chunks), res.getHeader('ETag'));
       } catch {
         for (const c of chunks) origWrite(c);
         return origEnd(cb);

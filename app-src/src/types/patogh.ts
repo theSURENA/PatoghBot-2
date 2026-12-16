@@ -40,7 +40,7 @@ export type PublicTab =
   | 'privacy'
   | 'terms';
 
-export type ChatBadge = 'streamer' | 'guest' | 'mod' | 'vip' | 'sub' | 'follower' | 'bot' | 'og' | 'founder' | 'top_chatter' | 'verified' | 'staff' | 'sub_gifter';
+export type ChatBadge = 'streamer' | 'guest' | 'mod' | 'vip' | 'sub' | 'follower' | 'bot' | 'og' | 'founder' | 'top_chatter' | 'verified' | 'staff' | 'sub_gifter' | 'level';
 
 export type ChatFilter = 'all' | 'commands' | 'donations' | 'mods';
 
@@ -55,6 +55,7 @@ export interface ChatMessage {
   text: string;
   timestampMs: number;
   badges: ChatBadge[];
+  level?: number | null;
   pinned?: boolean;
   deleted?: boolean;
   timedOutUntil?: number;

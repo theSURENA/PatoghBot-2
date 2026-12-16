@@ -144,7 +144,7 @@ function mapMonitorChat(rows: any[]): ChatMessage[] {
     vip: 'vip',
     subscriber: 'sub',
     founder: 'founder', og: 'og', top_chatter:'top_chatter', verified:'verified', staff:'staff', sub_gifter:'sub_gifter',
-    bot: 'bot',
+    bot: 'bot', level: 'level',
   };
   return rows.map((m) => {
     const badges: ChatBadge[] = [];
@@ -166,6 +166,7 @@ function mapMonitorChat(rows: any[]): ChatMessage[] {
       text: String(m.content || ''),
       timestampMs: Number(m.created_at) || Date.now(),
       badges,
+      level: typeof m.level === 'number' ? m.level : null,
       replyTo: m.reply_to_username
         ? { username: String(m.reply_to_username), text: String(m.reply_to_content || '') }
         : undefined,
@@ -672,7 +673,7 @@ export function ObsMonitorDockPreview({
                 <span className={`text-[10px] ml-1.5 tabular-nums ${palette.textMuted}`}>
                   {formatLocalTimeFa(msg.timestampMs)}
                 </span>
-                {effective.showBadges && <Badges items={msg.badges} hidden={effective.hiddenBadges}/>}
+                {effective.showBadges && <Badges items={msg.badges} hidden={effective.hiddenBadges} level={msg.level}/>}
                 <span className="font-extrabold ml-1.5" style={{ color: msg.nameColor }}>
                   {msg.displayName}:
                 </span>

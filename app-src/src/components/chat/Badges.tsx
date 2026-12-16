@@ -1,4 +1,4 @@
-import { Bot, Crown, ShieldCheck, Star, Gem, BadgeCheck, Award, Gift, Heart, Radio, MessageCircle, UserCheck, Sparkles } from 'lucide-react';
+import { Bot, Crown, ShieldCheck, Star, Gem, BadgeCheck, Award, Gift, Heart, Radio, MessageCircle, UserCheck, Sparkles, TrendingUp } from 'lucide-react';
 import type { ChatBadge } from '../../types/patogh';
 import { usePatogh } from '../../context/PatoghContext';
 
@@ -16,15 +16,16 @@ const badges = {
   follower: ['فالوور', Heart, '#d8d6ef'],
   verified: ['تأییدشده', BadgeCheck, '#80c4ff'],
   staff: ['تیم پلتفرم', UserCheck, '#9de4ce'],
+  level: ['لول', TrendingUp, '#ffd166'],
 } as const;
 
-export function Badges({items, hidden}: {items: ChatBadge[]; hidden?: ChatBadge[]}) {
+export function Badges({items, hidden, level}: {items: ChatBadge[]; hidden?: ChatBadge[]; level?: number | null}) {
   return <>{items.map(key => {
     if (!badges[key] || hidden?.includes(key)) return null;
     const [label, Icon, color] = badges[key];
     return <span key={key} style={{color, borderColor: color+'77', background: key==='guest' ? '#4a2670' : '#191520'}}
       className="inline-flex items-center gap-1 border rounded-full px-1.5 text-[10px] leading-5 font-bold mx-0.5">
-      <Icon size={13}/>{label}
+      <Icon size={13}/>{key==='level' && level ? `لول ${level.toLocaleString('fa-IR')}` : label}
     </span>;
   })}</>;
 }

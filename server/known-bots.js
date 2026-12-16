@@ -57,6 +57,7 @@ const BADGE_LABELS = {
   verified: 'تاییدشده',
   staff: 'تیم پلتفرم',
   bot: 'ربات',
+  level: 'لول',
 };
 
 function normalizeBotName(username) {

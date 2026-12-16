@@ -880,7 +880,7 @@ export function AdminPanelPage() {
           </div>
         )}
 
-        {/* TAB 5: Persian Streamers Directory (NO Twitch stats) */}
+        {/* TAB 5: Persian Streamers Directory (verified only) */}
         {activeTab === 'directory' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <GlassCard className="lg:col-span-4 space-y-3.5">
@@ -900,7 +900,7 @@ export function AdminPanelPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
                   <Globe className="w-4 h-4 text-[var(--accent-ink)]" />
-                  فهرست استریمرهای فارسی (سرویس اصلی و <Bdi>Twitch</Bdi>)
+                  فهرست استریمرهای فارسی
                 </h3>
                 <input
                   type="text"
@@ -928,19 +928,10 @@ export function AdminPanelPage() {
                         )}
                       </div>
                       <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                        دسته‌بندی: {d.category} · به‌روزرسانی: {d.updatedAt}
+                        به‌روزرسانی: {d.updatedAt}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          d.platform === 'kick'
-                            ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                            : 'bg-[#8B7CF6]/20 text-[#C4B5FD]'
-                        }`}
-                      >
-                        {d.platform === 'kick' ? 'سرویس اصلی' : d.platform}
-                      </span>
                       <GlassButton onClick={()=>void changeBadge(d.id,!d.manualBadge)}>{d.manualBadge?'برداشتن نشان دستی':'اعطای نشان'}</GlassButton>
                     </div>
                   </div>
