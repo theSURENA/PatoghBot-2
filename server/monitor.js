@@ -86,6 +86,7 @@ async function data(token) {
   const goal = donofa.goalFor(channelId);
   const donofaStatus = donofa.statusOf(channelId);
   const emotes = await categories.channelEmotes(ch.slug).catch(() => []);
+  const topId = require('./bot').topChatterOf(channelId);
   const chat = db.prepare(`SELECT id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, created_at
     FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 30`)
     .all(channelId).reverse().map((r) => {
@@ -96,10 +97,10 @@ async function data(token) {
       // rows stored before they were classified as bots.
       const guest = directory.guestFields(r.username, { senderId: r.sender_id, ownerId: channelId, ownerSlug: ch.slug, knownStreamer: isKnownStreamer(r.sender_id, r.username) });
       const badges = knownBots.normalizeBadges(rawBadges, {
-        channelId, senderId: r.sender_id, username: r.username,
+        channelId, senderId: r.sender_id, username: r.username, isTopChatter: !!topId && Number(r.sender_id) === Number(topId),
         knownStreamer: guest.guest_streamer ? false : isKnownStreamer(r.sender_id, r.username),
       }).filter((b) => !(guest.guest_streamer && b.type === 'broadcaster'));
-      return { id: r.id, username: r.username, color: r.color, badges, content: r.content, reply_to_id: r.reply_to_id || null, reply_to_username: r.reply_to_username || null, reply_to_content: r.reply_to_content || null, created_at: r.created_at,
+      return { id: r.id, username: r.username, color: r.color, badges: directory.isExcluded(r.username) && !knownBots.isKnownBotUsername(r.username) ? [] : badges, content: r.content, reply_to_id: r.reply_to_id || null, reply_to_username: r.reply_to_username || null, reply_to_content: r.reply_to_content || null, created_at: r.created_at,
         // «استریمر مهمان» guest-streamer badge fields (owner excluded).
         ...guest };
     });

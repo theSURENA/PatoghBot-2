@@ -56,7 +56,7 @@ const commandBody = (payload: Partial<CustomCommand>) => JSON.stringify({
   required_role: commandRole(payload.role), cooldown_sec: payload.cooldownSec, min_messages: payload.minMessages,
 });
 const timerBody = (timer: Partial<ChatTimer>) => JSON.stringify({
-  name: timer.name, message: timer.message, enabled: timer.enabled, min_messages: timer.minMessages,
+  live_only: timer.liveOnly, name: timer.name, message: timer.message, enabled: timer.enabled, min_messages: timer.minMessages,
   interval_sec: timer.intervalMinutes === undefined ? undefined : timer.intervalMinutes * 60,
 });
 
@@ -115,6 +115,7 @@ async function performRequest<T>(
 }
 
 export interface DashboardPayload {
+  leaderboard?: { username: string; points: number; watch_minutes: number; streak_days: number }[];
   stream?: Partial<StreamMeta>;
   events?: StreamEvent[];
   topChatters?: LeaderboardUser[];
@@ -232,7 +233,7 @@ export const patoghApi = {
   getStatus: () => requestApi<Partial<ServiceStatusPayload>>('/api/status'),
 
   getWatchLeaderboard: (channel: string) =>
-    requestApi<{ channel?: string; users?: LeaderboardUser[] }>(
+    requestApi<{ channel: string; top: {username: string; minutes: number}[] }>(
       `/api/watch/${encodeURIComponent(channel)}`
     ),
 

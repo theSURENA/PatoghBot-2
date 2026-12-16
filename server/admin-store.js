@@ -538,6 +538,7 @@ function answerSupportQuestion(id, { answer, publishToFaq = false, faqTitle = ''
   const cleanAnswer = String(answer || '').trim().slice(0, 2000);
   if (!cleanAnswer) throw httpError(400, 'متن پاسخ نمی‌تواند خالی باشد');
   let articleId = row.article_id || null;
+  if (publishToFaq && row.source === 'account-ticket') throw httpError(400, 'تیکت شخصی قابل انتشار نیست.');
   if (publishToFaq) {
     const art = createHelpArticle({
       title: String(faqTitle || row.question).trim().slice(0, 140),

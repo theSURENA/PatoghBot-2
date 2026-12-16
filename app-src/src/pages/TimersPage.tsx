@@ -9,28 +9,28 @@ import { SwitchToggle } from '../components/ui/SwitchToggle';
 const SUGGESTED_TIMERS: Array<Omit<ChatTimer, 'id' | 'lastSent'>> = [
   {
     name: 'حمایت و دونیت',
-    message: 'اگر از استریم لذت می‌برید، با دستور !دونیت یا لینک زیر باکس می‌تونید از کانال حمایت کنید.',
+    message: '{حمایت}',
     intervalMinutes: 18,
     minMessages: 8,
     enabled: true,
   },
   {
     name: 'یادآور فالو کانال',
-    message: 'اگر تازه وارد پاتوق شدید، حتماً دکمه‌ی Follow رو بزنید تا استریم‌های بعدی رو از دست ندید!',
+    message: 'اگر تازه وارد پاتوق شدید، کانال رو دنبال کنید تا استریم‌های بعدی رو از دست ندید!',
     intervalMinutes: 14,
     minMessages: 6,
     enabled: true,
   },
   {
     name: 'شبکه‌های اجتماعی',
-    message: 'برای اطلاع از زمان استریم و هم‌بازی شدن به سرور دیسکورد و کانال تلگرام ما سر بزنید (!دیسکورد / !تلگرام).',
+    message: '{شبکه‌ها}',
     intervalMinutes: 20,
     minMessages: 10,
     enabled: true,
   },
   {
     name: 'قوانین و احترام چت',
-    message: 'قوانین پاتوق: احترام به همدیگه، پرهیز از اسپم و تبلیغ لینک ممنوع؛ خوش بگذره به همه!',
+    message: 'به همدیگه احترام بذارید و از اسپم و تبلیغ لینک خودداری کنید. خوش بگذره!',
     intervalMinutes: 25,
     minMessages: 12,
     enabled: true,
@@ -54,11 +54,12 @@ export function TimersPage() {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<{
+    liveOnly: boolean;
     name: string;
     message: string;
     intervalMinutes: number;
     minMessages: number;
-  }>({ name: '', message: '', intervalMinutes: 15, minMessages: 8 });
+  }>({ liveOnly: true, name: '', message: '', intervalMinutes: 15, minMessages: 8 });
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,7 +91,7 @@ export function TimersPage() {
   const startEdit = (tm: ChatTimer) => {
     setEditingId(tm.id);
     setEditDraft({
-      name: tm.name,
+      liveOnly: tm.liveOnly !== false, name: tm.name,
       message: tm.message,
       intervalMinutes: tm.intervalMinutes,
       minMessages: tm.minMessages,
@@ -98,11 +99,10 @@ export function TimersPage() {
   };
 
   const handleSaveEdit = async (id: string) => {
-    if (!editDraft.name.trim() || !editDraft.message.trim()) return;
     if (!await updateTimer(id, {
-      name: editDraft.name.trim(),
+      liveOnly: editDraft.liveOnly, name: editDraft.name.trim(),
       message: editDraft.message.trim(),
-      intervalMinutes: Math.max(2, editDraft.intervalMinutes),
+      intervalMinutes: editDraft.intervalMinutes,
       minMessages: Math.max(0, editDraft.minMessages),
     })) return;
     setEditingId(null);
@@ -110,6 +110,7 @@ export function TimersPage() {
 
   return (
     <div className="space-y-5">
+      <p className="text-sm leading-7">در متن تایمر از «{'{حمایت}'}» برای لینک‌های بخش دونیت و «{'{شبکه‌ها}'}» برای شبکه‌های ثبت‌شده استفاده کنید. اگر لینکی ثبت نشده باشد پیامی فرستاده نمی‌شود.</p>
       {/* Suggested 1-click preset timers */}
       <GlassCard className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -147,7 +148,7 @@ export function TimersPage() {
                 {exists ? (
                   <div className="text-[11px] text-emerald-400 font-semibold inline-flex items-center gap-1">
                     <Check className="w-3.5 h-3.5" />
-                    در فهرست تایمرهای شما فعال است
+                    در فهرست تایمرهای شماست
                   </div>
                 ) : (
                   <GlassButton
@@ -177,7 +178,7 @@ export function TimersPage() {
               عنوان تایمر
             </label>
             <input
-              type="text"
+              type="text" maxLength={80}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="مثلاً یادآور دیسکورد"
@@ -187,9 +188,9 @@ export function TimersPage() {
 
           <div>
             <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
-              متن پیام دوره‌ای
+              متن پیام دوره‌ای · از «{'{حمایت}'}» و «{'{شبکه‌ها}'}» برای لینک‌های ثبت‌شده استفاده کنید.
             </label>
-            <textarea
+            <textarea maxLength={500}
               rows={3}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
@@ -205,8 +206,8 @@ export function TimersPage() {
               </label>
               <input
                 type="number"
-                min={2}
-                max={180}
+                min={1}
+                max={1440}
                 value={intervalMinutes}
                 onChange={(e) => setIntervalMinutes(Number(e.target.value) || 15)}
                 className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
@@ -220,7 +221,7 @@ export function TimersPage() {
               <input
                 type="number"
                 min={0}
-                max={100}
+                max={10000}
                 value={minMessages}
                 onChange={(e) => setMinMessages(Math.max(0, Number(e.target.value) || 0))}
                 className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
@@ -298,7 +299,7 @@ export function TimersPage() {
                     <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5 text-xs">
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <input
-                          type="text"
+                          type="text" maxLength={80}
                           value={editDraft.name}
                           onChange={(e) =>
                             setEditDraft((p) => ({ ...p, name: e.target.value }))
@@ -310,8 +311,8 @@ export function TimersPage() {
                           <span className="text-[11px] text-[var(--text-muted)] shrink-0">بازه:</span>
                           <input
                             type="number"
-                            min={2}
-                            max={180}
+                            min={1}
+                            max={1440}
                             value={editDraft.intervalMinutes}
                             onChange={(e) =>
                               setEditDraft((p) => ({
@@ -327,7 +328,7 @@ export function TimersPage() {
                           <input
                             type="number"
                             min={0}
-                            max={100}
+                            max={10000}
                             value={editDraft.minMessages}
                             onChange={(e) =>
                               setEditDraft((p) => ({
@@ -339,7 +340,9 @@ export function TimersPage() {
                           />
                         </div>
                       </div>
-                      <textarea
+                      <label className="flex gap-2"><input type="checkbox" checked={editDraft.liveOnly}
+                        onChange={e => setEditDraft({...editDraft,liveOnly:e.target.checked})}/>فقط هنگام پخش زنده</label>
+                      <textarea maxLength={500}
                         rows={2}
                         value={editDraft.message}
                         onChange={(e) =>

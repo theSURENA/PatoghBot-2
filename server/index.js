@@ -45,7 +45,7 @@ const requestOrigin = (req) => {
 // Batch 10: the first login requests full access (moderation + rewards
 // included); the app owner enabled every scope in the Kick portal. A stale
 // KICK_SCOPES env is unioned with this set, never allowed to shrink it.
-const KICK_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban channel:rewards:read channel:rewards:write';
+const KICK_SCOPES = 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban channel:rewards:read channel:rewards:write streamkey:read kicks:read ads:read ads:write';
 const KICK_BASIC_SCOPES = KICK_SCOPES;
 const KICK_MODERATION_SCOPES = 'moderation:chat_message:manage moderation:ban';
 
@@ -93,6 +93,13 @@ app.get('/api/status', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     ok: !startupError,
+    overall: startupError ? 'offline' : 'operational',
+    checkedAt: new Date().toLocaleString('fa-IR', {timeZone: 'Asia/Tehran'}),
+    services: [
+      {name: 'سرور پاتوق‌بات', status: startupError ? 'offline' : 'operational'},
+      {name: 'پیکربندی ورود استریم', status: hasEnv('KICK_CLIENT_ID') && hasEnv('KICK_CLIENT_SECRET') && !kickRedirectInvalid ? 'operational' : 'degraded'},
+      {name: 'پیکربندی همراه تلگرام', status: hasEnv('TELEGRAM_BOT_TOKEN') ? 'operational' : 'degraded'},
+    ],
     startupError,
     node: process.version,
     port,
@@ -202,11 +209,14 @@ const LEGACY_TO_SPA = {
   '/login.html': '/app/#/login',
   '/pricing.html': '/app/#/public',
   '/docs.html': '/app/#/support',
-  '/status.html': '/app/#/public',
-  '/privacy.html': '/app/#/public',
-  '/terms.html': '/app/#/public',
-  '/watch.html': '/app/#/public',
-  '/smart.html': '/app/#/public',
+  '/status.html': '/app/#/public?tab=status',
+  '/status': '/app/#/public?tab=status',
+  '/leaderboard.html': '/app/#/public?tab=leaderboard',
+  '/leaderboard': '/app/#/public?tab=leaderboard',
+  '/privacy.html': '/app/#/public?tab=privacy',
+  '/terms.html': '/app/#/public?tab=terms',
+  '/watch.html': '/app/#/public?tab=leaderboard',
+  '/smart.html': '/app/#/public?tab=guide',
   '/connections.html': '/app/#/connections',
   '/moderator.html': '/app/#/login',
   '/qr.html': '/app/#/login',
@@ -218,6 +228,15 @@ app.use((req, res, next) => {
     || req.path === '/monitor.html' || req.path === '/obs-monitor'
     || req.path === '/raffle-overlay') {
     return res.sendFile(SPA_SHELL);
+  }
+  if (req.path === '/qr.html' && /^[A-HJ-NP-Z2-9]{8}$/.test(String(req.query.code))) {
+    return res.redirect(302, '/app/?code=' + req.query.code + (req.query.auth === 'failed' ? '&auth=failed' : '') + '#/login');
+  }
+  if (['/dashboard.html', '/login.html'].includes(req.path) && req.query.auth === 'failed') {
+    return res.redirect(302, '/app/?auth=failed#/login');
+  }
+  if (['/watch.html', '/leaderboard', '/leaderboard.html'].includes(req.path) && typeof req.query.channel === 'string') {
+    return res.redirect(302, '/app/?channel=' + encodeURIComponent(req.query.channel.slice(0, 100)) + '#/public?tab=leaderboard');
   }
   const target = LEGACY_TO_SPA[req.path];
   if (target) {
@@ -438,7 +457,7 @@ try {
     try {
       const items = await categories.search(String(req.query.q || '').slice(0, 100));
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ items: items.map((c) => ({ id: c.id, name: c.name })) });
+      res.json({ items: items.map((c) => ({ id: c.id, name: c.name, thumbnail: c.thumbnail })) });
     } catch (e) {
       log('warn', 'server', `monitor categories failed: ${e.message}`);
       res.status(502).json({ items: [], message: 'جستجوی کتگوری فعلاً در دسترس نیست' });

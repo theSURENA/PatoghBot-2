@@ -24,6 +24,8 @@ import {
   X,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
+import { useCategories } from '../data/useCategories';
+import { Badges } from '../components/chat/Badges';
 import type { ChatBadge, ChatMessage, ObsDockConfig, StreamEvent, WidgetThemePack } from '../types/patogh';
 import {
   filterChatMessages,
@@ -107,6 +109,7 @@ function resolveConfigFromQuery(fallback: ObsDockConfig): ObsDockConfig {
     showGoal: !hidden.has('goal') && fallback.showGoal,
     showEvents: !hidden.has('events') && fallback.showEvents,
     showComposer: !hidden.has('composer') && fallback.showComposer,
+    hiddenBadges: [...hidden].filter(s => s.startsWith('badge-')).map(s => s.slice(6) as ChatBadge),
     showBadges: !hidden.has('badges') && fallback.showBadges,
   };
 }
@@ -137,8 +140,7 @@ function mapMonitorChat(rows: any[]): ChatMessage[] {
     moderator: 'mod',
     vip: 'vip',
     subscriber: 'sub',
-    founder: 'sub',
-    og: 'sub',
+    founder: 'founder', og: 'og', top_chatter:'top_chatter', verified:'verified', staff:'staff', sub_gifter:'sub_gifter',
     bot: 'bot',
   };
   return rows.map((m) => {
@@ -252,7 +254,7 @@ export function ObsMonitorDockPreview({
         }
       } else if (res.status === 401) {
         // Never hang on «در حال بارگذاری» with a dead/rotated link.
-        setDockError('این لینک داک معتبر نیست یا چرخانده شده است؛ لینک تازه را از بخش اتصال‌ها کپی کنید.');
+        setDockError('این لینک داک معتبر نیست یا چرخانده شده است؛ لینک تازه را از بخش داک کپی کنید.');
       } else {
         setDockError('داده‌ی داک فعلاً در دسترس نیست؛ در حال تلاش دوباره…');
       }
@@ -357,7 +359,7 @@ export function ObsMonitorDockPreview({
     [effectiveEvents, eventsExpanded]
   );
 
-  const matchingCategories = useMemo(() => searchGameCategories(catDraft).slice(0, 6), [catDraft]);
+  const {items: matchingCategories} = useCategories(catDraft,editingHeader,!isMonitor && session.isDemo,monitorToken);
 
   const goalPercent = Math.min(
     100,
@@ -479,7 +481,7 @@ export function ObsMonitorDockPreview({
     e.preventDefault();
     const title = titleDraft.trim();
     const catDraftClean = catDraft.trim();
-    if (!title || !catDraftClean) return;
+    if (!title) return setHeaderError('عنوان لازم است.');
     setHeaderError(null);
     // Persian pick -> English Kick name via the local category list.
     const localMatch = searchGameCategories(catDraftClean).find(
@@ -490,73 +492,27 @@ export function ObsMonitorDockPreview({
     );
     const catName = localMatch?.name || catDraftClean;
     try {
-      if (isMonitor) {
-        // Token mode (OBS, no session): monitor title/category endpoints,
-        // category id resolved through the token-scoped search.
-        const searchRes = await fetch(
-          `/api/monitor/categories?token=${encodeURIComponent(monitorToken)}&q=${encodeURIComponent(catName)}`
-        );
-        const searchData = searchRes.ok ? await searchRes.json().catch(() => null) : null;
-        const items: any[] = Array.isArray(searchData?.items) ? searchData.items : [];
-        const exact = items.find(
-          (c) => String(c.name || '').toLowerCase() === catName.toLowerCase()
-        );
-        if (!exact) {
-          setHeaderError(`دسته‌ی «${catDraftClean}» در فهرست دسته‌ها پیدا نشد؛ از پیشنهادها انتخاب کنید.`);
-          return;
-        }
-        const titleRes = await postJson('/api/monitor/title', { token: monitorToken, title });
-        if (!titleRes.ok) {
-          setHeaderError(titleRes.data?.message || 'تغییر عنوان ناموفق بود.');
-          return;
-        }
-        const catRes = await postJson('/api/monitor/category', {
-          token: monitorToken,
-          category_id: Number(exact.id),
-          name: exact.name,
-        });
-        if (!catRes.ok) {
-          setHeaderError(catRes.data?.message || 'عنوان اعمال شد ولی تغییر دسته ناموفق بود.');
-          return;
-        }
-        setEditingHeader(false);
-        await loadDockData();
-        return;
-      }
-      if (session.isDemo) {
-        await updateStreamMeta(title, catName);
+      if (!isMonitor && session.isDemo) {
+        await updateStreamMeta(title,catName);
         setEditingHeader(false);
         return;
       }
-      // Real dashboard session: Kick-backed stream endpoints.
-      const searchRes = await fetch(`/api/categories/search?q=${encodeURIComponent(catName)}`, {
-        credentials: 'include',
-      });
-      const searchData = searchRes.ok ? await searchRes.json().catch(() => null) : null;
-      const items: any[] = Array.isArray(searchData?.items) ? searchData.items : [];
-      const exact = items.find(
-        (c) => String(c.name || '').toLowerCase() === catName.toLowerCase()
-      );
-      if (!exact) {
-        setHeaderError(`دسته‌ی «${catDraftClean}» در فهرست دسته‌ها پیدا نشد؛ از پیشنهادها انتخاب کنید.`);
-        return;
+      const prefix = isMonitor ? '/api/monitor/' : '/api/stream/';
+      const auth = isMonitor ? {token:monitorToken} : {};
+      const changeCategory = catName && catName !== headerCategory;
+      const exact = matchingCategories.find(c => c.name.toLowerCase()===catName.toLowerCase());
+      if (changeCategory && !exact?.remoteId) return setHeaderError('دسته را از پیشنهادها انتخاب کنید.');
+      if (title !== headerTitle) {
+        const saved = await postJson(prefix+'title',{...auth,title});
+        if (!saved.ok || !saved.data?.ok) return setHeaderError(saved.data?.message || 'ذخیرهٔ عنوان تأیید نشد.');
       }
-      const titleRes = await postJson('/api/stream/title', { title });
-      if (!titleRes.ok) {
-        setHeaderError(titleRes.data?.message || 'تغییر عنوان ناموفق بود.');
-        return;
-      }
-      const catRes = await postJson('/api/stream/category', {
-        category_id: Number(exact.id),
-        name: exact.name,
-        thumb: exact.thumbnail || exact.thumb || null,
-      });
-      if (!catRes.ok) {
-        setHeaderError(catRes.data?.message || 'عنوان اعمال شد ولی تغییر دسته ناموفق بود.');
-        return;
+      if (changeCategory && exact) {
+        const saved = await postJson(prefix+'category',{...auth,category_id:exact.remoteId,name:exact.name,thumb:exact.thumb});
+        if (!saved.ok || !saved.data?.ok) return setHeaderError(saved.data?.message || 'تغییر دسته تأیید نشد.');
       }
       setEditingHeader(false);
-      await refreshControlRoom().catch(() => undefined);
+      if (isMonitor) await loadDockData();
+      else await refreshControlRoom();
     } catch {
       setHeaderError('ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.');
     }
@@ -704,32 +660,7 @@ export function ObsMonitorDockPreview({
                 <span className={`text-[10px] ml-1.5 tabular-nums ${palette.textMuted}`}>
                   {formatLocalTimeFa(msg.timestampMs)}
                 </span>
-                {effective.showBadges && msg.badges.includes('mod') && (
-                  <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-emerald-500/20 text-emerald-300 text-[9px] font-bold ml-1">
-                    ماد
-                  </span>
-                )}
-                {effective.showBadges && msg.badges.includes('bot') && (
-                  <span
-                    className="inline-flex items-center px-1.5 py-0.2 rounded-md text-[9px] font-bold ml-1"
-                    style={{
-                      backgroundColor: `${effective.accentColor}26`,
-                      color: effective.accentColor,
-                    }}
-                  >
-                    بات
-                  </span>
-                )}
-                {effective.showBadges && msg.badges.includes('guest') && (
-                  <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-[#8B7CF6]/30 text-[#DDD6FE] text-[9px] font-bold ml-1">
-                    استریمر مهمان
-                  </span>
-                )}
-                {effective.showBadges && msg.badges.includes('streamer') && (
-                  <span className="inline-flex items-center px-1.5 py-0.2 rounded-md bg-[#8B7CF6]/25 text-[#C4B5FD] text-[9px] font-bold ml-1">
-                    استریمر
-                  </span>
-                )}
+                {effective.showBadges && <Badges items={msg.badges} hidden={effective.hiddenBadges}/>}
                 <span className="font-extrabold ml-1.5" style={{ color: msg.nameColor }}>
                   {msg.displayName}:
                 </span>
@@ -893,6 +824,7 @@ export function ObsMonitorDockPreview({
                   اعمال
                 </button>
               </div>
+              <button type="button" className="text-xs underline" onClick={() => {setEditingHeader(false); setHeaderError(null);}}>لغو و بازگشت</button>
               {headerError && (
                 <div className="rounded-xl px-2.5 py-1.5 bg-rose-500/15 border border-rose-500/35 text-rose-300 text-[10px] font-semibold">
                   {headerError}
@@ -900,14 +832,14 @@ export function ObsMonitorDockPreview({
               )}
               {matchingCategories.length > 0 && (
                 <div className="flex flex-wrap gap-1 pt-0.5">
-                  {matchingCategories.map((c) => (
+                  {matchingCategories.slice(0,6).map((c) => (
                     <button
                       key={c.id}
                       type="button"
                       onClick={() => setCatDraft(c.name)}
                       className="px-2 py-0.5 rounded-full bg-black/25 hover:bg-black/40 text-[10px]"
                     >
-                      {c.faName}
+                      {c.thumb && <img width="24" className="inline rounded" src={c.thumb} alt=""/>} {c.faName}
                     </button>
                   ))}
                 </div>
@@ -1037,6 +969,7 @@ export function ObsMonitorDockPreview({
 export function ObsMonitorDockPage() {
   return (
     <div className="min-h-screen w-full flex justify-center bg-[#0c0a12]">
+      {!new URLSearchParams(typeof location === 'undefined' ? '' : location.search).has('token') && <a className="fixed bottom-16 left-3 z-30 glass-btn p-2" href="/app/#/dock">بازگشت به داک</a>}
       <ObsMonitorDockPreview embedded={false} />
     </div>
   );

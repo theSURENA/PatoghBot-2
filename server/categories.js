@@ -38,7 +38,7 @@ async function search(q) {
   const name = String(q || '').trim().slice(0, 100);
   if (name.length < 3) return [];
   const data = await cached(`search:${name.toLowerCase()}`, 120e3, () =>
-    kick.publicApi('/public/v2/categories', { name, limit: 10 }));
+    kick.publicApi('/public/v2/categories', { name, limit: 50 }));
   const live = await popularRaw().catch(() => []);
   const viewersById = new Map(live.map((c) => [c.id, c.viewers]));
   return (data.data || []).map((c) => toView(c, viewersById.get(c.id) ?? null));

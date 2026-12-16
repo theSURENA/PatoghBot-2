@@ -195,6 +195,7 @@ test('کلید کلی روشن/خاموش پاتوق‌بات و سوئیچ‌ه
   assert.equal(onRes.status, 200);
   assert.equal(onRes.json.bot_enabled, true);
 
+  channels.updateSettings(C, {support_links:{donofa:'https://donofa.ir/fixture_pb_01'}});
   for (const cmdText of ['!طلا', '!شعر', '!لطیفه', '!فال', '!شانس', '!نقل‌قول', '!رتبه', '!وضعیت', '!هدف', '!دونیت', '!کلیپ', '!حدس 50']) {
     const count = sentMessages.length;
     await webhooks.onChat(ch, {
@@ -282,4 +283,55 @@ test('نشان استریمرهای شناخته‌شده، تاپ چتر زند
   } finally {
     global.fetch = realFetch;
   }
+});
+
+test('registered support links and scoped social commands feed actual chat and timers', async () => {
+  const bot = require('./bot');
+  const timers = require('./timers');
+  const sender = {id:920012, username:'fixture_pb_12', badges:[]};
+  const links = {donofa:'https://donofa.ir/fixture_pb_12', reymit:'https://reymit.ir/fixture_pb_13'};
+  const call = async (method, path, body) => {
+    const r = await reqJson(method,'/api/'+path,body);
+    assert.equal(r.status,200, path + ' ' + (r.json.message || ''));
+    return r.json;
+  };
+  const send = async (text, badges=[]) => {
+    const before = sentMessages.length;
+    await bot.runCommand(C,{...sender,badges},text);
+    return sentMessages.slice(before);
+  };
+  await call('PUT','donations/links',{donofa:'',reymit:''});
+  assert.deepEqual(await send('!حمایت'),[]);
+  await call('PUT','donations/links',links);
+  assert.deepEqual(await call('GET','donations/links'),links);
+  const both = Object.values(links).join(' | ');
+  assert.deepEqual(await send('!donate'),[both]);
+  assert.deepEqual(await send('!حمایت'),[both]);
+  assert.equal((await reqJson('PUT','/api/donations/links',{donofa:'https://example.invalid/path'})).status,400);
+  const {item} = await call('POST','timers',{name:'fixture',message:'{حمایت}',interval_sec:60,live_only:false});
+  const fired = [];
+  const run = now => timers.runDue(C,async (_,msg)=>fired.push(msg),now);
+  const now = Date.now();
+  await run(now);
+  assert.ok(fired.includes(both));
+  await call('PUT','donations/links',{donofa:'',reymit:links.reymit});
+  await run(now+62000);
+  assert.ok(fired.includes(links.reymit));
+  await call('PATCH','timers/'+item.id,{name:'پیشنهاد',interval_sec:180,live_only:true,message:'{شبکه‌ها}',min_messages:3});
+  const edited = (await call('GET','timers')).items.find(t=>t.id===item.id);
+  assert.equal(edited.live_only,true);
+  assert.equal(edited.interval_sec,180);
+  assert.equal(edited.min_messages,3);
+  assert.equal(edited.message,'{شبکه‌ها}');
+  await call('PUT','settings',{social:{telegram:'fixture_pb_14'}});
+  const required_role = 'only:og,vip';
+  await call('PUT','commands/builtins/social_telegram',{required_role,cooldown_sec:0});
+  const saved = (await call('GET','commands/builtins')).items;
+  assert.equal(saved.find(b=>b.key==='social_telegram').required_role,required_role);
+  assert.ok(saved.every(b=>/[آ-ی]/.test([b.name,...b.aliases].join(' '))));
+  assert.deepEqual(await send('!تلگرام',['subscriber']),[]);
+  assert.match((await send('!تلگرام',[{type:'og'}]))[0],/https:\/\/t.me\/fixture_pb_14/);
+  assert.match((await send('!telegram',['vip']))[0],/https:\/\/t.me\/fixture_pb_14/);
+  await call('PUT','settings',{social:{telegram:''}});
+  assert.deepEqual(await send('!تلگرام',['vip']),[]);
 });

@@ -132,15 +132,19 @@ export function useStudioCommands(
     async (
       id: string,
       patch: Partial<
-        Pick<BuiltinCommand, 'trigger' | 'description' | 'sampleReply' | 'enabled' | 'cooldownSec' | 'minMessages'>
+        Pick<BuiltinCommand, 'role' | 'trigger' | 'description' | 'sampleReply' | 'enabled' | 'cooldownSec' | 'minMessages'>
       >
     ) => {
       const normalizedTrigger = patch.trigger ? normalizeCommandTrigger(patch.trigger) : undefined;
       if (!session.isDemo) {
         const result = await requestApi<any>('/api/commands/builtins/' + encodeURIComponent(id), {
-          method: 'PUT', body: JSON.stringify({ cooldown_sec: patch.cooldownSec }),
+          method: 'PUT', body: JSON.stringify({ cooldown_sec: patch.cooldownSec, required_role: patch.role === 'everyone' ? 'all' : patch.role }),
         });
-        if (!result.ok) return showToast(result.error || 'دستور ذخیره نشد.', 'error');
+        if (!result.ok || result.data?.item?.key !== id) {
+          showToast(result.error || 'دستور ذخیره نشد.', 'error');
+          return false;
+        }
+        patch = { role: result.data.item.required_role, cooldownSec: result.data.item.cooldown_sec };
       }
       setBuiltinCommands((prev) =>
         prev.map((b) =>
@@ -156,6 +160,7 @@ export function useStudioCommands(
 
       appendAudit('یک دستور پیش‌فرض فارسی را ویرایش کرد');
       showToast('دستور پیش‌فرض به‌روزرسانی شد.', 'success');
+      return true;
     },
     [appendAudit, session.isDemo, showToast]
   );

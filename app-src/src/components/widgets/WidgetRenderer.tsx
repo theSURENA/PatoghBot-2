@@ -152,7 +152,7 @@ export function WidgetRenderer({ widget, compact = false }: WidgetRendererProps)
             لیدربورد امتیاز پاتوق
           </div>
           <div className="flex justify-between">
-            <span>۱. sara_gg</span>
+            <span>۱. pb_demo_01</span>
             <span className="font-bold">{formatFaNumber(14850)}</span>
           </div>
           <div className="flex justify-between">
@@ -160,7 +160,7 @@ export function WidgetRenderer({ widget, compact = false }: WidgetRendererProps)
             <span className="font-bold">{formatFaNumber(12400)}</span>
           </div>
           <div className="flex justify-between">
-            <span>۳. nima_dev</span>
+            <span>۳. pb_demo_05</span>
             <span className="font-bold">{formatFaNumber(9820)}</span>
           </div>
         </div>
@@ -211,7 +211,7 @@ export function WidgetRenderer({ widget, compact = false }: WidgetRendererProps)
             <Gift className="w-4 h-4" />
             برنده‌ی قرعه‌کشی
           </div>
-          <div className="text-[1.2em] font-black">kian_fps</div>
+          <div className="text-[1.2em] font-black">pb_demo_03</div>
           <div className="text-[0.8em] opacity-75">جایزه: گیفت کارت ۵ دلاری استیم</div>
         </div>
       )}
@@ -281,7 +281,7 @@ export function WidgetRenderer({ widget, compact = false }: WidgetRendererProps)
             <Users className="w-3.5 h-3.5" />
             صف بازی با استریمر
           </div>
-          <div>۱. kian_fps · ۲. nima_dev · ۳. armin_k</div>
+          <div>۱. pb_demo_03 · ۲. pb_demo_05 · ۳. pb_demo_06</div>
         </div>
       )}
 

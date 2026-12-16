@@ -20,11 +20,6 @@ const { httpError } = require('./errors');
 // the poller side.
 // ---------------------------------------------------------------------------
 
-// The timers table predates live_only; add the column once, in place.
-if (!db.prepare('PRAGMA table_info(timers)').all().some((c) => c.name === 'live_only')) {
-  db.exec('ALTER TABLE timers ADD COLUMN live_only INTEGER NOT NULL DEFAULT 1');
-}
-
 const MIN_INTERVAL_SEC = 60;
 const MAX_INTERVAL_SEC = 24 * 3600;
 
@@ -102,7 +97,9 @@ function dueTimers(channelId, now = Date.now()) {
 async function runDue(channelId, send, now = Date.now()) {
   const sent = [];
   for (const t of dueTimers(channelId, now)) {
-    await send(channelId, t.message);
+    const text = require('./channel-links').timerText(channelId, t.message);
+    if (!text) continue;
+    await send(channelId, text);
     db.prepare('UPDATE timers SET last_sent = ? WHERE id = ?').run(now, t.id);
     sent.push(t);
   }

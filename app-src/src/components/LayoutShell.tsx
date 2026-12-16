@@ -1,3 +1,4 @@
+import { ChannelPicker } from '../components/ChannelPicker';
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -63,7 +64,8 @@ export const SIDEBAR_NAV_ITEMS: NavEntry[] = [
   { id: 'donations', label: 'دونیت‌ها', icon: HeartHandshake },
   { id: 'widgets', label: 'ویجت‌ها', icon: Layers, comingSoon: true },
   { id: 'moderators', label: 'مدیران چت', icon: Users },
-  { id: 'connections', label: 'اتصال‌ها و OBS', icon: Link2 },
+  { id: 'dock', label: 'داک OBS و Melt', icon: Layers },
+  { id: 'connections', label: 'اتصال‌ها', icon: Link2 },
   { id: 'reports', label: 'گزارش‌ها', icon: BarChart3 },
   { id: 'telegram', label: 'تلگرام', icon: Send },
   { id: 'settings', label: 'تنظیمات', icon: Settings },
@@ -80,7 +82,6 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     setPaletteOpen,
     session,
     logout,
-    switchToModeratedChannel,
     connections,
     notifications,
     markAllNotificationsRead,
@@ -333,7 +334,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 </button>
 
                 {notifOpen && (
-                  <div className="absolute left-0 mt-2 w-80 max-w-[90vw] glass-card p-3.5 space-y-2.5 z-50">
+                  <div className="pb-popover absolute left-0 mt-2 w-80 max-w-[90vw] glass-card p-3.5 space-y-2.5 z-50">
                     <div className="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
                       <span className="text-xs font-bold text-[var(--text-primary)]">اعلان‌ها</span>
                       <button
@@ -384,6 +385,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                     setProfileOpen((v) => !v);
                     setNotifOpen(false);
                   }}
+                  aria-label="منوی حساب" aria-expanded={profileOpen}
                   className="glass-btn pl-2.5 pr-1.5 py-1 rounded-full inline-flex items-center gap-2 text-xs font-semibold"
                 >
                   <span className="w-7 h-7 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[11px] font-extrabold flex items-center justify-center">
@@ -395,7 +397,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 </button>
 
                 {profileOpen && (
-                  <div className="absolute left-0 mt-2 w-60 glass-card p-2 space-y-1 z-50 text-xs">
+                  <div className="pb-popover absolute left-0 mt-2 w-60 glass-card p-2 space-y-1 z-50 text-xs">
                     <div className="px-3 py-2 border-b border-[var(--border-subtle)] mb-1">
                       <div className="font-bold text-[var(--text-primary)]">{session.displayName}</div>
                       <div className="text-[11px] text-[var(--text-muted)]">
@@ -403,14 +405,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => switchToModeratedChannel('pardis_play')}
-                      className="w-full px-3 py-2 rounded-xl text-right hover:bg-[var(--bg-elevated)] flex items-center gap-2 text-[var(--text-primary)]"
-                    >
-                      <UserCheck className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                      حالت مادریتور (کانال مهمان)
-                    </button>
+                    <ChannelPicker />
 
                     <button
                       type="button"

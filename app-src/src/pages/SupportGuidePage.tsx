@@ -1,3 +1,5 @@
+import { requestApi } from '../api/client';
+import type { SupportTicket } from '../types/patogh';
 import React, { useMemo, useState } from 'react';
 import { BookOpen, LifeBuoy, MessageCircle, Plus, Search } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -6,10 +8,9 @@ import { formatFaNumber } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 
-export function SupportGuidePage() {
+export function SupportGuidePage({readOnly = false}: {readOnly?: boolean}) {
   const {
-    tickets,
-    createSupportTicket,
+    session, setPage, loadingSession,
     addCustomCommand,
     setSupportChatOpen,
     showToast,
@@ -30,11 +31,31 @@ export function SupportGuidePage() {
     );
   }, [search]);
 
-  const handleSubmitTicket = (e: React.FormEvent) => {
+  const [tickets,setTickets] = useState<SupportTicket[]>([]);
+  const [busy,setBusy] = useState(false);
+  const enabled = session.authenticated && !session.isDemo && session.role !== 'admin';
+  React.useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    requestApi<{items:SupportTicket[]}>('/api/tickets').then(res => {
+      if (cancelled) return;
+      if (res.data?.items) setTickets(res.data.items);
+      else showToast(res.error || 'دریافت تیکت‌ها انجام نشد.', 'error');
+    });
+    return () => {cancelled=true;};
+  },[enabled,showToast]);
+
+  const handleSubmitTicket = async (e: React.FormEvent) => {
     e.preventDefault();
-    createSupportTicket(subject, message);
+    if (busy || !enabled) return;
+    setBusy(true);
+    const res = await requestApi<{items:SupportTicket[]}>('/api/tickets', {method:'POST',body:JSON.stringify({subject,message})});
+    setBusy(false);
+    if (!res.ok || !res.data?.items?.length) return showToast(res.error || 'تیکت ثبت نشد.', 'error');
+    setTickets(res.data.items);
     setSubject('');
     setMessage('');
+    showToast('تیکت ثبت شد.', 'success');
   };
 
   return (
@@ -99,7 +120,7 @@ export function SupportGuidePage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {DEMO_COMMAND_TEMPLATES.map((tpl) => (
+          {!readOnly && DEMO_COMMAND_TEMPLATES.map((tpl) => (
             <GlassCard key={tpl.id} className="flex flex-col justify-between gap-3">
               <div className="space-y-1.5">
                 <Bdi mono className="text-sm font-bold text-[var(--accent-ink)]">
@@ -110,7 +131,6 @@ export function SupportGuidePage() {
               <GlassButton
                 onClick={async () => {
                   await addCustomCommand(tpl.trigger, tpl.response, 'everyone', 15);
-                  showToast(`دستور ${tpl.trigger} نصب شد.`, 'success');
                 }}
                 className="w-full text-xs"
               >
@@ -122,7 +142,7 @@ export function SupportGuidePage() {
         </div>
       </div>
 
-      {/* Tickets */}
+      {!enabled ? <GlassButton disabled={loadingSession} onClick={() => setPage('login')}>ورود برای ثبت درخواست خصوصی</GlassButton> : (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <GlassCard className="lg:col-span-5 space-y-3.5">
           <div className="text-sm font-extrabold text-[var(--text-primary)]">ثبت تیکت جدید</div>
@@ -131,17 +151,17 @@ export function SupportGuidePage() {
               type="text"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              placeholder="موضوع تیکت (مثلاً تنظیم ویجت OBS)"
+              required maxLength={120} placeholder="موضوع تیکت"
               className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm"
             />
             <textarea
               rows={3}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="شرح دقیق سوال یا مشکل..."
+              required maxLength={1500} placeholder="شرح مشکل بدون کلید، لینک خصوصی و اطلاعات شخصی"
               className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm"
             />
-            <AmberButton type="submit" className="w-full text-xs">
+            <AmberButton disabled={busy} type="submit" className="w-full text-xs">
               ارسال تیکت به پشتیبانی
             </AmberButton>
           </form>
@@ -163,7 +183,7 @@ export function SupportGuidePage() {
                         : 'bg-emerald-500/15 text-emerald-400'
                     }`}
                   >
-                    {tk.status === 'open' ? 'باز' : 'پاسخ‌داده‌شده'}
+                    {tk.status === 'open' ? 'باز' : tk.status === 'closed' ? 'بسته' : 'پاسخ‌داده‌شده'}
                   </span>
                 </div>
                 <p className="text-[var(--text-secondary)]">{tk.lastMessage}</p>
@@ -172,7 +192,7 @@ export function SupportGuidePage() {
             ))}
           </div>
         </GlassCard>
-      </div>
+      </div>)}
     </div>
   );
 }

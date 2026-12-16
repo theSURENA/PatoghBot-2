@@ -19,7 +19,7 @@ test('Studio saves commands on desktop and timers on mobile across full page rel
   // Keep the two flows real. Other dashboard panels need no external services.
   app.use('/api', (req, res, next) => {
     if (/^\/(commands|timers)(\/\d+)?$/.test(req.path)) return next();
-    if (req.path === '/me') return res.json({ authenticated: true, channel: { slug: 'studio' }, settings: {} });
+    if (req.path === '/me') return res.json({ authenticated: true, channel: { slug: 'studio' }, account_connected: true, settings: {bot_mod_status:'verified'} });
     res.json({ items: [], widgets: [], queue: [], chat: [], counters: {}, status: {} });
   }, api);
   const server = app.listen(0, '127.0.0.1');
@@ -91,6 +91,13 @@ test('owner onboarding and saved settings survive reload in two independent chan
     if (process.env.PB_SCREEN_DIR) await page.waitForTimeout(650);
     if (process.env.PB_SCREEN_DIR) await page.screenshot({ path: process.env.PB_SCREEN_DIR + '/dashboard-' + width + '.png' });
     await page.goto(origin + '/app/#/settings');
+    await page.getByText('راه‌اندازی کانال', {exact:true}).waitFor();
+    assert.equal(await page.locator('form input[type=text]').count(), 0);
+    db.prepare('UPDATE channels SET access_token = ? WHERE id = ?').run('fixture', id);
+    require('../server/channels').updateSettings(id, {bot_mod_status:'verified'});
+    await page.reload();
+    await page.locator('.studio-shell,form input[type=text]').first().waitFor();
+    assert.equal(await page.getByText('راه‌اندازی کانال', {exact:true}).count(), 0);
     const field = page.locator('form input[type=text]').nth(1);
     const template = 'درود {donor} ' + id;
     await field.fill(template);
@@ -136,17 +143,20 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     assert.equal(await page.locator('.si-actions .lp-cta').count(), 1);
     const intro = page.locator('.si-stage');
     await page.waitForFunction(() => document.querySelector('.si-art img')?.naturalWidth > 0);
-    assert.equal(await intro.evaluate(el => getComputedStyle(el).position), mobile ? 'static' : 'sticky');
+    assert.equal(await intro.evaluate(el => getComputedStyle(el).position), 'static');
     for (const i of [1, 2, 3, 4, 5, 0]) {
-      if (mobile) await intro.locator('.si-steps button').nth(i).tap();
-      else await intro.evaluate((el, i) => {
-        const track = el.parentElement;
-        const distance = track.offsetHeight - el.offsetHeight;
-        window.scrollBy({ top: track.getBoundingClientRect().top - parseFloat(getComputedStyle(el).top) + distance * i / 5, behavior: 'instant' });
-      }, i);
+      const button = intro.locator('.si-steps button').nth(i);
+      const before = await page.evaluate(() => scrollY);
+      if (mobile) await button.tap();
+      else await button.click();
+      assert.equal(await page.evaluate(() => scrollY), before);
       await page.locator(`.si-stage[data-scene="${i}"]`).waitFor();
       assert.equal(await intro.locator('.si-steps button').nth(i).getAttribute('aria-pressed'), 'true');
       assert.equal(await intro.locator('.si-display').count(), i ? 1 : 0);
+    }
+    if (process.env.PB_SCREEN_DIR) {
+      await page.waitForTimeout(700);
+      await page.screenshot({path:process.env.PB_SCREEN_DIR+'/intro-'+width+'.png'});
     }
     assert.doesNotMatch(await intro.innerText(), /kick|بدون VPN|@/i);
     assert.equal(await page.locator('.lp-room').count(), 1);
@@ -173,19 +183,14 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     await room.locator('.lp-pin').click();
     assert.equal(await room.locator('.lp-pin').getAttribute('aria-pressed'), 'true');
     assert.match(await room.locator('.lp-message').first().innerText(), /بازی بعدی چیه/);
-    // Exercise both manual navigation without motion and native sticky scrolling.
+    // A wheel gesture moves the document and selecting a chapter never scrolls the viewport.
+    if (!mobile) {
+      await page.mouse.wheel(0, 360);
+      await page.waitForFunction(() => scrollY > 200);
+      assert.equal(await page.locator('.lp-stage').evaluate(el=>getComputedStyle(el).position), 'relative');
+    }
     const chapter = async (index, text) => {
-      if (mobile) {
-        await page.locator('.lp-chapters button').nth(index).tap();
-      } else {
-        await page.locator('.lp-tour').evaluate((el, i) => {
-          const stage = el.querySelector('.lp-stage');
-          const top = el.getBoundingClientRect().top + scrollY;
-          const travel = el.clientHeight - stage.offsetHeight;
-          scrollTo({ top: top + (i + .5) / 3 * travel - parseFloat(getComputedStyle(stage).top), behavior: 'instant' });
-        }, index);
-        assert.ok(await room.evaluate(el => el.getBoundingClientRect().top >= 0));
-      }
+      await page.locator('.lp-chapters button').nth(index).click();
       await page.locator('#lp-caption h2').filter({ hasText: text }).waitFor();
     };
     await chapter(1, 'دونوفا و ریمیت');
@@ -200,6 +205,9 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     await room.getByText('۶۵٪').waitFor();
     assert.deepEqual(writes, []);
     assert.equal(await page.evaluate(() => localStorage.getItem('patogh_demo_session')), null);
+    await page.locator('.lp-steps button').nth(1).click();
+    await page.locator('.lp-phone').getByText('پیام تازه در چت').waitFor();
+    if (process.env.PB_SCREEN_DIR) await page.screenshot({path:process.env.PB_SCREEN_DIR+'/home-'+width+'.png', fullPage:true});
     await page.locator('.lp-faq summary').first().click();
     await page.locator('.lp-faq details[open] p').waitFor();
     await page.locator('.lp-end .lp-cta').click();
@@ -215,6 +223,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   const app = express();
   app.use('/app', express.static('public/app'));
   app.get('/', (_, res) => res.sendFile('public/app/index.html', { root: process.cwd() }));
+  app.get('/api/watch/fixture-pb', (_, res) => res.json({channel:'fixture-pb', top:[{username:'pb_demo_04',minutes:73}]}));
   app.use('/api', (_, res) => res.json({ authenticated: false, enabled: false, items: [] }));
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -257,7 +266,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   await page.locator('.lp-faq details').first().waitFor({ state: 'attached' });
   assert.equal(await page.locator('.si-copy h1').textContent(), 'اتاق کنترل استریم');
   await snapshot('landing + FAQ');
-  for (const [route, group, count] of [['login', 'روش ورود', 3], ['public', 'بخش‌های عمومی', 7]]) {
+  for (const [route, group, count] of [['login', 'روش ورود', 2], ['public', 'بخش‌های عمومی', 7]]) {
     await page.goto(origin + '/#/' + route);
     const buttons = page.getByRole('group', { name: group }).getByRole('button');
     await buttons.first().waitFor();
@@ -268,6 +277,13 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
       await snapshot(route + ' ' + i);
     }
   }
+  await page.goto(origin + '/app/?channel=fixture-pb#/public?tab=leaderboard');
+  await page.getByText('۱ ساعت و ۱۳ دقیقه', {exact:true}).waitFor();
+  await snapshot('shared watch board');
+  await page.goto(origin + '/app/?auth=failed#/login');
+  await page.getByRole('alert').filter({hasText:'ورود کامل نشد'}).waitFor();
+  await page.goto(origin + '/#/dashboard');
+  await page.getByRole('group', {name:'روش ورود'}).waitFor();
   await page.goto(origin + '/#/support');
   await page.getByPlaceholder('جستجو در راهنما...').waitFor();
   await snapshot('support');
@@ -284,7 +300,7 @@ test('mobile workspace handles empty data, dock failure, retry and closed sectio
   app.use('/widgets', express.static('public/widgets'));
   app.get(['/widget/alerts', '/widgets/editor'], (_, res) => res.sendFile('public/widgets/index.html', { root: process.cwd() }));
   app.get(['/', '/monitor.html'], (_, res) => res.sendFile('public/app/index.html', { root: process.cwd() }));
-  app.get('/api/me', (_, res) => res.json({ authenticated: true, channel: { slug: 'fixture' }, settings: {} }));
+  app.get('/api/me', (_, res) => res.json({ authenticated: true, channel: { slug: 'fixture' }, account_connected: true, settings: {bot_mod_status:'verified'} }));
   let offline = true;
   const privateId = crypto.randomUUID();
   const requests = [];
@@ -335,4 +351,92 @@ test('mobile workspace handles empty data, dock failure, retry and closed sectio
     assert.equal(await page.getByText('درحال ساخت').count(), 0);
   }
   assert.deepEqual(errors, []);
+});
+
+test('QR approval from a second device, moderator switch and return, dock and badges', {timeout: 90000}, async t => {
+  const app = express();
+  app.use('/app', express.static('public/app'));
+  app.use(express.json());
+  app.use('/qr', require('../server/qr').router);
+  const grant = require('../server/config').kick.fullScopes;
+  const insert = db.prepare('INSERT INTO channels (id,slug,username,scopes,access_token,chatroom_id,created_at) VALUES (?,?,?,?,?,?,?)');
+  for (const id of [905,906]) {
+    insert.run(id,'fixture-pb-'+id,'fixture-pb-'+id,grant,'fixture',10000+id,Date.now());
+    require('../server/channels').updateSettings(id,{bot_mod_status:'verified'});
+  }
+  db.prepare('INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES (?,?,?,?)')
+    .run(906,905,'fixture-pb-905',Date.now());
+  let title = 'عنوان اولیه';
+  app.use('/api', (req,res,next) => {
+    if (['/me','/moderator/channels','/moderator/switch'].includes(req.path)) return next();
+    if (req.path === '/stream/title') {
+      title = req.body.title;
+      return res.json({ok:true,title});
+    }
+    if (req.path === '/categories/search') return res.json({items: req.query.q === 'Counter-Strike 2' ?
+      [{id:101,name:req.query.q,thumbnail:'/app/index.html'}] : []});
+    if (req.path === '/cockpit') return res.json({chat:[{id:1,username:'fixture_pb_15',badges:['og','vip','top_chatter'],content:'درود'}],
+      events:[], status:{title, viewers:81,is_live:true}, counters:{commands_today:5,chat_today:33},bot_mod_status:'verified'});
+    res.json({items:[],widgets:[],queue:[]});
+  },api);
+  const server = app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const desktop=await browser.newPage({viewport:{width:1440,height:920}});
+  const phone=await browser.newPage({viewport:{width:390,height:844}});
+  const errors=[];
+  for (const page of [desktop,phone]) {
+    page.setDefaultTimeout(12000);
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  }
+  await phone.context().addCookies([{name:'pb_session',value:session.createSession(905),url:origin}]);
+  await desktop.goto(origin+'/app/#/login');
+  const created=desktop.waitForResponse(r=>r.url()===origin+'/qr/create');
+  await desktop.getByRole('button',{name:/QR/}).click();
+  const {code}=await (await created).json();
+  await desktop.getByAltText('کد ورود با گوشی').waitFor();
+  await phone.goto(origin+'/app/?code='+code+'#/login');
+  await phone.getByRole('button',{name:/تأیید با حساب/}).click();
+  await desktop.locator('.studio-home').waitFor();
+  const switchChannel=async text=>{
+    await desktop.getByRole('button',{name:'منوی حساب'}).click();
+    await desktop.locator('summary').filter({hasText:'حالت مادریتوری استریمر'}).click();
+    await desktop.getByRole('button',{name:text}).click();
+  };
+  await switchChannel('fixture-pb-906');
+  await desktop.locator('.studio-chat').waitFor();
+  await desktop.locator('.studio-chat').getByText('fixture-pb-905').waitFor();
+  assert.equal(await desktop.locator('.studio-chat').getByText('fixture_pb_15').count(),1);
+  await switchChannel('بازگشت به کانال خودم');
+  await desktop.locator('.studio-home').waitFor();
+  await desktop.goto(origin+'/app/#/cockpit');
+  await desktop.getByRole('button',{name:'ساخت داک'}).click();
+  await desktop.getByRole('dialog').getByText('بازگشت به اتاق کنترل').click();
+  await desktop.getByRole('dialog').waitFor({state:'hidden'});
+  await desktop.getByPlaceholder(/کانتر/).fill('کانتر');
+  await desktop.getByRole('button',{name:/Counter-Strike 2/}).locator('img').waitFor();
+  await desktop.keyboard.press('Escape');
+  await desktop.getByPlaceholder(/کانتر/).fill('');
+  await desktop.locator('input[value="عنوان اولیه"]').fill('عنوان تازه');
+  await desktop.getByText('بررسی و اعمال عنوان و دسته').click();
+  await desktop.getByRole('button',{name:/تأیید|تایید/}).first().click();
+  await desktop.getByText('اطلاعات استریم ثبت شد.').waitFor();
+  await desktop.reload();
+  await desktop.locator('input[value="عنوان تازه"]').waitFor();
+  for (const width of [1440,390]) {
+    await desktop.setViewportSize({width,height:900});
+    await desktop.locator('.studio-chat').waitFor();
+    if (process.env.PB_SCREEN_DIR) await desktop.screenshot({path:process.env.PB_SCREEN_DIR+'/room-'+width+'.png'});
+    assert.equal(await desktop.evaluate(()=>document.documentElement.scrollWidth),width);
+  }
+  await desktop.getByText('نمایش بج‌ها در چت و داک').click();
+  await desktop.getByLabel('OG',{exact:true}).uncheck();
+  await desktop.reload();
+  await desktop.locator('.studio-chat').getByText('تاپ‌چتر').last().waitFor();
+  assert.equal(await desktop.locator('.studio-chat').getByText('OG',{exact:true}).count(),1);
+  assert.deepEqual(errors,[]);
 });

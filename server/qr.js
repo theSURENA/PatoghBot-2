@@ -66,7 +66,7 @@ function createCode() {
 }
 
 function pruneExpired() {
-  db.prepare("DELETE FROM qr_codes WHERE status = 'pending' AND expires_at < ?").run(Date.now());
+  db.prepare("DELETE FROM qr_codes WHERE expires_at < ?").run(Date.now());
 }
 
 function findCode(code) {
@@ -88,8 +88,9 @@ function cancelCode(code) {
 function pollStatus(pollToken) {
   const row = db.prepare('SELECT * FROM qr_codes WHERE poll_token = ?').get(pollToken);
   if (!row) return { status: 'not_found' };
+  if (row.expires_at <= Date.now()) return { status: 'expired' };
   if (row.status === 'approved') return { status: 'approved', channelId: row.channel_id };
-  if (row.status === 'expired' || row.expires_at < Date.now()) return { status: 'expired' };
+  if (row.status === 'expired') return { status: 'expired' };
   return { status: 'pending', expiresAt: row.expires_at };
 }
 

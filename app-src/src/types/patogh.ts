@@ -16,6 +16,7 @@ export type AppPage =
   | 'donations'
   | 'widgets'
   | 'moderators'
+  | 'dock'
   | 'connections'
   | 'reports'
   | 'telegram'
@@ -37,7 +38,7 @@ export type PublicTab =
   | 'privacy'
   | 'terms';
 
-export type ChatBadge = 'streamer' | 'guest' | 'mod' | 'vip' | 'sub' | 'follower' | 'bot';
+export type ChatBadge = 'streamer' | 'guest' | 'mod' | 'vip' | 'sub' | 'follower' | 'bot' | 'og' | 'founder' | 'top_chatter' | 'verified' | 'staff' | 'sub_gifter';
 
 export type ChatFilter = 'all' | 'commands' | 'donations' | 'mods';
 
@@ -64,6 +65,7 @@ export interface ChatMessage {
 }
 
 export interface StreamEvent {
+  at?: number;
   id: string;
   type: 'follow' | 'sub' | 'raid' | 'donation' | 'raffle' | 'mod' | 'system';
   title: string;
@@ -79,13 +81,14 @@ export interface CustomCommand {
   enabled: boolean;
   cooldownSec: number;
   minMessages?: number;
-  role: 'everyone' | 'sub' | 'mod' | 'vip' | 'broadcaster';
+  role: string;
   usageCount: number;
 }
 
 export type BuiltinGroup = 'market' | 'stream' | 'points' | 'social' | 'fun';
 
 export interface BuiltinCommand {
+  role?: string;
   id: string;
   trigger: string;
   description: string;
@@ -98,6 +101,7 @@ export interface BuiltinCommand {
 }
 
 export interface ChatTimer {
+  liveOnly?: boolean;
   id: string;
   name: string;
   message: string;
@@ -332,6 +336,7 @@ export interface WidgetItem {
 export type ObsDockLayout = 'chat-top' | 'goal-top' | 'chat-only' | 'compact-split';
 
 export interface ObsDockConfig {
+  hiddenBadges?: ChatBadge[];
   theme: WidgetThemePack;
   accentColor: string;
   fontSize: number;
@@ -362,6 +367,8 @@ export interface AuditLogEntry {
 }
 
 export interface ConnectionStatus {
+  lastChecked?: string;
+  botConnected?: boolean;
   kickConnected: boolean;
   botIsMod: boolean;
   chatroomId: string;
@@ -383,6 +390,9 @@ export interface ActivityDay {
 }
 
 export interface ReportsData {
+  currentWeekIndex?: number;
+  followersUpdatedAt?: number | null;
+  donationSource?: string;
   today: {
     messages: number;
     messagesDelta: string;
@@ -477,6 +487,7 @@ export interface ServiceStatusPayload {
 }
 
 export interface UserSession {
+  missingScopes?: boolean;
   authenticated: boolean;
   isDemo: boolean;
   role: 'streamer' | 'moderator' | 'admin';

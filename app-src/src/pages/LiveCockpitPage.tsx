@@ -16,8 +16,6 @@ import {
   Reply,
   Search,
   Send,
-  ShieldAlert,
-  ShieldCheck,
   Smile,
   Trash2,
   UserCheck,
@@ -44,15 +42,21 @@ import { ChatMessageText, EmotePickerPanel, KICK_EMOTES } from '../components/ch
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { LivePulse } from '../components/ui/LivePulse';
 
-const BADGE_LABELS: Record<ChatBadge, { label: string; cls: string }> = {
-  streamer: { label: 'استریمر', cls: 'bg-[#F5B544]/20 text-[#FFC966] border-[#F5B544]/40' },
-  mod: { label: 'ماد', cls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35' },
-  vip: { label: 'VIP', cls: 'bg-[#8B7CF6]/20 text-[#C4B5FD] border-[#8B7CF6]/40' },
-  sub: { label: 'ساب', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
-  follower: { label: 'فالوور', cls: 'bg-white/10 text-[var(--text-muted)] border-white/10' },
-  bot: { label: 'ربات', cls: 'bg-[#F5B544]/15 text-[#F5B544] border-[#F5B544]/40' },
-  guest: { label: 'استریمر مهمان', cls: 'bg-[#8B7CF6]/20 text-[#C4B5FD] border-[#8B7CF6]/45' },
-};
+import { Badges, BadgePicker } from '../components/chat/Badges';
+import { DockDialog } from './DockBuilder';
+import { useCategories } from '../data/useCategories';
+
+function EventTime({at, timestamp}: {at?:number;timestamp:string}) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
+  if (!at) return <>{timestamp}</>;
+  const minutes = Math.floor((now-at)/60000);
+  return <time dateTime={new Date(at).toISOString()}>{timestamp} · {minutes < 1 ? 'همین حالا' :
+    minutes < 60 ? formatFaNumber(minutes)+' دقیقه پیش' : formatFaNumber(Math.floor(minutes/60))+' ساعت پیش'}</time>;
+}
 
 const QUICK_EMOTES = ['🔥', '👏', '❤️', '😂', '⚡', '🎮', '☕', '🌟'];
 
@@ -104,7 +108,7 @@ function CategoryCoverArt({ cat }: { cat: CategoryOption }) {
 export function LiveCockpitPage() {
   const {
     session,
-    backendReachable,
+    backendReachable, obsDockConfig,
     streamMeta,
     updateStreamMeta,
     refreshControlRoom,
@@ -162,53 +166,7 @@ export function LiveCockpitPage() {
   );
 
 
-  // Live wiring: real Kick categories from GET /api/categories/search
-  // (server/routes.js -> categories.search, name search, min 3 chars).
-  const [remoteCategories, setRemoteCategories] = useState<CategoryOption[] | null>(null);
-  useEffect(() => {
-    const q = streamCatDraft.trim();
-    if (q.length < 3 || !catDropdownOpen || session.isDemo) {
-      setRemoteCategories(null);
-      return;
-    }
-    const timer = setTimeout(async () => {
-      const res = await patoghApi.searchCategories(q);
-      if (res.ok && Array.isArray(res.data?.items)) {
-        setRemoteCategories(
-          res.data.items.map((c: any) => ({
-            id: String(c.id),
-            remoteId: Number(c.id),
-            name: c.name || '',
-            faName: c.name || '',
-            aliases: [],
-            tag: c.viewers != null ? `${formatFaNumber(c.viewers)} بیننده` : 'دستهٔ پخش',
-            gradient: 'from-[#F5B544] to-[#B45309]',
-            glyph: (c.name || '?').slice(0, 3),
-            thumb: c.thumbnail || c.thumb || undefined,
-          }))
-        );
-      }
-    }, 350);
-    return () => clearTimeout(timer);
-  }, [streamCatDraft, catDropdownOpen, session.isDemo]);
-
-  // Persian local matches first (faName/aliases), then real Kick results
-  // that are not already listed locally.
-  const matchingCategories = useMemo<CategoryOption[]>(() => {
-    const local = searchGameCategories(streamCatDraft);
-    if (!remoteCategories?.length) return local;
-    const localNames = new Set(local.map((c) => c.name.toLowerCase()));
-    const remoteByName = new Map(remoteCategories.map((c) => [c.name.toLowerCase(), c]));
-    const mergedLocal = local.map((c) => {
-      const remote = remoteByName.get(c.name.toLowerCase());
-      return remote ? { ...c, remoteId: remote.remoteId, thumb: remote.thumb } : c;
-    });
-    return [
-      ...mergedLocal,
-      ...remoteCategories.filter((c) => !localNames.has(c.name.toLowerCase())),
-    ];
-  }, [streamCatDraft, remoteCategories]);
-
+  const {items: matchingCategories, hint} = useCategories(streamCatDraft,catDropdownOpen,session.isDemo);
   const selectedCategoryObj = useMemo<CategoryOption | null>(
     () =>
       matchingCategories.find(
@@ -234,8 +192,8 @@ export function LiveCockpitPage() {
   const applyStreamMeta = async () => {
     const title = streamTitleDraft.trim();
     const catDraft = streamCatDraft.trim();
-    if (!title || !catDraft) {
-      setMetaFeedback({ kind: 'error', text: 'عنوان و دسته‌بندی هر دو الزامی هستند.' });
+    if (!title) {
+      setMetaFeedback({ kind: 'error', text: 'عنوان استریم لازم است.' });
       setConfirmMetaOpen(false);
       return;
     }
@@ -246,66 +204,45 @@ export function LiveCockpitPage() {
       return;
     }
     try {
-      let remoteId = selectedCategoryObj?.remoteId;
-      let catName = selectedCategoryObj?.name || catDraft;
-      let thumb = selectedCategoryObj?.thumb || null;
-      if (!remoteId) {
-        const res = await patoghApi.searchCategories(catName);
-        const items: any[] = res.ok && Array.isArray(res.data?.items) ? res.data.items : [];
-        const exact = items.find(
-          (c) => String(c.name || '').toLowerCase() === catName.toLowerCase()
-        );
-        if (!exact) {
+      const changeTitle = title !== streamMeta.title;
+      const changeCategory = catDraft && catDraft !== streamMeta.category;
+      let category = selectedCategoryObj;
+      if (changeCategory && !category?.remoteId) {
+        const result = await patoghApi.searchCategories(category?.name || catDraft);
+        const match = result.data?.items?.find((c:any) => c.name.toLowerCase() === (category?.name || catDraft).toLowerCase());
+        if (!match) {
           setConfirmMetaOpen(false);
-          setMetaFeedback({
-            kind: 'error',
-            text: `دسته‌ی «${catDraft}» در سرویس پخش پیدا نشد؛ یک دسته از فهرست انتخاب کنید.`,
-          });
-          return;
+          return setMetaFeedback({kind:'error',text:result.error || 'دسته را از فهرست نتایج انتخاب کنید.'});
         }
-        remoteId = Number(exact.id);
-        catName = exact.name;
-        thumb = exact.thumbnail || exact.thumb || null;
+        category = {...match,remoteId:match.id,thumb:match.thumbnail};
       }
-      const titleRes = await postJson('/api/stream/title', { title });
-      if (!titleRes.ok) {
-        setConfirmMetaOpen(false);
-        setMetaFeedback({
-          kind: 'error',
-          text: titleRes.data?.message || 'تغییر عنوان ناموفق بود — اتصال کانال را بررسی کنید.',
-        });
-        return;
-      }
-      const catRes = await postJson('/api/stream/category', {
-        category_id: remoteId,
-        name: catName,
-        thumb,
-      });
       setConfirmMetaOpen(false);
-      if (!catRes.ok) {
-        setMetaFeedback({
-          kind: 'error',
-          text:
-            catRes.data?.message ||
-            'عنوان اعمال شد ولی تغییر دسته ناموفق بود — اتصال کانال را بررسی کنید.',
-        });
-        return;
+      if (changeTitle) {
+        const saved = await postJson('/api/stream/title', {title});
+        if (!saved.ok || saved.data?.title !== title)
+          return setMetaFeedback({kind:'error',text:saved.data?.message || 'ذخیرهٔ عنوان تأیید نشد.'});
       }
-      setStreamCatDraft(catName);
-      await refreshControlRoom().catch(() => undefined);
-      setMetaFeedback({
-        kind: 'success',
-        text: `عنوان و دسته‌ی «${catName}» با موفقیت روی کانال اعمال شد.`,
-      });
+      if (changeCategory && category) {
+        const saved = await postJson('/api/stream/category', {
+          category_id:category.remoteId, name:category.name, thumb:category.thumb,
+        });
+        if (!saved.ok || !saved.data?.ok) return setMetaFeedback({kind:'error',
+          text:(changeTitle ? 'عنوان ذخیره شد. ' : '') + (saved.data?.message || 'دسته ذخیره نشد.')});
+      }
+      await refreshControlRoom();
+      setMetaFeedback({kind:'success',text:'اطلاعات استریم ثبت شد.'});
     } catch {
       setConfirmMetaOpen(false);
       setMetaFeedback({ kind: 'error', text: 'ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.' });
     }
   };
 
+  const previous = useRef(streamMeta);
   useEffect(() => {
-    setStreamTitleDraft(streamMeta.title);
-    setStreamCatDraft(streamMeta.category);
+    const {title,category} = previous.current;
+    setStreamTitleDraft(value => value === title ? streamMeta.title : value);
+    setStreamCatDraft(value => value === category ? streamMeta.category : value);
+    previous.current = streamMeta;
   }, [streamMeta.category, streamMeta.title]);
 
   useEffect(() => {
@@ -314,8 +251,8 @@ export function LiveCockpitPage() {
         setCatDropdownOpen(false);
       }
     };
-    window.addEventListener('mousedown', onPointer);
-    return () => window.removeEventListener('mousedown', onPointer);
+    window.addEventListener('click', onPointer);
+    return () => window.removeEventListener('click', onPointer);
   }, []);
 
   useEffect(() => {
@@ -392,7 +329,7 @@ export function LiveCockpitPage() {
               {session.role === 'moderator' && (
                 <span className="px-2.5 py-0.5 rounded-full bg-[#8B7CF6]/15 border border-[#8B7CF6]/40 text-[#C4B5FD] text-[11px] font-semibold inline-flex items-center gap-1">
                   <UserCheck className="w-3 h-3" />
-                  استریمر مهمان: <Bdi>{session.channel}</Bdi>
+                  مادریتور <Bdi>{session.displayName}</Bdi> در <Bdi>{session.channel}</Bdi>
                 </span>
               )}
             </div>
@@ -409,6 +346,7 @@ export function LiveCockpitPage() {
             </div>
           </div>
 
+          <BadgePicker/>
           {/* Filter pills */}
           <div className="studio-filters flex items-center gap-1.5">
             {(
@@ -483,15 +421,6 @@ export function LiveCockpitPage() {
                 }`}
               >
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <div
-                    className="w-8 h-8 rounded-xl flex items-center justify-center text-[11px] font-extrabold shrink-0 border border-white/10"
-                    style={{
-                      backgroundColor: `${msg.nameColor}22`,
-                      color: msg.nameColor,
-                    }}
-                  >
-                    {msg.avatarInitials}
-                  </div>
                   <div className="min-w-0 space-y-1">
                     {msg.replyTo && (
                       <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
@@ -502,20 +431,8 @@ export function LiveCockpitPage() {
                       </div>
                     )}
                     <div className="text-xs sm:text-sm leading-6 flex flex-wrap items-center gap-1.5">
-                      {msg.badges.map((b) => (
-                        <span
-                          key={b}
-                          className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${BADGE_LABELS[b].cls}`}
-                        >
-                          {BADGE_LABELS[b].label}
-                        </span>
-                      ))}
-                      <span className="font-bold" style={{ color: msg.nameColor }}>
-                        {msg.displayName}
-                      </span>
-                      <span className="text-[11px] text-[var(--text-muted)]">
-                        (<Bdi>{msg.username}</Bdi>):
-                      </span>
+                      <Badges items={msg.badges} hidden={obsDockConfig.hiddenBadges}/>
+                      <bdi className="font-bold" style={{color:msg.nameColor}}>{msg.displayName || msg.username}</bdi>
                       <span className="text-[var(--text-primary)] break-words">
                         <bdi dir="auto"><ChatMessageText text={msg.text} /></bdi>
                       </span>
@@ -714,7 +631,7 @@ export function LiveCockpitPage() {
             </div>
             <button
               type="button"
-              onClick={toggleStreamLive}
+              disabled={!session.isDemo} onClick={toggleStreamLive}
               className={`px-3 py-1 rounded-full text-[11px] font-bold ${
                 streamMeta.isLive
                   ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/35'
@@ -725,13 +642,14 @@ export function LiveCockpitPage() {
             </button>
           </div>
 
+          {session.role === 'streamer' && <DockDialog/>}
           <div className="space-y-2.5">
             <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
               عنوان استریم
             </label>
             <input
               type="text"
-              value={streamTitleDraft}
+              maxLength={140} value={streamTitleDraft}
               onChange={(e) => {
                 setStreamTitleDraft(e.target.value);
                 setMetaFeedback(null);
@@ -759,6 +677,7 @@ export function LiveCockpitPage() {
                     type="text"
                     value={streamCatDraft}
                     onFocus={() => setCatDropdownOpen(true)}
+                    onKeyDown={e => {if(e.key === 'Escape') setCatDropdownOpen(false);}}
                     onChange={(e) => {
                       setStreamCatDraft(e.target.value);
                       setCatDropdownOpen(true);
@@ -771,10 +690,11 @@ export function LiveCockpitPage() {
               </div>
 
               {catDropdownOpen && (
-                <div className="absolute right-0 left-0 top-full mt-1.5 z-30 glass-card p-2 max-h-64 overflow-y-auto space-y-1 shadow-2xl border border-[var(--accent-border)]">
+                <div className="relative mt-1.5 glass-card p-2 max-h-64 overflow-y-auto space-y-1 shadow-2xl border border-[var(--accent-border)]">
+                  <button type="button" className="text-xs p-1" onClick={() => setCatDropdownOpen(false)}>بستن فهرست</button>
                   {matchingCategories.length === 0 ? (
                     <div className="px-3 py-4 text-center text-xs text-[var(--text-muted)]">
-                      دسته‌ای با نام «{streamCatDraft}» پیدا نشد؛ می‌توانید همین نام دلخواه را اعمال کنید.
+                      {hint}
                     </div>
                   ) : (
                     matchingCategories.map((cat) => {
@@ -825,13 +745,7 @@ export function LiveCockpitPage() {
                     });
                     return;
                   }
-                  if (!streamCatDraft.trim()) {
-                    setMetaFeedback({
-                      kind: 'error',
-                      text: 'لطفاً یک دسته‌بندی بازی انتخاب یا وارد کنید.',
-                    });
-                    return;
-                  }
+                  setCatDropdownOpen(false);
                   setMetaFeedback(null);
                   setConfirmMetaOpen(true);
                 }}
@@ -956,19 +870,20 @@ export function LiveCockpitPage() {
 
         {/* Recent Events */}
         <GlassCard className="space-y-3">
-          <div className="text-xs font-bold text-[var(--text-primary)]">آخرین رویدادهای زنده</div>
+          <div className="text-xs font-bold text-[var(--text-primary)]">اتفاقات استریم</div>
           <div className="space-y-2 max-h-56 overflow-y-auto">
-            {events.slice(0, 5).map((ev) => (
+            {!events.length && <p className="text-xs">هنوز اتفاقی ثبت نشده است.</p>}
+            {events.slice(0, 20).map((ev) => (
               <div key={ev.id} className="glass-panel rounded-xl px-3 py-2 text-xs space-y-0.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-[var(--text-primary)] truncate">
                     {ev.title}
                   </span>
                   <span className="text-[10px] text-[var(--text-muted)] shrink-0">
-                    {ev.timestamp}
+                    <EventTime at={ev.at} timestamp={ev.timestamp}/>
                   </span>
                 </div>
-                <div className="text-[11px] text-[var(--text-secondary)] truncate">{ev.detail}</div>
+                <div className="text-[11px] text-[var(--text-secondary)] truncate"><bdi>{ev.detail}</bdi> {ev.amount ? formatFaNumber(ev.amount) + (ev.type === 'donation' ? ' تومان' : '') : ''}</div>
               </div>
             ))}
           </div>

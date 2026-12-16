@@ -53,15 +53,11 @@
   .lp .si-steps button { flex-direction:column; font-size:14px; gap:2px; padding-top:8px; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  @media (min-width:760px) and (min-height:570px), (max-width:759px) and (min-height:640px) {
-    .si-track::after { content:''; display:block; height:145svh; }
-    .si-stage { position:sticky; top:32px; }
-  }
-  .si-track[data-lite=false] .si-art { transition:transform .6s cubic-bezier(.22,.8,.22,1); }
-  .si-track[data-lite=false] :is([data-scene="1"],[data-scene="3"]) .si-art { transform:scale(1.09); }
-  .si-track[data-lite=false] [data-scene="2"] .si-art { transform:translateY(-2%) scale(1.04); }
-  .si-track[data-lite=false] .si-message>div { animation:si-rise .32s ease-out; }
-  .si-track[data-lite=false] .si-display { animation:si-light .35s ease-out; }
+  .si-track .si-art { transition:transform .6s cubic-bezier(.22,.8,.22,1); }
+  .si-track :is([data-scene="1"],[data-scene="3"]) .si-art { transform:scale(1.09); }
+  .si-track [data-scene="2"] .si-art { transform:translateY(-2%) scale(1.04); }
+  .si-track .si-message>div { animation:si-rise .32s ease-out; }
+  .si-track .si-display { animation:si-light .35s ease-out; }
   .si-steps button::before { transition:width .24s; }
 }
 @keyframes si-rise { from { opacity:.35; translate:0 8px; } }

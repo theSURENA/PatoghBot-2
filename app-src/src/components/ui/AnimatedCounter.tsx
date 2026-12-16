@@ -10,7 +10,7 @@ interface AnimatedCounterProps {
 
 export function AnimatedCounter({ value, suffix = '', className = '' }: AnimatedCounterProps) {
   const [display, setDisplay] = useState(value);
-  const prevRef = useRef(0);
+  const prevRef = useRef(value);
 
   useEffect(() => {
     const prefersReduced =

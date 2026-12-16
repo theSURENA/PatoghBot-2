@@ -212,14 +212,14 @@ export function ReportsPage() {
           <div className="text-xs text-[var(--text-muted)]">جمع پیام‌ها</div>
           <div className="text-xl font-black tabular-nums">{formatFaNumber(totals.messages)}</div>
           <div className="text-[11px] text-emerald-400 font-semibold">
-            {reports.today.messagesDelta} نسبت به میانگین هفته
+            {reports.today.messagesDelta}
           </div>
         </GlassCard>
         <GlassCard className="space-y-1">
           <div className="text-xs text-[var(--text-muted)]">اجرای دستورها</div>
           <div className="text-xl font-black tabular-nums">{formatFaNumber(totals.commands)}</div>
           <div className="text-[11px] text-emerald-400 font-semibold">
-            {reports.today.commandsDelta} رشد روزانه
+            {reports.today.commandsDelta}
           </div>
         </GlassCard>
         <GlassCard className="space-y-1">
@@ -228,7 +228,7 @@ export function ReportsPage() {
             +{formatFaNumber(totals.followers)}
           </div>
           <div className="text-[11px] text-[var(--text-muted)]">
-            امروز: {formatFaNumber(reports.today.followers)} ({reports.today.followersDelta})
+            کل کانال {reports.today.followers == null ? '—' : formatFaNumber(reports.today.followers)} ({reports.today.followersDelta})
           </div>
         </GlassCard>
         <GlassCard className="space-y-1">

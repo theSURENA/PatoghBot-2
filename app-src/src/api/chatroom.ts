@@ -16,7 +16,7 @@ export async function saveRoom(channel: Channel, room: string, automatic = false
   return room;
 }
 
-export async function discoverRoom(channel: Channel, signal: AbortSignal) {
+export async function discoverRoom(channel: Channel, signal: AbortSignal, followersOnly = false) {
   const response = await fetch('https://kick.com/api/v2/channels/' + encodeURIComponent(channel.slug), {
     credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
     signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
@@ -30,5 +30,10 @@ export async function discoverRoom(channel: Channel, signal: AbortSignal) {
       (data.chatroom?.channel_id != null && Number(data.chatroom.channel_id) !== Number(data.id)) ||
       !validId(room)) throw new Error('اطلاعات اتاق با کانال مطابقت ندارد.');
   signal.throwIfAborted();
+  const count = data.followers_count ?? data.followersCount;
+  if (/^\d+$/.test(String(count)) && Number.isSafeInteger(Number(count))) {
+    await requestApi('/api/chat/followers', {method:'POST',body:JSON.stringify({channel_id:channel.id, followers_count:Number(count)})});
+  }
+  if (followersOnly) return String(room);
   return saveRoom(channel, String(room), true);
 }

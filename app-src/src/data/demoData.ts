@@ -70,7 +70,7 @@ export const DEMO_CHAT_MESSAGES: ChatMessage[] = [
   },
   {
     id: 'm-2',
-    username: 'sara_gg',
+    username: 'pb_demo_01',
     displayName: 'سارا',
     nameColor: '#FFC966',
     avatarInitials: 'سا',
@@ -80,7 +80,7 @@ export const DEMO_CHAT_MESSAGES: ChatMessage[] = [
   },
   {
     id: 'm-3',
-    username: 'parsa_x',
+    username: 'pb_demo_02',
     displayName: 'پارسا',
     nameColor: '#A78BFA',
     avatarInitials: 'پا',
@@ -98,11 +98,11 @@ export const DEMO_CHAT_MESSAGES: ChatMessage[] = [
     text: 'نرخ لحظه‌ای دلار: ۸۲٬۴۰۰ تومان | تتر: ۸۲٬۶۵۰ تومان',
     timestampMs: now - 10 * 60_000 + 2_000,
     badges: ['bot'],
-    replyTo: { username: 'parsa_x', text: '!دلار' },
+    replyTo: { username: 'pb_demo_02', text: '!دلار' },
   },
   {
     id: 'm-5',
-    username: 'kian_fps',
+    username: 'pb_demo_03',
     displayName: 'کیان',
     nameColor: '#60A5FA',
     avatarInitials: 'کی',
@@ -112,7 +112,7 @@ export const DEMO_CHAT_MESSAGES: ChatMessage[] = [
   },
   {
     id: 'm-6',
-    username: 'mmd_kalan',
+    username: 'pb_demo_04',
     displayName: 'ممد_کلان',
     nameColor: '#F5B544',
     avatarInitials: 'م',
@@ -133,7 +133,7 @@ export const DEMO_CHAT_MESSAGES: ChatMessage[] = [
   },
   {
     id: 'm-8',
-    username: 'nima_dev',
+    username: 'pb_demo_05',
     displayName: 'نیما',
     nameColor: '#C084FC',
     avatarInitials: 'نی',
@@ -151,7 +151,7 @@ export const DEMO_CHAT_MESSAGES: ChatMessage[] = [
     text: 'استریم از ۲ ساعت و ۲۲ دقیقه پیش به‌صورت زنده فعاله.',
     timestampMs: now - 2 * 60_000 + 1_500,
     badges: ['bot'],
-    replyTo: { username: 'nima_dev', text: '!تایم' },
+    replyTo: { username: 'pb_demo_05', text: '!تایم' },
   },
   {
     id: 'm-10',
@@ -159,7 +159,7 @@ export const DEMO_CHAT_MESSAGES: ChatMessage[] = [
     displayName: 'کاربر_مهمان',
     nameColor: '#A79F92',
     avatarInitials: 'ک',
-    text: 'لینک رایگان کلید بازی در سایت https://example-spam-link.xyz ...',
+    text: 'لینک رایگان کلید بازی در سایت https://example.invalid ...',
     timestampMs: now - 60_000,
     badges: [],
   },
@@ -184,7 +184,7 @@ export const DEMO_EVENTS: StreamEvent[] = [
   {
     id: 'ev-3',
     type: 'follow',
-    title: 'دنبال‌کننده جدید: armin_k',
+    title: 'دنبال‌کننده جدید: pb_demo_06',
     detail: 'به پاتوق خوش آمدی',
     timestamp: '۱۸ دقیقه پیش',
   },
@@ -228,7 +228,7 @@ export const DEMO_CUSTOM_COMMANDS: CustomCommand[] = [
   {
     id: 'cmd-3',
     trigger: '!حمایت',
-    response: 'برای حمایت مالی از استریم از لینک دونوفا استفاده کنین: donofa.ir/amir',
+    response: 'برای حمایت مالی از استریم از لینک دونوفا استفاده کنین: https://example.invalid/support',
     enabled: true,
     cooldownSec: 20,
     minMessages: 3,
@@ -389,7 +389,7 @@ export const DEMO_TIMERS: ChatTimer[] = [
   {
     id: 'tm-1',
     name: 'لینک دونیت دونوفا',
-    message: 'حمایت‌های شما مستقیم صرف ارتقای میکروفون و تجهیزات استریم می‌شود: donofa.ir/amir',
+    message: 'حمایت‌های شما مستقیم صرف ارتقای میکروفون و تجهیزات استریم می‌شود: https://example.invalid/support',
     intervalMinutes: 20,
     minMessages: 10,
     enabled: true,
@@ -417,12 +417,12 @@ export const DEMO_TIMERS: ChatTimer[] = [
 
 // Notice: Bot (PATOGHbot) is NEVER listed in the leaderboard
 export const DEMO_LEADERBOARD: LeaderboardUser[] = [
-  { rank: 1, username: 'sara_gg', points: 14850, watchMinutes: 2840, messagesCount: 1920, streakDays: 19 },
+  { rank: 1, username: 'pb_demo_01', points: 14850, watchMinutes: 2840, messagesCount: 1920, streakDays: 19 },
   { rank: 2, username: 'demo_mod', points: 12400, watchMinutes: 2510, messagesCount: 1640, streakDays: 16 },
-  { rank: 3, username: 'nima_dev', points: 9820, watchMinutes: 1980, messagesCount: 1120, streakDays: 12 },
-  { rank: 4, username: 'parsa_x', points: 7640, watchMinutes: 1520, messagesCount: 890, streakDays: 9 },
-  { rank: 5, username: 'kian_fps', points: 5410, watchMinutes: 1190, messagesCount: 645, streakDays: 6 },
-  { rank: 6, username: 'mmd_kalan', points: 4390, watchMinutes: 860, messagesCount: 412, streakDays: 4 },
+  { rank: 3, username: 'pb_demo_05', points: 9820, watchMinutes: 1980, messagesCount: 1120, streakDays: 12 },
+  { rank: 4, username: 'pb_demo_02', points: 7640, watchMinutes: 1520, messagesCount: 890, streakDays: 9 },
+  { rank: 5, username: 'pb_demo_03', points: 5410, watchMinutes: 1190, messagesCount: 645, streakDays: 6 },
+  { rank: 6, username: 'pb_demo_04', points: 4390, watchMinutes: 860, messagesCount: 412, streakDays: 4 },
 ];
 
 export const DEMO_SHOP_ITEMS: ShopItem[] = [
@@ -518,9 +518,9 @@ export const DEMO_PREDICTION: PredictionState = {
 };
 
 export const DEMO_VIEWER_QUEUE: ViewerQueueItem[] = [
-  { id: 'vq-1', username: 'kian_fps', note: 'رنک گلد نووا · آماده برای اسکواد', joinedAt: '۴ دقیقه پیش' },
-  { id: 'vq-2', username: 'nima_dev', note: 'پینگ خوب، با میکروفون', joinedAt: '۷ دقیقه پیش' },
-  { id: 'vq-3', username: 'armin_k', note: 'دست بعدی پایه‌ام', joinedAt: '۱۰ دقیقه پیش' },
+  { id: 'vq-1', username: 'pb_demo_03', note: 'رنک گلد نووا · آماده برای اسکواد', joinedAt: '۴ دقیقه پیش' },
+  { id: 'vq-2', username: 'pb_demo_05', note: 'پینگ خوب، با میکروفون', joinedAt: '۷ دقیقه پیش' },
+  { id: 'vq-3', username: 'pb_demo_06', note: 'دست بعدی پایه‌ام', joinedAt: '۱۰ دقیقه پیش' },
 ];
 
 export const DEMO_CHANNEL_POINTS: ChannelPointReward[] = [
@@ -780,7 +780,7 @@ export const DEMO_RAFFLE: RaffleState = {
   active: true,
   keyword: '!شرکت',
   prize: 'گیفت کارت ۵ دلاری استیم',
-  entries: ['sara_gg', 'parsa_x', 'kian_fps', 'nima_dev', 'armin_k', 'helia_99', 'soheil_v'],
+  entries: ['pb_demo_01', 'pb_demo_02', 'pb_demo_03', 'pb_demo_05', 'pb_demo_06', 'helia_99', 'soheil_v'],
   winner: null,
   lastWinners: [],
   excludePreviousWinners: true,
@@ -789,14 +789,14 @@ export const DEMO_RAFFLE: RaffleState = {
   winnerHistory: [
     {
       id: 'rw-1',
-      username: 'kian_fps',
+      username: 'pb_demo_03',
       prize: 'اسکین AK-47 Redline',
       drawnAt: '۴۲ دقیقه پیش',
       weightMode: 'equal',
     },
     {
       id: 'rw-2',
-      username: 'sara_gg',
+      username: 'pb_demo_01',
       prize: 'اشتراک یک‌ماهه VIP پاتوق',
       drawnAt: 'دیروز',
       weightMode: 'sub-2x',
@@ -821,7 +821,7 @@ export const DEMO_SONGS: { nowPlaying: SongItem | null; queue: SongItem[] } = {
     id: 'song-0',
     title: 'شب‌های تهران (بی‌کلام Lo-Fi)',
     artist: 'Kourosh Beats',
-    requestedBy: 'sara_gg',
+    requestedBy: 'pb_demo_01',
     duration: '۰۳:۴۲',
     durationSec: 222,
     coverTone: 'from-[#F5B544]/35 to-[#8B7CF6]/30',
@@ -831,7 +831,7 @@ export const DEMO_SONGS: { nowPlaying: SongItem | null; queue: SongItem[] } = {
       id: 'song-1',
       title: 'Nightcall (Synthwave Edit)',
       artist: 'Kavinsky',
-      requestedBy: 'nima_dev',
+      requestedBy: 'pb_demo_05',
       duration: '۰۴:۱۸',
       durationSec: 258,
       coverTone: 'from-[#8B7CF6]/35 to-[#1A1206]/60',
@@ -840,7 +840,7 @@ export const DEMO_SONGS: { nowPlaying: SongItem | null; queue: SongItem[] } = {
       id: 'song-2',
       title: 'خورشید سیاه',
       artist: 'Siavash Studio',
-      requestedBy: 'parsa_x',
+      requestedBy: 'pb_demo_02',
       duration: '۰۳:۱۵',
       durationSec: 195,
       coverTone: 'from-[#FFC966]/35 to-[#1A1206]/60',
@@ -849,7 +849,7 @@ export const DEMO_SONGS: { nowPlaying: SongItem | null; queue: SongItem[] } = {
       id: 'song-3',
       title: 'Midnight Drift',
       artist: 'Lofi Tehran',
-      requestedBy: 'kian_fps',
+      requestedBy: 'pb_demo_03',
       duration: '۰۲:۵۶',
       durationSec: 176,
       coverTone: 'from-[#F5B544]/25 to-[#8B7CF6]/25',
@@ -1449,7 +1449,7 @@ export const DEMO_MODERATORS: ModeratorItem[] = [
   },
   {
     id: 'mod-2',
-    username: 'sara_gg',
+    username: 'pb_demo_01',
     addedAt: '۱۴۰۳/۱۲/۰۴',
     canEditCommands: true,
     canManageRaffle: false,
@@ -1474,7 +1474,7 @@ export const DEMO_AUDIT_LOG: AuditLogEntry[] = [
   },
   {
     id: 'aud-3',
-    actor: 'sara_gg',
+    actor: 'pb_demo_01',
     actorRole: 'moderator',
     action: 'تایمر یادآور دیسکورد را فعال کرد',
     timestamp: '۳ ساعت پیش',
@@ -1641,7 +1641,7 @@ export const DEMO_ADMIN_STREAMERS: AdminStreamerRecord[] = [
   },
   {
     id: 'str-2',
-    channel: 'pardis_play',
+    channel: 'pb_demo_07',
     displayName: 'پردیس',
     plan: 'free',
     botConnected: true,
@@ -1652,7 +1652,7 @@ export const DEMO_ADMIN_STREAMERS: AdminStreamerRecord[] = [
   },
   {
     id: 'str-3',
-    channel: 'farbod_live',
+    channel: 'pb_demo_08',
     displayName: 'فربد',
     plan: 'pro',
     botConnected: true,
@@ -1663,7 +1663,7 @@ export const DEMO_ADMIN_STREAMERS: AdminStreamerRecord[] = [
   },
   {
     id: 'str-4',
-    channel: 'mehran_irl',
+    channel: 'pb_demo_09',
     displayName: 'مهران',
     plan: 'free',
     botConnected: false,
@@ -1693,14 +1693,14 @@ export const DEMO_ADMIN_LOGS: AdminSystemLog[] = [
     id: 'log-3',
     level: 'warn',
     service: 'Channel Health',
-    message: 'ربات در کانال farbod_live هنوز دسترسی /mod دریافت نکرده است.',
+    message: 'ربات در کانال pb_demo_08 هنوز دسترسی /mod دریافت نکرده است.',
     timestamp: '۲۹ دقیقه پیش',
   },
   {
     id: 'log-4',
     level: 'info',
     service: 'Telegram Webhook',
-    message: 'اعلان شروع استریم به @amir_patogh_notify ارسال شد.',
+    message: 'اعلان شروع استریم به همراه نمایشی ارسال شد.',
     timestamp: '۲ ساعت پیش',
   },
 ];
@@ -1717,7 +1717,7 @@ export const DEMO_ADMIN_BROADCAST: AdminBroadcast = {
 export const DEMO_TICKETS: SupportTicket[] = [
   {
     id: 'tk-104',
-    channel: 'pardis_play',
+    channel: 'pb_demo_07',
     subject: 'تنظیم نوار هدف دونیت روی OBS استودیو',
     status: 'open',
     priority: 'high',
@@ -1726,7 +1726,7 @@ export const DEMO_TICKETS: SupportTicket[] = [
   },
   {
     id: 'tk-103',
-    channel: 'farbod_live',
+    channel: 'pb_demo_08',
     subject: 'اتصال هم‌زمان ریمیت و دونوفا در گیف دونیت',
     status: 'answered',
     priority: 'normal',
@@ -1739,15 +1739,15 @@ export const DEMO_BUG_REPORTS: BugReportItem[] = [
   {
     id: 'bug-12',
     channel: 'demo_streamer',
-    reporter: 'nima_dev',
+    reporter: 'pb_demo_05',
     message: 'دستور !هوا برای نام شهر انگلیسی ۲ ثانیه تاخیر داشت.',
-    chatContext: 'nima_dev: !هوا Tehran -> PATOGHbot: تهران: ۱۸ درجه...',
+    chatContext: 'pb_demo_05: !هوا Tehran -> PATOGHbot: تهران: ۱۸ درجه...',
     createdAt: '۲۸ دقیقه پیش',
     status: 'new',
   },
   {
     id: 'bug-11',
-    channel: 'pardis_play',
+    channel: 'pb_demo_07',
     reporter: 'demo_mod',
     message: 'فونت جدول امتیاز روی موبایل قدیمی کوچک بود.',
     chatContext: 'demo_mod: !رتبه -> پاتوق‌بات: رتبه ۲',
@@ -1763,11 +1763,11 @@ export const DEMO_FAQ: Array<{ q: string; a: string }> = [
   },
   {
     q: 'چطور ربات را به کانال خودم وصل کنم؟',
-    a: 'از دکمه‌ی «ورود با حساب استریم» وارد شوید، سپس دستور /mod PATOGHbot را در چت کانال خود بنویسید و شناسه‌ی چت‌روم را در بخش اتصال‌ها ثبت کنید.',
+    a: 'از دکمه‌ی «ورود با حساب استریم» وارد شوید، سپس دستور /mod PATOGHbot را در چت کانال خود بنویسید و دسترسی ربات را بررسی کنید.',
   },
   {
     q: 'مادریتور چت چطور وارد پنل می‌شود؟',
-    a: 'از طریق تب «ورود مدیر» در صفحه‌ی ورود با نام کانال و کد دسترسی، یا از بخش «حالت مادریتور» در پروفایل خود به کانال‌هایی که مادشان است وارد می‌شود.',
+    a: 'با حساب خودتان وارد شوید و از منوی حساب، «حالت مادریتوری استریمر» و کانال موردنظر را انتخاب کنید.',
   },
   {
     q: 'دونوفا و ریمیت چطور وصل می‌شوند؟',
@@ -1790,7 +1790,7 @@ export const DEMO_HELP_ARTICLES: Array<{
     steps: [
       'با دکمه‌ی ورود به پاتوق‌بات وارد داشبورد شوید.',
       'در چت کانال خود دستور /mod PATOGHbot را ارسال کنید.',
-      'در صفحه‌ی اتصال‌ها و OBS وضعیت تایید چت‌روم را بررسی کنید.',
+      'در صفحه‌ی اتصال‌ها وضعیت تایید چت‌روم را بررسی کنید.',
     ],
   },
   {
@@ -1812,7 +1812,7 @@ export const DEMO_HELP_ARTICLES: Array<{
     steps: [
       'ویجت‌ها و صف آهنگ درحال ساخت هستند.',
       'نشانی خصوصی داک را در اختیار دیگران نگذارید.',
-      'برای داک چت خصوصی استریمر، از لینک مانیتور در صفحه‌ی اتصال‌ها استفاده کنید.',
+      'برای داک چت خصوصی استریمر، در اتاق کنترل «ساخت داک» را انتخاب کنید.',
     ],
   },
   {

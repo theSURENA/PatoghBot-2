@@ -7,7 +7,7 @@ import type {
 } from '../types/patogh';
 
 export const faTime = (ms: number) =>
-  ms ? new Date(ms).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }) : '—';
+  ms ? new Date(ms).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 
 export function mapChat(items: any[] = []): ChatMessage[] {
   return items.map((r) => ({
@@ -22,7 +22,7 @@ export function mapChat(items: any[] = []): ChatMessage[] {
       ...((r.badges || []).map((b: any) => {
         const t = typeof b === 'string' ? b : b.type;
         return t === 'broadcaster' ? 'streamer' : t === 'moderator' ? 'mod' : t === 'subscriber' ? 'sub' : t;
-      }).filter((t: string) => ['streamer','mod','vip','sub','follower','bot'].includes(t))),
+      }).filter((t: string) => ['streamer','mod','vip','sub','follower','bot','og','founder','top_chatter','verified','staff','sub_gifter'].includes(t))),
       ...(r.guest_streamer ? ['guest'] : []),
     ].filter((t: string, i: number, a: string[]) => a.indexOf(t) === i && !(t === 'streamer' && r.guest_streamer)),
     pinned: !!r.pinned,
@@ -36,7 +36,7 @@ export function mapCommands(items: CommandRow[] = []): CustomCommand[] {
     id: String(r.id), trigger: '!' + r.name, response: r.response || '',
     enabled: !!r.enabled, cooldownSec: r.cooldown_sec || 0,
     role: r.required_role === 'moderator' ? 'mod' : r.required_role === 'subscriber' ? 'sub'
-      : r.required_role === 'vip' || r.required_role === 'broadcaster' ? r.required_role : 'everyone',
+      : r.required_role && r.required_role !== 'all' ? r.required_role : 'everyone',
     minMessages: r.min_messages ?? 0,
     usageCount: r.uses || 0,
   }));
@@ -45,6 +45,7 @@ export function mapCommands(items: CommandRow[] = []): CustomCommand[] {
 export function mapTimers(items: TimerRow[] = []): ChatTimer[] {
   return items.map((r) => ({
     id: String(r.id), name: r.name || '', lastSent: faTime(r.last_sent ?? 0), message: r.message || '',
+    liveOnly: r.live_only !== false,
     intervalMinutes: Math.max(1, Math.round((r.interval_sec || 900) / 60)),
     minMessages: r.min_messages || 0, enabled: !!r.enabled,
   }));
@@ -78,9 +79,9 @@ export function mapLeaderboard(items: any[] = []): LeaderboardUser[] {
 }
 
 export function mapEvents(items: any[] = []): StreamEvent[] {
-  const titles: Record<string, string> = { follow: 'فالو جدید', sub: 'اشتراک جدید', gift: 'گیفت‌ساب', raid: 'رید', donation: 'دونیت' };
+  const titles: Record<string, string> = { renew: 'تمدید اشتراک', follow: 'فالو جدید', sub: 'اشتراک جدید', gift: 'گیفت‌ساب', raid: 'رید', donation: 'دونیت' };
   return items.map((e, i) => ({
-    id: String(i), type: e.type === 'gift' ? 'sub' : (e.type || 'system'),
+    at: e.at, id: [e.at, e.type, i].join('-'), type: ['gift','renew'].includes(e.type) ? 'sub' : (e.type || 'system'),
     title: titles[e.type] || 'رویداد', detail: e.username || '',
     timestamp: e.at ? faTime(e.at) : '—', amount: e.amount,
   }));
@@ -99,7 +100,7 @@ import type { ReportsData, WidgetItem } from '../types/patogh';
 
 export const EMPTY_REPORTS: ReportsData = {
   today: { messages: 0, messagesDelta: '—', activeChatters: 0, commandsRun: 0, commandsDelta: '—',
-    donationsTotal: 0, donationsDelta: '—', followers: 0, followersDelta: '—', watchHours: 0, watchDelta: '—' },
+    donationsTotal: 0, donationsDelta: '—', followers: null, followersDelta: '—', watchHours: 0, watchDelta: '—' },
   week: { messages: 0, activeChatters: 0, commandsRun: 0, donationsTotal: 0 },
   month: { messages: 0, activeChatters: 0, commandsRun: 0, donationsTotal: 0 },
   dailySeries: [], monthlyDonations: [],
@@ -108,11 +109,59 @@ export const EMPTY_REPORTS: ReportsData = {
 export function mapReports(stats: any): ReportsData {
   if (!stats) return EMPTY_REPORTS;
   return {
-    today: { ...EMPTY_REPORTS.today, ...(stats.today || {}) },
+    currentWeekIndex: stats.currentWeekIndex,
+    today: { ...EMPTY_REPORTS.today, ...(stats.today || {}),
+      followers: stats.today?.followersKnown === false ? null : stats.today?.followers ?? null },
     week: { ...EMPTY_REPORTS.week, ...(stats.week || {}) },
     month: { ...EMPTY_REPORTS.month, ...(stats.month || {}) },
     dailySeries: Array.isArray(stats.dailySeries) ? stats.dailySeries : [],
     monthlyDonations: Array.isArray(stats.monthlyDonations) ? stats.monthlyDonations : [],
+  };
+}
+
+type LiveCounters = {
+  chat_today?: number; commands_today?: number; donations_today?: number; donations_source?: string;
+  follows_today?: number; followers_count?: number | null; followers_updated_at?: number | null;
+};
+
+function delta(today: number, yesterday: number) {
+  if (!yesterday) return today ? 'دیروز داده‌ای نبود' : 'بدون تغییر نسبت به دیروز';
+  const percent = Math.round(100 * (today - yesterday) / yesterday);
+  return (percent > 0 ? '+' : '') + percent.toLocaleString('fa-IR') + '٪ نسبت به دیروز';
+}
+
+// Apply one snapshot to the cards, comparisons and chart buckets together.
+// Repeated WS and polling snapshots must never add a donation twice.
+export function withLiveCounters(report: ReportsData, c: LiveCounters): ReportsData {
+  const { today: prev, dailySeries } = report;
+  const messages = c.chat_today ?? prev.messages;
+  const commandsRun = c.commands_today ?? prev.commandsRun;
+  const donationsTotal = c.donations_today ?? prev.donationsTotal;
+  const latest = dailySeries.at(-1);
+  const yesterday = dailySeries.at(-2);
+  const follows = c.follows_today ?? latest?.newFollowers;
+  const adjust = (period: ReportsData['week']) => ({
+    ...period, messages: period.messages + messages - prev.messages,
+    commandsRun: period.commandsRun + commandsRun - prev.commandsRun,
+    donationsTotal: period.donationsTotal + donationsTotal - prev.donationsTotal,
+  });
+  return {
+    ...report,
+    followersUpdatedAt: c.followers_updated_at ?? report.followersUpdatedAt,
+    donationSource: c.donations_source ?? report.donationSource,
+    today: {
+      ...prev, messages, commandsRun, donationsTotal,
+      followers: c.followers_count === undefined ? prev.followers : c.followers_count,
+      followersDelta: follows === undefined ? prev.followersDelta : follows ? '+' + follows.toLocaleString('fa-IR') + ' نفر امروز' : 'امروز فالو جدیدی ثبت نشده',
+      messagesDelta: yesterday ? delta(messages, yesterday.messages) : prev.messagesDelta,
+      commandsDelta: yesterday ? delta(commandsRun, yesterday.commands) : prev.commandsDelta,
+      donationsDelta: yesterday ? delta(donationsTotal, yesterday.donationsTotal) : prev.donationsDelta,
+    },
+    week: adjust(report.week), month: adjust(report.month),
+    dailySeries: latest ? [...dailySeries.slice(0,-1), { ...latest, messages, commands: commandsRun,
+      newFollowers: follows ?? latest.newFollowers, donationsTotal }] : [],
+    monthlyDonations: report.monthlyDonations.map((week,i) => i === report.currentWeekIndex
+      ? { ...week, amount: week.amount + donationsTotal - prev.donationsTotal } : week),
   };
 }
 

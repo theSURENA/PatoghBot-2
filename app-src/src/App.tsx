@@ -1,3 +1,5 @@
+import { PublicChrome } from './components/ui/PublicChrome';
+import { SetupGate } from './components/SetupGate';
 import { SurfaceState } from './components/ui/SurfaceState';
 import React, { Suspense } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
@@ -23,6 +25,7 @@ const SongsPage = React.lazy(() => import('./pages/SongsPage').then(m => ({ defa
 const DonationsPage = React.lazy(() => import('./pages/DonationsPage').then(m => ({ default: m.DonationsPage })));
 const WidgetsPage = React.lazy(() => import('./pages/WidgetsPage').then(m => ({ default: m.WidgetsPage })));
 const ModeratorsPage = React.lazy(() => import('./pages/ModeratorsPage').then(m => ({ default: m.ModeratorsPage })));
+const DockBuilder = React.lazy(() => import('./pages/DockBuilder').then(m => ({ default: m.DockBuilder })));
 const ConnectionsPage = React.lazy(() => import('./pages/ConnectionsPage').then(m => ({ default: m.ConnectionsPage })));
 const ReportsPage = React.lazy(() => import('./pages/ReportsPage').then(m => ({ default: m.ReportsPage })));
 const TelegramPage = React.lazy(() => import('./pages/TelegramPage').then(m => ({ default: m.TelegramPage })));
@@ -58,7 +61,7 @@ function Loading() {
 }
 
 function AppRouter() {
-  const { page, loadingSession } = usePatogh();
+  const { page, publicTab, loadingSession, hasActiveSession, session, connections, onboarding } = usePatogh();
 
   const isStandaloneOverlay = page === 'obs-monitor' || page === 'raffle-overlay';
   const isChromeless =
@@ -71,8 +74,20 @@ function AppRouter() {
     isStandaloneOverlay;
 
   // Never flash preview names and chat while resolving the channel.
-  if (loadingSession && (!isChromeless || page === 'miniapp')) {
+  if (loadingSession && (!isChromeless || page === 'miniapp' || (page === 'public' && publicTab === 'leaderboard'))) {
     return <div className="studio-wait"><Loading /></div>;
+  }
+
+  const setupRequired = session.authenticated && !session.isDemo && session.role === 'streamer' &&
+    (!connections.kickConnected || !onboarding.modVerified);
+  if (!isChromeless && (!hasActiveSession || setupRequired)) {
+    return <>
+      <AuroraBackdrop/><ToastViewport/>
+      {page === 'support' ? <PublicChrome>
+        <Suspense fallback={<Loading />}><SupportGuidePage readOnly/></Suspense>
+        <SupportChatWidget/>
+      </PublicChrome> : setupRequired ? <SetupGate/> : <LoginPage/>}
+    </>;
   }
 
   const renderDashboardView = () => {
@@ -101,6 +116,7 @@ function AppRouter() {
         return <ComingSoonSection title="ویجت‌ها" />;
       case 'moderators':
         return <ModeratorsPage />;
+      case 'dock': return <DockBuilder/>;
       case 'connections':
         return <ConnectionsPage />;
       case 'reports':

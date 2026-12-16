@@ -4,7 +4,7 @@ import { spaStepsToServer, serverStepsToSpa } from '../api/rewardSteps';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { miniAppApi } from '../api/miniapp';
 import { channelPost, patoghApi, requestApi } from '../api/client';
-import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
+import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, withLiveCounters, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
 import {
   adminApi,
   adminAuthApi,
@@ -30,7 +30,6 @@ import {
   DEMO_PREDICTION,
   DEMO_RAFFLE,
   DEMO_REPORTS,
-  DEMO_SERVICE_STATUS,
   DEMO_SESSION,
   DEMO_SETTINGS,
   DEMO_SHOP_ITEMS,
@@ -126,7 +125,6 @@ interface PatoghContextValue {
   adminViewingChannel: string | null;
   exitAdminView: () => void;
   enterDemoMode: (targetPage?: AppPage) => void;
-  loginAsModerator: (channel: string, code: string) => void;
   switchToModeratedChannel: (channel: string) => void;
   logout: () => void;
 
@@ -166,9 +164,9 @@ interface PatoghContextValue {
   updateBuiltinCommand: (
     id: string,
     patch: Partial<
-      Pick<BuiltinCommand, 'trigger' | 'description' | 'sampleReply' | 'enabled' | 'cooldownSec' | 'minMessages'>
+      Pick<BuiltinCommand, 'role' | 'trigger' | 'description' | 'sampleReply' | 'enabled' | 'cooldownSec' | 'minMessages'>
     >
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 
   timers: ChatTimer[];
   addTimer: (timer: Omit<ChatTimer, 'id'>) => Promise<boolean>;
@@ -313,7 +311,6 @@ interface PatoghContextValue {
   deactivateAdminBroadcast: () => Promise<void>;
   dismissAdminBroadcast: () => void;
   tickets: SupportTicket[];
-  createSupportTicket: (subject: string, message: string) => void;
   replyToTicket: (id: string, replyText: string, status?: SupportTicket['status']) => Promise<void>;
   bugReports: BugReportItem[];
   markBugReviewed: (id: string) => Promise<void>;
@@ -344,6 +341,7 @@ const VALID_PAGES: AppPage[] = [
   'donations',
   'widgets',
   'moderators',
+  'dock',
   'connections',
   'reports',
   'telegram',
@@ -380,6 +378,25 @@ function settingsFromServer(data: any): BotSettings {
   };
 }
 
+function mapBuiltins(items:any[]): BuiltinCommand[] {
+  return items.map((b: any) => ({
+          role: b.required_role, id: b.key, trigger: (b.prefix || '!') + b.name, description: b.description || '', enabled: b.enabled,
+          example: b.example || '', group: b.key.startsWith('social_') ? 'social' : /امتیاز|وفاداری/.test(b.category) ? 'points'
+            : /نرخ|بازار/.test(b.category) ? 'market' : /سرگرمی|بازی/.test(b.category) ? 'fun' : 'stream',
+          cooldownSec: b.cooldown_sec,
+          sampleReply: (b.aliases || []).map((a: string) => (b.prefix || '!') + a).join(' · '),
+        }));
+}
+
+function mapNotifications(data: any): AppNotification[] | undefined {
+  const items = data?.items || data?.notifications || data;
+  if (!Array.isArray(items)) return;
+  return items.map(n => ({
+    id: String(n.id), title: n.title || '', body: n.body || n.message || '',
+    timestamp: faTime(n.created_at), read: !!n.is_read, kind: n.kind || 'info',
+  }));
+}
+
 function getInitialPage(): AppPage {
   if (typeof window === 'undefined') return 'landing';
   const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -413,7 +430,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const [webChannel, setWebChannel] = useState<{ id: number; slug: string; owner: boolean } | null>(null);
   const [page, setPageState] = useState<AppPage>(getInitialPage);
-  const [publicTab, setPublicTab] = useState<PublicTab>('pricing');
+  const [publicTab, setPublicTab] = useState<PublicTab>(() => {
+    const tab = new URLSearchParams(typeof location === 'undefined' ? '' : location.hash.split('?')[1]).get('tab');
+    return tab && ['status','leaderboard','docs','guide','terms','privacy'].includes(tab) ? tab as PublicTab : 'pricing';
+  });
+  useEffect(() => {
+    if (page !== 'public') return;
+    history.replaceState(null, '', '#/public?tab=' + publicTab);
+    window.scrollTo(0,0);
+  }, [page,publicTab]);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [supportChatOpen, setSupportChatOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -463,11 +488,12 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [connections, setConnections] = useState<ConnectionStatus>(DEMO_CONNECTIONS);
   const [telegramConfig, setTelegramConfig] = useState<TelegramConfig>(DEMO_TELEGRAM);
   const [reports, setReports] = useState<ReportsData>(DEMO_REPORTS);
+  const liveCounters = useRef<Parameters<typeof withLiveCounters>[1]>({});
   const [topDonors, setTopDonors] = useState<Array<{ name: string; total: number; count: number }>>([]);
   const [topDonorPeriod, setTopDonorPeriodState] = useState<'today' | 'week' | 'month' | 'all'>('month');
   const [settings, setSettings] = useState<BotSettings>(DEMO_SETTINGS);
   const [notifications, setNotifications] = useState<AppNotification[]>(DEMO_NOTIFICATIONS);
-  const [serviceStatus, setServiceStatus] = useState<ServiceStatusPayload>(DEMO_SERVICE_STATUS);
+  const [serviceStatus, setServiceStatus] = useState<ServiceStatusPayload>({overall:'offline',checkedAt:'—',services:[],source:'demo'});
 
   const [adminSessionToken, setAdminSessionToken] = useState<string | null>(null);
   const [adminAuthStatus, setAdminAuthStatus] = useState<AdminAuthStatusResponse | null>(null);
@@ -636,7 +662,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
             : [],
       });
     } else {
-      setServiceStatus((prev) => ({ ...prev, source: 'demo' }));
+      setServiceStatus({overall:'offline',checkedAt:'—',services:[],source:'demo'});
     }
   }, []);
 
@@ -652,7 +678,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       }
     });
     return () => { cancelled = true; };
-  }, [topDonorPeriod, session.isDemo, session.authenticated]);
+  }, [topDonorPeriod, session.isDemo, session.authenticated, donations[0]?.id, donations[0]?.platform]);
 
   useEffect(() => {
     let cancelled = false;
@@ -756,20 +782,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setBuiltinCommands([]);
         const [full, builtin] = await Promise.all([patoghApi.getMeFull(), requestApi<any>('/api/commands/builtins')]);
         if (cancelled) return;
-        if (Array.isArray(builtin.data?.items)) setBuiltinCommands(builtin.data.items.map((b: any) => ({
-          id: b.key, trigger: (b.prefix || '!') + b.name, description: b.description || '', enabled: b.enabled,
-          example: b.example || '', group: b.key.startsWith('social_') ? 'social' : /امتیاز|وفاداری/.test(b.category) ? 'points'
-            : /نرخ|بازار/.test(b.category) ? 'market' : /سرگرمی|بازی/.test(b.category) ? 'fun' : 'stream',
-          cooldownSec: b.cooldown_sec,
-          sampleReply: (b.aliases || []).map((a: string) => (b.prefix || '!') + a).join(' · '),
-        })));
+        if (Array.isArray(builtin.data?.items)) setBuiltinCommands(mapBuiltins(builtin.data.items));
         const planId = full.data?.plan?.id || meRes.data.channel?.plan || 'free';
         setSession({
           authenticated: true,
           isDemo: false,
           role: meRes.data.role === 'moderator' ? 'moderator' : meRes.data.role === 'admin' ? 'admin' : 'streamer',
           channel: slug,
-          displayName: slug,
+          displayName: meRes.data.own_channel?.slug || slug,
+          missingScopes: full.data?.scopes_complete === false,
           avatarInitials: slug.slice(0, 2).toUpperCase(),
           plan: planId === 'pro' ? 'pro' : 'free',
         } as UserSession);
@@ -783,16 +804,16 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           // them back would have wiped the real socials).
           setSettings(settingsFromServer(full.data));
         }
-        setConnections((prev) => ({ ...prev, kickConnected: true, botIsMod: full.data?.settings?.bot_mod_status === 'verified',
+        setConnections((prev) => ({ ...prev, kickConnected: !!full.data?.account_connected, botIsMod: full.data?.settings?.bot_mod_status === 'verified',
           chatroomId: String(full.data?.chatroom_id || ''), telegramConnected: false, telegramHandle: '', reymitConnected: false,
           donofaConnected: !!full.data?.donofa_ready, botConnected: !!full.data?.bot_connected } as ConnectionStatus));
 
-        const [dashRes, cockRes, cmdRes, timerRes, modRes, setupRes, notifRes, histRes, widRes, cpRes, gifRes, songRes, repRes, tgRes, donRes, rewRes, rafRes, socRes, monRes, ovlRes] =
+        const [dashRes, cockRes, cmdRes, timerRes, modRes, setupRes, notifRes, histRes, widRes, cpRes, gifRes, songRes, repRes, tgRes, donRes, rewRes, rafRes, monRes, ovlRes] =
           await Promise.all([
             patoghApi.getDashboard(), patoghApi.getCockpit(), patoghApi.getCommands(),
             patoghApi.getTimers(), patoghApi.getModerators(), patoghApi.getSetup(),
             patoghApi.getNotifications(), patoghApi.getHistory(), patoghApi.getWidgets(),
-            patoghApi.getChannelPoints(), patoghApi.getDonationGif(), patoghApi.getSongs(), patoghApi.getReports(), patoghApi.getTelegram(), patoghApi.getDonations(), patoghApi.getRewards(), patoghApi.getRaffles(), patoghApi.getSocialStats(), patoghApi.getMonitorToken(), patoghApi.getOverlayToken(),
+            patoghApi.getChannelPoints(), patoghApi.getDonationGif(), patoghApi.getSongs(), patoghApi.getReports(), patoghApi.getTelegram(), patoghApi.getDonations(), patoghApi.getRewards(), patoghApi.getRaffles(), patoghApi.getMonitorToken(), patoghApi.getOverlayToken(),
           ]);
         if (cancelled) return;
         const dash: any = dashRes.data; const cock: any = cockRes.data;
@@ -817,8 +838,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           currentAmount: goal.current ?? goal.current_amount ?? goal.amount ?? 0,
           targetAmount: goal.target ?? goal.target_amount ?? prev.targetAmount,
           hasApiKeyConfigured: !!full.data?.donofa_ready }));
-        const counters = dash?.counters || cock?.counters;
-        if (counters) setReports(prev => ({ ...prev, today: { ...prev.today, followers: counters.followers_count ?? null } }));
+        const counters = (cock?.fetched_at > dash?.fetched_at ? cock?.counters : dash?.counters) || cock?.counters;
+        if (counters) {
+          liveCounters.current = counters;
+          setReports(prev => withLiveCounters(prev, counters));
+        }
         const status = cock?.status;
         setStreamMeta((prev) => ({ ...prev, isLive: !!(counters?.live ?? status?.is_live),
           viewers: counters?.viewers ?? status?.viewers ?? 0,
@@ -828,12 +852,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         if (timerRes.data?.items) setTimers(mapTimers(timerRes.data.items));
         const mods = modRes.data?.items || modRes.data?.moderators || modRes.data;
         if (Array.isArray(mods)) setModerators(mapModerators(mods));
-        const notifs = notifRes.data?.items || notifRes.data?.notifications || notifRes.data;
-        if (Array.isArray(notifs)) setNotifications(notifs.map((n: any) => ({
-          id: String(n.id), title: n.title || '', body: n.body || n.message || '',
-          timestamp: n.created_at ? faTime(n.created_at) : '', read: !!n.is_read, kind: 'info' } as any)));
+        const notifs = mapNotifications(notifRes.data);
+        if (notifs) setNotifications(notifs);
         if (histRes.data?.items) setAuditLog(histRes.data.items.map((h: any) => ({
-          id: String(h.id), actor: h.actor || '', actorRole: h.role || 'streamer',
+          id: String(h.id), actor: h.actor || '', actorRole: h.actor_role || h.role || 'streamer',
           action: h.details || h.action || '', timestamp: h.created_at ? faTime(h.created_at) : '' })));
         if (widRes.data?.widgets) setWidgets(mapWidgets(widRes.data.widgets));
         setRewardError(cpRes.error || cpRes.data?.error || cpRes.data?.guidance || '');
@@ -864,7 +886,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           setRaffle((prev) => ({ ...prev, active: true, serverId: String(a.id),
             prize: a.title || prev.prize, keyword: a.keyword ? `!${a.keyword}` : prev.keyword,
             entries: (a.entries || []).map((e: any) => e.username || e), winner: a.winner_username || null })); }
-        if (Array.isArray(socRes.data?.items)) setSocialApiStats(socRes.data.items);
+
         setConnections((prev) => ({ ...prev,
           obsMonitorToken: monRes.data?.token || (monRes.data?.url ? String(monRes.data.url).split('token=')[1] : '') || '' } as ConnectionStatus));
         if (ovlRes.data?.token) setRaffle((prev) => ({ ...prev, obsOverlayToken: ovlRes.data.token }));
@@ -895,16 +917,23 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         options: poll.options.map((o: any) => ({ ...o, id: String(o.index) })) }
         : prev.active ? { ...prev, active: false } : prev);
     }
+    if (data.bot_mod_status) {
+      const verified = data.bot_mod_status === 'verified';
+      setConnections(prev => ({ ...prev, botIsMod: verified, botConnected: !!data.bot_connected,
+        lastChecked: faTime(data.fetched_at) }));
+      setOnboarding(prev => ({...prev, modVerified: verified}));
+    }
     if (data.counters) {
       const c = data.counters;
-      setReports(prev => ({ ...prev, today: { ...prev.today, messages: c.chat_today ?? prev.today.messages,
-        followers: c.followers_count ?? null }}));
+      liveCounters.current = c;
+      setReports(prev => withLiveCounters(prev, c));
       setPeakViewers(c.peak_viewers ?? data.status.viewers ?? 0);
     }
     if (data.goal) setDonationGoal(prev => ({ ...prev, title: data.goal.title, currentAmount: data.goal.current,
       targetAmount: data.goal.target }));
     const status = data.status;
     setStreamMeta(prev => ({ ...prev, isLive: !!status.is_live, viewers: status.viewers ?? 0,
+      uptimeMinutes: status.is_live && status.started_at ? Math.max(0, Math.floor((Date.now()-status.started_at)/60000)) : 0,
       title: status.title || '', category: status.category_name || '' }));
     if (data.songs && 'current' in data.songs) {
       const song = data.songs.current;
@@ -955,6 +984,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       const cock = await patoghApi.getCockpit();
       if (stopped) return;
       setBackendReachable(Boolean(cock.data?.status));
+      if (cock.status === 401 || (cock.data?.channel?.slug && cock.data.channel.slug !== session.channel)) {
+        location.replace('/app/#/login');
+        location.reload();
+        return;
+      }
       if (cock.data?.status) applyMiniAppStatus(cock.data);
       } finally { refreshInFlight = false; }
     };
@@ -987,7 +1021,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           } else if (msg.type === 'viewers' && typeof msg.data?.viewers === 'number') {
             setStreamMeta(prev => ({ ...prev, viewers: msg.data.viewers }));
             refreshSoon();
-          } else if (['chat', 'chat_update', 'donation', 'event', 'counters', 'pinned', 'songs', 'goal', 'poll', 'raffle', 'stream', 'status'].includes(msg.type)) {
+          } else if (['mod_state', 'settings', 'chat', 'chat_update', 'donation', 'event', 'counters', 'pinned', 'songs', 'goal', 'poll', 'raffle', 'stream', 'status'].includes(msg.type)) {
             refreshSoon();
           }
         } catch { /* ignore malformed frames */ }
@@ -1009,7 +1043,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('focus', onVis);
       try { ws?.close(); } catch { /* noop */ }
     };
-  }, [loadingSession, session.isDemo, session.authenticated, applyMiniAppStatus]);
+  }, [loadingSession, session.isDemo, session.authenticated, session.channel, applyMiniAppStatus]);
 
   const enterDemoMode = useCallback(
     (targetPage: AppPage = 'cockpit') => {
@@ -1025,53 +1059,22 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     [setPage, showToast]
   );
 
-  const loginAsModerator = useCallback(
-    (channel: string, code: string) => {
-      const cleanChannel = channel.trim();
-      if (!cleanChannel || code.trim().length < 4) {
-        showToast('نام کانال و کد تایید معتبر وارد کنید.', 'error');
-        return;
-      }
-      setSession({
-        authenticated: false,
-        isDemo: true,
-        role: 'moderator',
-        channel: cleanChannel,
-        displayName: `مدیر ${cleanChannel}`,
-        avatarInitials: cleanChannel.slice(0, 2).toUpperCase(),
-        plan: 'pro',
-      });
-      setHasActiveSession(true);
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem('patogh_demo_session', '1');
-      }
-      setPage('cockpit');
-      showToast(`ورود مدیر به کانال ${cleanChannel} (حالت نمایشی)`, 'success');
-    },
-    [setPage, showToast]
-  );
-
-  const switchToModeratedChannel = useCallback(
-    (channel: string) => {
-      setSession({
-        ...DEMO_SESSION,
-        role: 'moderator',
-        channel,
-        displayName: `مادریتور در ${channel}`,
-        avatarInitials: channel.slice(0, 2).toUpperCase(),
-      });
-      setHasActiveSession(true);
-      setPage('cockpit');
-      showToast(`حالت مادریتور برای کانال ${channel} فعال شد.`, 'info');
-    },
-    [setPage, showToast]
-  );
+  const switchToModeratedChannel = useCallback(async (slug: string) => {
+    if (session.isDemo) return;
+    const result = await requestApi<{role: string}>('/api/moderator/switch', {
+      method: 'POST', body: JSON.stringify({ slug }),
+    });
+    if (!result.ok || !result.data?.role) return showToast(result.error || 'تغییر کانال انجام نشد.', 'error');
+    window.location.replace('/app/#/' + (result.data.role === 'owner' ? 'dashboard' : 'cockpit'));
+    window.location.reload();
+  }, [session.isDemo, showToast]);
 
   const logout = useCallback(async () => {
     if (!session.isDemo) {
       const result = await patoghApi.logout();
       if (!result.ok) return showToast(result.error || 'خروج انجام نشد.', 'error');
     }
+    if (!session.isDemo) { window.location.replace('/app/'); window.location.reload(); return; }
     setSession(DEMO_SESSION);
     setHasActiveSession(false);
     setAdminViewingChannel(null);
@@ -1697,7 +1700,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         active: true,
         prize: cleanPrize,
         keyword: cleanKeyword,
-        serverId, entries: !session.isDemo ? [] : ['sara_gg', 'parsa_x', 'nima_dev', 'kian_fps', 'armin_k'],
+        serverId, entries: !session.isDemo ? [] : ['pb_demo_01', 'pb_demo_02', 'pb_demo_05', 'pb_demo_03', 'pb_demo_06'],
         winner: null,
         lastWinners: [],
       }));
@@ -2371,6 +2374,29 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const liveWeb = !loadingSession && session.authenticated && !session.isDemo &&
     webChannel?.slug === session.channel && !['admin', 'obs-monitor', 'raffle-overlay', 'miniapp'].includes(page);
+  // These views include data outside the cockpit stream. Keep the live
+  // counters when refreshing historical charts and skip hidden tabs.
+  useEffect(() => {
+    if (!liveWeb) return;
+    let stopped = false;
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      const board = page === 'points' || (page === 'public' && publicTab === 'leaderboard' && !new URLSearchParams(location.search).has('channel'));
+      const [notes, report, dash] = await Promise.all([
+        patoghApi.getNotifications(),
+        page === 'reports' || page === 'dashboard' ? patoghApi.getReports() : null,
+        board ? patoghApi.getDashboard() : null,
+      ]);
+      if (stopped) return;
+      const items = mapNotifications(notes.data);
+      if (items) setNotifications(items);
+      if (dash?.data?.leaderboard) setLeaderboard(mapLeaderboard(dash.data.leaderboard));
+      if (report?.data?.stats) {
+        setReports(withLiveCounters(mapReports(report.data.stats), liveCounters.current));
+      }
+    }, 30000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [liveWeb, page, publicTab]);
   useEffect(() => {
     if (!liveWeb || !webChannel?.owner || connections.chatroomId) return;
     const controller = new AbortController();
@@ -2388,6 +2414,19 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     void connect(webChannel, true);
     return () => { controller.abort(); clearTimeout(retry); };
   }, [liveWeb, webChannel, connections.chatroomId, showToast]);
+
+  // Public counts can be unavailable from the server region even with
+  // a connected room. Retry from the broadcaster's browser on a slow cadence.
+  useEffect(() => {
+    if (!liveWeb || !webChannel?.owner || !connections.chatroomId) return;
+    const controller = new AbortController();
+    const refresh = () => {
+      if (!document.hidden) void discoverRoom(webChannel, controller.signal, true).catch(() => {});
+    };
+    const first = window.setTimeout(refresh, 12000);
+    const timer = window.setInterval(refresh, 310000);
+    return () => {controller.abort(); clearTimeout(first); clearInterval(timer);};
+  }, [liveWeb, webChannel, connections.chatroomId]);
 
   const saveChatroomSetup = useCallback(
     async (chatroomId: string) => {
@@ -2490,6 +2529,14 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           return fail(read.error || 'بازخوانی تنظیمات با ذخیره مطابقت ندارد. صفحه را تازه کنید.');
         next = settingsFromServer(read.data);
       }
+      if (!session.isDemo) {
+        setSettings(next);
+        const catalog = await requestApi<any>('/api/commands/builtins');
+        if (Array.isArray(catalog.data?.items)) setBuiltinCommands(mapBuiltins(catalog.data.items));
+        else showToast('فهرست دستورهای شبکه‌های اجتماعی به‌روز نشد.', 'error');
+        showToast('تنظیمات ذخیره و بازخوانی شد.', 'success');
+        return true;
+      }
       const generatedSocials = buildSocialCommands(next.socials);
       setSettings(next);
       setCustomCommands((prev) => {
@@ -2545,7 +2592,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         try {
           window.localStorage.setItem('patogh_obs_dock_config', JSON.stringify(next));
         } catch {
-          // ignore storage quota errors
+          showToast('تنظیمات داک در مرورگر ذخیره نشد.', 'error');
         }
       }
       return next;
@@ -2569,7 +2616,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       handleOrUrl: session.channel,
       followersCount: backendReachable && reports.today.followers != null ? reports.today.followers : null,
       recentDelta: backendReachable && reports.today.followersDelta ? reports.today.followersDelta : null,
-      updatedAt: backendReachable ? 'هم‌اکنون' : null,
+      updatedAt: reports.followersUpdatedAt ? faTime(reports.followersUpdatedAt) : null,
       status: backendReachable && reports.today.followers != null ? 'synced' : 'unavailable',
     };
 
@@ -2609,7 +2656,21 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     });
 
     return [kickStat, ...configuredPlatforms];
-  }, [backendReachable, reports.today.followers, reports.today.followersDelta, session.channel, settings.socials, socialApiStats]);
+  }, [backendReachable, reports.followersUpdatedAt, reports.today.followers, reports.today.followersDelta, session.channel, settings.socials, socialApiStats]);
+
+  useEffect(() => {
+    if (!liveWeb) return;
+    let stopped = false;
+    async function sync() {
+      if (document.hidden) return;
+      const res = await patoghApi.getSocialStats();
+      if (!stopped) setSocialApiStats(res.data?.items || []);
+    }
+    void sync();
+    const timer = window.setInterval(sync, 60000);
+    document.addEventListener('visibilitychange', sync);
+    return () => { stopped = true; clearInterval(timer); document.removeEventListener('visibilitychange', sync); };
+  }, [liveWeb, settings.socials]);
 
   const refreshSocialStats = useCallback(async () => {
     const res = await patoghApi.getSocialStats(true);
@@ -2858,35 +2919,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     setAdminBroadcast((prev) => ({ ...prev, active: false }));
   }, []);
 
-  const createSupportTicket = useCallback(
-    (subject: string, message: string) => {
-      if (!subject.trim() || !message.trim()) {
-        showToast('موضوع و شرح تیکت را وارد کنید.', 'error');
-        return;
-      }
-      if (!session.isDemo) {
-        // No server endpoint for user-created tickets yet (only admin
-        // /admin/api/support reads) -- do not fake a registered ticket.
-        showToast('ثبت تیکت روی سرور هنوز فعال نیست؛ از پشتیبانی هوشمند استفاده کنید.', 'error');
-        return;
-      }
-      setTickets((prev) => [
-        {
-          id: `tk-${Date.now().toString().slice(-3)}`,
-          channel: session.channel,
-          subject: subject.trim(),
-          status: 'open',
-          priority: 'normal',
-          createdAt: 'هم‌اکنون',
-          lastMessage: message.trim(),
-        },
-        ...prev,
-      ]);
-      showToast('تیکت پشتیبانی با موفقیت ثبت شد.', 'success');
-    },
-    [session.channel, session.isDemo, showToast]
-  );
-
   const replyToTicket = useCallback(
     async (id: string, replyText: string, status: SupportTicket['status'] = 'answered') => {
       const clean = replyText.trim();
@@ -2969,7 +3001,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       adminViewingChannel,
       exitAdminView,
       enterDemoMode,
-      loginAsModerator,
       switchToModeratedChannel,
       logout,
       onboarding,
@@ -3120,7 +3151,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       deactivateAdminBroadcast,
       dismissAdminBroadcast,
       tickets,
-      createSupportTicket,
       replyToTicket,
       bugReports,
       markBugReviewed,
@@ -3171,7 +3201,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       connections,
       createPoll,
       createPrediction,
-      createSupportTicket,
       customCommands,
       deactivateAdminBroadcast,
       deleteChannelReward,
@@ -3194,7 +3223,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       loadingSession, hasActiveSession,
       impersonateStreamer,
       leaderboard,
-      loginAsModerator,
       logout,
       logoutAdmin,
       markAllNotificationsRead,
