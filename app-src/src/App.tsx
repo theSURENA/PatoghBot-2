@@ -65,7 +65,7 @@ function Loading() {
 }
 
 function AppRouter() {
-  const { page, publicTab, loadingSession, hasActiveSession, session, connections, onboarding, reportsUnavailable, boardUnavailable } = usePatogh();
+  const { page, setPage, publicTab, loadingSession, sessionUnavailable, hasActiveSession, session, connections, onboarding, reportsUnavailable, boardUnavailable } = usePatogh();
 
   const isStandaloneOverlay = page === 'obs-monitor' || page === 'raffle-overlay';
   const isChromeless =
@@ -77,8 +77,24 @@ function AppRouter() {
     page === 'not-found' ||
     isStandaloneOverlay;
 
+  // A click on the landing page can precede the session response. Resolve
+  // the route only after bootstrap, preserving explicit QR and OAuth flows.
+  const loginParams = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+  const normalLogin = page === 'login' && !loginParams.has('code') && loginParams.get('auth') !== 'failed';
+  const redirectLogin = normalLogin && !loadingSession && !sessionUnavailable &&
+    hasActiveSession && session.authenticated && !session.isDemo;
+  React.useEffect(() => {
+    if (!redirectLogin) return;
+    window.history.replaceState(null, '', '/#/dashboard');
+    setPage('dashboard');
+  }, [redirectLogin, setPage]);
+  if (sessionUnavailable && (normalLogin || !isChromeless)) {
+    return <div className="studio-wait"><SurfaceState kind="error"
+      title="بررسی نشست انجام نشد. اتصال به سرور را دوباره امتحان کنید." onAction={() => location.reload()}/></div>;
+  }
+
   // Never flash preview names and chat while resolving the channel.
-  if (loadingSession && (!isChromeless || page === 'miniapp' || (page === 'public' && publicTab === 'leaderboard'))) {
+  if (redirectLogin || (loadingSession && (normalLogin || !isChromeless || page === 'miniapp' || (page === 'public' && publicTab === 'leaderboard')))) {
     return <div className="studio-wait"><Loading /></div>;
   }
 

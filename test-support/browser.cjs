@@ -579,3 +579,60 @@ test('song requests persist across reload, site player advances on YouTube end a
   assert.equal(songs.view(id).current.title,'آهنگ دوم');
   assert.equal(songs.view(id).history[0].status,'done');
 });
+
+test('dashboard entry waits for identity, retries outages and preserves two separate accounts', {timeout: 40000}, async t => {
+  const app = express();
+  app.use('/app', express.static('public/app'));
+  app.get('/', (_, res) => res.sendFile('public/app/index.html', {root: process.cwd()}));
+  let unavailable = false;
+  app.use('/api', (req, res, next) => {
+    if (req.path === '/me') {
+      if (unavailable) return res.status(503).json({message:'تلاش دوباره'});
+      if (req.query.optional) return setTimeout(next, 650);
+      return next();
+    }
+    res.json({items:[], widgets:[], queue:[], counters:{}, status:{}, chat:[]});
+  }, api);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const browser = await chromium.launch({executablePath: process.env.CHROME_BIN});
+  t.after(() => browser.close());
+  const accounts = await Promise.all([390, 1360].map(async width => {
+    const slug = 'fixture-' + crypto.randomUUID().slice(0,12);
+    const id = Number(db.prepare('INSERT INTO channels (slug, username, access_token, created_at) VALUES (?,?,?,?)')
+      .run(slug,slug,'fixture',Date.now()).lastInsertRowid);
+    require('../server/channels').updateSettings(id,{bot_mod_status:'verified'});
+    const page = await browser.newPage({viewport:{width,height:860}});
+    page.setDefaultTimeout(5500);
+    await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+    await page.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+    return {page,slug};
+  }));
+  for (const {page,slug} of accounts) {
+    const other = accounts.find(a => a.page !== page).slug;
+    const check = async () => {
+      await page.locator('.studio-home').waitFor();
+      assert.equal(new URL(page.url()).hash, '#/dashboard');
+      const text = await page.locator('.studio-shell').textContent();
+      assert.ok(text.includes(slug) && !text.includes(other));
+      assert.equal(await page.locator('.studio-login').count(), 0);
+    };
+    await page.goto(origin+'/app/');
+    await page.locator('.lp-login').click();
+    await check();
+    await page.reload();
+    await check();
+    await page.goto(origin+'/app/#/login');
+    await check();
+  }
+  const {page} = accounts[0];
+  unavailable = true;
+  await page.reload();
+  await page.locator('.studio-wait [role=alert]').waitFor();
+  assert.equal(await page.locator('.studio-login').count(),0);
+  unavailable = false;
+  await page.getByRole('button',{name:'تلاش دوباره'}).click();
+  await page.locator('.studio-home').waitFor();
+});

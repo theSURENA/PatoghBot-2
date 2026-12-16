@@ -7,7 +7,7 @@ import { GlassCard } from '../components/ui/GlassPrimitives';
 import { Bdi } from '../components/ui/Bdi';
 
 export function NotFoundPage() {
-  const { setPage, setPaletteOpen, hasActiveSession, enterDemoMode } = usePatogh();
+  const { setPage, setPaletteOpen } = usePatogh();
 
   const currentPath =
     typeof window !== 'undefined'
@@ -108,7 +108,7 @@ export function NotFoundPage() {
 
               <button
                 type="button"
-                onClick={() => (hasActiveSession ? setPage('cockpit') : enterDemoMode('cockpit'))}
+                onClick={() => setPage('dashboard')}
                 className="glass-btn px-5 py-2.5 rounded-full text-xs sm:text-sm font-bold inline-flex items-center gap-2 text-[var(--text-primary)]"
               >
                 <LayoutDashboard className="w-4 h-4 text-[var(--accent-ink)]" />

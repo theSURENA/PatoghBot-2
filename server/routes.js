@@ -607,6 +607,7 @@ api.get('/session', (req, res) => {
 });
 
 api.get('/me', (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
   if (req.optionalMe) {
     const sess = session.sessionOf(req);
     if (!sess) return res.json({ authenticated: false });

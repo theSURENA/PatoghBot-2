@@ -120,6 +120,7 @@ interface PatoghContextValue {
 
   session: UserSession;
   loadingSession: boolean;
+  sessionUnavailable: boolean;
   reportsUnavailable: boolean;
   boardUnavailable: boolean;
   hasActiveSession: boolean;
@@ -462,6 +463,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [revision, reloadChannel] = useState(0);
   const [reportsUnavailable, setReportsUnavailable] = useState(false);
   const [boardUnavailable, setBoardUnavailable] = useState(false);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [loadingSession, setLoadingSession] = useState(true);
   const [hasActiveSession, setHasActiveSession] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -733,6 +735,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         hasApiKeyConfigured: false, hasReymitTokenConfigured: false, platform: 'donofa', donofaStatus: 'pending' });
     }
     async function bootstrap() {
+      setSessionUnavailable(false);
       const [meRes, statusRes, yaldaRes, announcementRes] = await Promise.all([
         patoghApi.getMe(),
         patoghApi.getStatus(),
@@ -793,11 +796,14 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         } catch { /* fall through to web session */ }
       }
 
-      if (meRes.ok && meRes.data && meRes.data.authenticated) {
+      if (!meRes.ok || typeof meRes.data?.authenticated !== 'boolean') {
+        setSessionUnavailable(true);
+        return;
+      }
+      if (meRes.data.authenticated) {
         resetPreview();
         const slug = meRes.data.channel?.slug || meRes.data.own_channel?.slug || 'streamer';
         setBackendReachable(true);
-        setHasActiveSession(true);
         window.localStorage.removeItem('patogh_demo_session');
         // Real session: clear every demo slice first — demo data must never
         // masquerade as this streamer's real data.
@@ -814,6 +820,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setBuiltinCommands([]);
         const [full, builtin] = await Promise.all([patoghApi.getMeFull(), requestApi<any>('/api/commands/builtins')]);
         if (cancelled) return;
+        // Never combine an earlier identity with another tab's new account.
+        if (!full.ok || !full.data?.channel || full.data.channel.slug !== slug ||
+            (meRes.data.channel?.id && full.data.channel.id !== meRes.data.channel.id) ||
+            (meRes.data.role && full.data.role && meRes.data.role !== full.data.role)) {
+          setSessionUnavailable(true);
+          return;
+        }
+        setHasActiveSession(true);
+        setAdminViewingChannel(full.data.role === 'admin' ? slug : null);
         if (Array.isArray(builtin.data?.items)) setBuiltinCommands(mapBuiltins(builtin.data.items));
         const planId = full.data?.plan?.id || meRes.data.channel?.plan || 'free';
         setSession({
@@ -1024,7 +1039,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       if (stopped) return;
       setBackendReachable(Boolean(cock.data?.status));
       if (cock.status === 401 || (cock.data?.channel?.slug && cock.data.channel.slug !== session.channel)) {
-        location.replace('/app/#/login');
         location.reload();
         return;
       }
@@ -1086,6 +1100,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const enterDemoMode = useCallback(
     (targetPage: AppPage = 'cockpit') => {
+      setSessionUnavailable(false);
       setSession(DEMO_SESSION);
       setHasActiveSession(true);
       setAdminViewingChannel(null);
@@ -2960,25 +2975,19 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     async (channel: string) => {
       const response = await adminApi.impersonateStreamer(channel, adminSessionToken);
       if (!response.ok) return showToast(response.error || 'سرور درخواست را تأیید نکرد.', 'error');
-      setAdminViewingChannel(channel);
-      setSession((prev) => ({
-        ...prev,
-        role: 'admin',
-        channel,
-        displayName: `ادمین در ${channel}`,
-      }));
-      setPage('cockpit');
-      showToast(`ورود با حالت ادمین به کانال ${channel}`, 'info');
+      // Reload all channel slices from the confirmed server session.
+      window.history.replaceState(null, '', '/app/#/dashboard');
+      window.location.reload();
     },
-    [adminSessionToken, setPage, showToast]
+    [adminSessionToken, showToast]
   );
 
-  const exitAdminView = useCallback(() => {
-    setAdminViewingChannel(null);
-    setSession(DEMO_SESSION);
-    setPage('admin');
-    showToast('از حالت نمایش کانال استریمر خارج شدید.', 'info');
-  }, [setPage, showToast]);
+  const exitAdminView = useCallback(async () => {
+    const result = await requestApi('/api/view-as/exit', {method:'POST', body:'{}'});
+    if (!result.ok) return showToast(result.error || 'خروج از نمای کانال انجام نشد.', 'error');
+    window.history.replaceState(null, '', '/app/#/dashboard');
+    window.location.reload();
+  }, [showToast]);
 
   const publishAdminBroadcast = useCallback(
     async (title: string, message: string, audience: AdminBroadcast['audience']) => {
@@ -3105,7 +3114,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       showToast,
       dismissToast,
       session,
-      loadingSession, hasActiveSession, reportsUnavailable, boardUnavailable,
+      loadingSession, sessionUnavailable, hasActiveSession, reportsUnavailable, boardUnavailable,
       backendReachable,
       adminViewingChannel,
       exitAdminView,
@@ -3329,7 +3338,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       events,
       exitAdminView,
       gifTiers,
-      loadingSession, hasActiveSession, reportsUnavailable, boardUnavailable,
+      loadingSession, sessionUnavailable, hasActiveSession, reportsUnavailable, boardUnavailable,
       impersonateStreamer,
       leaderboard,
       logout,

@@ -180,7 +180,7 @@ export function PublicPages() {
                   </ul>
                 </div>
                 <GlassButton
-                  onClick={() => setPage(hasActiveSession ? 'cockpit' : 'login')}
+                  onClick={() => setPage(hasActiveSession ? 'dashboard' : 'login')}
                   className="w-full"
                 >
                   {hasActiveSession ? 'بازگشت به داشبورد' : 'شروع رایگان'}
