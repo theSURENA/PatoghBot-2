@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown, ArrowLeft, ArrowUp, AudioLines, ChevronDown,
+  ArrowLeft, ArrowUp, AudioLines, ChevronDown,
   Coins, Heart, Menu, MessageSquare, Pin, Play, Radio, RotateCcw,
-  Send, Smartphone, Sparkles, X, type LucideIcon,
+  Send, Smartphone, Sparkles, X, Gamepad2, Ghost, Mic, Volume2,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
 import { YaldaHero } from '../components/ui/YaldaHero';
@@ -21,114 +21,182 @@ function jump(id: string) {
   target?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 }
 
-// The illustration is static SVG. Only its enclosing layer moves.
-const Waves = React.memo(function Waves() {
-  return <svg className="lp-waves" viewBox="0 0 1600 600" preserveAspectRatio="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="jade-line">
-        <stop stopColor="#22cf98" stopOpacity=".05" />
-        <stop offset=".18" stopColor="#65ffc2" />
-        <stop offset=".49" stopColor="#48fbb6" stopOpacity=".12" />
-        <stop offset=".83" stopColor="#45eeb4" />
-        <stop offset="1" stopColor="#349391" stopOpacity=".1" />
-      </linearGradient>
-    </defs>
-    {Array.from({length: 42}, (_, i) =>
-      <path key={i} stroke="url(#jade-line)" fill="none" opacity={.52 - i * .011}
-        d={`M-40 ${155+i*8} C260 ${-75+i*14} 280 ${465-i*5} 740 350 S1280 ${-90+i*16} 1640 ${235+i*4}`} />)}
-  </svg>;
-});
-
-function Chat({ compact = false }: { compact?: boolean }) {
+function Chat() {
   const [pinned, setPinned] = useState(false);
-  const messages = ['درود بچه‌ها!', 'بازی بعدی چیه؟', 'یه دست دیگه بریم؟', 'چه بردی بود!'];
+  const messages = ['درود بچه‌ها!', 'بازی بعدی چیه؟', 'یه دست دیگه بریم؟'];
+  const faces = [Gamepad2, Ghost, Sparkles];
   return <div className="lp-chat">
-    <div className="lp-row"><b><MessageSquare size={18}/>چت زنده</b><span className="lp-dot">نمایشی</span></div>
-    {(pinned ? [1,0,2,3] : [0,1,2,3]).slice(0, compact ? 3 : 4).map(i =>
-      <div key={i} className={i === 1 && pinned ? 'lp-message is-pinned' : 'lp-message'}>
-        <i data-face={i} aria-hidden="true"/>{messages[i]}
-        {i === 1 && <button className="lp-pin" aria-pressed={pinned} aria-label="پین پیام بازی بعدی" onClick={() => setPinned(!pinned)}>
+    <div className="lp-row"><b><MessageSquare size={18}/>چت زنده</b><AudioLines size={18} aria-hidden="true"/></div>
+    {(pinned ? [1,0,2] : [0,1,2]).map(i => {
+      const Face = faces[i];
+      return <div key={i} className={i === 1 && pinned ? 'lp-message is-pinned' : 'lp-message'}>
+        <i data-face={i} aria-hidden="true"><Face size={16}/></i>{messages[i]}
+        {i === 1 && <button className="lp-pin" aria-pressed={pinned} onClick={() => setPinned(!pinned)}>
           <Pin size={15} fill={pinned ? 'currentColor' : 'none'}/>{pinned ? 'برداشتن پین' : 'پین کن'}
         </button>}
-      </div>)}
+      </div>;
+    })}
   </div>;
 }
 
-function Goal({ compact = false }: { compact?: boolean }) {
+function Goal() {
   const [raised, setRaised] = useState(false);
-  const percent = raised ? 80 : 65;
   return <div className="lp-goal">
     <div className="lp-row"><b><Heart size={18}/>هدف دونیت</b><strong aria-live="polite">{raised ? '۸۰٪' : '۶۵٪'}</strong></div>
-    {!compact && <div className="lp-meter">
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r="54" />
-        <circle cx="60" cy="60" r="54" pathLength="100" strokeDasharray="100" strokeDashoffset={100-percent}/>
-      </svg>
-      <Heart key={percent} fill="currentColor" size={52}/>
-    </div>}
-    {compact && <div className="lp-track"><i style={{width:percent+'%'}}/></div>}
-    <div className="lp-row"><span>{raised ? 'حمایت ثبت شد' : 'میکروفون جدید'}</span>
+    <div className="lp-track" aria-hidden="true"><i style={{transform: raised ? 'scaleX(.8)' : 'scaleX(.65)'}}/></div>
+    <div className="lp-row"><span>{raised ? 'حمایت آزمایشی' : 'میکروفون جدید'}</span>
       <button onClick={() => setRaised(!raised)}>{raised ? <RotateCcw size={16}/> : <Heart size={16}/>}{raised ? 'از نو' : 'دونیت آزمایشی'}</button>
     </div>
   </div>;
 }
 
-function Reward({ compact = false }: { compact?: boolean }) {
+// Only called by the play button. The visual reward also works without audio.
+function playChime() {
+  if (!window.AudioContext) return;
+  const audio = new AudioContext();
+  [523, 659, 784].forEach((frequency, i) => {
+    const tone = audio.createOscillator();
+    const gain = audio.createGain();
+    const start = audio.currentTime + i * .12;
+    tone.frequency.value = frequency;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(.055, start + .02);
+    gain.gain.exponentialRampToValueAtTime(.0001, start + .42);
+    tone.connect(gain).connect(audio.destination);
+    tone.start(start);
+    tone.stop(start + .45);
+  });
+  return audio;
+}
+
+function Reward() {
   const [step, setStep] = useState(0);
+  const sound = useRef<AudioContext | undefined>(undefined);
   useEffect(() => {
     if (step === 0 || step === 3) return;
     const timer = window.setTimeout(() => setStep(step + 1), 850);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      // The chime finishes within the first step. Stop it on early navigation too.
+      void sound.current?.close();
+      sound.current = undefined;
+    };
   }, [step]);
-  const labels = ['تشویق مجازی', 'امتیاز خرج شد', 'نمایش افکت', 'تشویق شدی!'];
+  const labels = ['۵۰۰ امتیاز', 'امتیاز خرج شد', 'نمایش افکت', 'تشویق شدی!'];
+  function redeem() {
+    setStep(1);
+    try { sound.current = playChime(); } catch { /* Audio may be unavailable in embedded browsers. */ }
+  }
   return <div className="lp-reward" data-step={step}>
-    <div className="lp-row"><b><Coins size={19}/>چنل‌پوینت</b><span>۵۰۰ امتیاز</span></div>
-    {!compact && <div className="lp-bars" aria-hidden="true">
-      {Array.from({length:35}, (_,i) => <i key={i} style={{height: (12+Math.abs(Math.sin(i*4))*Math.sin(i/11)*80)+'%', animationDelay: -i*.085+'s'}}/>)}
-      <Sparkles size={53}/>
-    </div>}
-    <div className="lp-row"><span aria-live="polite">{labels[step]}</span>
-      <button disabled={step === 1 || step === 2} onClick={() => setStep(1)}>
-        {step === 3 ? <RotateCcw size={15}/> : <Play size={15}/>}{step === 3 ? 'تکرار' : 'اجرای پاداش'}
+    <div className="lp-row"><b><Coins size={19}/>چنل‌پوینت</b><span aria-live="polite">{labels[step]}</span></div>
+    <div className="lp-row">
+      <div className="lp-bars" aria-hidden="true">
+        {[8,14,9,22,16,25,13,7,20,14,23,10,17,8,13].map((height,i) =>
+          <i key={i} style={{height, animationDelay: -i*.085+'s'}}/>)}
+        {step >= 2 && <Sparkles size={18}/>}
+      </div>
+      <button aria-label={step === 3 ? 'تکرار پاداش با صدا' : 'اجرای پاداش با صدا'} disabled={step === 1 || step === 2} onClick={redeem}>
+        {step === 3 ? <RotateCcw size={15}/> : <Play size={15}/>}{step === 3 ? 'تکرار' : 'اجرای پاداش'}<Volume2 size={15}/>
       </button>
     </div>
   </div>;
 }
 
+const chapters = [
+  { label: 'چت', title: 'پیام مهم گم نمی‌شه.', copy: 'سؤال «بازی بعدی چیه؟» رو پین کن تا بالای چت بمونه.' },
+  { label: 'دونیت', title: 'دونوفا و ریمیت، کنار هم.', copy: 'یه دونیت آزمایشی بزن و ببین چقدر به میکروفون جدید نزدیک می‌شی.' },
+  { label: 'چنل‌پوینت', title: 'حالا نوبت بیننده‌هاست.', copy: 'با ۵۰۰ امتیاز، صدا و افکت تشویق رو امتحان کن.' },
+];
+
 function ControlRoom() {
   const stage = useRef<HTMLDivElement>(null);
+  const [active, setActive] = useState(0);
+
+  // Read native sticky progress without intercepting scrolling.
+  // When motion is reduced or the viewport is short, the buttons work independently.
+  useEffect(() => {
+    const panel = stage.current!;
+    const tour = panel.parentElement!;
+    let previous = -1;
+    const update = () => {
+      const travel = tour.clientHeight - panel.offsetHeight;
+      if (travel <= 1) {
+        previous = -1;
+        return;
+      }
+      const index = Math.min(chapters.length - 1, Math.floor(panel.offsetTop / travel * chapters.length));
+      if (index !== previous) {
+        previous = index;
+        setActive(index);
+      }
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
+  }, []);
+
+  function select(index: number) {
+    const panel = stage.current!;
+    const tour = panel.parentElement!;
+    const travel = tour.clientHeight - panel.offsetHeight;
+    if (travel <= 1) return setActive(index);
+    const start = tour.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(panel).top);
+    window.scrollTo({ top: start + travel * (index + .5) / chapters.length, behavior: 'smooth' });
+  }
+
   function tilt(event: React.PointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'touch' && event.type === 'pointermove') return;
     const el = event.currentTarget;
     const box = el.getBoundingClientRect();
-    el.style.setProperty('--turn', ((event.clientX-box.left)/box.width-.5)*4+'deg');
+    el.style.setProperty('--turn', ((event.clientX-box.left)/box.width-.5)*6+'deg');
+    el.style.setProperty('--lift', (.5-(event.clientY-box.top)/box.height)*4+'deg');
   }
-  function reset() { stage.current?.style.removeProperty('--turn'); }
-  return <div className="lp-stage" id="lp-preview" ref={stage} tabIndex={-1}
-    onPointerMove={tilt} onPointerDown={tilt} onPointerLeave={reset} onPointerCancel={reset} onPointerUp={reset}>
-    <Waves/>
-    <div className="lp-roll">
-      <div className="lp-room">
-        <div className="lp-room-head lp-row">
-          <b><Radio size={21}/>اتاق کنترل</b>
-          <span>پیش‌نمایش تعاملی</span>
+  function reset(event: React.PointerEvent<HTMLDivElement>) {
+    event.currentTarget.style.removeProperty('--turn');
+    event.currentTarget.style.removeProperty('--lift');
+  }
+
+  return <section className="lp-tour" id="lp-preview" aria-label="پیش‌نمایش اتاق کنترل" tabIndex={-1}>
+    <div className="lp-stage" ref={stage} data-active={active}>
+      <div className="lp-orbit" aria-hidden="true"/>
+      <div className="lp-roll" onPointerMove={tilt} onPointerDown={tilt} onPointerLeave={reset} onPointerCancel={reset} onPointerUp={reset}>
+        <div className="lp-room">
+          <div className="lp-room-head lp-row">
+            <b><i aria-hidden="true"/>اتاق کنترل</b>
+            <span>پیش‌نمایش تعاملی</span>
+          </div>
+          <div className="lp-grid"><Chat/><Goal/><Reward/></div>
         </div>
-        <div className="lp-grid"><Chat compact/><Goal compact/><Reward compact/></div>
+      </div>
+      <div className="lp-chapters" role="group" aria-label="معرفی امکانات">
+        {chapters.map(({label}, index) => <button key={label} aria-pressed={active === index}
+          aria-controls="lp-caption" onClick={() => select(index)}>{label}</button>)}
+      </div>
+      <div id="lp-caption" aria-live="polite" aria-atomic="true">
+        <h2 key={active}>{chapters[active].title}</h2>
+        <p>{chapters[active].copy}</p>
       </div>
     </div>
-  </div>;
+  </section>;
 }
 
-function Chapter({icon: Icon, label, title, copy, children}: {
-  icon: LucideIcon; label: string; title: string; copy: string; children: React.ReactNode;
-}) {
-  return <section className="lp-chapter">
+function Companion() {
+  return <section className="lp-companion">
     <div>
-      <b className="lp-label"><Icon size={20}/>{label}</b>
-      <h2>{title}</h2>
-      <p>{copy}</p>
+      <b><Smartphone size={19}/>همراه تلگرام</b>
+      <h2>از گوشی هم<br/>کنترل کن.</h2>
+      <p>اعلان دونیت بگیر و از مینی‌اپ به چت کانالت سر بزن.</p>
     </div>
-    <div className="lp-scene">{children}</div>
+    <div className="lp-phone" aria-label="پیش‌نمایش تلگرام">
+      <div className="lp-row"><b><Send size={18}/>پاتوق‌بات</b><span>پیش‌نمایش</span></div>
+      <p><Radio size={18}/>پخش زنده شروع شد</p>
+      <p><Heart size={18}/>حمایت تازه از دونوفا</p>
+      <p><Mic size={18}/>هدف میکروفون به ۸۰٪ رسید.</p>
+    </div>
   </section>;
 }
 
@@ -166,7 +234,7 @@ export function LandingPage() {
       <button className="lp-menu" ref={menuButton} aria-controls="lp-nav" aria-expanded={menu} aria-label="منو"
         onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
       <nav id="lp-nav" data-open={menu} aria-label="منوی اصلی">
-        <button onClick={() => go('lp-features')}>امکانات</button>
+        <button onClick={() => go('lp-preview')}>اتاق کنترل</button>
         <button onClick={() => visit('guide')}>راهنما</button>
         <button onClick={() => go('lp-faq')}>پرسش‌های متداول</button>
       </nav>
@@ -174,32 +242,14 @@ export function LandingPage() {
     </header>
     <main>
       <section className="lp-hero">
-        <div className="lp-intro">
-          <p>فارسی، برای استریمر ایرانی</p>
-          <h1>اتاق کنترل <bdi>Kick</bdi><br/><em>بدون <bdi>VPN</bdi></em></h1>
-          <div className="lp-actions">{cta}<button onClick={() => go('lp-preview')}>امتحان کن <ArrowDown size={18}/></button></div>
-        </div>
-        <ControlRoom/>
-        {!hasActiveSession && <button className="lp-demo" onClick={() => enterDemoMode('cockpit')}>ورود به نسخهٔ نمایشی <ArrowLeft size={17}/></button>}
+        <p>فارسی، مخصوص استریمر ایرانی</p>
+        <h1>اتاق کنترل استریم، <em>بدون <bdi>VPN</bdi></em></h1>
+        <p>چت، دونیت و چنل‌پوینت <bdi>Kick</bdi> رو یک‌جا مدیریت کن.</p>
+        {cta}
       </section>
-      <div id="lp-features" className="lp-wrap" tabIndex={-1}>
-        <Chapter icon={MessageSquare} label="چت زنده" title="پیام مهم گم نمی‌شه." copy="وسط شلوغی چت، سؤال بازی بعدی رو پین کن تا بالای پیام‌ها بمونه.">
-          <Chat/>
-        </Chapter>
-        <Chapter icon={Heart} label="دونوفا و ریمیت" title="هر دونیت، یک قدم نزدیک‌تر." copy="برای استریمت هدف بذار. با یه دونیت آزمایشی ببین چقدر به میکروفون جدید نزدیک می‌شی.">
-          <Goal/>
-        </Chapter>
-        <Chapter icon={AudioLines} label="چنل‌پوینت" title="نوبت بیننده‌هاست." copy="بیننده امتیاز خرج می‌کنه و صدا، تصویر و پیام به ترتیبی که چیدی اجرا می‌شن.">
-          <Reward/>
-        </Chapter>
-        <Chapter icon={Smartphone} label="همراه تلگرام" title="از گوشی هم کنترل کن." copy="اعلان دونیت رو توی تلگرام بگیر و از مینی‌اپ به چت کانالت سر بزن.">
-          <div className="lp-phone">
-            <div className="lp-row"><b><Send size={18}/>پاتوق‌بات</b><span>پیش‌نمایش</span></div>
-            <p>پخش زنده شروع شد <Radio size={18}/></p>
-            <p><Heart size={18}/>حمایت تازه از دونوفا</p>
-            <p>هدف میکروفون به ۸۰٪ رسید.</p>
-          </div>
-        </Chapter>
+      <ControlRoom/>
+      <div className="lp-wrap">
+        <Companion/>
         <YaldaHero/>
         <section className="lp-faq" id="lp-faq" tabIndex={-1}>
           <h2>پرسش‌های متداول</h2>
@@ -209,11 +259,12 @@ export function LandingPage() {
         </section>
       </div>
       <section className="lp-end">
-        <h2>{hasActiveSession ? 'برگرد به اتاق کنترل.' : 'کانالت رو وصل کن.'}</h2>{cta}
+        <h2>{hasActiveSession ? 'برگرد به اتاق کنترل.' : 'اتاق کنترلت رو بساز.'}</h2>{cta}
       </section>
     </main>
     <footer className="lp-wrap">
       <button onClick={() => go('lp-top')}><ArrowUp size={18}/>پاتوق‌بات</button>
+      {!hasActiveSession && <button onClick={() => enterDemoMode('cockpit')}>نسخهٔ نمایشی</button>}
       <button onClick={() => visit('docs')}>مستندات</button>
       <button onClick={() => visit('status')}>وضعیت سرویس</button>
       <button onClick={() => visit('leaderboard')}>لیدربورد</button>
