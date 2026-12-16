@@ -8,6 +8,7 @@ import { usePatogh } from '../context/PatoghContext';
 import { YaldaHero } from '../components/ui/YaldaHero';
 import { PatoghLogo } from '../components/ui/PatoghLogo';
 import './landing.css';
+import { StreamIntro } from './StreamIntro';
 
 const questions = [
   ['قبل از ورود چطور امتحانش کنم؟', 'همین‌جا یه پیام رو پین کن یا پاداش رو اجرا کن. این پیش‌نمایش به کانال واقعی وصل نیست.'],
@@ -109,61 +110,12 @@ const chapters = [
 ];
 
 function ControlRoom() {
-  const stage = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
-
-  // Read native sticky progress without intercepting scrolling.
-  // When motion is reduced or the viewport is short, the buttons work independently.
-  useEffect(() => {
-    const panel = stage.current!;
-    const tour = panel.parentElement!;
-    let previous = -1;
-    const update = () => {
-      const travel = tour.clientHeight - panel.offsetHeight;
-      if (travel <= 1) {
-        previous = -1;
-        return;
-      }
-      const index = Math.min(chapters.length - 1, Math.floor(panel.offsetTop / travel * chapters.length));
-      if (index !== previous) {
-        previous = index;
-        setActive(index);
-      }
-    };
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    return () => {
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-    };
-  }, []);
-
-  function select(index: number) {
-    const panel = stage.current!;
-    const tour = panel.parentElement!;
-    const travel = tour.clientHeight - panel.offsetHeight;
-    if (travel <= 1) return setActive(index);
-    const start = tour.getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(panel).top);
-    window.scrollTo({ top: start + travel * (index + .5) / chapters.length, behavior: 'smooth' });
-  }
-
-  function tilt(event: React.PointerEvent<HTMLDivElement>) {
-    if (event.pointerType === 'touch' && event.type === 'pointermove') return;
-    const el = event.currentTarget;
-    const box = el.getBoundingClientRect();
-    el.style.setProperty('--turn', ((event.clientX-box.left)/box.width-.5)*6+'deg');
-    el.style.setProperty('--lift', (.5-(event.clientY-box.top)/box.height)*4+'deg');
-  }
-  function reset(event: React.PointerEvent<HTMLDivElement>) {
-    event.currentTarget.style.removeProperty('--turn');
-    event.currentTarget.style.removeProperty('--lift');
-  }
+  const [active, select] = useState(0);
 
   return <section className="lp-tour" id="lp-preview" aria-label="پیش‌نمایش اتاق کنترل" tabIndex={-1}>
-    <div className="lp-stage" ref={stage} data-active={active}>
+    <div className="lp-stage" data-active={active}>
       <div className="lp-orbit" aria-hidden="true"/>
-      <div className="lp-roll" onPointerMove={tilt} onPointerDown={tilt} onPointerLeave={reset} onPointerCancel={reset} onPointerUp={reset}>
+      <div className="lp-roll">
         <div className="lp-room">
           <div className="lp-room-head lp-row">
             <b><i aria-hidden="true"/>اتاق کنترل</b>
@@ -184,18 +136,43 @@ function ControlRoom() {
   </section>;
 }
 
+const slides = [
+  { icon: Smartphone, name: 'همراه تلگرام', title: 'از گوشی هم کنترل کن.', lines: ['شروع پخش زنده', 'دریافت اعلان دونیت', 'پاسخ از مینی‌اپ'] },
+  { icon: MessageSquare, name: 'اتاق کنترل', title: 'گفت‌وگو را دنبال کن.', lines: ['پیام تازه در چت', 'پین پرسش مهم', 'پاسخ از اتاق کنترل'] },
+  { icon: Heart, name: 'حمایت مالی', title: 'حمایت‌ها را یک‌جا ببین.', lines: ['اتصال دونوفا و ریمیت', 'رسیدن به ۸۰٪ هدف', 'تشکر خودکار در چت'] },
+  { icon: Coins, name: 'چنل‌پوینت', title: 'به چت نقش بده.', lines: ['انتخاب پاداش', 'خرج امتیاز بیننده', 'اجرای زنجیرهٔ واکنش‌ها'] },
+  { icon: Radio, name: 'داک خصوصی', title: 'کنار تصویر بمان.', lines: ['چیدمان دلخواه', 'چت و اتفاقات استریم', 'نمایش در OBS و Melt'] },
+];
 function Companion() {
-  return <section className="lp-companion">
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(() => typeof matchMedia === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (paused) return;
+    let timer: number;
+    const observer = new IntersectionObserver(([entry]) => {
+      clearInterval(timer);
+      if (entry.isIntersecting) timer = window.setInterval(() => {
+        if (!document.hidden) setIndex(i => (i+1) % slides.length);
+      }, 4600);
+    });
+    observer.observe(ref.current!);
+    return () => { observer.disconnect(); clearInterval(timer); };
+  }, [paused]);
+  const slide = slides[index];
+  return <section ref={ref} className="lp-companion" aria-label="تور امکانات">
     <div>
-      <b><Smartphone size={19}/>همراه تلگرام</b>
-      <h2>از گوشی هم<br/>کنترل کن.</h2>
-      <p>اعلان دونیت بگیر و از مینی‌اپ به چت کانالت سر بزن.</p>
+      <b><slide.icon size={19}/>{slide.name}</b>
+      <h2>{slide.title}</h2>
+      <div className="lp-steps">
+        {slides.map((s,i) => <button key={s.name} aria-label={s.name} aria-pressed={index===i}
+          onClick={() => {setPaused(true); setIndex(i);}}><s.icon size={18}/></button>)}
+        <button aria-label={paused ? 'پخش تور' : 'توقف تور'} onClick={() => setPaused(!paused)}>{paused ? <Play size={16}/> : 'Ⅱ'}</button>
+      </div>
     </div>
-    <div className="lp-phone" aria-label="پیش‌نمایش تلگرام">
-      <div className="lp-row"><b><Send size={18}/>پاتوق‌بات</b><span>پیش‌نمایش</span></div>
-      <p><Radio size={18}/>پخش زنده شروع شد</p>
-      <p><Heart size={18}/>حمایت تازه از دونوفا</p>
-      <p><Mic size={18}/>هدف میکروفون به ۸۰٪ رسید.</p>
+    <div className="lp-phone" aria-label="پیش‌نمایش امکانات">
+      <div className="lp-row"><b><slide.icon size={18}/>{slide.name}</b><span>پیش‌نمایش</span></div>
+      {slide.lines.map((line,i) => <p key={line}><span>{(i+1).toLocaleString('fa-IR')}</span>{line}</p>)}
     </div>
   </section>;
 }
@@ -237,16 +214,12 @@ export function LandingPage() {
         <button onClick={() => go('lp-preview')}>پیش‌نمایش</button>
         <button onClick={() => visit('guide')}>راهنما</button>
         <button onClick={() => go('lp-faq')}>پرسش‌های متداول</button>
+        <button className="lp-mobile" onClick={() => { setMenu(false); setSupportChatOpen(true); }}>پشتیبانی</button>
       </nav>
       <button className="lp-login" onClick={login}>{hasActiveSession ? 'اتاق کنترل' : 'ورود'}<ArrowLeft size={17}/></button>
     </header>
     <main>
-      <section className="lp-hero">
-        <p>فارسی، مخصوص استریمر ایرانی</p>
-        <h1>اتاق کنترل <em>استریم</em></h1>
-        <p>چت، دونیت و چنل‌پوینت رو یک‌جا مدیریت کن.</p>
-        {cta}
-      </section>
+      <StreamIntro cta={cta} preview={() => go('lp-preview')}/>
       <ControlRoom/>
       <div className="lp-wrap">
         <Companion/>
@@ -268,7 +241,11 @@ export function LandingPage() {
       <button onClick={() => visit('docs')}>مستندات</button>
       <button onClick={() => visit('status')}>وضعیت سرویس</button>
       <button onClick={() => visit('leaderboard')}>لیدربورد</button>
-      <button onClick={() => setSupportChatOpen(true)}>پشتیبانی</button>
+      <button onClick={() => visit('privacy')}>حریم خصوصی</button>
+      <button onClick={() => visit('terms')}>شرایط استفاده</button>
+      <button onClick={() => setSupportChatOpen(true)}>گفت‌وگو با پشتیبانی</button>
+      <button onClick={() => setPage('support')}>تماس و ثبت درخواست</button>
+      <small>© پاتوق‌بات · اتاق کنترل استریم</small>
     </footer>
   </div>;
 }

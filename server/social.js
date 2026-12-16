@@ -10,10 +10,10 @@
 // (see social-stats.js for the real fetchers).
 
 const NETWORKS = [
-  { key: 'instagram', label: 'اینستاگرام', prefix: 'https://instagram.com/', commands: ['insta', 'اینستا'] },
-  { key: 'x', label: 'ایکس', prefix: 'https://x.com/', commands: ['x', 'ایکس'] },
-  { key: 'telegram', label: 'تلگرام', prefix: 'https://t.me/', commands: ['telegram', 'تلگرام'] },
-  { key: 'youtube', label: 'یوتیوب', prefix: 'https://youtube.com/@', commands: ['youtube', 'یوتیوب'] },
+  { key: 'instagram', label: 'اینستاگرام', prefix: 'https://instagram.com/', commands: ['insta', 'اینستا', 'instagram', 'اینستاگرام'] },
+  { key: 'x', label: 'ایکس', prefix: 'https://x.com/', commands: ['x', 'ایکس', 'توییتر', 'twitter'] },
+  { key: 'telegram', label: 'تلگرام', prefix: 'https://t.me/', commands: ['telegram', 'تلگرام', 'tg'] },
+  { key: 'youtube', label: 'یوتیوب', prefix: 'https://youtube.com/@', commands: ['youtube', 'یوتیوب', 'yt'] },
   // Discord has no profile-by-username URL: an account is either a server
   // invite (code or discord.gg link -> member count via the public invite
   // API) or a username entered with a leading @ (name only, no count).
@@ -247,6 +247,7 @@ function socialStats(settings) {
 function socialCommandReplies(settings) {
   const out = new Map();
   for (const l of socialLinks(settings)) {
+    l.accounts = l.accounts.filter(a => a.url);
     if (!l.accounts.length) continue;
     let reply;
     if (l.accounts.length === 1) {
@@ -265,7 +266,7 @@ function socialCommandReplies(settings) {
 
 function socialCommandsFor(settings) {
   return socialLinks(settings)
-    .filter((l) => l.accounts.length)
+    .filter((l) => l.accounts.some(a => a.url))
     .map((l) => ({
       key: `social_${l.key}`,
       name: l.commands[0],

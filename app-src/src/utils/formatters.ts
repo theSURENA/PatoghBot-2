@@ -169,6 +169,7 @@ export function buildObsMonitorUrl(
     if (dockConfig.showEvents === false) hidden.push('events');
     if (dockConfig.showComposer === false) hidden.push('composer');
     if (dockConfig.showBadges === false) hidden.push('badges');
+    for (const badge of dockConfig.hiddenBadges || []) hidden.push('badge-' + badge);
     if (hidden.length > 0) params.set('hide', hidden.join(','));
   }
   return `${cleanOrigin}/monitor.html?${params.toString()}`;

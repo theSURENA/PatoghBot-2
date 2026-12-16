@@ -1,3 +1,4 @@
+import { ChannelPicker } from '../components/ChannelPicker';
 import React, { useState } from 'react';
 import { History, Plus, ShieldCheck, Trash2, UserCheck, Users } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -12,7 +13,6 @@ export function ModeratorsPage() {
     auditLog,
     addModerator,
     removeModerator,
-    switchToModeratedChannel,
   } = usePatogh();
 
   const [username, setUsername] = useState('');
@@ -76,12 +76,7 @@ export function ModeratorsPage() {
             <p className="text-xs text-[var(--text-secondary)] leading-6">
               کانال‌هایی که شما در آن‌ها دسترسی مادریتور دارید با یک کلیک قابل مدیریت هستند.
             </p>
-            <GlassButton
-              onClick={() => switchToModeratedChannel('pardis_play')}
-              className="w-full text-xs"
-            >
-              ورود به اتاق کنترل کانال <Bdi>pardis_play</Bdi>
-            </GlassButton>
+            <ChannelPicker />
           </GlassCard>
         </div>
 

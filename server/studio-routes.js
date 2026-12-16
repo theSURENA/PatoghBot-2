@@ -3,12 +3,12 @@ const { httpError } = require('./errors');
 const { planOfChannel } = require('./plans');
 
 module.exports = function registerStudioRoutes(api, {
-  str, parseAliases, commandName, COMMAND_NAME, COMMAND_ROLES, countOf, auditReq, timerMinimum,
+  str, parseAliases, commandName, COMMAND_NAME, validRole, countOf, auditReq, timerMinimum,
 }) {
   const commandView = row => ({ ...row, aliases: parseAliases(row.aliases), enabled: !!row.enabled, live_only: !!row.live_only });
-  const timerView = row => ({ ...row, enabled: !!row.enabled });
+  const timerView = row => ({ ...row, live_only: !!row.live_only, enabled: !!row.enabled });
   const commandFields = 'id, name, response, aliases, enabled, cooldown_sec, user_cooldown_sec, min_messages, required_role, live_only, uses';
-  const timerFields = 'id, name, message, interval_sec, enabled, min_messages, last_sent';
+  const timerFields = 'id, name, message, interval_sec, enabled, min_messages, last_sent, live_only';
 
   const commandItem = (id, channelId) => commandView(db.prepare(`SELECT ${commandFields} FROM commands WHERE id = ? AND channel_id = ?`).get(id, channelId));
 
@@ -43,8 +43,8 @@ module.exports = function registerStudioRoutes(api, {
     const usedNames = new Set(existing.flatMap((row) => [row.name, ...parseAliases(row.aliases)]));
     if ([name, ...aliases].some((value) => usedNames.has(value))) throw httpError(409, 'این نام یا نام جایگزین از قبل استفاده شده است');
 
-    const role = str(body.required_role || 'all', 20);
-    if (!COMMAND_ROLES.includes(role)) throw httpError(400, 'سطح دسترسی دستور معتبر نیست');
+    const role = str(body.required_role || 'all', 80);
+    if (!validRole(role)) throw httpError(400, 'سطح دسترسی دستور معتبر نیست');
     const cooldownValue = Number(body.cooldown_sec);
     const userCooldownValue = Number(body.user_cooldown_sec);
     const cooldown = Number.isFinite(cooldownValue) ? Math.max(0, Math.min(cooldownValue, 3600)) : 10;
@@ -86,12 +86,12 @@ module.exports = function registerStudioRoutes(api, {
     const usedNames = new Set(existing.flatMap((row) => [row.name, ...parseAliases(row.aliases)]));
     if ([name, ...aliases].some((value) => usedNames.has(value))) throw httpError(409, 'این نام یا نام جایگزین از قبل استفاده شده است');
 
-    const role = str(body.required_role ?? current.required_role, 20);
+    const role = str(body.required_role ?? current.required_role, 80);
     const cooldown = Number(body.cooldown_sec ?? current.cooldown_sec);
     const userCooldown = Number(body.user_cooldown_sec ?? current.user_cooldown_sec);
     const enabled = body.enabled === undefined ? !!current.enabled : body.enabled;
     const liveOnly = body.live_only === undefined ? !!current.live_only : body.live_only;
-    if (!COMMAND_ROLES.includes(role)) throw httpError(400, 'سطح دسترسی دستور معتبر نیست');
+    if (!validRole(role)) throw httpError(400, 'سطح دسترسی دستور معتبر نیست');
     if (![cooldown, userCooldown].every((value) => Number.isInteger(value) && value >= 0 && value <= 3600)) throw httpError(400, 'کول‌داون باید عدد صحیح بین صفر و ۳۶۰۰ باشد');
     if (typeof enabled !== 'boolean' || typeof liveOnly !== 'boolean') throw httpError(400, 'وضعیت روشن/خاموش دستور معتبر نیست');
 
@@ -120,15 +120,26 @@ module.exports = function registerStudioRoutes(api, {
     });
   });
 
+  function validateTimerInput(body) {
+    if (body.live_only !== undefined && typeof body.live_only !== 'boolean') throw httpError(400, 'وضعیت زمان پخش معتبر نیست');
+    if (body.enabled !== undefined && typeof body.enabled !== 'boolean') throw httpError(400, 'وضعیت روشن/خاموش تایمر معتبر نیست');
+    if (String(body.name ?? '').trim().length > 80 || String(body.message ?? '').trim().length > 500) {
+      throw httpError(400, 'نام تایمر حداکثر ۸۰ و متن آن حداکثر ۵۰۰ نویسه است');
+    }
+  }
+
   api.post('/timers', (req, res) => {
     const id = req.channel.id;
-    const name = str(req.body.name, 40);
-    const message = str(req.body.message, 400);
-    const interval = Math.max(60, Math.min(Number(req.body.interval_sec) || 900, 86400));
+    validateTimerInput(req.body);
+    const name = str(req.body.name, 80);
+    const message = str(req.body.message, 500);
+    const interval = Number(req.body.interval_sec ?? 900);
+    if (!Number.isInteger(interval) || interval < 60 || interval > 86400 || interval % 60 !== 0)
+      throw httpError(400, 'فاصلهٔ تایمر باید بین ۱ تا ۱۴۴۰ دقیقه باشد');
     if (!name || !message) throw httpError(400, 'نام و متن تایمر لازم است');
     if (countOf('timers', id) >= planOfChannel(req.channel).timers) throw httpError(409, 'به سقف تایمرهای پلن خود رسیده‌اید');
-    const created = db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec, min_messages, enabled) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(id, name, message, interval, timerMinimum(req.body.min_messages ?? 0), req.body.enabled === false ? 0 : 1);
+    const created = db.prepare('INSERT INTO timers (channel_id, name, message, interval_sec, min_messages, enabled, live_only) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(id, name, message, interval, timerMinimum(req.body.min_messages ?? 0), req.body.enabled === false ? 0 : 1, req.body.live_only === false ? 0 : 1);
     auditReq(req, 'timer_create', `ساخت تایمر «${name}»`);
     res.json({ ok: true, item: timerItem(created.lastInsertRowid, req.channel.id) });
   });
@@ -139,16 +150,16 @@ module.exports = function registerStudioRoutes(api, {
     const current = db.prepare('SELECT * FROM timers WHERE id = ? AND channel_id = ?').get(id, channelId);
     if (!current) throw httpError(404, 'تایمر پیدا نشد');
     const body = req.body || {};
-    const name = str(body.name ?? current.name, 40);
-    const message = str(body.message ?? current.message, 400);
+    validateTimerInput(body);
+    const name = body.name === undefined ? current.name : str(body.name, 80);
+    const message = body.message === undefined ? current.message : str(body.message, 500);
     const intervalValue = body.interval_sec === undefined ? current.interval_sec : Number(body.interval_sec);
     const enabled = body.enabled === undefined ? !!current.enabled : body.enabled;
     if (!name || !message || !Number.isInteger(intervalValue) || intervalValue < 60 || intervalValue > 86400 || intervalValue % 60 !== 0) {
       throw httpError(400, 'نام، متن یا فاصله‌ی تایمر معتبر نیست');
     }
-    if (typeof enabled !== 'boolean') throw httpError(400, 'وضعیت روشن/خاموش تایمر معتبر نیست');
-    db.prepare('UPDATE timers SET name = ?, message = ?, interval_sec = ?, enabled = ?, min_messages = ? WHERE id = ? AND channel_id = ?')
-      .run(name, message, intervalValue, enabled ? 1 : 0, timerMinimum(body.min_messages ?? current.min_messages), id, channelId);
+    db.prepare('UPDATE timers SET name = ?, message = ?, interval_sec = ?, enabled = ?, live_only = ?, min_messages = ? WHERE id = ? AND channel_id = ?')
+      .run(name, message, intervalValue, enabled ? 1 : 0, (body.live_only ?? current.live_only) ? 1 : 0, timerMinimum(body.min_messages ?? current.min_messages), id, channelId);
     auditReq(req, 'timer_edit', `ویرایش تایمر «${name}» (${enabled ? 'روشن' : 'خاموش'})`);
     res.json({ ok: true, item: timerItem(id, req.channel.id) });
   });

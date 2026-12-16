@@ -125,7 +125,7 @@ test('Kick OAuth start builds exact PKCE S256 authorization URL with exact param
   assert.equal(u.searchParams.get('client_id'), 'client-test-id');
   assert.equal(u.searchParams.get('redirect_uri'), 'https://preview.example.run.app/auth/kick/callback');
   assert.equal(u.searchParams.get('code_challenge_method'), 'S256');
-  assert.equal(u.searchParams.get('scope'), 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban channel:rewards:read channel:rewards:write');
+  assert.equal(u.searchParams.get('scope'), 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban channel:rewards:read channel:rewards:write streamkey:read kicks:read ads:read ads:write');
 
   const state = u.searchParams.get('state');
   const row = db.prepare('SELECT * FROM oauth_states WHERE state = ?').get(state);
@@ -144,7 +144,7 @@ test('Unwraps l.meta.ai KICK_REDIRECT_URI wrapper to exact patoghbot-2.fly.dev c
   const freshConfig = require('./config');
   try {
     assert.equal(freshConfig.kick.redirectUri, 'https://patoghbot-2.fly.dev/auth/kick/callback');
-    assert.equal(freshConfig.kick.scopes, 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban channel:rewards:read channel:rewards:write');
+    assert.equal(freshConfig.kick.scopes, 'user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban channel:rewards:read channel:rewards:write streamkey:read kicks:read ads:read ads:write');
   } finally {
     if (prevRedirect === undefined) delete process.env.KICK_REDIRECT_URI;
     else process.env.KICK_REDIRECT_URI = prevRedirect;

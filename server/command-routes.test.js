@@ -123,3 +123,12 @@ test('Studio receives persistent command and timer ids and message thresholds', 
   const list = await request('GET', '/api/timers', sessions[A]);
   assert.equal(JSON.parse(list.body).items.find(t => t.id === id).min_messages, 7);
 });
+
+test('account tickets are persisted privately and cannot be published to FAQ', async () => {
+  const r = await request('POST','/api/tickets',sessions[A],{subject:'اتصال',message:'بررسی اتصال'});
+  assert.equal(r.status,200);
+  const {items} = JSON.parse((await request('GET','/api/tickets',sessions[A])).body);
+  assert.equal(items[0].lastMessage,'بررسی اتصال');
+  assert.deepEqual(JSON.parse((await request('GET','/api/tickets',sessions[B])).body).items,[]);
+  assert.throws(()=>require('./admin-store').answerSupportQuestion(items[0].id,{answer:'درود',publishToFaq:true}),/انتشار/);
+});

@@ -77,7 +77,10 @@ const DROP_COMMANDS = new Set(['pdrops']);
 const PREDICTION_COMMANDS = new Set(['bet']);
 const QUEUE_COMMANDS = new Set(['joinq', 'leaveq', 'posq', 'queuecmd']);
 
+const channelLinks = require('./channel-links');
 const BUILTIN_CATALOG = [
+  { key: 'socials', name: 'شبکه‌ها', aliases: ['socials', 'شبکه', 'لینک‌ها', 'links'], role: 'all', category: 'عمومی', description: 'لینک‌های عمومی شبکه‌های اجتماعی کانال', example: '!شبکه‌ها' },
+  { key: 'messages', name: 'پیام‌هایم', aliases: ['messages', 'پیامهایم', 'چت‌هایم'], role: 'all', category: 'وفاداری', description: 'تعداد پیام‌های من در این کانال', example: '!پیام‌هایم' },
   { key: 'commands', name: 'راهنما', aliases: ['help', 'دستورات', 'commands'], role: 'all', category: 'عمومی', description: 'فهرست دستورهای فعال کانال', example: '!راهنما' },
   { key: 'weather', name: 'هوا', aliases: ['آب‌وهوا', 'ابوهوا', 'weather'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'وضعیت آب‌وهوای شهر دلخواه (پیش‌فرض تهران)', example: '!هوا تهران' },
   { key: 'usd', name: 'دلار', aliases: ['usd', 'dollar'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای دلار (تومان) از منبع بازار', example: '!دلار' },
@@ -98,20 +101,20 @@ const BUILTIN_CATALOG = [
   { key: 'tickets', name: 'بلیت', aliases: ['tickets'], role: 'all', category: 'وفاداری', description: 'تعداد بلیت تماشای فعال در چت', example: '!بلیت' },
   { key: 'watchtime', name: 'تماشا', aliases: ['watchtime'], role: 'all', category: 'وفاداری', description: 'تخمین حضور فعال در چت استریم', example: '!تماشا' },
   { key: 'top', name: 'برتر', aliases: ['top'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر امتیاز در کانال', example: '!top' },
-  { key: 'topxp', name: 'topxp', aliases: ['toplevel'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر تجربه و سطح', example: '!topxp' },
-  { key: 'topstreak', name: 'topstreak', aliases: [], role: 'all', category: 'وفاداری', description: '۳ نفر برتر استریک روزانه', example: '!topstreak' },
-  { key: 'topwatchtime', name: 'topwatchtime', aliases: [], role: 'all', category: 'وفاداری', description: '۳ نفر برتر حضور فعال', example: '!topwatchtime' },
+  { key: 'topxp', name: 'topxp', aliases: ['toplevel','برترتجربه','برترین‌سطح'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر تجربه و سطح', example: '!topxp' },
+  { key: 'topstreak', name: 'topstreak', aliases: ['برتراستریک'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر استریک روزانه', example: '!topstreak' },
+  { key: 'topwatchtime', name: 'topwatchtime', aliases: ['برترتماشا'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر حضور فعال', example: '!topwatchtime' },
   { key: 'give', name: 'انتقال', aliases: ['give'], role: 'all', category: 'وفاداری', description: 'انتقال امتیاز به بیننده دیگر کانال (حداکثر ۱۰۰۰)', example: '!give @user 50' },
   { key: 'shop', name: 'فروشگاه', aliases: ['shop'], role: 'all', category: 'وفاداری', description: 'مشاهده جایزه‌های امتیازی کانال', example: '!فروشگاه' },
   { key: 'buy', name: 'خرید', aliases: ['buy'], role: 'all', category: 'وفاداری', description: 'درخواست خرید جایزه با شماره ردیف', example: '!buy 1' },
   { key: 'status', name: 'وضعیت', aliases: ['status'], role: 'all', category: 'استریم', description: 'خلاصه وضعیت آنلاین/آفلاین، عنوان، کتگوری و بینندگان', example: '!وضعیت' },
   { key: 'goal', name: 'هدف', aliases: ['goal'], role: 'all', category: 'استریم', description: 'پیشرفت فعلی هدف دونیت کانال', example: '!هدف' },
-  { key: 'donate', name: 'دونیت', aliases: ['donate', 'حمایت'], role: 'all', category: 'استریم', description: 'اطلاعات حمایت مالی و پیشرفت هدف کانال', example: '!دونیت' },
+  { key: 'donate', name: 'دونیت', aliases: ['donate', 'حمایت'], role: 'all', category: 'استریم', description: 'لینک‌های ثبت‌شدهٔ دونوفا و ریمیت', example: '!دونیت' },
   { key: 'clip', name: 'کلیپ', aliases: ['clip'], role: 'all', category: 'استریم', description: 'نشانی کانال و ثبت لحظه برای ساخت کلیپ', example: '!کلیپ' },
   { key: 'title', name: 'عنوان', aliases: ['title'], role: 'all', category: 'استریم', description: 'نمایش عنوان فعلی استریم', example: '!عنوان' },
-  { key: 'category', name: 'کتگوری', aliases: ['category', 'game'], role: 'all', category: 'استریم', description: 'نمایش کتگوری فعلی استریم', example: '!کتگوری' },
+  { key: 'category', name: 'کتگوری', aliases: ['category', 'game','بازی','دسته'], role: 'all', category: 'استریم', description: 'نمایش کتگوری فعلی استریم', example: '!کتگوری' },
   { key: 'viewers', name: 'بیننده', aliases: ['بینندگان', 'viewers'], role: 'all', category: 'استریم', description: 'تعداد بینندگان فعلی استریم', example: '!بیننده' },
-  { key: 'uptime', name: 'uptime', aliases: [], role: 'all', category: 'استریم', description: 'مدت زمان سپری‌شده از شروع استریم', example: '!uptime' },
+  { key: 'uptime', name: 'uptime', aliases: ['مدت','آپتایم','زمان‌پخش'], role: 'all', category: 'استریم', description: 'مدت زمان سپری‌شده از شروع استریم', example: '!uptime' },
   { key: 'timer', name: 'تایمر', aliases: ['timer', 'یادآور'], role: 'moderator', category: 'ابزار', description: 'یادآور خودکار در چت پس از N دقیقه (برای ماد و استریمر)', example: '!تایمر 5 استراحت کوتاه' },
   { key: 'shoutout', name: 'so', aliases: ['شات‌اوت', 'شاتاوت', 'shoutout'], role: 'moderator', category: 'استریم', description: 'معرفی یک استریمر دیگر در چت با پیوند کانالش (فقط ماد و استریمر)', example: '!so @username' },
   { key: 'enter', name: 'شرکت', aliases: ['enter'], role: 'all', category: 'تعامل و سرگرمی', description: 'ثبت‌نام در قرعه‌کشی فعال کانال', example: '!شرکت' },
@@ -123,7 +126,7 @@ const BUILTIN_CATALOG = [
   { key: 'fortune', name: 'فال', aliases: ['fortune', 'تاروت'], role: 'all', category: 'تعامل و سرگرمی', description: 'فال و پیام تصادفی برای حال‌وهوای چت', example: '!فال' },
   { key: 'luck', name: 'شانس', aliases: ['luck'], role: 'all', category: 'تعامل و سرگرمی', description: 'درصد شانس امروز شما در استریم', example: '!شانس' },
   { key: 'quote', name: 'نقل‌قول', aliases: ['نقل', 'نقلقول', 'quote'], role: 'all', category: 'تعامل و سرگرمی', description: 'جمله و نقل‌قول تصادفی', example: '!نقل‌قول' },
-  { key: '8ball', name: '8ball', aliases: ['magicball'], role: 'all', category: 'تعامل و سرگرمی', description: 'پاسخ تصادفی به سؤال بله/خیر', example: '!8ball امشب می‌بریم؟' },
+  { key: '8ball', name: '8ball', aliases: ['magicball','گوی','گوی‌جادویی'], role: 'all', category: 'تعامل و سرگرمی', description: 'پاسخ تصادفی به سؤال بله/خیر', example: '!8ball امشب می‌بریم؟' },
   { key: 'joke', name: 'جوک', aliases: ['لطیفه', 'joke'], role: 'all', category: 'تعامل و سرگرمی', description: 'جوک و لطیفه تصادفی استریم', example: '!لطیفه' },
   { key: 'riddle', name: 'معما', aliases: ['riddle'], role: 'all', category: 'تعامل و سرگرمی', description: 'طرح معما و پاسخ با !معما جواب', example: '!معما' },
   { key: 'riddleAnswer', name: 'جواب', aliases: ['جواب', 'answer', 'پاسخ'], role: 'all', category: 'تعامل و سرگرمی', description: 'نمایش جواب معمای فعال کانال', example: '!جواب' },
@@ -143,7 +146,7 @@ const BUILTIN_CATALOG = [
   { key: 'songresume', name: 'ادامه‌آهنگ', aliases: ['songresume'], role: 'moderator', category: 'صف آهنگ', description: 'ادامه پخش آهنگ (ماد و استریمر)', example: '!ادامه‌آهنگ' },
   { key: 'songvol', name: 'صدای‌آهنگ', aliases: ['songvol', 'volume'], role: 'moderator', category: 'صف آهنگ', description: 'تنظیم صدای پخش آهنگ از ۰ تا ۱۰۰ (ماد و استریمر)', example: '!صدای‌آهنگ 60' },
   { key: 'songstop', name: 'قطع‌آهنگ', aliases: ['songstop'], role: 'moderator', category: 'صف آهنگ', description: 'قطع پخش و خالی‌کردن صف آهنگ (ماد و استریمر)', example: '!قطع‌آهنگ' },
-  { key: 'followage', name: 'followage', aliases: ['فالوایح', 'ازکی‌فالو'], role: 'all', category: 'استریم', description: 'از کی کانال را فالو کرده‌ای (از رویداد فالو یا اولین حضور در چت)', example: '!followage' },
+  { key: 'followage', name: 'followage', aliases: ['فالوایج', 'فالوایح', 'ازکی‌فالو'], role: 'all', category: 'استریم', description: 'از کی کانال را فالو کرده‌ای (از رویداد فالو یا اولین حضور در چت)', example: '!followage' },
   { key: 'followers', name: 'فالوورها', aliases: ['followers', 'فالوور'], role: 'all', category: 'استریم', description: 'تعداد فالوورهای کانال', example: '!فالوورها' },
   { key: 'pdrops', name: 'دراپ', aliases: ['pdrops', 'pointdrop'], role: 'moderator', category: 'تعامل و سرگرمی', description: 'دراپ امتیاز: ماد شروع می‌کند، بیننده‌ها با دستور دریافت می‌گیرند', example: '!دراپ 100 5' },
   { key: 'bet', name: 'پیش‌بینی', aliases: ['bet', 'prediction'], role: 'all', category: 'تعامل و سرگرمی', description: 'پیش‌بینی با امتیاز: ساخت با ماد، شرط با بیننده‌ها، پرداخت متناسب', example: '!پیش‌بینی 1 50' },
@@ -217,6 +220,7 @@ function builtinCatalogFor(channelId) {
   // network (several per platform list in one reply); they appear in
   // !راهنما and the dashboard automatically.
   for (const s of social.socialCommandsFor(settings)) {
+    const saved = settings.builtin_overrides?.[s.key] || {};
     items.push({
       key: s.key,
       name: s.commands[1] || s.commands[0],
@@ -226,9 +230,9 @@ function builtinCatalogFor(channelId) {
       description: `${s.label} استریمر: ${s.accounts.map((a) => a.url || `@${a.handle}`).join(' | ')}`,
       example: `!${s.commands[0]}`,
       prefix,
-      enabled: true,
-      cooldown_sec: 5,
-      required_role: 'all',
+      enabled: saved.enabled !== false,
+      cooldown_sec: saved.cooldown_sec ?? 0,
+      required_role: saved.required_role || 'all',
     });
   }
   return items;
@@ -336,7 +340,7 @@ function toChatView(r, ctx = null) {
     sender_id: r.sender_id,
     username: r.username,
     color: r.color,
-    badges,
+    badges: directory.isExcluded(r.username) && !knownBots.isKnownBotUsername(r.username) ? [] : badges,
     ...guest,
     content: r.content,
     reply_to_id: r.reply_to_id || null,
@@ -446,6 +450,11 @@ function canUseCommand(channelId, sender, role) {
   if (role === 'all') return true;
   const badges = (sender.badges || []).map((badge) => String(typeof badge === 'string' ? badge : badge?.type || '').toLowerCase());
   const broadcaster = Number(sender.id) === Number(channelId) || badges.includes('broadcaster');
+  // Explicit selections are a union. Keep legacy single-role hierarchy
+  // for commands that the streamer has not edited.
+  if (role.startsWith('only:')) return role.slice(5).split(',').some(r =>
+    r === 'broadcaster' ? broadcaster : badges.includes(r) || (r === 'subscriber' && badges.includes('founder')));
+  if (role === 'og') return badges.includes('og');
   const moderator = broadcaster || badges.includes('moderator');
   const vip = moderator || badges.includes('vip');
   const subscriber = vip || badges.some((badge) => ['subscriber', 'founder', 'og'].includes(badge));
@@ -878,7 +887,11 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
     const mins = Math.max(0, Math.floor((Date.now() - (Number(state.started_at) || Date.now())) / 60000));
     return `استریم آنلاین است | عنوان: ${state.title || '—'} | کتگوری: ${state.category_name || '—'} | بیننده: ${state.viewers || 0} | مدت: ${Math.floor(mins / 60)}س ${mins % 60}د`;
   }
-  if (command === 'goal' || command === 'donate') {
+  if (command === 'messages') {
+    const {n} = db.prepare('SELECT COUNT(*) AS n FROM chat_messages WHERE channel_id = ? AND sender_id = ? AND deleted = 0').get(channelId, sender.id);
+    return `@${sender.username} تاکنون ${n.toLocaleString('fa-IR')} پیام در این کانال داری.`;
+  }
+  if (command === 'goal') {
     const donofa = require('./donofa');
     const reymit = require('./reymit');
     const platform = reymit.platformOf(channelId);
@@ -889,21 +902,13 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
       // Honest no-key state — never «۰ تومان جمع شده» for an unconnected
       // channel. Warm the public-page cache for the next ask.
       donofa.publicDonations(channelId).catch(() => {});
-      if (command === 'goal') return 'کلید دونوفا برای این کانال ثبت نشده، پس پیشرفت هدف دونیت در دسترس نیست.';
-      return `حمایت از ${channel?.username || 'کانال'} از طریق صفحه دونیت کانال در Donofa انجام می‌شود (کلید دونوفا در پاتوق‌بات ثبت نشده است).`;
+      return 'کلید دونوفا برای این کانال ثبت نشده، پس پیشرفت هدف دونیت در دسترس نیست.';
     }
     const sourceNote = g.source === 'public' ? ' (از صفحه عمومی دونوفا)'
       : (!hasDonofa && g.custom ? ' (هدف دستی، بدون اتصال دونوفا)' : '');
-    if (command === 'goal') {
-      if (!g.target) return `${g.title}: تا الان ${formatToman(g.current)} تومان جمع شده است (سقف هدف تنظیم نشده).${sourceNote}`;
-      const pct = Math.min(100, Math.round((g.current / g.target) * 100));
-      return `${g.title}: ${formatToman(g.current)} از ${formatToman(g.target)} تومان (${pct}٪)${sourceNote}`;
-    }
-    if (g.target > 0) {
-      const pct = Math.min(100, Math.round((g.current / g.target) * 100));
-      return `حمایت از ${channel?.username || 'کانال'} | هدف «${g.title}»: ${formatToman(g.current)} از ${formatToman(g.target)} تومان (${pct}٪)${sourceNote}`;
-    }
-    return `حمایت از ${channel?.username || 'کانال'} | مجموع ثبت‌شده: ${formatToman(g.current)} تومان${sourceNote}`;
+    if (!g.target) return `${g.title}: تا الان ${formatToman(g.current)} تومان جمع شده است (سقف هدف تنظیم نشده).${sourceNote}`;
+    const pct = Math.min(100, Math.round((g.current / g.target) * 100));
+    return `${g.title}: ${formatToman(g.current)} از ${formatToman(g.target)} تومان (${pct}٪)${sourceNote}`;
   }
   if (command === 'clip') {
     const chUrl = channel?.slug ? `https://kick.com/${channel.slug}` : '';
@@ -1210,6 +1215,9 @@ async function runCommand(channelId, sender, content) {
     if (DROP_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'point_drops')) return;
     if (PREDICTION_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'predictions')) return;
     if (QUEUE_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'viewer_queue')) return;
+    const links = builtin === 'donate' ? channelLinks.supportReply(channelId, settings)
+      : builtin === 'socials' ? channelLinks.networkReply(settings) : null;
+    if (links === '') return;
     const entryMeta = BUILTIN_CATALOG.find((b) => b.key === builtin);
     const ov = (settings.builtin_overrides && settings.builtin_overrides[builtin]) || {};
     if (ov.enabled === false) {
@@ -1271,7 +1279,7 @@ async function runCommand(channelId, sender, content) {
       return;
     }
 
-    const text = await builtinReply(channelId, sender, builtin, settings, parts, name);
+    const text = links ?? await builtinReply(channelId, sender, builtin, settings, parts, name);
     if (text) await sendReply(channelId, text, name);
     return;
   }
@@ -1311,6 +1319,13 @@ async function runCommand(channelId, sender, content) {
   // !دیسکورد/discord): built from the saved accounts; silent when unset.
   const socialReplies = social.socialCommandReplies(settings);
   if (socialReplies.has(name)) {
+    const network = social.NETWORKS.find(n => n.commands.includes(name));
+    const key = 'social_' + network.key;
+    const ov = settings.builtin_overrides?.[key] || {};
+    if (ov.enabled === false || !canUseCommand(channelId, sender, ov.required_role || 'all')) return;
+    const stamp = channelId + ':builtin:' + key;
+    if (ov.cooldown_sec && Date.now() - (builtinCooldowns.get(stamp) || 0) < ov.cooldown_sec * 1000) return;
+    builtinCooldowns.set(stamp, Date.now());
     if (await maybeExplainNotMod(channelId, settings)) return;
     await sendReply(channelId, socialReplies.get(name), name);
     return;

@@ -1,3 +1,4 @@
+import { CommandRoles, roleText } from '../components/CommandRoles';
 import React, { useMemo, useState } from 'react';
 import { Check, Pencil, Plus, Search, Sparkles, Terminal, Trash2, X } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -56,10 +57,11 @@ export function CommandsPage() {
   const [editBuiltinDraft, setEditBuiltinDraft] = useState<{
     trigger: string;
     description: string;
+    role: string;
     sampleReply: string;
     cooldownSec: number;
     minMessages: number;
-  }>({ trigger: '', description: '', sampleReply: '', cooldownSec: 10, minMessages: 0 });
+  }>({ trigger: '', description: '', role: 'all', sampleReply: '', cooldownSec: 10, minMessages: 0 });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,14 +96,14 @@ export function CommandsPage() {
     setEditBuiltinDraft({
       trigger: cmd.trigger,
       description: cmd.description,
-      sampleReply: cmd.sampleReply,
+      role: cmd.role || 'all', sampleReply: cmd.sampleReply,
       cooldownSec: cmd.cooldownSec ?? 10,
       minMessages: cmd.minMessages ?? 0,
     });
   };
 
   const saveEditBuiltin = async (id: string) => {
-    await updateBuiltinCommand(id, editBuiltinDraft);
+    if (!await updateBuiltinCommand(id, editBuiltinDraft)) return;
     setEditingBuiltinId(null);
   };
 
@@ -229,15 +231,8 @@ export function CommandsPage() {
                   <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
                     سطح دسترسی
                   </label>
-                  <select
-                    value={role}
-                    onChange={(e) => setRole(e.target.value as CustomCommand['role'])}
-                    className="glass-input w-full rounded-xl px-3 py-2 text-xs"
-                  >
-                    <option value="vip">VIP</option><option value="broadcaster">استریمر</option><option value="everyone">همه‌ی بینندگان</option>
-                    <option value="sub">فقط ساب‌ها</option>
-                    <option value="mod">فقط مادها</option>
-                  </select>
+                  <CommandRoles value={role} change={setRole}/>
+
                 </div>
 
                 <div>
@@ -317,12 +312,7 @@ export function CommandsPage() {
                               {cmd.trigger}
                             </Bdi>
                             <span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] text-[10px] text-[var(--text-muted)]">
-                              {cmd.role === 'mod'
-                                ? 'فقط مادها'
-                                : cmd.role === 'sub'
-                                ? 'ساب‌ها'
-                                : 'همه'}
-                            </span>
+                              {roleText(cmd.role)}</span>
                             <span className="text-[10px] text-[var(--text-muted)] tabular-nums">
                               کول‌داون: {formatFaNumber(cmd.cooldownSec)} ثانیه · حداقل {formatFaNumber(cmd.minMessages ?? 0)} پیام · {formatFaNumber(cmd.usageCount)} اجرا
                             </span>
@@ -370,20 +360,8 @@ export function CommandsPage() {
                               placeholder="نام دستور"
                               className="glass-input rounded-xl px-3 py-1.5"
                             />
-                            <select
-                              value={editCustomDraft.role}
-                              onChange={(e) =>
-                                setEditCustomDraft((p) => ({
-                                  ...p,
-                                  role: e.target.value as CustomCommand['role'],
-                                }))
-                              }
-                              className="glass-input rounded-xl px-3 py-1.5"
-                            >
-                              <option value="vip">VIP</option><option value="broadcaster">استریمر</option><option value="everyone">همه‌ی بینندگان</option>
-                              <option value="sub">فقط ساب‌ها</option>
-                              <option value="mod">فقط مادها</option>
-                            </select>
+                            <CommandRoles value={editCustomDraft.role} change={role => setEditCustomDraft(p => ({...p,role}))}/>
+
                             <div className="flex items-center gap-1.5">
                               <span className="text-[10px] text-[var(--text-muted)] shrink-0">کول‌داون:</span>
                               <input
@@ -487,7 +465,7 @@ export function CommandsPage() {
                             </div>
                           </div>
 
-                          {cmd.id.startsWith('social_') ? <span className="text-xs">مدیریت از تنظیمات</span> : (
+
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               type="button"
@@ -504,11 +482,11 @@ export function CommandsPage() {
                               label={`فعال‌سازی ${cmd.trigger}`}
                             />
                           </div>
-                          )}
                         </div>
 
                         {isEditing && (
                           <div className="pt-2.5 border-t border-[var(--border-subtle)] space-y-2 text-xs">
+                            <CommandRoles value={editBuiltinDraft.role} change={role => setEditBuiltinDraft(p => ({...p,role}))}/>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                               <input
                                 type="text"

@@ -8,11 +8,12 @@ export interface CommandRow {
   cooldown_sec: number;
   user_cooldown_sec: number;
   min_messages: number;
-  required_role: 'all' | 'subscriber' | 'moderator' | 'vip' | 'broadcaster';
+  required_role: string;
   uses: number;
 }
 
 export interface TimerRow {
+  live_only?: boolean;
   id: number;
   name: string;
   message: string;

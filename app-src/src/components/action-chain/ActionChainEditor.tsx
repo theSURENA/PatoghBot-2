@@ -58,7 +58,7 @@ export function ActionChainEditor({
   steps,
   onChange,
   sampleVars = {
-    '{user}': 'sara_gg',
+    '{user}': 'pb_demo_01',
     '{name}': 'ممد_کلان',
     '{amount}': '۲۵۰٬۰۰۰',
     '{message}': 'درود! استریم امشب عالیه',

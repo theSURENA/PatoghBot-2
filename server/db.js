@@ -404,6 +404,7 @@ for (const [table, col] of [
   ['users', 'experience INTEGER NOT NULL DEFAULT 0'],
   ['commands', "aliases TEXT NOT NULL DEFAULT '[]'"],
   ['commands', 'user_cooldown_sec INTEGER NOT NULL DEFAULT 0'],
+  ['timers', 'live_only INTEGER NOT NULL DEFAULT 1'],
   ['timers', 'min_messages INTEGER NOT NULL DEFAULT 0'],
   ['commands', 'min_messages INTEGER NOT NULL DEFAULT 0'],
   ['commands', "required_role TEXT NOT NULL DEFAULT 'all'"],

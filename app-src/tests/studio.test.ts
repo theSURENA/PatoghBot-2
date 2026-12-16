@@ -57,3 +57,14 @@ test('chat keeps reply metadata and subscriber badge and sends only one Telegram
   assert.ok((await miniAppApi.sendChatMessage('fixture', 'درود', message.id)).ok);
   assert.equal(mock.mock.callCount(), 1);
 });
+
+test('Persian category aliases resolve through catalog names and real chat roles stay distinct', async () => {
+  const { categoryQueries } = await import('../src/data/useCategories');
+  const { mapChat } = await import('../src/api/real');
+  assert.ok(categoryQueries('کانتر').includes('Counter-Strike 2'));
+  assert.ok(categoryQueries('جي تي اي').includes('Grand Theft Auto'));
+  assert.equal(categoryQueries('بتلفیلد ۶')[0],'Battlefield 6');
+  assert.equal(categoryQueries('Unknown Indie Game')[0],'Unknown Indie Game');
+  const [msg] = mapChat([{id:1,badges:['broadcaster','og','vip',{type:'top_chatter'}],guest_streamer:true}]);
+  assert.deepEqual(msg.badges,['og','vip','top_chatter','guest']);
+});

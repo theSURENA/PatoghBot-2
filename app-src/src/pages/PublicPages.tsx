@@ -14,6 +14,7 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
+import { patoghApi } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
 import { DEMO_COMMAND_TEMPLATES, DEMO_HELP_ARTICLES } from '../data/demoData';
 import type { PublicTab } from '../types/patogh';
@@ -32,9 +33,39 @@ const PUBLIC_TABS: Array<{ id: PublicTab; label: string; icon: React.ComponentTy
   { id: 'terms', label: 'قوانین', icon: FileText },
 ];
 
+function WatchBoard({channel}: {channel: string}) {
+  const [rows, setRows] = useState<{username: string; minutes: number}[]>([]);
+  const [message, setMessage] = useState('در حال دریافت زمان تماشا…');
+  React.useEffect(() => {
+    let stopped = false;
+    const refresh = async () => {
+      const res = await patoghApi.getWatchLeaderboard(channel);
+      if (stopped) return;
+      if (!Array.isArray(res.data?.top)) return setMessage(res.error || 'جدول تماشا در دسترس نیست.');
+      setRows(res.data.top);
+      setMessage(res.data.top.length ? '' : 'هنوز زمان تماشایی ثبت نشده است.');
+    };
+    void refresh();
+    const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 60000);
+    return () => { stopped = true; clearInterval(timer); };
+  }, [channel]);
+  return <GlassCard className="space-y-4">
+    <h1 className="text-xl font-extrabold">برترین بینندگان <Bdi>{channel}</Bdi> بر اساس زمان تماشا</h1>
+    {message && <p role="status">{message}</p>}
+    <ol className="divide-y divide-[var(--border-subtle)]">
+      {rows.map((row, i) => <li key={i} className="flex gap-3 py-3 text-sm">
+        <span className="text-[var(--accent-ink)]">{formatFaNumber(i + 1)}</span>
+        <Bdi>{row.username}</Bdi>
+        <span className="ms-auto">{formatDurationMinutes(row.minutes)}</span>
+      </li>)}
+    </ol>
+  </GlassCard>;
+}
+
 export function PublicPages() {
+  const channel = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('channel');
   const {
-    publicTab,
+    session, publicTab, connections, onboarding,
     setPublicTab,
     setPage,
     hasActiveSession,
@@ -45,6 +76,13 @@ export function PublicPages() {
     addCustomCommand,
     showToast,
   } = usePatogh();
+
+  React.useEffect(() => {
+    if (publicTab !== 'status') return;
+    void refreshServiceStatus();
+    const timer = setInterval(() => { if (!document.hidden) void refreshServiceStatus(); }, 30000);
+    return () => clearInterval(timer);
+  }, [publicTab, refreshServiceStatus]);
 
   const [guideSearch, setGuideSearch] = useState('');
   const [refreshingStatus, setRefreshingStatus] = useState(false);
@@ -62,8 +100,9 @@ export function PublicPages() {
   }, [guideSearch]);
 
   const handleInstallTemplate = async (trigger: string, response: string) => {
+    if (!hasActiveSession) return setPage('login');
+    if (!session.isDemo && session.role === 'streamer' && (!connections.kickConnected || !onboarding.modVerified)) return setPage('dashboard');
     await addCustomCommand(trigger, response, 'everyone', 15);
-    showToast(`قالب دستور ${trigger} با یک کلیک به لیست دستورهای شما اضافه شد.`, 'success');
   };
 
   const handleRefreshStatus = async () => {
@@ -278,7 +317,7 @@ export function PublicPages() {
                 <Bdi mono className="text-[var(--accent-ink)] font-bold">
                   /mod PATOGHbot
                 </Bdi>{' '}
-                را بفرستید. ۳) در صفحه‌ی اتصال‌ها شناسه‌ی <Bdi mono>chatroom_id</Bdi> را ثبت کنید.
+                را بفرستید. ۳) در راه‌اندازی کانال دسترسی ربات را بررسی کنید.
               </p>
             </GlassCard>
 
@@ -330,19 +369,20 @@ export function PublicPages() {
         )}
 
         {/* LEADERBOARD */}
-        {publicTab === 'leaderboard' && (
+        {publicTab === 'leaderboard' && channel && <WatchBoard channel={channel} key={channel}/>}
+        {publicTab === 'leaderboard' && !channel && (
           <GlassCard className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h1 className="text-xl font-extrabold text-[var(--text-primary)]">
-                  لیدربورد امتیاز تماشای کانال نمونه
+                  برترین بینندگان کانال
                 </h1>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
                   حساب ربات پاتوق‌بات به‌صورت خودکار از جدول امتیاز بینندگان کنار گذاشته می‌شود.
                 </p>
               </div>
               <span className="px-3 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-xs font-semibold">
-                داده‌ی نمایشی
+                {session.isDemo ? 'پیش‌نمایش' : <bdi>{session.channel}</bdi>}
               </span>
             </div>
 
@@ -358,6 +398,7 @@ export function PublicPages() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {!leaderboard.length && <tr><td className="p-6 text-center" colSpan={5}>هنوز امتیازی ثبت نشده است.</td></tr>}
                   {leaderboard.map((u) => (
                     <tr key={u.username} className="hover:bg-[var(--bg-elevated)]">
                       <td className="py-3 px-2 font-bold text-[var(--accent-ink)]">
@@ -392,8 +433,8 @@ export function PublicPages() {
                   وضعیت لحظه‌ای سرویس‌های پاتوق‌بات
                 </h1>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
-                  آخرین بررسی: {serviceStatus.checkedAt} · منبع:{' '}
-                  {serviceStatus.source === 'live' ? 'پاسخ زنده سرور' : 'حالت نمایشی'}
+                  آخرین بررسی · {serviceStatus.checkedAt} ·
+                  {serviceStatus.source === 'live' ? 'پاسخ زنده سرور' : 'وضعیت در دسترس نیست'}
                 </p>
               </div>
               <GlassButton onClick={handleRefreshStatus} disabled={refreshingStatus}>
@@ -440,7 +481,7 @@ export function PublicPages() {
                       {svc.status === 'operational'
                         ? 'عادی و فعال'
                         : svc.status === 'degraded'
-                        ? 'کاهش سرعت'
+                        ? 'آماده نیست'
                         : 'اختلال'}
                     </span>
                   </div>

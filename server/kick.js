@@ -239,29 +239,18 @@ async function api(path, { kind = 'channel', channelId = null, ...opts } = {}) {
 // Send with an explicit token (a moderator's own token). No refresh here: the caller owns the token.
 const requestWithToken = (token, path, opts) => request(token, path, opts);
 
-// A moderator's token, refreshed when it is about to expire. Stored per channel + moderator.
-// A streamer who moderates another channel and entered from their owner
-// session never did a moderator-role login, so their moderators row has no
-// tokens — fall back to their own channel tokens (same Kick user, same
-// chat:write scope; channels.id is the Kick user id). One refresh source.
+// Prefer unified login. Preserve pre-existing moderator-only grants.
 async function moderatorToken(channelId, kickUserId) {
   const raw = db.prepare('SELECT * FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickUserId);
-  const row = raw ? {
-    ...raw,
-    access_token: raw.access_token ? secrets.open(raw.access_token) : raw.access_token,
-    refresh_token: raw.refresh_token ? secrets.open(raw.refresh_token) : raw.refresh_token,
-  } : raw;
-  if (!row?.access_token) {
-    const own = load('channel', kickUserId);
-    if (own?.access_token) return accessToken('channel', kickUserId);
-    throw httpError(409, 'مادریتور دوباره وارد شود');
-  }
+  if (!raw) throw httpError(403, 'دسترسی مادریتور لغو شده است');
+  // Always refresh the signed-in user's own grant in one place. Older
+  // moderator-only accounts keep working until their next unified login.
+  if (load('channel', kickUserId)?.access_token) return accessToken('channel', kickUserId);
+  const row = { ...raw, access_token: raw.access_token && secrets.open(raw.access_token),
+    refresh_token: raw.refresh_token && secrets.open(raw.refresh_token) };
+  if (!row.access_token) throw httpError(409, 'مادریتور دوباره وارد شود');
   if (row.token_expires_at - Date.now() > 60e3) return row.access_token;
-  if (!row.refresh_token) {
-    const own = load('channel', kickUserId);
-    if (own?.access_token) return accessToken('channel', kickUserId);
-    throw httpError(409, 'مادریتور دوباره وارد شود');
-  }
+  if (!row.refresh_token) throw httpError(409, 'مادریتور دوباره وارد شود');
   return refreshWithLock(`mod:${channelId}:${kickUserId}`, async () => {
     const latestRaw = db.prepare('SELECT * FROM moderators WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickUserId);
     const latest = latestRaw ? {

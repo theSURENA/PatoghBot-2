@@ -1,3 +1,4 @@
+import { SupportLinks } from '../components/SupportLinks';
 import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -119,6 +120,7 @@ export function DonationsPage() {
 
   return (
     <div className="space-y-6">
+      {!session.isDemo && session.role === 'streamer' && <SupportLinks/>}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Goal Editor & Live Progress */}
         <GlassCard className="lg:col-span-6 space-y-4">

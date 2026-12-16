@@ -7,7 +7,7 @@ export function ToastViewport() {
 
   return (
     <div
-      className="fixed bottom-20 md:bottom-5 left-4 z-50 flex flex-col gap-2 max-w-xs w-[calc(100%-2rem)] pointer-events-none"
+      className="fixed bottom-20 md:bottom-5 left-4 z-[200] flex flex-col gap-2 max-w-xs w-[calc(100%-2rem)] pointer-events-none"
       aria-live="polite"
       aria-atomic="true"
     >
@@ -33,7 +33,7 @@ export function ToastViewport() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.96 }}
               transition={{ duration: 0.18 }}
-              className="pointer-events-auto glass-card px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-2.5"
+              className="pointer-events-auto glass-card !bg-[color-mix(in_srgb,var(--bg-elevated)_92%,transparent)] !backdrop-blur-2xl rounded-2xl break-words px-3.5 py-2.5 shadow-xl flex items-center justify-between gap-2.5"
             >
               <div className="flex items-center gap-2 min-w-0">
                 <Icon className={`w-4 h-4 shrink-0 ${iconTone}`} aria-hidden="true" />

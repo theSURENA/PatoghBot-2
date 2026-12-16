@@ -56,7 +56,7 @@ const kickRedirectOverrideInvalid = Boolean(rawKickRedirectOverride && !kickRedi
 // re-login for more access. The app owner enabled every scope in the Kick
 // developer portal; there is one login and it is the full-access one.
 const REWARDS_SCOPES = 'channel:rewards:read channel:rewards:write';
-const FULL_SCOPES = `user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban ${REWARDS_SCOPES}`;
+const FULL_SCOPES = `user:read channel:read channel:write chat:write events:subscribe moderation:chat_message:manage moderation:ban ${REWARDS_SCOPES} streamkey:read kicks:read ads:read ads:write`;
 const DEFAULT_SCOPES = FULL_SCOPES;
 const MODERATION_SCOPES = FULL_SCOPES;
 const MINIMAL_SCOPES = 'user:read channel:read';

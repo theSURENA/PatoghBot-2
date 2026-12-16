@@ -3,12 +3,10 @@ import React, { useMemo, useState } from 'react';
 import {
   Activity,
   ArrowLeft,
-  CheckCircle2,
   HeartHandshake,
   MessageSquare,
   RefreshCw,
   Share2,
-  Sparkles,
   Terminal,
   TrendingUp,
   Users,
@@ -27,9 +25,6 @@ export function DashboardPage() {
     backendReachable,
     events,
     donations,
-    onboarding,
-    verifyBotModOnboarding,
-    dismissOnboarding,
     setPage,
     connections,
     topDonors: realTopDonors,
@@ -40,7 +35,6 @@ export function DashboardPage() {
     refreshSocialStats,
   } = usePatogh();
 
-  const [showSetup, setShowSetup] = useState(false);
   const [topDonorCount, setTopDonorCount] = useState<3 | 5 | 10>(3);
 
   const maxChatVal = useMemo(
@@ -65,12 +59,6 @@ export function DashboardPage() {
       .slice(0, topDonorCount);
   }, [donations, topDonorCount, realTopDonors, session.isDemo]);
 
-  const completedSteps = [
-    onboarding.modVerified,
-    onboarding.donationConnected,
-    Boolean(connections.chatroomId),
-  ].filter(Boolean).length;
-
   return (
     <div className="studio-home space-y-6">
       <div className="studio-intro">
@@ -82,101 +70,7 @@ export function DashboardPage() {
       </div>
       {!session.isDemo && !backendReachable &&
         <SurfaceState compact kind="error" title="اطلاعات کانال در دسترس نیست." onAction={() => location.reload()}/>}
-      {/* 3-Step Post-Login Onboarding Checklist */}
-      {!onboarding.dismissed && (
-        <GlassCard className="studio-setup space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
-                راه‌اندازی کانال · {formatFaNumber(completedSteps)} از ۳
-              </h2>
-              {completedSteps < 3 && <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                دسترسی ربات، درگاه دونیت و شناسهٔ چت را بررسی کنید.
-              </p>}
-            </div>
-            {completedSteps === 3 ? (
-              <button type="button" aria-expanded={showSetup} aria-controls="setup-steps"
-                className="glass-btn px-3 py-2 rounded-full text-xs" onClick={() => setShowSetup(open => !open)}>
-                {showSetup ? 'جمع کردن' : 'جزئیات'}
-              </button>
-            ) : <button
-              type="button"
-              onClick={dismissOnboarding}
-              className="glass-btn px-3 py-1.5 rounded-full text-[11px] inline-flex items-center gap-1"
-            >
-              <X className="w-3.5 h-3.5" />
-              بستن راهنما
-            </button>}
-          </div>
-
-          <div className="studio-progress" aria-hidden="true">
-            {[onboarding.modVerified, onboarding.donationConnected, Boolean(connections.chatroomId)].map((done, i) =>
-              <span data-done={done} key={i}/>)}
-          </div>
-          <div id="setup-steps" className={completedSteps === 3 && !showSetup ? 'hidden' : 'grid grid-cols-1 md:grid-cols-3 gap-3'}>
-            <div className="glass-panel rounded-2xl p-3.5 flex flex-col justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-[var(--text-primary)]">۱. ماد کردن PATOGHbot</span>
-                  {onboarding.modVerified && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)] leading-5">
-                  دستور <Bdi mono>/mod PATOGHbot</Bdi> را در چت کانال خودتان بفرستید تا ربات اجازهٔ پاسخ‌گویی داشته باشد.
-                </p>
-              </div>
-              <GlassButton
-                onClick={verifyBotModOnboarding}
-                className="min-h-[34px] py-1 text-xs w-full"
-              >
-                {onboarding.modVerified ? 'تاییدشده ✓' : 'بررسی دسترسی ربات'}
-              </GlassButton>
-            </div>
-
-            <div className="glass-panel rounded-2xl p-3.5 flex flex-col justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-[var(--text-primary)]">۲. اتصال دونوفا یا ریمیت</span>
-                  {onboarding.donationConnected && (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  )}
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)] leading-5">
-                  کلید خام دونیت را ثبت کنید تا هدف و آلرت‌ها همگام شوند.
-                </p>
-              </div>
-              <GlassButton
-                onClick={() => setPage('donations')}
-                className="min-h-[34px] py-1 text-xs w-full"
-              >
-                تنظیم درگاه دونیت
-              </GlassButton>
-            </div>
-
-            <div className="glass-panel rounded-2xl p-3.5 flex flex-col justify-between gap-3">
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-bold">
-                  <span className="text-[var(--text-primary)]">۳. ثبت شناسهٔ اتاق چت</span>
-                  {Boolean(connections.chatroomId) && (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                  )}
-                </div>
-                <p className="text-[11px] text-[var(--text-secondary)] leading-5">
-                  {connections.chatroomId ? 'شناسه ثبت شده است. وضعیت دریافت پیام را در اتصالات بررسی کنید.' : 'شناسه به‌صورت خودکار از سرویس پخش دریافت می‌شود. اگر ثبت نشد، به اتصالات بروید.'}
-                </p>
-              </div>
-              <AmberButton
-                onClick={() => setPage('connections')}
-                className="min-h-[34px] py-1 text-xs w-full"
-              >
-                بررسی اتصال چت
-                <ArrowLeft className="w-3.5 h-3.5" />
-              </AmberButton>
-            </div>
-          </div>
-        </GlassCard>
-      )}
-
+      {session.missingScopes && <a href="/auth/kick/start" className="block glass-panel rounded-xl p-4">بعضی دسترسی‌ها ناقص است. برای تکمیل اتصال کلیک کنید.</a>}
       {/* KPIs with period-over-period deltas */}
       <div className="studio-metrics grid grid-cols-2 xl:grid-cols-4 gap-3">
         <GlassCard className="space-y-2">
@@ -355,13 +249,14 @@ export function DashboardPage() {
             {topDonors.map((d, idx) => (
               <div
                 key={d.name}
+                style={{background: `linear-gradient(to left, var(--accent-soft) ${100*d.total/Math.max(1,topDonors[0].total)}%,transparent 0)`}}
                 className="glass-panel rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs"
               >
                 <div className="flex items-center gap-2.5">
                   <span className="w-6 h-6 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)] font-extrabold flex items-center justify-center">
                     {formatFaNumber(idx + 1)}
                   </span>
-                  <span className="font-bold text-[var(--text-primary)]">{d.name}</span>
+                  <span className="font-bold text-[var(--text-primary)]"><bdi>{d.name}</bdi>{d.count > 0 && <small> · {formatFaNumber(d.count)} حمایت</small>}</span>
                 </div>
                 <span className="font-bold text-[var(--accent-ink)] tabular-nums">
                   {formatToman(d.total)}
@@ -377,11 +272,14 @@ export function DashboardPage() {
               رویدادهای اخیر و وضعیت اتصال
             </h3>
             <span className="text-[11px] text-[var(--text-muted)]">
-              ربات: {connections.botIsMod ? 'متصل و مدیر' : 'نیاز به /mod'}
+              ربات · {!connections.botConnected ? 'قطع' : connections.botIsMod ? 'متصل و مدیر' : 'نیاز به /mod'}
             </span>
           </div>
 
           <div className="space-y-2">
+            <div className="text-xs text-[var(--text-secondary)] leading-7">
+              {backendReachable ? 'اتصال به سرور برقرار است' : 'ارتباط با سرور قطع است'} · {connections.lastChecked}
+            </div>
             {!events.length && <SurfaceState title="هنوز رویدادی نداری">اولین رویداد کانال اینجا نمایش داده می‌شود.</SurfaceState>}
             {events.slice(0, 4).map((ev) => (
               <div
