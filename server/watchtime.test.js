@@ -74,7 +74,7 @@ test('unknown channel is a 404, not an empty leaderboard', () => {
 });
 
 test('rank by the stronger presence signal before limiting and exclude bots', () => {
-  db.prepare('INSERT INTO users(channel_id,kick_user_id,username,watch_minutes,streak_days,points) VALUES(101,2,?,8,4,42)').run('viewer-b');
+  db.prepare('INSERT INTO users(channel_id,kick_user_id,username,watch_minutes,streak_days,points,first_seen,last_seen) VALUES(101,2,?,8,4,42,1,2)').run('viewer-b');
   db.prepare('INSERT INTO watch_presence(channel_id,kick_user_id,username,minute) VALUES(101,3,?,?)').run('patoghbot',1);
   const res = fakeRes();
   watchtime.handler({ params:{channel:'sample_channel'},query:{limit:1} },res);
