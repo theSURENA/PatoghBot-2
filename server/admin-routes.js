@@ -1,4 +1,3 @@
-const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const express = require('express');
@@ -103,16 +102,16 @@ function requireAdmin(req, res, next) {
   return rejectAdmin(res);
 }
 
-// ---------- Unlisted HTML Shell (/admin) — zero admin data embedded ----------
-
-const ADMIN_HTML_PATH = path.join(__dirname, 'views', 'admin.html');
-function serveAdminPage(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  res.sendFile(ADMIN_HTML_PATH);
-}
-
-router.get('/', serveAdminPage);
+// Retired shell. OAuth callbacks contain no console address or admin data.
+router.get('/', (req, res) => {
+  res.set({'Cache-Control':'no-store', 'X-Robots-Tag':'noindex, nofollow'});
+  if (['bot','failed'].includes(req.query.auth)) {
+    return res.type('html').send('<html dir="rtl" lang="fa"><meta charset="utf-8"><title>اتصال ربات</title><p>' +
+      (req.query.auth === 'bot' ? 'پایان فرایند اتصال. وضعیت ربات را در پنل بررسی کنید.' :
+        'اتصال ربات انجام نشد. از پنل دوباره تلاش کنید.') + '</p><button onclick="window.close()">بستن پنجره</button></html>');
+  }
+  res.sendStatus(404);
+});
 
 // ---------- Admin Auth ----------
 
@@ -145,6 +144,26 @@ router.post('/api/logout', requireAdmin, (req, res) => {
 
 // Protect everything below with requireAdmin
 router.use('/api', requireAdmin);
+
+router.get('/api/entry', (req, res) => res.json({path: require('./management-entry').entryPath()}));
+
+router.get('/api/donations', (req, res) => {
+  const q = str(req.query.q, 80).toLowerCase();
+  const days = [1,7,30].includes(Number(req.query.days)) ? Number(req.query.days) : 1;
+  const start = dayStart() - (days - 1) * 86400e3;
+  const provider = ['donofa','reymit'].includes(req.query.source) ? req.query.source : '';
+  const filter = `FROM donations d JOIN channels c ON c.id=d.channel_id
+    WHERE d.created_at >= ? AND instr(lower(c.slug), ?) > 0 AND (?='' OR d.source=?)`;
+  const params = [start, q, provider, provider];
+  const summary = db.prepare(`SELECT COUNT(*) AS total, COALESCE(SUM(d.amount),0) AS amount,
+    COUNT(DISTINCT d.channel_id) AS channels ${filter}`).get(...params);
+  const pages = Math.max(1,Math.ceil(summary.total/25));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(req.query.page) || 1)));
+  // Operational reconciliation needs neither donor identity nor message text.
+  const items = db.prepare(`SELECT d.id,c.slug,d.amount,d.source,d.created_at,d.time_known ${filter}
+    ORDER BY d.created_at DESC,d.id DESC LIMIT 25 OFFSET ?`).all(...params,(page-1)*25);
+  res.json({...summary, items, pages, page, start});
+});
 
 // ---------- 1. Overview ----------
 
@@ -259,6 +278,7 @@ function formatStreamerRow(row, todayStart, todayKey) {
     category_name: row.category_name || '',
     viewers: Number(row.viewers) || 0,
     bot_enabled: botEnabled,
+    moderator_verified: parsed.bot_mod_status === 'verified',
     admin_disabled_features: adminDisabled,
     messages_today: msgToday,
     bot_messages_today: botToday,
@@ -289,11 +309,17 @@ router.get('/api/streamers', (req, res) => {
   `).all();
 
   const filtered = rows.filter((r) => {
+    if (req.query.exact && r.id !== Number(req.query.exact)) return false;
     if (q) {
       const hay = `${r.id} ${r.slug} ${r.username}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     const effectivePlan = DEFAULT_PLANS[r.plan] ? r.plan : 'free';
+    if (req.query.issues === '1') {
+      let settings = {};
+      try { settings = JSON.parse(r.settings || '{}'); } catch {}
+      if (r.access_token && settings.bot_mod_status === 'verified' && settings.bot_enabled !== false && !settings.muted) return false;
+    }
     if (planFilter && effectivePlan !== planFilter) return false;
     if (liveFilter === 'live' && !r.is_live) return false;
     if (liveFilter === 'offline' && r.is_live) return false;
@@ -427,6 +453,12 @@ router.post('/api/raids/:id',(req,res)=>{
   adminStore.recordAudit(req.adminActor,'raid_review',req.params.id,'بررسی رید و اعتبار '+req.body.days,clientIp(req));
   res.json({ok:true});
 });
+router.post('/api/directory', wrap(async (req, res) => {
+  const item = await directory.addVerifiedChannel(req.body?.slug);
+  adminStore.recordAudit(req.adminActor, 'directory_add', item.slug, 'اعتبارسنجی کانال و نشان مهمان', clientIp(req));
+  res.json({ok:true,item});
+}));
+
 router.post('/api/directory/badge',(req,res)=>{
   const slug = str(req.body?.slug,64).toLowerCase();
   if (!/^[a-z0-9_-]+$/.test(slug) || directory.isExcluded(slug) || knownBots.isKnownBotUsername(slug) ||
@@ -503,7 +535,7 @@ router.get('/api/commands', (req, res) => {
 
 router.post('/api/commands', (req, res) => {
   const item = adminStore.createGlobalCommand(req.body || {});
-  adminStore.recordAudit(req.adminActor, 'global_command_create', `!${item.name}`, item.response.slice(0, 120), clientIp(req));
+  adminStore.recordAudit(req.adminActor, 'global_command_create', `!${item.name}`, 'ثبت دستور', clientIp(req));
   res.json({ ok: true, item });
 });
 

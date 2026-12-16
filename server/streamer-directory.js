@@ -868,6 +868,32 @@ function formatRow(r) {
   };
 }
 
+// Manual verification must never mark a channel as live or reset the live list.
+async function addVerifiedChannel(input) {
+  const {httpError} = require('./errors');
+  const slug = String(input ?? '').trim().replace(/^@/, '').toLowerCase();
+  if (!SLUG_RE.test(slug) || slug.length > 25 || isExcluded(slug) || knownBots.isKnownBotUsername(slug))
+    throw httpError(400, 'شناسهٔ کانال مجاز نیست.');
+  let reply;
+  try {
+    reply = await require('./kick').publicApi('/public/v1/channels', {slug});
+  } catch {
+    throw httpError(502, 'اعتبارسنجی کانال در کیک انجام نشد. دوباره تلاش کنید.');
+  }
+  if (!Array.isArray(reply?.data)) throw httpError(502, 'پاسخ کیک معتبر نیست.');
+  const channel = reply.data.find(c => String(c?.slug || '').toLowerCase() === slug);
+  if (!channel || !Number.isSafeInteger(Number(channel.broadcaster_user_id)) || Number(channel.broadcaster_user_id) < 1)
+    throw httpError(404, 'کانال با این شناسه در کیک تأیید نشد.');
+  const now = Date.now();
+  const previous = getRow(slug);
+  db.prepare(`INSERT INTO directory_streamers(slug,display_name,sources,kick_url,first_seen,updated_at)
+    VALUES (?,?,?,?,?,?) ON CONFLICT(slug) DO UPDATE SET
+    sources=excluded.sources, kick_url=excluded.kick_url, updated_at=excluded.updated_at`)
+    .run(slug,slug,mergeSources(previous,['manual']), 'https://kick.com/'+slug, now, now);
+  refreshGuestIndex();
+  return formatRow(getRow(slug));
+}
+
 function listDirectory({ q = '', limit = 300 } = {}) {
   const n = Math.max(1, Math.min(500, Number(limit) || 300));
   // Directory = Persian streamers with evidence only (confirmed kick_url).
@@ -975,6 +1001,7 @@ module.exports = {
   profilesPending,
   syncAll,
   listDirectory,
+  addVerifiedChannel,
   registeredStats,
   guestInfo,
   guestFields,

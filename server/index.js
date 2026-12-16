@@ -494,6 +494,7 @@ try {
   });
   app.use('/api/tg', routes.tg);
   app.use('/api', routes.api);
+  require('./management-entry').mount(app);
   app.use('/admin', adminRoutes);
   app.get('/img', categories.imageProxy);
 

@@ -1,5 +1,6 @@
 import { RaidReviews } from './StreamTools';
-import { requestAdmin } from '../api/admin';
+import {AdminHealth, ChannelOperations, DonationLedger, GlobalCommands, FeatureControls, OperationsLog} from './AdminOperations';
+import { adminApi, requestAdmin } from '../api/admin';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -12,7 +13,7 @@ import {
   Eye,
   EyeOff,
   FileText,
-  Globe,
+  Globe, Heart,
   Headphones,
   HeartHandshake,
   KeyRound,
@@ -45,6 +46,7 @@ type AdminTab =
   | 'broadcast'
   | 'support'
   | 'directory'
+  | 'donations' | 'commands' | 'flags'
   | 'logs'
   | 'bot';
 
@@ -55,6 +57,9 @@ const ADMIN_TABS: Array<{
 }> = [
   { id: 'overview', label: 'نمای کلی', icon: Activity },
   { id: 'streamers', label: 'استریمرها و پلن', icon: Users },
+  { id: 'donations', label: 'حمایت‌ها', icon: Heart },
+  { id: 'commands', label: 'دستورها', icon: FileText },
+  { id: 'flags', label: 'تنظیمات سراسری', icon: Activity },
   { id: 'broadcast', label: 'اعلان سراسری', icon: Megaphone },
   { id: 'support', label: 'پشتیبانی و باگ', icon: Headphones },
   { id: 'directory', label: 'دایرکتوری فارسی', icon: Globe },
@@ -81,7 +86,6 @@ export function AdminPanelPage() {
     adminLoading,
     refreshAdminData,
     adminStreamers,
-    toggleStreamerProPlan,
     impersonateStreamer,
     adminBroadcast,
     publishAdminBroadcast,
@@ -92,7 +96,6 @@ export function AdminPanelPage() {
     markBugReviewed,
     directoryStreamers,
     adminSessionToken, showToast,
-    adminLogs,
     adminBotAccountConnected,
     toggleAdminBotAccount,
     serviceStatus,
@@ -103,9 +106,7 @@ export function AdminPanelPage() {
   const [showKey, setShowKey] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
-  const [streamerQuery, setStreamerQuery] = useState('');
-  const [streamerFilter, setStreamerFilter] = useState<'all' | 'live' | 'pro' | 'free' | 'issues'>('all');
-
+  const [version,refresh]=useState(0);
   const [bcTitle, setBcTitle] = useState(adminBroadcast.title);
   const [bcMsg, setBcMsg] = useState(adminBroadcast.message);
   const [bcAud, setBcAud] = useState<AdminBroadcast['audience']>(adminBroadcast.audience);
@@ -122,7 +123,35 @@ export function AdminPanelPage() {
   const [dirQuery, setDirQuery] = useState('');
   const [dirHandle, setDirHandle] = useState('');
 
-  const [logLevelFilter, setLogLevelFilter] = useState<'all' | 'info' | 'warn' | 'error'>('all');
+  const [matches,setMatches]=useState<typeof directoryStreamers>();
+  const [dirError,dirFail]=useState('');
+  const [checking,setChecking]=useState(false);
+  useEffect(()=>{
+    if (!adminAuthenticated || activeTab!=='directory') return;
+    let active=true;
+    setMatches(undefined);
+    if (!dirQuery.trim())return;
+    const timer=setTimeout(async()=>{
+      const res=await adminApi.listDirectory(adminSessionToken,dirQuery.trim());
+      if (!active)return;
+      if (res.ok && res.data) {setMatches(res.data);dirFail('')}
+      else dirFail(res.error || 'جست‌وجو انجام نشد.');
+    },220);
+    return ()=>{active=false;clearTimeout(timer)};
+  },[dirQuery,adminSessionToken,activeTab,adminAuthenticated,version]);
+  async function addChannel(){
+    const handle=dirHandle.trim().toLowerCase().replace(/^@/,'');
+    if(checking || !handle)return;
+    setChecking(true);dirFail('');
+    try{
+      const res=await adminApi.addDirectoryStreamer({handle},adminSessionToken);
+      if(!res.ok || res.data?.item?.slug!==handle)return dirFail(res.error || 'کانال تأیید نشد.');
+      const read=await adminApi.listDirectory(adminSessionToken,handle);
+      if (!read.data?.some(d=>d.handle===handle))return dirFail('ثبت کانال در بازخوانی تأیید نشد.');
+      setDirHandle('');setDirQuery(handle);setMatches(read.data);
+      await refreshAdminData();
+    }finally{setChecking(false)}
+  }
 
   useEffect(() => {
     void refreshAdminAuthStatus();
@@ -134,41 +163,18 @@ export function AdminPanelPage() {
     }
   }, [adminAuthenticated, refreshAdminData]);
 
-  const filteredStreamers = useMemo(() => {
-    const q = streamerQuery.trim().toLowerCase();
-    return adminStreamers.filter((st) => {
-      if (streamerFilter === 'live' && !st.isLive) return false;
-      if (streamerFilter === 'pro' && st.plan !== 'pro') return false;
-      if (streamerFilter === 'free' && st.plan !== 'free') return false;
-      if (streamerFilter === 'issues' && st.botConnected && st.isMod) return false;
-      if (!q) return true;
-      return `${st.displayName} ${st.channel}`.toLowerCase().includes(q);
-    });
-  }, [adminStreamers, streamerFilter, streamerQuery]);
-
   const filteredTickets = useMemo(
     () => tickets.filter((t) => (ticketFilter === 'all' ? true : t.status === ticketFilter)),
     [ticketFilter, tickets]
   );
 
-  const filteredDirectory = useMemo(() => {
-    const q = dirQuery.trim().toLowerCase();
-    if (!q) return directoryStreamers;
-    return directoryStreamers.filter((d) =>
-      `${d.displayName} ${d.handle} ${d.category} ${d.platform === 'kick' ? 'سرویس اصلی' : d.platform}`.toLowerCase().includes(q)
-    );
-  }, [dirQuery, directoryStreamers]);
-
-  const filteredLogs = useMemo(
-    () => adminLogs.filter((l) => (logLevelFilter === 'all' ? true : l.level === logLevelFilter)),
-    [adminLogs, logLevelFilter]
-  );
+  const filteredDirectory = dirQuery.trim() ? matches || [] : directoryStreamers;
 
   const changeBadge = async (slug:string,enabled:boolean) => {
     const res = await requestAdmin('/admin/api/directory/badge',{method:'POST',body:JSON.stringify({slug,enabled})},adminSessionToken);
     if(!res.ok) return showToast(res.error || 'نشان تغییر نکرد.','error');
     await refreshAdminData();
-    setDirHandle('');
+    refresh(v=>v+1);
   };
 
   const handleKeySubmit = async (e: React.FormEvent) => {
@@ -320,6 +326,7 @@ export function AdminPanelPage() {
                 onClick={() => {
                   void refreshAdminData();
                   void refreshServiceStatus();
+                  refresh(v=>v+1);
                 }}
                 className="text-xs"
               >
@@ -346,7 +353,7 @@ export function AdminPanelPage() {
           </div>
 
           {/* Sub-navigation Tabs */}
-          <div className="admin-sections mt-4 pt-3 border-t border-[var(--border-subtle)] flex gap-1.5">
+          <div className="admin-sections overflow-x-auto mt-4 pt-3 border-t border-[var(--border-subtle)] flex gap-1.5">
             {ADMIN_TABS.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -378,10 +385,11 @@ export function AdminPanelPage() {
         {adminLoading && <SurfaceState compact kind="loading" title="در حال دریافت گزارش مدیریت…"/>}
         {activeTab === 'overview' && (
           <div className="space-y-5">
+            <AdminHealth key={version}/>
             <div className="studio-metrics grid grid-cols-2 lg:grid-cols-5 gap-3.5">
               <GlassCard className="space-y-1.5">
                 <div className="text-xs text-[var(--text-muted)] flex items-center justify-between">
-                  <span>استریمرهای ثبت‌شده</span>
+                  <span>حساب‌های ثبت‌شده</span>
                   <Users className="w-4 h-4 text-[var(--accent-ink)]" />
                 </div>
                 <div className="text-2xl font-black tabular-nums">
@@ -413,7 +421,7 @@ export function AdminPanelPage() {
 
               <GlassCard className="space-y-1.5">
                 <div className="text-xs text-[var(--text-muted)] flex items-center justify-between">
-                  <span>پیام / دستور امروز</span>
+                  <span>پیام چت امروز</span>
                   <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
                 </div>
                 <div className="text-xl sm:text-2xl font-black text-[var(--accent-ink)] tabular-nums">
@@ -422,7 +430,7 @@ export function AdminPanelPage() {
                     : 'در دسترس نیست'}
                 </div>
                 <div className="text-[11px] text-[var(--text-secondary)]">
-                  دستور اجراشده:{' '}
+                  پیام ربات{' '}
                   {adminOverview.commandsToday !== null
                     ? formatFaNumber(adminOverview.commandsToday)
                     : 'در دسترس نیست'}
@@ -441,7 +449,7 @@ export function AdminPanelPage() {
                 </div>
                 <div className="text-[11px] text-[var(--text-secondary)]">
                   {adminOverview.donationsTodayCount != null
-                    ? `${formatFaNumber(adminOverview.donationsTodayCount)} تراکنش در جریان اخیر`
+                    ? `${formatFaNumber(adminOverview.donationsTodayCount)} حمایت امروز`
                     : 'بدون داده'}
                 </div>
               </GlassCard>
@@ -559,122 +567,10 @@ export function AdminPanelPage() {
           </div>
         )}
 
-        {/* TAB 2: Streamers & Pro Plan */}
-        {activeTab === 'streamers' && (
-          <GlassCard className="space-y-4">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-                <Users className="w-4 h-4 text-[var(--accent-ink)]" />
-                لیست استریمرها و مدیریت اشتراک <Bdi>Pro</Bdi>
-              </h3>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative flex-1 sm:w-56">
-                  <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={streamerQuery}
-                    onChange={(e) => setStreamerQuery(e.target.value)}
-                    placeholder="جست‌وجوی نام یا کانال..."
-                    className="glass-input w-full rounded-xl pr-8 pl-3 py-1.5 text-xs"
-                  />
-                </div>
-                <select
-                  value={streamerFilter}
-                  onChange={(e) =>
-                    setStreamerFilter(e.target.value as 'all' | 'live' | 'pro' | 'free' | 'issues')
-                  }
-                  className="glass-input rounded-xl px-3 py-1.5 text-xs"
-                >
-                  <option value="all">همه‌ی کانال‌ها</option>
-                  <option value="live">فقط در حال پخش</option>
-                  <option value="pro">فقط Pro</option>
-                  <option value="free">فقط رایگان</option>
-                  <option value="issues">نیازمند بررسی ربات</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="text-[var(--text-muted)] border-b border-[var(--border-subtle)] text-right">
-                    <th className="py-2.5 px-2">استریمر / کانال</th>
-                    <th className="py-2.5 px-2">وضعیت ربات و ماد</th>
-                    <th className="py-2.5 px-2">پیام امروز</th>
-                    <th className="py-2.5 px-2">آخرین فعالیت</th>
-                    <th className="py-2.5 px-2">مدیریت پلن</th>
-                    <th className="py-2.5 px-2">ورود به داشبورد</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {filteredStreamers.map((st) => (
-                    <tr key={st.id} className="hover:bg-[var(--bg-elevated)]">
-                      <td className="py-3 px-2 font-bold">
-                        <div className="flex items-center gap-1.5">
-                          <span>{st.displayName}</span>
-                          {st.isBot && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px]">
-                              بات
-                            </span>
-                          )}
-                          {st.isLive && !st.isBot && (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px]">
-                              زنده
-                            </span>
-                          )}
-                          {st.plan === 'pro' && (
-                            <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[10px]">
-                              Pro
-                            </span>
-                          )}
-                        </div>
-                        <Bdi className="text-[11px] text-[var(--text-muted)]">{st.channel}</Bdi>
-                      </td>
-                      <td className="py-3 px-2">
-                        <span
-                          className={
-                            st.botConnected && st.isMod ? 'text-emerald-400' : 'text-[#F5B544]'
-                          }
-                        >
-                          {st.botConnected && st.isMod
-                            ? 'متصل و مدیر (/mod)'
-                            : st.botConnected
-                            ? 'متصل — بدون ماد'
-                            : 'ربات قطع است'}
-                        </span>
-                      </td>
-                      <td className="py-3 px-2 text-[var(--text-secondary)] tabular-nums">
-                        {st.messagesToday != null ? formatFaNumber(st.messagesToday) : 'در دسترس نیست'}
-                      </td>
-                      <td className="py-3 px-2 text-[var(--text-secondary)]">{st.lastActive}</td>
-                      <td className="py-3 px-2">
-                        <GlassButton
-                          onClick={() => void toggleStreamerProPlan(st.id)}
-                          className="min-h-[30px] px-3 py-1 text-[11px]"
-                        >
-                          <Crown className="w-3 h-3 text-[var(--accent-ink)]" />
-                          {st.plan === 'pro' ? 'لغو Pro' : 'اعطای Pro'}
-                        </GlassButton>
-                      </td>
-                      <td className="py-3 px-2">
-                        <AmberButton
-                          onClick={() => void impersonateStreamer(st.channel)}
-                          className="min-h-[30px] px-3 py-1 text-[11px]"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          ورود به داشبورد
-                        </AmberButton>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {filteredStreamers.length === 0 && (
-                <SurfaceState title="کانالی با این مشخصات پیدا نشد">جست‌وجو یا فیلتر را تغییر بده.</SurfaceState>
-              )}
-            </div>
-          </GlassCard>
-        )}
+        {activeTab === 'streamers' && <ChannelOperations key={version}/>}
+        {activeTab === 'donations' && <DonationLedger key={version}/>}
+        {activeTab === 'commands' && <GlobalCommands key={version}/>}
+        {activeTab === 'flags' && <FeatureControls key={version}/>}
 
         {/* TAB 3: Global Broadcast */}
         {activeTab === 'broadcast' && (
@@ -886,13 +782,16 @@ export function AdminPanelPage() {
             <GlassCard className="lg:col-span-4 space-y-3.5">
               <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
                 <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
-                نشان استریمر مهمان
+                افزودن استریمر
               </h3>
-              <p className="text-xs leading-6">برای اعضای دایرکتوری، نام دقیق کانال را بررسی کنید. تیک طلایی روی نشان بنفش مهمان در چت و داک کانال‌های دیگر ظاهر می‌شود. برداشتن نشان دستی روی تشخیص خودکار استریمرها اثری ندارد.</p>
-              <form className="space-y-3" onSubmit={e=>{e.preventDefault();void changeBadge(dirHandle.trim(),true)}}>
-                <input className="glass-input w-full rounded-xl p-2" dir="ltr" placeholder="شناسه در دایرکتوری" required value={dirHandle} onChange={e=>setDirHandle(e.target.value)}/>
-                <AmberButton type="submit">اعطای نشان</AmberButton>
+              <p className="text-xs leading-6">پس از تأیید کانال در کیک، نشان بنفش استریمر مهمان در کانال‌های دیگر خودکار ظاهر می‌شود. تیک طلایی اختیاری است.</p>
+              <form className="space-y-3" onSubmit={e=>{e.preventDefault();void addChannel()}}>
+                <input className="glass-input w-full rounded-xl p-2" dir="ltr" placeholder="شناسهٔ کانال کیک" required disabled={checking}
+                  value={dirHandle} onChange={e=>setDirHandle(e.target.value)}/>
+                <AmberButton disabled={checking || !dirHandle.trim()} type="submit">بررسی و افزودن</AmberButton>
               </form>
+              {checking && <SurfaceState compact kind="loading" title="در حال بررسی کانال…"/>}
+              {dirError && <SurfaceState compact kind="error" title={dirError}/>}
               <RaidReviews/>
             </GlassCard>
 
@@ -912,6 +811,8 @@ export function AdminPanelPage() {
               </div>
 
               <div className="space-y-2">
+                {dirQuery.trim() && !matches && !dirError && <SurfaceState kind="loading" compact title="جست‌وجوی کانال…"/>}
+                {matches?.length===0 && <SurfaceState title="کانالی پیدا نشد."/>}
                 {filteredDirectory.map((d) => (
                   <div
                     key={d.id}
@@ -932,7 +833,7 @@ export function AdminPanelPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <GlassButton onClick={()=>void changeBadge(d.id,!d.manualBadge)}>{d.manualBadge?'برداشتن نشان دستی':'اعطای نشان'}</GlassButton>
+                      <GlassButton onClick={()=>void changeBadge(d.id,!d.manualBadge)}>{d.manualBadge?'برداشتن تیک طلایی':'افزودن تیک طلایی'}</GlassButton>
                     </div>
                   </div>
                 ))}
@@ -941,57 +842,7 @@ export function AdminPanelPage() {
           </div>
         )}
 
-        {/* TAB 6: Logs & Health */}
-        {activeTab === 'logs' && (
-          <GlassCard className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-                <FileText className="w-4 h-4 text-[var(--accent-ink)]" />
-                لاگ رویدادهای سیستم و پایش سلامت
-              </h3>
-              <select
-                value={logLevelFilter}
-                onChange={(e) => setLogLevelFilter(e.target.value as 'all' | 'info' | 'warn' | 'error')}
-                className="glass-input rounded-xl px-3 py-1.5 text-xs"
-              >
-                <option value="all">همه‌ی سطح‌ها</option>
-                <option value="info">اطلاع (Info)</option>
-                <option value="warn">هشدار (Warn)</option>
-                <option value="error">خطا (Error)</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              {filteredLogs.map((log) => (
-                <div
-                  key={log.id}
-                  className="glass-panel rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                >
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase shrink-0 ${
-                        log.level === 'info'
-                          ? 'bg-emerald-500/15 text-emerald-400'
-                          : log.level === 'warn'
-                          ? 'bg-[#F5B544]/20 text-[#F5B544]'
-                          : 'bg-rose-500/20 text-rose-400'
-                      }`}
-                    >
-                      {log.level}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="font-bold text-[var(--text-primary)]">{log.service}</div>
-                      <p className="text-[var(--text-secondary)] leading-5">{log.message}</p>
-                    </div>
-                  </div>
-                  <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                    {log.timestamp}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </GlassCard>
-        )}
+        {activeTab === 'logs' && <OperationsLog key={version}/>}
 
         {/* TAB 7: PATOGHbot Central Account Connection (Admin-Only) */}
         {activeTab === 'bot' && (

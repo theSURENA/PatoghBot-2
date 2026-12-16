@@ -7,7 +7,7 @@ import { channelPost, patoghApi, requestApi } from '../api/client';
 import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, withLiveCounters, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
 import {
   adminApi,
-  adminAuthApi,
+  adminAuthApi, getAdminToken, setAdminToken,
   type AdminAuthStatusResponse,
   type AdminOverviewPayload,
 } from '../api/admin';
@@ -359,7 +359,6 @@ const VALID_PAGES: AppPage[] = [
   'billing',
   'support',
   'miniapp',
-  'admin',
   'obs-monitor',
   'raffle-overlay',
   'not-found',
@@ -413,7 +412,7 @@ function getInitialPage(): AppPage {
   if (cleanPath === '/obs-monitor' || cleanPath === '/monitor.html') return 'obs-monitor';
   if (cleanPath === '/raffle-overlay') return 'raffle-overlay';
   if (cleanPath === '/miniapp' || cleanPath === '/tg' || cleanPath === '/cockpit-tg.html') return 'miniapp';
-  if (cleanPath === '/patogh-admin' || cleanPath === '/admin-gate' || cleanPath === '/admin') {
+  if (document.documentElement.dataset.management === 'true') {
     return 'admin';
   }
   if (cleanPath !== '/' && cleanPath !== '/index.html' && cleanPath !== '/app') {
@@ -425,7 +424,6 @@ function getInitialPage(): AppPage {
     if (params.get('autostart') === '1') return 'cockpit';
     return 'landing';
   }
-  if (rawHash === 'patogh-admin' || rawHash === 'admin-gate') return 'admin';
   if (VALID_PAGES.includes(rawHash as AppPage)) return rawHash as AppPage;
   return 'not-found';
 }
@@ -516,6 +514,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [serviceStatus, setServiceStatus] = useState<ServiceStatusPayload>({overall:'offline',checkedAt:'—',services:[],source:'demo'});
 
   const [adminSessionToken, setAdminSessionToken] = useState<string | null>(null);
+  useEffect(() => {
+    if (page !== 'admin') return;
+    const saved = getAdminToken();
+    if (!saved) return;
+    let active = true;
+    void adminAuthApi.checkSession(saved).then(result => {
+      if (!active || getAdminToken() !== saved) return;
+      if (result.ok && result.data?.ok) setAdminSessionToken(saved);
+      else if ([401,403].includes(result.status)) setAdminToken('');
+    });
+    return () => { active = false };
+  }, [page]);
   const [adminAuthStatus, setAdminAuthStatus] = useState<AdminAuthStatusResponse | null>(null);
   const [adminAuthError, setAdminAuthError] = useState<string | null>(null);
   const [adminAuthBusy, setAdminAuthBusy] = useState(false);
@@ -644,13 +654,17 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setPage = useCallback((p: AppPage) => {
+    if (document.documentElement.dataset.management === 'true' && p !== 'admin') {
+      window.location.assign(p === 'landing' ? '/' : '/app/#/' + p);
+      return;
+    }
     setPageState(p);
     if (typeof window !== 'undefined') {
       const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
       if (cleanPath !== '/' && cleanPath !== '/index.html' && p !== 'obs-monitor' && p !== 'raffle-overlay') {
         window.history.replaceState(null, '', '/');
       }
-      window.location.hash = p === 'landing' ? '' : p === 'admin' ? '#/patogh-admin' : `#/${p}`;
+      window.location.hash = p === 'landing' ? '' : `#/${p}`;
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, []);
@@ -765,6 +779,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
               : [],
         });
       }
+
+      // Management never needs a streamer bootstrap or its preview slices.
+      if (page === 'admin') return;
 
       // Telegram Mini App: real initData flow (no web session needed).
       const tgInitData = (window as any).Telegram?.WebApp?.initData || '';
@@ -2934,7 +2951,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       if (dirRes.ok && Array.isArray(dirRes.data)) setDirectoryStreamers(dirRes.data);
       if (logRes.ok && Array.isArray(logRes.data)) setAdminLogs(logRes.data);
       if (botRes.ok && botRes.data) setAdminBotAccountConnected(botRes.data.connected);
-      showToast('داده‌های پنل ادمین از سرور دریافت شد.', 'success');
+      if ([ovRes,strRes,tkRes,bugRes,dirRes,logRes,botRes].some(r=>!r.ok))
+        setAdminError('بخشی از اطلاعات پنل خوانده نشد. موارد قبلی ممکن است به‌روز نباشند.');
     } else {
       setAdminDataSource('fallback');
       setAdminStreamers([]); setTickets([]); setBugReports([]);
@@ -3076,9 +3094,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         showToast('شناسه و نام استریمر برای دایرکتوری الزامی است.', 'error');
         return;
       }
-      return showToast('افزودن دستی پشتیبانی نمی‌شود. فهرست از همگام‌سازی سرور می‌آید.', 'error');
+      const result = await adminApi.addDirectoryStreamer(payload, adminSessionToken);
+      if (!result.ok) return showToast(result.error || 'کانال تأیید نشد.', 'error');
+      await refreshAdminData();
     },
-    [adminSessionToken, showToast]
+    [adminSessionToken, showToast, refreshAdminData]
   );
 
   const removeDirectoryStreamer = useCallback(
