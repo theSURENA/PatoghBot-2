@@ -703,3 +703,43 @@ test('private management shell restores a verified session and reads back a new 
     await page.close();
   }
 });
+
+test('raid destination opens official owner chat inside the page without crediting a preview', {timeout:30000},async t=>{
+  const app=express(),owner='fixture-'+crypto.randomUUID().slice(0,8),target='fixture-'+crypto.randomUUID().slice(0,8);
+  app.use('/app',express.static('public/app'));
+  const writes=[];
+  app.use('/api',(req,res)=>{
+    if(req.method!=='GET')writes.push(req.path);
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug:owner},account_connected:true,settings:{bot_mod_status:'verified'}});
+    if(req.path==='/raids')return res.json({days:3,history:[],checked_at:Date.now(),stale:false,items:[
+      {slug:target,title:'عنوان پخش آزمایشی',category:'بازی نمونه',thumbnail:'https://example.invalid/preview',viewers:23,pro:true}]});
+    res.json({items:[],widgets:[],counters:{},chat:[],status:{}});
+  });
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  for (const width of [390,1360]) {
+    const page=await browser.newPage({viewport:{width,height:850}});
+    page.setDefaultTimeout(5000);
+    await page.route('**/*',r=>{
+      const url=r.request().url();
+      if(url==='https://kick.com/popout/'+owner+'/chat')return r.fulfill({body:'<meta charset="utf-8"><p>چت آزمایشی</p>',contentType:'text/html; charset=utf-8'});
+      if(url==='https://example.invalid/preview')return r.fulfill({body:'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#493453"/></svg>',contentType:'image/svg+xml'});
+      return new URL(url).origin===origin?r.continue():r.abort();
+    });
+    await page.goto(origin+'/app/#/raids');
+    await page.getByText('عنوان پخش آزمایشی',{exact:true}).waitFor();
+    await page.getByText('۲۳ بیننده',{exact:true}).waitFor();
+    await page.getByText('بازی نمونه',{exact:true}).waitFor();
+    if(process.env.PB_SCREEN_DIR)await page.screenshot({path:process.env.PB_SCREEN_DIR+'/raids-'+width+'.png'});
+    await page.getByRole('button',{name:'انتخاب مقصد'}).click();
+    await page.frameLocator('iframe[title="چت رسمی کانال برای رید"]').getByText('چت آزمایشی').waitFor();
+    await page.getByText('/raid '+target,{exact:true}).waitFor();
+    await page.getByRole('button',{name:'بازگشت به فهرست'}).click();
+    assert.equal(await page.locator('iframe').count(),0);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    assert.deepEqual(writes,[]);
+    await page.close();
+  }
+});

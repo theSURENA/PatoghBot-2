@@ -13,9 +13,9 @@ const outcomes:Record<string,string> = {
 const triggers = {follow:'فالو',sub:'اشتراک',renew:'تمدید',gift:'اشتراک هدیه',kicks:'هدیهٔ پلتفرم',donation:'دونیت',live:'شروع پخش',offline:'پایان پخش',redeem:'ریدیم'};
 type Rule = {id?:number;action:keyof typeof actions;trigger:keyof typeof triggers;minimum:number;cooldown:number;live_only:boolean;message:string;enabled:boolean;outcome?:string;last_run?:number};
 const blank: Rule = {action:'chat',trigger:'follow',minimum:0,cooldown:60,live_only:false,message:'درود {user}، به پاتوق خوش اومدی!',enabled:true};
-type Destination = {slug:string;category:string;viewers:number;pro:boolean};
+type Destination = {slug:string;category:string|null;title:string|null;thumbnail:string|null;avatar:string|null;viewers:number;pro:boolean};
 type Review = {id:number;slug:string;target:string;created_at:number;state:string;credit:number;viewers:number};
-type Board = {items:Destination[];history:Review[];days:number};
+type Board = {items:Destination[];history:Review[];days:number;stale:boolean;checked_at:number|null};
 const fa = (n:number)=>n.toLocaleString('fa-IR');
 const date = (n:number)=>new Date(n).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'});
 const field = 'glass-input p-3 rounded-xl w-full';
@@ -49,7 +49,7 @@ function useData<T>(url:string,admin=false) {
     return res.ok;
   }
   const state = error ? <SurfaceState kind="error" title={error} onAction={read}/> : !data ? <SurfaceState kind="loading" title="در حال دریافت…"/> : null;
-  return {data,busy,write,state};
+  return {data,busy,write,state,read};
 }
 
 export function Automations(){
@@ -89,34 +89,86 @@ export function Automations(){
   </div>
 }
 
+function RaidPreview({stream}:{stream:Destination}){
+  const [failed,setFailed]=useState('');
+  return <div className="relative aspect-video overflow-hidden bg-[var(--bg-elevated)] rounded-2xl grid place-items-center">
+    {stream.thumbnail && failed!==stream.thumbnail ?
+      <img loading="lazy" decoding="async" referrerPolicy="no-referrer" className="w-full h-full object-cover absolute inset-0"
+        alt={'پیش‌نمایش '+stream.slug} src={stream.thumbnail} onError={()=>setFailed(stream.thumbnail!)}/> :
+      <span className="text-xs text-[var(--text-muted)]">تصویر پخش در دسترس نیست</span>}
+    <span className="absolute bottom-2 right-2 rounded-lg px-2 bg-black/80 text-white text-xs">{fa(stream.viewers)} بیننده</span>
+    {stream.pro && <span className="absolute top-2 left-2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold px-3 py-1">پیشنهاد پاتوق · Pro</span>}
+  </div>
+}
+
 export function Raids(){
   const {session,showToast}=usePatogh();
-  const {data,busy,write,state}=useData<Board>('/api/raids');
+  const {data,busy,write,state,read}=useData<Board>('/api/raids');
   const [selected,choose]=useState('');
   const [search,filter]=useState('');
+  const [copied,copy]=useState(false);
   if(session.isDemo) return <GlassCard>فهرست زنده و کیف پول برای صاحب کانال فعال است.</GlassCard>;
   if(state || !data) return state;
+  const visible=data.items.filter(d=>[d.slug,d.title,d.category].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const chat='https://kick.com/popout/'+encodeURIComponent(session.channel)+'/chat';
+  const current=data.items.find(d=>d.slug===selected);
+  const command='/raid '+selected;
   return <div className="space-y-5 text-sm leading-8">
-    <GlassCard className="space-y-3"><h2>کیف پول رید · {fa(data.days)} روز پرو</h2>
-      <p>مقصد را انتخاب کنید و فرمان را در چت کانال خودتان بفرستید. پلتفرم اجرای مستقیم را در اختیار سایت نگذاشته است. پس از انجام رید، درخواست بررسی بدهید. برای بیش از ۵ بیننده، پشتیبانی پس از تأیید به کیف پول شما اعتبار خرید پرو می‌دهد.</p>
-      {!!data.days && <AmberButton disabled={busy} onClick={async()=>{if(confirm('همهٔ اعتبار برای پلن پرو مصرف شود؟')&&await write('/spend',{}))showToast('اعتبار به پلن اضافه شد.','success')}}>فعال‌سازی یا تمدید با کل اعتبار</AmberButton>}
+    <GlassCard className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3 justify-between">
+        <h2>کیف پول رید · {fa(data.days)} روز پرو</h2>
+        {!!data.days && <AmberButton disabled={busy} onClick={async()=>{if(confirm('همهٔ اعتبار برای پلن پرو مصرف شود؟')&&await write('/spend',{}))showToast('درخواست اعمال اعتبار تأیید شد.','success')}}>فعال‌سازی یا تمدید با کل اعتبار</AmberButton>}
+      </div>
+      <p className="text-[var(--text-secondary)]">رید را در چت رسمی همین صفحه انجام دهید. برای بیش از ۵ بیننده، بعد از بررسی رید اعتبار پرو دریافت می‌کنید.</p>
     </GlassCard>
-    {selected && <GlassCard className="space-y-3"><bdi dir="ltr">/host {selected}</bdi>
-      <div className="flex gap-2 flex-wrap">
-        <GlassButton onClick={async()=>{try{await navigator.clipboard.writeText('/host '+selected);showToast('فرمان کپی شد.','info')}catch{showToast('کپی نشد. فرمان را دستی کپی کنید.','error')}}}>کپی فرمان</GlassButton>
-        <a target="_blank" rel="noreferrer" href={'https://kick.com/'+encodeURIComponent(session.channel)}>باز کردن چت کانال ↗</a>
-        <AmberButton disabled={busy} onClick={async()=>{if(await write('',{target:selected})) choose('')}}>رید را انجام دادم، ثبت برای بررسی</AmberButton>
-        <GlassButton onClick={()=>choose('')}>انصراف</GlassButton>
-      </div></GlassCard>}
-    <input className={field} value={search} onChange={e=>filter(e.target.value)} placeholder="جست‌وجوی کانال زنده یا بازی"/>
-    {!data.items.length && <p>کانال زنده‌ای با وضعیت تازه پیدا نشد.</p>}
-    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{data.items.filter(d=>(d.slug+' '+d.category).toLowerCase().includes(search.toLowerCase())).map(d=>
-      <GlassCard key={d.slug} className={d.pro?'bg-gradient-to-l from-amber-400/15 to-transparent':''}>
-        {d.pro && <strong className="text-[var(--accent-ink)]">✦ پیشنهاد پاتوق · پرو</strong>}
-        <h2 dir="ltr" className="text-right">{d.slug}</h2><p>{d.category || 'دسته نامشخص'} · {d.viewers==null?'تعداد نامشخص':fa(d.viewers)+' بیننده'}</p>
-        <GlassButton onClick={()=>{choose(d.slug);window.scrollTo({top:0})}}>انتخاب مقصد</GlassButton>
-      </GlassCard>)}</div>
-    <GlassCard><h2>درخواست‌های من</h2>{data.history.map(r=><p key={r.created_at}>{date(r.created_at)} · <bdi>{r.target}</bdi> · {r.state==='pending'?'در انتظار بررسی':r.state==='verified'?fa(r.credit)+' روز':'تأیید نشد'}</p>)}</GlassCard>
+    {selected && <GlassCard className="grid md:grid-cols-2 gap-4">
+      <div className="space-y-3">
+        <h2>رید به <bdi>{selected}</bdi></h2>
+        {current && <RaidPreview stream={current}/>}
+        {(!current || data.stale) && <SurfaceState compact kind="error" title="زنده بودن این مقصد دیگر تأیید نمی‌شود."/>}
+        <p>فرمان را در چت کیک با حساب صاحب کانال بفرستید و رید را تأیید کنید. کیک حداقل ۵ بیننده می‌خواهد.</p>
+        <code dir="ltr" className="block glass-panel p-3 text-left select-all">{command}</code>
+        <div className="flex gap-2 flex-wrap">
+          <AmberButton disabled={!current || data.stale} onClick={async()=>{
+            try{await navigator.clipboard.writeText(command);copy(true)}
+            catch{showToast('کپی خودکار انجام نشد. فرمان را دستی کپی کنید.','error')}
+          }}>{copied?'کپی شد، در چت بفرستید':'کپی فرمان رید'}</AmberButton>
+          <GlassButton onClick={()=>choose('')}>بازگشت به فهرست</GlassButton>
+        </div>
+        <p className="text-xs text-[var(--text-secondary)]">اگر چت باز نشد یا به حساب متصل نیست، <a className="underline text-[var(--accent-ink)]" target="_blank" rel="noreferrer" href={chat}>چت کیک را در پنجرهٔ جدا باز کنید</a>.</p>
+      </div>
+      <div className="space-y-3">
+        <iframe title="چت رسمی کانال برای رید" className="w-full rounded-2xl h-[48dvh] min-h-72 bg-black"
+          referrerPolicy="no-referrer" src={chat}/>
+        <GlassButton disabled={busy || !current || data.stale} onClick={async()=>{
+          if(confirm('رید در کیک تأیید شد و درخواست بررسی اعتبار ثبت شود؟') && await write('',{target:selected}))choose('')
+        }}>رید را انجام دادم، ثبت برای بررسی</GlassButton>
+      </div>
+    </GlassCard>}
+    <div className="flex gap-3 flex-wrap items-center">
+      <h2 className="font-bold">پخش‌های فارسی · {fa(visible.length)}</h2>
+      <input className="glass-input basis-full order-last sm:order-none sm:flex-1 rounded-xl p-3" value={search} onChange={e=>filter(e.target.value)} placeholder="جست‌وجوی کانال، عنوان یا بازی"/>
+      <GlassButton disabled={busy} onClick={read}>به‌روزرسانی</GlassButton>
+    </div>
+    {data.checked_at && <p className="text-xs text-[var(--text-secondary)]">آخرین دریافت · {date(data.checked_at)}</p>}
+    {data.stale && <SurfaceState compact kind="error" title="فهرست زنده به‌روز نشد. تا دریافت اطلاعات تازه، انتخاب مقصد متوقف است." onAction={read}/>}
+    {!visible.length && !data.stale && <SurfaceState title={search?'مقصدی با این جست‌وجو پیدا نشد.':'پخش زندهٔ فارسی پیدا نشد.'}/>}
+    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      {visible.map(d=><GlassCard key={d.slug} padding="p-3" className="space-y-3">
+        <RaidPreview stream={d}/>
+        <div className="flex gap-3 items-center px-1">
+          {d.avatar && <img loading="lazy" className="size-10 rounded-full" referrerPolicy="no-referrer" src={d.avatar} alt="" onError={e=>{e.currentTarget.hidden=true}}/>}
+          <div className="min-w-0"><h3 className="font-bold truncate"><bdi>{d.slug}</bdi></h3>
+            <p className="text-xs text-[var(--text-secondary)]"><bdi>{d.category||'بازی نامشخص'}</bdi></p></div>
+        </div>
+        <p className="px-1 line-clamp-2 min-h-12 leading-6" title={d.title||''}><bdi>{d.title||'بدون عنوان'}</bdi></p>
+        <GlassButton className="w-full" disabled={data.stale} onClick={()=>{choose(d.slug);copy(false);window.scrollTo({top:0})}}>انتخاب مقصد</GlassButton>
+      </GlassCard>)}
+    </div>
+    <GlassCard><h2>درخواست‌های من</h2>
+      {!data.history.length && <p>هنوز درخواستی ثبت نشده است.</p>}
+      {data.history.map(r=><p key={r.created_at}>{date(r.created_at)} · <bdi>{r.target}</bdi> · {r.state==='pending'?'در انتظار بررسی':r.state==='verified'?fa(r.credit)+' روز':'تأیید نشد'}</p>)}
+    </GlassCard>
   </div>
 }
 
