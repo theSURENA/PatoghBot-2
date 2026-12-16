@@ -86,8 +86,9 @@ test('twitchfarsi full fetch: one Livewire update returns the whole directory', 
   assert.equal(updateBody.components[0].updates.amount, 10000);
   assert.match(cookieSent, /fictional_session=xyz/);
   const list = directory.listDirectory({});
-  assert.equal(list.counts.total, 3);
-  assert.equal(list.items.find((i) => i.slug === 'fictional_alpha').tf_followers, undefined, 'twitch stats never leave the server (batch 7)');
+  assert.equal(list.counts.total, 0, 'none verified yet: nothing listed');
+  assert.equal(list.counts.unknown, 3);
+  assert.ok(!JSON.stringify(list).includes('tf_followers'), 'twitch stats never leave the server');
 });
 
 test('enrichment queue: learns kick slug, marks checked, no refetch while fresh', async () => {
@@ -109,7 +110,7 @@ test('enrichment queue: learns kick slug, marks checked, no refetch while fresh'
   assert.ok(alpha, 'row re-keyed by kick slug');
   assert.equal(alpha.kick_url, 'https://kick.com/fictional_alpha_kick');
   const beta = list.items.find((i) => i.slug === 'fictional_beta');
-  assert.equal(beta.kick_url, null, 'no kick slug invented');
+  assert.equal(beta, undefined, 'unverified row not listed, no kick slug invented');
   assert.equal(list.counts.with_kick_slug, 1);
   assert.equal(list.counts.profiles_pending, 0);
 

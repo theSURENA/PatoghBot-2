@@ -400,7 +400,7 @@ let guestIndex = new Map();
 function refreshGuestIndex() {
   try {
     const rows = db.prepare(
-      'SELECT slug, is_live, last_viewers FROM directory_streamers WHERE kick_url IS NOT NULL OR manual_badge=1',
+      'SELECT slug, is_live, last_viewers FROM directory_streamers WHERE kick_url IS NOT NULL',
     ).all();
     const next = new Map();
     for (const r of rows) {
@@ -853,8 +853,6 @@ function formatRow(r) {
     platform_links: parseJson(r.platform_links, {}),
     is_live: Boolean(r.is_live),
     viewers: r.is_live ? (Number(r.last_viewers) || 0) : null,
-    category: r.last_category || null,
-    title: r.last_title || null,
     first_seen: r.first_seen,
     last_seen_live: r.last_seen_live || null,
     live_checked_at: r.live_checked_at || null,
@@ -871,38 +869,48 @@ function formatRow(r) {
 
 function listDirectory({ q = '', limit = 300 } = {}) {
   const n = Math.max(1, Math.min(500, Number(limit) || 300));
+  // Directory = Persian streamers with evidence only (confirmed kick_url).
+  // Unverified rows stay for cross-matching but are never listed/badged.
+  // SQL-side filter/limit keeps this fast as the raw table grows.
+  const needle = String(q || '').trim().toLowerCase();
+  const excl = [...EXCLUDED_SLUGS];
+  const where = ['d.kick_url IS NOT NULL', `d.slug NOT IN (${excl.map(() => '?').join(',')})`];
+  const params = [...excl];
+  if (needle) { where.push('(lower(d.slug) LIKE ? OR lower(d.display_name) LIKE ?)'); params.push(`%${needle}%`, `%${needle}%`); }
   const rows = db.prepare(`
     SELECT d.*, c.id AS registered_channel_id, c.plan AS registered_plan
     FROM directory_streamers d
     LEFT JOIN channels c ON lower(c.slug) = d.slug
-    ORDER BY d.is_live DESC, COALESCE(d.last_viewers, 0) DESC, (d.kick_url IS NOT NULL) DESC, COALESCE(d.last_seen_live, 0) DESC, d.display_name ASC
-  `).all();
-  const visibleRows = rows.filter((r) => !isExcluded(r.slug));
-  const needle = String(q || '').trim().toLowerCase();
-  const filtered = needle
-    ? visibleRows.filter((r) => `${r.slug} ${r.display_name}`.toLowerCase().includes(needle))
-    : visibleRows;
-  const weekAgo = Date.now() - WEEK_MS;
-  const verified = visibleRows.filter((r) => r.kick_url).length;
+    WHERE ${where.join(' AND ')}
+    ORDER BY d.is_live DESC, COALESCE(d.last_viewers, 0) DESC, COALESCE(d.last_seen_live, 0) DESC, d.display_name ASC
+    LIMIT ?
+  `).all(...params, n);
+  const agg = db.prepare(`
+    SELECT COUNT(*) AS total,
+      COALESCE(SUM(CASE WHEN kick_url IS NOT NULL THEN 1 ELSE 0 END), 0) AS verified,
+      COALESCE(SUM(CASE WHEN kick_url IS NOT NULL AND is_live = 1 THEN 1 ELSE 0 END), 0) AS live_now,
+      COALESCE(SUM(CASE WHEN kick_url IS NOT NULL AND last_seen_live >= ? THEN 1 ELSE 0 END), 0) AS seen_live_week
+    FROM directory_streamers WHERE slug NOT IN (${excl.map(() => '?').join(',')})
+  `).get(Date.now() - WEEK_MS, ...excl);
+  const totalAll = Number(agg.total) || 0;
+  const verified = Number(agg.verified) || 0;
   const pending = profilesPending();
   const profilesState = syncState('profiles');
   const backoffLeftMs = profilesState.backoff_until && profilesState.backoff_until > Date.now()
     ? profilesState.backoff_until - Date.now() : 0;
-  // Rough ETA at the current polite rate (one chunk per interval),
-  // plus any active rate-limit backoff. Labelled approximate in the UI.
   const ratePerMin = ENRICH_CHUNK / (ENRICH_INTERVAL_MS / 60e3);
   const counts = {
-    live_now: visibleRows.filter((r) => r.is_live).length,
-    total: visibleRows.length,
-    registered: visibleRows.filter((r) => r.registered_channel_id).length,
+    live_now: Number(agg.live_now) || 0,
+    total: verified,
+    registered: rows.filter((r) => r.registered_channel_id).length,
     with_kick_slug: verified,
     verified,
-    unknown: visibleRows.length - verified,
-    seen_live_week: visibleRows.filter((r) => r.last_seen_live && r.last_seen_live >= weekAgo).length,
+    unknown: totalAll - verified,
+    seen_live_week: Number(agg.seen_live_week) || 0,
     profiles_pending: pending,
     enrichment: {
       pending,
-      checked: visibleRows.filter((r) => r.profile_checked_at).length,
+      checked: verified,
       rate_per_min: ratePerMin,
       eta_minutes: pending ? Math.ceil(pending / ratePerMin + backoffLeftMs / 60e3) : 0,
       backoff_until: backoffLeftMs ? profilesState.backoff_until : null,
@@ -911,8 +919,8 @@ function listDirectory({ q = '', limit = 300 } = {}) {
     },
   };
   return {
-    items: filtered.slice(0, n).map(formatRow),
-    total: filtered.length,
+    items: rows.map(formatRow),
+    total: verified,
     counts,
     sync: {
       kick: syncState('kick'),

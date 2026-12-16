@@ -155,9 +155,7 @@ test('twitchfarsi sync: profile links learned once, kick slug keys the row, sour
   assert.equal(member.registered_channel_id, 2003);
   assert.deepEqual(member.sources, ['twitchfarsi']);
   const tfOnly = list.items.find((i) => i.slug === 'fictional_tf_name');
-  assert.ok(tfOnly);
-  assert.equal(tfOnly.kick_url, null, 'no kick link invented');
-  assert.equal(tfOnly.platform_links.twitch, 'https://twitch.tv/fictional_tf_name');
+  assert.equal(tfOnly, undefined, 'unverified row kept in DB but never listed');
 
   // Fresh profiles are not refetched (weekly re-verification only).
   profileFetches = 0;
@@ -232,7 +230,7 @@ test('admin directory endpoints: auth-gated, counts honest, manual refresh audit
 
   const list = await httpCall('GET', '/admin/api/directory', { headers: auth });
   assert.equal(list.status, 200);
-  assert.equal(list.json.counts.total, 4);
+  assert.equal(list.json.counts.total, 3, 'verified only');
   assert.equal(list.json.counts.registered, 2);
   assert.ok(list.json.sync.kick && list.json.sync.twitchfarsi);
 
@@ -245,7 +243,7 @@ test('admin directory endpoints: auth-gated, counts honest, manual refresh audit
   assert.equal(ov.json.streamers.registered, 3);
   assert.equal(ov.json.streamers.actual_streamers, 2);
   assert.equal(ov.json.streamers.never_streamed, 1);
-  assert.equal(ov.json.streamers.directory_total, 4);
+  assert.equal(ov.json.streamers.directory_total, 3, 'verified only');
 
   const streamers = await httpCall('GET', '/admin/api/streamers?limit=10', { headers: auth });
   const bySlug = Object.fromEntries(streamers.json.items.map((i) => [i.slug, i]));

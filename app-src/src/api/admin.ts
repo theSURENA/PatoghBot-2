@@ -301,8 +301,8 @@ export const adminApi = {
       manualBadge: !!d.manual_badge,
       handle: d.slug || '',
       displayName: d.display_name || d.slug || '',
-      platform: !d.kick_url && Array.isArray(d.sources) && d.sources.includes('twitchfarsi') ? 'twitch' : 'kick',
-      category: d.category || '',
+      platform: 'kick',
+      category: '',
       isLive: !!d.is_live,
       updatedAt: faWhen(d.last_seen_live || d.live_checked_at || 0),
     })) };

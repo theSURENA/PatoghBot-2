@@ -85,8 +85,8 @@ test('tf-live sync verifies kick entries immediately, others stay pending, DB gu
   assert.ok(one.last_seen_live > 0, 'seen live stamped');
   assert.equal(one.last_viewers, 123);
   const two = list.items.find((i) => i.slug === 'fictional_live_two');
-  assert.equal(two.verified, false);
-  assert.equal(two.profile_checked_at, null, 'no kick link: stays in enrichment queue');
+  assert.equal(two, undefined, 'unverified rows are never listed');
+  assert.equal(directory.guestInfo('fictional_live_two'), null, 'unverified rows never badged');
   assert.equal(directory.guestInfo('fictional_live_one_kick').slug, 'fictional_live_one_kick', 'guest badge sees verified');
 
   const r2 = await directory.syncTfLive();
@@ -122,16 +122,16 @@ test('cross-match: exact display-name match verifies; ambiguous and stale do not
   assert.equal(bySlug.get('fictional_space_name').verified, true);
   assert.equal(bySlug.get('fictional_match_me').profile_checked_at, null,
     'cross-match is provisional: profile fetch still confirms later');
-  assert.ok(bySlug.get('fictional_tf_dup_a'), 'ambiguous candidate untouched');
-  assert.equal(bySlug.get('fictional_tf_dup_a').verified, false);
-  assert.equal(bySlug.get('fictional_tf_stale').verified, false, 'stale kick slug not trusted');
+  assert.equal(bySlug.get('fictional_tf_dup_a'), undefined, 'ambiguous candidate not listed');
+  assert.equal(bySlug.get('fictional_tf_stale'), undefined, 'stale/unverified not listed');
   assert.equal(directory.nameKey('  @Fictional Name '), 'fictional_name');
   assert.equal(directory.nameKey('نام فارسی'), '');
 });
 
 test('listDirectory: verified/unknown counts + enrichment ETA, and no twitch stats in payload', () => {
   const list = directory.listDirectory({ limit: 500 });
-  assert.equal(list.counts.verified + list.counts.unknown, list.counts.total);
+  assert.equal(list.counts.total, list.counts.verified, 'listed total = verified only');
+  assert.ok(list.items.every((i) => i.verified && !('category' in i)), 'only verified, no category');
   assert.ok(list.counts.verified >= 3);
   assert.ok(list.counts.unknown >= 3);
   assert.ok(list.counts.enrichment.pending > 0);
