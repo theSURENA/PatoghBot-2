@@ -68,7 +68,7 @@ function request(method, pathname, token, body) {
 
 const jsonBody = (response) => JSON.parse(response.body);
 
-test('فروشگاه و درخواست خرید در هر کانال جداست و لغو فقط یک‌بار امتیاز را برمی‌گرداند', async () => {
+test('فروشگاه و درخواست خرید در هر کانال جداست و لغو فقط یک‌بار سکه را برمی‌گرداند', async () => {
   const created = await request('POST', '/api/rewards', sessions[A], {
     name: 'درخواست آهنگ', description: 'یک آهنگ برای پخش بعدی', cost_points: 15,
   });
@@ -81,11 +81,11 @@ test('فروشگاه و درخواست خرید در هر کانال جداست 
   const crossChannelEdit = await request('PATCH', `/api/rewards/${rewardId}`, sessions[B], { enabled: false });
   assert.equal(crossChannelEdit.status, 404);
   await bot.runCommand(B, { id: 8112, username: 'viewer-b' }, '!shop');
-  assert.equal(sent.at(-1).content, 'فروشگاه امتیازی فعلاً خالی است');
+  assert.equal(sent.at(-1).content, 'فروشگاه سکه‌ای فعلاً خالی است');
   assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(B, 8112).points, 5);
 
   await bot.runCommand(A, { id: 8111, username: 'viewer-a' }, '!shop');
-  assert.match(sent.at(-1).content, new RegExp(`${rewardId}\\. درخواست آهنگ — 15 امتیاز`));
+  assert.match(sent.at(-1).content, new RegExp(`${rewardId}\\. درخواست آهنگ — 15 سکه`));
   await bot.runCommand(A, { id: 8111, username: 'viewer-a' }, `!buy ${rewardId}`);
   assert.match(sent.at(-1).content, /درخواست «درخواست آهنگ» ثبت شد/);
   assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(A, 8111).points, 25);
@@ -143,14 +143,14 @@ test('موجودی فروشگاه: خرید آخر موجودی را صفر می
   assert.equal(rewards.setStock(A, rewardId, null), null);
 });
 
-test('فروشگاه هزینه‌ی نامعتبر و خرید بدون امتیاز کافی را نمی‌پذیرد', async () => {
+test('فروشگاه هزینه‌ی نامعتبر و خرید بدون سکه کافی را نمی‌پذیرد', async () => {
   const invalid = await request('POST', '/api/rewards', sessions[A], { name: 'نامعتبر', cost_points: 0 });
   assert.equal(invalid.status, 400);
   const expensive = await request('POST', '/api/rewards', sessions[B], { name: 'گران', cost_points: 20 });
   assert.equal(expensive.status, 200);
   const rewardId = jsonBody(expensive).id;
   await bot.runCommand(B, { id: 8112, username: 'viewer-b' }, `!buy ${rewardId}`);
-  assert.match(sent.at(-1).content, /امتیاز کافی نیست/);
+  assert.match(sent.at(-1).content, /سکه کافی نیست/);
   assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(B, 8112).points, 5);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM reward_redemptions WHERE channel_id = ?').get(B).count, 0);
 });

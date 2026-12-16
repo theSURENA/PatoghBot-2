@@ -260,13 +260,20 @@ export function ChatMessageText({
   compact?: boolean;
 }) {
   // Supports both `[emote:37226:KEKW]` Kick format and bare emote codes like `KEKW`, `PogU`, `PatoghFire`
-  const tokenRegex = /(\[emote:\d+:[^\]]+\]|\b(?:KEKW|PogU|LULW|OMEGALUL|pepeLaugh|Sadge|catJAM|EZ|HYPERS|monkaS|GG|KickHeart|PatoghFire|PatoghChai|PatoghGold|Kappa)\b)/g;
+  const tokenRegex = /(https?:\/\/[^\s<>]+|kick\.com\/[\w-]+|\[emote:\d+:[^\]]+\]|\b(?:KEKW|PogU|LULW|OMEGALUL|pepeLaugh|Sadge|catJAM|EZ|HYPERS|monkaS|GG|KickHeart|PatoghFire|PatoghChai|PatoghGold|Kappa)\b)/g;
   const parts = text.split(tokenRegex);
 
   return (
     <>
       {parts.map((part, idx) => {
         if (!part) return null;
+        if (/^(https?:\/\/|kick\.com\/)/i.test(part)) {
+          try {
+            const url = new URL(part.startsWith('kick.com/') ? 'https://'+part : part);
+            return <a key={idx} href={url.href} target="_blank" rel="noopener noreferrer" dir="ltr"
+              className="inline-flex max-w-full items-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 font-bold text-[var(--accent-ink)] break-all">↗ {url.hostname==='kick.com' ? 'کانال '+url.pathname.slice(1) : url.hostname}</a>;
+          } catch {return part}
+        }
         if (part.startsWith('[emote:') && part.endsWith(']')) {
           const inner = part.slice(7, -1);
           const [id, name = 'Emote'] = inner.split(':');

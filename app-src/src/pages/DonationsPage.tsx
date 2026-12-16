@@ -1,3 +1,4 @@
+import { PrivateInput } from '../components/PrivateInput';
 import { SupportLinks } from '../components/SupportLinks';
 import React, { useMemo, useState } from 'react';
 import {
@@ -67,7 +68,7 @@ export function DonationsPage() {
     donationGoal,
     donations,
     updateDonationGoal,
-    submitDonofaApiKey,
+    submitDonofaApiKey, submitReymitToken, setDonationPlatform,
     syncDonofaNow,
     resetCurrentStreamDonations,
     session, addDemoDonation,
@@ -77,6 +78,7 @@ export function DonationsPage() {
   const [goalTarget, setGoalTarget] = useState(donationGoal.targetAmount);
   React.useEffect(() => setGoalTitle(donationGoal.title), [donationGoal.title]);
   React.useEffect(() => setGoalTarget(donationGoal.targetAmount), [donationGoal.targetAmount]);
+  const [reymitKey, setReymitKey] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [syncing, setSyncing] = useState(false);
 
@@ -96,7 +98,7 @@ export function DonationsPage() {
 
   const pct = Math.min(
     100,
-    Math.round((donationGoal.currentAmount / Math.max(1, donationGoal.targetAmount)) * 100)
+    donationGoal.targetAmount <= 0 ? 0 : Math.round((donationGoal.currentAmount / Math.max(1, donationGoal.targetAmount)) * 100)
   );
 
   const handleSaveGoal = async (e: React.FormEvent) => {
@@ -106,8 +108,7 @@ export function DonationsPage() {
 
   const handleKeySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await submitDonofaApiKey(apiKey);
-    setApiKey('');
+    if (await submitDonofaApiKey(apiKey)) setApiKey('');
   };
 
   const handleSync = async () => {
@@ -140,12 +141,12 @@ export function DonationsPage() {
               <span>{donationGoal.title}</span>
               <span className="text-[var(--accent-ink)] tabular-nums">{formatFaNumber(pct)}٪</span>
             </div>
-            <div className="h-3 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+            <div role="progressbar" aria-label="پیشرفت هدف" aria-valuenow={pct} className="h-5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
               <div
                 className="h-full rounded-full transition-all"
                 style={{
                   width: `${pct}%`,
-                  background: 'linear-gradient(90deg, #FFC966, #F5B544)',
+                  background: 'linear-gradient(90deg, var(--accent-bright), var(--accent), #d87c42)',
                 }}
               />
             </div>
@@ -154,7 +155,8 @@ export function DonationsPage() {
               <span>هدف: {formatToman(donationGoal.targetAmount)}</span>
             </div>
             <div className="text-[11px] text-[var(--text-muted)]">
-              آخرین همگام‌سازی: {donationGoal.lastSyncedAt}
+              <strong className="block text-lg text-[var(--accent-ink)]">{!donationGoal.targetAmount ? 'یک هدف مشخص کن' : donationGoal.currentAmount >= donationGoal.targetAmount ? 'به هدف رسیدی!' : formatToman(donationGoal.targetAmount - donationGoal.currentAmount) + ' تا هدف'}</strong>
+              آخرین همگام‌سازی: {donationGoal.lastSyncedAt || 'هنوز انجام نشده'}
             </div>
           </div>
 
@@ -189,7 +191,7 @@ export function DonationsPage() {
           </form>
         </GlassCard>
 
-        {/* Secure Donofa Key Form */}
+        {session.role !== 'moderator' && <>
         <GlassCard className="lg:col-span-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
@@ -215,7 +217,7 @@ export function DonationsPage() {
           </p>
 
           <form onSubmit={handleKeySubmit} className="space-y-3">
-            <input
+            <PrivateInput
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
@@ -227,7 +229,20 @@ export function DonationsPage() {
               ارسال امن کلید به سرور
             </AmberButton>
           </form>
-        </GlassCard>
+          <form className="border-t border-white/10 pt-4 space-y-3" onSubmit={async e => {
+            e.preventDefault();
+            if (await submitReymitToken(reymitKey)) setReymitKey('');
+          }}>
+            <h2>کلید API ریمیت · {donationGoal.hasReymitTokenConfigured ? 'ثبت شده' : 'ثبت نشده'}</h2>
+            <PrivateInput dir="ltr" required placeholder="کلید API ریمیت" className="glass-input p-3 rounded-xl w-full" value={reymitKey} onChange={e => setReymitKey(e.target.value)} />
+            <AmberButton type="submit" className="w-full text-xs">بررسی و ثبت ریمیت</AmberButton>
+          </form>
+          <label className="flex items-center justify-between gap-2">منبع دونیت
+            <select className="glass-input p-2 rounded-xl" value={donationGoal.platform} onChange={e=>setDonationPlatform(e.target.value as typeof donationGoal.platform)}>
+              <option value="donofa">دونوفا</option><option value="reymit">ریمیت</option><option value="both">هر دو</option>
+            </select>
+          </label>
+        </GlassCard></>}
       </div>
 
       {/* NEW SECTION: Current Stream Donations (دونیت‌های این استریم) */}

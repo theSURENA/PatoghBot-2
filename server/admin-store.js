@@ -17,7 +17,7 @@ const DEFAULT_FLAGS = [
   { key: 'telegram_bot', label: 'ربات تلگرام و اتاق کنترل تلگرام', category: 'اتصال', description: 'ربات تلگرام، دستورها، گزارش پایان استریم و Mini App تلگرام', enabled: true },
   { key: 'song_queue', label: 'صف آهنگ', category: 'امکانات', description: 'مدیریت صف آهنگ از داشبورد، اتاق کنترل و تلگرام', enabled: true },
   { key: 'tts', label: 'تبدیل متن به گفتار (TTS)', category: 'آینده', description: 'پخش صوتی پیام یا دونیت (در دست توسعه)', enabled: false },
-  { key: 'loyalty', label: 'امتیاز، سطح و فروشگاه وفاداری', category: 'وفاداری', description: 'محاسبه امتیاز چت، XP، استریک، بلیت و جوایز', enabled: true },
+  { key: 'loyalty', label: 'سکه، سطح و فروشگاه وفاداری', category: 'وفاداری', description: 'محاسبه سکه چت، XP، استریک، بلیت و جوایز', enabled: true },
   { key: 'timers', label: 'تایمرهای دوره‌ای و یادآور', category: 'خودکار', description: 'ارسال زمان‌بندی‌شده پیام‌ها و !تایمر', enabled: true },
   { key: 'greeting', label: 'خوش‌آمدگویی شروع استریم', category: 'خودکار', description: 'ارسال پیام خودکار هنگام آنلاین‌شدن کانال', enabled: true },
   { key: 'filters', label: 'فیلترهای نظارت چت', category: 'مادریشن', description: 'علامت‌گذاری لینک، واژه‌های ممنوع و پیام‌های تکراری', enabled: true },

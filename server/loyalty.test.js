@@ -90,8 +90,8 @@ test('points API: award/getBalance/history per channel, leaderboard fully Englis
   assert.equal(history.length, 1);
   assert.deepEqual({ delta: history[0].delta, type: history[0].type }, { delta: 120, type: 'bonus' });
 
-  assert.throws(() => points.awardPoints(102, 301, 'alice', 0), /مقدار امتیاز/);
-  assert.throws(() => points.awardPoints(102, 301, 'alice', -5), /مقدار امتیاز/);
+  assert.throws(() => points.awardPoints(102, 301, 'alice', 0), /مقدار سکه/);
+  assert.throws(() => points.awardPoints(102, 301, 'alice', -5), /مقدار سکه/);
 
   // Leaderboard: English only, Latin digits, bot excluded, ties by last_seen.
   const board = points.leaderboard(102, 'points', 5);

@@ -218,7 +218,9 @@ async function onChat(channel, p) {
   }
   const flagged = reasons.length ? 1 : 0;
   const flagReason = reasons.length ? [...new Set(reasons)].join('، ') : null;
-  const isCommand = !isExternalBot && content.startsWith(settings.prefix) ? 1 : 0;
+  const isEntry = !isExternalBot && content.length <= 34 && settings.features?.raffles_polls !== false &&
+    db.prepare("SELECT keyword FROM raffles WHERE channel_id=? AND status='open' ORDER BY id DESC LIMIT 1").get(channel.id)?.keyword.toLowerCase() === content.trim().toLowerCase();
+  const isCommand = !isExternalBot && (content.startsWith(settings.prefix) || isEntry) ? 1 : 0;
   const knownStreamer = !isExternalBot && isKnownStreamer(s.user_id, s.username);
   const badges = knownBots.normalizeBadges(rawBadges, {
     channelId: channel.id,
@@ -317,6 +319,8 @@ async function onChat(channel, p) {
       }
       next.streak_days = missedLiveSession ? 1 : (u.streak_day ? u.streak_days + 1 : 1);
       next.streak_day = today;
+      const bonus = settings.daily_bonus;
+      if (Number.isInteger(bonus) && bonus > 0 && bonus <= 10000) next.points += bonus;
     }
     let watchProgress = Number(u.watch_progress_ms) || 0;
     if (session) {
@@ -324,14 +328,14 @@ async function onChat(channel, p) {
       if (participant.changes) watchProgress = 0;
       else {
         const activeGap = Math.max(0, Math.min(now - u.last_seen, 2 * 60e3));
+        // Preserve sub-minute visits and cap idle gaps at the active-chat window.
+        next.watch_minutes += Math.floor((watchProgress % 60000 + activeGap) / 60000);
         watchProgress += activeGap;
         const earned = Math.floor(watchProgress / (10 * 60e3));
         next.watch_tickets += earned;
         watchProgress %= 10 * 60e3;
       }
-      if (u.last_seen >= session.started_at) {
-        next.watch_minutes += Math.min(60, Math.floor(Math.max(0, now - u.last_seen) / 60000));
-      }
+
     } else watchProgress = 0;
     const saveUserActivity = db.transaction(() => {
       const earned = next.points - u.points;
@@ -358,7 +362,7 @@ async function onChat(channel, p) {
   try { require('./presence').recordChatActivity({ channelId: channel.id, userId: s.user_id, username: s.username }); } catch {}
 
   if (isCommand) {
-    await bot.runCommand(channel.id, { id: s.user_id, username: s.username, badges }, content)
+    await bot.runCommand(channel.id, { id: s.user_id, username: s.username, badges }, isEntry ? settings.prefix + 'enter' : content)
       .catch((e) => log('warn', 'bot', e.message, channel.id));
   }
 }

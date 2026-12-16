@@ -97,6 +97,9 @@ function resolveConfigFromQuery(fallback: ObsDockConfig): ObsDockConfig {
   const hidden = new Set((params.get('hide') || '').split(',').filter(Boolean));
 
   return {
+    family: params.get('family') === 'system' ? 'system' : params.get('family') === 'serif' ? 'serif' : 'dastkhat',
+    lineHeight: Math.min(2.4,Math.max(1.25,Number(params.get('spacing'))||1.75)),
+    bold: params.get('bold')==='1',
     theme: theme && THEME_STYLES[theme] ? theme : fallback.theme,
     accentColor: accent || fallback.accentColor,
     fontSize: Number.isFinite(font) && font >= 11 && font <= 18 ? font : fallback.fontSize,
@@ -329,23 +332,32 @@ export function ObsMonitorDockPreview({
 
   const effectiveEvents = useMemo<StreamEvent[]>(() => {
     if (!isMonitor) return events;
-    // /api/monitor/data has no event feed; surface only the real last
-    // donation instead of preview events.
-    if (!latestDonation) return [];
-    return [
-      {
-        id: latestDonation.id,
-        type: 'donation',
-        title: `دونیت ${latestDonation.donorName}`,
-        detail: latestDonation.message || formatToman(latestDonation.amount),
-        timestamp: monitorLastDonation?.created_at
-          ? formatLocalTimeFa(Number(monitorLastDonation.created_at))
-          : '',
-        amount: latestDonation.amount,
-      },
-    ];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isMonitor, events, latestDonation?.id]);
+    const labels:Record<string,string> = {sub:'ساب تازه',renew:'تمدید ساب',gift:'گیفت ساب',raid:'رید',kicks:'هدیهٔ پلتفرم'};
+    const list = (dockData?.events || []).map((ev:any)=>({
+      id:'ev-'+ev.id,type:ev.type,title:labels[ev.type],at:ev.created_at,
+      detail:ev.username+(ev.amount?' · '+formatFaNumber(ev.amount):''),timestamp:formatLocalTimeFa(ev.created_at)
+    }));
+    if (latestDonation) list.push({id:'don-'+latestDonation.id,type:'donation',title:'دونیت '+latestDonation.donorName,
+      at:monitorLastDonation?.created_at,detail:formatToman(latestDonation.amount),amount:latestDonation.amount,
+      timestamp:monitorLastDonation?.created_at?formatLocalTimeFa(monitorLastDonation.created_at):''});
+    return list.sort((a:any,b:any)=>b.at-a.at);
+  }, [isMonitor, events, dockData]);
+  const seen = useRef<Set<string>|null>(null);
+  const [alerts,queue] = useState<StreamEvent[]>([]);
+  useEffect(()=>{
+    if (!isMonitor || !dockData) return;
+    const prev = seen.current;
+    seen.current = new Set(effectiveEvents.map(e=>e.id));
+    if (!prev) return;
+    const fresh = effectiveEvents.filter(e=>!prev.has(e.id) && (e.at || 0)>Date.now()-90000);
+    if (fresh.length) queue(old=>[...old,...fresh.reverse()].slice(-12));
+  },[dockData,effectiveEvents,isMonitor]);
+  const alert=alerts[0];
+  useEffect(()=>{
+    if(!alert) return;
+    const timer=setTimeout(()=>queue(old=>old.slice(1)),5500);
+    return ()=>clearTimeout(timer);
+  },[alert]);
 
   useEffect(() => {
     if (editingHeader) return;
@@ -645,7 +657,7 @@ export function ObsMonitorDockPreview({
                   ? 'bg-[#F5B544]/14 border border-[#F5B544]/30'
                   : 'hover:bg-black/15'
               }`}
-              style={{ fontSize: `${effective.fontSize}px` }}
+              style={{fontSize:effective.fontSize,lineHeight:effective.lineHeight,fontWeight:effective.bold?700:400,fontFamily:effective.family==='system'?'system-ui':effective.family==='serif'?'serif':'Dastkhat'}}
             >
               <div className="min-w-0 leading-relaxed break-words flex-1">
                 {msg.replyTo && (
@@ -729,6 +741,11 @@ export function ObsMonitorDockPreview({
       }`}
       style={maxWidthPx ? { maxWidth: `${maxWidthPx}px` } : undefined}
     >
+      {alert && <button key={alert.id} role="status" onClick={()=>queue(old=>old.slice(1))}
+        className="absolute inset-x-3 top-[22%] z-50 p-6 rounded-3xl text-center bg-[#191423] text-white border-2 shadow-2xl break-words"
+        style={{borderColor:effective.accentColor}}>
+        <strong className="block text-2xl" style={{color:effective.accentColor}}>{alert.title}</strong>
+        <span className="text-lg">{alert.detail}</span><small className="block mt-3">بستن ×</small></button>}
       {isMonitor && dockError && dockData &&
         <SurfaceState compact kind="error" title="ارتباط قطع شده؛ داده‌ها مربوط به آخرین دریافت است." onAction={loadDockData}/>}
       {/* Header with Live Stream Title, Editable Category, Peak Viewers & Refresh */}

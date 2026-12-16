@@ -86,26 +86,26 @@ const BUILTIN_CATALOG = [
   { key: 'usd', name: 'دلار', aliases: ['usd', 'dollar'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای دلار (تومان) از منبع بازار', example: '!دلار' },
   { key: 'eur', name: 'یورو', aliases: ['eur', 'euro'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای یورو (تومان) از منبع بازار', example: '!یورو' },
   { key: 'fx', name: 'ارز', aliases: ['fx'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'خلاصه نرخ لحظه‌ای دلار، یورو و سکه', example: '!ارز' },
-  { key: 'coin', name: 'سکه', aliases: ['coin'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای سکه امامی و طلای ۱۸ عیار', example: '!سکه' },
+  { key: 'coin', name: 'نرخ‌سکه', aliases: ['coin'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای سکه امامی و طلای ۱۸ عیار', example: '!نرخ‌سکه' },
   { key: 'gold', name: 'طلا', aliases: ['gold'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای گرم طلای ۱۸ عیار (تومان)', example: '!طلا' },
   { key: 'usdt', name: 'تتر', aliases: ['usdt', 'tether'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای تتر (تومان)', example: '!تتر' },
   { key: 'btc', name: 'بیت‌کوین', aliases: ['btc', 'bitcoin', 'بیتکوین'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'قیمت لحظه‌ای بیت‌کوین (تومان و دلار)', example: '!بیت‌کوین' },
   { key: 'eth', name: 'اتریوم', aliases: ['eth', 'ethereum'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'قیمت لحظه‌ای اتریوم (تومان و دلار)', example: '!اتریوم' },
   { key: 'time', name: 'ساعت', aliases: ['time'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'ساعت فعلی ایران به وقت تهران', example: '!ساعت' },
   { key: 'date', name: 'تاریخ', aliases: ['date'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'تاریخ شمسی امروز به وقت تهران', example: '!تاریخ' },
-  { key: 'points', name: 'امتیاز', aliases: ['points'], role: 'all', category: 'وفاداری', description: 'امتیاز و استریک خودتان یا کاربر منشن‌شده', example: '!امتیاز @user' },
-  { key: 'rank', name: 'رتبه', aliases: ['رنک', 'rank'], role: 'all', category: 'وفاداری', description: 'جایگاه فعلی شما در جدول امتیازهای کانال', example: '!رتبه' },
+  { key: 'points', name: 'سکه', aliases: ['points'], role: 'all', category: 'وفاداری', description: 'سکه و استریک خودتان یا کاربر منشن‌شده', example: '!سکه @user' },
+  { key: 'rank', name: 'رتبه', aliases: ['رنک', 'rank'], role: 'all', category: 'وفاداری', description: 'جایگاه فعلی شما در لیدربورد کانال', example: '!رتبه' },
   { key: 'level', name: 'سطح', aliases: ['level'], role: 'all', category: 'وفاداری', description: 'سطح فعلی و XP مورد نیاز تا سطح بعد', example: '!سطح' },
   { key: 'xp', name: 'تجربه', aliases: ['xp'], role: 'all', category: 'وفاداری', description: 'میزان XP و سطح کاربر', example: '!xp' },
   { key: 'streak', name: 'استریک', aliases: ['streak'], role: 'all', category: 'وفاداری', description: 'تعداد شب‌های پیاپی حضور در استریم', example: '!استریک' },
   { key: 'tickets', name: 'بلیت', aliases: ['tickets'], role: 'all', category: 'وفاداری', description: 'تعداد بلیت تماشای فعال در چت', example: '!بلیت' },
   { key: 'watchtime', name: 'تماشا', aliases: ['watchtime'], role: 'all', category: 'وفاداری', description: 'تخمین حضور فعال در چت استریم', example: '!تماشا' },
-  { key: 'top', name: 'برتر', aliases: ['top'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر امتیاز در کانال', example: '!top' },
+  { key: 'top', name: 'برتر', aliases: ['top'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر سکه در کانال', example: '!top' },
   { key: 'topxp', name: 'topxp', aliases: ['toplevel','برترتجربه','برترین‌سطح'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر تجربه و سطح', example: '!topxp' },
   { key: 'topstreak', name: 'topstreak', aliases: ['برتراستریک'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر استریک روزانه', example: '!topstreak' },
   { key: 'topwatchtime', name: 'topwatchtime', aliases: ['برترتماشا'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر حضور فعال', example: '!topwatchtime' },
-  { key: 'give', name: 'انتقال', aliases: ['give'], role: 'all', category: 'وفاداری', description: 'انتقال امتیاز به بیننده دیگر کانال (حداکثر ۱۰۰۰)', example: '!give @user 50' },
-  { key: 'shop', name: 'فروشگاه', aliases: ['shop'], role: 'all', category: 'وفاداری', description: 'مشاهده جایزه‌های امتیازی کانال', example: '!فروشگاه' },
+  { key: 'give', name: 'انتقال', aliases: ['give'], role: 'all', category: 'وفاداری', description: 'انتقال سکه به بیننده دیگر کانال (حداکثر ۱۰۰۰)', example: '!give @user 50' },
+  { key: 'shop', name: 'فروشگاه', aliases: ['shop'], role: 'all', category: 'وفاداری', description: 'مشاهده جایزه‌های سکه‌ای کانال', example: '!فروشگاه' },
   { key: 'buy', name: 'خرید', aliases: ['buy'], role: 'all', category: 'وفاداری', description: 'درخواست خرید جایزه با شماره ردیف', example: '!buy 1' },
   { key: 'status', name: 'وضعیت', aliases: ['status'], role: 'all', category: 'استریم', description: 'خلاصه وضعیت آنلاین/آفلاین، عنوان، کتگوری و بینندگان', example: '!وضعیت' },
   { key: 'goal', name: 'هدف', aliases: ['goal'], role: 'all', category: 'استریم', description: 'پیشرفت فعلی هدف دونیت کانال', example: '!هدف' },
@@ -130,13 +130,13 @@ const BUILTIN_CATALOG = [
   { key: 'joke', name: 'جوک', aliases: ['لطیفه', 'joke'], role: 'all', category: 'تعامل و سرگرمی', description: 'جوک و لطیفه تصادفی استریم', example: '!لطیفه' },
   { key: 'riddle', name: 'معما', aliases: ['riddle'], role: 'all', category: 'تعامل و سرگرمی', description: 'طرح معما و پاسخ با !معما جواب', example: '!معما' },
   { key: 'riddleAnswer', name: 'جواب', aliases: ['جواب', 'answer', 'پاسخ'], role: 'all', category: 'تعامل و سرگرمی', description: 'نمایش جواب معمای فعال کانال', example: '!جواب' },
-  { key: 'trivia', name: 'تریویا', aliases: ['trivia'], role: 'all', category: 'تعامل و سرگرمی', description: 'سؤال اطلاعات عمومی؛ اولین جواب درست ۱۰ امتیاز می‌گیرد', example: '!تریویا' },
+  { key: 'trivia', name: 'تریویا', aliases: ['trivia'], role: 'all', category: 'تعامل و سرگرمی', description: 'سؤال اطلاعات عمومی؛ اولین جواب درست ۱۰ سکه می‌گیرد', example: '!تریویا' },
   { key: 'duel', name: 'دوئل', aliases: ['duel'], role: 'all', category: 'تعامل و سرگرمی', description: 'دوئل تصادفی با یک چتر دیگر', example: '!دوئل @user' },
   { key: 'rps', name: 'سنگ', aliases: ['rps'], role: 'all', category: 'تعامل و سرگرمی', description: 'سنگ، کاغذ، قیچی با ربات', example: '!سنگ سنگ' },
   { key: 'roll', name: 'تاس', aliases: ['roll', 'تاس'], role: 'all', category: 'تعامل و سرگرمی', description: 'تاس تصادفی بین ۱ تا عدد دلخواه (پیش‌فرض ۱۰۰)', example: '!تاس 100' },
-  { key: 'gamble', name: 'شرط', aliases: ['gamble', 'شرط'], role: 'all', category: 'تعامل و سرگرمی', description: 'شرط امتیازی با تاس ۱ تا ۱۰۰ (حداکثر ۱۰۰۰)', example: '!شرط 10' },
+  { key: 'gamble', name: 'شرط', aliases: ['gamble', 'شرط'], role: 'all', category: 'تعامل و سرگرمی', description: 'شرط سکه‌ای با تاس ۱ تا ۱۰۰ (حداکثر ۱۰۰۰)', example: '!شرط 10' },
   { key: 'bug', name: 'باگ', aliases: ['bug', 'گزارش'], role: 'all', category: 'عمومی', description: 'گزارش باگ به تیم پاتوق‌بات با زمینه‌ی چت (برای هر بیننده)', example: '!باگ دستور دلار جواب نمی‌ده' },
-  { key: 'user', name: 'کاربر', aliases: ['user', 'profile', 'پروفایل'], role: 'all', category: 'وفاداری', description: 'کارت پروفایل: امتیاز، رتبه، سطح و استریک', example: '!کاربر @user' },
+  { key: 'user', name: 'کاربر', aliases: ['user', 'profile', 'پروفایل'], role: 'all', category: 'وفاداری', description: 'کارت پروفایل: سکه، رتبه، سطح و استریک', example: '!کاربر @user' },
   { key: 'songrequest', name: 'آهنگ', aliases: ['play', 'sr', 'درخواست‌آهنگ', 'درخواست'], role: 'all', category: 'صف آهنگ', description: 'درخواست آهنگ از یوتیوب با نام یا لینک؛ بهترین نتیجه به صف اضافه می‌شود', example: '!آهنگ نام خواننده نام آهنگ' },
   { key: 'currentsong', name: 'آهنگ‌فعلی', aliases: ['song', 'currentsong', 'الان‌چی‌پخش‌میشه'], role: 'all', category: 'صف آهنگ', description: 'آهنگ در حال پخش و درخواست‌دهنده‌اش', example: '!آهنگ‌فعلی' },
   { key: 'songqueue', name: 'صف‌آهنگ', aliases: ['queue', 'صف', 'songs'], role: 'all', category: 'صف آهنگ', description: 'فهرست صف آهنگ', example: '!صف‌آهنگ' },
@@ -148,8 +148,8 @@ const BUILTIN_CATALOG = [
   { key: 'songstop', name: 'قطع‌آهنگ', aliases: ['songstop'], role: 'moderator', category: 'صف آهنگ', description: 'قطع پخش و خالی‌کردن صف آهنگ (ماد و استریمر)', example: '!قطع‌آهنگ' },
   { key: 'followage', name: 'followage', aliases: ['فالوایج', 'فالوایح', 'ازکی‌فالو'], role: 'all', category: 'استریم', description: 'از کی کانال را فالو کرده‌ای (از رویداد فالو یا اولین حضور در چت)', example: '!followage' },
   { key: 'followers', name: 'فالوورها', aliases: ['followers', 'فالوور'], role: 'all', category: 'استریم', description: 'تعداد فالوورهای کانال', example: '!فالوورها' },
-  { key: 'pdrops', name: 'دراپ', aliases: ['pdrops', 'pointdrop'], role: 'moderator', category: 'تعامل و سرگرمی', description: 'دراپ امتیاز: ماد شروع می‌کند، بیننده‌ها با دستور دریافت می‌گیرند', example: '!دراپ 100 5' },
-  { key: 'bet', name: 'پیش‌بینی', aliases: ['bet', 'prediction'], role: 'all', category: 'تعامل و سرگرمی', description: 'پیش‌بینی با امتیاز: ساخت با ماد، شرط با بیننده‌ها، پرداخت متناسب', example: '!پیش‌بینی 1 50' },
+  { key: 'pdrops', name: 'دراپ', aliases: ['pdrops', 'pointdrop'], role: 'moderator', category: 'تعامل و سرگرمی', description: 'دراپ سکه: ماد شروع می‌کند، بیننده‌ها با دستور دریافت می‌گیرند', example: '!دراپ 100 5' },
+  { key: 'bet', name: 'پیش‌بینی', aliases: ['bet', 'prediction'], role: 'all', category: 'تعامل و سرگرمی', description: 'پیش‌بینی با سکه: ساخت با ماد، شرط با بیننده‌ها، پرداخت متناسب', example: '!پیش‌بینی 1 50' },
   { key: 'joinq', name: 'ورودصف', aliases: ['joinq', 'ورودبه‌صف'], role: 'all', category: 'تعامل و سرگرمی', description: 'ورود به صف بیننده‌ها (بازی با بیننده و…)', example: '!ورودصف' },
   { key: 'leaveq', name: 'خروج‌ازصف', aliases: ['leaveq'], role: 'all', category: 'تعامل و سرگرمی', description: 'خروج از صف بیننده‌ها', example: '!خروج‌ازصف' },
   { key: 'posq', name: 'جای‌صف', aliases: ['posq', 'موقعیت‌صف'], role: 'all', category: 'تعامل و سرگرمی', description: 'جایگاه شما در صف بیننده‌ها', example: '!جای‌صف' },
@@ -510,7 +510,7 @@ function handleGuessCommand(channelId, sender, settings, args) {
       .run(channelId, sender.id);
     db.prepare('INSERT INTO point_transactions (channel_id, kick_user_id, delta, type, note, created_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(channelId, sender.id, 5, 'earn', 'برنده بازی حدس عدد', Date.now());
-    return `آفرین @${sender.username}! عدد درست ${num} بود (${tries} حدس) و ۵ امتیاز گرفتی!`;
+    return `آفرین @${sender.username}! عدد درست ${num} بود (${tries} حدس) و ۵ سکه گرفتی!`;
   }
   return `آفرین @${sender.username}! عدد درست ${num} بود (با ${tries} حدس).`;
 }
@@ -629,12 +629,12 @@ function handleDropCommand(channelId, sender, settings, args) {
   if (sub === 'وضعیت' || sub === 'status') {
     const d = engagement.activeDrop(channelId);
     return d
-      ? `دراپ فعال: ${faN(d.amount)} امتیاز، ${faN(d.claims)} نفر گرفته‌اند؛ برای گرفتن بزن ${settings.prefix}${d.claim_command}`
+      ? `دراپ فعال: ${faN(d.amount)} سکه، ${faN(d.claims)} نفر گرفته‌اند؛ برای گرفتن بزن ${settings.prefix}${d.claim_command}`
       : 'دراپ فعالی نیست.';
   }
   if (sub === 'پایان' || sub === 'stop' || sub === 'تمام') {
     const d = engagement.stopDrop(channelId);
-    return d ? `دراپ تمام شد؛ ${faN(d.claims)} نفر ${faN(d.amount)} امتیاز گرفتند.` : 'دراپ فعالی نیست.';
+    return d ? `دراپ تمام شد؛ ${faN(d.claims)} نفر ${faN(d.amount)} سکه گرفتند.` : 'دراپ فعالی نیست.';
   }
   const amount = Number(args[0]);
   const minutes = Number(args[1]) || 5;
@@ -642,13 +642,13 @@ function handleDropCommand(channelId, sender, settings, args) {
   try {
     const d = engagement.startDrop(channelId, { amount, minutes, claimCommand: claim, by: sender.username });
     realtime.publish(channelId, 'engagement', {});
-    return `🎁 دراپ امتیاز شروع شد! ${faN(d.amount)} امتیاز برای هر نفر؛ تا ${faN(minutes)} دقیقه دیگر بزن ${settings.prefix}${d.claim_command} تا بگیری.`;
+    return `🎁 دراپ سکه شروع شد! ${faN(d.amount)} سکه برای هر نفر؛ تا ${faN(minutes)} دقیقه دیگر بزن ${settings.prefix}${d.claim_command} تا بگیری.`;
   } catch (e) { return e.message; }
 }
 
 function predictionText(pred, settings) {
   const lines = pred.options.map((o, i) =>
-    `${faN(i + 1)}) ${o} — ${faN(pred.pools[i])} امتیاز`);
+    `${faN(i + 1)}) ${o} — ${faN(pred.pools[i])} سکه`);
   return `🔮 پیش‌بینی: ${pred.title}\n${lines.join('\n')}\nشرط: ${settings.prefix}پیش‌بینی شماره گزینه مقدار (مثال: ${settings.prefix}پیش‌بینی 1 50)`;
 }
 
@@ -668,7 +668,7 @@ function handleBetCommand(channelId, sender, settings, args) {
       if (!isMod) return 'بستن پیش‌بینی فقط برای ماد و استریمر است.';
       const pred = engagement.lockPrediction(channelId);
       realtime.publish(channelId, 'engagement', {});
-      return `شرط‌بندی بسته شد. مجموع استخر: ${faN(pred.total_pool)} امتیاز از ${faN(pred.bettors)} نفر.`;
+      return `شرط‌بندی بسته شد. مجموع استخر: ${faN(pred.total_pool)} سکه از ${faN(pred.bettors)} نفر.`;
     }
     if (sub === 'نتیجه' || sub === 'result') {
       if (!isMod) return 'اعلام نتیجه فقط برای ماد و استریمر است.';
@@ -684,7 +684,7 @@ function handleBetCommand(channelId, sender, settings, args) {
       if (!isMod) return 'لغو پیش‌بینی فقط برای ماد و استریمر است.';
       const r = engagement.cancelPrediction(channelId);
       realtime.publish(channelId, 'engagement', {});
-      return `پیش‌بینی لغو شد؛ ${faN(r.total)} امتیاز به ${faN(r.refunded)} نفر برگشت.`;
+      return `پیش‌بینی لغو شد؛ ${faN(r.total)} سکه به ${faN(r.refunded)} نفر برگشت.`;
     }
     if (!args.length || sub === 'وضعیت' || sub === 'status') {
       const pred = engagement.activePrediction(channelId);
@@ -692,7 +692,7 @@ function handleBetCommand(channelId, sender, settings, args) {
     }
     const r = engagement.placeBet(channelId, sender, Number(args[0]) - 1, Number(args[1]));
     realtime.publish(channelId, 'engagement', {});
-    return `@${sender.username} شرطت ثبت شد: ${faN(r.amount)} امتیاز روی «${r.option}». استخر تا الان ${faN(r.prediction.total_pool)} امتیاز.`;
+    return `@${sender.username} شرطت ثبت شد: ${faN(r.amount)} سکه روی «${r.option}». استخر تا الان ${faN(r.prediction.total_pool)} سکه.`;
   } catch (e) { return e.message; }
 }
 
@@ -860,12 +860,12 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
     const target = String(args[0] || '').replace(/^@/, '').replace(/[^a-z0-9_]/gi, '').slice(0, 30);
     if (target) {
       const other = db.prepare('SELECT username, points FROM users WHERE channel_id = ? AND username = ? COLLATE NOCASE').get(channelId, target);
-      return other ? `@${other.username} امتیاز: ${other.points}` : 'برای این کاربر هنوز امتیازی ثبت نشده است';
+      return other ? `@${other.username} سکه: ${other.points}` : 'برای این کاربر هنوز سکه‌ای ثبت نشده است';
     }
-    return `@${sender.username} امتیاز: ${user?.points || 0} | استریک: ${user?.streak_days || 0} روز`;
+    return `@${sender.username} سکه: ${user?.points || 0} | استریک: ${user?.streak_days || 0} روز`;
   }
   if (command === 'rank') {
-    if (!user) return `@${sender.username} هنوز امتیازی در این کانال ثبت نشده است`;
+    if (!user) return `@${sender.username} هنوز سکه‌ای در این کانال ثبت نشده است`;
     const botId = botExclusionId();
     const above = db.prepare(`SELECT COUNT(*) AS n FROM users
       WHERE channel_id = ? AND kick_user_id != ? AND points > ? AND ${knownBots.knownBotExclusionSql().sql}`).get(channelId, botId, user.points, ...knownBots.knownBotExclusionSql().params).n;
@@ -873,7 +873,7 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
       WHERE channel_id = ? AND kick_user_id != ? AND ${knownBots.knownBotExclusionSql().sql}`).get(channelId, botId, ...knownBots.knownBotExclusionSql().params).n;
     const rank = above + 1;
     const level = points.levelOf(user.experience || 0);
-    return `@${sender.username} رتبه #${rank} از ${total} نفر | امتیاز: ${user.points} | سطح ${level}`;
+    return `@${sender.username} رتبه #${rank} از ${total} نفر | سکه: ${user.points} | سطح ${level}`;
   }
   if (command === 'streak') return `@${sender.username} استریک فعلی: ${user?.streak_days || 0} روز`;
   if (command === 'tickets') return `@${sender.username} بلیت تماشا: ${user?.watch_tickets || 0}`;
@@ -965,7 +965,7 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
         fun.clearRiddle();
         const won = awardGamePoints(channelId, sender, settings, 5, 'برنده معما');
         return won
-          ? `آفرین @${sender.username}! جواب درست «${a}» بود و ۵ امتیاز گرفتی!`
+          ? `آفرین @${sender.username}! جواب درست «${a}» بود و ۵ سکه گرفتی!`
           : `آفرین @${sender.username}! جواب درست «${a}» بود.`;
       }
       return `@${sender.username} جواب درست نیست — دوباره حدس بزن!`;
@@ -991,17 +991,17 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
         fun.clearTrivia();
         const won = awardGamePoints(channelId, sender, settings, 10, 'برنده تریویا');
         return won
-          ? `آفرین @${sender.username}! جواب درست «${a}» بود و ۱۰ امتیاز گرفتی!`
+          ? `آفرین @${sender.username}! جواب درست «${a}» بود و ۱۰ سکه گرفتی!`
           : `آفرین @${sender.username}! جواب درست «${a}» بود.`;
       }
       return `@${sender.username} جواب درست نیست — دوباره حدس بزن!`;
     }
     if (fun.currentTrivia) {
-      return `تریویا: ${fun.currentTrivia.q} — هرکی اول جواب درست بده ۱۰ امتیاز می‌گیره!`;
+      return `تریویا: ${fun.currentTrivia.q} — هرکی اول جواب درست بده ۱۰ سکه می‌گیره!`;
     }
     const q = fun.triviaQuestion();
     if (!q) return 'سؤال تریویا ندارم فعلاً';
-    return `تریویا: ${q.q} — هرکی اول جواب درست بده ۱۰ امتیاز می‌گیره!`;
+    return `تریویا: ${q.q} — هرکی اول جواب درست بده ۱۰ سکه می‌گیره!`;
   }
   if (command === 'duel') {
     const target = String(args[0] || '').trim().replace(/^@/, '') || 'پاتوق‌بات';
@@ -1035,42 +1035,42 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
     if (!Number.isInteger(bet) || bet < 1) {
       return `@${sender.username} چقدر شرط می‌بندی؟ مثلاً: ${settings.prefix}شرط 10`;
     }
-    if (bet > 1000) return `@${sender.username} حداکثر شرط ۱۰۰۰ امتیاز است`;
+    if (bet > 1000) return `@${sender.username} حداکثر شرط ۱۰۰۰ سکه است`;
     const balance = user?.points || 0;
-    if (balance < bet) return `@${sender.username} امتیازت کمه! داری: ${balance} — با ${settings.prefix}امتیاز ببین`;
+    if (balance < bet) return `@${sender.username} سکه‌ات کمه! داری: ${balance} — با ${settings.prefix}سکه ببین`;
     const roll = Math.floor(Math.random() * 100) + 1;
     if (roll >= 50) {
       db.prepare('UPDATE users SET points = points + ?, experience = experience + ? WHERE channel_id = ? AND kick_user_id = ?')
         .run(bet, bet, channelId, sender.id);
       db.prepare('INSERT INTO point_transactions (channel_id, kick_user_id, delta, type, note, created_at) VALUES (?, ?, ?, ?, ?, ?)')
         .run(channelId, sender.id, bet, 'earn', 'برنده شرط', Date.now());
-      return `${roll}! بردی! +${bet * 2} امتیاز (الان: ${balance + bet})`;
+      return `${roll}! بردی! +${bet * 2} سکه (الان: ${balance + bet})`;
     }
     db.prepare('UPDATE users SET points = points - ? WHERE channel_id = ? AND kick_user_id = ?')
       .run(bet, channelId, sender.id);
     db.prepare('INSERT INTO point_transactions (channel_id, kick_user_id, delta, type, note, created_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(channelId, sender.id, -bet, 'spend', 'باخت شرط', Date.now());
-    return `${roll}! باختی! -${bet} امتیاز (الان: ${balance - bet})`;
+    return `${roll}! باختی! -${bet} سکه (الان: ${balance - bet})`;
   }
   if (command === 'user') {
     const target = String(args[0] || '').replace(/^@/, '').replace(/[^a-z0-9_]/gi, '').slice(0, 30);
     const row = target
       ? db.prepare('SELECT username, points, experience, streak_days FROM users WHERE channel_id = ? AND username = ? COLLATE NOCASE').get(channelId, target)
       : (user ? { username: sender.username, points: user.points || 0, experience: user.experience || 0, streak_days: user.streak_days || 0 } : null);
-    if (!row) return 'برای این کاربر هنوز امتیازی ثبت نشده است';
+    if (!row) return 'برای این کاربر هنوز سکه‌ای ثبت نشده است';
     const botId = botExclusionId();
     const above = db.prepare(`SELECT COUNT(*) AS n FROM users
       WHERE channel_id = ? AND kick_user_id != ? AND points > ? AND ${knownBots.knownBotExclusionSql().sql}`).get(channelId, botId, row.points, ...knownBots.knownBotExclusionSql().params).n;
     const total = db.prepare(`SELECT COUNT(*) AS n FROM users
       WHERE channel_id = ? AND kick_user_id != ? AND ${knownBots.knownBotExclusionSql().sql}`).get(channelId, botId, ...knownBots.knownBotExclusionSql().params).n;
     const level = points.levelOf(row.experience || 0);
-    return `@${row.username} | امتیاز: ${row.points} (رتبه #${above + 1} از ${total}) | سطح ${level} | استریک: ${row.streak_days || 0} روز`;
+    return `@${row.username} | سکه: ${row.points} (رتبه #${above + 1} از ${total}) | سطح ${level} | استریک: ${row.streak_days || 0} روز`;
   }
   if (command === 'shop') {
     const items = db.prepare('SELECT id, name, cost_points FROM reward_items WHERE channel_id = ? AND enabled = 1 ORDER BY id LIMIT 12').all(channelId);
     return items.length
-      ? `فروشگاه امتیازی: ${items.map((item) => `${item.id}. ${item.name} — ${item.cost_points} امتیاز`).join(' | ')}`.slice(0, 500)
-      : 'فروشگاه امتیازی فعلاً خالی است';
+      ? `فروشگاه سکه‌ای: ${items.map((item) => `${item.id}. ${item.name} — ${item.cost_points} سکه`).join(' | ')}`.slice(0, 500)
+      : 'فروشگاه سکه‌ای فعلاً خالی است';
   }
   if (command === 'bug') {
     const r = bugReports.createReport(channelId, sender, args.join(' '));
@@ -1189,12 +1189,15 @@ async function runCommand(channelId, sender, content) {
   if (!content.startsWith(settings.prefix)) return;
   const parts = content.slice(settings.prefix.length).trim().split(/\s+/);
   const name = (parts.shift() || '').toLowerCase();
+  for (let i=0;i<parts.length;i++) {
+    if (/^[۰-۹٠-٩]+$/.test(parts[i])) parts[i]=parts[i].replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16));
+  }
   if (!name) return;
 
   const raffleKeyword = settings.features?.raffles_polls !== false && !BUILTIN_COMMANDS.has(name)
     ? db.prepare("SELECT keyword FROM raffles WHERE channel_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1").get(channelId)?.keyword
     : null;
-  const builtin = BUILTIN_COMMANDS.get(name) || (raffleKeyword?.toLowerCase() === name ? 'enter' : null);
+  const builtin = BUILTIN_COMMANDS.get(name === '\u0627\u0645\u062a\u06cc\u0627\u0632' ? 'points' : name) || (raffleKeyword?.toLowerCase() === name ? 'enter' : null);
   if (builtin) {
     if (LOYALTY_COMMANDS.has(builtin) && !isFeatureEnabled(settings, 'loyalty')) {
       logLoudOnce(channelId, 'gate:loyalty', 'warn', 'bot', `دستور ${name} رسید اما ویژگی وفاداری خاموش است`, 10 * 60e3);
@@ -1240,7 +1243,7 @@ async function runCommand(channelId, sender, content) {
       const targetName = String(parts[0] || '').replace(/^@/, '').replace(/[^a-z0-9_]/gi, '').slice(0, 30);
       const amount = Number(parts[1]);
       if (!targetName || !Number.isSafeInteger(amount) || amount < 1 || amount > points.MAX_GIFT) {
-        await sendReply(channelId, `روش استفاده: ${settings.prefix}give @کاربر مقدار (حداکثر ${points.MAX_GIFT} امتیاز)`, name);
+        await sendReply(channelId, `روش استفاده: ${settings.prefix}give @کاربر مقدار (حداکثر ${points.MAX_GIFT} سکه)`, name);
         return;
       }
       const cooldownKey = `${channelId}:${sender.id}`;
@@ -1258,7 +1261,7 @@ async function runCommand(channelId, sender, content) {
         return;
       }
       giveCooldowns.set(cooldownKey, now);
-      await sendReply(channelId, `@${transfer.sender}، ${transfer.amount} امتیاز به @${transfer.recipient} منتقل شد`, name);
+      await sendReply(channelId, `@${transfer.sender}، ${transfer.amount} سکه به @${transfer.recipient} منتقل شد`, name);
       return;
     }
     if (builtin === 'buy') {
@@ -1269,13 +1272,13 @@ async function runCommand(channelId, sender, content) {
       }
       let redemption;
       try {
-        redemption = rewards.purchase(channelId, sender.id, sender.username, itemId);
+        redemption = rewards.purchase(channelId, sender.id, sender.username, itemId, parts.slice(1).join(' '));
       } catch (error) {
         if (!error.httpStatus) throw error;
         await sendReply(channelId, error.message, name);
         return;
       }
-      await sendReply(channelId, `@${sender.username} درخواست «${redemption.name}» ثبت شد؛ هزینه ${redemption.cost_points} امتیاز. برای تحویل، استریمر باید درخواست را بررسی کند.`, name);
+      await sendReply(channelId, `@${sender.username} درخواست «${redemption.name}» ثبت شد؛ هزینه ${redemption.cost_points} سکه. برای تحویل، استریمر باید درخواست را بررسی کند.`, name);
       return;
     }
 
@@ -1293,7 +1296,7 @@ async function runCommand(channelId, sender, content) {
       const r = engagement.claimDrop(channelId, sender);
       if (r.claimed) {
         realtime.publish(channelId, 'engagement', {});
-        await sendReply(channelId, `@${sender.username} ${faN(r.amount)} امتیاز دراپ را گرفتی! (${faN(r.claims)} نفر تا الان)`, name);
+        await sendReply(channelId, `@${sender.username} ${faN(r.amount)} سکه دراپ را گرفتی! (${faN(r.claims)} نفر تا الان)`, name);
       } else if (r.reason === 'already') {
         await sendReply(channelId, `@${sender.username} این دراپ را قبلاً گرفته‌ای.`, name);
       } else if (r.reason === 'full') {

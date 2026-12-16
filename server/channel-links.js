@@ -31,12 +31,13 @@ function networkReply(settings) {
 }
 const oldSupport = 'اگر از استریم لذت می‌برید، با دستور !دونیت یا لینک زیر باکس می‌تونید از کانال حمایت کنید.';
 const oldNetworks = 'برای اطلاع از زمان استریم و هم‌بازی شدن به سرور دیسکورد و کانال تلگرام ما سر بزنید (!دیسکورد / !تلگرام).';
-function timerText(id, message) {
+function timerText(id, message, rotation = 0) {
   const template = message === oldSupport ? '{حمایت}' : message === oldNetworks ? '{شبکه‌ها}' : message;
   if (!/{حمایت}|{شبکه‌ها}/.test(template)) return message;
   const settings = getSettings(id);
   const support = supportReply(id, settings);
-  const networks = networkReply(settings);
+  const urls = [...new Set(networkReply(settings).split(' | ').filter(Boolean))];
+  const networks = urls[rotation % urls.length];
   if ((!support && template.includes('{حمایت}')) || (!networks && template.includes('{شبکه‌ها}'))) return '';
   return template.replaceAll('{حمایت}', support).replaceAll('{شبکه‌ها}', networks).slice(0, 500);
 }

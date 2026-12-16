@@ -1,3 +1,4 @@
+import { PrivateInput } from '../components/PrivateInput';
 import React, { useState } from 'react';
 import { Download, Save, Settings, Upload } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -32,6 +33,12 @@ export function SettingsPage() {
 
   return (
     <form onSubmit={handleSave} className="space-y-6">
+      <label className="glass-panel flex flex-wrap items-center gap-4 p-4 rounded-2xl">رنگ رابط در این مرورگر
+        <select className="glass-input p-2 rounded-xl" defaultValue={localStorage.getItem('patogh_palette') || 'studio'} onChange={e => {
+          localStorage.setItem('patogh_palette', e.target.value);
+          document.documentElement.dataset.palette = e.target.value;
+        }}><option value="studio">کهربایی پاتوق</option><option value="platform">سبز پلتفرم</option></select>
+      </label>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* General Bot Settings */}
         <GlassCard className="lg:col-span-6 space-y-4">
@@ -99,14 +106,14 @@ export function SettingsPage() {
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div>
                 <label className="block text-[var(--text-secondary)] mb-1">
-                  امتیاز هر ۵ دقیقه تماشا
+                  سکهٔ فعالیت چت (فاصلهٔ ۵ دقیقه)
                 </label>
                 <input
                   type="number"
                   disabled={!session.isDemo}
                   title={session.isDemo ? undefined : "تغییر این مقدار هنوز فعال نیست"}
                   min={5}
-                  value={draft.pointsPer5Min}
+                  value={session.isDemo ? draft.pointsPer5Min : 1}
                   onChange={(e) =>
                     setDraft((p) => ({ ...p, pointsPer5Min: Number(e.target.value) || 25 }))
                   }
@@ -115,16 +122,14 @@ export function SettingsPage() {
               </div>
               <div>
                 <label className="block text-[var(--text-secondary)] mb-1">
-                  جایزه‌ی روزانه‌ی حضور
+                  سکهٔ اولین پیام هر روز در پخش زنده (۰ برای خاموشی)
                 </label>
                 <input
                   type="number"
-                  disabled={!session.isDemo}
-                  title={session.isDemo ? undefined : "تغییر این مقدار هنوز فعال نیست"}
-                  min={10}
+                  disabled={session.role === "moderator"} min={0} max={10000}
                   value={draft.dailyBonusPoints}
                   onChange={(e) =>
-                    setDraft((p) => ({ ...p, dailyBonusPoints: Number(e.target.value) || 150 }))
+                    setDraft((p) => ({ ...p, dailyBonusPoints: Number(e.target.value) }))
                   }
                   className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
                 />
@@ -158,7 +163,7 @@ export function SettingsPage() {
             ).map((s) => (
               <div key={s.key}>
                 <label className="block text-[var(--text-secondary)] mb-1">{s.label}</label>
-                <input
+                <PrivateInput
                   type="text"
                   dir="ltr"
                   value={draft.socials[s.key]}

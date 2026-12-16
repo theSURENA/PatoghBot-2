@@ -93,7 +93,7 @@ test('پاسخ: شکل رسمی replies_to وب‌هوک خوانده می‌ش�
   assert.equal(row.reply_to_content, 'پیام اصلی');
 });
 
-test('دقیقه‌های تماشا از حضور در چت جمع می‌شود؛ هر فاصله حداکثر ۶۰ دقیقه', async () => {
+test('دقیقه‌های تماشا از حضور در چت جمع می‌شود؛ هر فاصله حداکثر دو دقیقه', async () => {
   const start = now - 3 * 3600e3;
   db.prepare('INSERT INTO stream_sessions (channel_id, started_at, ended_at, peak_viewers) VALUES (?, ?, ?, ?)').run(C, start, null, 5);
   const chat = (id) => webhooks.onChat(CH, {
@@ -105,11 +105,11 @@ test('دقیقه‌های تماشا از حضور در چت جمع می‌شو�
   db.prepare('UPDATE users SET last_seen = ? WHERE channel_id = ? AND kick_user_id = ?').run(Date.now() - 5 * 60e3, C, 22);
   await chat('w-2');
   u = db.prepare('SELECT watch_minutes FROM users WHERE channel_id = ? AND kick_user_id = ?').get(C, 22);
-  assert.equal(u.watch_minutes, 5);
+  assert.equal(u.watch_minutes, 2);
   db.prepare('UPDATE users SET last_seen = ? WHERE channel_id = ? AND kick_user_id = ?').run(Date.now() - 90 * 60e3, C, 22);
   await chat('w-3');
   u = db.prepare('SELECT watch_minutes FROM users WHERE channel_id = ? AND kick_user_id = ?').get(C, 22);
-  assert.equal(u.watch_minutes, 65); // 5 + 60 (capped)
+  assert.equal(u.watch_minutes, 4); // 2 + 2 (capped)
 });
 
 test('پاسخ با reply_to_message_id واقعی فرستاده و ذخیره می‌شود', async () => {

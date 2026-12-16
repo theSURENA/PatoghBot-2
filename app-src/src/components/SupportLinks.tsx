@@ -3,6 +3,7 @@ import { requestApi } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
 
 type Links = {donofa: string; reymit: string};
+import { PrivateInput } from './PrivateInput';
 const url = '/api/donations/links';
 export function SupportLinks() {
   const {showToast} = usePatogh();
@@ -34,7 +35,7 @@ export function SupportLinks() {
     {links && <div className="flex flex-wrap items-end gap-3">
       {(['donofa','reymit'] as const).map(k => <label key={k} className="grid flex-1 gap-2">
         {k === 'donofa' ? 'دونوفا' : 'ریمیت'}
-        <input type="url" dir="ltr" disabled={busy} placeholder={'https://' + k + '.ir/…'} className="glass-input rounded-xl p-2"
+        <PrivateInput dir="ltr" disabled={busy} placeholder={'https://' + k + '.ir/…'} className="glass-input rounded-xl p-2"
           value={links[k]} onChange={e => setLinks({...links,[k]:e.target.value})}/>
       </label>)}
       <button disabled={busy} className="amber-cta px-5 py-2 rounded-full">ذخیرهٔ لینک‌ها</button>

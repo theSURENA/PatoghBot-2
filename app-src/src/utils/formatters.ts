@@ -158,6 +158,9 @@ export function buildObsMonitorUrl(
     token: monitorToken.trim(),
   });
   if (dockConfig) {
+    if (dockConfig.family) params.set('family',dockConfig.family);
+    if (dockConfig.lineHeight) params.set('spacing',String(dockConfig.lineHeight));
+    if (dockConfig.bold) params.set('bold','1');
     if (dockConfig.theme) params.set('theme', dockConfig.theme);
     if (dockConfig.accentColor) params.set('accent', dockConfig.accentColor);
     if (typeof dockConfig.fontSize === 'number') params.set('font', String(dockConfig.fontSize));

@@ -92,7 +92,7 @@
           <a href="#raffles" data-feature="giveaways-polls">قرعه‌کشی و نظرسنجی</a>
           <a href="#donations">دونیت و هدف</a>
           <a href="#donationgif">گیف دونیت</a>
-          <a href="#points">امتیاز و فروشگاه</a>
+          <a href="#points">سکه و فروشگاه</a>
           <a href="#channelpoints">چنل‌پوینت‌ها</a>
           <a href="#reports">گزارش و نمودارها</a>
           <a href="/widgets">ویجت‌ها</a>
@@ -236,32 +236,32 @@
         </section>
 
         <section class="dsec" id="points" hidden>
-          <h2>امتیاز و وفاداری</h2>
+          <h2>سکه و وفاداری</h2>
           <div class="cols">
             <div class="card"><h3>لیدربورد</h3><div id="leaderboard"></div></div>
             <div class="card"><h3>برگشتند (۲۴ ساعت)</h3><div id="returning"></div></div>
             <div class="card"><h3>مدتی نیامدند</h3><div id="absent"></div></div>
             <div class="card">
-              <h3>فروشگاه امتیازی</h3>
+              <h3>فروشگاه سکهی</h3>
               <div id="rewardList"></div>
               <form class="stack u-mt12" id="rewardForm">
                 <input id="rewardName" maxlength="80" placeholder="نام جایزه" required>
                 <input id="rewardDescription" maxlength="300" placeholder="توضیحات (اختیاری)">
-                <input id="rewardCost" type="number" min="1" step="1" placeholder="هزینه به امتیاز" required>
+                <input id="rewardCost" type="number" min="1" step="1" placeholder="هزینه به سکه" required>
                 <div class="row">
                   <button class="btn sm" id="rewardSubmit" type="submit">افزودن جایزه</button>
                   <button class="btn sm ghost" id="rewardCancel" type="button" hidden>لغو ویرایش</button>
                 </div>
               </form>
-              <p class="muted u-fs13">جایزه‌ها با امتیاز چت خریداری می‌شوند؛ درخواست‌ها برای تحویل دستی هستند و پرداخت پولی ندارند.</p>
+              <p class="muted u-fs13">جایزه‌ها با سکه چت خریداری می‌شوند؛ درخواست‌ها برای تحویل دستی هستند و پرداخت پولی ندارند.</p>
             </div>
             <div class="card"><h3>درخواست‌های خرید</h3><div id="redemptionList"></div></div>
             <div class="card">
-              <h3>مدیریت امتیاز بیننده</h3>
+              <h3>مدیریت سکه بیننده</h3>
               <form class="stack" id="pointsAdjustForm">
                 <input id="pointsUser" maxlength="30" placeholder="نام کاربری سرویس پخش بیننده" required>
                 <input id="pointsDelta" type="number" step="1" placeholder="مقدار تغییر؛ مثبت برای افزودن، منفی برای کم‌کردن" required>
-                <button class="btn sm" type="submit">اعمال تغییر امتیاز</button>
+                <button class="btn sm" type="submit">اعمال تغییر سکه</button>
               </form>
               <p class="muted u-fs13">موجودی از صفر کمتر نمی‌شود و تغییر در تاریخچه تغییرات ثبت می‌شود.</p>
             </div>
@@ -273,7 +273,7 @@
             <h2>چنل‌پوینت‌های سرویس پخش</h2>
             <button class="btn sm ghost" id="cpRefreshBtn" type="button">تازه‌سازی</button>
           </div>
-          <p class="muted u-fs13">جایزه‌های بومی چنل‌پوینت سرویس پخش و صف درخواست‌های بینندگان — جدا از فروشگاه امتیازی پاتوق.</p>
+          <p class="muted u-fs13">جایزه‌های بومی چنل‌پوینت سرویس پخش و صف درخواست‌های بینندگان — جدا از فروشگاه سکهی پاتوق.</p>
           <div class="notice cp-scope-banner" id="cpScopeBanner" hidden></div>
           <div class="notice bad" id="cpError" hidden></div>
           <div class="cp-stats" id="cpStats"></div>
@@ -805,9 +805,9 @@
               <div id="pollHistory" class="u-mt12"></div>
             </div>
             <div class="card">
-              <h3>دراپ امتیاز (<bdi>!دراپ</bdi>)</h3>
+              <h3>دراپ سکه (<bdi>!دراپ</bdi>)</h3>
               <form class="stack" id="dropForm">
-                <input id="dropAmount" type="number" min="1" max="100000" placeholder="مقدار امتیاز هر نفر (مثلاً ۱۰۰)" required>
+                <input id="dropAmount" type="number" min="1" max="100000" placeholder="مقدار سکه هر نفر (مثلاً ۱۰۰)" required>
                 <input id="dropMinutes" type="number" min="1" max="120" value="5" placeholder="مدت به دقیقه">
                 <input id="dropClaim" maxlength="30" value="دریافت" placeholder="دستور دریافت در چت">
                 <button class="btn sm kick" type="submit">شروع دراپ در چت</button>
@@ -815,7 +815,7 @@
               <div id="activeDropBox" class="u-mt12"></div>
             </div>
             <div class="card">
-              <h3>پیش‌بینی با امتیاز (<bdi>!پیش‌بینی</bdi>)</h3>
+              <h3>پیش‌بینی با سکه (<bdi>!پیش‌بینی</bdi>)</h3>
               <form class="stack" id="predictionForm">
                 <input id="predTitle" maxlength="120" placeholder="عنوان پیش‌بینی (مثلاً: برنده بازی؟)" required>
                 <input id="predOptions" maxlength="300" placeholder="گزینه‌ها با | جدا شوند (مثلاً: می‌بریم | می‌بازیم)" required>
@@ -930,7 +930,7 @@
                     <label class="feat-toggle-row"><span>فیلترهای نظارت چت</span><input id="featFilters" type="checkbox" checked></label>
                     <label class="feat-toggle-row"><span>تایمرهای دوره‌ای</span><input id="featTimers" type="checkbox" checked></label>
                     <label class="feat-toggle-row"><span>تشکر خودکار دونیت Donofa</span><input id="featDonofa" type="checkbox" checked></label>
-                    <label class="feat-toggle-row"><span>سیستم امتیاز و دستورهای وفاداری</span><input id="featLoyalty" type="checkbox" checked></label>
+                    <label class="feat-toggle-row"><span>سیستم سکه و دستورهای وفاداری</span><input id="featLoyalty" type="checkbox" checked></label>
                     <label class="feat-toggle-row"><span>پاسخ ربات به قرعه‌کشی و نظرسنجی</span><input id="featRafflesPolls" type="checkbox" checked></label>
                   </div>
                 </div>

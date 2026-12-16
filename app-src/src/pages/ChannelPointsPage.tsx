@@ -1,3 +1,4 @@
+import { RedeemSource } from '../components/RedeemSource';
 import React, { useEffect, useState } from 'react';
 import { Check, Flame, Mic, Music2, Pencil, Plus, Sparkles, Trash2, Zap } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -100,7 +101,9 @@ export function ChannelPointsPage() {
 
   return (
     <div className="space-y-6">
+      <RedeemSource reward={selectedReward?.id}/>
       {!session.isDemo && rewardError && <p role="alert" className="glass-panel p-4 text-sm rounded-xl">{rewardError}</p>}
+      <p className="text-sm leading-7">هزینه از چنل‌پوینت بیننده در پلتفرم کم می‌شود. نشان کارت فقط برای شناسایی سریع جایزه در پاتوق است. برای نمایش روی استریم، مرحله‌های پخش را در زنجیره اضافه کنید.</p>
       {/* Top Rewards Selector + Quick Add */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <GlassCard className="lg:col-span-4 space-y-3.5">
@@ -137,11 +140,11 @@ export function ChannelPointsPage() {
                 className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
               />
               <select
-                disabled={!session.isDemo} title="آیکون سفارشی فقط در پیش‌نمایش" value={iconKey}
+                disabled={isModerator} aria-label="نشان کارت در پاتوق" value={iconKey}
                 onChange={(e) => setIconKey(e.target.value as ChannelPointReward['iconKey'])}
                 className="glass-input w-full rounded-xl px-2 py-2"
               >
-                <option value="sparkles">درخشش</option>
+                <option value="sparkles">ستاره‌های درخشان ✨</option>
                 <option value="flame">آتش</option>
                 <option value="music">موسیقی</option>
                 <option value="mic">میکروفون</option>
@@ -243,7 +246,7 @@ export function ChannelPointsPage() {
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-[var(--text-muted)] mb-1">هزینه (سکه)</label>
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">هزینه (چنل‌پوینت)</label>
                 <input
                   type="number"
                   min={1}
@@ -253,20 +256,24 @@ export function ChannelPointsPage() {
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-[var(--text-muted)] mb-1">کول‌داون</label>
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">فاصلهٔ بین استفاده‌ها</label>
                 <p className="rounded-xl px-3 py-2 text-[11px] text-[var(--text-muted)] border border-[var(--border-subtle)]" title="پاداش‌های کانال زمان انتظار ندارند">
                   زمان انتظار ندارد
                 </p>
               </div>
               <div>
-                <label className="block text-[10px] text-[var(--text-muted)] mb-1">آیکون کارت</label>
+                <label className="block text-[10px] text-[var(--text-muted)] mb-1">نشان کارت در پاتوق (روی پخش اثری ندارد)</label>
                 <select
-                  disabled={!session.isDemo} title="آیکون سفارشی فقط در پیش‌نمایش" value={editIconKey}
-                  onChange={(e) => setEditIconKey(e.target.value as ChannelPointReward['iconKey'])}
+                  value={editIconKey}
+                  onChange={e => {
+                    const iconKey=e.target.value as ChannelPointReward['iconKey'];
+                    setEditIconKey(iconKey);
+                    if (isModerator || selectedReward.canManage===false) updateChannelReward(selectedReward.id,{iconKey});
+                  }}
                   className="glass-input w-full rounded-xl px-3 py-2"
                 >
                   <option value="flame">آتش</option>
-                  <option value="sparkles">درخشش</option>
+                  <option value="sparkles">ستاره‌های درخشان ✨</option>
                   <option value="music">موسیقی</option>
                   <option value="mic">میکروفون</option>
                   <option value="zap">رعد</option>

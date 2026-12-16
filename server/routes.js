@@ -7,6 +7,7 @@ const session = require('./session');
 const stream = require('./stream');
 const bot = require('./bot');
 const knownBots = require('./known-bots');
+require('./presence'); // initialise the live-minute table for historical dashboards
 const categories = require('./categories');
 const donofa = require('./donofa');
 const reymit = require('./reymit');
@@ -304,6 +305,8 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
         access_token = excluded.access_token, refresh_token = excluded.refresh_token, token_expires_at = excluded.token_expires_at,
         scopes = excluded.scopes`)
       .run(kickId, me.slug, me.slug, secrets.seal(tokens.access), secrets.seal(tokens.refresh ?? null), tokens.expiresAt, tokens.scope ?? null, Date.now());
+    if (typeof me.profile_picture === 'string' && me.profile_picture.startsWith('https://'))
+      db.prepare('UPDATE channels SET avatar_url=? WHERE id=?').run(me.profile_picture.slice(0,500),kickId);
     db.prepare('UPDATE moderators SET username = ? WHERE kick_user_id = ?').run(me.slug, kickId);
     // Batch 30: logging into the site alone never grants the streamer
     // tick — known-streamer status needs live evidence (poller/webhook).
@@ -362,7 +365,17 @@ function requireChannel(req, res, next) {
   req.moderatorId = sess.role === 'moderator' ? sess.kick_user_id : null;
   next();
 }
-api.use(requireChannel);
+function moderatorLimits(req, res, next) {
+  if (req.role !== 'moderator' || req.method === 'GET') return next();
+  const grants = db.prepare('SELECT edit_commands, manage_raffle FROM moderators WHERE channel_id=? AND kick_user_id=?')
+    .get(req.channel.id, req.moderatorId);
+  if (grants && ((!grants.edit_commands && /^\/(commands|timers|automations)(\/|$)/i.test(req.path)) ||
+      (!grants.manage_raffle && /^\/(raffles|polls)(\/|$)/i.test(req.path)))) {
+    return res.status(403).json({ message: 'صاحب کانال اجازهٔ تغییر این بخش را نداده است.' });
+  }
+  next();
+}
+api.use(requireChannel, moderatorLimits);
 
 // Owner-only is now a SHORT list (item G): moderators have near-owner
 // operational access. What stays owner-only: Donofa API key (secret/money),
@@ -672,7 +685,7 @@ async function kickUserIdOf(username) {
 
 api.get('/moderators', requireOwner, (req, res) => {
   res.json({
-    items: db.prepare(`SELECT kick_user_id, username, added_at,
+    items: db.prepare(`SELECT kick_user_id, username, added_at, edit_commands, manage_raffle,
       CASE WHEN telegram_user_id IS NOT NULL THEN 1 ELSE 0 END AS telegram_linked,
       telegram_linked_at
       FROM moderators WHERE channel_id = ? ORDER BY added_at`).all(req.channel.id),
@@ -685,6 +698,10 @@ api.post('/moderators', requireOwner, wrap(async (req, res) => {
   const found = await kickUserIdOf(username);
   db.prepare('INSERT INTO moderators (channel_id, kick_user_id, username, added_at) VALUES (?, ?, ?, ?) ON CONFLICT(channel_id, kick_user_id) DO NOTHING')
     .run(req.channel.id, found.id, found.slug, Date.now());
+  if (typeof req.body.canEditCommands === 'boolean' && typeof req.body.canManageRaffle === 'boolean') {
+    db.prepare('UPDATE moderators SET edit_commands=?, manage_raffle=? WHERE channel_id=? AND kick_user_id=?')
+      .run(+req.body.canEditCommands, +req.body.canManageRaffle, req.channel.id, found.id);
+  }
   auditReq(req, 'moderator_add', `افزودن مادریتور ${found.slug}`);
   res.json({ ok: true, kick_user_id: found.id, username: found.slug });
 }));
@@ -908,6 +925,12 @@ api.get('/setup', (req, res) => {
   res.json(setupWizardFor(req.channel));
 });
 
+const redeemSource = require('./redeem-source');
+api.post('/channel-points/source', requireOwner, (req,res) => {
+  res.setHeader('Cache-Control','no-store');
+  res.json({url:'/redeem-overlay.html#r.' + redeemSource.source(req.channel.id,req.body?.rotate === true)});
+});
+api.get('/channel-points/summary', (req,res) => res.json({items:redeemSource.summary(req.channel.id)}));
 api.get('/overlay/token', (req, res) => res.json(overlay.status(req.channel.id)));
 api.post('/overlay/token', (req, res) => {
   const token = overlay.rotate(req.channel.id);
@@ -1004,6 +1027,9 @@ api.delete('/rewards/:id', (req, res) => {
   rewards.disable(req.channel.id, Number(req.params.id) || 0);
   auditReq(req, 'reward_delete', `حذف جایزه فروشگاه #${req.params.id}`);
   res.json({ ok: true });
+});
+api.get('/rewards/pending',(req,res)=>{
+  res.json({items:db.prepare("SELECT id,username,reward_name,cost_points,speech FROM reward_redemptions WHERE channel_id=? AND status='pending' ORDER BY id LIMIT 100").all(req.channel.id)});
 });
 api.post('/rewards/redemptions/:id/status', (req, res) => {
   rewards.setRedemptionStatus(req.channel.id, Number(req.params.id) || 0, req.body?.status);
@@ -1267,13 +1293,19 @@ api.post('/setup', wrap(async (req, res) => {
   if (b.settings && typeof b.settings === 'object' && !Array.isArray(b.settings)) {
     const s = b.settings;
     if (b.channel_id !== undefined && b.channel_id !== id) throw httpError(409, 'کانال فعال تغییر کرده است.');
-    if (s.pointsPer5Min || s.dailyBonusPoints)
-      throw httpError(400, 'تغییر نرخ تماشا و جایزهٔ روزانه هنوز فعال نیست.');
+    if (s.pointsPer5Min)
+      throw httpError(400, 'تغییر نرخ تماشا هنوز فعال نیست.');
     for (const field of ['welcomeMessage', 'donationThanksTemplate']) {
       if (s[field] !== undefined && (typeof s[field] !== 'string' || s[field].length > 300))
         throw httpError(400, 'متن خوش‌آمد یا تشکر باید حداکثر ۳۰۰ نویسه باشد.');
     }
     const patch = {};
+    if (s.dailyBonusPoints !== undefined && s.dailyBonusPoints !== (getSettings(id).daily_bonus || 0)) {
+      if (req.role === 'moderator') throw httpError(403, 'جایزه را صاحب کانال تعیین می‌کند.');
+      if (!Number.isInteger(s.dailyBonusPoints) || s.dailyBonusPoints < 0 || s.dailyBonusPoints > 10000)
+        throw httpError(400, 'جایزه باید عدد صحیح بین صفر و ۱۰ هزار باشد.');
+      patch.daily_bonus = s.dailyBonusPoints;
+    }
     if (s.botEnabled !== undefined) patch.bot_enabled = s.botEnabled === true;
     if (s.bot_enabled !== undefined) patch.bot_enabled = s.bot_enabled === true;
     const features = {};
@@ -1370,7 +1402,7 @@ api.get('/dashboard', wrap(async (req, res) => {
     fetched_at: Date.now(),
     counters,
     setup: setupWizardFor(req.channel),
-    leaderboard: db.prepare(`SELECT username, points, experience, CAST(experience / 100 AS INTEGER) + 1 AS level, streak_days, watch_tickets, watch_minutes FROM users WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1) AND ${knownBots.knownBotExclusionSql().sql} ORDER BY points DESC LIMIT 10`).all(id, ...knownBots.knownBotExclusionSql().params),
+    leaderboard: db.prepare(`SELECT username, points, (SELECT count(*) FROM chat_messages m WHERE m.channel_id=users.channel_id AND m.sender_id=users.kick_user_id AND m.deleted=0) AS message_count, experience, CAST(experience / 100 AS INTEGER) + 1 AS level, streak_days, watch_tickets, MAX(watch_minutes,(SELECT COUNT(*) FROM watch_presence w WHERE w.channel_id=users.channel_id AND w.kick_user_id=users.kick_user_id)) AS watch_minutes FROM users WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1) AND ${knownBots.knownBotExclusionSql().sql} ORDER BY points DESC LIMIT 10`).all(id, ...knownBots.knownBotExclusionSql().params),
     returning: db.prepare('SELECT username, returned_at FROM users WHERE channel_id = ? AND returned_at >= ? ORDER BY returned_at DESC LIMIT 10').all(id, now - DAY),
     absent: db.prepare('SELECT username, last_seen FROM users WHERE channel_id = ? AND last_seen > 0 AND last_seen < ? ORDER BY last_seen ASC LIMIT 10').all(id, now - 3 * DAY),
     songs: songQueue(id),
@@ -1750,13 +1782,13 @@ api.put('/settings/import', requireOwner, settingsImportLimit, (req, res) => {
     const response = str(item.response, 400);
     const aliasInput = item.aliases ?? [];
     if (!COMMAND_NAME.test(name) || !response) throw httpError(400, 'نام یا پاسخ یکی از دستورها معتبر نیست');
-    if (name === 'امتیاز') throw httpError(409, 'نام دستور داخلی «امتیاز» رزرو شده است');
+    if (name === 'سکه') throw httpError(409, 'نام دستور داخلی «سکه» رزرو شده است');
     if (!Array.isArray(aliasInput) || aliasInput.length > 10) throw httpError(400, 'برای هر دستور حداکثر ۱۰ نام جایگزین مجاز است');
     const aliases = [...new Set(aliasInput.map(commandName).filter(Boolean))];
     if (aliases.length !== aliasInput.filter((alias) => str(alias, 30).trim()).length || aliases.some((alias) => !COMMAND_NAME.test(alias))) {
       throw httpError(400, 'نام جایگزین یکی از دستورها معتبر نیست یا تکراری است');
     }
-    if (aliases.includes('امتیاز')) throw httpError(409, 'نام جایگزین «امتیاز» رزرو شده است');
+    if (aliases.includes('سکه')) throw httpError(409, 'نام جایگزین «سکه» رزرو شده است');
     for (const value of [name, ...aliases]) {
       if (names.has(value)) throw httpError(409, 'نام دستور یا نام جایگزین تکراری است');
       names.add(value);
@@ -1867,6 +1899,10 @@ api.get('/raffles', (req, res) => {
   res.json({ active: rafflesPolls.activeRaffle(id), items: rafflesPolls.listRaffles(id) });
 });
 
+api.get('/raffles/:id/entries', (req, res) => {
+  const entries = db.prepare('SELECT e.username FROM raffle_entries e JOIN raffles r ON r.id=e.raffle_id WHERE r.channel_id=? AND r.id=? ORDER BY e.created_at').all(req.channel.id,req.params.id);
+  res.json({entries:entries.map(e => e.username)});
+});
 function startDraw(req, res) {
   const id = req.channel.id;
   const keyword = str(req.body?.keyword, 30).replace(/^[!؟?]/u, '').toLowerCase();
@@ -1877,7 +1913,7 @@ function startDraw(req, res) {
   const s = getSettings(id);
   const prefix = s.prefix || '!';
   if (isFeatureEnabled(s, 'raffles_polls')) {
-    bot.say(id, `قرعه‌کشی «${item.title}» شروع شد! برای شرکت در چت بنویسید: ${prefix}${item.keyword}`).catch(() => {});
+    bot.say(id, `قرعه‌کشی «${item.title}» شروع شد! برای شرکت بنویسید: ${item.keyword} یا ${prefix}${item.keyword}`).catch(() => {});
   }
   res.json({ ok: true, item });
 }
@@ -1887,7 +1923,7 @@ function pickWinner(req, res) {
   const id = req.channel.id;
   const item = rafflesPolls.drawRaffle(id, req.params.id);
   if (isFeatureEnabled(getSettings(id), 'raffles_polls')) {
-    bot.say(id, `برنده قرعه‌کشی «${item.title}»: @${item.winner_username} (از بین ${item.entries_count} شرکت‌کننده)!`).catch(() => {});
+    bot.say(id, `برنده قرعه‌کشی «${item.title}»: ${item.winners.map(w => '@'+w.username).join('، ')} (از بین ${item.entries_count} شرکت‌کننده)!`).catch(() => {});
   }
   res.json({ ok: true, item });
 }
@@ -1946,7 +1982,7 @@ api.post('/engagement/drop', (req, res) => {
   });
   const prefix = getSettings(id).prefix || '!';
   if (isFeatureEnabled(getSettings(id), 'point_drops')) {
-    bot.say(id, `🎁 دراپ امتیاز شروع شد! ${engagement.faNum(drop.amount)} امتیاز برای هر نفر؛ بزن ${prefix}${drop.claim_command} تا بگیری.`).catch(() => {});
+    bot.say(id, `🎁 دراپ سکه شروع شد! ${engagement.faNum(drop.amount)} سکه برای هر نفر؛ بزن ${prefix}${drop.claim_command} تا بگیری.`).catch(() => {});
   }
   realtime.publish(id, 'engagement', {});
   res.json({ ok: true, drop });
@@ -1995,7 +2031,13 @@ api.post('/engagement/queue', (req, res) => {
   const id = req.channel.id;
   const action = str(req.body?.action, 20);
   let view;
-  if (action === 'open') view = engagement.setQueueOpen(id, true, str(req.body?.title, 80));
+  if (action === 'join') {
+    const sender=db.prepare('SELECT kick_user_id AS id,username FROM users WHERE channel_id=? AND username=? COLLATE NOCASE')
+      .get(id,str(req.body?.username,32).replace(/^@/,''));
+    if (!sender || knownBots.isKnownBotUsername(sender.username)) throw httpError(404,'بیننده در این کانال پیدا نشد.');
+    view=engagement.joinQueue(id,sender,str(req.body.note,80)).view;
+  }
+  else if (action === 'open') view = engagement.setQueueOpen(id, true, str(req.body?.title, 80));
   else if (action === 'close') view = engagement.setQueueOpen(id, false);
   else if (action === 'next') {
     const r = engagement.nextInQueue(id);
@@ -2028,6 +2070,7 @@ function timerMinimum(value) {
   return value;
 }
 
+require('./stream-tools').routes(api, requireOwner, auditReq);
 require('./studio-routes')(api, {
   str, parseAliases, commandName, COMMAND_NAME, validRole, countOf, auditReq, timerMinimum,
 });
@@ -2353,11 +2396,20 @@ api.get('/history', (req, res) => {
   res.json({ items: audit.list(req.channel.id, 100) });
 });
 
+api.post('/points/transfer', requireOwner, (req,res)=>{
+  const id=req.channel.id;
+  const sender=db.prepare('SELECT kick_user_id FROM users WHERE channel_id=? AND username=? COLLATE NOCASE')
+    .get(id,str(req.body?.from,32).replace(/^@/,''));
+  if (!sender) throw httpError(404,'کاربر مبدأ در کانال پیدا نشد.');
+  const move=points.transfer(id,sender.kick_user_id,req.body?.to,req.body?.amount);
+  auditReq(req,'points_transfer',move.sender+' → '+move.recipient+' · '+move.amount);
+  res.json({ok:true,...move});
+});
 api.post('/points/adjust', (req, res) => {
   const result = points.adjustPoints(req.channel.id, req.body?.username, Number(req.body?.delta),
-    `تغییر امتیاز از داشبورد توسط ${actorOf(req).actor}`);
+    `تغییر سکه از داشبورد توسط ${actorOf(req).actor}`);
   auditReq(req, 'points_adjust',
-    `${result.applied > 0 ? '+' : ''}${result.applied} امتیاز برای ${result.username} (موجودی: ${result.points})`);
+    `${result.applied > 0 ? '+' : ''}${result.applied} سکه برای ${result.username} (موجودی: ${result.points})`);
   res.json({ ok: true, ...result });
 });
 
@@ -2468,7 +2520,7 @@ function requireTgChannel(req, res, next) {
   req.moderatorId = access.moderatorId || null;
   next();
 }
-tg.use(requireTgChannel);
+tg.use(requireTgChannel, moderatorLimits);
 
 // Item G: linked moderators use the Mini App operationally (title,
 // category, bot mute, Donofa sync) exactly like the web cockpit.

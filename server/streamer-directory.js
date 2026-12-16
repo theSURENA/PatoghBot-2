@@ -400,7 +400,7 @@ let guestIndex = new Map();
 function refreshGuestIndex() {
   try {
     const rows = db.prepare(
-      'SELECT slug, is_live, last_viewers FROM directory_streamers WHERE kick_url IS NOT NULL',
+      'SELECT slug, is_live, last_viewers FROM directory_streamers WHERE kick_url IS NOT NULL OR manual_badge=1',
     ).all();
     const next = new Map();
     for (const r of rows) {
@@ -860,6 +860,7 @@ function formatRow(r) {
     live_checked_at: r.live_checked_at || null,
     // «تایید شده» = Kick channel known. Twitch follower counts are an
     // internal ordering signal only and never leave the server.
+    manual_badge: !!r.manual_badge,
     verified: Boolean(r.kick_url),
     last_viewers: r.last_viewers ?? null,
     profile_checked_at: r.profile_checked_at || null,

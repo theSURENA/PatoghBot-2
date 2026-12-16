@@ -139,7 +139,7 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     await page.locator('.lp-room').waitFor();
     await page.locator('.si-copy').waitFor();
     assert.equal(await page.locator('.si-copy h1').textContent(), 'اتاق کنترل استریم');
-    assert.match(await page.locator('.si-copy').innerText(), /استریمر هستی/);
+    assert.match(await page.locator('.si-copy').innerText(), /از اولین پیام تا آخرین رید/);
     assert.equal(await page.locator('.si-actions .lp-cta').count(), 1);
     const intro = page.locator('.si-stage');
     await page.waitForFunction(() => document.querySelector('.si-art img')?.naturalWidth > 0);
@@ -152,7 +152,8 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
       assert.equal(await page.evaluate(() => scrollY), before);
       await page.locator(`.si-stage[data-scene="${i}"]`).waitFor();
       assert.equal(await intro.locator('.si-steps button').nth(i).getAttribute('aria-pressed'), 'true');
-      assert.equal(await intro.locator('.si-display').count(), i ? 1 : 0);
+      assert.equal(await intro.locator('.si-display').count(), 1);
+      assert.equal(await intro.locator('.signal-line').count(), i ? 0 : 17);
     }
     if (process.env.PB_SCREEN_DIR) {
       await page.waitForTimeout(700);
@@ -223,7 +224,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   const app = express();
   app.use('/app', express.static('public/app'));
   app.get('/', (_, res) => res.sendFile('public/app/index.html', { root: process.cwd() }));
-  app.get('/api/watch/fixture-pb', (_, res) => res.json({channel:'fixture-pb', top:[{username:'pb_demo_04',minutes:73}]}));
+  app.get('/api/watch/fixture-pb', (_, res) => res.json({channel:'fixture-pb', top:[{username:'pb_demo_04',minutes:73,streak:3,points:42}]}));
   app.use('/api', (_, res) => res.json({ authenticated: false, enabled: false, items: [] }));
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -278,7 +279,9 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
     }
   }
   await page.goto(origin + '/app/?channel=fixture-pb#/public?tab=leaderboard');
-  await page.getByText('۱ ساعت و ۱۳ دقیقه', {exact:true}).waitFor();
+  await page.getByText('۷۳ دقیقه', {exact:true}).waitFor();
+  await page.getByText('استریک ۳ روز', {exact:true}).waitFor();
+  await page.getByText('۴۲ سکه', {exact:true}).waitFor();
   await snapshot('shared watch board');
   await page.goto(origin + '/app/?auth=failed#/login');
   await page.getByRole('alert').filter({hasText:'ورود کامل نشد'}).waitFor();
@@ -407,10 +410,12 @@ test('QR approval from a second device, moderator switch and return, dock and ba
     await desktop.locator('summary').filter({hasText:'حالت مادریتوری استریمر'}).click();
     await desktop.getByRole('button',{name:text}).click();
   };
+  await desktop.evaluate(()=>window.switchProbe=true);
   await switchChannel('fixture-pb-906');
   await desktop.locator('.studio-chat').waitFor();
   await desktop.locator('.studio-chat').getByText('fixture-pb-905').waitFor();
   assert.equal(await desktop.locator('.studio-chat').getByText('fixture_pb_15').count(),1);
+  assert.equal(await desktop.evaluate(()=>window.switchProbe),true);
   await switchChannel('بازگشت به کانال خودم');
   await desktop.locator('.studio-home').waitFor();
   await desktop.goto(origin+'/app/#/cockpit');
@@ -439,4 +444,89 @@ test('QR approval from a second device, moderator switch and return, dock and ba
   await desktop.locator('.studio-chat').getByText('تاپ‌چتر').last().waitFor();
   assert.equal(await desktop.locator('.studio-chat').getByText('OG',{exact:true}).count(),1);
   assert.deepEqual(errors,[]);
+});
+
+test('real control pages persist automations, mask inputs and open each dock guide with a way back', {timeout:60000}, async t=>{
+  const id=980;
+  const slug='fixture_pb_'+id;
+  db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)')
+    .run(id,slug,slug,'fixture',Date.now());
+  require('../server/channels').updateSettings(id,{bot_mod_status:'verified'});
+  const app=express();
+  app.use('/app',express.static('public/app'));
+  app.use(express.json());
+  app.use('/api',(req,res,next)=>{
+    if(['/me','/automations','/raids','/engagement','/engagement/queue','/raffles','/channel-points/summary','/rewards'].includes(req.path))return next();
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  page.setDefaultTimeout(6000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const visit=async name=>page.goto(origin+'/app/#/'+name);
+  await visit('automations');
+  await page.locator('form textarea').fill('درود از قانون آزمایشی');
+  await page.getByRole('button',{name:'ذخیره قانون'}).click();
+  await page.getByText('هنوز اجرا نشده').waitFor();
+  await page.reload();
+  await page.getByText('درود از قانون آزمایشی',{exact:true}).waitFor();
+  await visit('raids');
+  await page.getByText('درخواست‌های من',{exact:true}).waitFor();
+  await visit('donations');
+  const key=page.getByPlaceholder('کلید API ریمیت');
+  await key.waitFor();
+  assert.equal(await key.getAttribute('type'),'password');
+  await visit('channel-points');
+  await page.getByText('کپی لینک OBS',{exact:true}).waitFor();
+  await visit('gif-donations');
+  await page.getByText('کپی لینک OBS',{exact:true}).waitFor();
+  await visit('points');
+  await page.getByText('باز کردن صف بازی',{exact:true}).click();
+  await page.getByText('بستن ورودی صف',{exact:true}).waitFor();
+  await visit('raffle');
+  await page.getByText('＋ افزودن گزینه',{exact:true}).click();
+  assert.equal(await page.getByPlaceholder(/^گزینه /).count(),4);
+  await visit('dock');
+  for (const tool of ['OBS','Meld Studio']){
+    await page.getByText('راهنمای تصویری '+tool,{exact:true}).click();
+    await page.getByRole('dialog').getByText('بازگشت به طراحی داک').click();
+    await page.getByRole('dialog').waitFor({state:'hidden'});
+  }
+  assert.deepEqual(errors,[]);
+});
+
+test('dedicated OBS source displays a saved reward in Chromium and reports a revoked link', {timeout:30000}, async t=>{
+  const id=981;
+  const source=require('../server/redeem-source');
+  const actions=require('../server/redeem-actions');
+  db.prepare('INSERT INTO channels(id,slug,username,created_at) VALUES(?,?,?,?)')
+    .run(id,'fixture-pb-'+id,'fixture-pb-'+id,Date.now());
+  const app=express();
+  app.get('/api/overlay/redeems',source.serve);
+  app.use(express.static('public'));
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  page.setDefaultTimeout(6500);
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const loaded=page.waitForResponse(r=>r.url().startsWith(origin+'/api/overlay/redeems')&&r.ok());
+  await page.goto(origin+'/redeem-overlay.html#r.'+source.source(id));
+  await loaded;
+  actions.setAction(id,'fixture-reward',{steps:[{type:'text',template:'پخش {reward}'}]});
+  actions.testRun(id,'fixture-reward','ستاره');
+  await page.locator('#redeemStage .redeem-text').filter({hasText:'پخش ستاره'}).waitFor();
+  source.source(id,true);
+  await page.locator('#overlayState').filter({hasText:'لغو شده'}).waitFor();
 });

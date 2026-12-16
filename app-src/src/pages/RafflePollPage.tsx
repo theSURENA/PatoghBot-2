@@ -40,8 +40,8 @@ const WEIGHT_MODE_LABELS: Record<RaffleWeightMode, { label: string; hint: string
     hint: 'ساب‌اسکرایبرها و مدیران شانس دو برابر دریافت می‌کنند',
   },
   points: {
-    label: 'بر اساس امتیاز تماشا',
-    hint: 'شانس بر اساس امتیاز کسب‌شده در کانال وزن‌دهی می‌شود',
+    label: 'بر اساس سکه تماشا',
+    hint: 'شانس بر اساس سکه کسب‌شده در کانال وزن‌دهی می‌شود',
   },
 };
 
@@ -329,6 +329,8 @@ export function RafflePollPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap gap-3 items-center"><GlassButton onClick={() => window.open('/app/#/raffle-overlay','_blank','noopener')}>گردونه در تب جدا ↗</GlassButton>
+      <span className="text-sm">برای ورود، کلیدواژه را با یا بدون ! در چت بفرستید.</span></div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Roulette Raffle Stage & Controls */}
         <div className="lg:col-span-7 space-y-6">
@@ -508,7 +510,7 @@ export function RafflePollPage() {
             </div>
           </GlassCard>
 
-           {session.isDemo && (<>
+           <fieldset disabled={raffle.active && !session.isDemo}>
            {/* Raffle Rules: Exclude previous, Multi-winner, Weighted Odds & Entries */}
           <GlassCard className="space-y-4">
             <div className="flex items-center justify-between">
@@ -600,7 +602,7 @@ export function RafflePollPage() {
                   لیست شرکت‌کننده‌های فعلی
                 </span>
                 <span className="text-[11px] text-[var(--text-muted)]">
-                  درصد شانس بر اساس قوانین فعلی
+                  {session.isDemo ? 'درصد شانس بر اساس قوانین فعلی' : 'قوانین در شروع هر دور ثبت می‌شوند'}
                 </span>
               </div>
 
@@ -621,7 +623,7 @@ export function RafflePollPage() {
                     >
                       <Bdi className="font-bold">{entry.user}</Bdi>
                       <span className="text-[10.5px] font-bold text-[var(--accent-ink)] tabular-nums">
-                        {formatFaNumber(entry.chancePercent)}٪
+                        {session.isDemo ? formatFaNumber(entry.chancePercent)+'٪' : ''}
                       </span>
                     </div>
                   ))}
@@ -629,7 +631,7 @@ export function RafflePollPage() {
               )}
             </div>
           </GlassCard>
-          </>)}
+          </fieldset>
         </div>
 
         {/* Right Column: OBS Overlay Link, Winner History, Live Poll */}
@@ -810,13 +812,12 @@ export function RafflePollPage() {
                 placeholder="سوال نظرسنجی..."
                 className="glass-input w-full rounded-xl px-3.5 py-2 text-xs sm:text-sm"
               />
-              <textarea
-                rows={3}
-                value={pollOptsRaw}
-                onChange={(e) => setPollOptsRaw(e.target.value)}
-                placeholder="هر گزینه را در یک خط بنویسید"
-                className="glass-input w-full rounded-xl px-3.5 py-2 text-xs"
-              />
+              {pollOptsRaw.split('\n').map((opt,i,all) => <div key={i} className="flex items-center gap-2">
+                <input required maxLength={80} className="glass-input p-3 rounded-xl w-full" value={opt} placeholder={'گزینه '+formatFaNumber(i+1)}
+                  onChange={e => setPollOptsRaw(all.map((v,n) => n===i ? e.target.value : v).join('\n'))}/>
+                {all.length>2 && <button type="button" onClick={()=>setPollOptsRaw(all.filter((_,n)=>n!==i).join('\n'))}>حذف</button>}
+              </div>)}
+              {pollOptsRaw.split('\n').length<6 && <button type="button" onClick={()=>setPollOptsRaw(pollOptsRaw+'\n')}>＋ افزودن گزینه</button>}
               <AmberButton type="submit" className="w-full text-xs">
                 شروع نظرسنجی در چت
               </AmberButton>

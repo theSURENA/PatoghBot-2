@@ -81,6 +81,10 @@ function attach(server) {
 }
 
 function publish(channelId, type, data) {
+  if (type === 'donation' || type === 'event' || type === 'live' || type === 'offline') {
+    const trigger = type === 'event' ? (data.type === 'reward' ? 'redeem' : data.type) : type;
+    require('./stream-tools').fire(channelId,trigger,data).catch(() => console.warn('automation dispatch failed'));
+  }
   const msg = JSON.stringify({ type, data, at: Date.now() });
   for (const c of clients) {
     if (c.channelId !== channelId || c.ws.readyState !== 1) continue;

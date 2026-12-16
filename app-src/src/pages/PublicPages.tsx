@@ -34,7 +34,7 @@ const PUBLIC_TABS: Array<{ id: PublicTab; label: string; icon: React.ComponentTy
 ];
 
 function WatchBoard({channel}: {channel: string}) {
-  const [rows, setRows] = useState<{username: string; minutes: number}[]>([]);
+  const [rows, setRows] = useState<{username: string; minutes: number; points: number; streak: number}[]>([]);
   const [message, setMessage] = useState('در حال دریافت زمان تماشا…');
   React.useEffect(() => {
     let stopped = false;
@@ -50,13 +50,15 @@ function WatchBoard({channel}: {channel: string}) {
     return () => { stopped = true; clearInterval(timer); };
   }, [channel]);
   return <GlassCard className="space-y-4">
-    <h1 className="text-xl font-extrabold">برترین بینندگان <Bdi>{channel}</Bdi> بر اساس زمان تماشا</h1>
-    {message && <p role="status">{message}</p>}
+    <h1 className="text-xl font-extrabold">برترین بینندگان <Bdi>{channel}</Bdi> بر اساس زمان حضور تخمینی</h1>
+    <p className="text-xs">دقیقه‌های حضور با فعالیت چت هنگام پخش زنده تخمین زده می‌شوند. تماشای بی‌پیام قابل اندازه‌گیری نیست.</p>
+    {message && <p role="status" aria-busy={message.startsWith("در حال")}>{message}</p>}
     <ol className="divide-y divide-[var(--border-subtle)]">
-      {rows.map((row, i) => <li key={i} className="flex gap-3 py-3 text-sm">
+      {rows.map((row, i) => <li key={i} className="flex flex-wrap gap-3 py-3 text-sm">
         <span className="text-[var(--accent-ink)]">{formatFaNumber(i + 1)}</span>
         <Bdi>{row.username}</Bdi>
-        <span className="ms-auto">{formatDurationMinutes(row.minutes)}</span>
+        <span className="ms-auto">{formatFaNumber(row.minutes)} دقیقه</span>
+        <span>استریک {formatFaNumber(row.streak)} روز</span><strong>{formatFaNumber(row.points)} سکه</strong>
       </li>)}
     </ol>
   </GlassCard>;
@@ -65,7 +67,7 @@ function WatchBoard({channel}: {channel: string}) {
 export function PublicPages() {
   const channel = new URLSearchParams(typeof location === 'undefined' ? '' : location.search).get('channel');
   const {
-    session, publicTab, connections, onboarding,
+    session, publicTab, connections, onboarding, boardUnavailable,
     setPublicTab,
     setPage,
     hasActiveSession,
@@ -370,7 +372,8 @@ export function PublicPages() {
 
         {/* LEADERBOARD */}
         {publicTab === 'leaderboard' && channel && <WatchBoard channel={channel} key={channel}/>}
-        {publicTab === 'leaderboard' && !channel && (
+        {publicTab === 'leaderboard' && !channel && !session.isDemo && boardUnavailable && <div role="alert">دریافت لیدربورد انجام نشد. <button onClick={()=>location.reload()}>تلاش دوباره</button></div>}
+        {publicTab === 'leaderboard' && !channel && (session.isDemo || !boardUnavailable) && (
           <GlassCard className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -378,7 +381,7 @@ export function PublicPages() {
                   برترین بینندگان کانال
                 </h1>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
-                  حساب ربات پاتوق‌بات به‌صورت خودکار از جدول امتیاز بینندگان کنار گذاشته می‌شود.
+                  حساب ربات پاتوق‌بات به‌صورت خودکار از لیدربورد بینندگان کنار گذاشته می‌شود.
                 </p>
               </div>
               <span className="px-3 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-xs font-semibold">
@@ -392,13 +395,13 @@ export function PublicPages() {
                   <tr className="text-[var(--text-muted)] border-b border-[var(--border-subtle)] text-right">
                     <th className="py-3 px-2">رتبه</th>
                     <th className="py-3 px-2">بیننده</th>
-                    <th className="py-3 px-2">امتیاز (سکه)</th>
+                    <th className="py-3 px-2">سکه</th>
                     <th className="py-3 px-2">مدت تماشا</th>
                     <th className="py-3 px-2">استریک</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
-                  {!leaderboard.length && <tr><td className="p-6 text-center" colSpan={5}>هنوز امتیازی ثبت نشده است.</td></tr>}
+                  {!leaderboard.length && <tr><td className="p-6 text-center" colSpan={5}>هنوز سکه‌ای ثبت نشده است.</td></tr>}
                   {leaderboard.map((u) => (
                     <tr key={u.username} className="hover:bg-[var(--bg-elevated)]">
                       <td className="py-3 px-2 font-bold text-[var(--accent-ink)]">
@@ -411,7 +414,7 @@ export function PublicPages() {
                         {formatFaNumber(u.points)}
                       </td>
                       <td className="py-3 px-2 text-[var(--text-secondary)]">
-                        {formatDurationMinutes(u.watchMinutes)}
+                        {formatFaNumber(u.watchMinutes)} دقیقه
                       </td>
                       <td className="py-3 px-2 text-[var(--text-secondary)]">
                         {formatFaNumber(u.streakDays)} روز

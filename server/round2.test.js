@@ -87,7 +87,7 @@ function reqJson(method, pathname, body) {
   });
 }
 
-test('ربات‌های شناخته‌شده نشان bot می‌گیرند، امتیاز/XP نمی‌گیرند و در لیدربورد و چتر برتر نیستند', async () => {
+test('ربات‌های شناخته‌شده نشان bot می‌گیرند، سکه/XP نمی‌گیرند و در لیدربورد و چتر برتر نیستند', async () => {
   assert.equal(knownBots.isKnownBotUsername('BotRix'), true);
   assert.equal(knownBots.isKnownBotUsername('KickBot'), true);
   assert.equal(knownBots.isKnownBotUsername('PATOGHbot'), true);
@@ -163,11 +163,11 @@ test('دستورهای زنده بازار و آب‌وهوا با fetch شبی�
   try {
     sentMessages.length = 0;
     await bot.runCommand(C, { id: 601, username: 'RealViewer', badges: [] }, '!دلار');
-    await bot.runCommand(C, { id: 601, username: 'RealViewer', badges: [] }, '!سکه');
+    await bot.runCommand(C, { id: 601, username: 'RealViewer', badges: [] }, '!نرخ‌سکه');
     await bot.runCommand(C, { id: 601, username: 'RealViewer', badges: [] }, '!هوا تهران');
     await bot.runCommand(C, { id: 601, username: 'RealViewer', badges: [] }, '!ساعت');
 
-    assert.equal(marketCalls, 1, 'market rates must be cached between !دلار and !سکه');
+    assert.equal(marketCalls, 1, 'market rates must be cached between !دلار and !نرخ‌سکه');
     assert.ok(sentMessages[0].includes('82,000 تومان'));
     assert.ok(sentMessages[1].includes('72,000,000 تومان'));
     assert.ok(sentMessages[2].includes('تهران') && sentMessages[2].includes('22°C'));

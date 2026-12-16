@@ -12,6 +12,8 @@ import { YaldaAtmosphere } from './components/ui/YaldaAtmosphere';
 import { LayoutShell } from './components/LayoutShell';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
+const Automations = React.lazy(() => import('./pages/StreamTools').then(m => ({default:m.Automations})));
+const Raids = React.lazy(() => import('./pages/StreamTools').then(m => ({default:m.Raids})));
 const PublicPages = React.lazy(() => import('./pages/PublicPages').then(m => ({ default: m.PublicPages })));
 const LiveCockpitPage = React.lazy(() => import('./pages/LiveCockpitPage').then(m => ({ default: m.LiveCockpitPage })));
 const DashboardPage = React.lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
@@ -57,11 +59,14 @@ function ComingSoonSection({ title }: { title: string }) {
 
 
 function Loading() {
-  return <SurfaceState kind="loading" title="در حال دریافت اطلاعات…"/>;
+  return <div className="w-full max-w-xl space-y-4" aria-busy>
+    <SurfaceState kind="loading" title="در حال دریافت اطلاعات…"/>
+    <div aria-hidden className="grid grid-cols-3 gap-3">{[1,2,3].map(i=><div key={i} className="h-16 rounded-2xl bg-[var(--accent-soft)]"/>)}</div>
+  </div>;
 }
 
 function AppRouter() {
-  const { page, publicTab, loadingSession, hasActiveSession, session, connections, onboarding } = usePatogh();
+  const { page, publicTab, loadingSession, hasActiveSession, session, connections, onboarding, reportsUnavailable, boardUnavailable } = usePatogh();
 
   const isStandaloneOverlay = page === 'obs-monitor' || page === 'raffle-overlay';
   const isChromeless =
@@ -91,6 +96,9 @@ function AppRouter() {
   }
 
   const renderDashboardView = () => {
+    if (!session.isDemo && ((reportsUnavailable && ['reports','dashboard'].includes(page)) || (boardUnavailable && page==='points'))) {
+      return <SurfaceState kind="error" title="دریافت آمار انجام نشد." onAction={()=>location.reload()}/>;
+    }
     switch (page) {
       case 'cockpit':
         return <LiveCockpitPage />;
@@ -98,6 +106,8 @@ function AppRouter() {
         return <DashboardPage />;
       case 'commands':
         return <CommandsPage />;
+      case 'automations': return <Automations/>;
+      case 'raids': return <Raids/>;
       case 'timers':
         return <TimersPage />;
       case 'points':

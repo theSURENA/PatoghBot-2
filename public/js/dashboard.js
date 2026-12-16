@@ -993,9 +993,9 @@
         el('b', '', `${toFa(i + 1)}. ${u.username}`),
         el('small', '', `سطح ${toFa(u.level || 1)} · XP ${toFa(u.experience || 0)} · استریک ${toFa(u.streak_days || 0)} شب · بلیت تماشا ${toFa(u.watch_tickets || 0)} · تماشا ${toFa(u.watch_minutes || 0)} دقیقه`),
       );
-      lb.append(line(person, el('span', 'num', `${fmt(u.points)} امتیاز`)));
+      lb.append(line(person, el('span', 'num', `${fmt(u.points)} سکه`)));
     });
-    empty(lb, { icon: 'trophy', title: 'هنوز کسی امتیاز نگرفته', note: 'با شروع گفتگو در چت کانال، امتیاز بینندگان ثبت می‌شود.' });
+    empty(lb, { icon: 'trophy', title: 'هنوز کسی سکه نگرفته', note: 'با شروع گفتگو در چت کانال، سکه بینندگان ثبت می‌شود.' });
 
     const ret = $('#returning');
     ret.replaceChildren();
@@ -1144,8 +1144,8 @@
         { key: 'gold', name: 'طلا', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای گرم طلای ۱۸ عیار (تومان)', example: '!طلا', enabled: true, required_role: 'all' },
         { key: 'time', name: 'ساعت', category: 'نرخ و آب‌وهوا', description: 'ساعت فعلی ایران به وقت تهران', example: '!ساعت', enabled: true, required_role: 'all' },
         { key: 'date', name: 'تاریخ', category: 'نرخ و آب‌وهوا', description: 'تاریخ شمسی امروز', example: '!تاریخ', enabled: true, required_role: 'all' },
-        { key: 'points', name: 'امتیاز', category: 'وفاداری', description: 'امتیاز و استریک بیننده', example: '!امتیاز', enabled: true, required_role: 'all' },
-        { key: 'rank', name: 'رتبه', category: 'وفاداری', description: 'جایگاه فعلی شما در جدول امتیازهای کانال', example: '!رتبه', enabled: true, required_role: 'all' },
+        { key: 'points', name: 'سکه', category: 'وفاداری', description: 'سکه و استریک بیننده', example: '!سکه', enabled: true, required_role: 'all' },
+        { key: 'rank', name: 'رتبه', category: 'وفاداری', description: 'جایگاه فعلی شما در لیدربورد کانال', example: '!رتبه', enabled: true, required_role: 'all' },
         { key: 'watchtime', name: 'تماشا', category: 'وفاداری', description: 'تخمین حضور فعال در چت استریم', example: '!تماشا', enabled: true, required_role: 'all' },
         { key: 'status', name: 'وضعیت', category: 'استریم', description: 'وضعیت آنلاین/آفلاین، عنوان، کتگوری و بینندگان', example: '!وضعیت', enabled: true, required_role: 'all' },
         { key: 'goal', name: 'هدف', category: 'استریم', description: 'پیشرفت فعلی هدف دونیت کانال', example: '!هدف', enabled: true, required_role: 'all' },
@@ -1214,7 +1214,7 @@
     data.items.forEach((item) => {
       const info = el('div', '');
       info.append(
-        el('b', '', `${item.name} · ${fmt(item.cost_points)} امتیاز`),
+        el('b', '', `${item.name} · ${fmt(item.cost_points)} سکه`),
         el('div', 'muted', item.description || 'بدون توضیحات'),
         el('small', 'muted', item.enabled ? 'فعال' : 'خاموش'),
       );
@@ -1230,7 +1230,7 @@
       row.append(info, acts);
       items.append(row);
     });
-    empty(items, { icon: 'trophy', title: 'هنوز جایزه‌ای ثبت نشده است', note: 'جایزه‌های امتیازی را از فرم زیر بسازید تا بینندگان با !buy درخواست دهند.' });
+    empty(items, { icon: 'trophy', title: 'هنوز جایزه‌ای ثبت نشده است', note: 'جایزه‌های سکه‌ای را از فرم زیر بسازید تا بینندگان با !buy درخواست دهند.' });
 
     const redemptions = $('#redemptionList');
     redemptions.replaceChildren();
@@ -1238,7 +1238,7 @@
       const info = el('div', '');
       info.append(
         el('b', '', `${redemption.username} · ${redemption.reward_name}`),
-        el('small', 'muted', `${fmt(redemption.cost_points)} امتیاز · ${redemption.status}`),
+        el('small', 'muted', `${fmt(redemption.cost_points)} سکه · ${redemption.status}`),
       );
       const acts = el('div', 'row');
       if (redemption.status === 'pending') {
@@ -1248,7 +1248,7 @@
             await loadRewards();
           }),
           actBtn('لغو و بازپرداخت', async () => {
-            if (!confirm(`خرید «${redemption.reward_name}» برای ${redemption.username} لغو و امتیاز بازپرداخت شود؟`)) return;
+            if (!confirm(`خرید «${redemption.reward_name}» برای ${redemption.username} لغو و سکه بازپرداخت شود؟`)) return;
             await api(`/rewards/redemptions/${redemption.id}/status`, { method: 'POST', body: { status: 'cancelled' } });
             await loadRewards();
           }, 'danger'),
@@ -1258,7 +1258,7 @@
       row.append(info, acts);
       redemptions.append(row);
     });
-    empty(redemptions, { icon: 'trophy', title: 'درخواست خریدی نیست', note: 'درخواست‌های خرید با امتیاز چت اینجا برای تحویل دستی می‌آیند.' });
+    empty(redemptions, { icon: 'trophy', title: 'درخواست خریدی نیست', note: 'درخواست‌های خرید با سکه چت اینجا برای تحویل دستی می‌آیند.' });
   }
 
   // ---------- Kick channel points (batch 8) ----------
@@ -1339,7 +1339,7 @@
     }
     if (decision === 'reject' && !confirm(`درخواست «${redemption.reward_title}» از ${redemption.username} رد شود؟ چنل‌پوینت‌ها به بیننده برمی‌گردد.`)) return;
     await api(`/channel-points/redemptions/${encodeURIComponent(redemption.id)}/${decision}`, { method: 'POST' });
-    toast(decision === 'accept' ? 'درخواست تأیید شد' : 'درخواست رد شد و امتیاز برگشت');
+    toast(decision === 'accept' ? 'درخواست تأیید شد' : 'درخواست رد شد و سکه برگشت');
     await loadChannelPoints();
   }
 
@@ -1441,7 +1441,7 @@
         el('span', 'cp-action-summary', `🎬 ${summary}`),
       );
       const acts = el('div', 'row cp-reward-acts');
-      acts.append(el('span', 'cp-cost-pill num', `${fmt(r.cost || 0)} امتیاز`));
+      acts.append(el('span', 'cp-cost-pill num', `${fmt(r.cost || 0)} سکه`));
       acts.append(toggle(r.enabled, async (enabled) => {
         if (demoMode) { r.enabled = enabled; renderChannelPoints(cpData); return; }
         await api(`/channel-points/rewards/${encodeURIComponent(r.id)}`, { method: 'PATCH', body: { enabled } });
@@ -2707,7 +2707,7 @@
     if (dropBox) {
       dropBox.replaceChildren();
       if (eng?.drop) {
-        dropBox.append(el('p', 'muted', `دراپ فعال: ${faNum(eng.drop.amount)} امتیاز — ${faNum(eng.drop.claims)} نفر گرفته‌اند (دستور: !${eng.drop.claim_command})`));
+        dropBox.append(el('p', 'muted', `دراپ فعال: ${faNum(eng.drop.amount)} سکه — ${faNum(eng.drop.claims)} نفر گرفته‌اند (دستور: !${eng.drop.claim_command})`));
         const stop = el('button', 'btn sm ghost', 'پایان دراپ');
         stop.type = 'button';
         stop.addEventListener('click', () => run(async () => {
@@ -2725,10 +2725,10 @@
       predBox.replaceChildren();
       const pred = eng?.prediction;
       if (pred) {
-        predBox.append(el('p', '', `🔮 ${pred.title} — استخر ${faNum(pred.total_pool)} امتیاز از ${faNum(pred.bettors)} نفر (${pred.status === 'locked' ? 'شرط‌بندی بسته' : 'شرط‌بندی باز'})`));
+        predBox.append(el('p', '', `🔮 ${pred.title} — استخر ${faNum(pred.total_pool)} سکه از ${faNum(pred.bettors)} نفر (${pred.status === 'locked' ? 'شرط‌بندی بسته' : 'شرط‌بندی باز'})`));
         pred.options.forEach((o, i) => {
           const row = el('div', 'row between u-mt10');
-          row.append(el('span', '', `${faNum(i + 1)}) ${o} — ${faNum(pred.pools[i])} امتیاز`));
+          row.append(el('span', '', `${faNum(i + 1)}) ${o} — ${faNum(pred.pools[i])} سکه`));
           const win = el('button', 'btn sm ghost', 'برنده شد');
           win.type = 'button';
           win.addEventListener('click', () => run(async () => {
@@ -2746,11 +2746,11 @@
           await api('/engagement/prediction/lock', { method: 'POST' });
           await loadEngagement();
         }));
-        const cancel = el('button', 'btn sm ghost', 'لغو و بازگشت امتیازها');
+        const cancel = el('button', 'btn sm ghost', 'لغو و بازگشت سکهها');
         cancel.type = 'button';
         cancel.addEventListener('click', () => run(async () => {
           await api('/engagement/prediction/cancel', { method: 'POST' });
-          toast('پیش‌بینی لغو و امتیازها برگشت');
+          toast('پیش‌بینی لغو و سکهها برگشت');
           await loadEngagement();
         }));
         actions.append(lock, cancel);
@@ -2891,7 +2891,7 @@
           claim_command: $('#dropClaim').value.trim() || 'دریافت',
         },
       });
-      toast('دراپ امتیاز در چت شروع شد');
+      toast('دراپ سکه در چت شروع شد');
       await loadEngagement();
     });
   });
@@ -3090,7 +3090,7 @@
         method: 'POST',
         body: { username: $('#pointsUser').value.trim(), delta: Number($('#pointsDelta').value) },
       });
-      toast(`امتیاز ${r.username}: ${r.applied > 0 ? '+' : ''}${fmt(r.applied)} (موجودی: ${fmt(r.points)})`);
+      toast(`سکه ${r.username}: ${r.applied > 0 ? '+' : ''}${fmt(r.applied)} (موجودی: ${fmt(r.points)})`);
       e.target.reset();
       await Promise.all([loadDashboard(), loadHistory()]);
     });
@@ -3466,7 +3466,7 @@
     ].forEach((u, i) => {
       const p = el('div', 'leader-person');
       p.append(el('b', '', `${toFa(i + 1)}. ${u.username}`), el('small', '', `سطح ${toFa(u.level)} · XP ${toFa(u.experience)} · استریک ${toFa(u.streak_days)} شب`));
-      lb.append(line(p, el('span', 'num', `${fmt(u.points)} امتیاز`)));
+      lb.append(line(p, el('span', 'num', `${fmt(u.points)} سکه`)));
     });
     const demoDonations = [
       { donor: 'DemoFan', amount: 350000, message: 'خسته نباشی سلطان!' },

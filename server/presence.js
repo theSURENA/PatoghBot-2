@@ -117,4 +117,19 @@ function getTopWatchers(channelId, limit = 10) {
   `).all(cid, n).map((r) => ({ userId: r.userId, username: r.username, minutes: Number(r.minutes) || 0 }));
 }
 
-module.exports = { recordChatActivity, getWatchTime, getTopWatchers };
+// Raw presence counts and bounded chat-gap estimates overlap. Use the larger
+// signal for display only, before ranking. Never sum them or rewrite history.
+function publicBoard(channelId,limit) {
+  const exclude = require('./known-bots').knownBotExclusionSql('w.username');
+  return db.prepare(`WITH viewers AS (
+    SELECT channel_id,kick_user_id,username,COUNT(*) AS observed,MAX(minute) AS latest
+    FROM watch_presence WHERE channel_id=? GROUP BY channel_id,kick_user_id
+  )
+  SELECT w.username, MAX(w.observed,COALESCE(u.watch_minutes,0)) AS minutes,
+    COALESCE(u.points,0) AS points, COALESCE(u.streak_days,0) AS streak
+  FROM viewers w LEFT JOIN users u USING(channel_id,kick_user_id)
+  WHERE w.kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id=1),-1)
+    AND ${exclude.sql}
+  ORDER BY minutes DESC, w.username LIMIT ?`).all(channelId,...exclude.params,limit);
+}
+module.exports = { recordChatActivity, getWatchTime, getTopWatchers, publicBoard };
