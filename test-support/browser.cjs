@@ -131,6 +131,9 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     await page.goto(origin);
     await page.locator('.lp-room').waitFor();
     assert.match(await page.locator('h1').innerText(), /بدون VPN/);
+    assert.match(await page.locator('.lp-hero').innerText(), /فارسی، مخصوص استریمر ایرانی/);
+    assert.equal(await page.locator('.lp-hero button').count(), 1);
+    assert.equal(await page.locator('.lp-room').count(), 1);
     assert.doesNotMatch(await page.locator('main').innerText(), /ویجت|صف آهنگ|کاکپیت/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     if (mobile) {
@@ -140,6 +143,11 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
       await page.locator('#lp-nav').waitFor();
       await page.keyboard.press('Escape');
       assert.equal(await page.locator('#lp-nav').isVisible(), false);
+      assert.equal(await page.locator('.lp-stage').evaluate(el => getComputedStyle(el).position), 'relative');
+      await page.locator('.yalda-hero-fal').tap();
+      await page.locator('#yalda-fal-dialog').waitFor();
+      await page.keyboard.press('Escape');
+      await page.locator('#yalda-fal-dialog').waitFor({ state: 'hidden' });
     } else {
       assert.equal(await page.locator('.yalda-hero').count(), 0);
     }
@@ -148,10 +156,32 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     const room = page.locator('.lp-room');
     await room.locator('.lp-pin').click();
     assert.equal(await room.locator('.lp-pin').getAttribute('aria-pressed'), 'true');
+    assert.match(await room.locator('.lp-message').first().innerText(), /بازی بعدی چیه/);
+    // Exercise both manual navigation without motion and native sticky scrolling.
+    const chapter = async (index, text) => {
+      if (mobile) {
+        await page.locator('.lp-chapters button').nth(index).tap();
+      } else {
+        await page.locator('.lp-tour').evaluate((el, i) => {
+          const stage = el.querySelector('.lp-stage');
+          const top = el.getBoundingClientRect().top + scrollY;
+          const travel = el.clientHeight - stage.offsetHeight;
+          scrollTo({ top: top + (i + .5) / 3 * travel - parseFloat(getComputedStyle(stage).top), behavior: 'instant' });
+        }, index);
+        assert.ok(await room.evaluate(el => el.getBoundingClientRect().top >= 0));
+      }
+      await page.locator('#lp-caption h2').filter({ hasText: text }).waitFor();
+    };
+    await chapter(1, 'دونوفا و ریمیت');
     await room.locator('.lp-goal button').click();
     await room.getByText('۸۰٪').waitFor();
+    await chapter(2, 'نوبت بیننده‌هاست');
     await room.locator('.lp-reward button').click();
     await room.getByText('تشویق شدی!').waitFor();
+    await chapter(0, 'پیام مهم');
+    assert.equal(await room.locator('.lp-pin').getAttribute('aria-pressed'), 'true');
+    await room.locator('.lp-goal button').click();
+    await room.getByText('۶۵٪').waitFor();
     assert.deepEqual(writes, []);
     assert.equal(await page.evaluate(() => localStorage.getItem('patogh_demo_session')), null);
     await page.locator('.lp-faq summary').first().click();
