@@ -52,3 +52,56 @@ test('Studio saves commands on desktop and timers on mobile across full page rel
   }
   assert.deepEqual(errors, []);
 });
+
+test('owner onboarding and saved settings survive reload in two independent channels', { timeout: 60000 }, async t => {
+  const app = express();
+  app.use('/app', express.static('public/app'));
+  app.use(express.json());
+  app.use('/api', (req, res, next) => {
+    if (['/me', '/setup', '/chat/chatroom', '/chat/status'].includes(req.path)) return next();
+    res.json({ items: [], widgets: [], queue: [], chat: [], counters: {}, status: {} });
+  }, api);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+  t.after(() => browser.close());
+  for (const [id, width] of [[901, 1280], [902, 390]]) {
+    const slug = 'fixture-pb-' + id;
+    const room = id + 10000;
+    db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)').run(id, slug, slug, Date.now());
+    const page = await browser.newPage({ viewport: { width, height: 850 } });
+    page.setDefaultTimeout(8000);
+    await page.context().addCookies([{ name: 'pb_session', value: session.createSession(id), url: origin }]);
+    let lookups = 0;
+    await page.route('**/*', route => {
+      const url = route.request().url();
+      if (url === 'https://kick.com/api/v2/channels/' + slug) {
+        lookups++;
+        return route.fulfill({ json: { slug, user_id: id, chatroom: { id: room } }, headers: { 'Access-Control-Allow-Origin': origin } });
+      }
+      return new URL(url).origin === origin ? route.continue() : route.abort();
+    });
+    const confirmed = page.waitForResponse(r => r.url() === origin + '/api/chat/status');
+    await page.goto(origin + '/app/#/dashboard');
+    assert.equal((await (await confirmed).json()).chatroom_id, room);
+    await page.getByText('/mod PATOGHbot', { exact: true }).first().waitFor();
+    await page.getByText('شناسه ثبت شده است.', { exact: false }).first().waitFor();
+    if (process.env.PB_SCREEN_DIR) await page.waitForTimeout(650);
+    if (process.env.PB_SCREEN_DIR) await page.screenshot({ path: process.env.PB_SCREEN_DIR + '/dashboard-' + width + '.png' });
+    await page.goto(origin + '/app/#/settings');
+    const field = page.locator('form input[type=text]').nth(1);
+    const template = 'درود {donor} ' + id;
+    await field.fill(template);
+    const read = page.waitForResponse(r => r.url() === origin + '/api/me');
+    await page.locator('form button[type=submit]').click();
+    assert.equal((await (await read).json()).donation_thanks_text, template);
+    await page.reload();
+    await page.locator('form input[type=text]').nth(1).waitFor();
+    await page.waitForFunction(expected => document.querySelectorAll('form input[type=text]')[1]?.value === expected, template);
+    assert.equal(lookups, 1);
+    assert.equal(db.prepare('SELECT chatroom_id FROM channels WHERE id = ?').get(id).chatroom_id, room);
+    await page.close();
+  }
+});

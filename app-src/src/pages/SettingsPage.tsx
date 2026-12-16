@@ -7,8 +7,9 @@ import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimi
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 export function SettingsPage() {
-  const { settings, updateSettings, restoreSettingsJson, showToast } = usePatogh();
+  const { session, settings, updateSettings, restoreSettingsJson, showToast } = usePatogh();
   const [draft, setDraft] = useState<BotSettings>(settings);
+  React.useEffect(() => setDraft(settings), [settings]);
   const [jsonModal, setJsonModal] = useState(false);
   const [importText, setImportText] = useState('');
 
@@ -102,6 +103,8 @@ export function SettingsPage() {
                 </label>
                 <input
                   type="number"
+                  disabled={!session.isDemo}
+                  title={session.isDemo ? undefined : "تغییر این مقدار هنوز فعال نیست"}
                   min={5}
                   value={draft.pointsPer5Min}
                   onChange={(e) =>
@@ -116,6 +119,8 @@ export function SettingsPage() {
                 </label>
                 <input
                   type="number"
+                  disabled={!session.isDemo}
+                  title={session.isDemo ? undefined : "تغییر این مقدار هنوز فعال نیست"}
                   min={10}
                   value={draft.dailyBonusPoints}
                   onChange={(e) =>
@@ -195,8 +200,8 @@ export function SettingsPage() {
                   className="glass-input w-full rounded-xl p-2.5 text-xs font-mono text-left"
                 />
                 <GlassButton
-                  onClick={() => {
-                    if (restoreSettingsJson(importText)) {
+                  onClick={async () => {
+                    if (await restoreSettingsJson(importText)) {
                       setJsonModal(false);
                       setImportText('');
                     }

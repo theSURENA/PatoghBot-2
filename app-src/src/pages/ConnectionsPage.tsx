@@ -59,7 +59,7 @@ export function ConnectionsPage() {
     const check = async () => {
       const res = await fetch('/api/chat/status', { signal: AbortSignal.timeout(8000) }).catch(() => null);
       const data = res?.ok ? await res.json().catch(() => null) : null;
-      if (!stopped) setListening(data ? Boolean(data.listening && data.chatroom_id) : null);
+      if (!stopped) setListening(data ? Boolean(data.listening && data.subscribed && data.chatroom_id) : null);
     };
     void check();
     const timer = setInterval(() => { if (!document.hidden) void check(); }, 15000);
@@ -79,8 +79,9 @@ export function ConnectionsPage() {
     typeof window !== 'undefined' ? window.location.origin : 'https://patoghbot-2.fly.dev';
   const monitorUrl = buildObsMonitorUrl(origin, connections.obsMonitorToken, obsDockConfig);
 
-  const copyModCmd = () => {
-    if (navigator.clipboard) void navigator.clipboard.writeText('/mod PATOGHbot');
+  const copyModCmd = async () => {
+    try { await navigator.clipboard.writeText('/mod PATOGHbot'); }
+    catch { return showToast('کپی انجام نشد. دستور را دستی در چت کانال خودتان بفرستید.', 'error'); }
     setCopiedMod(true);
     showToast('دستور /mod PATOGHbot کپی شد.', 'success');
     setTimeout(() => setCopiedMod(false), 1800);
@@ -111,7 +112,7 @@ export function ConnectionsPage() {
           <p className="text-xs text-[var(--text-secondary)] leading-6">
             برای تمدید دسترسی، دوباره با حساب Kick وارد شوید.
             {!session.isDemo && <span role="status" className="block">{listening === null ? 'وضعیت چت نامشخص است.' :
-              listening ? 'ارتباط سرور با چت Kick برقرار است و شناسه ثبت شده است.' : 'اتصال چت یا شناسهٔ اتاق را بررسی کنید.'}</span>}
+              listening ? 'ارتباط سرور با چت Kick برقرار است و شناسه ثبت شده است.' : 'دریافت پیام از این اتاق هنوز تأیید نشده است.'}</span>}
           </p>
           <a
             href={KICK_OAUTH_START_URL}
@@ -126,7 +127,7 @@ export function ConnectionsPage() {
         <GlassCard className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-sm font-extrabold text-[var(--text-primary)]">
-              ۲. ماد کردن <Bdi>PATOGHbot</Bdi> و شناسه‌ی چت‌روم
+              ۲. این دستور را در چت کانال خودتان بفرستید تا ربات بتواند پاسخ بدهد
             </span>
             <span className="text-xs font-semibold text-emerald-400">
               {connections.botIsMod ? 'ربات مدیر است' : 'در انتظار /mod'}
@@ -145,12 +146,18 @@ export function ConnectionsPage() {
               {copiedMod ? 'کپی شد' : 'کپی دستور'}
             </span>
           </button>
+          {!connections.chatroomId && !session.isDemo && session.channel && (
+            <a className="block text-xs underline" target="_blank" rel="noopener noreferrer"
+              href={`https://kick.com/api/v2/channels/${encodeURIComponent(session.channel)}`}>
+              اگر اتصال خودکار نشد، اطلاعات کیک را باز کنید و عدد <Bdi mono>chatroom.id</Bdi> را اینجا وارد کنید.
+            </a>
+          )}
           <div className="flex gap-2">
             <input
               type="text"
               value={chatroomId}
               onChange={(e) => setChatroomId(e.target.value)}
-              placeholder="chatroom_id"
+              placeholder="chatroom.id"
               dir="ltr"
               className="glass-input flex-1 min-w-0 rounded-xl px-3 py-2 text-xs text-left"
             />

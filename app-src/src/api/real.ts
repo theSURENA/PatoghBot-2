@@ -89,7 +89,7 @@ export function mapEvents(items: any[] = []): StreamEvent[] {
 export function mapModerators(items: any[] = []): ModeratorItem[] {
   return items.map((m) => ({
     id: String(m.kick_user_id ?? m.id), username: m.username || '',
-    displayName: m.username || '', addedAt: m.created_at ? faTime(m.created_at) : '—',
+    displayName: m.username || '', addedAt: m.added_at ? faTime(m.added_at) : '—',
     canEditCommands: true, canManageRaffle: true, canViewDonations: true,
   } as unknown as ModeratorItem));
 }

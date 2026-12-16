@@ -8,7 +8,7 @@ import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 export function ModeratorsPage() {
   const {
-    moderators,
+    session, moderators,
     auditLog,
     addModerator,
     removeModerator,
@@ -21,7 +21,7 @@ export function ModeratorsPage() {
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    await addModerator(username, canCommands, canRaffle);
+    if (!await addModerator(username, canCommands, canRaffle)) return;
     setUsername('');
   };
 
@@ -40,11 +40,11 @@ export function ModeratorsPage() {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="نام کاربری Kick (مثلاً demo_mod)"
+                placeholder="نام کاربری کیک"
                 dir="ltr"
                 className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-left"
               />
-              <div className="space-y-2 text-xs">
+              {session.isDemo ? <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between">
                   <span>اجازه‌ی ویرایش دستورها و تایمرها</span>
                   <SwitchToggle
@@ -61,7 +61,7 @@ export function ModeratorsPage() {
                     label="مدیریت قرعه‌کشی"
                   />
                 </div>
-              </div>
+              </div> : <p className="text-xs">مدیر به همهٔ ابزارهای عملیاتی ربات و مینی‌اپ دسترسی خواهد داشت.</p>}
               <AmberButton type="submit" className="w-full text-xs">
                 ثبت مادریتور
               </AmberButton>

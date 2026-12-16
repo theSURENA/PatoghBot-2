@@ -62,23 +62,31 @@ function validateRuleInput(body, existing = null) {
   const enabled = b.enabled !== undefined ? !!b.enabled : (existing ? !!existing.enabled : true);
   let config;
   if (b.config !== undefined || b.steps !== undefined) {
-    config = redeemActions.validateConfig(b.config !== undefined ? b.config : { steps: b.steps, gap_ms: b.gap_ms });
+    config = redeemActions.validateConfig(b.config !== undefined ? b.config : { ...existing?.config, steps: b.steps, gap_ms: b.gap_ms ?? existing?.config.gap_ms });
     if (!config.steps.length) throw httpError(400, 'حداقل یک اکشن برای قانون گیف دونیت لازم است');
   } else if (existing) {
     config = existing.config;
   } else {
     throw httpError(400, 'حداقل یک اکشن برای قانون گیف دونیت لازم است');
   }
+  const title = b.title === undefined ? existing?.title || '' : String(b.title).trim();
+  if (title.length > 100) throw httpError(400, 'عنوان قانون حداکثر ۱۰۰ نویسه است');
+  if (title) config.title = title;
   return { min_amount: min, max_amount: max, enabled, config };
 }
 
 function rowToRule(row) {
   if (!row) return null;
   let config;
-  try { config = redeemActions.validateConfig(JSON.parse(row.config_json)); }
+  let title = '';
+  try {
+    const raw = JSON.parse(row.config_json);
+    title = raw.title || '';
+    config = redeemActions.validateConfig(raw);
+  }
   catch { config = { version: 1, trigger: 'arrival', gap_ms: 800, steps: [] }; }
   return {
-    id: row.id,
+    id: row.id, title,
     channel_id: row.channel_id,
     min_amount: row.min_amount,
     max_amount: row.max_amount,

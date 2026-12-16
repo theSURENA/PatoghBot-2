@@ -7,7 +7,28 @@ if (!db.prepare('PRAGMA table_info(reward_items)').all().some((c) => c.name === 
   db.exec('ALTER TABLE reward_items ADD COLUMN stock INTEGER');
 }
 
+// Null limits preserve the purchase rules for pre-existing rewards.
+if (!db.prepare('PRAGMA table_info(reward_items)').all().some(c => c.name === 'shop_options')) {
+  db.exec('ALTER TABLE reward_items ADD COLUMN shop_options TEXT');
+}
+
+function shopOptions(body, current = {}) {
+  const options = { ...current };
+  for (const field of ['category', 'iconKey']) {
+    if (body[field] === undefined) continue;
+    if (typeof body[field] !== 'string' || body[field].length > 60) throw httpError(400, 'مشخصات جایزه معتبر نیست');
+    options[field] = body[field];
+  }
+  if (body.maxPerUser !== undefined) {
+    if (!Number.isSafeInteger(body.maxPerUser) || body.maxPerUser < 1) throw httpError(400, 'سقف خرید معتبر نیست');
+    options.maxPerUser = body.maxPerUser;
+  }
+  return JSON.stringify(options);
+}
+
 function itemInput(body, current = {}) {
+  if (String(body.name || '').trim().length > 80 || String(body.description || '').trim().length > 300)
+    throw httpError(400, 'نام جایزه حداکثر ۸۰ و توضیح حداکثر ۳۰۰ نویسه است');
   const name = String(body.name ?? current.name ?? '').trim().slice(0, 80);
   const description = String(body.description ?? current.description ?? '').trim().slice(0, 300);
   const cost = Number(body.cost_points ?? current.cost_points);
@@ -26,8 +47,8 @@ function parseStock(value, current = null) {
 
 function list(channelId) {
   return {
-    items: db.prepare('SELECT id, name, description, cost_points, stock, enabled FROM reward_items WHERE channel_id = ? ORDER BY id').all(channelId)
-      .map((item) => ({ ...item, enabled: !!item.enabled })),
+    items: db.prepare('SELECT id, name, description, cost_points, stock, enabled, shop_options FROM reward_items WHERE channel_id = ? ORDER BY id').all(channelId)
+      .map(({ shop_options, ...item }) => ({ ...item, ...JSON.parse(shop_options || '{}'), enabled: !!item.enabled })),
     redemptions: db.prepare('SELECT id, kick_user_id, username, reward_name, cost_points, status, created_at FROM reward_redemptions WHERE channel_id = ? ORDER BY id DESC LIMIT 50').all(channelId),
   };
 }
@@ -35,8 +56,8 @@ function list(channelId) {
 function create(channelId, body) {
   const item = itemInput(body || {});
   const stock = parseStock(body?.stock, null);
-  const result = db.prepare('INSERT INTO reward_items (channel_id, name, description, cost_points, stock, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(channelId, item.name, item.description, item.cost, stock, Date.now());
+  const result = db.prepare('INSERT INTO reward_items (channel_id, name, description, cost_points, stock, shop_options, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(channelId, item.name, item.description, item.cost, stock, shopOptions(body), Date.now());
   return result.lastInsertRowid;
 }
 
@@ -49,8 +70,8 @@ function update(channelId, itemId, body) {
   }
   const item = itemInput(body || {}, current);
   const stock = parseStock(body?.stock, current.stock ?? null);
-  db.prepare('UPDATE reward_items SET name = ?, description = ?, cost_points = ?, stock = ? WHERE id = ? AND channel_id = ?')
-    .run(item.name, item.description, item.cost, stock, itemId, channelId);
+  db.prepare('UPDATE reward_items SET name = ?, description = ?, cost_points = ?, stock = ?, shop_options = ? WHERE id = ? AND channel_id = ?')
+    .run(item.name, item.description, item.cost, stock, shopOptions(body, JSON.parse(current.shop_options || "{}")), itemId, channelId);
 }
 
 // Change only the stock of an item (null = unlimited). Returns the new stock.
@@ -68,11 +89,18 @@ function disable(channelId, itemId) {
 }
 
 function purchase(channelId, userId, username, itemId) {
-  const item = db.prepare('SELECT id, name, cost_points, stock FROM reward_items WHERE id = ? AND channel_id = ? AND enabled = 1').get(itemId, channelId);
+  const item = db.prepare('SELECT id, name, cost_points, stock, shop_options FROM reward_items WHERE id = ? AND channel_id = ? AND enabled = 1').get(itemId, channelId);
   if (!item) throw httpError(404, 'شماره‌ی جایزه پیدا نشد یا فروش آن بسته است');
   if (item.stock !== null && item.stock !== undefined && item.stock <= 0) throw httpError(409, 'موجودی این جایزه تمام شده است');
   const now = Date.now();
   const createRedemption = db.transaction(() => {
+    const { maxPerUser } = JSON.parse(item.shop_options || '{}');
+    if (maxPerUser) {
+      const { count } = db.prepare(`SELECT COUNT(*) AS count FROM reward_redemptions
+        WHERE channel_id = ? AND reward_id = ? AND kick_user_id = ? AND status <> 'cancelled'`)
+        .get(channelId, itemId, userId);
+      if (count >= maxPerUser) throw httpError(409, 'به سقف خرید این جایزه رسیده‌اید');
+    }
     const user = db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(channelId, userId);
     if (!user) throw httpError(409, 'برای خرید، ابتدا در چت امتیاز بگیرید');
     if (user.points < item.cost_points) throw httpError(409, `امتیاز کافی نیست؛ هزینه ${item.cost_points} امتیاز است`);
