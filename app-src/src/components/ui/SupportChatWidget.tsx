@@ -11,11 +11,11 @@ interface ChatTurn {
 const SUGGESTIONS = [
   'چطور ربات را با /mod PATOGHbot وصل کنم؟',
   'نحوه‌ی اتصال کلید خام دونوفا بدون خطا چیست؟',
-  'کدام ویجت‌ها برای OBS آماده هستند؟',
+  'چطور هدف دونیت بسازم؟',
 ];
 
 export function SupportChatWidget() {
-  const { supportChatOpen, setSupportChatOpen, setPage, setPublicTab, hasActiveSession } =
+  const { page, supportChatOpen, setSupportChatOpen, setPage, setPublicTab, hasActiveSession } =
     usePatogh();
 
   const [messages, setMessages] = useState<ChatTurn[]>([
@@ -69,6 +69,8 @@ export function SupportChatWidget() {
       setPage('public');
     }
   };
+
+  if (page === 'landing' && !supportChatOpen) return null;
 
   return (
     <div className="fixed bottom-[76px] lg:bottom-6 left-3 sm:left-6 z-40">
