@@ -1,3 +1,4 @@
+import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
@@ -317,7 +318,7 @@ export function TelegramMiniAppPage() {
   return (
     <div
       dir="rtl"
-      className="dark w-full flex flex-col relative text-[var(--text-primary)] bg-[var(--bg-canvas)] selection:bg-[#F5B544] selection:text-[#1A1206]"
+      className="studio-mini dark w-full flex flex-col relative text-[var(--text-primary)] bg-[var(--bg-canvas)] selection:bg-[#F5B544] selection:text-[#1A1206]"
       style={miniAppThemeVars}
     >
       {/* Ambient Plum-Amber Backdrop inside Mini App */}
@@ -386,9 +387,10 @@ export function TelegramMiniAppPage() {
 
       {/* Main Responsive Full-Screen Content */}
       <main className="relative z-10 flex-1 w-full max-w-2xl lg:max-w-4xl mx-auto px-3.5 sm:px-5 pt-3 pb-24 space-y-3.5">
+        {miniSyncing && <SurfaceState compact kind="loading" title="در حال همگام‌سازی…"/>}
         {miniSyncError && (
-          <div className="glass-panel rounded-xl px-3.5 py-2.5 text-xs text-amber-200 border border-[#F5B544]/30 flex items-center justify-between gap-2">
-            <span>{miniSyncError}</span>
+          <div role="alert" className="glass-panel rounded-xl px-3.5 py-2.5 text-xs text-amber-200 border border-[#F5B544]/30 flex items-center justify-between gap-2">
+            <span>{miniSyncError}</span><button className="glass-btn px-3 rounded-full shrink-0" onClick={refreshMiniAppBootstrap}>تلاش دوباره</button>
             <button
               type="button"
               onClick={() => setMiniSyncError(null)}
@@ -400,11 +402,15 @@ export function TelegramMiniAppPage() {
           </div>
         )}
 
+        <div className="studio-mini-title">
+          <h1>{tabs.find(item => item.id === tab)?.label}</h1>
+          <span>{session.isDemo ? 'پیش‌نمایش' : miniSyncError ? 'قطع ارتباط' : streamMeta.isLive ? 'در حال پخش' : 'آفلاین'}</span>
+        </div>
         {/* TAB 1: COCKPIT & LIVE CHAT */}
         {tab === 'cockpit' && (
           <div className="space-y-3">
             {/* Live Summary + Filters */}
-            <div className="glass-card p-3.5 space-y-3">
+            <div className="mini-overview glass-card p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <LivePulse
                   active={streamMeta.isLive}
@@ -414,7 +420,7 @@ export function TelegramMiniAppPage() {
                   <span>{formatFaNumber(streamMeta.viewers)} بیننده</span>
                   <span aria-hidden="true">·</span>
                   <span className={miniDataSource === 'live' ? 'text-emerald-400' : 'text-[var(--accent-ink)]'}>
-                    {miniDataSource === 'live' ? 'متصل' : 'پیش‌نمایش'}
+                    {session.isDemo ? 'نمایشی' : miniSyncError ? 'قطع ارتباط' : miniDataSource === 'live' ? 'متصل' : 'پنل'}
                   </span>
                 </div>
               </div>
@@ -477,9 +483,8 @@ export function TelegramMiniAppPage() {
                 className="space-y-2 max-h-[42dvh] min-h-[210px] overflow-y-auto patogh-scroll pl-1"
               >
                 {visibleMessages.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-[var(--text-muted)]">
-                    پیامی در این فیلتر ثبت نشده است.
-                  </div>
+                  <SurfaceState title={chatFilter === 'all' ? 'منتظر اولین پیام چت' : 'این فیلتر پیامی ندارد'}
+                    action="همهٔ پیام‌ها" onAction={chatFilter === 'all' ? undefined : () => setChatFilter('all')}/>
                 ) : (
                   visibleMessages.map((m) => (
                     <button
@@ -619,7 +624,7 @@ export function TelegramMiniAppPage() {
                 </div>
                 <LivePulse
                   active={streamMeta.isLive}
-                  label={streamMeta.isLive ? 'آنلاین در Kick' : 'آفلاین'}
+                  label={streamMeta.isLive ? 'در حال پخش' : 'آفلاین'}
                 />
               </div>
 
@@ -649,7 +654,7 @@ export function TelegramMiniAppPage() {
               >
                 <Radio className="w-4 h-4" />
                 {streamMeta.isLive ? 'تغییر وضعیت به آفلاین' : 'تغییر وضعیت به پخش زنده'}
-              </AmberButton> : <p className="text-xs">وضعیت پخش از Kick دریافت می‌شود.</p>}
+              </AmberButton> : <p className="text-xs">وضعیت پخش از سرویس پخش دریافت می‌شود.</p>}
             </div>
 
             {/* Edit Stream Title & Category */}
@@ -1087,7 +1092,7 @@ export function TelegramMiniAppPage() {
 
               <div className="glass-panel rounded-2xl p-3.5 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[var(--text-secondary)]">وضعیت دسترسی ماد در Kick</span>
+                  <span className="text-[var(--text-secondary)]">وضعیت دسترسی مدیریت در کانال</span>
                   <span
                     className={`font-bold inline-flex items-center gap-1 ${
                       connections.botIsMod ? 'text-emerald-400' : 'text-amber-300'
@@ -1100,7 +1105,7 @@ export function TelegramMiniAppPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--text-secondary)]">اتصال ربات تلگرام</span>
                   <span className="font-bold text-[var(--accent-ink)]">
-                    <Bdi>{telegramConfig.handle || '@PatoghKickBot'}</Bdi>
+                    <a href="https://t.me/PatoghKickBot">ربات تلگرام</a>
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -1240,6 +1245,7 @@ export function TelegramMiniAppPage() {
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => handleTabSwitch(item.id)}
                 className={`relative min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-1 px-1 transition-colors ${
                   active

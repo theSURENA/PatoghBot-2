@@ -55,7 +55,7 @@ const BADGE_LABELS = {
   founder: 'بنیان‌گذار',
   og: 'OG',
   verified: 'تاییدشده',
-  staff: 'تیم Kick',
+  staff: 'تیم پلتفرم',
   bot: 'ربات',
 };
 

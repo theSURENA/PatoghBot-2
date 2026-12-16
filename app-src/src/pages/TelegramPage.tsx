@@ -38,7 +38,7 @@ export function TelegramPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
             <Send className="w-4 h-4 text-[var(--accent-ink)]" />
-            اتصال به ربات <Bdi>@PatoghKickBot</Bdi>
+            اتصال به ربات تلگرام
           </h2>
           {telegramConfig.connected && (
             <span className="text-xs font-semibold text-emerald-400 inline-flex items-center gap-1">
@@ -51,7 +51,7 @@ export function TelegramPage() {
         {session.isDemo ? <>
         <ol className="space-y-2 text-xs text-[var(--text-secondary)] leading-6">
           <li>
-            ۱. در تلگرام ربات <Bdi className="text-[var(--accent-ink)] font-bold">@PatoghKickBot</Bdi>{' '}
+            ۱. در تلگرام <a className="text-[var(--accent-ink)] font-bold" href="https://t.me/PatoghKickBot">ربات پاتوق‌بات</a>{' '}
             را باز کنید و دکمه‌ی <Bdi mono>/start</Bdi> را بزنید.
           </li>
           <li>۲. آیدی تلگرام یا شناسه‌ی عددی خود را در کادر زیر وارد و تست کنید.</li>
@@ -80,7 +80,7 @@ export function TelegramPage() {
                 مینی‌اپ تلگرام (نمایش موبایلی)
               </div>
               <p className="text-[11px] text-[var(--text-secondary)]">
-                مدیریت سریع کاکپیت، چت زنده، دونیت‌ها و قرعه‌کشی از داخل گوشی
+                مدیریت سریع اتاق کنترل، چت زنده، دونیت‌ها و قرعه‌کشی از داخل گوشی
               </p>
             </div>
             <GlassButton onClick={() => setPage('miniapp')} className="text-xs shrink-0">
@@ -110,7 +110,7 @@ export function TelegramPage() {
               دستورهای سریع مدیریتی در چت ربات تلگرام
             </div>
             <div className="text-[11px] text-[var(--text-muted)]">
-              اجازه به دستورهای <Bdi mono>/status</Bdi>، <Bdi mono>/raffle</Bdi> و ارسال پیام به چت Kick
+              اجازه به دستورهای <Bdi mono>/status</Bdi>، <Bdi mono>/raffle</Bdi> و ارسال پیام به چت کانال
             </div>
           </div>
           <SwitchToggle

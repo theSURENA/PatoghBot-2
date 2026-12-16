@@ -55,7 +55,7 @@ async function configureMenuButton() {
       body: JSON.stringify({
         menu_button: {
           type: 'web_app',
-          text: 'کاکپیت',
+          text: 'اتاق کنترل',
           web_app: { url },
         },
       }),
@@ -194,7 +194,7 @@ function statusReport(channel) {
   const settings = getSettings(channel.id);
   return [
     `کانال: ${channel.username}`,
-    `Kick: ${channel.access_token ? 'متصل' : 'نیازمند ورود دوباره'}`,
+    `کانال: ${channel.access_token ? 'متصل' : 'نیازمند ورود دوباره'}`,
     `دونوفا: ${donofa.hasKey(channel.id) ? 'کلید ثبت شده' : 'وصل نشده'}`,
     `ربات چت: ${settings.muted ? 'ساکت' : 'فعال'}`,
     `استریم: ${live.is_live ? 'روشن' : 'خاموش'}`,
@@ -276,7 +276,7 @@ async function handle(chatId, text, meta = {}) {
   const isPrivate = meta.chatType ? meta.chatType === 'private' : Number(chatId) > 0;
   const appUrl = miniAppUrl();
   const cockpitMarkup = () => (isPrivate && appUrl
-    ? { reply_markup: { inline_keyboard: [[{ text: 'کاکپیت', web_app: { url: appUrl } }]] } }
+    ? { reply_markup: { inline_keyboard: [[{ text: 'اتاق کنترل', web_app: { url: appUrl } }]] } }
     : {});
 
   if (name === '/start') {

@@ -13,14 +13,10 @@ import {
 } from '../api/admin';
 import {
   DEMO_ADMIN_BROADCAST,
-  DEMO_ADMIN_LOGS,
-  DEMO_ADMIN_STREAMERS,
   DEMO_AUDIT_LOG,
-  DEMO_BUG_REPORTS,
   DEMO_CHANNEL_POINTS,
   DEMO_CHAT_MESSAGES,
   DEMO_CONNECTIONS,
-  DEMO_DIRECTORY_STREAMERS,
   DEMO_DONATIONS,
   DEMO_DONATION_GOAL,
   DEMO_EVENTS,
@@ -41,7 +37,6 @@ import {
   DEMO_SONGS,
   DEMO_STREAM_META,
   DEMO_TELEGRAM,
-  DEMO_TICKETS,
   DEMO_VIEWER_QUEUE,
   DEMO_WIDGETS,
 } from '../data/demoData';
@@ -480,13 +475,13 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [adminAuthBusy, setAdminAuthBusy] = useState(false);
   const [yaldaEnabled, setYaldaEnabled] = useState(false);
 
-  const [adminStreamers, setAdminStreamers] = useState<AdminStreamerRecord[]>(DEMO_ADMIN_STREAMERS);
+  const [adminStreamers, setAdminStreamers] = useState<AdminStreamerRecord[]>([]);
   const [adminBroadcast, setAdminBroadcast] = useState<AdminBroadcast>(DEMO_ADMIN_BROADCAST);
-  const [tickets, setTickets] = useState<SupportTicket[]>(DEMO_TICKETS);
-  const [bugReports, setBugReports] = useState<BugReportItem[]>(DEMO_BUG_REPORTS);
-  const [directoryStreamers, setDirectoryStreamers] = useState<DirectoryStreamer[]>(DEMO_DIRECTORY_STREAMERS);
-  const [adminBotAccountConnected, setAdminBotAccountConnected] = useState(true);
-  const [adminLogs, setAdminLogs] = useState<AdminSystemLog[]>(DEMO_ADMIN_LOGS);
+  const [tickets, setTickets] = useState<SupportTicket[]>([]);
+  const [bugReports, setBugReports] = useState<BugReportItem[]>([]);
+  const [directoryStreamers, setDirectoryStreamers] = useState<DirectoryStreamer[]>([]);
+  const [adminBotAccountConnected, setAdminBotAccountConnected] = useState(false);
+  const [adminLogs, setAdminLogs] = useState<AdminSystemLog[]>([]);
   const [adminDataSource, setAdminDataSource] = useState<'live' | 'fallback'>('fallback');
   const [adminOverviewApi, setAdminOverviewApi] = useState<AdminOverviewPayload | null>(null);
   const [adminError, setAdminError] = useState<string | null>(null);
@@ -801,6 +796,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           ]);
         if (cancelled) return;
         const dash: any = dashRes.data; const cock: any = cockRes.data;
+        setBackendReachable(Boolean(cock?.status));
         if (cock?.status) applyMiniAppStatus(cock);
         if (!cock && !dash) showToast('دریافت داده‌های زنده ناموفق بود. اتصال را بررسی کنید.', 'error');
         if (dash?.events || cock?.events) setEvents(mapEvents(dash?.events || cock?.events));
@@ -957,7 +953,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const cock = await patoghApi.getCockpit();
-      if (!stopped && cock.data?.status) applyMiniAppStatus(cock.data);
+      if (stopped) return;
+      setBackendReachable(Boolean(cock.data?.status));
+      if (cock.data?.status) applyMiniAppStatus(cock.data);
       } finally { refreshInFlight = false; }
     };
     const refreshSoon = () => {
@@ -1475,7 +1473,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           const real = data?.reward;
           if (!real?.id) {
             setChannelRewards(prev => prev.filter(r => r.id !== tempId));
-            showToast('شناسه پاداش از Kick دریافت نشد.', 'error');
+            showToast('شناسه پاداش از سرویس پخش دریافت نشد.', 'error');
             return;
           }
           if (real?.id) {
@@ -2445,7 +2443,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       }
       setConnections((prev) => ({ ...prev, telegramConnected: true, telegramHandle: clean }));
       setTelegramConfig((prev) => ({ ...prev, connected: true, handle: clean }));
-      showToast(`پیام آزمایشی از @PatoghKickBot برای ${clean} ارسال شد.`, 'success');
+      showToast(`پیام آزمایشی از ربات تلگرام برای ${clean} ارسال شد.`, 'success');
     },
     [session.isDemo, showToast]
   );
@@ -2567,7 +2565,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     const kickStat: SocialAccountStat = {
       id: 'soc-kick',
       platform: 'kick',
-      label: 'کیک (Kick)',
+      label: 'کانال استریم',
       handleOrUrl: session.channel,
       followersCount: backendReachable && reports.today.followers != null ? reports.today.followers : null,
       recentDelta: backendReachable && reports.today.followersDelta ? reports.today.followersDelta : null,
@@ -2673,6 +2671,14 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const logoutAdmin = useCallback(async () => {
     await adminAuthApi.logout(adminSessionToken);
     setAdminSessionToken(null);
+    setAdminDataSource('fallback');
+    setAdminOverviewApi(null);
+    setAdminStreamers([]);
+    setDirectoryStreamers([]);
+    setAdminLogs([]);
+    setTickets([]);
+    setBugReports([]);
+    setAdminBotAccountConnected(false);
     setAdminViewingChannel(null);
     showToast('از پنل محرمانه‌ی ادمین خارج شدید.', 'info');
   }, [adminSessionToken, showToast]);

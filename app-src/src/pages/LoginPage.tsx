@@ -32,7 +32,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between px-4 sm:px-6 py-6">
+    <div className="studio-login min-h-screen flex flex-col justify-between px-4 sm:px-6 py-6">
       {/* Top minimal bar */}
       <header className="max-w-5xl w-full mx-auto flex items-center justify-between gap-3">
         <button
@@ -60,15 +60,15 @@ export function LoginPage() {
       <main className="max-w-xl w-full mx-auto my-8 space-y-5">
         <div className="text-center space-y-2">
           <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)]">
-            درود! ورود به پاتوق‌بات
+            ورود به پاتوق‌بات
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            روشی که برایتان راحت‌تر است را انتخاب کنید — بدون نیاز به فیلترشکن
+            روش ورودت رو انتخاب کن.
           </p>
         </div>
 
         {/* Method selector tabs */}
-        <div className="glass-panel rounded-full p-1.5 grid grid-cols-3 gap-1">
+        <div role="group" aria-label="روش ورود" className="glass-panel rounded-full p-1.5 grid grid-cols-3 gap-1">
           <button
             type="button"
             onClick={() => setTab('streamer')}
@@ -76,7 +76,7 @@ export function LoginPage() {
               tab === 'streamer' ? 'amber-cta' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            ورود با <Bdi>Kick</Bdi>
+            استریمر
           </button>
           <button
             type="button"
@@ -107,10 +107,10 @@ export function LoginPage() {
                 </div>
                 <div className="space-y-1">
                   <h2 className="text-base font-bold text-[var(--text-primary)]">
-                    اتصال رسمی استریمر با <Bdi>Kick OAuth</Bdi>
+                    اتصال حساب استریم
                   </h2>
                   <p className="text-xs text-[var(--text-secondary)] leading-6">
-                    مستقیماً به درگاه تاییدشده‌ی پاتوق‌بات در کیک متصل شوید و بدون وارد کردن رمز عبور، کانال خود را مدیریت کنید.
+                    در صفحهٔ ورود سرویس پخش، دسترسی‌های کانالت رو بررسی و تأیید کن.
                   </p>
                 </div>
               </div>
@@ -119,7 +119,7 @@ export function LoginPage() {
                 href={KICK_OAUTH_START_URL}
                 className="amber-cta w-full min-h-[46px] px-5 py-3 rounded-full font-bold text-sm inline-flex items-center justify-center gap-2"
               >
-                ورود با حساب <Bdi>Kick</Bdi>
+                ورود با حساب استریم
                 <ExternalLink className="w-4 h-4" />
               </a>
 
@@ -134,10 +134,10 @@ export function LoginPage() {
               <div className="space-y-1">
                 <h2 className="text-base font-bold text-[var(--text-primary)] inline-flex items-center gap-2">
                   <QrCode className="w-4 h-4 text-[var(--accent-ink)]" />
-                  ورود سریع دسکتاپ بدون <Bdi>VPN</Bdi>
+                  ورود به دسکتاپ با گوشی
                 </h2>
                 <p className="text-xs text-[var(--text-secondary)] leading-6">
-                  اگر روی گوشی به کیک متصل هستید، این کد را اسکن کنید تا داشبورد روی کامپیوتر بدون نیاز به فیلترشکن باز شود.
+                  با گوشی کد رو اسکن کن و ورود به این کامپیوتر رو تأیید کن.
                 </p>
               </div>
 
@@ -179,7 +179,7 @@ export function LoginPage() {
               <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
-                    نام کانال استریمر در <Bdi>Kick</Bdi>
+                    نام کانال استریمر
                   </label>
                   <input
                     type="text"
@@ -217,10 +217,10 @@ export function LoginPage() {
           <div className="space-y-0.5 text-center sm:text-right">
             <div className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-              <span>حالت نمایشی (بدون نیاز به حساب کیک)</span>
+              <span>امتحان نسخهٔ نمایشی</span>
             </div>
             <p className="text-[11px] text-[var(--text-secondary)]">
-              تمامی صفحات، ویجت‌ها، چنل‌پوینت و چت را با داده‌ی نمایشی تست کنید.
+              چت، دونیت و چنل‌پوینت رو با داده‌های نمایشی امتحان کن.
             </p>
           </div>
           <GlassButton onClick={() => enterDemoMode('cockpit')} className="text-xs shrink-0">
@@ -230,7 +230,7 @@ export function LoginPage() {
       </main>
 
       <footer className="text-center text-xs text-[var(--text-muted)]">
-        پاتوق‌بات · تجربه‌ی فارسی و خوانای مدیریت استریم در <Bdi>Kick</Bdi>
+        پاتوق‌بات · اتاق کنترل استریم
       </footer>
     </div>
   );

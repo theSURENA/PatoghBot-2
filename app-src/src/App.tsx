@@ -1,3 +1,4 @@
+import { SurfaceState } from './components/ui/SurfaceState';
 import React, { Suspense } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { PatoghProvider, usePatogh } from './context/PatoghContext';
@@ -6,7 +7,6 @@ import { ToastViewport } from './components/ui/ToastViewport';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { SupportChatWidget } from './components/ui/SupportChatWidget';
 import { YaldaAtmosphere } from './components/ui/YaldaAtmosphere';
-import { FloatingNowPlayingWidget } from './components/ui/FloatingNowPlayingWidget';
 import { LayoutShell } from './components/LayoutShell';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
@@ -54,11 +54,11 @@ function ComingSoonSection({ title }: { title: string }) {
 
 
 function Loading() {
-  return <div role="status" className="p-8 text-center text-sm text-[var(--text-secondary)]">در حال دریافت اطلاعات…</div>;
+  return <SurfaceState kind="loading" title="در حال دریافت اطلاعات…"/>;
 }
 
 function AppRouter() {
-  const { page } = usePatogh();
+  const { page, loadingSession } = usePatogh();
 
   const isStandaloneOverlay = page === 'obs-monitor' || page === 'raffle-overlay';
   const isChromeless =
@@ -69,6 +69,11 @@ function AppRouter() {
     page === 'admin' ||
     page === 'not-found' ||
     isStandaloneOverlay;
+
+  // Never flash preview names and chat while resolving the channel.
+  if (loadingSession && (!isChromeless || page === 'miniapp')) {
+    return <div className="studio-wait"><Loading /></div>;
+  }
 
   const renderDashboardView = () => {
     switch (page) {
@@ -117,7 +122,7 @@ function AppRouter() {
     <>
       {!isStandaloneOverlay && page !== 'landing' && <AuroraBackdrop />}
       <YaldaAtmosphere />
-      <FloatingNowPlayingWidget />
+      {/* Music remains unavailable while the queue is under construction. */}
       <CommandPalette />
       <ToastViewport />
       {!isStandaloneOverlay &&

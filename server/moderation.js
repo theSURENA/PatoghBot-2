@@ -3,7 +3,7 @@ const { httpError } = require('./errors');
 const { log } = require('./log');
 
 const MAX_TIMEOUT_MINUTES = 10080;
-const SCOPE_ERROR = 'اجازه‌ی بن و تایم‌اوت وجود ندارد؛ scope «moderation:ban» را در اپ Kick فعال کنید و دوباره با حساب استریمر وارد شوید.';
+const SCOPE_ERROR = 'اجازه‌ی بن و تایم‌اوت وجود ندارد؛ scope «moderation:ban» را در اپ سرویس پخش فعال کنید و دوباره با حساب استریمر وارد شوید.';
 
 function userId(value) {
   if (!Number.isSafeInteger(value) || value < 1) throw httpError(400, 'شناسه‌ی کاربر معتبر نیست');
@@ -29,7 +29,7 @@ async function call(channelId, method, body, { as = 'channel', moderatorId = nul
     }
     return await kick.api('/public/v1/moderation/bans', { channelId, method, body });
   } catch (e) {
-    if (e.upstreamStatus === 401) throw httpError(409, 'توکن Kick این اقدام را نپذیرفت؛ با حساب استریمر دوباره احراز هویت کنید.');
+    if (e.upstreamStatus === 401) throw httpError(409, 'توکن سرویس پخش این اقدام را نپذیرفت؛ با حساب استریمر دوباره احراز هویت کنید.');
     if (e.upstreamStatus === 403) throw httpError(403, SCOPE_ERROR);
     throw e;
   }

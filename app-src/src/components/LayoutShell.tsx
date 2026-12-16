@@ -130,7 +130,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   const hasBotError = !connections.kickConnected || !connections.botIsMod;
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row">
+    <div className="studio-shell min-h-screen flex flex-col lg:flex-row">
       {/* Right Fixed Flat RTL Sidebar */}
       <aside
         className="hidden lg:flex lg:w-[258px] lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-screen border-l border-[var(--border-subtle)] bg-[var(--bg-glass)] backdrop-blur-2xl z-30"
@@ -160,6 +160,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
             return (
               <button
                 key={item.id}
+                aria-current={active ? "page" : undefined}
                 type="button"
                 onClick={() => setPage(item.id)}
                 className={`relative w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
@@ -262,7 +263,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
 
         {/* Sticky Top Bar */}
         <header className="sticky top-0 z-20 px-4 sm:px-6 pt-3">
-          <div className="max-w-7xl mx-auto glass-panel rounded-[18px] h-14 px-3.5 sm:px-4 flex items-center justify-between gap-2">
+          <div className="studio-bar max-w-7xl mx-auto glass-panel rounded-[18px] h-14 px-3.5 sm:px-4 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
@@ -309,9 +310,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               >
                 <Command className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                 <span className="hidden md:inline">جستجوی سریع</span>
-                <Bdi mono className="hidden sm:inline text-[10px] text-[var(--text-muted)]">
-                  Ctrl+K
-                </Bdi>
+                <span dir="ltr" className="hidden sm:inline font-mono text-[10px] text-[var(--text-muted)]">Ctrl+K</span>
               </button>
 
               {/* Notifications Popover */}

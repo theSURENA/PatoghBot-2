@@ -45,7 +45,7 @@ test('Telegram help, channel status, and daily stats stay linked to the one-time
   await telegram.handle(501, '/status');
   const status = sent.at(-1).body.text;
   assert.match(status, /کانال: Demo/);
-  assert.match(status, /Kick: متصل/);
+  assert.match(status, /کانال: متصل/);
   assert.doesNotMatch(status, /channel-secret/);
 
   await telegram.handle(501, '/stats');

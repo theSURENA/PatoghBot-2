@@ -1,3 +1,4 @@
+const { hasAccessClaim, publicCopy } = require('./public-copy');
 const crypto = require('crypto');
 const db = require('./db');
 const { normalize } = require('./persian');
@@ -12,9 +13,9 @@ const COMMAND_NAME = /^[\p{L}\p{N}_]{1,30}$/u;
 const COMMAND_ROLES = ['all', 'subscriber', 'vip', 'moderator', 'broadcaster'];
 
 const DEFAULT_FLAGS = [
-  { key: 'kick_chat_bot', label: 'ربات چت Kick', category: 'هسته', description: 'پاسخ‌گویی خودکار ربات به دستورها در چت Kick', enabled: true },
-  { key: 'telegram_bot', label: 'ربات تلگرام و کاکپیت تلگرام', category: 'اتصال', description: 'ربات تلگرام، دستورها، گزارش پایان استریم و Mini App تلگرام', enabled: true },
-  { key: 'song_queue', label: 'صف آهنگ', category: 'امکانات', description: 'مدیریت صف آهنگ از داشبورد، کاکپیت و تلگرام', enabled: true },
+  { key: 'kick_chat_bot', label: 'ربات چت کانال', category: 'هسته', description: 'پاسخ‌گویی خودکار ربات به دستورها در چت کانال', enabled: true },
+  { key: 'telegram_bot', label: 'ربات تلگرام و اتاق کنترل تلگرام', category: 'اتصال', description: 'ربات تلگرام، دستورها، گزارش پایان استریم و Mini App تلگرام', enabled: true },
+  { key: 'song_queue', label: 'صف آهنگ', category: 'امکانات', description: 'مدیریت صف آهنگ از داشبورد، اتاق کنترل و تلگرام', enabled: true },
   { key: 'tts', label: 'تبدیل متن به گفتار (TTS)', category: 'آینده', description: 'پخش صوتی پیام یا دونیت (در دست توسعه)', enabled: false },
   { key: 'loyalty', label: 'امتیاز، سطح و فروشگاه وفاداری', category: 'وفاداری', description: 'محاسبه امتیاز چت، XP، استریک، بلیت و جوایز', enabled: true },
   { key: 'timers', label: 'تایمرهای دوره‌ای و یادآور', category: 'خودکار', description: 'ارسال زمان‌بندی‌شده پیام‌ها و !تایمر', enabled: true },
@@ -65,21 +66,21 @@ const DEFAULT_HELP_ARTICLES = [
     title: 'چطور ربات PATOGHbot را مادریتور کنم؟',
     category: 'اتصال و راه‌اندازی',
     keywords: 'ماد مادریتور mod PATOGHbot ربات چت دستور',
-    content: 'در چت کانال Kick خودتان دستور /mod PATOGHbot را بفرستید و سپس در صفحه اتصال‌های PatoghBot روی «بررسی وضعیت مادریتور» بزنید تا تایید شود.',
+    content: 'در چت کانال استریم خودتان دستور /mod PATOGHbot را بفرستید و سپس در صفحه اتصال‌های PatoghBot روی «بررسی وضعیت مادریتور» بزنید تا تایید شود.',
     sort_order: 1,
   },
   {
-    title: 'آیا PatoghBot به VPN نیاز دارد؟',
+    title: 'چطور اتاق کنترل را امتحان کنم؟',
     category: 'عمومی',
-    keywords: 'vpn وی پی ان فیلترشکن تحریم اتصال ایران',
-    content: 'خیر؛ خود PatoghBot به VPN نیاز ندارد و مستقیماً برای استریمرهای فارسی‌زبان کار می‌کند.',
+    keywords: 'اتاق کنترل پیش‌نمایش آزمایش دمو',
+    content: 'در صفحهٔ ورود، نسخهٔ نمایشی را انتخاب کنید. این نسخه به کانال واقعی وصل نیست.',
     sort_order: 2,
   },
   {
     title: 'چطور تلگرام را به کانال وصل کنم؟',
     category: 'تلگرام',
     keywords: 'تلگرام telegram ربات گروه start اتصال گزارش',
-    content: 'در صفحه اتصال‌ها روی دکمه بزرگ «اتصال به تلگرام» کلیک کنید، ربات تلگرام باز می‌شود و دکمه Start را بزنید. برای گروه، ربات را در گروه عضو کرده و دستور /start@PatoghKickBot را همراه کد بفرستید.',
+    content: 'در صفحه اتصال‌ها روی دکمه بزرگ «اتصال به تلگرام» کلیک کنید، ربات تلگرام باز می‌شود و دکمه Start را بزنید. برای گروه، ربات را در گروه عضو کرده و دستور شروع را از بخش اتصال‌ها همراه کد بفرستید.',
     sort_order: 3,
   },
   {
@@ -93,7 +94,7 @@ const DEFAULT_HELP_ARTICLES = [
     title: 'دستورهای داخلی زنده (!هوا، !طلا، !ارز، !تایمر)',
     category: 'دستورها',
     keywords: 'دستور هوا طلا دلار ارز سکه تایمر ساعت فال شعر لطیفه',
-    content: 'دستورهای !هوا تهران، !دلار، !طلا، !سکه، !ارز، !ساعت، !تاریخ، !شعر، !لطیفه، !فال، !حدس و !تایمر <دقیقه> <متن> به‌صورت ۲۴ ساعته در چت Kick فعال هستند.',
+    content: 'دستورهای !هوا تهران، !دلار، !طلا، !سکه، !ارز، !ساعت، !تاریخ، !شعر، !لطیفه، !فال، !حدس و !تایمر <دقیقه> <متن> به‌صورت ۲۴ ساعته در چت کانال فعال هستند.',
     sort_order: 5,
   },
 ];
@@ -417,7 +418,14 @@ function listHelpArticles({ q = '', enabledOnly = false } = {}) {
   ensureSeeded();
   const query = normalize(String(q || '')).toLowerCase();
   const rows = db.prepare(`SELECT * FROM help_articles ${enabledOnly ? 'WHERE enabled = 1' : ''} ORDER BY sort_order ASC, id DESC`).all();
-  const items = rows.map((r) => ({ ...r, enabled: !!r.enabled }));
+  const items = rows.filter(r => !enabledOnly || !hasAccessClaim([r.title, r.category, r.keywords, r.content].join(' ')))
+    .map(r => ({
+      ...r, enabled: !!r.enabled,
+      ...(enabledOnly && {
+        title: publicCopy(r.title), category: publicCopy(r.category),
+        keywords: publicCopy(r.keywords), content: publicCopy(r.content),
+      }),
+    }));
   if (!query) return items;
   return items.filter((a) => normalize(`${a.title} ${a.keywords} ${a.content} ${a.category}`).toLowerCase().includes(query));
 }

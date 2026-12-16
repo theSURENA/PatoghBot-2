@@ -107,10 +107,10 @@
     if (loginBtn) loginBtn.disabled = true;
     const sameSite = location.protocol === 'https:' ? 'SameSite=None; Secure' : 'SameSite=Lax';
     document.cookie = `pb_qr_return=${encodeURIComponent(`${location.pathname}?code=${code}`)}; Path=/; Max-Age=600; ${sameSite}`;
-    setConn('retry', 'انتقال به Kick…');
-    setSyncChip(true, 'در حال اتصال به Kick');
+    setConn('retry', 'انتقال به سرویس پخش…');
+    setSyncChip(true, 'در حال اتصال به سرویس پخش');
     const loadingText = $('#qrLoadingText');
-    if (loadingText) loadingText.textContent = 'در حال انتقال امن به صفحه‌ی ورود Kick…';
+    if (loadingText) loadingText.textContent = 'در حال انتقال امن به صفحه‌ی ورود استریمر…';
     show('stateLoading');
     location.href = '/auth/kick/start?role=streamer';
   }
@@ -246,7 +246,7 @@
     let me = null;
     try { me = await PB.api('/me'); } catch { me = null; }
     if (!me) {
-      setConn('retry', 'نیاز به ورود Kick');
+      setConn('retry', 'نیاز به ورود استریمر');
       setSyncChip(false, 'ورود روی گوشی');
       show('stateLogin');
       const status = await loadServerTelemetry();

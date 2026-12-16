@@ -12,7 +12,6 @@ import type {
   ChatTimer,
   ConnectionStatus,
   CustomCommand,
-  DirectoryStreamer,
   DonationGoal,
   DonationRecord,
   GifDonationTier,
@@ -117,7 +116,7 @@ export const DEMO_CHAT_MESSAGES: ChatMessage[] = [
     displayName: 'ممد_کلان',
     nameColor: '#F5B544',
     avatarInitials: 'م',
-    text: 'دونیت ۲۵۰٬۰۰۰ تومانی دونوفا ارسال شد: دمت گرم امیر، اینم سهم ارتقای میکروفون! KickHeart PatoghGold',
+    text: 'دونیت ۲۵۰٬۰۰۰ تومانی دونوفا ارسال شد: دمت گرم امیر، اینم سهم ارتقای میکروفون! PatoghGold',
     timestampMs: now - 5 * 60_000,
     badges: ['vip'],
     isDonationNotice: true,
@@ -317,7 +316,7 @@ export const DEMO_BUILTIN_COMMANDS: BuiltinCommand[] = [
     trigger: '!شات‌اوت',
     description: 'معرفی استریمر دیگر در چت و نمایش کارت شات‌اوت روی صحنه',
     example: '!شات‌اوت @streamer',
-    sampleReply: 'حتماً سر بزنین به کانال دوست خوبمون در Kick!',
+    sampleReply: 'حتماً سر بزنین به کانال دوست خوبمون!',
     group: 'stream',
     enabled: true,
   },
@@ -407,7 +406,7 @@ export const DEMO_TIMERS: ChatTimer[] = [
   },
   {
     id: 'tm-3',
-    name: 'فالو کانال کیک',
+    name: 'فالو کانال',
     message: 'اگر از فضای استریم لذت می‌برید، دکمه‌ی فالو رو بزنید تا نوتیفیکیشن استریم بعدی بیاد.',
     intervalMinutes: 30,
     minMessages: 14,
@@ -1001,7 +1000,7 @@ export const DEMO_WIDGETS: WidgetItem[] = [
     kind: 'follower-goal',
     name: 'هدف دنبال‌کننده‌ها',
     category: 'دونیت و هدف',
-    description: 'نوار پیشرفت رسیدن به تعداد فالوور هدف کانال در Kick',
+    description: 'نوار پیشرفت رسیدن به تعداد فالوور هدف کانال',
     recommendedWidth: 440,
     recommendedHeight: 120,
     themePack: 'purple-glass',
@@ -1600,10 +1599,10 @@ export const DEMO_SERVICE_STATUS: ServiceStatusPayload = {
   checkedAt: 'لحظاتی پیش',
   source: 'demo',
   services: [
-    { name: 'هسته پردازش چت کیک (Kick Chat Relay)', status: 'operational', latencyMs: 38 },
+    { name: 'هسته پردازش چت کانال', status: 'operational', latencyMs: 38 },
     { name: 'دستورات لحظه‌ای بازار و آب‌وهوا', status: 'operational', latencyMs: 64 },
     { name: 'همگام‌سازی درگاه دونیت دونوفا و ریمیت', status: 'operational', latencyMs: 92 },
-    { name: 'ربات اطلاع‌رسانی تلگرام (@PatoghKickBot)', status: 'operational', latencyMs: 51 },
+    { name: 'ربات اطلاع‌رسانی تلگرام', status: 'operational', latencyMs: 51 },
     { name: 'رندر ویجت‌های Browser Source در OBS', status: 'operational', latencyMs: 29 },
   ],
 };
@@ -1679,7 +1678,7 @@ export const DEMO_ADMIN_LOGS: AdminSystemLog[] = [
   {
     id: 'log-1',
     level: 'info',
-    service: 'Kick Chat Relay',
+    service: 'درگاه چت',
     message: 'اتصال وب‌سوکت PATOGHbot در چت‌روم ۳۸۴۹۲۰۱۴ پایدار است (تأخیر ۳۸ms).',
     timestamp: '۳ دقیقه پیش',
   },
@@ -1708,10 +1707,10 @@ export const DEMO_ADMIN_LOGS: AdminSystemLog[] = [
 
 export const DEMO_ADMIN_BROADCAST: AdminBroadcast = {
   id: 'bc-1',
-  title: 'نسخه‌ی جدید ویجت‌های Liquid Glass فعال شد',
-  message: '۲۴ ویجت جدید همراه با زنجیره‌ی اکشن چنل‌پوینت و گیف دونیت در پنل شما آماده است.',
+  title: '',
+  message: '',
   audience: 'all',
-  active: true,
+  active: false,
   createdAt: '۱۴۰۳/۱۲/۲۵',
 };
 
@@ -1757,23 +1756,14 @@ export const DEMO_BUG_REPORTS: BugReportItem[] = [
   },
 ];
 
-// Persian directory (Admin-only; Twitch section intentionally omits Twitch stats per specification)
-export const DEMO_DIRECTORY_STREAMERS: DirectoryStreamer[] = [
-  { id: 'dir-1', handle: 'demo_streamer', displayName: 'استریمر نمایشی', platform: 'kick', category: 'Counter-Strike 2', isLive: true, updatedAt: '۱۴۰۳/۱۲/۲۵' },
-  { id: 'dir-2', handle: 'pardis_play', displayName: 'پردیس', platform: 'kick', category: 'Valorant', isLive: false, updatedAt: '۱۴۰۳/۱۲/۲۵' },
-  { id: 'dir-3', handle: 'farbod_live', displayName: 'فربد', platform: 'kick', category: 'Just Chatting', isLive: false, updatedAt: '۱۴۰۳/۱۲/۲۴' },
-  { id: 'dir-4', handle: 'kiana_craft', displayName: 'کیانا', platform: 'twitch', category: 'هنر و طراحی', isLive: true, updatedAt: '۱۴۰۳/۱۲/۲۴' },
-  { id: 'dir-5', handle: 'soheil_dev_fa', displayName: 'سهیل', platform: 'twitch', category: 'برنامه‌نویسی', isLive: false, updatedAt: '۱۴۰۳/۱۲/۲۲' },
-];
-
 export const DEMO_FAQ: Array<{ q: string; a: string }> = [
   {
-    q: 'آیا برای استفاده از پاتوق‌بات به VPN نیاز دارم؟',
-    a: 'خیر. داشبورد، دستورات فارسی، اتصال تلگرام و ورود با QR کد به‌صورت مستقیم و بدون نیاز به VPN کار می‌کنند.',
+    q: 'چطور اتاق کنترل را امتحان کنم؟',
+    a: 'در صفحهٔ ورود، نسخهٔ نمایشی را انتخاب کنید. تغییرات این نسخه به کانال واقعی ارسال نمی‌شود.',
   },
   {
-    q: 'چطور ربات را به کانال Kick خودم وصل کنم؟',
-    a: 'از دکمه‌ی «ورود با Kick» وارد شوید، سپس دستور /mod PATOGHbot را در چت کانال خود بنویسید و شناسه‌ی چت‌روم را در بخش اتصال‌ها ثبت کنید.',
+    q: 'چطور ربات را به کانال خودم وصل کنم؟',
+    a: 'از دکمه‌ی «ورود با حساب استریم» وارد شوید، سپس دستور /mod PATOGHbot را در چت کانال خود بنویسید و شناسه‌ی چت‌روم را در بخش اتصال‌ها ثبت کنید.',
   },
   {
     q: 'مادریتور چت چطور وارد پنل می‌شود؟',
@@ -1796,9 +1786,9 @@ export const DEMO_HELP_ARTICLES: Array<{
     id: 'help-quickstart',
     category: 'شروع سریع',
     title: 'راه‌اندازی پاتوق‌بات در کمتر از دو دقیقه',
-    summary: 'اتصال کانال کیک، ماد کردن PATOGHbot و دریافت اولین پاسخ در چت',
+    summary: 'اتصال کانال، ماد کردن PATOGHbot و دریافت اولین پاسخ در چت',
     steps: [
-      'با دکمه‌ی ورود رسمی Kick وارد داشبورد شوید.',
+      'با دکمه‌ی ورود به پاتوق‌بات وارد داشبورد شوید.',
       'در چت کانال خود دستور /mod PATOGHbot را ارسال کنید.',
       'در صفحه‌ی اتصال‌ها و OBS وضعیت تایید چت‌روم را بررسی کنید.',
     ],
@@ -1817,11 +1807,11 @@ export const DEMO_HELP_ARTICLES: Array<{
   {
     id: 'help-widgets',
     category: 'ویجت و OBS',
-    title: 'افزودن ویجت‌های شیشه‌ای به OBS Studio',
-    summary: 'تنظیم Browser Source، اندازه پیشنهادی و امنیت توکن‌های خصوصی',
+    title: 'داک خصوصی اتاق کنترل در OBS',
+    summary: 'نمایش چت و رویدادهای کانال در داک',
     steps: [
-      'در بخش ویجت‌ها، تم شیشه‌ای دلخواه خود را انتخاب و ذخیره کنید.',
-      'لینک OBS دارای توکن نمایشی را کپی کنید و در OBS گزینه‌ی Browser Source بسازید.',
+      'ویجت‌ها و صف آهنگ درحال ساخت هستند.',
+      'نشانی خصوصی داک را در اختیار دیگران نگذارید.',
       'برای داک چت خصوصی استریمر، از لینک مانیتور در صفحه‌ی اتصال‌ها استفاده کنید.',
     ],
   },
@@ -1839,10 +1829,10 @@ export const DEMO_HELP_ARTICLES: Array<{
   {
     id: 'help-telegram',
     category: 'تلگرام',
-    title: 'اتصال @PatoghKickBot و مینی‌اپ تلگرام',
+    title: 'اتصال ربات پاتوق‌بات و مینی‌اپ تلگرام',
     summary: 'دریافت اعلان شروع استریم، گزارش هفتگی و مدیریت موبایلی چت',
     steps: [
-      'در تلگرام به @PatoghKickBot پیام /start بدهید.',
+      'در تلگرام به ربات پاتوق‌بات پیام /start بدهید.',
       'شناسه‌ی تلگرام خود را در بخش تلگرام پنل وارد و تست کنید.',
       'از داخل بات یا منوی کاربری، مینی‌اپ موبایلی را برای مدیریت سریع باز کنید.',
     ],

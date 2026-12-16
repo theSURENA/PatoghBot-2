@@ -21,7 +21,7 @@ test('miniapp html: no inline <style> (CSP — all CSS lives in app.css)', () =>
 
 test('miniapp gate: hint tells the user to open it from the bot menu button', () => {
   assert.match(html, /tg-gate-hint/);
-  assert.match(html, /از دکمه‌ی کاکپیت در ربات تلگرام باز کنید/);
+  assert.match(html, /از دکمه‌ی اتاق کنترل در ربات تلگرام باز کنید/);
 });
 
 test('miniapp fullscreen: expand() early + re-expand + requestFullscreen', () => {

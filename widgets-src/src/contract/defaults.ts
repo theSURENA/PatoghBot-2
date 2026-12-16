@@ -98,7 +98,7 @@ export function createDefaultSettings<T extends WidgetType>(type: T): WidgetSett
         },
         kicks: {
           enabled: true,
-          titleTemplate: '{name} {count} کیک فرستاد',
+          titleTemplate: '{name} {count} هدیه فرستاد',
           subtitleTemplate: '{message}',
           mediaSource: 'builtin:flame',
           mediaUrl: null,
@@ -219,7 +219,7 @@ export function createDefaultSettings<T extends WidgetType>(type: T): WidgetSett
       nextGoals: [],
     },
     'kicks-goal': {
-      titleTemplate: 'هدف KICKs: {goal}',
+      titleTemplate: 'هدف هدیه: {goal}',
       target: 10000,
       current: 4200,
       startValue: 0,
@@ -229,7 +229,7 @@ export function createDefaultSettings<T extends WidgetType>(type: T): WidgetSett
       showPercent: true,
       showRemaining: true,
       celebrateOnComplete: true,
-      celebrateText: 'هدف کیک کامل شد!',
+      celebrateText: 'هدف هدیه کامل شد!',
       autoNextGoal: false,
       nextGoals: [],
       useKickBrandColor: true,

@@ -41,7 +41,7 @@
     founder: { cls: 'og', label: 'بنیان‌گذار' },
     og: { cls: 'og', label: 'OG' },
     verified: { cls: 'verified', label: 'تأییدشده' },
-    staff: { cls: 'staff', label: 'تیم Kick' },
+    staff: { cls: 'staff', label: 'تیم پلتفرم' },
     top_chatter: { cls: 'top_chatter', label: 'تاپ چتر' },
     bot: { cls: 'bot', label: 'ربات' },
   };
@@ -51,7 +51,7 @@
     var out = '';
     if (m.guest_streamer) {
       var slug = String(m.guest_slug || m.username || '').toLowerCase();
-      var tip = 'استریمر مهمان — kick.com/' + slug
+      var tip = 'استریمر مهمان — ' + slug
         + (m.guest_live ? ' · الان در کانال خودش زنده است' + (m.guest_viewers ? ' (' + fa(m.guest_viewers) + ' بیننده)' : '') : '');
       out += '<span class="badge guest" title="' + esc(tip) + '">' + MIC_SVG + 'استریمر مهمان'
         + (m.guest_live ? '<span class="guest-live-dot"></span>' : '') + '</span>';
@@ -71,7 +71,7 @@
     return (window.PB && window.PB.ago) ? window.PB.ago(ts) : '';
   }
   // Chat/donation clock: the streamer's own device time (common.js clock
-  // passes no fixed timeZone), never server/VPN time.
+  // passes no fixed timeZone), never server time.
   function clock(ts) {
     return (window.PB && window.PB.clock) ? window.PB.clock(ts) : '';
   }

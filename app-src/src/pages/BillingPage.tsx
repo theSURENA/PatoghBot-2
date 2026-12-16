@@ -36,13 +36,12 @@ export function BillingPage() {
                 پایه
               </span>
             </div>
-            <div className="text-2xl font-black">۰ تومان</div>
             <ul className="space-y-2 text-xs text-[var(--text-primary)]">
               {[
                 'اتاق کنترل کامل و فیلتر چت',
                 'دستورات بومی فارسی و تا ۱۵ دستور سفارشی',
                 'اتصال دونوفا و هدف دونیت',
-                'ویجت‌های اصلی OBS و ربات تلگرام',
+                'داک OBS و ربات تلگرام',
               ].map((item) => (
                 <li key={item} className="flex items-center gap-2">
                   <Check className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />
@@ -76,7 +75,6 @@ export function BillingPage() {
                 'دستورها و تایمرهای نامحدود',
                 'زنجیره‌ی اکشن چنل‌پوینت و گیف دونیت با TTS',
                 'همگام‌سازی هم‌زمان دونوفا و ریمیت',
-                'تمام ۲۴ ویجت Liquid Glass و پوسته‌های اختصاصی',
               ].map((item) => (
                 <li key={item} className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />

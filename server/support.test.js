@@ -106,6 +106,7 @@ test('جواب Gemini برگردانده می‌شود و سوال جواب‌د
   assert.equal(res.json.ai_available, true);
   assert.equal(res.json.answered, true);
   assert.match(res.json.reply, /\/mod PATOGHbot/);
+  assert.doesNotMatch(res.json.reply, /kick|vpn/i);
   assert.equal(res.json.question_id, null);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM support_questions').get().n, before);
 });

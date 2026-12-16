@@ -1,5 +1,5 @@
 // QR login: the desktop shows a short-lived code; the phone approves it with its own Kick login.
-// The desktop never touches Kick's login page, so desktop login needs no VPN.
+// The desktop waits for the mobile authorization result.
 const crypto = require('crypto');
 const express = require('express');
 const QRCode = require('qrcode');
@@ -104,7 +104,7 @@ const actionLimit = rateLimit({ windowMs: 60e3, max: 20 });
 
 function requireOwner(req, res, next) {
   const sess = session.sessionOf(req);
-  if (!sess || !sess.channel_id) return res.status(401).json({ error: 'unauthorized', message: 'اول با Kick وارد شوید' });
+  if (!sess || !sess.channel_id) return res.status(401).json({ error: 'unauthorized', message: 'اول با حساب استریم وارد شوید' });
   if (sess.role !== 'owner') return res.status(403).json({ error: 'forbidden', message: 'فقط صاحب کانال می‌تواند ورود با QR را تأیید یا لغو کند' });
   req.channelId = sess.channel_id;
   next();

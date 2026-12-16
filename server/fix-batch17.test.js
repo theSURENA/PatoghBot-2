@@ -10,7 +10,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 test('homepage: slogan + BETA kept, 8-slide hero showcase wired', () => {
   const html = read('public/index.html');
-  assert.ok(html.includes('<span class="hero-accent">پاتوق</span> استریمر فارسی'));
+  assert.ok(html.includes('اتاق کنترل <span class="hero-accent">استریم</span>'));
   assert.ok(html.includes('beta-pill'));
   assert.equal((html.match(/class="hero-slide[ "]/g) || []).length, 8);
   assert.equal((html.match(/data-hero-slide=/g) || []).length, 8);

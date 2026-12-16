@@ -103,7 +103,7 @@
       const box = $('#loginError');
       if (box) {
         box.hidden = false;
-        box.replaceChildren(el('span', 'grow', 'ورود با Kick ناموفق بود؛ دوباره تلاش کنید.'));
+        box.replaceChildren(el('span', 'grow', 'ورود با حساب استریم ناموفق بود؛ دوباره تلاش کنید.'));
       }
     });
   }

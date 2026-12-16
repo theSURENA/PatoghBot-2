@@ -130,7 +130,7 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     page.on('pageerror', err => errors.push(err.message));
     await page.goto(origin);
     await page.locator('.lp-room').waitFor();
-    assert.match(await page.locator('h1').innerText(), /بدون VPN/);
+    assert.equal(await page.locator('h1').textContent(), 'اتاق کنترل استریم');
     assert.match(await page.locator('.lp-hero').innerText(), /فارسی، مخصوص استریمر ایرانی/);
     assert.equal(await page.locator('.lp-hero button').count(), 1);
     assert.equal(await page.locator('.lp-room').count(), 1);
@@ -191,4 +191,132 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     assert.deepEqual(errors, []);
     await page.close();
   }
+});
+
+test('public copy stays clean in every login mode, FAQ, public tab, HTML shell and metadata', { timeout: 90000 }, async t => {
+  const fs = require('node:fs');
+  const { publicCopy, hasAccessClaim } = require('../server/public-copy');
+  const app = express();
+  app.use('/app', express.static('public/app'));
+  app.get('/', (_, res) => res.sendFile('public/app/index.html', { root: process.cwd() }));
+  app.use('/api', (_, res) => res.json({ authenticated: false, enabled: false, items: [] }));
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 845 }, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(10000);
+  await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  const samples = [];
+  function check(label, copy) {
+    assert.ok(copy.trim(), label);
+    assert.doesNotMatch(copy, /kick|vpn/i, label);
+    assert.equal(hasAccessClaim(copy), false, label);
+    assert.equal(publicCopy(copy), copy, label);
+    samples.push(copy.trim());
+  }
+  async function snapshot(label, html) {
+    // Include folded answers and accessible labels. Exclude implementation
+    // details such as URLs, CSS identifiers, JS and OAuth provider codes.
+    const copy = await page.evaluate(source => {
+      const doc = source ? new DOMParser().parseFromString(source, 'text/html') : document;
+      const body = doc.body.cloneNode(true);
+      body.querySelectorAll('style,script').forEach(node => node.remove());
+      const attributes = ['aria-label', 'title', 'alt', 'placeholder', 'data-title'];
+      const values = [...doc.querySelectorAll(attributes.map(a => '[' + a + ']').join(','))]
+        .flatMap(el => attributes.map(a => el.getAttribute(a)).filter(Boolean));
+      const meta = [...doc.querySelectorAll('meta[content]')].map(el => el.content);
+      return [doc.title, ...meta, ...values, body.textContent].join('\n').replace(/[ \t]+/g, ' ').replace(/\n\s*\n/g, '\n');
+    }, html);
+    check(label, copy);
+  }
+  const shells = ['index.html', 'index-fa.html', 'app-src/index.html', 'widgets-src/index.html',
+    'public/app/index.html', 'public/widgets/index.html', ...fs.readdirSync('public').filter(f => f.endsWith('.html')).map(f => 'public/' + f)];
+  for (const path of shells) await snapshot(path, fs.readFileSync(path, 'utf8'));
+  const catalog = JSON.parse(fs.readFileSync('public/features.json', 'utf8'));
+  check('catalog', [...catalog.groups, ...catalog.features].flatMap(f => [f.name_fa, f.note_fa]).join('\n'));
+  await page.goto(origin);
+  await page.locator('.lp-faq details').first().waitFor({ state: 'attached' });
+  assert.equal(await page.locator('h1').textContent(), 'اتاق کنترل استریم');
+  await snapshot('landing + FAQ');
+  for (const [route, group, count] of [['login', 'روش ورود', 3], ['public', 'بخش‌های عمومی', 7]]) {
+    await page.goto(origin + '/#/' + route);
+    const buttons = page.getByRole('group', { name: group }).getByRole('button');
+    await buttons.first().waitFor();
+    assert.equal(await buttons.count(), count);
+    for (let i = 0; i < count; i++) {
+      await buttons.nth(i).click();
+      await page.getByRole('group', { name: group }).locator('button.amber-cta').filter({ hasText: await buttons.nth(i).textContent() }).waitFor();
+      await snapshot(route + ' ' + i);
+    }
+  }
+  await page.goto(origin + '/#/support');
+  await page.getByPlaceholder('جستجو در راهنما...').waitFor();
+  await snapshot('support');
+  await page.goto(origin + '/#/not-found');
+  await page.locator('h1').waitFor();
+  await snapshot('404');
+  if (process.env.PB_COPY_AUDIT) fs.writeFileSync(process.env.PB_COPY_AUDIT, samples.join('\n') + '\n');
+  t.diagnostic(samples.length + ' copy samples including ' + shells.length + ' HTML shells');
+});
+
+test('mobile workspace handles empty data, dock failure, retry and closed sections without changing OBS routes', { timeout: 90000 }, async t => {
+  const app = express();
+  app.use('/app', express.static('public/app'));
+  app.use('/widgets', express.static('public/widgets'));
+  app.get(['/widget/alerts', '/widgets/editor'], (_, res) => res.sendFile('public/widgets/index.html', { root: process.cwd() }));
+  app.get(['/', '/monitor.html'], (_, res) => res.sendFile('public/app/index.html', { root: process.cwd() }));
+  app.get('/api/me', (_, res) => res.json({ authenticated: true, channel: { slug: 'fixture' }, settings: {} }));
+  let offline = true;
+  const privateId = crypto.randomUUID();
+  const requests = [];
+  app.get('/api/monitor/data', (req, res) => {
+    if (req.query.token !== privateId) return res.sendStatus(401);
+    if (offline) return res.sendStatus(503);
+    res.json({ chat: [], viewers: 0, live: false });
+  });
+  app.use('/api', (req, res) => {
+    requests.push(req.path);
+    res.json({ items: [], widgets: [], queue: [], counters: {}, status: {}, chat: [] });
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' });
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  for (const [route, container] of [['dashboard', '.studio-home'], ['cockpit', '.studio-chat'], ['miniapp', '.studio-mini']]) {
+    await page.goto(origin + '/#/' + route);
+    await page.locator(container + ' .surface-state[data-kind=empty]').first().waitFor();
+    assert.doesNotMatch(await page.locator('body').innerText(), /kick|vpn/i);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  }
+  for (const section of ['widgets', 'songs']) {
+    await page.goto(origin + '/#/' + section);
+    await page.locator('main').getByText('درحال ساخت', { exact: true }).waitFor();
+  }
+  await page.goto(origin + '/monitor.html?token=' + privateId);
+  await page.locator('.studio-wait [role="alert"]').waitFor();
+  assert.equal(await page.locator('.dock-chat').count(), 0);
+  offline = false;
+  await page.getByRole('button', { name: 'تلاش دوباره' }).click();
+  await page.locator('.dock-chat .surface-state[data-kind=empty]').waitFor();
+  assert.equal((await page.locator('body').innerText()).includes(privateId), false);
+  requests.length = 0;
+  await page.goto(origin + '/widgets/editor');
+  await page.getByText('درحال ساخت', { exact: true }).waitFor();
+  assert.equal(requests.includes('/widgets'), false);
+  for (const path of ['/widget/alerts', '/widgets/#/widget/alerts']) {
+    await page.goto(origin + path + '?token=' + privateId);
+    await page.locator('body.pure-render-mode').waitFor({ state: 'attached' });
+    assert.equal(await page.getByText('درحال ساخت').count(), 0);
+  }
+  assert.deepEqual(errors, []);
 });

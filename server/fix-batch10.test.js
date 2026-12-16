@@ -176,7 +176,7 @@ test('حریم خصوصی و صفحه اصلی با واقعیت فعلی هم�
   }
   assert.ok(!privacy.includes('کلید Donofa در پایگاه داده به شکل ساده'), 'stale plaintext claim gone');
   const home = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.ok(home.includes('پاتوق</span> استریمر فارسی'));
+  assert.ok(home.includes('اتاق کنترل <span class="hero-accent">استریم</span>'));
   assert.ok(home.includes('ویجت'));
   assert.ok(home.includes('برترین حامیان'));
 });

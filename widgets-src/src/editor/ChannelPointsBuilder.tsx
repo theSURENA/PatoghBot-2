@@ -143,7 +143,7 @@ export const ChannelPointsBuilder: React.FC<{
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-[14px] font-extrabold text-[#F2F5F7]">جایزه‌های چنل‌پوینت</h3>
-            <p className="text-[11.5px] text-[#66727F]">جایزه‌های واقعی کانال تو از Kick</p>
+            <p className="text-[11.5px] text-[#66727F]">جایزه‌های واقعی کانال تو از سرویس پخش</p>
           </div>
           <button
             type="button"
@@ -160,7 +160,7 @@ export const ChannelPointsBuilder: React.FC<{
             <div className="text-center py-8 px-3 space-y-1.5">
               <div className="text-[13px] font-bold text-[#F2F5F7]">هنوز جایزه‌ای نداری</div>
               <p className="text-[11.5px] leading-5 text-[#9AA7B4]">
-                برای این کانال جایزه چنل‌پوینتی از Kick نیامد. اول در داشبورد Kick جایزه بساز، یا با دکمه + یک جایزه تازه همین‌جا شروع کن.
+                برای این کانال جایزه چنل‌پوینتی از سرویس پخش نیامد. اول در پنل کانال جایزه بساز، یا با دکمه + یک جایزه تازه همین‌جا شروع کن.
               </p>
             </div>
           )}

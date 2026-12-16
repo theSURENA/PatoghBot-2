@@ -1,3 +1,4 @@
+import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
@@ -22,6 +23,8 @@ import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimi
 export function DashboardPage() {
   const {
     reports,
+    streamMeta,
+    backendReachable,
     events,
     donations,
     onboarding,
@@ -37,6 +40,7 @@ export function DashboardPage() {
     refreshSocialStats,
   } = usePatogh();
 
+  const [showSetup, setShowSetup] = useState(false);
   const [topDonorCount, setTopDonorCount] = useState<3 | 5 | 10>(3);
 
   const maxChatVal = useMemo(
@@ -68,31 +72,49 @@ export function DashboardPage() {
   ].filter(Boolean).length;
 
   return (
-    <div className="space-y-6">
+    <div className="studio-home space-y-6">
+      <div className="studio-intro">
+        <div>
+          <span className="studio-kicker">{session.isDemo ? 'پیش‌نمایش داشبورد' : streamMeta.isLive ? 'در حال پخش' : 'پخش متوقف است'}</span>
+          <h2>امروز در کانالت</h2>
+        </div>
+        <AmberButton onClick={() => setPage('cockpit')}>اتاق کنترل <ArrowLeft size={18}/></AmberButton>
+      </div>
+      {!session.isDemo && !backendReachable &&
+        <SurfaceState compact kind="error" title="اطلاعات کانال در دسترس نیست." onAction={() => location.reload()}/>}
       {/* 3-Step Post-Login Onboarding Checklist */}
       {!onboarding.dismissed && (
-        <GlassCard className="space-y-4">
+        <GlassCard className="studio-setup space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
-                چک‌لیست راه‌اندازی سریع ({formatFaNumber(completedSteps)} از ۳ انجام‌شده)
+                راه‌اندازی کانال · {formatFaNumber(completedSteps)} از ۳
               </h2>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              {completedSteps < 3 && <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                 دسترسی ربات، درگاه دونیت و شناسهٔ چت را بررسی کنید.
-              </p>
+              </p>}
             </div>
-            <button
+            {completedSteps === 3 ? (
+              <button type="button" aria-expanded={showSetup} aria-controls="setup-steps"
+                className="glass-btn px-3 py-2 rounded-full text-xs" onClick={() => setShowSetup(open => !open)}>
+                {showSetup ? 'جمع کردن' : 'جزئیات'}
+              </button>
+            ) : <button
               type="button"
               onClick={dismissOnboarding}
               className="glass-btn px-3 py-1.5 rounded-full text-[11px] inline-flex items-center gap-1"
             >
               <X className="w-3.5 h-3.5" />
               بستن راهنما
-            </button>
+            </button>}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="studio-progress" aria-hidden="true">
+            {[onboarding.modVerified, onboarding.donationConnected, Boolean(connections.chatroomId)].map((done, i) =>
+              <span data-done={done} key={i}/>)}
+          </div>
+          <div id="setup-steps" className={completedSteps === 3 && !showSetup ? 'hidden' : 'grid grid-cols-1 md:grid-cols-3 gap-3'}>
             <div className="glass-panel rounded-2xl p-3.5 flex flex-col justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-xs font-bold">
@@ -100,7 +122,7 @@ export function DashboardPage() {
                   {onboarding.modVerified && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
                 </div>
                 <p className="text-[11px] text-[var(--text-secondary)] leading-5">
-                  دستور <Bdi mono>/mod PATOGHbot</Bdi> را در چت کانال خودتان در کیک بفرستید. بدون این دسترسی کیک پاسخ‌های ربات را رد می‌کند.
+                  دستور <Bdi mono>/mod PATOGHbot</Bdi> را در چت کانال خودتان بفرستید تا ربات اجازهٔ پاسخ‌گویی داشته باشد.
                 </p>
               </div>
               <GlassButton
@@ -140,7 +162,7 @@ export function DashboardPage() {
                   )}
                 </div>
                 <p className="text-[11px] text-[var(--text-secondary)] leading-5">
-                  {connections.chatroomId ? 'شناسه ثبت شده است. وضعیت دریافت پیام را در اتصالات بررسی کنید.' : 'شناسه به‌صورت خودکار از کیک دریافت می‌شود. اگر ثبت نشد، به اتصالات بروید.'}
+                  {connections.chatroomId ? 'شناسه ثبت شده است. وضعیت دریافت پیام را در اتصالات بررسی کنید.' : 'شناسه به‌صورت خودکار از سرویس پخش دریافت می‌شود. اگر ثبت نشد، به اتصالات بروید.'}
                 </p>
               </div>
               <AmberButton
@@ -156,7 +178,7 @@ export function DashboardPage() {
       )}
 
       {/* KPIs with period-over-period deltas */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="studio-metrics grid grid-cols-2 xl:grid-cols-4 gap-3">
         <GlassCard className="space-y-2">
           <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>پیام‌های چت امروز</span>
@@ -228,9 +250,10 @@ export function DashboardPage() {
             <Activity className="w-4 h-4 text-[var(--accent-ink)]" />
           </div>
 
-          <div className="grid grid-cols-7 gap-2 items-end h-44 pt-4">
+          {!reports.dailySeries.length && <SurfaceState title="هنوز داده‌ای از چت نداریم"/>}
+          <div className="grid grid-cols-7 gap-2 items-end h-44 pt-4 empty:hidden">
             {reports.dailySeries.map((day) => {
-              const heightPct = Math.max(14, Math.round((day.messages / maxChatVal) * 100));
+              const heightPct = Math.max(0, Math.round((day.messages / maxChatVal) * 100));
               return (
                 <div key={day.jalaliDate} className="flex flex-col items-center gap-2 h-full justify-end">
                   <span className="text-[10px] font-bold text-[var(--text-secondary)] tabular-nums">
@@ -266,8 +289,9 @@ export function DashboardPage() {
           </div>
 
           <div className="space-y-3 pt-1">
+            {!reports.monthlyDonations.length && <SurfaceState title="هنوز دونیتی ثبت نشده"/>}
             {reports.monthlyDonations.map((w) => {
-              const pct = Math.max(10, Math.round((w.amount / maxMonthDon) * 100));
+              const pct = Math.max(0, Math.round((w.amount / maxMonthDon) * 100));
               return (
                 <div key={w.label} className="space-y-1">
                   <div className="flex justify-between text-xs">
@@ -326,7 +350,7 @@ export function DashboardPage() {
 
           <div className="space-y-2">
             {topDonors.length === 0 && (
-              <p className="text-xs text-[var(--text-muted)] py-3 text-center">در این بازه هنوز دونیت ثبت‌شده‌ای نیست.</p>
+              <SurfaceState title="هنوز حمایتی ثبت نشده">بازهٔ دیگری را انتخاب کن یا اتصال دونیت را بررسی کن.</SurfaceState>
             )}
             {topDonors.map((d, idx) => (
               <div
@@ -358,6 +382,7 @@ export function DashboardPage() {
           </div>
 
           <div className="space-y-2">
+            {!events.length && <SurfaceState title="هنوز رویدادی نداری">اولین رویداد کانال اینجا نمایش داده می‌شود.</SurfaceState>}
             {events.slice(0, 4).map((ev) => (
               <div
                 key={ev.id}

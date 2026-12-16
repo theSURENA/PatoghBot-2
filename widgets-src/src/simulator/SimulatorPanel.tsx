@@ -49,7 +49,7 @@ export const SimulatorPanel: React.FC<{
       case 'raid': return `رید (${formatFaNumber(Number(ev.data.viewers ?? 10))}) · ${ev.actor.displayName}`;
       case 'donation': return `دونیت ${formatFaCurrency(Number(ev.data.amount ?? 0))} · ${ev.actor.displayName}`;
       case 'redeem': return `ریدیم · ${String(ev.data.rewardTitle ?? '')}`;
-      case 'kicks': return `${formatFaNumber(Number(ev.data.count ?? 100))} کیک · ${ev.actor.displayName}`;
+      case 'kicks': return `${formatFaNumber(Number(ev.data.count ?? 100))} هدیه · ${ev.actor.displayName}`;
       case 'chat_message': return `چت · ${ev.actor.displayName}`;
       case 'emote': return `ایموت · ${String(ev.data.name ?? '')}`;
       case 'poll_update': return `رأی نظرسنجی`;

@@ -146,7 +146,7 @@ export const WidgetSettingsForm: React.FC<{
           { key: 'raid', label: 'رید (Raid)' },
           { key: 'donation', label: 'دونیت' },
           { key: 'redeem', label: 'ریدیم چنل‌پوینت' },
-          { key: 'kicks', label: 'KICKs' },
+          { key: 'kicks', label: 'هدیه' },
         ];
 
         return (
@@ -363,7 +363,7 @@ export const WidgetSettingsForm: React.FC<{
               />
             </AccordionGroup>
             <AccordionGroup id="chat_filters" title="بج‌ها، ایموت‌ها و فیلترها" defaultOpen>
-              <SwitchField label="نمایش بج‌های Kick" checked={s.showBadges} onChange={(showBadges) => updateSettings({ showBadges })} />
+              <SwitchField label="نمایش بج‌های چت" checked={s.showBadges} onChange={(showBadges) => updateSettings({ showBadges })} />
               <SwitchField label="نمایش ایموت‌های چت" checked={s.showEmotes} onChange={(showEmotes) => updateSettings({ showEmotes })} />
               <SliderField label="اندازه ایموت" value={s.emoteSize} min={16} max={48} unit="px" onChange={(emoteSize) => updateSettings({ emoteSize })} />
               <SwitchField label="نمایش ریپلای‌ها" checked={s.showReplies} onChange={(showReplies) => updateSettings({ showReplies })} />
@@ -462,7 +462,7 @@ export const WidgetSettingsForm: React.FC<{
               )}
               {config.type === 'kicks-goal' && (
                 <SwitchField
-                  label="استفاده از رنگ سبز کیک (#53FC18)"
+                  label="استفاده از رنگ سبز (#53FC18)"
                   checked={s.useKickBrandColor ?? true}
                   onChange={(useKickBrandColor) => updateSettings({ useKickBrandColor })}
                 />

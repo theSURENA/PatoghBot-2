@@ -340,7 +340,7 @@ export const adminApi = {
   // /admin/api/bot-connect/start returns a one-time ticket URL); there is
   // no connect/disconnect toggle on the server.
   setBotAccountConnection: (_next: boolean, _token?: string | null) =>
-    Promise.resolve({ ok: false, data: null, status: 501, error: 'اتصال اکانت بات با ورود Kick انجام می‌شود، نه با کلید روشن/خاموش' } as ApiResult<any>),
+    Promise.resolve({ ok: false, data: null, status: 501, error: 'برای اتصال ربات، با حساب ربات وارد شوید.' } as ApiResult<any>),
 };
 
 export type { AdminBroadcast, ServiceStatusPayload };

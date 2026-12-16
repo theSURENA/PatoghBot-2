@@ -20,7 +20,7 @@
   <button class="btn sm ghost menu-btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="nav">منو</button>
   <nav class="nav" id="nav" aria-label="بخش‌های سایت">
     <a href="/">خانه</a>
-    <a href="/cockpit.html">کاکپیت زنده</a>
+    <a href="/cockpit.html">اتاق کنترل زنده</a>
     <a href="/dashboard.html">داشبورد</a>
     <a href="/widgets">ویجت‌ها</a>
     <a href="/connections.html">اتصال‌ها</a>
@@ -28,7 +28,7 @@
   </nav>
   <div class="grow"></div>
   <span class="conn" id="qrConnPill"><i></i><span id="qrConnLabel">در حال اتصال…</span></span>
-  <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود با Kick</a>
+  <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود با حساب استریم</a>
 </header>
 
 <main class="wrap qr-wrap" id="main">
@@ -102,7 +102,7 @@
 
         <div class="row u-flex-jcc qr-btn-row">
           <button class="btn sm ghost" id="qrNewBtn" type="button">کد تازه</button>
-          <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود مستقیم با Kick</a>
+          <a class="btn sm kick" href="/auth/kick/start?role=streamer">ورود مستقیم</a>
         </div>
 
         <form class="stack qr-manual" id="qrManualForm">
@@ -119,20 +119,20 @@
         <p>کد منقضی شده، اشتباه است یا قبلاً استفاده شده است. روی دسکتاپ یک کد تازه بسازید.</p>
         <div class="row u-flex-jcc qr-btn-row">
           <a class="btn" href="/qr.html">ساختن کد تازه</a>
-          <a class="btn ghost" href="/cockpit.html">کاکپیت زنده</a>
+          <a class="btn ghost" href="/cockpit.html">اتاق کنترل زنده</a>
         </div>
       </div>
 
       <div class="qr-state" id="stateLogin" hidden>
         <h1>ورود با گوشی</h1>
-        <p>برای تأیید ورود دسکتاپ، ابتدا با حساب Kick خود روی گوشی وارد شوید.</p>
-        <div class="notice bad" id="qrKickWarn" hidden>کلیدهای Kick هنوز روی این سرور تنظیم نشده‌اند، بنابراین ورود با Kick فعلاً در دسترس نیست.</div>
+        <p>برای تأیید ورود دسکتاپ، ابتدا با حساب استریم خود روی گوشی وارد شوید.</p>
+        <div class="notice bad" id="qrKickWarn" hidden>کلیدهای سرویس پخش هنوز روی این سرور تنظیم نشده‌اند، بنابراین ورود با حساب استریم فعلاً در دسترس نیست.</div>
         <div class="stack qr-login-actions">
-          <button class="btn lg kick" id="qrLoginBtn" type="button">ورود با Kick</button>
+          <button class="btn lg kick" id="qrLoginBtn" type="button">ورود با حساب استریم</button>
         </div>
         <div class="row u-flex-jcc qr-btn-row">
           <a class="btn sm ghost" href="/connections.html">تنظیم Callback</a>
-          <a class="btn sm ghost" href="/cockpit.html">پیش‌نمایش کاکپیت</a>
+          <a class="btn sm ghost" href="/cockpit.html">پیش‌نمایش اتاق کنترل</a>
         </div>
       </div>
 
@@ -156,7 +156,7 @@
         <p>دسکتاپ شما با موفقیت وارد شد. می‌توانید این صفحه را ببندید یا مستقیماً وارد داشبورد شوید.</p>
         <div class="row u-flex-jcc qr-btn-row">
           <a class="btn" href="/dashboard.html">رفتن به داشبورد</a>
-          <a class="btn ghost" href="/cockpit.html">کاکپیت زنده</a>
+          <a class="btn ghost" href="/cockpit.html">اتاق کنترل زنده</a>
         </div>
       </div>
 
@@ -187,8 +187,8 @@
           <li>
             <span class="qr-step-num num">02</span>
             <div>
-              <b>ورود امن با Kick OAuth 2.1</b>
-              <p>روی گوشی وارد حساب Kick خود شوید؛ سیستم استریم نیازی به باز کردن صفحه Kick ندارد.</p>
+              <b>ورود امن با سرویس پخش OAuth 2.1</b>
+              <p>روی گوشی وارد حساب استریم خود شوید؛ سیستم استریم نیازی به باز کردن صفحه سرویس پخش ندارد.</p>
             </div>
           </li>
           <li>
@@ -204,7 +204,7 @@
       <section class="sheet">
         <h3><span>وضعیت سرویس و امنیت</span><small class="muted">OAuth 2.1 + PKCE</small></h3>
         <div class="lrow">
-          <span class="muted">درگاه ورود Kick</span>
+          <span class="muted">درگاه ورود استریمر</span>
           <span class="status" id="qrKickServerStatus"><i></i><span>در حال بررسی…</span></span>
         </div>
         <div class="lrow">
@@ -217,7 +217,7 @@
         </div>
         <div class="row u-mt8">
           <a class="btn sm ghost grow" href="/connections.html">بررسی اتصال‌ها و Callback</a>
-          <a class="btn sm ghost grow" href="/cockpit.html">کاکپیت زنده</a>
+          <a class="btn sm ghost grow" href="/cockpit.html">اتاق کنترل زنده</a>
         </div>
       </section>
     </aside>

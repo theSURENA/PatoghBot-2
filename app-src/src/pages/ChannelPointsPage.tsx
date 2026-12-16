@@ -198,7 +198,7 @@ export function ChannelPointsPage() {
                       {formatFaNumber(rw.cost)} سکه
                     </span>
                     <span className="text-[var(--text-muted)]">
-                      {formatFaNumber(rw.steps.length)} اکشن{rw.canManage === false ? ' · ساخته‌ی Kick' : ''}
+                      {formatFaNumber(rw.steps.length)} اکشن{rw.canManage === false ? ' · ساخته‌شده در پنل کانال' : ''}
                     </span>
                   </div>
                 </div>
@@ -254,8 +254,8 @@ export function ChannelPointsPage() {
               </div>
               <div>
                 <label className="block text-[10px] text-[var(--text-muted)] mb-1">کول‌داون</label>
-                <p className="rounded-xl px-3 py-2 text-[11px] text-[var(--text-muted)] border border-[var(--border-subtle)]" title="پاداش‌های Kick کول‌داون ندارند">
-                  Kick ندارد
+                <p className="rounded-xl px-3 py-2 text-[11px] text-[var(--text-muted)] border border-[var(--border-subtle)]" title="پاداش‌های کانال زمان انتظار ندارند">
+                  زمان انتظار ندارد
                 </p>
               </div>
               <div>
@@ -276,7 +276,7 @@ export function ChannelPointsPage() {
 
             {selectedReward.canManage === false && (
               <p className="rounded-xl px-3 py-2 bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px] font-semibold">
-                این پاداش در داشبورد خود Kick ساخته شده و Kick اجازه‌ی ویرایشش را از طریق پاتوق نمی‌دهد؛ نام و هزینه را از داشبورد Kick تغییر دهید. زنجیره‌ی اکشن پاتوق همچنان قابل ویرایش است.
+                این پاداش را در پنل اصلی کانال ساخته‌اید. نام و هزینه را همان‌جا تغییر دهید. زنجیره‌ی اکشن پاتوق همچنان قابل ویرایش است.
               </p>
             )}
             <div className="flex flex-col sm:flex-row gap-2">

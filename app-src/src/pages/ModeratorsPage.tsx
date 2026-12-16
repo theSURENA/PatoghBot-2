@@ -40,7 +40,7 @@ export function ModeratorsPage() {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="نام کاربری کیک"
+                placeholder="نام کاربری در چت"
                 dir="ltr"
                 className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-left"
               />

@@ -116,7 +116,7 @@ export function PublicChrome({ children }: PublicChromeProps) {
                 </GlassButton>
                 <AmberButton onClick={() => setPage('login')} className="text-xs px-4">
                   <LogIn className="w-4 h-4" />
-                  ورود با <Bdi>Kick</Bdi>
+                  ورود به پاتوق‌بات
                 </AmberButton>
               </div>
             )}
@@ -164,7 +164,7 @@ export function PublicChrome({ children }: PublicChromeProps) {
               ) : (
                 <>
                   <AmberButton onClick={() => setPage('login')} className="flex-1 text-xs">
-                    ورود با Kick
+                    ورود به پاتوق‌بات
                   </AmberButton>
                   <GlassButton
                     onClick={() => enterDemoMode('cockpit')}
@@ -189,10 +189,7 @@ export function PublicChrome({ children }: PublicChromeProps) {
             <div className="md:col-span-2 space-y-3">
               <PatoghLogo showBeta size="md" />
               <p className="text-sm text-[var(--text-secondary)] leading-7 max-w-md">
-                اتاق کنترل شیشه‌ای و دستیار هوشمند استریمرهای فارسی‌زبان در{' '}
-                <Bdi className="font-semibold text-[var(--text-primary)]">Kick</Bdi>. مدیریت چت،
-                دونیت دونوفا و ریمیت، ویجت‌های <Bdi>OBS</Bdi> و چنل‌پوینت در یک پاتوق یکپارچه و
-                بدون نیاز به <Bdi>VPN</Bdi>.
+                اتاق کنترل استریم
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
@@ -278,7 +275,7 @@ export function PublicChrome({ children }: PublicChromeProps) {
                 </li>
                 <li>
                   <span>
-                    ربات تلگرام: <Bdi className="text-[var(--accent-ink)]">@PatoghKickBot</Bdi>
+                    <a className="text-[var(--accent-ink)]" href="https://t.me/PatoghKickBot">ربات تلگرام پاتوق‌بات</a>
                   </span>
                 </li>
                 <li>

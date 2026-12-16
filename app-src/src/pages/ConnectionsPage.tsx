@@ -102,7 +102,7 @@ export function ConnectionsPage() {
         <GlassCard className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-sm font-extrabold text-[var(--text-primary)]">
-              ۱. اتصال حساب استریمر <Bdi>Kick</Bdi>
+              ۱. اتصال حساب استریمر
             </span>
             <span className="text-xs font-semibold text-emerald-400 inline-flex items-center gap-1">
               <CheckCircle2 className="w-4 h-4" />
@@ -110,16 +110,16 @@ export function ConnectionsPage() {
             </span>
           </div>
           <p className="text-xs text-[var(--text-secondary)] leading-6">
-            برای تمدید دسترسی، دوباره با حساب Kick وارد شوید.
+            برای تمدید دسترسی، دوباره با حساب استریم وارد شوید.
             {!session.isDemo && <span role="status" className="block">{listening === null ? 'وضعیت چت نامشخص است.' :
-              listening ? 'ارتباط سرور با چت Kick برقرار است و شناسه ثبت شده است.' : 'دریافت پیام از این اتاق هنوز تأیید نشده است.'}</span>}
+              listening ? 'ارتباط سرور با چت کانال برقرار است و شناسه ثبت شده است.' : 'دریافت پیام از این اتاق هنوز تأیید نشده است.'}</span>}
           </p>
           <a
             href={KICK_OAUTH_START_URL}
             className="glass-btn px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2"
           >
             <Link2 className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            اتصال مجدد با <Bdi>Kick OAuth</Bdi>
+            اتصال مجدد حساب
           </a>
         </GlassCard>
 
@@ -149,7 +149,7 @@ export function ConnectionsPage() {
           {!connections.chatroomId && !session.isDemo && session.channel && (
             <a className="block text-xs underline" target="_blank" rel="noopener noreferrer"
               href={`https://kick.com/api/v2/channels/${encodeURIComponent(session.channel)}`}>
-              اگر اتصال خودکار نشد، اطلاعات کیک را باز کنید و عدد <Bdi mono>chatroom.id</Bdi> را اینجا وارد کنید.
+              اگر اتصال خودکار نشد، اطلاعات کانال را باز کنید و عدد <Bdi mono>chatroom.id</Bdi> را اینجا وارد کنید.
             </a>
           )}
           <div className="flex gap-2">
@@ -174,7 +174,7 @@ export function ConnectionsPage() {
         <GlassCard className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-sm font-extrabold text-[var(--text-primary)]">
-              ۳. اتصال ربات تلگرام (<Bdi>@PatoghKickBot</Bdi>)
+              ۳. اتصال ربات تلگرام پاتوق‌بات
             </span>
             <span className="text-xs font-semibold text-emerald-400">
               {connections.telegramConnected ? 'متصل' : 'ثبت‌نشده'}

@@ -139,7 +139,7 @@
       }),
       item('تنظیمات ربات', () => { location.hash = 'personality'; }),
       item('مرکز اتصال‌ها', () => { location.href = '/connections.html'; }),
-      item('کاکپیت زنده', () => { location.href = '/cockpit.html'; }),
+      item('اتاق کنترل زنده', () => { location.href = '/cockpit.html'; }),
     );
     if (!demoMode) {
       pop.append(item('خروج از حساب', () => run(async () => {
@@ -455,7 +455,7 @@
     if (tgState?.linked) {
       stopDashTgPoll();
       setStatus(badge, 'ok', 'تلگرام متصل است');
-      if (note) note.textContent = 'گزارش استریم و کاکپیت تلگرام فعال است.';
+      if (note) note.textContent = 'گزارش استریم و اتاق کنترل تلگرام فعال است.';
     } else {
       setStatus(badge, '', 'تلگرام متصل نیست');
       if (note) note.textContent = 'برای اتصال مستقیم، دکمه را بزنید و در تلگرام Start را لمس کنید.';
@@ -792,8 +792,8 @@
     const fk = $('[data-k="followers_count"]')?.closest('.kpi');
     if (fk) {
       fk.title = c.followers_updated_at
-        ? `فالوئرهای کیک — آمار گرفته‌شده ${ago(c.followers_updated_at)}`
-        : 'فالوئرهای کیک هنوز از کیک گرفته نشده است';
+        ? `فالوئرهای کانال — آمار گرفته‌شده ${ago(c.followers_updated_at)}`
+        : 'فالوئرهای کانال هنوز از سرویس پخش گرفته نشده است';
     }
     const lb = $('#liveBtn');
     if (lb) lb.hidden = !c.live;
@@ -1357,11 +1357,11 @@
       banner.hidden = !!d.scope_ok;
       banner.replaceChildren();
       if (!d.scope_ok) {
-        banner.append(el('b', '', 'دسترسی چنل‌پوینت Kick هنوز فعال نیست. '));
+        banner.append(el('b', '', 'دسترسی چنل‌پوینت هنوز فعال نیست. '));
         banner.append(document.createTextNode(
           'برای فعال‌شدن همه قابلیت‌ها یک بار دوباره وارد شو؛ ورود از اول با دسترسی کامل است و دیگر نیازی به ورود جدا برای هر قابلیت نیست.',
         ));
-        const a = el('a', 'btn sm', 'ورود دوباره با Kick');
+        const a = el('a', 'btn sm', 'ورود دوباره');
         a.href = '/auth/kick/start?role=streamer';
         banner.append(el('div', 'u-mt10'), a);
       }
@@ -1413,7 +1413,7 @@
     });
     empty(queue, d.scope_ok
       ? { icon: 'trophy', title: 'صف درخواست خالی است', note: 'وقتی بیننده‌ای جایزه‌ی چنل‌پوینت بگیرد، درخواستش اینجا برای تأیید یا رد می‌آید.' }
-      : { icon: 'trophy', title: 'صف در دسترس نیست', note: 'پس از فعال‌شدن دسترسی چنل‌پوینت در Kick و ورود دوباره، صف درخواست‌ها اینجا دیده می‌شود.' });
+      : { icon: 'trophy', title: 'صف در دسترس نیست', note: 'پس از فعال‌شدن دسترسی چنل‌پوینت در سرویس پخش و ورود دوباره، صف درخواست‌ها اینجا دیده می‌شود.' });
 
     list.replaceChildren();
     (d.rewards || []).forEach((r) => {
@@ -1451,7 +1451,7 @@
         acts.append(
           actBtn('ویرایش', () => editCpReward(r)),
           actBtn('حذف', async () => {
-            if (!confirm(`جایزه‌ی «${r.title}» از Kick حذف شود؟`)) return;
+            if (!confirm(`جایزه‌ی «${r.title}» از سرویس پخش حذف شود؟`)) return;
             if (demoMode) {
               cpData.rewards = cpData.rewards.filter((x) => x.id !== r.id);
               renderChannelPoints(cpData);
@@ -1473,7 +1473,7 @@
       list.append(row);
     });
     empty(list, d.scope_ok
-      ? { icon: 'trophy', title: 'هنوز جایزه‌ی چنل‌پوینتی نیست', note: 'اولین جایزه را از فرم کنار بسازید تا بینندگان با چنل‌پوینت Kick بگیرندش.' }
+      ? { icon: 'trophy', title: 'هنوز جایزه‌ی چنل‌پوینتی نیست', note: 'اولین جایزه را از فرم کنار بسازید تا بینندگان با چنل‌پوینت سرویس پخش بگیرندش.' }
       : { icon: 'trophy', title: 'جایزه‌ها خوانده نمی‌شوند', note: 'دسترسی channel:rewards:read/write هنوز روی حساب استریمر نیست.' });
 
     if (recent) {
@@ -1486,7 +1486,7 @@
         );
         recent.append(line(info, el('small', 'muted', r.input || '')));
       });
-      empty(recent, { icon: 'clock', title: 'درخواستی ثبت نشده', note: 'تاریخچه‌ی درخواست‌های چنل‌پوینت از وب‌هوک Kick اینجا جمع می‌شود.' });
+      empty(recent, { icon: 'clock', title: 'درخواستی ثبت نشده', note: 'تاریخچه‌ی درخواست‌های چنل‌پوینت از وب‌هوک سرویس پخش اینجا جمع می‌شود.' });
     }
     const runsBox = $('#cpRuns');
     if (runsBox) {
@@ -1803,7 +1803,7 @@
         ] },
       }];
       renderDgRules();
-      if ($('#dgOverlayStatus')) $('#dgOverlayStatus').textContent = 'در حالت پیش‌نمایش، ساخت لینک واقعی پس از ورود با Kick فعال می‌شود.';
+      if ($('#dgOverlayStatus')) $('#dgOverlayStatus').textContent = 'در حالت پیش‌نمایش، ساخت لینک واقعی پس از ورود با حساب استریم فعال می‌شود.';
       return;
     }
     try {
@@ -2240,7 +2240,7 @@
     const revokeBtn = $('#monitorRevoke');
     if (!statusEl) return;
     if (demoMode) {
-      statusEl.textContent = 'در حالت پیش‌نمایش، ساخت پیوند واقعی پس از ورود با Kick فعال می‌شود.';
+      statusEl.textContent = 'در حالت پیش‌نمایش، ساخت پیوند واقعی پس از ورود با حساب استریم فعال می‌شود.';
       if (revokeBtn) revokeBtn.disabled = true;
       return;
     }
@@ -2316,7 +2316,7 @@
       const a = document.createElement('a');
       a.className = 'btn sm';
       a.href = '/auth/kick/start?role=streamer';
-      a.textContent = 'ورود دوباره با Kick';
+      a.textContent = 'ورود دوباره';
       scopeNotice.append(a);
     }
     dashRole = me.role || 'owner';
@@ -2453,7 +2453,7 @@
         row.append(info, acts);
         list.append(row);
       });
-      empty(list, { icon: 'shield', title: 'هنوز مادریتوری اضافه نشده', note: 'مادریتورهایی که اضافه کنید با حساب Kick خودشان به این کانال دسترسی می‌گیرند.' });
+      empty(list, { icon: 'shield', title: 'هنوز مادریتوری اضافه نشده', note: 'مادریتورهایی که اضافه کنید با حساب استریم خودشان به این کانال دسترسی می‌گیرند.' });
     } catch (e) { /* moderators are owner-only */ }
   }
 
@@ -3417,7 +3417,7 @@
       complete: false,
       nextStep: { title: 'اتصال تلگرام (چت یا گروه)', href: '/connections.html#telegram', cta: 'ادامه راه‌اندازی' },
       steps: [
-        { title: 'ورود Kick', done: true, href: '/connections.html#kick-connect' },
+        { title: 'ورود استریمر', done: true, href: '/connections.html#kick-connect' },
         { title: 'ماد PATOGHbot', done: true, href: '/connections.html#bot-mod' },
         { title: 'تلگرام', done: false, href: '/connections.html#telegram' },
         { title: 'Donofa', done: true, href: '/connections.html#donofa' },

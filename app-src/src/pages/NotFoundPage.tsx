@@ -121,7 +121,7 @@ export function NotFoundPage() {
       </main>
 
       <footer className="max-w-5xl w-full mx-auto text-center text-[11px] text-[var(--text-muted)] z-10">
-        پاتوق‌بات — دستیار هوشمند فارسی استریمرهای <Bdi>Kick</Bdi>
+        پاتوق‌بات — اتاق کنترل استریم
       </footer>
     </div>
   );

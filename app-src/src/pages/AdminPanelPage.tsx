@@ -1,3 +1,4 @@
+import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
@@ -157,7 +158,7 @@ export function AdminPanelPage() {
     const q = dirQuery.trim().toLowerCase();
     if (!q) return directoryStreamers;
     return directoryStreamers.filter((d) =>
-      `${d.displayName} ${d.handle} ${d.category} ${d.platform}`.toLowerCase().includes(q)
+      `${d.displayName} ${d.handle} ${d.category} ${d.platform === 'kick' ? 'سرویس اصلی' : d.platform}`.toLowerCase().includes(q)
     );
   }, [dirQuery, directoryStreamers]);
 
@@ -194,7 +195,7 @@ export function AdminPanelPage() {
   if (!adminAuthenticated) {
     const isUnclaimed = adminAuthStatus?.mode === 'unclaimed';
     return (
-      <div className="min-h-screen flex items-center justify-center p-4">
+      <div className="studio-gate min-h-screen flex items-center justify-center p-4">
         <GlassCard className="w-full max-w-md p-6 sm:p-7 space-y-5 border-[var(--accent-border)] backdrop-blur-2xl">
           <div className="flex items-center justify-between gap-2">
             <PatoghLogo size="sm" />
@@ -212,7 +213,7 @@ export function AdminPanelPage() {
             <p className="text-xs text-[var(--text-secondary)] leading-6">
               {isUnclaimed
                 ? 'کلید ادمین هنوز روی سرور تنظیم نشده است. یک کلید امن (حداقل ۶ کاراکتر) انتخاب کنید تا روی سرور ثبت شود.'
-                : 'این مسیر کاملاً خصوصی است و هیچ لینکی در سایت ندارد. برای دسترسی، کلید محرمانه‌ی ادمین را وارد کنید.'}
+                : 'کلید مدیریت را برای ورود وارد کنید.'}
             </p>
           </div>
 
@@ -223,7 +224,7 @@ export function AdminPanelPage() {
                 dir="ltr"
                 value={keyInput}
                 onChange={(e) => setKeyInput(e.target.value)}
-                placeholder={isUnclaimed ? 'Choose Admin Access Key (min 6 chars)' : 'Enter Admin Access Key'}
+                placeholder={isUnclaimed ? 'کلید جدید، حداقل ۶ نویسه' : 'کلید مدیریت'}
                 className="glass-input w-full rounded-xl pl-10 pr-4 py-3 text-sm text-left"
                 autoComplete="off"
                 autoFocus
@@ -239,9 +240,7 @@ export function AdminPanelPage() {
             </div>
 
             {adminAuthError && (
-              <div className="rounded-xl px-3 py-2 bg-rose-500/15 border border-rose-500/35 text-xs text-rose-300">
-                {adminAuthError}
-              </div>
+              <SurfaceState compact kind="error" title={adminAuthError}/>
             )}
 
             <AmberButton type="submit" disabled={adminAuthBusy} className="w-full">
@@ -272,10 +271,10 @@ export function AdminPanelPage() {
 
   // DEDICATED STANDALONE ADMIN PORTAL (Completely separate from streamer dashboard)
   return (
-    <div className="min-h-screen px-4 sm:px-6 lg:px-8 py-5 pb-16">
+    <div className="studio-admin min-h-screen px-4 sm:px-6 lg:px-8 py-5 pb-16">
       <div className="max-w-7xl mx-auto space-y-5">
         {/* Standalone Admin Command Bar */}
-        <GlassCard className="p-4 sm:p-5 border-[var(--accent-border)]">
+        <GlassCard className="admin-head p-4 sm:p-5 border-[var(--accent-border)]">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -283,7 +282,7 @@ export function AdminPanelPage() {
                   <ShieldCheck className="w-5 h-5 text-[var(--accent-ink)]" />
                 </span>
                 <h1 className="text-base sm:text-xl font-black text-[var(--text-primary)]">
-                  پورتال مدیریت کل پاتوق‌بات
+                  مدیریت پاتوق‌بات
                 </h1>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 ${
@@ -301,13 +300,10 @@ export function AdminPanelPage() {
                 </span>
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
-                محیط ایزوله و مستقل مدیریت؛ نظارت بر استریمرها، دونیت‌های سایت، اکانت مرکزی{' '}
-                <Bdi>PATOGHbot</Bdi>، تیکت‌ها و تم مناسبتی.
+                وضعیت کانال‌ها، سرویس‌ها و درخواست‌های پشتیبانی
               </p>
               {adminError && (
-                <p className="text-[11px] text-[var(--text-muted)]">
-                  وضعیت API ادمین: <Bdi>{adminError}</Bdi>
-                </p>
+                <SurfaceState compact kind="error" title={adminError}/>
               )}
             </div>
 
@@ -360,7 +356,7 @@ export function AdminPanelPage() {
           </div>
 
           {/* Sub-navigation Tabs */}
-          <div className="mt-4 pt-3 border-t border-[var(--border-subtle)] flex flex-wrap gap-1.5">
+          <div className="admin-sections mt-4 pt-3 border-t border-[var(--border-subtle)] flex gap-1.5">
             {ADMIN_TABS.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -368,6 +364,7 @@ export function AdminPanelPage() {
                 <button
                   key={tab.id}
                   type="button"
+                  aria-current={active ? 'page' : undefined}
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
                     active
@@ -388,10 +385,10 @@ export function AdminPanelPage() {
           </div>
         </GlassCard>
 
-        {/* TAB 1: Overview (with Donations KPI included) */}
+        {adminLoading && <SurfaceState compact kind="loading" title="در حال دریافت گزارش مدیریت…"/>}
         {activeTab === 'overview' && (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div className="studio-metrics grid grid-cols-2 lg:grid-cols-5 gap-3.5">
               <GlassCard className="space-y-1.5">
                 <div className="text-xs text-[var(--text-muted)] flex items-center justify-between">
                   <span>استریمرهای ثبت‌شده</span>
@@ -683,9 +680,7 @@ export function AdminPanelPage() {
                 </tbody>
               </table>
               {filteredStreamers.length === 0 && (
-                <div className="text-center py-8 text-xs text-[var(--text-muted)]">
-                  استریمری مطابق این فیلتر پیدا نشد.
-                </div>
+                <SurfaceState title="کانالی با این مشخصات پیدا نشد">جست‌وجو یا فیلتر را تغییر بده.</SurfaceState>
               )}
             </div>
           </GlassCard>
@@ -928,7 +923,7 @@ export function AdminPanelPage() {
                     onChange={(e) => setDirPlatform(e.target.value as DirectoryStreamer['platform'])}
                     className="glass-input rounded-xl px-3 py-2 text-xs"
                   >
-                    <option value="kick">Kick</option>
+                    <option value="kick">سرویس اصلی</option>
                     <option value="twitch">Twitch (بدون آمار)</option>
                   </select>
                   <input
@@ -958,7 +953,7 @@ export function AdminPanelPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
                   <Globe className="w-4 h-4 text-[var(--accent-ink)]" />
-                  فهرست استریمرهای فارسی (<Bdi>Kick</Bdi> و <Bdi>Twitch</Bdi>)
+                  فهرست استریمرهای فارسی (سرویس اصلی و <Bdi>Twitch</Bdi>)
                 </h3>
                 <input
                   type="text"
@@ -997,7 +992,7 @@ export function AdminPanelPage() {
                             : 'bg-[#8B7CF6]/20 text-[#C4B5FD]'
                         }`}
                       >
-                        {d.platform}
+                        {d.platform === 'kick' ? 'سرویس اصلی' : d.platform}
                       </span>
                       <button
                         type="button"
@@ -1077,7 +1072,7 @@ export function AdminPanelPage() {
                   اتصال اکانت مرکزی ربات (<Bdi>PATOGHbot</Bdi>)
                 </h3>
                 <p className="text-xs text-[var(--text-secondary)] mt-1">
-                  این بخش فقط در پورتال محرمانه‌ی ادمین در دسترس است و نشست اصلی <Bdi>PATOGHbot</Bdi> با رله‌ی کیک را کنترل می‌کند.
+                  این بخش فقط در پورتال محرمانه‌ی ادمین در دسترس است و نشست اصلی <Bdi>PATOGHbot</Bdi> با درگاه چت را کنترل می‌کند.
                 </p>
               </div>
             </div>
@@ -1089,7 +1084,7 @@ export function AdminPanelPage() {
                 </div>
                 <div className="text-xs text-[var(--text-secondary)]">
                   {adminBotAccountConnected
-                    ? 'اکانت ربات به درگاه Kick Chat Relay متصل و آماده‌ی پاسخ‌گویی است.'
+                    ? 'اکانت ربات به درگاه چت متصل و آماده‌ی پاسخ‌گویی است.'
                     : 'اتصال مرکزی ربات موقتاً متوقف شده است.'}
                 </div>
               </div>
@@ -1102,7 +1097,7 @@ export function AdminPanelPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="glass-panel rounded-xl p-3 space-y-1">
-                <div className="text-[var(--text-muted)]">نام کاربری ربات در کیک</div>
+                <div className="text-[var(--text-muted)]">نام کاربری ربات در سرویس پخش</div>
                 <Bdi mono className="font-extrabold text-[var(--accent-ink)] text-sm">
                   PATOGHbot
                 </Bdi>

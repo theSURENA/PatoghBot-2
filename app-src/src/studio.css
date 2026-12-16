@@ -1,0 +1,126 @@
+/* Shared glass, typography and feedback for the working surfaces. */
+#root:has(.studio-light) { isolation: isolate }
+.studio-light {
+  position: fixed; inset: 0; pointer-events: none; z-index: -1;
+  background: radial-gradient(ellipse 66% 54% at 85% 0%, var(--accent-soft), transparent 82%),
+    radial-gradient(ellipse 62% 84% at 0% 90%, #8b7cf616, transparent);
+}
+.studio-shell > aside { background: var(--glass-bg-strong); backdrop-filter: none }
+.studio-shell > aside nav button { min-height: 40px; font-size: 13px }
+.studio-shell .studio-bar, .studio-shell .studio-nav, .studio-mini > nav {
+  background: var(--glass-bg-strong); border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-highlight), 0 10px 25px #0806101c; border-radius: 22px;
+  backdrop-filter: blur(14px);
+}
+.studio-bar h1 { font-size: clamp(15px,1.5vw,20px) }
+:is(.studio-shell,.studio-mini,.studio-admin,.studio-gate,.studio-login) .glass-card {
+  border-radius: 24px; min-width: 0;
+  background: linear-gradient(135deg,#ffffff05,transparent 40%), var(--glass-bg);
+  border-color: var(--glass-border); border-top-color: var(--glass-border-strong);
+  backdrop-filter: none;
+  box-shadow: var(--glass-highlight), 0 10px 32px -16px #08061042;
+}
+:is(.studio-shell,.studio-mini,.studio-admin,.studio-gate,.studio-login) .glass-card :is(.glass-panel,.glass-btn) {
+  backdrop-filter: none;
+}
+:is(.studio-home,.studio-tools,.studio-admin) :is(h2,h3) { font-size: 17px; line-height: 1.6 }
+:is(.studio-shell,.studio-admin,.studio-mini) :is(.text-xs,.text-\[11px\]) { font-size: 13px; line-height: 1.75 }
+:is(.studio-shell,.studio-admin,.studio-gate,.studio-mini,.studio-login) .glass-input { border-radius: 15px }
+:is(.studio-shell,.studio-admin,.studio-mini,.studio-dock) :is(input,select,textarea) { min-width: 0; max-width: 100% }
+.studio-wait { min-height: 100dvh; display: grid; place-items: center; padding: 12px; color:var(--text-primary); background:var(--bg-canvas) }
+.studio-wait .surface-state { width: min(420px,100%); padding-block: 36px }
+.surface-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; border-radius: 18px; border: 1px dashed var(--border-strong);
+  padding: 22px 15px; gap: 12px; font-size: 14px; line-height: 1.75; overflow-wrap: anywhere;
+  background: radial-gradient(ellipse 62% 90% at top, var(--accent-soft), transparent);
+}
+.surface-symbol {
+  flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
+  color: var(--accent-ink); background: var(--accent-soft); border: 1px solid var(--accent-border);
+  box-shadow: var(--glass-highlight);
+}
+.surface-state p { font-size: 13px; color: var(--text-secondary); margin-top: 3px }
+.surface-state .glass-btn { min-height: 40px; padding-inline: 18px; border-radius: 40px; font-size: 13px; flex: none }
+.surface-state.is-compact { flex-direction: row; gap: 9px; padding: 10px 12px; font-size: 12px; text-align: start }
+.surface-state.is-compact .surface-symbol { width: 30px; height: 30px }
+.surface-state[data-kind=error] { background: #f43f5e0d; border: 1px solid #f43f5e60 }
+.surface-state[data-kind=error] .surface-symbol { color: var(--error-red); border-color: #f43f5e50; background: #f43f5e15 }
+
+/* Small illuminated rims replace the large landing illustration in functional views. */
+.studio-home .studio-setup, .studio-room .studio-chat-tools, .studio-mini .mini-overview,
+.studio-admin .admin-head, .studio-gate > .glass-card, .studio-login main .glass-card {
+  background: radial-gradient(ellipse 70% 130% at 92% -90%,#ffd79a57,transparent 98%),
+    linear-gradient(115deg,transparent 55%, #f5b5440e), var(--glass-bg);
+  border-top: 1px solid var(--accent-border); box-shadow: var(--glass-highlight), 0 14px 40px -25px #160e1e66;
+}
+.studio-intro, .studio-mini-title, .studio-closed { display:flex; align-items:center; justify-content:space-between; gap: 10px }
+.studio-intro { flex-wrap:wrap; padding: 4px 4px 0 }
+.studio-home .studio-intro h2, .studio-login main h1 { font-size:clamp(25px,3.5vw,44px); font-weight:900; line-height:1.35 }
+.studio-kicker, .studio-mini-title > span, .studio-closed > span:last-child {
+  color: var(--accent-ink); font-weight: 650; font-size: 13px;
+}
+.studio-kicker::before { content:''; display:inline-block; width:24px; height:2px; background:var(--accent); margin-inline-end:9px; vertical-align:middle }
+.studio-progress { display:grid; grid-template-columns:repeat(3,1fr); gap:10px }
+.studio-progress span { height:5px; background:var(--border-subtle); border-radius:20px }
+.studio-progress [data-done=true] { background: linear-gradient(110deg,#ffda8f,#f5b544) }
+.studio-metrics .glass-card { overflow-wrap:anywhere; padding: clamp(13px,1.5vw,22px) }
+.studio-metrics .text-2xl { font-size: clamp(20px,2.2vw,32px); line-height:1.45; font-variant-numeric:tabular-nums }
+.studio-metrics .glass-card:first-child { border-color:var(--accent-border); background:linear-gradient(150deg,var(--accent-soft),transparent),var(--glass-bg) }
+.studio-room .studio-chat { border-color:var(--accent-border) }
+.studio-chat-tools input { min-height:40px }
+.studio-filters, .admin-sections { overflow-x:auto; scrollbar-width:thin; scrollbar-color:var(--accent-border) transparent }
+.studio-filters button, .admin-sections button { flex:none; min-height:38px }
+.studio-room .studio-closed { border-top:1px solid var(--border-subtle); padding:12px 6px 0; color:var(--text-secondary); font-size:13px }
+.studio-chat .surface-state { margin-block:clamp(4px,4vh,36px) }
+.studio-tools { min-width:0 }
+.studio-tools .glass-card:first-child { border-top-color:var(--accent-border) }
+.studio-dock[data-theme=amber-glass] {
+  background: radial-gradient(ellipse 100% 38% at 80% -16%,#f5b54424,transparent),#0c0a12;
+  box-shadow:inset 0 1px #f5b54488; backdrop-filter:none;
+}
+.studio-dock[data-theme=amber-glass] > .dock-head { background:linear-gradient(155deg,#382c31,#1c1823 72%); box-shadow:inset 0 1px #ffe3bd46 }
+.studio-dock[data-theme=amber-glass] .dock-chat { background:#17141d; border-color:#fff1d621 }
+.studio-dock .dock-head button { min-height:28px; min-width:28px }
+.studio-dock .dock-head .text-xs { font-size:14px }
+.studio-dock .dock-chat { overflow-wrap:anywhere }
+.studio-dock .surface-state { margin-block:auto; flex-shrink:0 }
+.studio-dock.h-screen { height:100dvh }
+.studio-mini > header { padding-top: env(safe-area-inset-top); height:calc(60px + env(safe-area-inset-top)) }
+.studio-mini > nav { margin: 0 auto max(8px,env(safe-area-inset-bottom)); width: min(96%,800px); padding:6px }
+.studio-mini > main { padding-bottom:calc(96px + env(safe-area-inset-bottom)); overflow-wrap:anywhere }
+.studio-mini-title { padding: 2px 6px }
+.studio-mini-title h1, .studio-admin .admin-head h1, .studio-gate h1 { font-size:clamp(21px,3vw,30px); line-height:1.45; font-weight:900 }
+.studio-mini-title > span { border-radius:20px; padding:3px 12px; background:var(--accent-soft) }
+.studio-admin .admin-sections { flex-wrap:wrap }
+.studio-admin .admin-sections button { padding-inline:16px; border-radius:40px }
+.studio-admin table { min-width:680px; text-align:right }
+.studio-admin th { color:var(--accent-ink); background:var(--accent-soft) }
+.studio-admin tr:hover { background:#f5b54408 }
+.studio-gate input::placeholder { direction:rtl; text-align:right }
+.studio-gate .glass-card { padding:clamp(18px,4vw,32px) }
+@media (max-width: 760px) {
+  .studio-admin .admin-sections { flex-wrap:nowrap; padding-bottom:8px }
+  .studio-home .studio-setup { padding:16px }
+  .studio-home .studio-setup .glass-panel { padding:12px }
+  .studio-intro .amber-cta { padding-inline:14px; font-size:13px }
+  .studio-bar > div:first-child { min-width:0 }
+  .studio-bar > div:last-child { gap:4px }
+  .studio-bar button[title] { padding-inline:8px }
+  .studio-room .studio-chat { min-height: 540px }
+  .studio-filters button, .admin-sections button, .studio-mini button, .studio-admin :is(.glass-btn,.amber-cta) { min-height:44px }
+  .studio-mini :is(input,select,textarea), .studio-admin :is(input,select,textarea) { font-size:16px }
+  .studio-mini > nav button { min-height:50px }
+  .studio-mini > nav span { font-size:10px }
+  .studio-admin .admin-head { padding:15px }
+  .studio-admin .studio-metrics > :last-child { grid-column:1/-1 }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .studio-mini main > div:not(.surface-state), .studio-admin .admin-head + div, .surface-state {
+    animation: studio-enter .28s cubic-bezier(.2,.7,.25,1) backwards;
+  }
+  .surface-state[data-kind=loading] svg { animation: studio-spin 1s linear infinite }
+  .studio-dock .dock-chat .surface-state { animation:none }
+}
+@keyframes studio-enter { from {opacity:0; translate:0 6px} }
+@keyframes studio-spin { to {rotate:360deg} }

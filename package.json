@@ -2,7 +2,7 @@
   "name": "patoghbot",
   "version": "1.0.0",
   "private": true,
-  "description": "PatoghBot: ربات اشتراکی فارسی برای استریمرهای Kick",
+  "description": "PatoghBot: اتاق کنترل استریم",
   "main": "server/index.js",
   "scripts": {
     "dev": "node server/index.js",

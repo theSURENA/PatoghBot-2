@@ -1,3 +1,4 @@
+import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -9,7 +10,6 @@ import {
   Gamepad2,
   Gift,
   HeartHandshake,
-  Music2,
   Pin,
   PinOff,
   Plus,
@@ -18,7 +18,6 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
-  SkipForward,
   Smile,
   Trash2,
   UserCheck,
@@ -105,6 +104,7 @@ function CategoryCoverArt({ cat }: { cat: CategoryOption }) {
 export function LiveCockpitPage() {
   const {
     session,
+    backendReachable,
     streamMeta,
     updateStreamMeta,
     refreshControlRoom,
@@ -122,8 +122,8 @@ export function LiveCockpitPage() {
     donations,
     raffle,
     drawRaffleWinner,
-    nowPlaying,
-    skipSong,
+
+
   } = usePatogh();
 
   const [filter, setFilter] = useState<ChatFilter>('all');
@@ -181,7 +181,7 @@ export function LiveCockpitPage() {
             name: c.name || '',
             faName: c.name || '',
             aliases: [],
-            tag: c.viewers != null ? `${formatFaNumber(c.viewers)} بیننده` : 'Kick',
+            tag: c.viewers != null ? `${formatFaNumber(c.viewers)} بیننده` : 'دستهٔ پخش',
             gradient: 'from-[#F5B544] to-[#B45309]',
             glyph: (c.name || '?').slice(0, 3),
             thumb: c.thumbnail || c.thumb || undefined,
@@ -259,7 +259,7 @@ export function LiveCockpitPage() {
           setConfirmMetaOpen(false);
           setMetaFeedback({
             kind: 'error',
-            text: `دسته‌ی «${catDraft}» در کیک پیدا نشد؛ یک دسته از فهرست انتخاب کنید.`,
+            text: `دسته‌ی «${catDraft}» در سرویس پخش پیدا نشد؛ یک دسته از فهرست انتخاب کنید.`,
           });
           return;
         }
@@ -272,7 +272,7 @@ export function LiveCockpitPage() {
         setConfirmMetaOpen(false);
         setMetaFeedback({
           kind: 'error',
-          text: titleRes.data?.message || 'تغییر عنوان ناموفق بود — اتصال کیک را بررسی کنید.',
+          text: titleRes.data?.message || 'تغییر عنوان ناموفق بود — اتصال کانال را بررسی کنید.',
         });
         return;
       }
@@ -287,7 +287,7 @@ export function LiveCockpitPage() {
           kind: 'error',
           text:
             catRes.data?.message ||
-            'عنوان اعمال شد ولی تغییر دسته ناموفق بود — اتصال کیک را بررسی کنید.',
+            'عنوان اعمال شد ولی تغییر دسته ناموفق بود — اتصال کانال را بررسی کنید.',
         });
         return;
       }
@@ -373,11 +373,16 @@ export function LiveCockpitPage() {
   );
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+    <div className="studio-room grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      {!session.isDemo && !backendReachable && (
+        <div className="xl:col-span-12">
+          <SurfaceState compact kind="error" title="ارتباط با چت قطع شد. دوباره تلاش می‌کنیم." />
+        </div>
+      )}
       {/* BIGGEST PANEL: LIVE CHAT (8 cols on xl) */}
-      <GlassCard padding="p-0" className="xl:col-span-8 flex flex-col h-[calc(100dvh-180px)] lg:h-[calc(100dvh-128px)] min-h-[420px] overflow-hidden">
+      <GlassCard padding="p-0" className="studio-chat xl:col-span-8 flex flex-col h-[calc(100dvh-180px)] lg:h-[calc(100dvh-128px)] min-h-[420px] overflow-hidden">
         {/* Chat Toolbar */}
-        <div className="p-4 border-b border-[var(--border-subtle)] space-y-3">
+        <div className="studio-chat-tools p-4 border-b border-[var(--border-subtle)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <LivePulse active={streamMeta.isLive} label={streamMeta.isLive ? 'چت زنده' : 'آفلاین'} />
@@ -405,7 +410,7 @@ export function LiveCockpitPage() {
           </div>
 
           {/* Filter pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="studio-filters flex items-center gap-1.5">
             {(
               [
                 { id: 'all', label: 'همه' },
@@ -417,6 +422,7 @@ export function LiveCockpitPage() {
               <button
                 key={f.id}
                 type="button"
+                aria-pressed={filter === f.id}
                 onClick={() => setFilter(f.id)}
                 className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
                   filter === f.id
@@ -461,9 +467,11 @@ export function LiveCockpitPage() {
           className="flex-1 overflow-y-auto p-4 space-y-2 relative"
         >
           {visibleMessages.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-xs text-[var(--text-muted)]">
-              پیامی مطابق این فیلتر پیدا نشد.
-            </div>
+            <SurfaceState
+              title={filter !== 'all' || searchQuery ? 'پیامی با این مشخصات پیدا نشد' : 'هنوز پیامی نرسیده'}
+              action="نمایش همهٔ پیام‌ها"
+              onAction={filter !== 'all' || searchQuery ? () => { setFilter('all'); setSearchQuery(''); } : undefined}
+            >{!searchQuery && filter === 'all' && 'پیام‌های تازهٔ کانال اینجا نمایش داده می‌شن.'}</SurfaceState>
           ) : (
             visibleMessages.map((msg) => (
               <div
@@ -691,7 +699,7 @@ export function LiveCockpitPage() {
       </GlassCard>
 
       {/* SIDE CONTROL RAIL (4 cols on xl) */}
-      <div className="xl:col-span-4 space-y-4">
+      <div className="studio-tools xl:col-span-4 space-y-4">
         {/* Stream Live Controls */}
         <GlassCard className="space-y-3.5">
           <div className="flex items-center justify-between gap-2">
@@ -917,7 +925,7 @@ export function LiveCockpitPage() {
         <GlassCard className="space-y-3">
           <div className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
             <Zap className="w-4 h-4 text-[var(--accent-ink)]" />
-            اکشن‌های فوری صحنه
+            دسترسی سریع
           </div>
 
           <div className="glass-panel rounded-xl p-3 flex items-center justify-between gap-2 text-xs">
@@ -938,21 +946,7 @@ export function LiveCockpitPage() {
             </AmberButton>
           </div>
 
-          <div className="glass-panel rounded-xl p-3 flex items-center justify-between gap-2 text-xs">
-            <div className="min-w-0">
-              <div className="font-semibold text-[var(--text-primary)] truncate">
-                <Music2 className="w-3.5 h-3.5 text-[var(--accent-ink)] inline ml-1" />
-                {nowPlaying ? nowPlaying.title : 'آهنگی در حال پخش نیست'}
-              </div>
-              <div className="text-[11px] text-[var(--text-muted)] truncate">
-                {nowPlaying ? nowPlaying.artist : 'صف خالی است'}
-              </div>
-            </div>
-            <GlassButton onClick={skipSong} className="min-h-[34px] px-3 py-1 text-[11px]">
-              <SkipForward className="w-3.5 h-3.5" />
-              بعدی
-            </GlassButton>
-          </div>
+          <div className="studio-closed"><span>صف آهنگ</span><span>درحال ساخت</span></div>
 
           <GlassButton onClick={() => triggerTestAlert()} className="w-full text-xs">
             <Flame className="w-3.5 h-3.5 text-[var(--accent-ink)]" />

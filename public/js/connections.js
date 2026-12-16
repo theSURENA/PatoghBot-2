@@ -60,9 +60,9 @@
       completedCount: 0,
       totalCount: 4,
       complete: false,
-      nextStep: { id: 'kick_login', title: 'ورود با Kick', href: '/auth/kick/start?role=streamer', cta: 'ورود با Kick' },
+      nextStep: { id: 'kick_login', title: 'ورود با حساب استریم', href: '/auth/kick/start?role=streamer', cta: 'ورود با حساب استریم' },
       steps: [
-        { id: 'kick_login', step: 1, title: 'ورود و اتصال کانال Kick', desc: 'اتصال حساب استریمر با OAuth رسمی Kick.', done: false, status: 'pending', href: '/auth/kick/start?role=streamer', cta: 'ورود با Kick' },
+        { id: 'kick_login', step: 1, title: 'ورود و اتصال کانال استریم', desc: 'اتصال حساب استریمر با OAuth رسمی سرویس پخش.', done: false, status: 'pending', href: '/auth/kick/start?role=streamer', cta: 'ورود با حساب استریم' },
         { id: 'bot_mod', step: 2, title: 'مادریتور کردن PATOGHbot', desc: 'ارسال \u2066/mod PATOGHbot\u2069 در چت کانال.', done: false, status: 'pending', href: '#bot-mod', cta: 'راهنمای ماد' },
         { id: 'telegram', step: 3, title: 'اتصال تلگرام', desc: 'لینک چت خصوصی یا گروه و پیام آزمایشی.', done: false, status: 'pending', href: '#telegram', cta: 'اتصال تلگرام' },
         { id: 'donofa', step: 4, title: 'ثبت کلید Donofa', desc: 'نمایش هدف دونیت و برترین حامیان.', done: false, status: 'pending', href: '#donofa', cta: 'ثبت کلید' },
@@ -81,7 +81,7 @@
       a.href = data.nextStep.href || '#kick-connect';
       nextWrap.append(a);
     } else if (data.complete) {
-      const a = el('a', 'btn sm kick', 'باز کردن کاکپیت زنده');
+      const a = el('a', 'btn sm kick', 'باز کردن اتاق کنترل زنده');
       a.href = '/cockpit.html';
       nextWrap.append(a);
     }
@@ -168,7 +168,7 @@
         complete: false,
         nextStep: { id: 'telegram', title: 'اتصال تلگرام', href: '#telegram', cta: 'پیش‌نمایش' },
         steps: [
-          { step: 1, title: 'ورود و اتصال کانال Kick', desc: 'حساب PatoghDemo متصل است.', done: true, status: 'done' },
+          { step: 1, title: 'ورود و اتصال کانال استریم', desc: 'حساب PatoghDemo متصل است.', done: true, status: 'done' },
           { step: 2, title: 'مادریتور کردن PATOGHbot', desc: 'دستور \u2066/mod PATOGHbot\u2069 تأیید شد.', done: true, status: 'done' },
           { step: 3, title: 'اتصال تلگرام', desc: 'لینک چت خصوصی یا گروه آماده است.', done: false, status: 'pending' },
           { step: 4, title: 'ثبت کلید Donofa', desc: 'دونیت‌ها و هدف دونوفا همگام است.', done: true, status: 'done' },
@@ -179,7 +179,7 @@
       setStatus('#donofaStatus', 'ok', 'نمایشی: وصل');
       setStatus('#telegramStatus', '', 'نمایشی: متصل نشده');
       if ($('#donofaSyncNote')) $('#donofaSyncNote').textContent = 'آخرین بررسی: حالت نمایشی';
-      const b = el('button', 'btn sm ghost', 'ورود با Kick (در حالت زنده)');
+      const b = el('button', 'btn sm ghost', 'ورود با حساب استریم (در حالت زنده)');
       b.type = 'button';
       b.disabled = true;
       kickAction.append(b);
@@ -197,7 +197,7 @@
       renderWizard(null);
     }
 
-    if (!status.kick_ready) setStatus('#kickStatus', 'bad', 'کلید Kick روی سرور تنظیم نشده');
+    if (!status.kick_ready) setStatus('#kickStatus', 'bad', 'کلید سرویس پخش روی سرور تنظیم نشده');
     else if (me) setStatus('#kickStatus', 'ok', `متصل: ${me.channel.slug}`);
     else setStatus('#kickStatus', '', 'قطع / وارد نشده');
 
@@ -215,7 +215,7 @@
       scopeNotice.className = 'notice u-mt10';
       if (needBan) {
         scopeNotice.append(document.createTextNode('برای فعال‌شدن همه قابلیت‌ها یک بار دوباره وارد شو؛ ورود از اول با دسترسی کامل است. '));
-        const a = el('a', 'btn sm', 'ورود دوباره با Kick');
+        const a = el('a', 'btn sm', 'ورود دوباره');
         a.href = '/auth/kick/start?role=streamer';
         scopeNotice.append(a);
       }
@@ -224,11 +224,11 @@
     if (me) {
       const a = el('a', 'btn sm ghost', 'باز کردن داشبورد');
       a.href = '/dashboard.html';
-      const c = el('a', 'btn sm kick', 'ورود دوباره با Kick');
+      const c = el('a', 'btn sm kick', 'ورود دوباره');
       c.href = '/auth/kick/start?role=streamer';
       kickAction.append(a, c);
     } else {
-      const a = el('a', 'btn sm kick', 'ورود با Kick');
+      const a = el('a', 'btn sm kick', 'ورود با حساب استریم');
       a.href = '/auth/kick/start?role=streamer';
       const q = el('a', 'btn sm ghost', 'ورود با QR');
       q.href = '/qr.html';
@@ -262,13 +262,13 @@
     };
 
     if (!me) {
-      setStatus('#modStatus', '', 'ابتدا با Kick وارد شوید');
+      setStatus('#modStatus', '', 'ابتدا با حساب استریم وارد شوید');
       $('#modNote').textContent = 'آخرین بررسی: نیازمند ورود استریمر';
       if (modVerifyBtn) modVerifyBtn.disabled = true;
       applyModVisual('unknown');
       const chatTestBtn0 = $('#chatTestBtn');
       if (chatTestBtn0) chatTestBtn0.disabled = true;
-      setStatus('#chatLiveStatus', '', 'ابتدا با Kick وارد شوید');
+      setStatus('#chatLiveStatus', '', 'ابتدا با حساب استریم وارد شوید');
     } else {
       if (modVerifyBtn) modVerifyBtn.disabled = false;
       const stored = me.settings?.bot_mod_status;
@@ -362,7 +362,7 @@
       const chatSlug = me?.channel?.slug;
       if (chatroomLink && chatSlug) {
         chatroomLink.href = `https://kick.com/api/v2/channels/${encodeURIComponent(chatSlug)}`;
-        chatroomLink.textContent = `kick.com/api/v2/channels/${chatSlug}`;
+        chatroomLink.textContent = "اطلاعات کانال";
       }
       if (chatroomSaveBtn && !me) chatroomSaveBtn.disabled = true;
       const renderChatroomNote = (cs) => {
@@ -568,7 +568,7 @@
       if (tg?.linked) {
         stopTgPoll();
         setStatus('#telegramStatus', 'ok', 'تلگرام متصل است');
-        if (tgMeta) tgMeta.textContent = `${checkedLabel(tg.linked_at, 'متصل')} — گزارش استریم و کاکپیت تلگرام فعال است.`;
+        if (tgMeta) tgMeta.textContent = `${checkedLabel(tg.linked_at, 'متصل')} — گزارش استریم و اتاق کنترل تلگرام فعال است.`;
       } else {
         setStatus('#telegramStatus', '', 'تلگرام متصل نیست');
         if (tgMeta) tgMeta.textContent = 'روی «اتصال به تلگرام» بزنید تا ربات باز شود؛ سپس دکمه Start را در تلگرام بزنید.';
@@ -583,7 +583,7 @@
           const d = await PB.api('/telegram/link', { method: 'POST' });
           if ($('#telegramLinkBox') && $('#telegramStartCmd')) {
             const cmd = `/start@${d.bot_username || 'PatoghKickBot'} ${d.code || ''}`.trim();
-            $('#telegramStartCmd').textContent = cmd;
+            $('#telegramStartCmd').textContent = 'دستور اتصال را کپی کنید و در گروه بفرستید.';
             $('#telegramLinkBox').hidden = false;
             $('#copyTelegramStart').onclick = () => PB.copyText(cmd, 'دستور اتصال گروه');
           }

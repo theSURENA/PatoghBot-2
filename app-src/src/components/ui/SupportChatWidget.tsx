@@ -21,7 +21,7 @@ export function SupportChatWidget() {
   const [messages, setMessages] = useState<ChatTurn[]>([
     {
       role: 'assistant',
-      text: 'درود! من دستیار پشتیبانی پاتوق‌بات هستم. درباره اتصال کیک، کلید دونوفا، ویجت‌های OBS یا تلگرام چه کمکی از من برمی‌آید؟',
+      text: 'درود! من دستیار پشتیبانی پاتوق‌بات هستم. درباره اتصال کانال، دونوفا، چنل‌پوینت یا تلگرام چه کمکی از من برمی‌آید؟',
     },
   ]);
   const [input, setInput] = useState('');
@@ -70,7 +70,7 @@ export function SupportChatWidget() {
     }
   };
 
-  if (page === 'landing' && !supportChatOpen) return null;
+  if ((page === 'landing' || page === 'cockpit') && !supportChatOpen) return null;
 
   return (
     <div className="fixed bottom-[76px] lg:bottom-6 left-3 sm:left-6 z-40">
