@@ -338,21 +338,32 @@ function statsOf(channelId, now = Date.now()) {
 
 async function listRewards(channelId) {
   const data = await call(channelId, BASE, {}, 'گرفتن فهرست جایزه‌ها');
-  const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : []);
+  const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : null);
+  if (!list || list.some(row => !String(row?.id ?? "").trim())) throw httpError(502, "فهرست پاداش‌های کیک ناقص است.");
   const sounds = soundsOf(channelId);
   const icons = iconsOf(channelId);
   return list.map((r) => normalizeReward(r, sounds, icons)).filter(Boolean);
 }
 
+async function confirmedReward(channelId, id, input) {
+  const row = (await listRewards(channelId)).find(r => r.id === id);
+  if (!row || Object.entries(input).some(([key, value]) => {
+    const actual = row[key === 'is_enabled' ? 'enabled' : key];
+    return key === 'background_color' ? actual?.toLowerCase() !== value.toLowerCase() : actual !== value;
+  })) throw httpError(502, 'تغییر پاداش در کیک تأیید نشد. قبل از تکرار، فهرست را تازه کنید.');
+  return row;
+}
+function validateIcon(body) {
+  if (body?.icon_key !== undefined && !ICON_KEYS.includes(body.icon_key)) throw httpError(400, 'آیکون جایزه معتبر نیست');
+}
 async function createReward(channelId, body) {
+  validateIcon(body);
   const input = rewardInput(body);
   const data = await call(channelId, BASE, { method: 'POST', body: input }, 'ساخت جایزه');
-  let reward = normalizeReward(data?.data || data, soundsOf(channelId), iconsOf(channelId));
-  if (!reward) throw httpError(502, 'سرویس پخش جایزه را ساخت اما پاسخش خوانا نبود؛ فهرست را تازه‌سازی کنید.');
-  if (body?.icon_key !== undefined) {
-    setIcon(channelId, reward.id, body.icon_key);
-    reward = { ...reward, icon_key: body.icon_key };
-  }
+  const id = normalizeReward(data?.data || data)?.id;
+  if (!id) throw httpError(502, 'شناسه پاداش دریافت نشد. فهرست را تازه کنید.');
+  const reward = await confirmedReward(channelId, id, input);
+  if (body.icon_key !== undefined) reward.icon_key = setIcon(channelId, id, body.icon_key);
   return reward;
 }
 
@@ -360,25 +371,14 @@ async function updateReward(channelId, rewardId, body) {
   const id = String(rewardId || '').trim();
   if (!id) throw httpError(400, 'شناسه‌ی جایزه لازم است');
   const b = body || {};
-  const hasIcon = b.icon_key !== undefined;
-  const kickKeys = Object.keys(b).filter((k) => k !== 'icon_key');
+  validateIcon(b);
   let reward = null;
-  if (kickKeys.length) {
+  if (Object.keys(b).some(k => k !== 'icon_key')) {
     const input = rewardInput(b, { partial: true });
-    const data = await call(channelId, `${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }, 'ویرایش جایزه');
-    reward = normalizeReward(data?.data || data, soundsOf(channelId), iconsOf(channelId));
-    if (!reward) {
-      // Kick answered without a readable reward: read the list back and
-      // return what Kick actually stored, never echo the request as if
-      // it had applied.
-      const all = await listRewards(channelId).catch(() => []);
-      reward = all.find((r) => r.id === id) || { id, ...input, icon_key: iconsOf(channelId)[id] || 'sparkles' };
-    }
+    await call(channelId, `${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }, 'ویرایش جایزه');
+    reward = await confirmedReward(channelId, id, input);
   }
-  if (hasIcon) {
-    setIcon(channelId, id, b.icon_key);
-    reward = { ...(reward || { id }), icon_key: b.icon_key };
-  }
+  if (b.icon_key !== undefined) reward = { ...(reward || { id }), icon_key: setIcon(channelId, id, b.icon_key) };
   if (!reward) throw httpError(400, 'چیزی برای ویرایش فرستاده نشده است');
   return reward;
 }
@@ -387,9 +387,12 @@ async function deleteReward(channelId, rewardId) {
   const id = String(rewardId || '').trim();
   if (!id) throw httpError(400, 'شناسه‌ی جایزه لازم است');
   await call(channelId, `${BASE}/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'حذف جایزه');
-  db.prepare('DELETE FROM channel_points_sounds WHERE channel_id = ? AND reward_id = ?').run(channelId, id);
-  db.prepare('DELETE FROM channel_points_icons WHERE channel_id = ? AND reward_id = ?').run(channelId, id);
-  redeemActions.deleteAction(channelId, id);
+  if ((await listRewards(channelId)).some(r => r.id === id)) throw httpError(502, 'حذف در کیک تأیید نشد.');
+  db.transaction(() => {
+    db.prepare('DELETE FROM channel_points_sounds WHERE channel_id = ? AND reward_id = ?').run(channelId, id);
+    db.prepare('DELETE FROM channel_points_icons WHERE channel_id = ? AND reward_id = ?').run(channelId, id);
+    redeemActions.deleteAction(channelId, id);
+  })();
   return { ok: true, id };
 }
 

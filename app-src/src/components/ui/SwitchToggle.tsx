@@ -1,14 +1,15 @@
 interface SwitchToggleProps {
+  disabled?: boolean;
   checked: boolean;
   onChange: () => void;
   label: string;
 }
 
-export function SwitchToggle({ checked, onChange, label }: SwitchToggleProps) {
+export function SwitchToggle({ checked, onChange, label, disabled }: SwitchToggleProps) {
   return (
     <button
       type="button"
-      role="switch"
+      role="switch" disabled={disabled}
       aria-checked={checked}
       aria-label={label}
       onClick={onChange}

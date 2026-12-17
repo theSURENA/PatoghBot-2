@@ -178,6 +178,8 @@ export type StagePosition =
 export type StageAnimation = 'fade' | 'slide' | 'pop' | 'glass-bloom';
 
 export interface ActionStep {
+  original?: Record<string, any>;
+  enabled?: boolean;
   id: string;
   kind: ActionStepKind;
   title: string;

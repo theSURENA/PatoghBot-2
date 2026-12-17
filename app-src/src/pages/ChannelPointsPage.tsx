@@ -59,10 +59,15 @@ export function ChannelPointsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedIdRef]);
 
-  const handleCreate = (e: React.FormEvent) => {
+  const [creating, setCreating] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string,ChannelPointReward['steps']>>({});
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    addChannelReward({
+    if (creating) return;
+    setCreating(true);
+    const id = await addChannelReward({
       title: title.trim(),
       iconKey,
       cost,
@@ -83,6 +88,9 @@ export function ChannelPointsPage() {
         },
       ],
     });
+    setCreating(false);
+    if (!id) return;
+    setSelectedId(id);
     setTitle('');
     setDesc('');
   };
@@ -151,7 +159,7 @@ export function ChannelPointsPage() {
                 <option value="zap">رعد</option>
               </select>
             </div>
-            <AmberButton type="submit" disabled={isModerator} className="w-full text-xs disabled:opacity-40">
+            <AmberButton type="submit" disabled={isModerator || creating} className="w-full text-xs disabled:opacity-40">
               افزودن پاداش جدید
             </AmberButton>
             {isModerator && (
@@ -187,7 +195,7 @@ export function ChannelPointsPage() {
                     </div>
                     <div onClick={(e) => e.stopPropagation()}>
                       <SwitchToggle
-                        checked={rw.enabled}
+                        checked={rw.enabled} disabled={rw.canManage === false}
                         onChange={() => { if (rw.canManage !== false) toggleChannelReward(rw.id); }}
                         label={`وضعیت ${rw.title}`}
                       />
@@ -224,8 +232,8 @@ export function ChannelPointsPage() {
                 ویرایش مشخصات پاداش «{selectedReward.title}»
               </div>
               <GlassButton
-                disabled={isModerator}
-                onClick={() => { if (selectedReward.canManage !== false && !isModerator) deleteChannelReward(selectedReward.id); }}
+                type="button" disabled={isModerator || selectedReward.canManage === false || saving}
+                onClick={() => { if (confirm("این پاداش و زنجیرهٔ آن حذف شود؟")) deleteChannelReward(selectedReward.id); }}
                 className="min-h-[30px] px-3 py-1 text-[11px] text-rose-400"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -239,7 +247,7 @@ export function ChannelPointsPage() {
                 <input
                   type="text"
                   maxLength={50}
-                  disabled={isModerator}
+                  disabled={isModerator || selectedReward.canManage === false}
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
                   className="glass-input w-full rounded-xl px-3 py-2"
@@ -250,7 +258,7 @@ export function ChannelPointsPage() {
                 <input
                   type="number"
                   min={1}
-                  value={editCost}
+                  disabled={isModerator || selectedReward.canManage === false} value={editCost}
                   onChange={(e) => setEditCost(Number(e.target.value) || 100)}
                   className="glass-input w-full rounded-xl px-3 py-2 tabular-nums"
                 />
@@ -290,7 +298,7 @@ export function ChannelPointsPage() {
               <input
                 type="text"
                 maxLength={200}
-                disabled={isModerator}
+                disabled={isModerator || selectedReward.canManage === false}
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
                 placeholder="توضیح پاداش"
@@ -313,10 +321,27 @@ export function ChannelPointsPage() {
               </p>
             </div>
 
-            <ActionChainEditor
-              steps={selectedReward.steps}
-              onChange={(nextSteps) => updateChannelRewardSteps(selectedReward.id, nextSteps)}
-            />
+            <fieldset disabled={saving}>
+              <ActionChainEditor key={selectedReward.id}
+                steps={drafts[selectedReward.id] ?? selectedReward.steps}
+                onChange={next => setDrafts(prev => ({...prev,[selectedReward.id]:next}))}
+              />
+              {drafts[selectedReward.id] && <div className="mt-3 flex items-center flex-wrap gap-3 text-xs">
+                <span role="status">{saving ? 'در حال تأیید' : 'تغییر ذخیره‌نشده'}</span>
+                <AmberButton onClick={async () => {
+                  const id=selectedReward.id;
+                  const draft=drafts[id];
+                  setSaving(true);
+                  const ok=await updateChannelRewardSteps(id,draft);
+                  setSaving(false);
+                  if(ok) setDrafts(prev => {
+                    if(prev[id]!==draft) return prev;
+                    const next={...prev}; delete next[id]; return next;
+                  });
+                }}>ذخیره زنجیره</AmberButton>
+                <GlassButton onClick={() => setDrafts(prev=>{const next={...prev};delete next[selectedReward.id];return next;})}>لغو تغییرات</GlassButton>
+              </div>}
+            </fieldset>
           </div>
         </GlassCard>
       )}

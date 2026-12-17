@@ -16,17 +16,18 @@ export function spaStepsToServer(steps: ActionStep[]) {
   return steps.map((st) => {
     const type = st.kind === 'audio' ? 'sound' : st.kind;
     const base: any = {
-      id: st.id, type, enabled: true,
+      ...st.original, id: st.id, type, title: st.title, enabled: st.enabled !== false,
       delay_ms: Math.round((st.delaySec || 0) * 1000),
       duration_ms: Math.round((st.durationSec || 4) * 1000),
       position: SERVER_POS[st.position] || 'center',
-      animation_in: st.animation === 'glass-bloom' ? 'pop' : st.animation,
-      animation_out: 'fade',
+      animation_in: st.animation === 'glass-bloom' ? (st.original?.animation_in || 'pop') : st.animation,
+      animation_out: st.original?.animation_out || 'fade',
     };
-    if (['text', 'tts', 'chat'].includes(type)) base.template = st.content || st.title || 'پاداش اجرا شد!';
+    if (['text', 'tts', 'chat'].includes(type)) base.template = st.content;
     else if (type === 'webhook') base.url = st.content;
+    else if (st.original?.source?.value === st.content) base.source = st.original.source;
     else if (type === 'sound' && !/^https:\/\//.test(st.content || '')) {
-      base.source = { kind: 'builtin', value: ['ding','pop','coin','fanfare','alert','chime'].includes(st.content) ? st.content : 'ding' };
+      base.source = { kind: 'builtin', value: st.content };
     } else base.source = { kind: 'url', value: st.content };
     return base;
   });
@@ -36,10 +37,11 @@ export function serverStepsToSpa(action: any): ActionStep[] {
   return steps.map((st: any, i: number) => ({
     id: String(st.id || `step-${i + 1}`),
     kind: (st.type === 'sound' ? 'audio' : st.type) as ActionStep['kind'],
-    title: st.template || st.source?.value || st.url || st.type || '',
+    original: st, enabled: st.enabled !== false,
+    title: st.title || st.template || st.source?.value || st.url || st.type || '',
     content: st.template || st.source?.value || st.url || '',
-    delaySec: Math.round((st.delay_ms || 0) / 1000),
-    durationSec: Math.max(1, Math.round((st.duration_ms || 4000) / 1000)),
+    delaySec: (st.delay_ms || 0) / 1000,
+    durationSec: (st.duration_ms || 4000) / 1000,
     position: SPA_POS[st.position] || 'center',
     scalePercent: 100,
     animation: (['fade','slide','pop'].includes(st.animation_in) ? st.animation_in : 'glass-bloom') as ActionStep['animation'],

@@ -205,11 +205,11 @@ interface PatoghContextValue {
 
   rewardError: string;
   channelRewards: ChannelPointReward[];
-  addChannelReward: (reward: Omit<ChannelPointReward, 'id'>) => void;
+  addChannelReward: (reward: Omit<ChannelPointReward, 'id'>) => Promise<string>;
   updateChannelReward: (id: string, patch: Partial<Omit<ChannelPointReward, 'id'>>) => void;
   deleteChannelReward: (id: string) => void;
   toggleChannelReward: (id: string) => void;
-  updateChannelRewardSteps: (id: string, steps: ActionStep[]) => void;
+  updateChannelRewardSteps: (id: string, steps: ActionStep[]) => Promise<boolean>;
 
   gifTiers: GifDonationTier[];
   addGifTier: (title: string, minAmount: number, maxAmount?: number | null) => Promise<boolean>;
@@ -1144,7 +1144,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     setSession({ ...DEMO_SESSION, authenticated: false, isDemo: false, channel: '' });
     setPage(result.data.role === 'owner' ? 'dashboard' : 'cockpit');
     activeRevision.current++;
-    stepsSaveRef.current={};
+    stepsSaveRef.current=new Set();
     reloadChannel(n => n + 1);
     showToast(result.data.role === 'owner' ? 'به کانال خودتان برگشتید.' : 'وارد حالت مادریتوری شدید.', 'info');
   }, [session.isDemo, showToast, setPage]);
@@ -1583,37 +1583,46 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     showToast('صف بیننده‌ها پاک‌سازی شد.', 'info');
   }, [gameAction, session.isDemo, showToast]);
 
-  const addChannelReward = useCallback(
-    (reward: Omit<ChannelPointReward, 'id'>) => {
-      const tempId = `cp-${Date.now()}`;
-      setChannelRewards((prev) => [{ ...reward, id: tempId }, ...prev]);
-      realCall(
-        () => patoghApi.createChannelReward({ title: reward.title, cost: reward.cost, description: reward.description, enabled: reward.enabled, icon_key: reward.iconKey }),
-        (data) => {
-          const real = data?.reward;
-          if (!real?.id) {
-            setChannelRewards(prev => prev.filter(r => r.id !== tempId));
-            showToast('شناسه پاداش از سرویس پخش دریافت نشد.', 'error');
-            return;
-          }
-          if (real?.id) {
-            // Adopt Kick's real id — keeping the temp id made every later
-            // edit/toggle/delete hit a non-existent reward and fail.
-            setChannelRewards((prev) => prev.map((r) => (r.id === tempId
-              ? { ...r, id: String(real.id), title: real.title ?? r.title, cost: real.cost ?? r.cost,
-                  description: real.description ?? r.description, enabled: real.enabled !== false,
-                  iconKey: real.icon_key ?? r.iconKey, canManage: real.can_manage ?? true } : r)));
-            if (reward.steps.length) {
-              realCall(() => patoghApi.putChannelRewardActions(String(real.id), spaStepsToServer(reward.steps) as unknown[]), undefined, undefined, { retry: true });
-            }
-          }
-          showToast(`پاداش «${reward.title}» ساخته شد.`, 'success');
-        },
-        () => setChannelRewards((prev) => prev.filter((r) => r.id !== tempId))
-      );
-    },
-    [showToast, realCall]
-  );
+  const stepsSaveRef = useRef(new Set<string>());
+  const persistChain = useCallback(async (id: string, steps: ActionStep[]) => {
+    if (session.isDemo) return steps;
+    if (stepsSaveRef.current.has(id)) return null;
+    stepsSaveRef.current.add(id);
+    try {
+      const saved = await patoghApi.putChannelRewardActions(id, spaStepsToServer(steps));
+      if (!saved.ok) throw Error(saved.error);
+      const read = await requestApi<any>('/api/channel-points/rewards/'+encodeURIComponent(id)+'/actions',{cache:'no-store'});
+      if (!read.ok || !read.data || JSON.stringify(saved.data?.action?.steps)!==JSON.stringify(read.data.action?.steps ?? []))
+        throw Error(read.error || 'بازخوانی زنجیره با ذخیره مطابقت ندارد.');
+      return serverStepsToSpa(read.data.action);
+    } catch (error) {
+      if (activeRevision.current===revision) showToast((error as Error).message || 'ذخیره زنجیره تأیید نشد.', 'error');
+      return null;
+    } finally { stepsSaveRef.current.delete(id); }
+  }, [session.isDemo, revision, showToast]);
+
+  const addChannelReward = useCallback(async (reward: Omit<ChannelPointReward, 'id'>) => {
+    if (session.isDemo) {
+      const id = 'cp-'+Date.now();
+      setChannelRewards(prev => [{...reward,id},...prev]);
+      return id;
+    }
+    const result = await patoghApi.createChannelReward({ title: reward.title, cost: reward.cost, description: reward.description, enabled: reward.enabled, icon_key: reward.iconKey });
+    if (activeRevision.current!==revision) return '';
+    const real = result.data?.reward;
+    if (!result.ok || !real?.id) {
+      showToast(result.error || 'ساخت پاداش تأیید نشد.', 'error');
+      return '';
+    }
+    // Adopt Kick's real id before writing any local actions.
+    const id = String(real.id);
+    const steps = await persistChain(id, reward.steps);
+    if (activeRevision.current!==revision) return '';
+    setChannelRewards(prev => [{...reward, id, title:real.title, enabled:real.enabled, canManage:real.can_manage, steps:steps || []}, ...prev.filter(r=>r.id!==id)]);
+    if (steps) showToast('ساخت پاداش و زنجیره تأیید شد.', 'success');
+    else showToast('پاداش ساخته شد اما زنجیره ثبت نشد. مرحله‌ها را ویرایش کنید.', 'error');
+    return id;
+  }, [session.isDemo, revision, persistChain, showToast]);
 
   const updateChannelReward = useCallback(
     (id: string, patch: Partial<Omit<ChannelPointReward, 'id'>>) => {
@@ -1651,12 +1660,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         return r.id !== id;
       }));
       realCall(
-        async () => {
-          const res = await patoghApi.deleteChannelReward(id);
-          // A retried delete after a lost response 404s because the first
-          // attempt already deleted it — that is success, not failure.
-          return res.status === 404 ? { ...res, ok: true } : res;
-        },
+        () => patoghApi.deleteChannelReward(id),
         () => showToast('پاداش چنل‌پوینت حذف شد.', 'info'),
         () => { if (removed) setChannelRewards((prev) => [removed!, ...prev]); },
         { retry: true }
@@ -1691,53 +1695,13 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }
   }, [channelRewards, realCall]);
 
-  // Action editor fires onChange per keystroke. Saving every keystroke
-  // raced itself: a slow earlier PUT could land after a newer one and
-  // resurrect old steps, and one failed PUT rolled back fresh typing.
-  // Debounce per reward + sequence guard: only the latest save counts.
-  const stepsSaveRef = useRef<Record<string, { timer: number; seq: number; lastSaved: ActionStep[] | null }>>({});
-  const updateChannelRewardSteps = useCallback(
-    (id: string, steps: ActionStep[]) => {
-      const before = channelRewards.find(r => r.id === id)?.steps;
-      setChannelRewards((prev) =>
-        prev.map((r) => {
-          if (r.id === id) { return { ...r, steps }; }
-          return r;
-        })
-      );
-      const slot = stepsSaveRef.current[id] || { timer: 0, seq: 0, lastSaved: null };
-      if (slot.lastSaved === null && before) slot.lastSaved = before;
-      slot.seq += 1;
-      const seq = slot.seq;
-      window.clearTimeout(slot.timer);
-      slot.timer = window.setTimeout(() => {
-        slot.timer = 0;
-        realCall(
-          async () => {
-            const saved = await patoghApi.putChannelRewardActions(id, spaStepsToServer(steps) as unknown[]);
-            if (!saved.ok) return saved;
-            const read = await requestApi<any>('/api/channel-points/rewards/'+encodeURIComponent(id)+'/actions',{cache:'no-store'});
-            if (!read.ok || !read.data || JSON.stringify(saved.data?.action?.steps)!==JSON.stringify(read.data.action?.steps ?? []))
-              return {...read,ok:false,error:read.error || 'بازخوانی زنجیره با ذخیره مطابقت ندارد.'};
-            return saved;
-          },
-          () => {
-            if (stepsSaveRef.current[id]?.seq !== seq) return; // newer edit pending
-            stepsSaveRef.current[id].lastSaved = steps;
-            showToast('زنجیره‌ی اکشن چنل‌پوینت ذخیره شد.', 'success');
-          },
-          () => {
-            if (stepsSaveRef.current[id]?.seq !== seq) return; // newer edit pending
-            const saved = stepsSaveRef.current[id]?.lastSaved;
-            if (saved) setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, steps: saved } : r)));
-          },
-          { retry: true }
-        );
-      }, 700);
-      stepsSaveRef.current[id] = slot;
-    },
-    [channelRewards, showToast, realCall]
-  );
+  const updateChannelRewardSteps = useCallback(async (id: string, steps: ActionStep[]) => {
+    const checked = await persistChain(id, steps);
+    if (!checked || activeRevision.current!==revision) return false;
+    setChannelRewards(prev => prev.map(r => r.id===id ? {...r,steps:checked} : r));
+    if (!session.isDemo) showToast('زنجیره پس از ذخیره بازخوانی و تأیید شد.', 'success');
+    return true;
+  }, [persistChain, revision, session.isDemo, showToast]);
 
   // Serialize edits per rule. A slow acknowledgment must never replace
   // newer typing, and a failed save must leave the draft editable.

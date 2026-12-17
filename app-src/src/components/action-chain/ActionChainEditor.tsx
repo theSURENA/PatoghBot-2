@@ -59,7 +59,7 @@ export function ActionChainEditor({
   onChange,
   sampleVars = {
     '{user}': 'pb_demo_01',
-    '{name}': 'ممد_کلان',
+    '{name}': 'بیننده',
     '{amount}': '۲۵۰٬۰۰۰',
     '{message}': 'درود! استریم امشب عالیه',
   },
@@ -97,9 +97,7 @@ export function ActionChainEditor({
           ? '{name} عزیز ممنون از حمایتت!'
           : kind === 'chat'
           ? 'عملیات روی صحنه برای {user} اجرا شد!'
-          : kind === 'webhook'
-          ? 'https://patoghbot-2.fly.dev/hooks/custom'
-          : `${kind}-sample`,
+          : kind === 'audio' ? 'ding' : '',
       delaySec: 0,
       durationSec: 4,
       position: 'center',
@@ -266,6 +264,7 @@ export function ActionChainEditor({
           <div className="glass-panel rounded-2xl p-4 space-y-3 text-xs">
             <div className="font-bold text-[var(--text-primary)]">
               تنظیمات مرحله‌ی انتخاب‌شده ({KIND_META[selectedStep.kind].label})
+              <label className="mx-3"><input type="checkbox" checked={selectedStep.enabled !== false} onChange={e => updateStep(selectedStep.id,{ enabled:e.target.checked })}/> فعال</label>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -273,7 +272,7 @@ export function ActionChainEditor({
                 <label className="block text-[11px] text-[var(--text-muted)] mb-1">عنوان</label>
                 <input
                   type="text"
-                  value={selectedStep.title}
+                  maxLength={120} value={selectedStep.title}
                   onChange={(e) => updateStep(selectedStep.id, { title: e.target.value })}
                   className="glass-input w-full rounded-xl px-3 py-2 text-xs"
                 />
@@ -281,6 +280,7 @@ export function ActionChainEditor({
               <div>
                 <label className="block text-[11px] text-[var(--text-muted)] mb-1">
                   محتوا / آدرس فایل یا متن
+                  {selectedStep.kind === 'audio' && ' · ding / pop / coin / fanfare / alert / chime یا HTTPS'}
                 </label>
                 <input
                   type="text"

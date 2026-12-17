@@ -154,6 +154,7 @@ function normalizeStep(raw, index) {
   const step = {
     id: String(s.id || `step-${index + 1}`).slice(0, 40),
     type,
+    ...(s.title ? { title: String(s.title).slice(0, 120) } : {}),
     enabled: s.enabled !== false,
     delay_ms: clampInt(s.delay_ms, 0, 30000, 0),
     duration_ms: clampInt(s.duration_ms, 500, 60000, type === 'sound' ? 3000 : 6000),
@@ -271,7 +272,9 @@ function actionsOf(channelId) {
 function setAction(channelId, rewardId, body) {
   const rid = String(rewardId || '').trim().slice(0, 80);
   if (!rid) throw httpError(400, 'شناسه‌ی جایزه لازم است');
-  const config = validateConfig(body);
+  if (!Array.isArray(body?.steps)) throw httpError(400, 'فهرست اکشن‌ها لازم است');
+  const old = getAction(channelId, rid);
+  const config = validateConfig({ trigger: old?.trigger, gap_ms: old?.gap_ms, ...body });
   if (!config.steps.length) {
     db.prepare('DELETE FROM channel_points_actions WHERE channel_id = ? AND reward_id = ?').run(channelId, rid);
     db.prepare('DELETE FROM channel_points_sounds WHERE channel_id = ? AND reward_id = ?').run(channelId, rid);

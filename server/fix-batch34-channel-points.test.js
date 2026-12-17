@@ -137,3 +137,20 @@ test('server logs channel-point save failures', () => {
   const routes = read('server/routes.js');
   assert.match(routes, /log\('error', 'channel-points'/);
 });
+
+test('unverified writes cannot report success or remove a previous action', async () => {
+  const actions = require('./redeem-actions');
+  const id = 'offline-reward';
+  const steps = [{type:'text',template:'آزمایش'}];
+  actions.setAction(91001,id,{steps,trigger:'accept',gap_ms:95});
+  actions.setAction(91001,id,{steps});
+  channelPoints._setApiForTest(async (_, opts) => opts.method ? {} : {data:[{id,title:'قدیمی'}]});
+  await assert.rejects(channelPoints.updateReward(91001,id,{title:'جدید'}),/تأیید/);
+  await assert.rejects(channelPoints.deleteReward(91001,id),/تأیید/);
+  const saved=actions.getAction(91001,id);
+  assert.equal(saved.trigger,'accept');
+  assert.equal(saved.gap_ms,95);
+  assert.equal(saved.steps[0].template,'آزمایش');
+  channelPoints._setApiForTest(async () => ({}));
+  await assert.rejects(channelPoints.deleteReward(91001,id),/ناقص/);
+});

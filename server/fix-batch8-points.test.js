@@ -147,7 +147,7 @@ test('CRUD جایزه با Kick جعلی + ماتریس دسترسی مادری�
   assert.equal(created.status, 200);
   assert.equal(created.body.reward.id, 'REWARD1');
   assert.equal(created.body.reward.enabled, true);
-  assert.equal(fake.calls.at(-1).body.is_enabled, true);
+  assert.deepEqual(fake.calls.slice(-2).map(c=>c.method), ['POST','GET']); assert.equal(fake.calls.at(-2).body.is_enabled, true);
 
   // Validation: bad cost / color never reach Kick.
   assert.equal((await request('POST', '/api/channel-points/rewards', owner, { title: 'x', cost: 0 })).status, 400);

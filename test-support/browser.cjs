@@ -1014,3 +1014,75 @@ test(
     }
   },
 );
+
+test('existing reward, delivered action, toggle, create and delete survive a full refresh', {timeout:38000}, async t=>{
+  const id=20861, slug='fixture-rewards-'+id;
+  db.prepare('INSERT INTO channels(id,slug,username,access_token,scopes,created_at) VALUES(?,?,?,?,?,?)')
+    .run(id,slug,slug,'fixture','channel:rewards:read channel:rewards:write',Date.now());
+  const points=require('../server/channel-points');
+  const actions=require('../server/redeem-actions');
+  const source=require('../server/redeem-source');
+  const items=[{id:'old',title:'قدیمی',cost:8,is_enabled:true}];
+  actions.setAction(id,'old',{steps:[{type:'text',template:'متن قبلی'}]});
+  points._setApiForTest(async (path,opts)=>{
+    if(path.endsWith('/redemptions')) return {data:[]};
+    const index=items.findIndex(x=>path.endsWith('/'+x.id));
+    switch(opts.method){
+      case 'PATCH': Object.assign(items[index],opts.body); return {};
+      case 'DELETE': items.splice(index,1); return {};
+      case 'POST': items.push({id:'new',...opts.body});return {data:items.at(-1)};
+      default: return {data:items};
+    }
+  });
+  t.after(()=>points._setApiForTest(null));
+  const app=express();
+  app.get('/api/overlay/redeems',source.serve);
+  app.use(express.json());
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/channel-points'))return next();
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug},account_connected:true,settings:{bot_mod_status:'verified'}});
+    res.json({items:[],widgets:[],queue:[],chat:[],counters:{},status:{}});
+  },api);
+  app.get('/',(_,res)=>res.sendFile('public/app/index.html',{root:process.cwd()}));
+  app.use(express.static('public'));
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await (await browser.newContext()).newPage();
+  page.setDefaultTimeout(6500);
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await page.context().route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await page.goto(origin+'/#/channel-points');
+  const wait=async(method,suffix,button)=>{
+    const response=page.waitForResponse(r=>r.url().endsWith('/rewards'+suffix)&&r.request().method()===method);
+    await button.click();
+    assert.equal((await response).ok(),true);
+  };
+  await page.locator('input[value="قدیمی"]').fill('ویرایش');
+  await wait('PATCH','/old',page.getByText('ذخیره مشخصات ریوارد'));
+  await wait('PATCH','/old',page.getByRole('switch',{name:'وضعیت ویرایش'}));
+  await page.locator('fieldset input[value="متن قبلی"]').last().fill('پیام تازه {reward}');
+  await wait('PUT','/old/actions',page.getByText('ذخیره زنجیره'));
+  await page.getByText('ذخیره زنجیره').waitFor({state:'hidden'});
+  await page.reload();
+  await page.locator('fieldset input[value="پیام تازه {reward}"]').waitFor();
+  assert.equal(await page.getByRole('switch',{name:'وضعیت ویرایش'}).getAttribute('aria-checked'),'false');
+  await wait('PATCH','/old',page.getByRole('switch',{name:'وضعیت ویرایش'}));
+  const output=await page.context().newPage();
+  const ready=output.waitForResponse(r=>r.url().startsWith(origin+'/api/overlay/redeems')&&r.ok());
+  await output.goto(origin+'/redeem-overlay.html#r.'+source.source(id));
+  await ready;
+  actions.runForRedemption(id,{id:'local-redemption',reward_id:'old',reward_title:'ویرایش'});
+  await output.locator('#redeemStage .redeem-text').filter({hasText:'پیام تازه ویرایش'}).waitFor({timeout:7000});
+  await page.getByPlaceholder(/نام پاداش/).fill('دوم');
+  await wait('POST','',page.getByText('افزودن پاداش جدید'));
+  await page.getByText('ویرایش مشخصات پاداش «دوم»').waitFor();
+  page.once('dialog',d=>d.accept());
+  await wait('DELETE','/new',page.getByText('حذف این پاداش'));
+  await page.reload();
+  await page.getByRole('switch',{name:'وضعیت ویرایش'}).waitFor();
+  assert.equal(await page.getByText('دوم',{exact:true}).count(),0);
+});
