@@ -38,14 +38,14 @@ test('no suspicious UI left in SPA source', () => {
   }
 });
 
-test('songs open and widgets closed with درحال ساخت badge; yalda pill in sidebar', () => {
+test('songs and widget studio open; yalda pill in sidebar', () => {
   const shell = read('app-src/src/components/LayoutShell.tsx');
-  assert.match(shell, /id: 'widgets'.*comingSoon: true/);
+  assert.doesNotMatch(shell, /id: 'widgets'.*comingSoon: true/);
   assert.doesNotMatch(shell, /id: 'songs'.*comingSoon: true/);
   assert.ok(shell.includes('درحال ساخت'));
   assert.ok(shell.includes('شب یلدای پاتوق'));
   const app = read('app-src/src/App.tsx');
-  assert.match(app, /case 'widgets':\s*\n\s*return <ComingSoonSection/);
+  assert.match(app, /case 'widgets':\s*\n\s*return <WidgetStudioPage/);
   assert.match(app, /case 'songs':\s*\n\s*return <SongsPage/);
   const yalda = read('app-src/src/components/ui/YaldaAtmosphere.tsx');
   assert.ok(!yalda.includes('شب یلدای پاتوق'), 'floating pill removed');

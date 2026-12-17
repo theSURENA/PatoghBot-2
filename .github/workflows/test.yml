@@ -27,4 +27,4 @@ jobs:
       - name: Test the built Studio in Chrome
         run: |
           npm install --prefix "$RUNNER_TEMP/browser" playwright-core@1.55.0
-          NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME_BIN="$(command -v google-chrome)" node --require ./test-support/offline.cjs --test test-support/browser.cjs
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME_BIN="$(command -v google-chrome)" node --require ./test-support/offline.cjs --test test-support/browser.cjs test-support/widget-browser.cjs scripts/test-widget-sandbox.cjs

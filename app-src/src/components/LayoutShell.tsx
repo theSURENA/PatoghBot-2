@@ -64,7 +64,7 @@ export const SIDEBAR_NAV_ITEMS: NavEntry[] = [
   { id: 'raffle', label: 'قرعه‌کشی و نظرسنجی', icon: Gift },
   { id: 'songs', label: 'صف آهنگ', icon: Music2 },
   { id: 'donations', label: 'دونیت‌ها', icon: HeartHandshake },
-  { id: 'widgets', label: 'ویجت‌ها', icon: Layers, comingSoon: true },
+  { id: 'widgets', label: 'ویجت‌ها', icon: Layers },
   { id: 'moderators', label: 'مدیران چت', icon: Users },
   { id: 'dock', label: 'داک OBS و Meld Studio', icon: Layers },
   { id: 'connections', label: 'اتصال‌ها', icon: Link2 },
@@ -535,11 +535,6 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
             >
               <Icon className="w-4 h-4" />
               <span>{item.label}</span>
-              {item.id === 'widgets' && (
-                <span className="px-1 py-px rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[8px] font-extrabold leading-none">
-                  درحال ساخت
-                </span>
-              )}
             </button>
           );
         })}
