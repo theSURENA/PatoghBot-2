@@ -80,3 +80,17 @@ test('rotating an authenticated raid input isolates channels and ignores repeats
  assert.equal(row((await inputs.receive(id,auth,{...body,id:'low',viewers:2})).run).status,'skipped')
  await f.tick()
 })
+test('AND/OR/NOT use actual grants, log every leaf, and include midnight Tehran',()=>{
+ const condition={op:'and',items:[{op:'role',role:'moderator'},{op:'grant',grant:'edit_commands'},
+ {op:'or',items:[{op:'number',field:'amount',compare:'>=',value:200},{op:'chance',value:0}]},
+ {op:'not',items:[{op:'member'}]}]}
+ const id=f.save(c,{...base,condition})
+ const e={uid,badges:['moderator'],amount:200}
+ assert.equal(f.preview(c,id,e).at(-1).ok,false)
+ db.prepare("INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES(?,?,'fixture_flow',0)").run(c,uid)
+ const trace=f.preview(c,id,e)
+ assert.equal(trace.at(-1).label,'add')
+ assert.equal(trace.filter(x=>x.ok===false).length,2)
+ assert.ok(require('./flows/conditions').evaluate({op:'time',from:'23:30',to:'00:30'},{now:Date.UTC(2026,0,1,20,30),trace:[]}))
+ assert.throws(()=>f.save(c,{...base,condition:{op:'not',items:[]}}))
+})

@@ -1391,4 +1391,4 @@ async function runCommand(channelId, sender, content) {
   }
 }
 
-module.exports = { say, remove, runCommand, toChatView, levelBadgeOf, topChatterOf, BUILTIN_CATALOG, builtinCatalogFor, funFor, NOT_MOD_EXPLAIN_MS, NOT_MOD_EXPLAIN_TEXT, SHOUTOUT_COOLDOWN_MS };
+module.exports = { canUseCommand, say, remove, runCommand, toChatView, levelBadgeOf, topChatterOf, BUILTIN_CATALOG, builtinCatalogFor, funFor, NOT_MOD_EXPLAIN_MS, NOT_MOD_EXPLAIN_TEXT, SHOUTOUT_COOLDOWN_MS };

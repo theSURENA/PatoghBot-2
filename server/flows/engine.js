@@ -70,6 +70,7 @@ function evaluate(row,e,now,trace){
  if(f.trigger.minimum&&!gate(f.trigger.type==="raid"?"حداقل بیننده":"حداقل مبلغ",(f.trigger.type==="raid"?e.viewers:e.amount)>=f.trigger.minimum))return false
  if(e.quiet&&!gate("چت ساکت است",false))return false
  if(f.live&&!gate('پخش زنده باشد',e.live))return false
+ if(f.condition&&!require('./conditions').evaluate(f.condition,{channel:row.channel,e,s,now,trace}))return false
  const key=e.uid|| (e.name?hash(e.name):null)
  s.times=s.times.filter(t=>t>now-3600000)
  if(f.cooldown&&!gate('فاصلهٔ سراسری',!s.last||now-s.last>=f.cooldown*1000))return false
