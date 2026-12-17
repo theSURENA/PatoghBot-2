@@ -271,34 +271,111 @@ test('provider delivery feeds the unified source, totals never double count test
   assert.equal((await goal()).total, 1700);
   assert.equal((await alert()).queue.pending, 0);
 });
-test('a filtered token cannot see other events or rotate the unified link',async t=>{
- const {client,events}=await fixture(t);
- const id=channel('FilterFixture'),api=client(id,'owner','W01');
- await api('/open',{});
- const both=await api('/link',{});
- const follow=await api('/filtered-link',{event:'follow'});
- assert.notEqual(follow.url,both.url);
- const reader=await events(follow.url);await reader('snapshot');
- const triggers=require('./flows/triggers');
- triggers.emit(id,'donation','demo-first',{amount:60000});
- triggers.emit(id,'follow','demo-second',{});
- assert.equal((await reader('event')).event.kind,'follow');
- await api('/filtered-link',{event:'follow',confirmed:true});
- await reader('revoked');
- await events(follow.url,401);
- assert.equal((await api('/link',{})).url,both.url);
+test('a filtered token cannot see other events or rotate the unified link', async (t) => {
+  const { client, events } = await fixture(t);
+  const id = channel('FilterFixture'),
+    api = client(id, 'owner', 'W01');
+  await api('/open', {});
+  const both = await api('/link', {});
+  const follow = await api('/filtered-link', { event: 'follow' });
+  assert.notEqual(follow.url, both.url);
+  const reader = await events(follow.url);
+  await reader('snapshot');
+  const triggers = require('./flows/triggers');
+  triggers.emit(id, 'donation', 'demo-first', { amount: 60000 });
+  triggers.emit(id, 'follow', 'demo-second', {});
+  assert.equal((await reader('event')).event.kind, 'follow');
+  await api('/filtered-link', { event: 'follow', confirmed: true });
+  await reader('revoked');
+  await events(follow.url, 401);
+  assert.equal((await api('/link', {})).url, both.url);
 });
-test('saved layers follow the owner source and event list survives a renderer restart',async t=>{
- const {client,events}=await fixture(t);
- const id=channel('StudioLayers'),scene=client(id,'owner','scene'),feed=client(id,'owner','W07');
- const a=await scene('/open',{}),f=await feed('/open',{});
- a.config.layers=[{kind:'W07',name:'رویداد',config:f.config,x:0,y:0,w:400,h:600,hidden:false,locked:false,group:0}];
- await scene('/save',{revision:a.revision,config:a.config});
- const watch=await events((await scene('/link',{})).url);await watch('snapshot');
- await feed('/save',{revision:1,config:{...f.config,title:'تغییر زنده'}});
- assert.equal((await watch('layers')).config.layers[0].config.title,'تغییر زنده');
- require('./flows/triggers').emit(id,'donation','sample',{amount:300000,message:'متن خصوصی'});
- const reader=await events((await feed('/link',{})).url);
- const {recent}=await reader('snapshot');
- assert.equal(recent[0].amount.value,300000);assert(!recent[0].message);
+test('saved layers follow the owner source and event list survives a renderer restart', async (t) => {
+  const { client, events } = await fixture(t);
+  const id = channel('StudioLayers'),
+    scene = client(id, 'owner', 'scene'),
+    feed = client(id, 'owner', 'W07');
+  const a = await scene('/open', {}),
+    f = await feed('/open', {});
+  a.config.layers = [
+    {
+      kind: 'W07',
+      name: 'رویداد',
+      config: f.config,
+      x: 0,
+      y: 0,
+      w: 400,
+      h: 600,
+      hidden: false,
+      locked: false,
+      group: 0,
+    },
+  ];
+  await scene('/save', { revision: a.revision, config: a.config });
+  const watch = await events((await scene('/link', {})).url);
+  await watch('snapshot');
+  await feed('/save', { revision: 1, config: { ...f.config, title: 'تغییر زنده' } });
+  assert.equal((await watch('layers')).config.layers[0].config.title, 'تغییر زنده');
+  require('./flows/triggers').emit(id, 'donation', 'sample', { amount: 300000, message: 'متن خصوصی' });
+  const reader = await events((await feed('/link', {})).url);
+  const { recent } = await reader('snapshot');
+  assert.equal(recent[0].amount.value, 300000);
+  assert(!recent[0].message);
+});
+
+test('reviewed alerts require an owner decision before playback', async (t) => {
+  const { client, events } = await fixture(t);
+  const id = channel('ReviewFixture'),
+    api = client(id, 'owner', 'W01');
+  const { config, revision } = await api('/open', {});
+  config.rules.donation.review = true;
+  await api('/save', { revision, config });
+  const reader = await events((await api('/link', {})).url);
+  await reader('snapshot');
+  require('./flows/triggers').emit(id, 'donation', 'sample', { amount: 300000, message: 'پیام آزمایشی' });
+  const state = await api('/status');
+  assert.equal(state.waiting.length, 1);
+  assert.equal(state.queue.sending, 0);
+  const seq = state.waiting[0].seq;
+  await api('/review', { seq, approve: true });
+  assert.equal((await reader('event')).seq, seq);
+  await api('/review', { seq, approve: true }, 409);
+});
+test('chat moves are bounded, AI chooses a legal cell, repeated letters are consumed once', () => {
+  const { turn, chatMove, wordResult } = require('../public/widget-engine/interactions.mjs');
+  assert.equal(turn('---------', 0), '×---○----');
+  assert.equal(chatMove('---------', '!move a۱'), '×---○----');
+  assert.equal(chatMove('×---○----', '!move a1'), '×---○----');
+  assert.deepEqual(wordResult('پاتوق', 'ااااا'), ['miss', 'hit', 'miss', 'miss', 'miss']);
+});
+
+test('owner poll results populate the overlay without voter identities', async (t) => {
+  const { client, events } = await fixture(t);
+  const id = channel('PollFixture'),
+    api = client(id, 'owner', 'W19');
+  await api('/open', {});
+  const reader = await events((await api('/link', {})).url);
+  await reader('snapshot');
+  const polls = require('./raffles-polls');
+  polls.createPoll(id, { question: 'انتخاب کن', options: ['اول', 'دوم'] });
+  await reader('interaction');
+  polls.votePoll(id, 987654, 'PrivateSample', 2);
+  const { value } = await reader('interaction');
+  assert.equal(value.choices[1].votes, 1);
+  assert.doesNotMatch(JSON.stringify(value), /PrivateSample|987654/);
+});
+test('profile theme is inherited live without replacing saved settings or source links', async (t) => {
+  const { client, events } = await fixture(t);
+  const id = channel('ProfileFixture'),
+    api = client(id, 'owner', 'W08'),
+    profile = client(id, 'owner', 'W45');
+  const original = await api('/open', {});
+  const { url } = await api('/link', {});
+  const watch = await events(url);
+  await watch('snapshot');
+  const { config, revision } = await profile('/open', {});
+  await profile('/save', { revision, config: { ...config, theme: 'T5' } });
+  assert.equal((await watch('profile')).theme, 'T5');
+  assert.deepEqual((await api()).config, original.config);
+  assert.equal((await api('/link', {})).url, url);
 });

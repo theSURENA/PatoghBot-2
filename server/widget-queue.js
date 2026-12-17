@@ -106,7 +106,7 @@ function createQueue(
   const ensure = db.prepare('INSERT INTO widget_queue_state(widget_id) VALUES (?) ON CONFLICT DO NOTHING');
   const state = db.prepare('SELECT * FROM widget_queue_state WHERE widget_id = ?');
   const expire = db.prepare(`UPDATE widget_queue_events SET status='stale', finished_at=?, payload=NULL
-    WHERE widget_id=? AND status IN ('pending','sending') AND event_at < ?`);
+    WHERE widget_id=? AND status IN ('pending','sending','review') AND event_at < ?`);
   const insert = db.prepare(`INSERT INTO widget_queue_events
     (widget_id, event_id, event_at, priority, protected, payload) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(widget_id, event_id) DO NOTHING`);
@@ -120,7 +120,7 @@ function createQueue(
   const first = db.prepare(`SELECT seq, payload, status FROM widget_queue_events
     WHERE widget_id=? AND status IN ('sending','pending')
     ORDER BY (status='sending') DESC, priority DESC, seq LIMIT 1`);
-  const matching=db.prepare(`SELECT seq,payload,status FROM widget_queue_events
+  const matching = db.prepare(`SELECT seq,payload,status FROM widget_queue_events
     WHERE widget_id=? AND status IN ('sending','pending') AND
     (status='sending' OR json_extract(payload,'$.kind') IN (SELECT value FROM json_each(?)))
     ORDER BY (status='sending') DESC,priority DESC,seq LIMIT 1`);
@@ -135,7 +135,7 @@ function createQueue(
   const pause = db.prepare('UPDATE widget_queue_state SET paused=? WHERE widget_id=?');
   const mute = db.prepare('UPDATE widget_queue_state SET muted=? WHERE widget_id=?');
   const clear = db.prepare(`UPDATE widget_queue_events SET status='cleared', finished_at=?, payload=NULL
-    WHERE widget_id=? AND status IN ('pending','sending')`);
+    WHERE widget_id=? AND status IN ('pending','sending','review')`);
   const totals = db.prepare(`SELECT status, COUNT(*) AS n FROM widget_queue_events
     WHERE widget_id=? AND status IN ('pending','sending','stale','overflow') GROUP BY status`);
 
@@ -144,7 +144,7 @@ function createQueue(
     expire.run(time, widgetId, time - staleAfter);
   }
 
-  function enqueue(widgetId, input, { priority = 0, firstGift = false } = {}) {
+  function enqueue(widgetId, input, { priority = 0, firstGift = false, review = false } = {}) {
     const event = streamEvent(input);
     const amount = event.amount;
     const irt =
@@ -166,6 +166,8 @@ function createQueue(
     );
     if (!added.changes) return { seq: existing.get(widgetId, event.id).seq, duplicate: true };
 
+    if (review)
+      db.prepare("UPDATE widget_queue_events SET status='review' WHERE seq=?").run(added.lastInsertRowid);
     sweep(widgetId);
     // Never interrupt a delivery or drop a large donation. The limit is soft
     // only when every waiting event is protected.
@@ -181,10 +183,10 @@ function createQueue(
 
   // Reconnect re-offers the exact unacknowledged sequence. A cumulative
   // last_seq comparison would lose earlier, lower-priority events.
-  function next(widgetId,kinds) {
+  function next(widgetId, kinds) {
     sweep(widgetId);
     if (state.get(widgetId)?.paused || waitMs(widgetId)) return null;
-    const row = kinds?matching.get(widgetId,JSON.stringify(kinds)):first.get(widgetId);
+    const row = kinds ? matching.get(widgetId, JSON.stringify(kinds)) : first.get(widgetId);
     if (!row) return null;
     if (row.status !== 'sending') send.run(row.seq);
     return { seq: row.seq, event: JSON.parse(row.payload) };

@@ -111,12 +111,14 @@ export const types = {
   W02: {
     event,
     threshold: ['حداقل مبلغ', 100000, 0, 1e12],
-    premium:['آستانهٔ تمام‌صفحه',500000,0,1e12],special:['متن تمام‌صفحه','حمایت طلایی از {name}',120],
+    premium: ['آستانهٔ تمام‌صفحه', 500000, 0, 1e12],
+    special: ['متن تمام‌صفحه', 'حمایت طلایی از {name}', 120],
     headline: ['متن جایگزین', 'حمایت ویژه از {name}', 120],
   },
   W03: { badge: ['نمایش تعداد در صف', true] },
   W04: {
-    minimum:['حداقل مبلغ',50000,0,1e12],cooldown:['فاصلهٔ خواندن پیام یک نفر',10,0,300],
+    minimum: ['حداقل مبلغ', 50000, 0, 1e12],
+    cooldown: ['فاصلهٔ خواندن پیام یک نفر', 10, 0, 300],
     rate: ['سرعت خواندن', 1, 0.5, 2],
     pitch: ['زیر و بمی', 1, 0.5, 2],
     maxChars: ['سقف نویسه', 120, 10, 320],
@@ -124,14 +126,21 @@ export const types = {
   W05: {
     source: ['منبع', ['حمایت', 'فالو', 'ساب', 'دستی']],
     target,
-    count:['اصلاح دستی',0,-1e12,1e12],
+    count: ['اصلاح دستی', 0, -1e12, 1e12],
     shape: ['نمودار', ['نوار', 'حلقه', 'قلب', 'ستاره', 'جان', 'دماسنج']],
     percent: ['درصد', true],
     remaining: ['مانده', true],
   },
   W06: { event, order: ['ترتیب', ['تازه‌ترین', 'بیشترین']], limit },
-  W07: { minimum:['حداقل مبلغ',0,0,1e12], event, display: ['نمایش', ['فهرست', 'نوار روان']], limit },
-  W08: { event, count, step: ['گام', 1, 1, 10000], unit: ['واحد', 'بار', 20] },
+  W07: { minimum: ['حداقل مبلغ', 0, 0, 1e12], event, display: ['نمایش', ['فهرست', 'نوار روان']], limit },
+  W08: {
+    command: ['فرمان مدیر', '!death', 30],
+    cooldown: ['فاصلهٔ فرمان', 5, 0, 300],
+    event,
+    count,
+    step: ['گام', 1, 1, 10000],
+    unit: ['واحد', 'بار', 20],
+  },
   W09: { limit, hideCommands: ['پنهان کردن فرمان‌ها', true], prefix: ['پیشوند', '', 20] },
   W10: { keyword: ['کلیدواژه', '', 30], pin: ['پیام ثابت', '', 240] },
   W11: { screen: ['نوع صفحه', templates], seconds, start: ['زمان آغاز', 0, 0, 9e12] },
@@ -141,7 +150,7 @@ export const types = {
     label: ['نمایش عنوان', true],
   },
   W13: { direction: ['حرکت', ['راست', 'چپ', 'بالا', 'پایین']], transition: ['مدت حرکت', 1, 0.2, 5] },
-  W14: { list: ['بخش‌ها', 'برنامهٔ پخش\nقوانین گفت‌وگو\nراه‌های حمایت', 600] },
+  W14: { qr: ['رمزینه', '', 5000], list: ['بخش‌ها', 'برنامهٔ پخش\nقوانین گفت‌وگو\nراه‌های حمایت', 600] },
   W15: { symbol: ['نشان', ['✦', '☾', '♡', '◌']] },
   W16: { emoji: ['شکلک', '✨ 🌸 💛', 48], particles: ['تعداد', 16, 1, 40] },
   W17: {
@@ -189,8 +198,16 @@ export const types = {
     guess: ['حدس', '', 5],
   },
   W35: { target, count, list },
-  W36: { symbol: ['طرح', ['✦', '☾', '♡', '♛', '✿']], size: ['اندازه', 120, 24, 320] },
-  W37: { season: ['مناسبت', ['یلدا', 'نوروز', 'رمضان', 'هالووین', 'کریسمس', 'ولنتاین']] },
+  W36: {
+    qr: ['رمزینه', '', 5000],
+    symbol: ['طرح', ['✦', '☾', '♡', '♛', '✿']],
+    size: ['اندازه', 120, 24, 320],
+  },
+  W37: {
+    particles: ['تعداد ذرات', 20, 0, 30],
+    border: ['قاب رنگی', true],
+    season: ['مناسبت', ['یلدا', 'نوروز', 'رمضان', 'هالووین', 'کریسمس', 'ولنتاین']],
+  },
   W38: { prefix: ['پیشوند', 'پخش', 20], limit, hideCommands: ['پنهان کردن فرمان‌ها', true] },
   W39: {},
   W40: { prompt: ['توضیح', 'یک شمارنده سکه با انیمیشن ساده', 160], count },
@@ -216,17 +233,21 @@ export const ruleFields = (type) => ({
   layout: ['چیدمان', ['کارت', 'بنر', 'تمام‌صفحه']],
   line1: ['خط اول', alerts[type][1], 120],
   line2: ['خط دوم', alerts[type][2], 180],
-  media:['رسانه','',40],audio:['فایل صدا','',32],
-  position:['جای رسانه',['راست','چپ','بالا','پس‌زمینه']],
-  mediaScale:['مقیاس رسانه',1,.25,3],
-  line1Color:['رنگ خط اول','',7],line2Color:['رنگ خط دوم','',7],
-  nameSize:['اندازهٔ عنوان',32,12,72],messageSize:['اندازهٔ پیام',22,10,60],
-  wordFilter:['واژه‌های ممنوع این رویداد','',240],
+  media: ['رسانه', '', 40],
+  audio: ['فایل صدا', '', 32],
+  position: ['جای رسانه', ['راست', 'چپ', 'بالا', 'پس‌زمینه']],
+  mediaScale: ['مقیاس رسانه', 1, 0.25, 3],
+  line1Color: ['رنگ خط اول', '', 7],
+  line2Color: ['رنگ خط دوم', '', 7],
+  nameSize: ['اندازهٔ عنوان', 32, 12, 72],
+  messageSize: ['اندازهٔ پیام', 22, 10, 60],
+  wordFilter: ['واژه‌های ممنوع این رویداد', '', 240],
   minAmount: ['حداقل مبلغ', 0, 0, 1e12],
   minMonths: ['حداقل ماه', 0, 0, 1200],
   duration: ['مدت نمایش', 8, 2, 60],
   delay: ['تأخیر', 0, 0, 30],
   hideMessage: ['پنهان کردن پیام', false],
+  review: ['تأیید پیش از پخش', false],
   sound: ['صدای اختصاصی', sounds],
   effect: ['حرکت متن', ['محو', 'جهش', 'لغزش', 'بدون حرکت']],
   icon: [
@@ -274,9 +295,15 @@ export function validFields(data, schema) {
     return false;
   return Object.entries(schema).every(([key, [, value, min, max]]) => {
     const item = data[key];
-    if(key==='media')return typeof item==='string'&&(!item||/^(image|video):[a-f0-9]{32}$/.test(item));
-    if(key==='audio')return typeof item==='string'&&(!item||/^[a-f0-9]{32}$/.test(item));
-    if(key.endsWith('Color'))return typeof item==='string'&&(!item||/^#[a-f0-9]{6}$/i.test(item));
+    if (key === 'qr')
+      return (
+        typeof item === 'string' &&
+        (!item || (/^[01]+$/.test(item) && item.length <= 5000 && Number.isInteger(Math.sqrt(item.length))))
+      );
+    if (key === 'media')
+      return typeof item === 'string' && (!item || /^(image|video):[a-f0-9]{32}$/.test(item));
+    if (key === 'audio') return typeof item === 'string' && (!item || /^[a-f0-9]{32}$/.test(item));
+    if (key.endsWith('Color')) return typeof item === 'string' && (!item || /^#[a-f0-9]{6}$/i.test(item));
     if (Array.isArray(value)) return value.includes(item);
     if (typeof item !== typeof value) return false;
     if (typeof value === 'number')
@@ -296,10 +323,15 @@ export function accepts(id, c, e) {
   if (!c.enabled) return false;
   if (e.source === 'test') return true;
   if (id === 'scene') return c.layers.some((l) => !l.hidden && accepts(l.kind, l.config, e));
-  if (['W09', 'W10', 'W16', 'W19', 'W20', 'W27', 'W34', 'W38'].includes(id))
+  if (id === 'W08' && e.kind === 'chat')
+    return e.operator && !!c.options.command && e.message.trim() === c.options.command;
+  if (id === 'W11' && e.kind === 'chat')
+    return e.operator && ['!brb', '!starting', '!ending'].includes(e.message.trim());
+  if (id === 'W34') return e.kind === 'chat' && /^!(play|move|guess)( |$)/.test(e.message);
+  if (['W09', 'W10', 'W16', 'W19', 'W20', 'W27', 'W38'].includes(id))
     return (
       e.kind === 'chat' &&
-      (id!=='W27'||c.options.format==='صف'&&e.message.trim()==='!join') &&
+      (id !== 'W27' || (c.options.format === 'صف' && e.message.trim() === '!join')) &&
       (!c.options.hideCommands || !e.message.startsWith('!')) &&
       (!c.options.keyword || e.message.includes(c.options.keyword))
     );
@@ -311,10 +343,10 @@ export function accepts(id, c, e) {
   }
   const opt = c.options;
   if (opt?.event && opt.event !== 'همه' && alerts[e.kind][0] !== opt.event) return false;
-  if(id==='W02')return e.kind==='donation'||opt.event!=='همه';
-  if(id==='W04')return e.kind==='donation'&&!!e.message&&(e.amount?.value||0)>=opt.minimum;
-  if(id==='W07'&&(e.amount?.value||0)<opt.minimum)return false;
-  if(id==='W27')return false;
+  if (id === 'W02') return e.kind === 'donation' || opt.event !== 'همه';
+  if (id === 'W04') return e.kind === 'donation' && !!e.message && (e.amount?.value || 0) >= opt.minimum;
+  if (id === 'W07' && (e.amount?.value || 0) < opt.minimum) return false;
+  if (id === 'W27') return false;
   if (id === 'W05') return { حمایت: 'donation', ساب: 'sub', فالو: 'follow' }[opt.source] === e.kind;
   if (id === 'W17') return opt.timer === 'دوناتون';
   if (id === 'W35') return e.kind === 'donation';

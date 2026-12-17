@@ -23,6 +23,11 @@ function capture(channel, type, key, data = {}, at = Date.now()) {
     at: new Date(at).toISOString(),
     actor: { displayName: clean(data.name, 42) || 'ناشناس' },
     message: clean(data.message, 280),
+    operator:
+      (type === 'chat' &&
+        (Number(data.uid) === Number(channel) ||
+          data.badges?.some((v) => ['broadcaster', 'moderator'].includes(v)))) ||
+      false,
     reward: clean(data.reward, 80),
     count: Math.trunc(amount) || 1,
     months: Math.trunc(amount) || 1,

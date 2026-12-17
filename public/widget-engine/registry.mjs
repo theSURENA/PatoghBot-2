@@ -101,6 +101,24 @@ export function settings(id, input = {}, strict = false) {
   if (id !== 'W00') {
     const schema = options(id);
     fields.options = [initialFields(schema), (value) => validFields(value, schema)];
+    if (!strict && input.options) {
+      const merged = initialFields(schema);
+      for (const [k, spec] of Object.entries(schema)) {
+        const v = input.options[k];
+        if (validFields({ [k]: v }, { [k]: spec })) merged[k] = v;
+      }
+      input = { ...input, options: merged };
+    }
+  }
+  if (id === 'W01' && !strict && input.rules) {
+    const merged = structuredClone(initialRules);
+    for (const type of Object.keys(alerts)) {
+      for (const [k, spec] of Object.entries(ruleFields(type))) {
+        const v = input.rules[type]?.[k];
+        if (validFields({ [k]: v }, { [k]: spec })) merged[type][k] = v;
+      }
+    }
+    input = { ...input, rules: merged };
   }
   if (id === 'W01')
     fields.rules = [
