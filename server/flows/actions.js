@@ -4,7 +4,7 @@ const { httpError } = require('../errors');
 const overlay = require('../redeem-actions');
 const { getSettings, isFeatureEnabled } = require('../channels');
 const { randomBytes } = require('node:crypto');
-const controls = ['scene', 'source', 'filter', 'volume', 'mute', 'record', 'obsText'];
+const controls = ['scene', 'source', 'filter', 'volume', 'mute', 'record', 'hotkey', 'saveReplay', 'obsText'];
 const external = (a) =>
   [...controls, 'tts', 'chat', 'telegram', 'title', 'game', 'queue', 'webhook'].includes(a.type);
 const handles = (a) =>
@@ -22,6 +22,7 @@ function validate(a) {
   if (['source', 'filter', 'mute', 'record', 'flow'].includes(t)) check(typeof a.on === 'boolean');
   if (t === 'flow') check(integer(a.id, 1));
   if (t === 'game') check(integer(a.id, 1, 1e9));
+  if (t === 'hotkey') check(string(a.name,200));
   if (t === 'volume') check(integer(a.volume, 0, 100));
   if (t === 'filter') check(string(a.filter, 120));
   if (t === 'tts') check(integer(a.minimum ?? 0, 0, 1e12));

@@ -1,3 +1,4 @@
+import Panel from './obs/Panel';
 import {Receipt} from '../components/ForeignSupport';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useMemo, useState } from 'react';
@@ -71,6 +72,7 @@ export function DashboardPage() {
         </div>
         <AmberButton onClick={() => setPage('cockpit')}>اتاق کنترل <ArrowLeft size={18}/></AmberButton>
       </div>
+      {!session.isDemo && session.role==='streamer' && <Panel/>}
       {donations.some(d=>d.currency) && <section className="glass-panel rounded-2xl p-4">
         <h3>آخرین حمایت ارزی · مجموع‌ها با تبدیل تقریبی</h3>
         <Receipt item={donations.find(d=>d.currency)}/>

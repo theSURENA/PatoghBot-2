@@ -2084,6 +2084,7 @@ function timerMinimum(value) {
 require('./stream-tools').routes(api, requireOwner, auditReq);
 require('./flows/inputs').manual(api);
 require('./flows/routes')(api, requireOwner, auditReq);
+require('./flows/console').routes(api,wrap);
 require('./studio-routes')(api, {
   str, parseAliases, commandName, COMMAND_NAME, validRole, countOf, auditReq, timerMinimum,
 });

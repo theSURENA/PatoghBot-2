@@ -799,6 +799,7 @@ export function ObsMonitorDockPreview({
         style={{borderColor:effective.accentColor}}>
         <strong className="block text-2xl" style={{color:effective.accentColor}}>{alert.title}</strong>
         <span className="text-lg">{alert.detail}</span><small className="block mt-3">بستن ×</small></button>}
+      {isMonitor && dockData?.obsWarning && <div role="alert" className="rounded-xl bg-black p-2 text-amber-300">{dockData.obsWarning}</div>}
       {isMonitor && dockError && dockData &&
         <SurfaceState compact kind="error" title="ارتباط قطع شده؛ داده‌ها مربوط به آخرین دریافت است." onAction={loadDockData}/>}
       {/* Header with Live Stream Title, Editable Category, Peak Viewers & Refresh */}

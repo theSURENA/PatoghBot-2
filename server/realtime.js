@@ -40,7 +40,11 @@ function attach(server) {
 
   server.on('upgrade', (req, socket, head) => {
     const url = String(req.url || '');
-    if (url === '/ws-flow-obs') return require('./flows/obs').upgrade(req,socket,head);
+    if (url === '/ws-flow-obs') {
+      const owner=session.sessionOf(req);
+      if(owner?.role==='owner') req.pbOwner=owner.channel_id;
+      return require('./flows/obs').upgrade(req,socket,head);
+    }
     if (url.startsWith('/ws-tg')) {
       const tgAuth = parseTgWsAuth(req);
       if (!tgAuth) {

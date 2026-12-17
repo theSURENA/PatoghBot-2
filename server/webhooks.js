@@ -227,6 +227,7 @@ async function onChat(channel, p) {
   const filtersActive = isFeatureEnabled(settings, 'filters');
   const reasons = isExternalBot || !filtersActive ? [] : moderationReasons(fullContent, settings.banned_words, settings.moderation_filters);
   const createdAt = parseKickTime(p.created_at) || now;
+  require('./flows/health').chat(channel.id,parseKickTime(p.created_at),now);
   if (!isExternalBot && filtersActive && settings.moderation_filters.duplicates) {
     const previous = db.prepare('SELECT content FROM chat_messages WHERE channel_id = ? AND sender_id = ? AND created_at >= ? AND created_at <= ? ORDER BY created_at DESC LIMIT 1')
       .get(channel.id, s.user_id, createdAt - 15000, createdAt);

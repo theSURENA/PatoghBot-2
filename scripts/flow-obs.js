@@ -56,6 +56,8 @@ function connect() {
         return call('SetInputVolume', { inputName, inputVolumeMul: a.volume / 100 });
       case 'obsText':
         return call('SetInputSettings', { inputName, inputSettings: { text: a.text }, overlay: true });
+      case 'hotkey':return call('TriggerHotkeyByName',{hotkeyName:a.name});
+      case 'saveReplay':return call('SaveReplayBuffer',{});
       case 'record':
         return call(a.on ? 'StartRecord' : 'StopRecord', {});
       default:

@@ -1218,3 +1218,95 @@ test('foreign support readback on mobile dashboard after refresh', {timeout:3500
   await page.getByText(/fixture.invalid/).first().waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
 });
+
+test('OBS v5 browser link verifies challenge, phone controls, drop warning, disconnection and revocation',{timeout:55000},async t=>{
+  const {WebSocketServer}=require('ws');
+  const {createHash,randomBytes}=require('node:crypto');
+  const password=randomBytes(15).toString('hex');
+  const digest=s=>createHash('sha256').update(s).digest('base64');
+  const local=new WebSocketServer({port:0,host:'127.0.0.1'});
+  await once(local,'listening');
+  t.after(()=>{for(const c of local.clients)c.terminate();local.close()});
+  let scene='آغاز',samples=0,valid=false,source=true;
+  local.on('connection',ws=>{
+    const send=(op,d)=>ws.send(JSON.stringify({op,d}));
+    send(0,{authentication:{salt:'fixture',challenge:'test'}});
+    ws.on('message',data=>{
+      const {op,d}=JSON.parse(data);
+      if(op===1){
+        valid=d.authentication===digest(digest(password+'fixture')+'test');
+        if(!valid)return ws.close(4009);
+        return send(2,{negotiatedRpcVersion:1});
+      }
+      if(op!==6)return;
+      const {requestId,requestType,requestData}=d;
+      if(requestType==='SetCurrentProgramScene')scene=requestData.sceneName;
+      if(requestType==='SetSceneItemEnabled')source=requestData.sceneItemEnabled;
+      if(requestType==='GetStreamStatus')samples++;
+      const responses={
+        GetVersion:{availableRequests:['GetVersion','GetStats']},
+        GetStats:{cpuUsage:12,activeFps:60},GetVideoSettings:{fpsNumerator:60,fpsDenominator:1},
+        GetStreamStatus:{outputActive:true,outputBytes:1000000*samples,outputDuration:samples*4000,outputSkippedFrames:samples-1},
+        GetSceneList:{currentProgramSceneName:scene,scenes:[{sceneName:'آغاز'},{sceneName:'استراحت'}]},
+        GetSceneItemList:{sceneItems:[{sourceName:'ورودی آزمایش',sceneItemId:1,sceneItemEnabled:source}]},
+        GetSceneTransitionList:{transitions:[{transitionName:'Fade'}]},GetHotkeyList:{hotkeys:['fixture']},
+        GetInputMute:{inputMuted:false},GetInputVolume:{inputVolumeMul:0.5}
+      };
+      send(7,{requestId,requestType,responseData:responses[requestType]||{},requestStatus:{result:true}});
+    });
+  });
+  const id=-5501,slug='fixture_obs_browser';
+  db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)').run(id,slug,slug,'fixture',Date.now());
+  require('../server/channels').updateSettings(id,{bot_mod_status:'verified'});
+  const app=express();
+  app.use('/app',express.static('public/app'));
+  app.use(express.json());
+  app.use('/api',(req,res,next)=>{
+    assert.ok(!JSON.stringify(req.body||{}).includes(password));
+    if(req.path.startsWith('/obs/') || req.path==='/me')return next();
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  const server=app.listen(0,'127.0.0.1');
+  require('../server/realtime').attach(server);
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  await context.addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await context.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  context.setDefaultTimeout(11000);
+  const phone=await context.newPage();
+  phone.on('dialog',d=>d.accept());
+  await phone.goto(origin+'/app/#/dashboard');
+  await phone.getByText('کنترل و اتصال',{exact:true}).click();
+  await phone.getByText('ساخت یا تعویض لینک خصوصی',{exact:true}).click();
+  const panel=phone.locator('section').filter({hasText:'کنترل OBS و سلامت استریم'}).last();
+  await phone.getByText('کپی لینک').waitFor();
+  const url=await panel.locator('input[type=password]').inputValue();
+  const host=await context.newPage();
+  await host.goto(url);
+  await host.locator('input[name=port]').fill(String(local.address().port));
+  await host.locator('input[name=password]').fill(password);
+  await host.getByRole('button',{name:'اتصال به OBS'}).click();
+  await host.getByText(/رابط OBS متصل است/).waitFor();
+  assert.ok(valid);
+  assert.ok(!host.url().includes('obs-link'));
+  await phone.bringToFront();
+  await phone.getByRole('button',{name:'استراحت',exact:true}).click();
+  await phone.getByText(/روی آنتن · استراحت/).waitFor();
+  assert.equal(scene,'استراحت');
+  await phone.getByRole('button',{name:'پنهان کردن',exact:true}).click();
+  await phone.getByRole('button',{name:'نمایش منبع',exact:true}).waitFor();
+  assert.equal(source,false);
+  await phone.getByText(/افت فریم در پخش/).waitFor();
+  assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth),390);
+  for(const c of local.clients)c.close();
+  await phone.getByText('OBS متصل نیست',{exact:true}).waitFor();
+  const bridge=require('../server/flows/obs');
+  assert.throws(()=>bridge.request(id,{type:'record',on:true}),{httpStatus:409});
+  assert.equal(bridge.verify(-5502,url.split('=')[1]),false);
+  bridge.rotate(id);
+  assert.equal(bridge.verify(id,url.split('=')[1]),false);
+});

@@ -206,7 +206,11 @@ function AppRouter() {
   );
 }
 
+const ObsLink=React.lazy(()=>import('./pages/obs/Link'));
+const obsToken=location.hash.match(/^#obs-link=([\w-]{43})$/)?.[1];
+if(obsToken)history.replaceState(null,'',location.pathname);
 export default function App() {
+  if(obsToken)return <Suspense fallback={<Loading/>}><ObsLink token={obsToken}/></Suspense>;
   return (
     <MotionConfig reducedMotion="user">
       <PatoghProvider>

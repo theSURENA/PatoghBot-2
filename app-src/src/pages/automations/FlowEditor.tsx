@@ -49,6 +49,8 @@ export const steps: Record<string, string> = {
   mute: 'قطع صدا در OBS',
   obsText: 'متن منبع OBS',
   record: 'ضبط OBS',
+  hotkey: 'میانبر OBS',
+  saveReplay: 'ذخیره بازپخش OBS',
   delay: 'تأخیر',
   random: 'انتخاب تصادفی',
   flow: 'تغییر وضعیت فلوی دیگر',
@@ -440,6 +442,7 @@ function Action({ v, set, nested = false }: Edit & { nested?: boolean }) {
       {t === 'webhook' && field('بدنهٔ JSON', 'body', 'area')}
       {['scene', 'source'].includes(t) && field('نام صحنه', 'scene')}
       {['source', 'filter', 'volume', 'mute', 'obsText'].includes(t) && field('نام منبع', 'source')}
+      {t === 'hotkey' && field('نام میانبر OBS', 'name')}
       {t === 'filter' && field('نام فیلتر', 'filter')}
       {t === 'volume' && field('درصد صدا', 'volume', 'number')}
       {t === 'game' && field('شناسهٔ بازی', 'id', 'number')}

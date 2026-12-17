@@ -155,6 +155,7 @@ test('dry run does not enqueue overlay, real OBS failure refunds only this chain
     ],
   });
   const data = { name: 'بیننده', uid };
+  if (!points.getBalance(c,uid)) points.awardPoints(c,uid,'fixture_flow',10);
   const before = points.getBalance(c, uid).points;
   assert.equal(f.preview(c, id, data, actions).find((t) => t.label === 'text').note, 'درود بیننده');
   assert.equal(db.prepare('SELECT count(*) n FROM redeem_action_runs').get().n, 0);

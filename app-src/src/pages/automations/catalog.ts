@@ -56,7 +56,7 @@ export function warnings(f: Flow, lib: Library) {
   const tips: string[] = [];
   if (
     !lib.obs &&
-    (kinds.some((k) => ['scene', 'source', 'filter', 'volume', 'mute', 'record', 'obsText'].includes(k)) ||
+    (kinds.some((k) => ['scene', 'source', 'filter', 'volume', 'mute', 'record', 'hotkey', 'saveReplay', 'obsText'].includes(k)) ||
       ['scene', 'obs'].includes(t.type))
   )
     tips.push('رابط OBS قطع است.');
