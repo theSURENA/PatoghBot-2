@@ -11,18 +11,24 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
-import type { ObsDockLayout, WidgetThemePack } from '../types/patogh';
+import type { ObsDockLayout, ObsDockConfig } from '../types/patogh';
 import { buildObsMonitorUrl, formatFaNumber } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 import { ObsMonitorDockPreview } from './ObsMonitorDockPage';
 
-const DOCK_THEMES: Array<{ id: WidgetThemePack; label: string }> = [
-  { id: 'amber-glass', label: 'شیشه‌ای کهربایی' },
-  { id: 'purple-glass', label: 'شیشه‌ای یاسی' },
-  { id: 'minimal-dark', label: 'مشکی مینیمال' },
-  { id: 'warm-light', label: 'روشن گرم' },
+const DOCK_THEMES: Array<{ id: ObsDockConfig["theme"]; label: string; accent: string }> = [
+  { id: 'amber-glass', label: 'شیشه‌ای کهربایی', accent:'#F5B544' },
+  { id: 'purple-glass', label: 'شیشه‌ای یاسی', accent:'#B3A3FF' },
+  { id: 'minimal-dark', label: 'مشکی مینیمال', accent:'#E2E8F0' },
+  { id: 'warm-light', label: 'روشن گرم', accent:'#934512' },
+  { id:'ocean', label:'آبی اعماق', accent:'#63D7FF' },
+  { id:'forest', label:'سبز جنگلی', accent:'#80EBB4' },
+  { id:'sakura', label:'شکوفه', accent:'#FFA2CC' },
+  { id:'contrast', label:'کنتراست بالا', accent:'#FFEA36' },
+  { id:'paper', label:'کاغذ آبی', accent:'#084B8C' },
+  { id:'terminal', label:'ترمینال', accent:'#A9FF76' },
 ];
 
 const DOCK_ACCENTS = ['#F5B544', '#FFC966', '#8B7CF6', '#34D399', '#60A5FA'];
@@ -34,8 +40,15 @@ const DOCK_LAYOUTS: Array<{ id: ObsDockLayout; label: string }> = [
   { id: 'chat-only', label: 'فقط چت سریع (داک باریک)' },
 ];
 
-export function DockBuilder() {
-  const { connections, obsDockConfig, updateObsDockConfig, rotateMonitorToken, session, showToast } = usePatogh();
+export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
+  const { connections, obsDockConfig, updateObsDockConfig:apply, setPage, rotateMonitorToken, session, showToast } = usePatogh();
+  const [history,remember]=useState<ObsDockConfig[]>([]);
+  const [initial]=useState(obsDockConfig);
+  const updateObsDockConfig=(patch:Partial<ObsDockConfig>)=>{
+    remember(prev=>[...prev.slice(-29),obsDockConfig]);
+    setCopiedMon(false);
+    apply(patch);
+  };
   const [guide,openGuide] = useState('');
   const [copiedMon, setCopiedMon] = useState(false);
   const [previewWidth, setPreviewWidth] = useState<300 | 360 | 420>(360);
@@ -58,6 +71,14 @@ export function DockBuilder() {
 
   return (
       <GlassCard className="space-y-5">
+        <div className="flex flex-wrap gap-2 text-xs">
+          {!inDialog && <GlassButton onClick={()=>setPage('cockpit')}>بازگشت به اتاق کنترل</GlassButton>}
+          <GlassButton disabled={!history.length} onClick={()=>{
+            if(history.length){apply(history[history.length-1]);remember(history.slice(0,-1));setCopiedMon(false)}
+          }}>برگرداندن تغییر آخر</GlassButton>
+          <GlassButton disabled={!history.length} onClick={()=>{apply(initial);remember([]);setCopiedMon(false)}}>بازگردانی ظاهر هنگام ورود</GlassButton>
+        </div>
+        <p className="text-xs">ظاهر روی این مرورگر می‌ماند. برای اعمال تغییرات در OBS یا Meld لینک جدید را جایگزین کنید. پیش‌نمایش پیامی نمی‌فرستد و اطلاعات استریم را تغییر نمی‌دهد.</p>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
@@ -109,14 +130,15 @@ export function DockBuilder() {
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => updateObsDockConfig({ theme: t.id })}
+                    aria-pressed={obsDockConfig.theme===t.id}
+                    onClick={() => updateObsDockConfig({ theme: t.id,accentColor:t.accent })}
                     className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border transition-all ${
                       obsDockConfig.theme === t.id
                         ? 'amber-cta border-transparent'
                         : 'glass-panel border-[var(--border-subtle)] text-[var(--text-secondary)]'
                     }`}
                   >
-                    {t.label}
+                    <span aria-hidden className="inline-block w-3 h-3 rounded-full border border-black/20 align-middle ml-2" style={{backgroundColor:t.accent}}/>{t.label}
                   </button>
                 ))}
               </div>
@@ -283,7 +305,7 @@ export function DockDialog() {
       <div className="sticky top-0 z-20 bg-[var(--bg-canvas)] p-3">
         <button className="amber-cta px-4 py-2 rounded-full text-xs" onClick={() => ref.current?.close()}>بازگشت به اتاق کنترل</button>
       </div>
-      {open && <><ToastViewport/><DockBuilder/></>}
+      {open && <><ToastViewport/><DockBuilder inDialog/></>}
     </dialog>
   </>;
 }

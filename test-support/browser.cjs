@@ -433,7 +433,15 @@ test('QR approval from a second device, moderator switch and return, dock and ba
   await desktop.locator('.studio-home').waitFor();
   await desktop.goto(origin+'/app/#/cockpit');
   await desktop.getByRole('button',{name:'ساخت داک'}).click();
-  await desktop.getByRole('dialog').getByText('بازگشت به اتاق کنترل').click();
+  const dock=desktop.getByRole('dialog').first();
+  await dock.getByText('سبز جنگلی',{exact:true}).click();
+  await dock.locator('.studio-dock[data-theme=forest]').waitFor();
+  await dock.getByText('کنتراست بالا',{exact:true}).click();
+  await dock.getByText('برگرداندن تغییر آخر').click();
+  await dock.locator('.studio-dock[data-theme=forest]').waitFor();
+  await dock.getByText('راهنمای تصویری Meld Studio').click();
+  await dock.getByText('بازگشت به طراحی داک').click();
+  await dock.getByText('بازگشت به اتاق کنترل').click();
   await desktop.getByRole('dialog').waitFor({state:'hidden'});
   await desktop.getByPlaceholder(/کانتر/).fill('کانتر');
   await desktop.getByRole('button',{name:/Counter-Strike 2/}).locator('img').waitFor();
@@ -445,6 +453,9 @@ test('QR approval from a second device, moderator switch and return, dock and ba
   await desktop.getByText('اطلاعات استریم ثبت شد.').waitFor();
   await desktop.reload();
   await desktop.locator('input[value="عنوان تازه"]').waitFor();
+  await desktop.getByRole('button',{name:'ساخت داک'}).click();
+  await dock.locator('.studio-dock[data-theme=forest]').waitFor();
+  await dock.getByText('بازگشت به اتاق کنترل').click();
   for (const width of [1440,390]) {
     await desktop.setViewportSize({width,height:900});
     await desktop.locator('.studio-chat').waitFor();

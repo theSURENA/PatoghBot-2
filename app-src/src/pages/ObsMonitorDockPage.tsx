@@ -27,7 +27,7 @@ import {
 import { usePatogh } from '../context/PatoghContext';
 import { useCategories } from '../data/useCategories';
 import { Badges } from '../components/chat/Badges';
-import type { ChatBadge, ChatMessage, ObsDockConfig, StreamEvent, WidgetThemePack } from '../types/patogh';
+import type { ChatBadge, ChatMessage, ObsDockConfig, StreamEvent } from '../types/patogh';
 import {
   filterChatMessages,
   formatFaNumber,
@@ -45,7 +45,7 @@ interface ObsMonitorDockPreviewProps {
 }
 
 const THEME_STYLES: Record<
-  WidgetThemePack,
+  ObsDockConfig['theme'],
   {
     shell: string;
     card: string;
@@ -54,6 +54,42 @@ const THEME_STYLES: Record<
     inputBg: string;
   }
 > = {
+  'ocean': {
+    shell:'bg-[#061827] border-[#63D7FF]/45 text-[#E6F8FF]',
+    card:'bg-[#0E2D44] border-[#63D7FF]/30',
+    textPrimary:'text-[#E6F8FF]',textMuted:'text-[#AFD5EE]',
+    inputBg:'bg-[#061827] text-[#E6F8FF] border-[#63D7FF]/50',
+  },
+  'forest': {
+    shell:'bg-[#071D19] border-[#80EBB4]/45 text-[#ECFFF4]',
+    card:'bg-[#12362E] border-[#80EBB4]/30',
+    textPrimary:'text-[#ECFFF4]',textMuted:'text-[#A4D4BC]',
+    inputBg:'bg-[#071D19] text-[#ECFFF4] border-[#80EBB4]/50',
+  },
+  'sakura': {
+    shell:'bg-[#221221] border-[#FFA2CC]/45 text-[#FFF0FA]',
+    card:'bg-[#402037] border-[#FFA2CC]/30',
+    textPrimary:'text-[#FFF0FA]',textMuted:'text-[#E6BBD6]',
+    inputBg:'bg-[#221221] text-[#FFF0FA] border-[#FFA2CC]/50',
+  },
+  'contrast': {
+    shell:'bg-[#000000] border-[#FFEA36]/45 text-[#FFFFFF]',
+    card:'bg-[#0E0E0E] border-[#FFEA36]/30',
+    textPrimary:'text-[#FFFFFF]',textMuted:'text-[#EEEEEE]',
+    inputBg:'bg-[#000000] text-[#FFFFFF] border-[#FFEA36]/50',
+  },
+  'paper': {
+    shell:'bg-[#ECF4FF] border-[#084B8C]/45 text-[#102748]',
+    card:'bg-[#FFFFFF] border-[#084B8C]/30',
+    textPrimary:'text-[#102748]',textMuted:'text-[#344F70]',
+    inputBg:'bg-[#ECF4FF] text-[#102748] border-[#084B8C]/50',
+  },
+  'terminal': {
+    shell:'bg-[#090F08] border-[#A9FF76]/45 text-[#DBFFCB]',
+    card:'bg-[#101D11] border-[#A9FF76]/30',
+    textPrimary:'text-[#DBFFCB]',textMuted:'text-[#A6CC99]',
+    inputBg:'bg-[#090F08] text-[#DBFFCB] border-[#A9FF76]/50',
+  },
   'amber-glass': {
     shell: 'bg-[#0e0b14]/92 border-[#F5B544]/30 text-[#F7F3EB]',
     card: 'bg-[#1b1525]/78 border-[#F5B544]/22',
@@ -91,7 +127,7 @@ function resolveConfigFromQuery(fallback: ObsDockConfig): ObsDockConfig {
     (window.location.hash.includes('?') ? `?${window.location.hash.split('?')[1]}` : '');
   if (!search) return fallback;
   const params = new URLSearchParams(search);
-  const theme = params.get('theme') as WidgetThemePack | null;
+  const theme = params.get('theme') as ObsDockConfig['theme'] | null;
   const accent = params.get('accent');
   const font = Number(params.get('font'));
   const layout = params.get('layout') as ObsDockConfig['layout'] | null;
@@ -101,20 +137,20 @@ function resolveConfigFromQuery(fallback: ObsDockConfig): ObsDockConfig {
     family: params.get('family') === 'system' ? 'system' : params.get('family') === 'serif' ? 'serif' : 'dastkhat',
     lineHeight: Math.min(2.4,Math.max(1.25,Number(params.get('spacing'))||1.75)),
     bold: params.get('bold')==='1',
-    theme: theme && THEME_STYLES[theme] ? theme : fallback.theme,
-    accentColor: accent || fallback.accentColor,
+    theme: theme && Object.hasOwn(THEME_STYLES,theme) ? theme : fallback.theme,
+    accentColor: accent && /^#[0-9a-f]{6}$/i.test(accent) ? accent : fallback.accentColor,
     fontSize: Number.isFinite(font) && font >= 11 && font <= 18 ? font : fallback.fontSize,
     layout:
       layout && ['chat-top', 'goal-top', 'chat-only', 'compact-split'].includes(layout)
         ? layout
         : fallback.layout,
-    showHeader: !hidden.has('header') && fallback.showHeader,
-    showPinned: !hidden.has('pinned') && fallback.showPinned,
-    showGoal: !hidden.has('goal') && fallback.showGoal,
-    showEvents: !hidden.has('events') && fallback.showEvents,
-    showComposer: !hidden.has('composer') && fallback.showComposer,
+    showHeader: !hidden.has('header'),
+    showPinned: !hidden.has('pinned'),
+    showGoal: !hidden.has('goal'),
+    showEvents: !hidden.has('events'),
+    showComposer: !hidden.has('composer'),
     hiddenBadges: [...hidden].filter(s => s.startsWith('badge-')).map(s => s.slice(6) as ChatBadge),
-    showBadges: !hidden.has('badges') && fallback.showBadges,
+    showBadges: !hidden.has('badges'),
   };
 }
 
@@ -464,6 +500,7 @@ export function ObsMonitorDockPreview({
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(embedded)return showToast('در پیش‌نمایش پیام فرستاده نمی‌شود.','info');
     if (!draft.trim()) return;
     if (isMonitor) {
       const sent = await requestApi<any>('/api/monitor/send', { method: 'POST', body: JSON.stringify({
@@ -494,6 +531,7 @@ export function ObsMonitorDockPreview({
 
   const handleSaveHeader = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(embedded){setEditingHeader(false);return showToast('اطلاعات استریم در پیش‌نمایش تغییر نمی‌کند.','info')}
     const title = titleDraft.trim();
     const catDraftClean = catDraft.trim();
     if (!title) return setHeaderError('عنوان لازم است.');
@@ -687,6 +725,7 @@ export function ObsMonitorDockPreview({
               <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 shrink-0 transition-opacity">
                 <button
                   type="button"
+                  disabled={!effective.showComposer} hidden={!effective.showComposer}
                   onClick={() => setReplyingTo({ username: msg.username, text: msg.text, id: msg.id })}
                   className="p-1 rounded-lg hover:bg-black/25 text-[var(--accent-ink)]"
                   title="پاسخ به پیام"
@@ -694,7 +733,7 @@ export function ObsMonitorDockPreview({
                 >
                   <Reply className="w-3 h-3" />
                 </button>
-                {!isMonitor && (
+                {!isMonitor && !embedded && (
                 <button
                   type="button"
                   onClick={() => deleteChatMessage(msg.id)}
@@ -729,6 +768,17 @@ export function ObsMonitorDockPreview({
     </div>
   );
 
+  useEffect(()=>{
+    function back(e:KeyboardEvent){
+      if(e.key!=='Escape' || !(emotesOpen||editingHeader||replyingTo))return;
+      e.preventDefault();
+      if(emotesOpen)setEmotesOpen(false);
+      else if(editingHeader){setEditingHeader(false);setHeaderError(null)}
+      else setReplyingTo(null);
+    }
+    document.addEventListener('keydown',back);
+    return ()=>document.removeEventListener('keydown',back);
+  },[editingHeader,emotesOpen,replyingTo]);
   if (isMonitor && !dockData) {
     return <div className="studio-wait dark" dir="rtl">
       <SurfaceState kind={dockError ? 'error' : 'loading'} title={dockError || 'در حال اتصال به اتاق کنترل…'}
@@ -742,7 +792,7 @@ export function ObsMonitorDockPreview({
       className={`studio-dock flex flex-col gap-2.5 p-3 rounded-[22px] border backdrop-blur-2xl shadow-2xl overflow-hidden ${palette.shell} ${
         embedded ? 'h-[620px] w-full' : 'h-screen w-full rounded-none border-0'
       }`}
-      style={maxWidthPx ? { maxWidth: `${maxWidthPx}px` } : undefined}
+      style={{maxWidth:maxWidthPx, '--accent-ink':effective.accentColor} as React.CSSProperties}
     >
       {alert && <button key={alert.id} role="status" onClick={()=>queue(old=>old.slice(1))}
         className="absolute inset-x-3 top-[22%] z-50 p-6 rounded-3xl text-center bg-[#191423] text-white border-2 shadow-2xl break-words"
@@ -936,6 +986,7 @@ export function ObsMonitorDockPreview({
 
           {emotesOpen && (
             <div className={`rounded-2xl border p-2 shadow-2xl ${palette.card}`}>
+              <button type="button" className="mb-2 text-xs underline" onClick={()=>setEmotesOpen(false)}>بستن و بازگشت به چت</button>
               <EmotePickerPanel
                 compact
                 onSelect={(token) =>

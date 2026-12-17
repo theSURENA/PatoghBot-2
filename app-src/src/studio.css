@@ -203,3 +203,13 @@
   .music-track > :last-child { grid-column:2; justify-self:end }
   .music-track button { width:44px; min-height:44px }
 }
+
+.studio-dock:is([data-theme=contrast],[data-theme=terminal]) :is(.dock-head,.dock-chat,input,button) {border-radius:4px;box-shadow:none}
+.studio-dock[data-theme=contrast] :is(.dock-head,.dock-chat,button,input) {border:1px solid currentColor}
+.studio-dock[data-theme=contrast] * {animation:none!important;transition:none!important}
+.studio-dock[data-theme=ocean] {background-image:radial-gradient(ellipse at top right,#0a466b,transparent 60%)}
+.studio-dock[data-theme=sakura] {background-image:linear-gradient(130deg,#46203a88,transparent 55%)}
+.studio-dock[data-theme=forest] .dock-head {background:linear-gradient(130deg,#16473b,#112720)}
+.studio-dock:is([data-theme=paper],[data-theme=warm-light]) button[type=submit] {color:white}
+.studio-dock:is([data-theme=paper],[data-theme=warm-light]) .dock-chat {color-scheme:light}
+.studio-dock button:focus-visible {outline:2px solid var(--accent-ink);outline-offset:2px}

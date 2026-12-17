@@ -2697,7 +2697,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       const next = { ...prev, ...patch };
       if (typeof window !== 'undefined') {
         try {
-          window.localStorage.setItem('patogh_obs_dock_config', JSON.stringify(next));
+          const raw=JSON.stringify(next);
+          window.localStorage.setItem('patogh_obs_dock_config',raw);
+          if(window.localStorage.getItem('patogh_obs_dock_config')!==raw)throw Error();
         } catch {
           showToast('تنظیمات داک در مرورگر ذخیره نشد.', 'error');
         }

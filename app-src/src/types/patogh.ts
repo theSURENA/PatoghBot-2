@@ -347,7 +347,7 @@ export interface ObsDockConfig {
   lineHeight?: number;
   bold?: boolean;
   hiddenBadges?: ChatBadge[];
-  theme: WidgetThemePack;
+  theme: WidgetThemePack | 'ocean' | 'forest' | 'sakura' | 'contrast' | 'paper' | 'terminal';
   accentColor: string;
   fontSize: number;
   layout: ObsDockLayout;
