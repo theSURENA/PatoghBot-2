@@ -1,6 +1,7 @@
 const db = require('../db');
 const engine = require('./engine');
 const { portable, check, string, integer } = require('./model');
+const recipes = require('./recipes');
 const { Router } = require('express');
 function routes(api, owner, audit) {
   const r = Router();
@@ -11,15 +12,30 @@ function routes(api, owner, audit) {
   });
   r.get('/', (req, res) =>
     res.json({
-      recipes: require('./recipes'),
+      recipes,
+      telegram:
+        !!require('../telegram').chatOf(req.channel.id) && require('../telegram').botStatus().configured,
+      donofa: !!require('../donofa').hasKey(req.channel.id),
+      reymit: !!require('../reymit').hasToken(req.channel.id),
       items: engine.list(req.channel.id),
       obs: require('./obs').connected(req.channel.id),
     }),
   );
+  r.post('/recipes/:key', (req, res) => {
+    const recipe = recipes.find((item) => item.key === req.params.key);
+    check(recipe, 'قالب پیدا نشد.');
+    const id = engine.createOnce(req.channel.id, 'recipe:' + recipe.key, recipe.flow);
+    audit(req, 'automation', 'انتخاب قالب ' + recipe.flow.name);
+    res.json({ id });
+  });
   r.post('/import', (req, res) => res.json({ draft: require('./model').importDraft(req.body) }));
   r.post('/obs-key', (req, res) => res.json({ key: require('./obs').rotate(req.channel.id) }));
   r.post('/', (req, res) => {
-    const id = engine.save(req.channel.id, req.body, req.body?.id);
+    const key = req.body?.requestKey;
+    const id =
+      req.body?.id == null && string(key, 80)
+        ? engine.createOnce(req.channel.id, 'draft:' + key, req.body)
+        : engine.save(req.channel.id, req.body, req.body?.id);
     audit(req, 'automation', 'ذخیرهٔ فلو');
     res.json({ id });
   });

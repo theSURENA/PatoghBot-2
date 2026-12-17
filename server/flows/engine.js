@@ -11,6 +11,10 @@ CREATE TABLE IF NOT EXISTS flows(
  kind TEXT NOT NULL,enabled INT NOT NULL, spec TEXT NOT NULL, updated INT NOT NULL,
  state TEXT NOT NULL DEFAULT '{}',key_hash TEXT
 );
+CREATE TABLE IF NOT EXISTS flow_origins (
+ flow INTEGER PRIMARY KEY REFERENCES flows(id) ON DELETE CASCADE,
+ channel INTEGER NOT NULL, origin TEXT NOT NULL, UNIQUE(channel,origin)
+);
 CREATE INDEX IF NOT EXISTS flow_channel ON flows(channel,kind,enabled);
 CREATE TABLE IF NOT EXISTS flow_runs(
  id INTEGER PRIMARY KEY AUTOINCREMENT, flow INT NOT NULL REFERENCES flows(id) ON DELETE CASCADE,
@@ -49,13 +53,25 @@ function save(channel, input, id) {
   }
   return id;
 }
+// A retry after the response is lost must not create a second live flow.
+// Deleting a flow frees its recipe key via the foreign key above.
+const createOnce = db.transaction((channel, origin, input) => {
+  const found = db.prepare('SELECT flow FROM flow_origins WHERE channel=? AND origin=?').get(channel, origin);
+  if (found) return found.flow;
+  const id = save(channel, input);
+  db.prepare('INSERT INTO flow_origins(flow,channel,origin) VALUES(?,?,?)').run(id, channel, origin);
+  return id;
+});
 function list(channel) {
   return db
-    .prepare('SELECT * FROM flows WHERE channel=? ORDER BY id DESC')
+    .prepare(
+      'SELECT f.*,o.origin FROM flows f LEFT JOIN flow_origins o ON o.flow=f.id WHERE f.channel=? ORDER BY f.id DESC',
+    )
     .all(channel)
     .map((row) => ({
       ...spec(row),
       id: row.id,
+      recipe: row.origin?.startsWith('recipe:') ? row.origin.slice(7) : undefined,
       hasKey: !!row.key_hash,
       last: db
         .prepare('SELECT status,created FROM flow_runs WHERE flow=? ORDER BY id DESC LIMIT 1')
@@ -324,4 +340,18 @@ function preview(channel, id, data, adapter) {
   }
   return trace;
 }
-module.exports = { get, spec, save, list, hash, context, writeState, enqueue, send, tick, recover, preview };
+module.exports = {
+  get,
+  spec,
+  save,
+  createOnce,
+  list,
+  hash,
+  context,
+  writeState,
+  enqueue,
+  send,
+  tick,
+  recover,
+  preview,
+};
