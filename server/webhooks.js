@@ -195,7 +195,7 @@ async function onChat(channel, p) {
         : `حساب ربات «${botRowRaw.username || '؟'}» است، نه PATOGHbot — پیام‌های استریمر دیگر به‌عنوان پیام ربات نادیده گرفته نمی‌شوند، اما جواب دستورها تا اتصال دوباره‌ی حساب PATOGHbot فرستاده نمی‌شود`, channel.id);
     }
   }
-  const rawBadges = (s.identity?.badges || []).map((b) => ({ type: b.type, text: b.text, count: b.count }));
+  const rawBadges = Array.isArray(s.identity?.badges) ? s.identity.badges.filter(Boolean) : [];
   const senderLower = String(s.username || '').trim().toLowerCase();
   const isPatoghBot = (botRow && Number(s.user_id) === Number(botRow.kick_user_id))
     || senderLower === 'patoghbot'

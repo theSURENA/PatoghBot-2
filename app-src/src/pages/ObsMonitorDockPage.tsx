@@ -204,7 +204,7 @@ function mapMonitorChat(rows: any[]): ChatMessage[] {
       timestampMs: Number(m.created_at) || Date.now(),
       badges,
       guestEndorsed: m.guest_endorsed === true,
-      level: typeof m.level === 'number' ? m.level : null,
+      level: Number.isSafeInteger(m.kick_level) && m.kick_level > 0 ? m.kick_level : null,
       replyTo: m.reply_to_username
         ? { username: String(m.reply_to_username), text: String(m.reply_to_content || '') }
         : undefined,

@@ -379,7 +379,7 @@ test('QR approval from a second device, moderator switch and return, dock and ba
     }
     if (req.path === '/categories/search') return res.json({items: req.query.q === 'Counter-Strike 2' ?
       [{id:101,name:req.query.q,thumbnail:'/app/index.html'}] : []});
-    if (req.path === '/cockpit') return res.json({chat:[{id:1,username:'fixture_pb_15',badges:['og','vip','top_chatter'],content:'درود'}],
+    if (req.path === '/cockpit') return res.json({chat:[{id:1,username:'fixture_pb_15',badges:['og','vip','top_chatter',{type:'level',count:1}],kick_level:1,level:99,content:'درود'}],
       events:[], status:{title, viewers:81,is_live:true}, counters:{commands_today:5,chat_today:33},bot_mod_status:'verified'});
     res.json({items:[],widgets:[],queue:[]});
   },api);
@@ -467,6 +467,7 @@ test('QR approval from a second device, moderator switch and return, dock and ba
   await desktop.getByLabel('OG',{exact:true}).filter({visible:true}).first().uncheck();
   await desktop.reload();
   await desktop.locator('.studio-chat').getByText('تاپ‌چتر').last().waitFor();
+  await desktop.locator('.studio-chat').getByText('لول ۱',{exact:true}).last().waitFor();
   assert.equal(await desktop.locator('.studio-chat').getByText('OG',{exact:true}).count(),1);
   assert.deepEqual(errors,[]);
 });

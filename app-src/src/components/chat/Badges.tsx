@@ -21,6 +21,7 @@ const badges = {
 
 export function Badges({items, hidden, level, endorsed}: {endorsed?:boolean; items: ChatBadge[]; hidden?: ChatBadge[]; level?: number | null}) {
   return <>{items.map(key => {
+    if (key==='level' && (!Number.isSafeInteger(level) || !(level>0))) return null;
     if (!badges[key] || hidden?.includes(key)) return null;
     const [label, Icon, color] = badges[key];
     return <span key={key} style={{color, borderColor: color+'77', background: key==='guest' ? '#4a2670' : '#191520'}}
@@ -41,7 +42,7 @@ export function BadgePicker() {
       {(Object.keys(badges) as ChatBadge[]).map(key => <label className="flex gap-1" key={key}>
         <input type="checkbox" checked={!hidden.includes(key)} onChange={e => updateObsDockConfig({
           hiddenBadges: e.target.checked ? hidden.filter(b => b!==key) : [...hidden,key],
-        })}/><Badges items={[key]}/>
+        })}/>{key==='level' ? 'لول کیک' : <Badges items={[key]}/>}
       </label>)}
     </div>
   </details>;

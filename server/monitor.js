@@ -100,8 +100,7 @@ async function data(token) {
         channelId, senderId: r.sender_id, username: r.username, isTopChatter: !!topId && Number(r.sender_id) === Number(topId),
         knownStreamer: guest.guest_streamer ? false : isKnownStreamer(r.sender_id, r.username),
       }).filter((b) => !(guest.guest_streamer && b.type === 'broadcaster'));
-      const lb = knownBots.isKnownBotUsername(r.username) ? null : require('./bot').levelBadgeOf(channelId, r.sender_id);
-      return { id: r.id, username: r.username, color: r.color, badges: lb ? [...badges, lb] : badges, level: lb ? lb.count : null, content: r.content, reply_to_id: r.reply_to_id || null, reply_to_username: r.reply_to_username || null, reply_to_content: r.reply_to_content || null, created_at: r.created_at,
+      return { id: r.id, username: r.username, color: r.color, badges, ...knownBots.kickLevelFields(badges), content: r.content, reply_to_id: r.reply_to_id || null, reply_to_username: r.reply_to_username || null, reply_to_content: r.reply_to_content || null, created_at: r.created_at,
         // «استریمر مهمان» guest-streamer badge fields (owner excluded).
         ...guest };
     });

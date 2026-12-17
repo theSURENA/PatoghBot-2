@@ -522,6 +522,8 @@ export function TelegramMiniAppPage() {
                           <span className="font-extrabold truncate" style={{ color: m.nameColor }}>
                             {m.displayName}
                           </span>
+                          {m.badges.includes('level') && m.level>0 &&
+                            <span className="text-[10px] font-bold text-amber-300">لول {m.level.toLocaleString('fa-IR')}</span>}
                           {m.badges.includes('guest') && (
                             <span className="text-[10px] font-bold text-[#C4B5FD]">· استریمر مهمان</span>
                           )}

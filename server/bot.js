@@ -303,25 +303,6 @@ function channelSlugOf(channelId) {
   return channelSlugCache.get(id);
 }
 
-// Level-number badge: experience lives in users per channel. Short cache
-// keeps a 150-message cockpit payload from repeating lookups per sender.
-const levelCache = new Map();
-function levelBadgeOf(channelId, senderId) {
-  const uid = Number(senderId);
-  if (!Number.isSafeInteger(uid) || uid <= 0) return null;
-  const key = `${channelId}:${uid}`;
-  const hit = levelCache.get(key);
-  if (hit && Date.now() - hit.at < 5000) return hit.badge;
-  let badge = null;
-  try {
-    const row = db.prepare('SELECT experience FROM users WHERE channel_id = ? AND kick_user_id = ?').get(channelId, uid);
-    if (row) { const level = points.levelOf(row.experience); badge = { type: 'level', text: `لول ${level}`, count: level }; }
-  } catch { badge = null; }
-  if (levelCache.size > 5000) levelCache.clear();
-  levelCache.set(key, { at: Date.now(), badge });
-  return badge;
-}
-
 function toChatView(r, ctx = null) {
   let rawBadges = [];
   try { rawBadges = JSON.parse(r.badges || '[]'); } catch { rawBadges = []; }
@@ -361,8 +342,8 @@ function toChatView(r, ctx = null) {
     username: r.username,
     color: r.color,
     // Directory exclusion only blocks guest badge + listing; real badges show.
-    badges: (() => { const lb = knownBots.isKnownBotUsername(r.username) ? null : levelBadgeOf(r.channel_id, r.sender_id); return lb ? [...badges, lb] : badges; })(),
-    level: (() => { const lb = levelBadgeOf(r.channel_id, r.sender_id); return lb ? lb.count : null; })(),
+    badges,
+    ...knownBots.kickLevelFields(badges),
     ...guest,
     content: r.content,
     reply_to_id: r.reply_to_id || null,
@@ -1401,4 +1382,4 @@ async function runCommand(channelId, sender, content) {
   }
 }
 
-module.exports = { canUseCommand, say, remove, runCommand, toChatView, levelBadgeOf, topChatterOf, BUILTIN_CATALOG, builtinCatalogFor, funFor, NOT_MOD_EXPLAIN_MS, NOT_MOD_EXPLAIN_TEXT, SHOUTOUT_COOLDOWN_MS };
+module.exports = { canUseCommand, say, remove, runCommand, toChatView, topChatterOf, BUILTIN_CATALOG, builtinCatalogFor, funFor, NOT_MOD_EXPLAIN_MS, NOT_MOD_EXPLAIN_TEXT, SHOUTOUT_COOLDOWN_MS };

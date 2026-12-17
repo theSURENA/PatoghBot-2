@@ -39,20 +39,28 @@ const row = (sender_id, username, badges = '[]') => ({
 });
 
 test('excluded owner keeps real badges + level, no guest badge, not in directory', () => {
-  const view = bot.toChatView(row(4242, excludedFixture, JSON.stringify([{ type: 'moderator' }, { type: 'og' }])));
+  const view = bot.toChatView(row(4242, excludedFixture, JSON.stringify([{ type: 'moderator' }, { type: 'og' }, {type:'level',count:1}])));
   const types = view.badges.map((b) => b.type);
   assert.ok(types.includes('moderator'));
   assert.ok(types.includes('og'));
   assert.ok(types.includes('level'));
-  assert.equal(view.level, 4);
+  assert.equal(view.level, 1);
   assert.equal(view.guest_streamer, false);
   assert.ok(!directory.listDirectory({ limit: 500 }).items.some((i) => i.slug === excludedFixture));
 });
 
-test('level badge number follows experience', () => {
-  const view = bot.toChatView(row(5555, 'fictional_viewer'));
-  assert.equal(view.level, 2);
-  assert.equal(view.badges.find((b) => b.type === 'level').text, 'لول 2');
+test('chat never derives a Kick badge from experience, other counts, or ambiguous levels', () => {
+  for(const raw of [[],[{type:'subscriber',count:12}],[{type:'level'}],[{type:'level',count:0}],
+    [{type:'level',count:3.5}],[{type:'level',count:12,visible:false}],
+    [{type:'level',count:2},{type:'level',count:1}]]) {
+    const view=bot.toChatView(row(5555,'fictional_viewer',JSON.stringify(raw)));
+    assert.equal(view.level,null);
+    assert.equal(view.kick_level,null);
+    assert.ok(!view.badges.some(b=>b.type==='level'));
+  }
+  const next=bot.toChatView(row(5555,'fictional_viewer',JSON.stringify([{type:'level',text:'Level 17'}])));
+  assert.equal(next.level,17);
+  assert.equal(next.badges.find(b=>b.type==='level').text,'لول 17');
 });
 
 test('main/social/custom/coin commands answer while stream is offline', async () => {
@@ -86,4 +94,22 @@ test('Persian chat command resolves first eligible audio result and queues the n
   const board=require('./songs').view(C);
   assert.equal(board.current?.audio_id,'offline1');
   assert.equal(board.queue[0]?.audio_id,'offline2');
+});
+
+test('Kick message level one survives persistence and dock readback, hidden on the very next message',async()=>{
+  const monitor=require('./monitor');
+  const hook=require('./webhooks');
+  const channel=require('./channels').getChannel(C);
+  const sender={user_id:-9912,username:'fixture_level_visitor'};
+  for(const [suffix,badges] of [['visible',[{type:'level',count:'1'},{type:'level',count:1}]],['hidden',[]]]){
+    await hook.onChat(channel,{message_id:'fixture_level_'+suffix,sender:{...sender,identity:{badges}},
+      content:'آزمایش',created_at:new Date().toISOString()});
+  }
+  const stored=db.prepare('SELECT * FROM chat_messages WHERE channel_id=? AND sender_id=? ORDER BY rowid').all(C,sender.user_id);
+  assert.deepEqual(stored.map(r=>bot.toChatView(r).level),[1,null]);
+  const dock=await monitor.data(monitor.rotate(C));
+  const visible=dock.chat.find(m=>m.id==='fixture_level_visible');
+  assert.equal(visible.kick_level,1);
+  assert.equal(visible.badges.filter(b=>b.type==='level').length,1);
+  assert.equal(dock.chat.find(m=>m.id==='fixture_level_hidden').level,null);
 });

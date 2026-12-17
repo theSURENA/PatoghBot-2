@@ -81,6 +81,33 @@ function isKnownBot(username, senderId, botRow = null, rawBadges = []) {
   return false;
 }
 
+// A level belongs to the badge on this individual Kick message. Never
+// infer it from channel experience, subscriber months or earlier messages.
+function levelType(type) {
+  return /^(?:(?:global|user|kick)[_-])?level(?:[_-]badge)?(?:[_-]\d+)?$/.test(type);
+}
+function kickBadge(raw) {
+  const levels=new Set();
+  for(const b of raw) {
+    const type=badgeTypeOf(b);
+    if(!levelType(type) || b?.enabled===false || b?.visible===false)continue;
+    const match=String(b?.text || '').trim().match(/^(?:(?:kick\s+)?(?:level|lvl)\.?\s*[:#-]?\s*)?(\d+)$/i);
+    const fields=[b?.level,b?.metadata?.level,b?.count,match?.[1],type.match(/[_-](\d+)$/)?.[1]];
+    for(const n of fields) {
+      if(n==null || n==='')continue;
+      if(!['number','string'].includes(typeof n) || !/^\d+$/.test(String(n)) || !Number.isSafeInteger(+n))return null;
+      if(+n>0)levels.add(+n);
+    }
+  }
+  if(levels.size!==1)return null;
+  const count=[...levels][0];
+  return {type:'level',text:'لول '+count,count};
+}
+function kickLevelFields(badges) {
+  const level=badges.find(b=>b.type==='level')?.count ?? null;
+  return {level,kick_level:level};
+}
+
 function normalizeBadges(rawBadges, {
   channelId,
   senderId,
@@ -94,13 +121,15 @@ function normalizeBadges(rawBadges, {
   const list = [];
   for (const b of Array.isArray(rawBadges) ? rawBadges : []) {
     const type = badgeTypeOf(b);
-    if (!type || seen.has(type)) continue;
+    if (!type || levelType(type) || seen.has(type)) continue;
     seen.add(type);
     const count = typeof b === 'object' && b && Number(b.count) > 1 ? Number(b.count) : undefined;
     const text = (typeof b === 'object' && b?.text ? String(b.text) : BADGE_LABELS[type] || type);
     list.push(count ? { type, text, count } : { type, text });
   }
 
+  const level=kickBadge(Array.isArray(rawBadges)?rawBadges:[]);
+  if(level)list.push(level);
   const bot = isKnownBot(username, senderId, botRow, list);
   if (bot) {
     // A bot never carries the streamer (broadcaster) badge, even if Kick
@@ -133,4 +162,4 @@ function knownBotExclusionSql(column = 'username') {
   return { sql: `LOWER(${column}) NOT IN (${names.map(() => '?').join(', ')})`, params: names };
 }
 
-module.exports = { KNOWN_BOT_NAMES, knownBotExclusionSql, BADGE_LABELS, isKnownBotUsername, isKnownBot, normalizeBadges, normalizeBotName, badgeTypeOf, BOT_ACCOUNT_USERNAMES, isBotAccountUsername, validBotRow, validBotRowForChannel, botIdentityProblem };
+module.exports = { kickLevelFields, KNOWN_BOT_NAMES, knownBotExclusionSql, BADGE_LABELS, isKnownBotUsername, isKnownBot, normalizeBadges, normalizeBotName, badgeTypeOf, BOT_ACCOUNT_USERNAMES, isBotAccountUsername, validBotRow, validBotRowForChannel, botIdentityProblem };

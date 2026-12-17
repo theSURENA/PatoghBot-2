@@ -26,7 +26,7 @@ export function mapChat(items: any[] = []): ChatMessage[] {
       ...(r.guest_streamer ? ['guest'] : []),
     ].filter((t: string, i: number, a: string[]) => a.indexOf(t) === i && !(t === 'streamer' && r.guest_streamer)),
     guestEndorsed: r.guest_endorsed === true,
-    level: typeof r.level === 'number' ? r.level : null,
+    level: Number.isSafeInteger(r.kick_level) && r.kick_level > 0 ? r.kick_level : null,
     pinned: !!r.pinned,
     replyTo: r.reply_to_username ? { username: r.reply_to_username, text: r.reply_to_content || '' } : undefined,
     isCommand: !!r.is_command,
