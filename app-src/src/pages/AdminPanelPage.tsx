@@ -867,14 +867,12 @@ export function AdminPanelPage() {
                 <div className="text-xs text-[var(--text-secondary)]">
                   {adminBotAccountConnected
                     ? 'اکانت ربات به درگاه چت متصل و آماده‌ی پاسخ‌گویی است.'
-                    : 'اتصال مرکزی ربات موقتاً متوقف شده است.'}
+                    : 'هنوز وصل نیست؛ بدون اتصال PATOGHbot دستورها کار نمی‌کنند. دکمه را بزن و با خود حساب PATOGHbot وارد شو.'}
                 </div>
               </div>
-              <SwitchToggle
-                checked={adminBotAccountConnected}
-                onChange={() => void toggleAdminBotAccount()}
-                label="وضعیت اتصال اکانت PATOGHbot"
-              />
+              <GlassButton onClick={() => void toggleAdminBotAccount()}>
+                {adminBotAccountConnected ? 'اتصال دوباره با حساب PATOGHbot' : 'اتصال با حساب PATOGHbot'}
+              </GlassButton>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -887,7 +885,7 @@ export function AdminPanelPage() {
               <div className="glass-panel rounded-xl p-3 space-y-1">
                 <div className="text-[var(--text-muted)]">سرور رله (Relay Gateway)</div>
                 <Bdi mono className="font-bold text-[var(--text-primary)]">
-                  patoghbot-2.fly.dev
+                  patogbot2.vercel.app
                 </Bdi>
               </div>
             </div>

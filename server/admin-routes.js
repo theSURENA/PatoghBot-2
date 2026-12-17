@@ -54,8 +54,26 @@ function clientIp(req) {
 }
 
 function bearerToken(req) {
-  const m = /^Bearer\s+([A-Za-z0-9_-]{24,128})$/.exec(String(req.get('authorization') || '').trim());
+  const m = /^Bearer\s+([A-Za-z0-9._-]{24,512})$/.exec(String(req.get('authorization') || '').trim());
   return m ? m[1] : '';
+}
+// Signed admin session: verifies on any instance (serverless-safe).
+function signAdminSession(expiresAt) {
+  const payload = Buffer.from(JSON.stringify({ actor: 'مالک سایت', exp: expiresAt, nonce: crypto.randomBytes(16).toString('base64url') })).toString('base64url');
+  const sig = crypto.createHmac('sha256', expectedAdminKey()).update('admin-session:' + payload).digest('base64url');
+  return payload + '.' + sig;
+}
+function verifyAdminSession(token) {
+  try {
+    const i = String(token || '').lastIndexOf('.'); if (i <= 0) return null;
+    const payload = token.slice(0, i), sig = token.slice(i + 1);
+    const expected = crypto.createHmac('sha256', expectedAdminKey()).update('admin-session:' + payload).digest('base64url');
+    const a = Buffer.from(sig), b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!data || typeof data.exp !== 'number' || data.exp <= Date.now()) return null;
+    return data;
+  } catch { return null; }
 }
 
 function rejectAdmin(res) {
@@ -89,6 +107,8 @@ function requireAdmin(req, res, next) {
   }
 
   const rawToken = bearerToken(req);
+  const signed = rawToken ? verifyAdminSession(rawToken) : null;
+  if (signed) { req.adminActor = signed.actor || 'مالک سایت'; return next(); }
   if (rawToken) {
     const row = db.prepare('SELECT token, actor, expires_at FROM admin_sessions WHERE token = ?').get(hashToken(rawToken));
     if (row && row.expires_at > Date.now()) {
@@ -126,8 +146,8 @@ router.post('/api/login', loginLimit, (req, res) => {
   }
   const now = Date.now();
   db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').run(now);
-  const rawToken = crypto.randomBytes(32).toString('base64url');
   const expiresAt = now + ADMIN_SESSION_TTL_MS;
+  const rawToken = signAdminSession(expiresAt);
   db.prepare('INSERT INTO admin_sessions (token, actor, created_at, expires_at) VALUES (?, ?, ?, ?)')
     .run(hashToken(rawToken), 'مالک سایت', now, expiresAt);
   adminStore.recordAudit('مالک سایت', 'login_success', 'admin', 'ورود موفق به پنل مدیریت مالک', clientIp(req));

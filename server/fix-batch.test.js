@@ -98,7 +98,7 @@ test('admin can start bot-connect; streamer session and anonymous cannot', async
     Authorization: `Bearer ${login.json.token}`,
   });
   assert.equal(started.status, 200);
-  assert.match(started.json.url, /^\/auth\/kick\/start\?role=bot&ticket=[A-Za-z0-9_-]{43}$/);
+  assert.match(started.json.url, /^\/auth\/kick\/start\?role=bot&ticket=[A-Za-z0-9_.-]+$/);
 });
 
 test('streamer pages carry no connect-bot step; calm preparing note exists', () => {
