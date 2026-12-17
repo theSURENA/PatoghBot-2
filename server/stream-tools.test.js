@@ -216,3 +216,25 @@ test('official v2 Persian livestream pagination and thumbnail shape',async t=>{
   assert.equal(rows.length,2);
   assert.equal(rows[1].thumbnail,'https://example.invalid/preview');
 });
+
+test('per-user grants are read back, apply immediately, block cross-channel updates and revoked sessions',async t=>{
+  const admin=await client(t,805), a=await client(t,805,807), b=await client(t,805,806);
+  for(const id of [806,807])db.prepare("INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES(805,?,?,0)").run(id,'fixture_access_'+id);
+  const before=(await admin('moderators')).data.items;
+  const grants=Object.fromEntries(Object.keys(before[0].permissions).map(k=>[k,false]));
+  const path='moderators/807/access';
+  assert.equal((await a(path,{permissions:grants})).status,403);
+  assert.equal((await admin(path,{permissions:{...grants,chat:1}})).status,400);
+  assert.equal((await (await client(t,804))(path,{permissions:grants})).status,404);
+  assert.equal((await admin(path,{permissions:grants})).status,200);
+  const after=(await (await client(t,805))('moderators')).data.items;
+  assert.deepEqual(after.find(x=>x.kick_user_id===807).permissions,grants);
+  for(const route of ['songs/control','bot/mute','stream/title','chat/say','commands','raffles','points/adjust','donofa/sync','automations/buttons','overlay/token'])
+    assert.equal((await a(route,{})).status,403,route);
+  assert.equal((await b('bot/mute',{muted:true})).status,200);
+  assert.equal((await admin(path,{permissions:{...grants,settings:true}})).status,200);
+  assert.equal((await a('bot/mute',{muted:false})).status,200);
+  assert.equal((await a('songs/control',{action:'pause'})).status,403);
+  db.prepare('DELETE FROM moderators WHERE channel_id=805 AND kick_user_id=807').run();
+  assert.equal((await a('bot/mute',{muted:true})).status,403);
+});

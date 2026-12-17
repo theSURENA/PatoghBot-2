@@ -360,6 +360,7 @@ export interface ObsDockConfig {
 }
 
 export interface ModeratorItem {
+  permissions?: Record<string,boolean>;
   id: string;
   username: string;
   addedAt: string;

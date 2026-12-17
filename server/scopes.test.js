@@ -37,6 +37,7 @@ db.prepare('INSERT INTO channels (id, slug, username, access_token, token_expire
 db.prepare('INSERT INTO bot_account (id, kick_user_id, username, access_token, refresh_token, token_expires_at, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?)')
   .run(778, 'patoghbot', 'bot-token-y', 'bot-refresh-y', now + 3600e3, now);
 const ownerSession = session.createSession(C);
+db.prepare("INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES(?,?,'fixture_access',0)").run(C,4343);
 const moderatorSession = session.createSession(C, 'moderator', 4343);
 
 const app = express();

@@ -156,6 +156,7 @@ function request(method, pathname, token, body) {
 }
 
 const ownerToken = session.createSession(C_ROUTE);
+db.prepare("INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES(?,?,'fixture_access',0)").run(C_ROUTE,555);
 const modToken = session.createSession(C_ROUTE, 'moderator', 555);
 
 test('GET /api/chat/status وضعیت زنده چت و مادریتور را می‌دهد', async () => {

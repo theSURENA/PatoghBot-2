@@ -25,6 +25,7 @@ const now = Date.now();
 db.prepare('INSERT INTO channels (id, slug, username, access_token, token_expires_at, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
   .run(C, 'fictional-chan', 'fictional-chan', 'token-x', now + 3600e3, 'user:read channel:read', now);
 const owner = session.createSession(C);
+db.prepare("INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES(?,?,'fixture_access',0)").run(C,4343);
 const moderator = session.createSession(C, 'moderator', 4343);
 
 const app = express();

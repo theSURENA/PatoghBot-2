@@ -24,6 +24,7 @@ const now = Date.now();
 db.prepare('INSERT INTO channels (id, slug, username, access_token, token_expires_at, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
   .run(C, 'batchchan', 'batchchan', 'token-owner', now + 3600e3, 'user:read channel:read', now);
 const ownerSession = session.createSession(C);
+db.prepare("INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES(?,?,'fixture_access',0)").run(C,5151);
 const moderatorSession = session.createSession(C, 'moderator', 5151);
 
 const DAY = 86400e3;

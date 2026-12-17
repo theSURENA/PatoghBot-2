@@ -93,7 +93,7 @@ export function mapModerators(items: any[] = []): ModeratorItem[] {
   return items.map((m) => ({
     id: String(m.kick_user_id ?? m.id), username: m.username || '',
     displayName: m.username || '', addedAt: m.added_at ? faTime(m.added_at) : '—',
-    canEditCommands: m.edit_commands !== 0, canManageRaffle: m.manage_raffle !== 0, canViewDonations: true,
+    canEditCommands: m.edit_commands !== 0, canManageRaffle: m.manage_raffle !== 0, permissions:m.permissions, canManagePoints:m.permissions?.points !== false,
   } as unknown as ModeratorItem));
 }
 

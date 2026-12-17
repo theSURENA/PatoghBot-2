@@ -364,16 +364,8 @@ function requireChannel(req, res, next) {
   req.moderatorId = sess.role === 'moderator' ? sess.kick_user_id : null;
   next();
 }
-function moderatorLimits(req, res, next) {
-  if (req.role !== 'moderator' || req.method === 'GET') return next();
-  const grants = db.prepare('SELECT edit_commands, manage_raffle FROM moderators WHERE channel_id=? AND kick_user_id=?')
-    .get(req.channel.id, req.moderatorId);
-  if (grants && ((!grants.edit_commands && /^\/(commands|timers|automations)(\/|$)/i.test(req.path)) ||
-      (!grants.manage_raffle && /^\/(raffles|polls)(\/|$)/i.test(req.path)))) {
-    return res.status(403).json({ message: 'صاحب کانال اجازهٔ تغییر این بخش را نداده است.' });
-  }
-  next();
-}
+const moderatorAccess=require('./moderator-access');
+const moderatorLimits=moderatorAccess.guard;
 api.use(requireChannel, moderatorLimits);
 
 // Owner-only is now a SHORT list (item G): moderators have near-owner
@@ -628,6 +620,7 @@ api.get('/me', (req, res) => {
   const settingsRes = readSettings(c.id);
   res.json({
     ...identity,
+    permissions:req.grants,
     channel: { ...identity.channel, plan: plan.id, plan_name: plan.name },
     role: req.role,
     view_as: req.role === 'admin' ? { slug: c.slug } : null,
@@ -687,18 +680,25 @@ api.get('/moderators', requireOwner, (req, res) => {
   res.json({
     items: db.prepare(`SELECT kick_user_id, username, added_at, edit_commands, manage_raffle,
       CASE WHEN telegram_user_id IS NOT NULL THEN 1 ELSE 0 END AS telegram_linked,
-      telegram_linked_at
-      FROM moderators WHERE channel_id = ? ORDER BY added_at`).all(req.channel.id),
+      telegram_linked_at,permissions
+      FROM moderators WHERE channel_id = ? ORDER BY added_at`).all(req.channel.id).map(row=>({...row,permissions:moderatorAccess.grants(row)})),
   });
 });
 
+api.post('/moderators/:id/access',requireOwner,(req,res)=>{
+  const permissions=moderatorAccess.save(req.channel.id,Number(req.params.id),req.body?.permissions);
+  auditReq(req,'moderator_access','مجوزهای فعال مادریتور '+str(req.params.id,24)+' '+Object.keys(permissions).filter(k=>permissions[k]).join(', '));
+  res.json({ok:true,permissions});
+});
 api.post('/moderators', requireOwner, wrap(async (req, res) => {
+  if(req.body.permissions!==undefined)moderatorAccess.validate(req.body.permissions);
   const username = str(req.body.username, 30);
   if (!username) throw httpError(400, 'نام کاربری مادریتور لازم است');
   const found = await kickUserIdOf(username);
   db.prepare('INSERT INTO moderators (channel_id, kick_user_id, username, added_at) VALUES (?, ?, ?, ?) ON CONFLICT(channel_id, kick_user_id) DO NOTHING')
     .run(req.channel.id, found.id, found.slug, Date.now());
-  if (typeof req.body.canEditCommands === 'boolean' && typeof req.body.canManageRaffle === 'boolean') {
+  if(req.body.permissions)moderatorAccess.save(req.channel.id,found.id,req.body.permissions);
+  else if (typeof req.body.canEditCommands === 'boolean' && typeof req.body.canManageRaffle === 'boolean') {
     db.prepare('UPDATE moderators SET edit_commands=?, manage_raffle=? WHERE channel_id=? AND kick_user_id=?')
       .run(+req.body.canEditCommands, +req.body.canManageRaffle, req.channel.id, found.id);
   }
@@ -718,8 +718,10 @@ api.post('/moderators/:kick_user_id/telegram-link', requireOwner, wrap(async (re
 
 api.delete('/moderators/:kick_user_id', requireOwner, (req, res) => {
   const kid = Number(req.params.kick_user_id);
+  db.prepare("DELETE FROM telegram_link_codes WHERE channel_id=? AND role='moderator' AND kick_user_id=?").run(req.channel.id,kid);
   db.prepare('DELETE FROM moderators WHERE channel_id = ? AND kick_user_id = ?').run(req.channel.id, kid);
   db.prepare('DELETE FROM sessions WHERE channel_id = ? AND role = ? AND kick_user_id = ?').run(req.channel.id, 'moderator', kid);
+  realtime.revokeModerator(req.channel.id,kid);
   auditReq(req, 'moderator_remove', `حذف مادریتور ${kid}`);
   res.json({ ok: true });
 });
@@ -2564,12 +2566,12 @@ tg.get('/cockpit', wrap(async (req, res) => {
     channels: req.tgChannels,
     permissions: {
       is_owner: owner,
-      can_edit_title: true,
-      can_edit_category: true,
+      can_edit_title: owner || !!req.grants?.stream,
+      can_edit_category: owner || !!req.grants?.stream,
       can_view_donations: true,
-      can_mute_bot: true,
-      can_pin: true,
-      can_chat: true,
+      can_mute_bot: owner || !!req.grants?.settings,
+      can_pin: owner || !!req.grants?.chat,
+      can_chat: owner || !!req.grants?.chat,
     },
   });
 }));

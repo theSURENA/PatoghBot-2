@@ -394,6 +394,7 @@ if (db.prepare('PRAGMA foreign_key_list(sessions)').all().some((f) => f.table ==
 
 // Migrate columns added to existing user, chat and command tables.
 for (const [table, col] of [
+  ['moderators', 'permissions TEXT'],
   ['moderators', 'edit_commands INTEGER NOT NULL DEFAULT 1'],
   ['moderators', 'manage_raffle INTEGER NOT NULL DEFAULT 1'],
   ['timers', 'rotation INTEGER NOT NULL DEFAULT 0'],

@@ -16,15 +16,19 @@ export function ModeratorsPage() {
   } = usePatogh();
 
   const [username, setUsername] = useState('');
-  const [canCommands, setCanCommands] = useState(true);
-  const [canRaffle, setCanRaffle] = useState(true);
-
+  const labels:Record<string,string>={commands:'دستورها و تایمرها',draws:'قرعه‌کشی، نظرسنجی و صف بیننده',chat:'چت و مدیریت پیام‌ها',stream:'عنوان و بازی',settings:'تنظیمات کانال و ربات',music:'صف و پخش آهنگ',points:'امتیاز، جوایز و اکشن‌ها',donations:'مدیریت حمایت‌ها',automation:'قوانین و اجرای دستی',obs:'مدیریت خروجی و کنترل OBS'};
+  const preset=(value:boolean)=>Object.fromEntries(Object.keys(labels).map(k=>[k,value]));
+  const [permissions,change]=useState<Record<string,boolean>>(()=>preset(false));
+  const [editing,edit]=useState<string>();
+  const [busy,wait]=useState(false);
+  function reset(){setUsername('');edit(undefined);change(preset(false))}
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!await addModerator(username, canCommands, canRaffle)) return;
-    setUsername('');
+    wait(true);
+    const ok=await addModerator(username,permissions.commands,permissions.draws,permissions,editing);
+    wait(false);
+    if(ok)reset();
   };
-
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -38,33 +42,26 @@ export function ModeratorsPage() {
             <form onSubmit={handleAdd} className="space-y-3.5">
               <input
                 type="text"
-                value={username}
+                value={username} disabled={!!editing || busy}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="نام کاربری در چت"
                 dir="ltr"
                 className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-left"
               />
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span>ویرایش دستورها، تایمرها و اتوماسیون</span>
-                  <SwitchToggle
-                    checked={canCommands}
-                    onChange={() => setCanCommands((v) => !v)}
-                    label="ویرایش دستورها"
-                  />
+              <fieldset disabled={busy} className="space-y-3 text-xs">
+                <p>دسترسی‌ها برای تغییرات این کانال هستند. مشاهدهٔ اتاق کنترل و گزارش‌ها برای مادریتور فعال می‌ماند.</p>
+                <div className="flex gap-2">
+                  <GlassButton type="button" onClick={()=>change(preset(false))}>فقط مشاهده</GlassButton>
+                  <GlassButton type="button" onClick={()=>change(preset(true))}>همهٔ مجوزهای مادریتور</GlassButton>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span>اجازه‌ی مدیریت قرعه‌کشی و نظرسنجی و نظرسنجی</span>
-                  <SwitchToggle
-                    checked={canRaffle}
-                    onChange={() => setCanRaffle((v) => !v)}
-                    label="مدیریت قرعه‌کشی و نظرسنجی"
-                  />
-                </div>
-              </div>
-              <AmberButton type="submit" className="w-full text-xs">
-                ثبت یا تغییر دسترسی
-              </AmberButton>
+                {Object.entries(labels).map(([k,label])=><div className="flex items-center justify-between" key={k}>
+                  <span>{label}</span>
+                  <SwitchToggle checked={permissions[k]} onChange={()=>change({...permissions,[k]:!permissions[k]})} label={label}/>
+                </div>)}
+                {permissions.automation && <p>قوانین به مجوز چت و اجرای زنجیره‌های دستی به همهٔ مجوزها نیاز دارد. طراحی زنجیره فقط برای صاحب کانال است.</p>}
+                <AmberButton type="submit" className="w-full text-xs">{editing?'ذخیره دسترسی':'ثبت مادریتور'}</AmberButton>
+                {editing && <GlassButton type="button" onClick={reset}>لغو ویرایش</GlassButton>}
+              </fieldset>
             </form>
           </GlassCard>
 
@@ -102,27 +99,11 @@ export function ModeratorsPage() {
                 >
                   <div className="space-y-1">
                     <div className="font-bold text-sm text-[var(--text-primary)]">
-                      <Bdi>{m.username}</Bdi> <button type="button" className="text-[var(--accent-ink)]" onClick={() => {setUsername(m.username);setCanCommands(m.canEditCommands);setCanRaffle(m.canManageRaffle);window.scrollTo({top:0})}}>ویرایش</button>
+                      <Bdi>{m.username}</Bdi> <button type="button" className="text-[var(--accent-ink)]" onClick={() => {setUsername(m.username);edit(m.id);change(m.permissions || {...preset(true),commands:m.canEditCommands,draws:m.canManageRaffle});window.scrollTo({top:0})}}>ویرایش</button>
                     </div>
                     <div className="flex flex-wrap gap-1.5 text-[10px]">
-                      <span
-                        className={`px-2 py-0.5 rounded-full ${
-                          m.canEditCommands
-                            ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                            : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
-                        }`}
-                      >
-                        دستورها: {m.canEditCommands ? 'مجاز' : 'محدود'}
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full ${
-                          m.canManageRaffle
-                            ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                            : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
-                        }`}
-                      >
-                        قرعه‌کشی: {m.canManageRaffle ? 'مجاز' : 'محدود'}
-                      </span>
+                      {Object.keys(labels).filter(k=>m.permissions?.[k]).map(k=><span key={k} className="px-2 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)]">{labels[k]}</span>)}
+                      {m.permissions && !Object.values(m.permissions).some(Boolean) && <span>فقط مشاهده</span>}
                       <span className="px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] text-[var(--text-muted)]">
                         تاریخ: {m.addedAt}
                       </span>

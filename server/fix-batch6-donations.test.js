@@ -392,6 +392,7 @@ test('داشبورد/کاکپیت: بدون کلید شمارنده‌ها جم�
   donofa.saveKey(6110, 'key-mod-view');
   donofa.ingest(6110, { id: 'mv1', name: 'ModViewFan', amount: 12345, created_at: '2026-12-05T00:00:00Z' }, false);
   const ownerPub = session.createSession(6109);
+  db.prepare("INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES(?,?,'fixture_access',0)").run(6110,777001);
   const modKey = session.createSession(6110, 'moderator', 777001);
   const app = express();
   app.use(express.json());

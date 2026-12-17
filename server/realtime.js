@@ -24,7 +24,7 @@ function parseTgWsAuth(req) {
   if (!verified.ok) return null;
   const access = resolveTelegramAccess(verified.tgUserId, requestedChannelId);
   if (!access.ok) return null;
-  return { channelId: access.channel.id, role: access.role, protocol: authProto };
+  return { channelId: access.channel.id, role: access.role, moderatorId:access.moderatorId, protocol: authProto };
 }
 
 function attach(server) {
@@ -48,7 +48,7 @@ function attach(server) {
         return socket.destroy();
       }
       wss.handleUpgrade(req, socket, head, (ws) => {
-        const client = { ws, channelId: tgAuth.channelId, role: tgAuth.role, alive: true };
+        const client = { ws, channelId: tgAuth.channelId, role: tgAuth.role, moderatorId:tgAuth.moderatorId, alive: true };
         clients.add(client);
         ws.on('pong', () => { client.alive = true; });
         ws.on('close', () => clients.delete(client));
@@ -64,7 +64,7 @@ function attach(server) {
       return socket.destroy();
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
-      const client = { ws, channelId: sess.channel_id, role: sess.role || 'owner', alive: true };
+      const client = { ws, channelId: sess.channel_id, role: sess.role || 'owner', moderatorId:sess.kick_user_id, alive: true };
       clients.add(client);
       ws.on('pong', () => { client.alive = true; });
       ws.on('close', () => clients.delete(client));
@@ -101,4 +101,10 @@ function publish(channelId, type, data) {
   try { require('./widgets').notify(channelId); } catch { /* widgets unavailable: cockpit WS above already delivered */ }
 }
 
-module.exports = { attach, publish };
+function revokeModerator(channelId,userId) {
+  for (const c of clients) if (c.role==='moderator' && c.channelId===channelId && c.moderatorId===userId) {
+    clients.delete(c);
+    c.ws.terminate();
+  }
+}
+module.exports = { attach, publish, revokeModerator };

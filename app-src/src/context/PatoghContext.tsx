@@ -264,7 +264,7 @@ interface PatoghContextValue {
 
   moderators: ModeratorItem[];
   auditLog: AuditLogEntry[];
-  addModerator: (username: string, canEditCommands: boolean, canManageRaffle: boolean) => Promise<boolean>;
+  addModerator: (username: string, canEditCommands: boolean, canManageRaffle: boolean, permissions?:Record<string,boolean>, existingId?:string) => Promise<boolean>;
   removeModerator: (id: string) => Promise<void>;
 
   connections: ConnectionStatus;
@@ -2421,18 +2421,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addModerator = useCallback(
-    async (username: string, canEditCommands: boolean, canManageRaffle: boolean) => {
+    async (username: string, canEditCommands: boolean, canManageRaffle: boolean, permissions?:Record<string,boolean>, existingId?:string) => {
       const clean = username.trim().replace(/^@/, '');
       if (!clean) {
         showToast('نام کاربری مدیر را وارد کنید.', 'error');
         return false;
       }
-      if (session.isDemo && moderators.some((m) => m.username.toLowerCase() === clean.toLowerCase())) {
+      if (!existingId && session.isDemo && moderators.some((m) => m.username.toLowerCase() === clean.toLowerCase())) {
         showToast('این کاربر از قبل مدیر است.', 'error');
         return false;
       }
       const nextMod: ModeratorItem = {
-        id: `mod-${Date.now()}`,
+        id: existingId || `mod-${Date.now()}`, permissions,
         username: clean,
         addedAt: 'امروز',
         canEditCommands,
@@ -2440,20 +2440,22 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         canManagePoints: true,
       };
       if (!session.isDemo) {
-        const res = await patoghApi.addModerator({ username: clean, canEditCommands, canManageRaffle });
-        if (!res.ok || !res.data?.kick_user_id) {
+        const res = existingId
+          ? await requestApi<any>('/api/moderators/'+encodeURIComponent(existingId)+'/access',{method:'POST',body:JSON.stringify({permissions})})
+          : await patoghApi.addModerator({ username: clean, canEditCommands, canManageRaffle, permissions });
+        if (!res.ok || (!existingId && !res.data?.kick_user_id)) {
           showToast(res.error || 'ثبت مدیر تأیید نشد.', 'error');
           return false;
         }
         const read = await patoghApi.getModerators();
-        if (!read.ok || !read.data?.items?.some((m: any) => m.kick_user_id === res.data?.kick_user_id && !!m.edit_commands === canEditCommands && !!m.manage_raffle === canManageRaffle)) {
+        if (!read.ok || !read.data?.items?.some((m: any) => String(m.kick_user_id) === String(existingId || res.data?.kick_user_id) && Object.entries(permissions||{}).every(([key,val])=>m.permissions?.[key]===val) && !!m.edit_commands === canEditCommands && !!m.manage_raffle === canManageRaffle)) {
           showToast('بازخوانی فهرست مدیران تأیید نشد.', 'error');
           return false;
         }
         setModerators(mapModerators(read.data.items));
-      } else setModerators((prev) => [nextMod, ...prev]);
+      } else setModerators((prev) => [nextMod, ...prev.filter(m=>m.id!==existingId)]);
       appendAudit(`${clean} را به عنوان مادریتور اضافه کرد`);
-      showToast(`${clean} به لیست مدیران اضافه شد.`, 'success');
+      showToast(`${clean} با مجوزهای انتخابی ثبت شد.`, 'success');
       return true;
     },
     [appendAudit, moderators, session.isDemo, showToast]

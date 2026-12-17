@@ -807,6 +807,15 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
   const state = db.prepare('SELECT is_live, title, category_name, viewers, started_at FROM live_state WHERE channel_id = ?').get(channelId) || {};
   const live = !!state.is_live;
 
+  const scope = {timer:'commands',addcom:'commands',editcom:'commands',delcom:'commands',
+    shoutout:'chat',pdrops:'draws',queuecmd:'draws',rafflecmd:'draws',pollcmd:'draws',guess:'draws',bet:'draws',
+    songpause:'music',songresume:'music',songstop:'music',songvol:'music',songrequest:'music',songskip:'music'}[command];
+  const access = scope && canUseCommand(channelId,sender,'moderator') && !canUseCommand(channelId,sender,'broadcaster')
+    ? require('./moderator-access').read(channelId,sender.id) : null;
+  if (access && !access[scope]) {
+    if (['bet','guess','pollcmd','rafflecmd','songrequest','songskip'].includes(command)) sender={...sender,badges:[]};
+    else return 'صاحب کانال این دسترسی را نداده است.';
+  }
   if (command === 'shoutout') {
     return shoutoutReply(channelId, sender, settings, args);
   }

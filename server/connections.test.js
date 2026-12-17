@@ -24,6 +24,7 @@ const insert = db.prepare('INSERT INTO channels (id, slug, username, access_toke
 insert.run(A, 'parham', 'parham', 'token-A', now + 3600e3, now);
 insert.run(B, 'shimizu', 'shimizu', 'token-B', now + 3600e3, now);
 const sessions = { [A]: session.createSession(A), [B]: session.createSession(B) };
+db.prepare("INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES(?,?,'fixture_access',0)").run(A,3555);
 const moderatorSession = session.createSession(A, 'moderator', 3555);
 
 const app = express();

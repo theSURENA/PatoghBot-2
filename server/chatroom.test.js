@@ -30,6 +30,7 @@ const CH = 7001;
 db.prepare('INSERT INTO channels (id, slug, username, access_token, token_expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?)')
   .run(CH, 'roomchan', 'roomchan', 'token-roomchan', now + 3600e3, now);
 const ownerToken = session.createSession(CH);
+db.prepare("INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES(?,?,'fixture_access',0)").run(CH,555);
 const modToken = session.createSession(CH, 'moderator', 555);
 
 const app = express();

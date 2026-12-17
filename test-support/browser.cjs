@@ -369,9 +369,10 @@ test('QR approval from a second device, moderator switch and return, dock and ba
   }
   db.prepare('INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES (?,?,?,?)')
     .run(906,905,'fixture-pb-905',Date.now());
+  db.prepare("INSERT INTO moderators(channel_id,kick_user_id,username,added_at) VALUES (905,906,'fixture_access',0)").run();
   let title = 'عنوان اولیه';
   app.use('/api', (req,res,next) => {
-    if (['/me','/moderator/channels','/moderator/switch'].includes(req.path)) return next();
+    if (['/me','/moderator/channels','/moderator/switch'].includes(req.path) || req.path.startsWith('/moderators')) return next();
     if (req.path === '/stream/title') {
       title = req.body.title;
       return res.json({ok:true,title});
@@ -405,6 +406,18 @@ test('QR approval from a second device, moderator switch and return, dock and ba
   await phone.goto(origin+'/app/?code='+code+'#/login');
   await phone.getByRole('button',{name:/تأیید با حساب/}).click();
   await desktop.locator('.studio-home').waitFor();
+  await desktop.goto(origin+'/app/#/moderators');
+  await desktop.getByText('ویرایش',{exact:true}).first().click();
+  await desktop.getByRole('button',{name:'فقط مشاهده',exact:true}).click();
+  await desktop.getByRole('switch',{name:'صف و پخش آهنگ'}).click();
+  await desktop.getByRole('button',{name:'ذخیره دسترسی'}).click();
+  await desktop.getByRole('button',{name:'ثبت مادریتور',exact:true}).waitFor();
+  await desktop.reload();
+  await desktop.getByText('ویرایش',{exact:true}).first().click();
+  assert.equal(await desktop.getByRole('switch',{name:'صف و پخش آهنگ'}).getAttribute('aria-checked'),'true');
+  assert.equal(await desktop.getByRole('switch',{name:'عنوان و بازی'}).getAttribute('aria-checked'),'false');
+  await desktop.goto(origin+'/app/#/dashboard');
+  await desktop.locator(".studio-home").waitFor();
   const switchChannel=async text=>{
     await desktop.getByRole('button',{name:'منوی حساب'}).click();
     await desktop.locator('summary').filter({hasText:'حالت مادریتوری استریمر'}).click();
