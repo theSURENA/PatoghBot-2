@@ -186,12 +186,12 @@ function createQueue(
     return { seq: row.seq, event: JSON.parse(row.payload) };
   }
 
-  function ack(widgetId, seq) {
+  function ack(widgetId, seq, spacing = gap) {
     if (!Number.isSafeInteger(seq)) return false;
     const row = sent.get(widgetId, seq);
     if (!row) return false;
     const time = now();
-    played.run(row.payload, time, widgetId);
+    played.run(row.payload, time + Math.min(90500, Math.max(0, spacing)) - gap, widgetId);
     finish.run('played', time, seq);
     return true;
   }

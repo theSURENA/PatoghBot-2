@@ -46,10 +46,10 @@ async function fixture(t) {
     server.closeAllConnections();
   });
   const origin = 'http://127.0.0.1:' + server.address().port;
-  function client(id, role = 'owner') {
+  function client(id, role = 'owner', kind = 'W00') {
     const cookie = id ? 'pb_session=' + session.createSession(id, role) : '';
     return async (path = '', body, status = 200, headers = {}) => {
-      const res = await fetch(origin + '/api/widget-studio/W00' + path, {
+      const res = await fetch(origin + '/api/widget-studio/' + kind + path, {
         method: body === undefined ? 'GET' : 'POST',
         headers: { Cookie: cookie, 'Content-Type': 'application/json', 'X-Patogh-Widget': '1', ...headers },
         body: JSON.stringify(body),
@@ -212,4 +212,62 @@ test('a live source gets patches, immediate revocation, and a snapshot only with
   const reconnect = await events(rotated.url);
   assert.deepEqual((await reconnect('snapshot')).config, edited);
   assert.ok(legacy.renderConfig(old.token, 'alerts'));
+});
+
+test('catalog and scene retain settings and separate links across fresh owner sessions', async (t) => {
+  const { client } = await fixture(t);
+  const id = channel('CatalogFixture');
+  const links = new Set();
+  for (const [kind] of registry) {
+    const api = client(id, 'owner', kind);
+    const { config, revision } = await api('/open', {});
+    config.title = 'تغییر آزمایشی ' + kind;
+    config.theme = 'T6';
+    if (kind === 'scene')
+      config.layers = [
+        {
+          name: 'هدف',
+          kind: 'W05',
+          config: settings('W05'),
+          x: 20,
+          y: 40,
+          w: 600,
+          h: 120,
+          locked: false,
+          hidden: false,
+          group: 0,
+        },
+      ];
+    await api('/save', { config, revision });
+    const read = await client(id, 'owner', kind)();
+    assert.deepEqual(read.config, config, kind);
+    const { url } = await api('/link', {});
+    assert(!links.has(url));
+    links.add(url);
+  }
+  assert.equal(links.size, 47);
+});
+test('provider delivery feeds the unified source, totals never double count tests or retries', async (t) => {
+  const { client, events } = await fixture(t);
+  const id = channel('EventFixture');
+  const alert = client(id, 'owner', 'W01'),
+    goal = client(id, 'owner', 'W05');
+  await goal('/open', {});
+  await alert('/open', {});
+  const read = await events((await alert('/link', {})).url);
+  await read('snapshot');
+  const triggers = require('./flows/triggers');
+  for (let i = 0; i < 2; i++)
+    triggers.emit(id, 'donation', 'sample', {
+      provider: 'reymit',
+      name: 'بینندهٔ نمونه',
+      amount: 1700,
+      uid: 987,
+    });
+  const { event } = await read('event');
+  assert.equal(event.amount.value, 1700);
+  assert.equal(event.actor.uid, undefined);
+  await goal('/test', { id: require('node:crypto').randomUUID() });
+  assert.equal((await goal()).total, 1700);
+  assert.equal((await alert()).queue.pending, 0);
 });

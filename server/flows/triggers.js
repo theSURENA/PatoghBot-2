@@ -93,6 +93,7 @@ const append = db.prepare(
   'INSERT OR IGNORE INTO flow_chat_inbox(channel,message,data,created) VALUES(?,?,?,?)',
 );
 function capture(channel, key, data) {
+  require('../widget-events').capture(channel,'chat',key,data);
   if (hasChat.get(channel)) append.run(channel, key, JSON.stringify(data), Date.now());
 }
 const dispatchChat = db.transaction(() => {
@@ -103,6 +104,7 @@ const dispatchChat = db.transaction(() => {
   return true;
 });
 function emit(channel, kind, key, data = {}, now = Date.now()) {
+  if (kind !== 'chat') require('../widget-events').capture(channel,kind,key,data,now);
   const query = 'SELECT * FROM flows WHERE channel=? AND enabled=1 AND kind ';
   const rows =
     kind === 'chat'
