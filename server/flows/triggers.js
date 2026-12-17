@@ -1,4 +1,5 @@
 const db = require('../db');
+const engine = require('./engine');
 const { RE2JS } = require('re2js');
 const { normalize } = require('../persian');
 const { httpError } = require('../errors');
@@ -101,7 +102,6 @@ const dispatchChat = db.transaction(() => {
   return true;
 });
 function emit(channel, kind, key, data = {}, now = Date.now()) {
-  const engine = require('./engine');
   const query = 'SELECT * FROM flows WHERE channel=? AND enabled=1 AND kind ';
   const rows =
     kind === 'chat'
@@ -122,7 +122,6 @@ function emit(channel, kind, key, data = {}, now = Date.now()) {
     })();
 }
 function timers(now = Date.now()) {
-  const engine = require('./engine');
   const local = new Date(now + 12600000).toISOString();
   for (const row of db.prepare("SELECT * FROM flows WHERE kind IN ('timer','daily') AND enabled=1").all()) {
     const t = engine.spec(row).trigger;
