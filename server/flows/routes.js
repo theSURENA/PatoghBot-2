@@ -16,6 +16,7 @@ function routes(api, owner, audit) {
       obs: require('./obs').connected(req.channel.id),
     }),
   );
+  r.post('/import', (req, res) => res.json({ draft: require('./model').importDraft(req.body) }));
   r.post('/obs-key', (req, res) => res.json({ key: require('./obs').rotate(req.channel.id) }));
   r.post('/', (req, res) => {
     const id = engine.save(req.channel.id, req.body, req.body?.id);

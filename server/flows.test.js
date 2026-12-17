@@ -311,3 +311,21 @@ test('OBS round trip with a local bridge double, events and revocation', async (
   await assert.rejects(actions.send(c, {}, { type: 'record', on: true }), /OBS/);
   await f.tick(actions);
 });
+test('shared recipes round-trip as disabled drafts, never importing destinations or free text', () => {
+  const { importDraft, validate } = require('./flows/model');
+  for (const { flow } of require('./flows/recipes')) {
+    const draft = importDraft({ ...portable(flow), id: 99, enabled: true });
+    assert.equal(draft.enabled, false);
+    assert.ok(!draft.id);
+    assert.deepEqual(validate(draft).actions, flow.actions);
+  }
+  const draft = importDraft({
+    ...portable(base),
+    actions: [
+      { type: 'webhook', url: 'https://example.invalid/', body: '{}' },
+      { type: 'chat', text: 'خصوصی' },
+    ],
+  });
+  assert.deepEqual(draft.actions, [{ type: 'webhook' }, { type: 'chat' }]);
+  assert.throws(() => validate(draft));
+});

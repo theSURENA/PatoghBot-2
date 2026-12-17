@@ -55,6 +55,19 @@ function validate(input) {
 // free text (including names, URLs and regexes) can contain private data.
 function portable(input) {
   const f = validate(input);
+  const defaults = require('./recipes').map((r) => r.flow);
+  // Only literals shipped as part of public recipes can cross accounts.
+  function publicFields(node, candidates) {
+    const out = {};
+    for (const key of ['text', 'keyword', 'scene']) {
+      if (
+        typeof node[key] === 'string' &&
+        candidates.some((x) => x.type === node.type && x[key] === node[key])
+      )
+        out[key] = node[key];
+    }
+    return out;
+  }
   const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
   function condition(c) {
     if (!c) return null;
@@ -69,7 +82,13 @@ function portable(input) {
     return { op: c.op, ...pick(c, keys[c.op] || []) };
   }
   function action(a) {
-    const out = { type: a.type };
+    const out = {
+      type: a.type,
+      ...publicFields(
+        a,
+        defaults.flatMap((f) => f.actions),
+      ),
+    };
     if (a.type === 'random') out.choices = a.choices.map(action);
     if (a.type === 'sound' && require('../redeem-actions').BUILTIN_SOUNDS.includes(a.url)) out.url = a.url;
     if (a.type === 'points') out.delta = a.delta;
@@ -80,7 +99,13 @@ function portable(input) {
     return out;
   }
   const t = f.trigger;
-  const trigger = pick(t, ['type', 'minimum', 'quiet']);
+  const trigger = {
+    ...pick(t, ['type', 'minimum', 'quiet']),
+    ...publicFields(
+      t,
+      defaults.map((f) => f.trigger),
+    ),
+  };
   if (t.type === 'donation') trigger.provider = t.provider || 'all';
   if (t.type === 'daily') trigger.at = t.at;
   if (t.type === 'timer') trigger.interval = t.interval;
@@ -94,4 +119,33 @@ function portable(input) {
     name: 'قالب واردشده',
   };
 }
-module.exports = { validate, portable, check, integer, string, time };
+
+// Import into an inactive draft only. Discard sender identifiers, endpoints,
+// state and arbitrary strings before the editor can display or resubmit them.
+function importDraft(file) {
+  check(
+    file?.version === 1 && Array.isArray(file.actions) && file.trigger?.type,
+    'نسخه یا ساختار فایل معتبر نیست.',
+  );
+  function hydrate(a, nested = false) {
+    check(a && typeof a.type === 'string');
+    if (a.type === 'random') {
+      check(!nested && Array.isArray(a.choices));
+      return { type: a.type, choices: a.choices.map((choice) => hydrate(choice, true)) };
+    }
+    const sample = { ...a, id: 1, options: ['الف', 'ب'], source: 'نمونه', filter: 'نمونه', body: '{}' };
+    for (const k of ['text', 'keyword', 'scene']) if (!string(sample[k])) sample[k] = 'نمونه';
+    if (!require('../redeem-actions').BUILTIN_SOUNDS.includes(a.url)) sample.url = 'https://example.invalid/';
+    return sample;
+  }
+  const trigger = { ...file.trigger };
+  if (!string(trigger.text)) trigger.text = 'نمونه';
+  return portable({
+    ...file,
+    trigger,
+    name: 'پیش‌نویس',
+    enabled: false,
+    actions: file.actions.map((a) => hydrate(a)),
+  });
+}
+module.exports = { validate, portable, importDraft, check, integer, string, time };
