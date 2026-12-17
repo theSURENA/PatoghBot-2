@@ -158,7 +158,7 @@ function deleteKey(channelId) {
   // Deleting the key purges the stored donation rows and goal cache too —
   // the UI confirm text says so explicitly. Nothing stale may linger and
   // later be mistaken for live data.
-  db.prepare("DELETE FROM donations WHERE channel_id = ? AND source <> 'reymit'").run(channelId);
+  db.prepare("DELETE FROM donations WHERE channel_id = ? AND source = 'donofa'").run(channelId);
   try { db.prepare('DELETE FROM donation_aliases WHERE channel_id = ?').run(channelId); } catch { /* pre-batch19 db */ }
   const s = state.get(channelId);
   if (s) {
@@ -595,6 +595,7 @@ function collapseDonations(rows) {
   for (let i = 0; i < list.length; i += 1) {
     if (consumed.has(i)) continue;
     const a = list[i];
+    if (a.source === 'foreign') { out.push(a); continue; }
     let keep = a;
     for (let j = i + 1; j < list.length; j += 1) {
       if (consumed.has(j)) continue;
@@ -632,7 +633,7 @@ function dedupeDonations(onlyChannelId = null) {
     // threshold and the rest would escape.
     const suspects = new Set();
     {
-      const rows = db.prepare('SELECT * FROM donations WHERE channel_id = ? ORDER BY id').all(channelId);
+      const rows = db.prepare("SELECT * FROM donations WHERE channel_id = ? AND source != 'foreign' ORDER BY id").all(channelId);
       const counterpartOf = (row) => rows.filter((c) => c.id !== row.id
         && donorKey(c.donor) === donorKey(row.donor) && c.amount === row.amount
         && messageCompatible(c.message, row.message)
@@ -652,7 +653,7 @@ function dedupeDonations(onlyChannelId = null) {
       }
     }
     for (;;) {
-      const rows = db.prepare('SELECT * FROM donations WHERE channel_id = ? ORDER BY id').all(channelId);
+      const rows = db.prepare("SELECT * FROM donations WHERE channel_id = ? AND source != 'foreign' ORDER BY id").all(channelId);
       if (rows.length < 2) break;
       const richness = (r) => (msgKey(r.message) ? 4 : 0) + (!isHashId(r.external_id) ? 2 : 0)
         + (r.time_known && r.created_at > 0 ? 1 : 0) - (suspects.has(r.id) ? 10 : 0);
@@ -1006,6 +1007,14 @@ function goalFor(channelId) {
   } else {
     goal = { title: 'هدف دونیت', target: 0, current: local.s, source: 'unconfigured', fetched_at: 0, stale: false };
   }
+  const reymit = require('./reymit');
+  const rg = reymit.hasToken(channelId) && reymit.statusOf(channelId).goal;
+  if (rg && (reymit.platformOf(channelId)==='reymit' || !configured)) goal = {...rg};
+  const primary = goal.source === 'public' ? 'donofa' : goal.source;
+  if (['donofa','reymit'].includes(primary)) {
+    goal.current = Number(goal.current || 0) + localRows.reduce((sum,r) => sum + (r.source===primary ? 0 : Number(r.amount)),0);
+  }
+  goal.approximate = localRows.some(r => r.source === 'foreign');
   goal.configured = configured;
   goal.donations_count_local = local.n;
   goal.donations_total_local = local.s;

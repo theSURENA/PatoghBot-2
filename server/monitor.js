@@ -81,7 +81,7 @@ async function data(token) {
   const st = db.prepare('SELECT * FROM live_state WHERE channel_id = ?').get(channelId) || {};
   // No key → labeled public-page fallback (or explicit unconfigured state);
   // the dock must never show a silently-wrong empty donation card.
-  const storedDonations = donofa.hasKey(channelId) || require('./reymit').hasToken(channelId);
+  const storedDonations = require('./foreign').has(channelId) || donofa.hasKey(channelId) || require('./reymit').hasToken(channelId);
   const pub = storedDonations ? null : await donofa.publicDonations(channelId).catch(() => null);
   const goal = donofa.goalFor(channelId);
   const donofaStatus = donofa.statusOf(channelId);
@@ -106,7 +106,7 @@ async function data(token) {
         ...guest };
     });
   const lastDonation = storedDonations
-    ? donofa.collapseDonations(db.prepare('SELECT id, source, donor, amount, message, created_at, time_known, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT 30').all(channelId))[0] || null
+    ? donofa.collapseDonations(db.prepare('SELECT id, source, donor, amount, message, created_at, time_known, original_amount, currency, rate_toman, rate_source, rate_at, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT 30').all(channelId))[0] || null
     : (pub?.donations?.[0] || null);
   return {
     channel: { slug: ch.slug, username: ch.username },
@@ -115,13 +115,13 @@ async function data(token) {
     category_name: st.category_name || null,
     viewers: st.viewers || 0,
     goal: {
-      title: goal.title, target: goal.target, current: goal.current,
+      title: goal.title, target: goal.target, current: goal.current, approximate:goal.approximate,
       source: goal.source, configured: goal.configured, custom: goal.custom,
       fetched_at: goal.fetched_at, stale: goal.stale, scope_mismatch: goal.scope_mismatch,
     },
     donofa_status: donofaStatus,
     donofa_public: pub,
-    donations_source: donofa.hasKey(channelId) ? 'donofa' : (pub ? 'public' : 'unconfigured'),
+    donations_source: require('./foreign').has(channelId) ? 'mixed' : donofa.hasKey(channelId) ? 'donofa' : (pub ? 'public' : 'unconfigured'),
     events: db.prepare(`SELECT id,type,username,amount,created_at FROM events WHERE channel_id=?
       AND type IN ('sub','renew','gift','raid','kicks') ORDER BY id DESC LIMIT 12`).all(channelId),
     last_donation: lastDonation,

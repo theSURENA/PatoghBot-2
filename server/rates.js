@@ -47,6 +47,8 @@ async function fetchFromNerkhara(timeoutMs) {
   for (const it of list) {
     if (it && it.id && typeof it.price === 'number') {
       items[it.id] = {
+        updated: it.updated_utc ? Date.parse(it.updated_utc.replace(/Z?$/, 'Z')) : undefined,
+        stale: !!data.stale || !!it.stale || (it.unit !== 'IRT' && !(it.unit === 'USDT' && typeof it.price_irt === 'number')),
         price: it.price,
         change_pct: it.change_pct,
         unit: it.unit,

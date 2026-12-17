@@ -321,6 +321,13 @@ try {
   // Widget configs carry design + custom CSS; capped again in widgets.js.
   app.use('/api/widgets', express.json({ limit: '256kb' }));
   app.use(express.json({ limit: '32kb' }));
+  app.post('/hooks/support', rateLimit({windowMs:60000,max:60}), async (req,res,next) => {
+    try {
+      const fx = require('./foreign');
+      const auth = req.headers.authorization;
+      res.json(await fx.record(fx.authorize(auth),req.body,auth));
+    } catch(e) { next(e); }
+  });
   require('./flows/inputs').mount(app,rateLimit({windowMs:60000,max:90}));
   app.get('/api/overlay/redeems', rateLimit({windowMs:60000,max:300}), require('./redeem-source').serve);
   app.get('/api/overlay/events', rateLimit({ windowMs: 60e3, max: 300 }), async (req, res) => {

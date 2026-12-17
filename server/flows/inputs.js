@@ -27,9 +27,7 @@ async function receive(id, auth, body) {
   if (row.kind === 'donation') {
     check(['foreign', 'all'].includes(engine.spec(row).trigger.provider || 'all'));
     check(['usd', 'eur', 'usdt'].includes(body.currency) && Number.isFinite(body.amount) && body.amount > 0);
-    const rate = (await require('../rates').fetchRateItems())?.items?.[body.currency]?.toman;
-    if (!rate) throw httpError(409, 'نرخ تبدیل در دسترس نیست.');
-    data.amount = Math.round(body.amount * rate);
+    data.amount = (await require('../foreign').quote(body.currency.toUpperCase(), String(body.amount))).amount;
     check(integer(data.amount, 1, 1e12));
     data.approximate = true;
     data.provider = 'foreign';

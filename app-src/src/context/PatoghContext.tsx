@@ -921,7 +921,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           hasApiKeyConfigured: !!full.data?.donofa_ready,
           lastSyncedAt: synced?.last_sync_at ? faTime(synced.last_sync_at) : '',
           donofaStatus: synced?.status === 'connected' ? 'connected' : 'pending' }));
-        const goal = (dash?.donation_platform === 'reymit' && dash?.reymit_status?.goal) || dash?.goal || cock?.goal;
+        const goal = dash?.goal || cock?.goal;
         if (goal) setDonationGoal((prev) => ({ ...prev, title: goal.title || prev.title,
           currentAmount: goal.current ?? goal.current_amount ?? goal.amount ?? 0,
           targetAmount: goal.target ?? goal.target_amount ?? prev.targetAmount,
@@ -1021,7 +1021,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       setReports(prev => withLiveCounters(prev, c));
       setPeakViewers(c.peak_viewers ?? data.status.viewers ?? 0);
     }
-    if (data.goal) setDonationGoal(prev => prev.platform === 'reymit' && !data.goal.custom ? prev : ({ ...prev, title: data.goal.title, currentAmount: data.goal.current,
+    if (data.goal) setDonationGoal(prev => ({ ...prev, title: data.goal.title, currentAmount: data.goal.current,
       targetAmount: data.goal.target }));
     const status = data.status;
     setStreamMeta(prev => ({ ...prev, isLive: !!status.is_live, viewers: status.viewers ?? 0,
@@ -2322,7 +2322,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         if (!result.ok || !result.data?.reymit_status?.configured || result.data.reymit_status.error) {
           return showToast(result.error || 'همگام‌سازی ریمیت تأیید نشد.', 'error');
         }
-        const g = result.data.reymit_status.goal;
+        const g = result.data.goal;
         if (result.data.donations) setDonations(mapDonations(result.data.donations));
         if (donationGoal.platform === 'reymit') {
           setDonationGoal(prev=>({...prev, lastSyncedAt:faTime(result.data.synced_at), ...(g ? {title:g.title || prev.title,currentAmount:g.current,targetAmount:g.target} : {})}));

@@ -67,7 +67,8 @@ export function mapDonations(items: any[] = [], streamStartedAt?: number | null)
       id: String(d.id ?? i), donorName: d.donor || d.donorName || 'ناشناس',
       amount: Number(d.amount) || 0, message: d.message || '',
       timestamp: ms ? faTime(ms) : '—', createdAtMs: ms,
-      platform: d.source === 'reymit' ? 'reymit' : 'donofa',
+      currency:d.currency, original_amount:d.original_amount, rate_toman:d.rate_toman, rate_at:d.rate_at, rate_source:d.rate_source,
+      platform: d.source === 'foreign' ? 'foreign' : d.source === 'reymit' ? 'reymit' : 'donofa',
       isCurrentStream: !!(streamStartedAt && ms >= streamStartedAt),
     };
   });

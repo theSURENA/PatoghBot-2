@@ -3,6 +3,7 @@
   const state = document.getElementById('overlayState');
   const token = location.hash.slice(1);
   let eventCursor = null;
+  const original = d => d.currency ? d.original_amount+' '+d.currency+' · حدود ' : '';
   let donationCursor = null;
   let busy = false;
 
@@ -47,8 +48,8 @@
     document.getElementById('overlayGoalTitle').textContent = g.title || 'هدف دونیت';
     const pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
     document.getElementById('overlayGoalNums').textContent = target > 0
-      ? `${faNum(current)} از ${faNum(target)} تومان (${faNum(pct)}٪)`
-      : `${faNum(current)} تومان`;
+      ? `${g.approximate ? "حدود " : ""}${faNum(current)} از ${faNum(target)} تومان (${faNum(pct)}٪)`
+      : `${g.approximate ? "حدود " : ""}${faNum(current)} تومان`;
     document.getElementById('overlayGoalFill').style.width = `${pct}%`;
     const note = document.getElementById('overlayGoalNote');
     note.textContent = data.donations_source === 'public'
@@ -60,7 +61,7 @@
       const li = document.createElement('li');
       const when = d.created_at && d.time_known !== 0 && window.PB && PB.dateTimeText
         ? ` · ${PB.dateTimeText(d.created_at)}` : ' · زمان نامشخص';
-      li.textContent = `${d.donor || 'ناشناس'} — ${faNum(d.amount)} تومان${when}`;
+      li.textContent = `${d.donor || 'ناشناس'} — ${original(d)}${faNum(d.amount)} تومان${when}`;
       return li;
     }));
   }
@@ -81,11 +82,11 @@
       donationCursor = data.donation_cursor;
       data.events.forEach((event) => show(eventTitle(event.type), `${event.username || 'ناشناس'}${event.amount ? ` · ${event.amount}` : ''}`));
       data.donations.forEach((donation) => show(
-        `دونیت از ${donation.donor || 'ناشناس'} · ${Number(donation.amount || 0).toLocaleString('fa-IR')} تومان`,
+        `دونیت از ${donation.donor || 'ناشناس'} · ${original(donation)}${Number(donation.amount || 0).toLocaleString('fa-IR')} تومان`,
         donation.message || '',
       ));
       renderGoal(data);
-      if (data.donofa_status && !data.donofa_status.configured && data.donations_source !== 'public') {
+      if (data.donofa_status && !data.donofa_status.configured && data.donations_source === 'unconfigured') {
         state.textContent = 'کلید دونوفا ثبت نشده — هشدار دونیت فعال نیست.';
         state.hidden = false;
       } else if (data.donations_source === 'public') {

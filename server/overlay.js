@@ -46,27 +46,28 @@ async function data(token, eventCursorValue, donationCursorValue, redeemCursorVa
   const eventScan = eventCursor === null ? [] : db.prepare('SELECT id, type, username, amount, created_at FROM events WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, eventCursor);
   const events = eventScan.filter((e) => ['follow', 'sub', 'renew', 'gift', 'raid', 'kicks'].includes(e.type)
     && e.created_at >= freshSince).slice(0, 10);
-  const donationScan = donationCursor === null ? [] : db.prepare('SELECT id, donor, amount, message, created_at, time_known FROM donations WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, donationCursor);
+  const donationScan = donationCursor === null ? [] : db.prepare('SELECT id, donor, amount, message, created_at, time_known, original_amount, currency, rate_toman, rate_source, rate_at, source FROM donations WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, donationCursor);
   const donations = donationScan.filter((d) => d.time_known && d.created_at >= freshSince).slice(0, 10);
   // Goal + recent list on the overlay too (batch 7): with a key from the
   // stored rows, without a key from the labeled public-page fallback
   // (never ingested, and it never fires alerts — alerts stay key-only,
   // since the public slice cannot prove a donation is new).
   const redeemSlice = redeemActions.runsAfter(channelId, cursor(redeemCursorValue), freshSince);
-  const pub = donofa.hasKey(channelId) ? null : await donofa.publicDonations(channelId).catch(() => null);
+  const stored = donofa.hasKey(channelId) || require('./foreign').has(channelId) || require('./reymit').hasToken(channelId);
+  const pub = stored ? null : await donofa.publicDonations(channelId).catch(() => null);
   const goal = donofa.goalFor(channelId);
   const donofaStatus = donofa.statusOf(channelId);
-  const recentDonations = donofa.hasKey(channelId)
-    ? db.prepare('SELECT donor, amount, message, created_at, time_known, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT 5').all(channelId)
+  const recentDonations = stored
+    ? db.prepare('SELECT donor, amount, message, created_at, time_known, original_amount, currency, rate_toman, rate_source, rate_at, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT 5').all(channelId)
     : (pub?.donations || []).slice(0, 5);
   return {
     // Explicit unconfigured state: without a Donofa key there will never
     // be donation alerts, and the overlay page says so instead of silence.
     donofa_status: { configured: donofaStatus.configured, status: donofaStatus.status },
-    donations_source: donofa.hasKey(channelId) ? 'donofa' : (pub ? 'public' : 'unconfigured'),
+    donations_source: require('./foreign').has(channelId) ? 'mixed' : donofa.hasKey(channelId) ? 'donofa' : (pub ? 'public' : 'unconfigured'),
     donofa_public: pub ? { label: pub.label, fetched_at: pub.fetched_at, stale: pub.stale } : null,
     goal: {
-      title: goal.title, target: goal.target, current: goal.current,
+      title: goal.title, target: goal.target, current: goal.current, approximate:goal.approximate,
       source: goal.source, configured: goal.configured, custom: goal.custom,
       fetched_at: goal.fetched_at, stale: goal.stale,
     },
@@ -76,7 +77,7 @@ async function data(token, eventCursorValue, donationCursorValue, redeemCursorVa
     redeem_runs: redeemSlice.runs,
     redeem_cursor: redeemSlice.cursor,
     event_cursor: eventScan.at(-1)?.id ?? (eventCursor === null ? eventMax : eventCursor),
-    donation_cursor: donationScan.at(-1)?.id ?? (donationCursor === null ? donationMax : donationCursor),
+    donation_cursor: (donations.length===10 ? donations.at(-1).id : donationScan.at(-1)?.id) ?? (donationCursor === null ? donationMax : donationCursor),
   };
 }
 

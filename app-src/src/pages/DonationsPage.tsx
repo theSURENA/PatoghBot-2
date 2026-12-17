@@ -1,3 +1,4 @@
+import {Receipt,ForeignSupport} from '../components/ForeignSupport';
 import { PrivateInput } from '../components/PrivateInput';
 import { SupportLinks } from '../components/SupportLinks';
 import React, { useMemo, useState } from 'react';
@@ -41,7 +42,7 @@ function DonationRow({ don }: { don: DonationRecord }) {
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-bold text-[var(--text-primary)]">{don.donorName}</span>
           <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[10px] font-bold">
-            {don.platform === 'reymit' ? 'ریمیت' : 'دونوفا'}
+            {don.currency ? 'ارزی' : don.platform === 'reymit' ? 'ریمیت' : 'دونوفا'}
           </span>
           <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
             <Clock className="w-3 h-3 text-[var(--accent-ink)]" />
@@ -56,8 +57,8 @@ function DonationRow({ don }: { don: DonationRecord }) {
         </div>
         <p className="text-xs text-[var(--text-secondary)]">{don.message}</p>
       </div>
-      <span className="text-sm font-black text-[var(--accent-ink)] tabular-nums shrink-0">
-        {formatToman(don.amount)}
+      <span className="text-sm font-black text-[var(--accent-ink)] tabular-nums min-w-0">
+        {don.currency ? <Receipt item={don}/> : formatToman(don.amount)}
       </span>
     </div>
   );
@@ -121,7 +122,7 @@ export function DonationsPage() {
 
   return (
     <div className="space-y-6">
-      {!session.isDemo && session.role === 'streamer' && <SupportLinks/>}
+      {!session.isDemo && session.role === 'streamer' && <><ForeignSupport/><SupportLinks/></>}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Goal Editor & Live Progress */}
         <GlassCard className="lg:col-span-6 space-y-4">
@@ -151,7 +152,7 @@ export function DonationsPage() {
               />
             </div>
             <div className="flex justify-between text-xs text-[var(--text-secondary)] tabular-nums">
-              <span>{formatToman(donationGoal.currentAmount)}</span>
+              <span>{donations.some(d=>d.currency) && 'حدود '}{formatToman(donationGoal.currentAmount)}</span>
               <span>هدف: {formatToman(donationGoal.targetAmount)}</span>
             </div>
             <div className="text-[11px] text-[var(--text-muted)]">

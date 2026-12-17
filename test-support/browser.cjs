@@ -463,8 +463,8 @@ test('QR approval from a second device, moderator switch and return, dock and ba
     if (process.env.PB_SCREEN_DIR) await desktop.screenshot({path:process.env.PB_SCREEN_DIR+'/room-'+width+'.png'});
     assert.equal(await desktop.evaluate(()=>document.documentElement.scrollWidth),width);
   }
-  await desktop.getByText('نمایش بج‌ها در چت و داک').click();
-  await desktop.getByLabel('OG',{exact:true}).uncheck();
+  await desktop.locator('summary:visible').filter({hasText:'نمایش بج‌ها در چت و داک'}).first().click();
+  await desktop.getByLabel('OG',{exact:true}).filter({visible:true}).first().uncheck();
   await desktop.reload();
   await desktop.locator('.studio-chat').getByText('تاپ‌چتر').last().waitFor();
   assert.equal(await desktop.locator('.studio-chat').getByText('OG',{exact:true}).count(),1);
@@ -1181,4 +1181,40 @@ test('signed mobile Telegram launches isolate two linked users, unlinked session
     await page.close();
   }
   assert.equal(cookies,0);assert.equal(web,0);
+});
+
+test('foreign support readback on mobile dashboard after refresh', {timeout:35000}, async t=>{
+  const id=-50301,slug='fixture_fx_mobile';
+  db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)').run(id,slug,slug,'fixture',Date.now());
+  require('../server/channels').updateSettings(id,{bot_mod_status:'verified'});
+  t.mock.method(require('../server/rates'),'fetchRateItems',async()=>({items:{usd:{toman:12500}},at:Date.now(),source:'fixture.invalid'}));
+  const app=express();
+  app.use('/app',express.static('public/app'));
+  app.use(express.json());
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/donations') || ['/me','/dashboard','/cockpit'].includes(req.path))return next();
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  page.setDefaultTimeout(8000);
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await page.goto(origin+'/app/#/donations');
+  await page.getByText('ثبت حمایت ارزی',{exact:true}).click();
+  await page.getByPlaceholder('شناسه یکتای رسید').fill('fixture-receipt');
+  await page.getByPlaceholder('مبلغ اصلی').fill('2.15');
+  await page.getByText('ثبت رسید دریافتی').click();
+  await page.getByText(/رسید تأیید شد/).waitFor();
+  await page.reload();
+  await page.getByText('2.15 USD').first().waitFor();
+  await page.goto(origin+'/app/#/dashboard');
+  await page.getByText(/آخرین حمایت ارزی/).waitFor();
+  await page.getByText(/fixture.invalid/).first().waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
 });

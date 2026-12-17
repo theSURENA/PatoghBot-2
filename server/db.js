@@ -188,6 +188,7 @@ CREATE TABLE IF NOT EXISTS timers (
   enabled INTEGER NOT NULL DEFAULT 1,
   last_sent INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS foreign_keys (channel_id INTEGER PRIMARY KEY REFERENCES channels(id) ON DELETE CASCADE, hash TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS donations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel_id INTEGER NOT NULL,
@@ -435,6 +436,12 @@ for (const [table, col] of [
   ['channels', 'plan_expires_at INTEGER'],
   ['channels', 'pro_claimed_at INTEGER'],
   ['donations', 'goal_id TEXT'],
+  ['donations', 'original_amount TEXT'],
+  ['donations', 'currency TEXT'],
+  ['donations', 'rate_toman REAL'],
+  ['donations', 'rate_source TEXT'],
+  ['donations', 'rate_at INTEGER'],
+
   // 0 = the source carried no donation timestamp; created_at is 0 then and
   // the UI says «زمان نامشخص» instead of showing the fetch/connect time.
   ['donations', 'time_known INTEGER NOT NULL DEFAULT 1'],

@@ -10,6 +10,7 @@ const knownBots = require('./known-bots');
 require('./presence'); // initialise the live-minute table for historical dashboards
 const categories = require('./categories');
 const donofa = require('./donofa');
+const foreign = require('./foreign');
 const reymit = require('./reymit');
 const engagement = require('./engagement');
 const reports = require('./reports');
@@ -440,7 +441,7 @@ function countersOf(id, donView = null) {
 // Counters + top donors derived from one donation view, so dashboard,
 // cockpit and Mini App can never disagree with the list they sit beside.
 function donationCounters(id, donView) {
-  if (donofa.hasKey(id) || reymit.hasToken(id)) {
+  if (donofa.hasKey(id) || reymit.hasToken(id) || foreign.has(id)) {
     // Batch 19: collapsed rows only — exact-signature pairs never
     // double-count, even before the cleanup migration has run.
     const rows = donofa.collapseDonations(db.prepare('SELECT donor, amount, message, created_at, time_known, source FROM donations WHERE channel_id = ?').all(id));
@@ -486,7 +487,7 @@ function publicTop(donView) {
 // (keeping the row with the message), then slice — the list can never
 // show the screenshot pairs again, migration or not.
 const recentDonations = (id, limit) => donofa.collapseDonations(
-  db.prepare('SELECT id, donor, amount, message, created_at, time_known, goal_id, source FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT ?')
+  db.prepare('SELECT id, original_amount, currency, rate_toman, rate_source, rate_at, donor, amount, message, created_at, time_known, goal_id, source FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT ?')
     .all(id, Math.max(limit * 3, limit + 20)),
 ).slice(0, limit);
 
@@ -500,9 +501,9 @@ const EVENT_FEED_TYPES = ['follow', 'sub', 'renew', 'gift', 'raid'];
 function recentEvents(id, donView, limit = 20) {
   const donations = donView?.donations_source === 'public'
     ? (donView.donofa_public?.donations || donView.donations || [])
-    : (donofa.hasKey(id) || reymit.hasToken(id)) ? recentDonations(id, limit) : [];
+    : (donofa.hasKey(id) || reymit.hasToken(id) || foreign.has(id)) ? recentDonations(id, limit) : [];
   const donEvents = donations.map((d) => ({
-    type: 'donation', username: d.donor, amount: d.amount, message: d.message || null,
+    type: 'donation', ...(d.currency ? {currency:d.currency,original_amount:d.original_amount,receipt:d.id} : {}), username: d.donor, amount: d.amount, message: d.message || null,
     at: d.time_known === 0 ? 0 : (d.created_at || 0), time_known: d.time_known === 0 ? 0 : 1,
   }));
   const kickEvents = db.prepare(`SELECT type, username, amount, created_at AS at, 1 AS time_known
@@ -512,7 +513,7 @@ function recentEvents(id, donView, limit = 20) {
     .sort((a, b) => (b.time_known - a.time_known) || (b.at - a.at));
   const out = [];
   for (const e of merged) {
-    const dup = out.some((o) => o.type === e.type && o.username === e.username
+    const dup = !e.receipt && out.some((o) => !o.receipt && o.type === e.type && o.username === e.username
       && o.amount === e.amount && e.at && o.at && Math.abs(o.at - e.at) <= 10e3);
     if (!dup) out.push(e);
     if (out.length >= limit) break;
@@ -528,10 +529,11 @@ function recentEvents(id, donView, limit = 20) {
 async function donationView(id, limit) {
   const hasDonofa = donofa.hasKey(id);
   const hasReymit = reymit.hasToken(id);
-  if (hasDonofa || hasReymit) {
+  const fx = foreign.has(id);
+  if (hasDonofa || hasReymit || fx) {
     return {
       donations: recentDonations(id, limit),
-      donations_source: hasDonofa && hasReymit ? 'both' : hasReymit ? 'reymit' : 'donofa',
+      donations_source: fx ? 'mixed' : hasDonofa && hasReymit ? 'both' : hasReymit ? 'reymit' : 'donofa',
       donofa_public: null,
     };
   }
@@ -1233,6 +1235,7 @@ api.post('/reymit/sync', wrap(async (req, res) => {
   res.json({
     ok: true, synced_at: Date.now(),
     reymit_status: reymit.statusOf(id),
+    goal: donofa.goalFor(id),
     donations: recentDonations(id, 20),
   });
 }));
@@ -1401,6 +1404,7 @@ api.get('/dashboard', wrap(async (req, res) => {
   let donofaTopError = null;
   const topList = donView.donations_source === 'public'
     ? publicTop(donView)
+    : foreign.has(id) ? reports.topDonators(id,{limit:10}).items.map(d=>({name:d.donor, amount:d.total}))
     : await donofa.top(id).catch((e) => {
       donofaTopError = e.message || 'خطا در ارتباط با Donofa';
       return [];
@@ -2209,6 +2213,12 @@ api.get('/donations', wrap(async (req, res) => {
 api.post('/donofa/key', requireOwner, donofaKeyLimit, wrap(saveDonofaKey));
 
 // Donation goal override + thanks text + minimum alert amount. goal_target 0 means "use the Donofa goal".
+api.post('/donations/foreign', requireOwner, wrap(async (req,res) => {
+  res.json(await foreign.record(req.channel.id, req.body));
+}));
+api.post('/donations/foreign/key', requireOwner, (req,res) => {
+  res.set('Cache-Control','no-store').json({key:foreign.rotate(req.channel.id)});
+});
 api.get('/donations/links', (req, res) => res.json(channelLinks.linksFor(req.channel.id)));
 api.put('/donations/links', requireOwner, (req, res) => {
   const id = req.channel.id;

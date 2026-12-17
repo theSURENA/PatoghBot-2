@@ -272,7 +272,12 @@ export interface DonationRecord {
   message: string;
   timestamp: string;
   createdAtMs: number;
-  platform: 'donofa' | 'reymit';
+  platform: 'donofa' | 'reymit' | 'foreign';
+  currency?: string;
+  original_amount?: string;
+  rate_toman?: number;
+  rate_at?: number;
+  rate_source?: string;
   isCurrentStream?: boolean;
 }
 

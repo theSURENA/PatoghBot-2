@@ -163,7 +163,7 @@ async function notifyChannel(id, donation) {
   if (!chatId || !adminStore.isFlagEnabled('telegram_bot')) return;
   const slug = getChannel(id).slug;
   await send(chatId, donation
-    ? `دونیت برای ${slug} از ${donation.donor}، ${donation.amount} تومان\n${donation.message || ''}`
+    ? `دونیت برای ${slug} از ${donation.donor}، ${donation.currency ? donation.original_amount+' '+donation.currency+' · حدود ' : ''}${donation.amount} تومان\n${donation.message || ''}`
     : `پخش زندهٔ ${slug} شروع شد.`);
 }
 

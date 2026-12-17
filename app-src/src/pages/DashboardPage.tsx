@@ -1,3 +1,4 @@
+import {Receipt} from '../components/ForeignSupport';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useMemo, useState } from 'react';
 import {
@@ -70,6 +71,10 @@ export function DashboardPage() {
         </div>
         <AmberButton onClick={() => setPage('cockpit')}>اتاق کنترل <ArrowLeft size={18}/></AmberButton>
       </div>
+      {donations.some(d=>d.currency) && <section className="glass-panel rounded-2xl p-4">
+        <h3>آخرین حمایت ارزی · مجموع‌ها با تبدیل تقریبی</h3>
+        <Receipt item={donations.find(d=>d.currency)}/>
+      </section>}
       {!session.isDemo && !backendReachable &&
         <SurfaceState compact kind="error" title="اطلاعات کانال در دسترس نیست." onAction={() => location.reload()}/>}
       {session.missingScopes && <a href="/auth/kick/start" className="block glass-panel rounded-xl p-4">بعضی دسترسی‌ها ناقص است. برای تکمیل اتصال کلیک کنید.</a>}
