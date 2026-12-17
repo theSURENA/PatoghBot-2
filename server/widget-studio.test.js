@@ -379,3 +379,31 @@ test('profile theme is inherited live without replacing saved settings or source
   assert.deepEqual((await api()).config, original.config);
   assert.equal((await api('/link', {})).url, url);
 });
+test('profile transfer exports no credentials or custom scripts and cannot overwrite existing sources', async (t) => {
+  const { client } = await fixture(t);
+  const a = channel('CopySource'),
+    b = channel('CopyTarget');
+  const api = client(a, 'owner', 'W32'),
+    other = client(b, 'owner', 'W05');
+  const { config, revision } = await api('/open', {});
+  await api('/save', {
+    config: { ...config, customJs: 'Patogh.render.text("private")', title: 'نمونه' },
+    revision,
+  });
+  const { url } = await api('/link', {});
+  await client(a, 'owner', 'W05')('/open', {});
+  const saved = await other('/open', {});
+  const old = (await other('/link', {})).url;
+  const out = await client(a, 'owner', 'profiles')('/export');
+  assert.equal(JSON.stringify(out).includes(url.split('#')[1]), false);
+  assert.equal(JSON.stringify(out).includes('private'), false);
+  const copy = client(b, 'owner', 'profiles');
+  await client(b, 'moderator', 'profiles')('/import', out, 403);
+  const result = await copy('/import', out);
+  assert.deepEqual(result.added, ['W32']);
+  assert.deepEqual(result.kept, ['W05']);
+  assert.deepEqual((await other()).config, saved.config);
+  assert.equal((await other('/link', {})).url, old);
+  assert.equal((await client(b, 'owner', 'W32')()).config.title, 'نمونه');
+  assert.deepEqual((await copy('/import', out)).added, []);
+});

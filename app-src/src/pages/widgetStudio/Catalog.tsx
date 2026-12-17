@@ -1,3 +1,4 @@
+import { Profiles, Health, ChatBox } from './Tools';
 import { turn, winner as win } from '../../../../public/widget-engine/interactions.mjs';
 import { requestApi } from '../../api/client';
 import React, { useState, useRef, useEffect } from 'react';
@@ -510,6 +511,9 @@ export function Special({ studio: s }: { studio: Studio }) {
         </small>
       )}
       {k === 'W32' && <p>کد و سبک سفارشی را در زبانهٔ رفتار وارد کنید.</p>}
+      {k === 'W38' && <ChatBox blocked={s.demo} />}
+      {k === 'W45' && <Profiles blocked={s.demo || s.dirty} />}
+      {k === 'W44' && <Health blocked={s.demo} />}
       {k === 'W44' && (
         <p>
           {s.offline

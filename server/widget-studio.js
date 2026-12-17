@@ -314,6 +314,74 @@ studio.use((req, res, next) => {
     throw httpError(400, 'درخواست معتبر نیست.');
   next();
 });
+// Profile copies include only validated configuration. Tokens, media handles,
+// audience data, private snippets and service state never leave their account.
+function portable(kind, config) {
+  const clean = settings(kind, config, true);
+  clean.customJs = '';
+  clean.customCss = '';
+  for (const rule of Object.values(clean.rules || {})) {
+    rule.media = '';
+    rule.audio = '';
+  }
+  for (const layer of clean.layers || []) layer.config = portable(layer.kind, layer.config);
+  return clean;
+}
+studio.get('/profiles/export', ready, (req, res) => {
+  const rows = db
+    .prepare('SELECT kind,config FROM widget_sources WHERE channel_id=? AND deleted_at IS NULL ORDER BY kind')
+    .all(req.channel.id);
+  const widgets = rows
+    .filter((r) => registry.has(r.kind))
+    .map((r) => ({ kind: r.kind, config: portable(r.kind, settings(r.kind, JSON.parse(r.config))) }));
+  res.json({ version: 1, widgets });
+});
+studio.post('/profiles/import', ready, (req, res) => {
+  const { widgets, version } = req.body || {};
+  if (version !== 1 || !Array.isArray(widgets) || widgets.length > registry.size || !widgets.length)
+    throw httpError(400, 'پروندهٔ پروفایل معتبر نیست.');
+  const added = [],
+    kept = [];
+  let rows;
+  try {
+    rows = widgets.map(({ kind, config }) => ({ kind, config: portable(kind, config) }));
+    if (new Set(rows.map((w) => w.kind)).size !== rows.length) throw Error();
+  } catch {
+    throw httpError(400, 'پروفایل با تنظیمات پشتیبانی‌شده هم‌خوان نیست.');
+  }
+  const insert = db.prepare(
+    'INSERT INTO widget_sources(id,channel_id,kind,config,revision,updated_at) VALUES(?,?,?,?,1,?)',
+  );
+  db.transaction(() => {
+    for (const { kind, config } of rows) {
+      // Never replace a live, deleted or unpublished source on a profile transfer.
+      if (read(req.channel.id, kind)) {
+        kept.push(kind);
+        continue;
+      }
+      insert.run(randomUUID(), req.channel.id, kind, JSON.stringify(config), Date.now());
+      added.push(kind);
+    }
+  }).immediate();
+  if (added.includes('W45')) refreshProfile(req.channel.id);
+  res.json({ added, kept });
+});
+studio.get('/diagnostics/health', ready, (req, res) => {
+  const rows = db
+    .prepare(
+      'SELECT id,kind,last_seen,token_hash FROM widget_sources WHERE channel_id=? AND deleted_at IS NULL',
+    )
+    .all(req.channel.id);
+  res.json({
+    items: rows.map((row) => ({
+      kind: row.kind,
+      connected: !!listeners.get(row.id)?.size,
+      linked: !!row.token_hash,
+      lastSeen: row.last_seen,
+      queue: queue.status(row.id),
+    })),
+  });
+});
 studio.use(
   '/:kind',
   (req, res, next) => {

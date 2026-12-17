@@ -12,7 +12,7 @@ const { api } = require('../server/routes');
 
 test(
   'W00 recovery and rotation, 45 catalog previews, saved goal and composite source',
-  { timeout: 100000 },
+  { timeout: process.env.WIDGET_CHECK_CATALOG ? 300000 : 100000 },
   async (t) => {
     const name = 'DemoStreamer';
     const id = db
@@ -221,5 +221,51 @@ test(
       await frame.locator('main[data-kind="' + kind + '"]').waitFor({ state: 'attached' });
     }
     assert.deepEqual(errors, []);
+    if (process.env.WIDGET_CHECK_CATALOG) {
+      await source.close();
+      const originPath = origin + '/app/#/widgets?source=';
+      const tab = await browser.newPage({ viewport: { width: 720, height: 400 } });
+      tab.on('pageerror', (e) => errors.push(e.message));
+      const stats = [];
+      for (let i = 1; i <= 45; i++) {
+        const kind = 'W' + String(i).padStart(2, '0');
+        const apiURL = origin + '/api/widget-studio/' + kind;
+        const write = async (path, body = {}) => {
+          const result = await page
+            .context()
+            .request.post(apiURL + path, { headers: { 'X-Patogh-Widget': '1' }, data: body });
+          assert.equal(result.status(), 200, kind + ' ' + path);
+          return result.json();
+        };
+        const { config, revision } = await write('/open');
+        config.title = 'نسخهٔ آزمایشی ' + i;
+        config.theme = 'T' + (2 + (i % 21));
+        await write('/save', { revision, config });
+        const { url } = await write('/link');
+        await tab.goto(origin + url);
+        const frame = tab.locator('main[data-kind="' + kind + '"]');
+        await frame.waitFor({ state: 'attached', timeout: 6000 });
+        await write('/test', { id: require('crypto').randomUUID(), event: 'donation' });
+        await tab.locator('b:not([hidden])').waitFor({ state: 'attached', timeout: 5000 });
+        if (process.env.WIDGET_SHOTS && [1, 5, 9, 11, 17, 19, 20, 34].includes(i)) {
+          await tab.waitForTimeout(550);
+          await tab.screenshot({
+            path: process.env.WIDGET_SHOTS + '/' + kind + '.png',
+            omitBackground: true,
+          });
+        }
+        await tab.reload();
+        await frame.waitFor({ state: 'attached', timeout: 6000 });
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(originPath + kind);
+        await page.reload();
+        await button('داده').click();
+        assert.equal(await studio.getByLabel('عنوان پیام').inputValue(), config.title, kind);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        assert.equal(overflow, 0, kind);
+        assert.deepEqual(errors, [], kind);
+        console.log(kind, 'save, TEST, source reload and mobile readback OK');
+      }
+    }
   },
 );
