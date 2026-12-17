@@ -77,33 +77,38 @@ async function handle(req, res) {
 
   // Acknowledge first; Kick retries slowly when a delivery is slow. PROCESSED_BEFORE_PARSE keeps
   // the id reserved now, so a repeat delivered while this one is still running is ignored.
-  db.prepare('INSERT OR IGNORE INTO processed_webhooks (message_id, created_at) VALUES (?, ?)').run(id, Date.now());
+  if (!db.prepare('INSERT OR IGNORE INTO processed_webhooks (message_id, created_at) VALUES (?, ?)').run(id, Date.now()).changes) return res.status(204).end();
   res.status(204).end();
 
   try {
-    await dispatch(type, payload);
+    await dispatch(type, payload, id);
   } catch (e) {
     log('error', 'webhook', `${type}: ${e.message}`);
   }
 }
 
-async function dispatch(type, p) {
+async function dispatch(type, p, delivery) {
   const broadcaster = p.broadcaster?.user_id;
   if (!broadcaster) return;
   const channel = getChannel(broadcaster);
   if (!channel) return;
   switch (type) {
     case 'chat.message.sent': return onChat(channel, p);
-    case 'channel.followed': return addEvent(channel.id, 'follow', p.follower?.username || 'ناشناس');
-    case 'channel.subscription.new': return addEvent(channel.id, 'sub', p.subscriber?.username || 'ناشناس', Number(p.duration) || 1);
-    case 'channel.subscription.renewal': return addEvent(channel.id, 'renew', p.subscriber?.username || 'ناشناس');
+    case 'channel.followed': return addEvent(channel.id,'follow',p.follower?.username || 'ناشناس',0,p.follower,delivery);
+    case 'channel.subscription.new':
+    case 'channel.subscription.renewal':
+      return addEvent(channel.id,type.endsWith('.new')?'sub':'renew',p.subscriber?.username || 'ناشناس',Number(p.duration)||1,p.subscriber,delivery);
     case 'channel.subscription.gifts': {
       const n = Array.isArray(p.giftees) ? p.giftees.length : 1;
-      return addEvent(channel.id, 'gift', p.gifter?.is_anonymous ? 'ناشناس' : p.gifter?.username || 'ناشناس', n);
+      const user=p.gifter?.is_anonymous ? null : p.gifter;
+      return addEvent(channel.id,'gift',user?.username || 'ناشناس',n,user,delivery);
     }
     case 'channel.reward.redemption.updated': return onRewardRedemption(channel, p);
     case 'moderation.banned': return addEvent(channel.id, 'ban', p.banned_user?.username || 'ناشناس');
-    case 'kicks.gifted': return addEvent(channel.id, 'kicks', p.sender?.username || 'ناشناس', Number(p.gift?.amount) || 0);
+    case 'kicks.gifted': {
+      const user=p.sender?.is_anonymous || p.is_anonymous || p.gift?.is_anonymous ? null : p.sender;
+      return addEvent(channel.id,'kicks',user?.username || 'ناشناس',Number(p.gift?.amount)||0,user,delivery);
+    }
     case 'livestream.status.updated': return onStatus(channel, p);
     case 'livestream.metadata.updated': return onMetadata(channel, p);
     default: return undefined;
@@ -145,16 +150,22 @@ function onRewardRedemption(channel, p) {
   realtime.publish(channel.id, 'channel_points', { at: Date.now() });
 }
 
-function addEvent(channelId, type, username, amount = 0) {
+function addEvent(channelId, type, username, amount = 0, user, delivery) {
   const at = Date.now();
   // Exact repeat within 10s = a redelivery the message-id guard missed,
   // not two events. (Processed-webhook ids already dedupe the normal path.)
   const dup = db.prepare('SELECT 1 FROM events WHERE channel_id = ? AND type = ? AND username = ? AND amount = ? AND created_at >= ?')
     .get(channelId, type, username, amount, at - 10e3);
+  // Keep the compact feed's de-duplication, but never merge two distinct signed deliveries in flows.
+  if (['follow','sub','renew','gift','kicks'].includes(type) && (delivery || !dup)) {
+    const uid=Number(user?.user_id);
+    require('./flows/triggers').emit(channelId,type,delivery || at+':'+username,{
+      name:username,amount,uid:Number.isSafeInteger(uid)&&uid>0?uid:null,
+      badges:['sub','renew'].includes(type)?['subscriber']:[],
+    });
+  }
   if (dup) return;
   db.prepare('INSERT INTO events (channel_id, type, username, amount, created_at) VALUES (?, ?, ?, ?, ?)').run(channelId, type, username, amount, at);
-  if (['follow','sub','renew','gift'].includes(type))
-    require('./flows/triggers').emit(channelId,type,at+':'+username,{name:username,amount});
   realtime.publish(channelId, 'event', { type, username, amount, at });
 }
 

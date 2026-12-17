@@ -107,7 +107,7 @@ export function TestPanel({
   const [sample, change] = useState({
     message: t.text || (t.type === 'link' ? 'https://example.org' : 'درود'),
     reward: t.reward || 'جایزه',
-    amount: Math.max(t.type === 'donation' ? t.minimum || 0 : 0, 50000),
+    amount: Math.max(t.type==='raid'?0:t.minimum || 0,t.type==='donation'?50000:1),
     viewers: Math.max(t.minimum && t.type === 'raid' ? t.minimum : 0, 10),
     role: 'viewer',
     live: true,
@@ -179,7 +179,7 @@ export function TestPanel({
           <input value={sample.reward} onChange={(e) => update('reward', e.target.value)} />
         </label>
         <label>
-          مبلغ به تومان
+          {t.type==='donation'?'مبلغ به تومان':t.type==='redeem'?'هزینهٔ چنل‌پوینت':t.type==='kicks'?'تعداد کیکس':['sub','renew'].includes(t.type)?'مدت اشتراک به ماه':'تعداد'}
           <input
             type="number"
             min={0}

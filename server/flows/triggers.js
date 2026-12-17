@@ -10,6 +10,7 @@ const types = [
   'sub',
   'renew',
   'gift',
+  'kicks',
   'raid',
   'redeem',
   'donation',

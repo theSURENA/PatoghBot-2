@@ -375,3 +375,22 @@ test('shared recipes round-trip as disabled drafts, never importing destinations
   assert.deepEqual(draft.actions, [{ type: 'webhook' }, { type: 'chat' }]);
   assert.throws(() => validate(draft));
 });
+
+test('distinct signed events retain actors and thresholds without exposing anonymous gifts',async()=>{
+  const webhook=require('./webhooks');
+  const channel=c+1;
+  const broadcaster={user_id:channel};
+  const sender={user_id:uid,username:'fixture_flow_actor'};
+  const make=(type,minimum=0)=>f.save(channel,{...base,trigger:{type,minimum},actions:[{type:'add'}]});
+  const sub=make('sub',2),gift=make('kicks',5);
+  for(const key of ['fixture-sub-a','fixture-sub-b','fixture-sub-b'])
+    await webhook.dispatch('channel.subscription.new',{broadcaster,subscriber:sender,duration:2},key);
+  await webhook.dispatch('kicks.gifted',{broadcaster,sender,gift:{amount:1}},'fixture-small');
+  await webhook.dispatch('kicks.gifted',{broadcaster,sender:{...sender,is_anonymous:true},gift:{amount:5}},'fixture-hidden');
+  const runs=id=>db.prepare('SELECT status FROM flow_runs WHERE flow=? ORDER BY id').all(id).map(r=>r.status);
+  assert.deepEqual(runs(sub),['queued','queued']);
+  assert.deepEqual(runs(gift),['skipped','queued']);
+  while (await f.tick(require('./flows/actions'))) {}
+  assert.equal(JSON.parse(f.get(channel,sub).state).members[0].uid,uid);
+  assert.deepEqual(JSON.parse(f.get(channel,gift).state).members,[]);
+});

@@ -14,6 +14,7 @@ export const events: Record<string, string> = {
   sub: 'اشتراک',
   renew: 'تمدید اشتراک',
   gift: 'اشتراک هدیه',
+  kicks: 'هدیهٔ Kicks',
   raid: 'رید با وب‌هوک',
   live: 'شروع پخش',
   offline: 'پایان پخش',
@@ -273,6 +274,10 @@ function Trigger(props: Edit) {
         </>
       )}
       {t === 'redeem' && field('عنوان یا شناسهٔ جایزه (خالی برای همه)', 'reward')}
+      {t === 'kicks' && field('حداقل تعداد کیکس','minimum','number')}
+      {t === 'gift' && field('حداقل تعداد اشتراک هدیه','minimum','number')}
+      {['sub','renew'].includes(t) && field('حداقل مدت اشتراک به ماه','minimum','number')}
+      {t === 'redeem' && field('حداقل هزینهٔ چنل‌پوینت','minimum','number')}
       {t === 'raid' && field('حداقل تعداد بیننده', 'minimum', 'number')}
       {t === 'timer' && field('هر چند ثانیه (حداقل ۱۰)', 'interval', 'number')}
       {t === 'daily' && field('زمان به وقت تهران', 'at', 'time')}
@@ -297,6 +302,7 @@ function Trigger(props: Edit) {
           sub: 'بیننده عضو کانال شد.',
           renew: 'بیننده عضویت خود را تمدید کرد.',
           gift: 'بیننده یک اشتراک هدیه داد.',
+          kicks: fa(v.minimum || 1) + ' کیکس دریافت شد.',
           live: 'پخش زندهٔ تازه شروع شد.',
           offline: 'پخش زنده تمام شد.',
           first: 'بیننده برای اولین بار پیام فرستاد.',
