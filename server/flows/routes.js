@@ -6,7 +6,7 @@ function routes(api,owner,audit){
  const r=Router()
  api.use('/automations/flows',owner,r)
  r.use((req,res,next)=>{res.set('Cache-Control','private, no-store');next()})
- r.get('/',(req,res)=>res.json({items:engine.list(req.channel.id),obs:require('./obs').connected(req.channel.id)}))
+ r.get('/',(req,res)=>res.json({recipes:require('./recipes'),items:engine.list(req.channel.id),obs:require('./obs').connected(req.channel.id)}))
  r.post('/obs-key',(req,res)=>res.json({key:require('./obs').rotate(req.channel.id)}))
  r.post('/',(req,res)=>{
  const id=engine.save(req.channel.id,req.body,req.body?.id)

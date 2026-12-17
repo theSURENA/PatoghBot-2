@@ -120,3 +120,13 @@ test('structured webhook, random actions, portable templates and local destinati
  await f.tick(actions);await f.tick(actions)
  assert.equal(row(run).status,'done',row(run).trace)
 })
+test('all Persian recipes save on a second channel and preview without effects',()=>{
+ const recipes=require('./flows/recipes')
+ assert.equal(recipes.length,11)
+ for(const {flow} of recipes){
+ const id=f.save(c+1,flow)
+ assert.ok(f.preview(c+1,id,{amount:200000,viewers:12,uid:c+1},actions).length)
+ assert.deepEqual(f.list(c+1).find(i=>i.id===id).actions,flow.actions)
+ assert.equal(f.list(c).some(i=>i.id===id),false)
+ }
+})
