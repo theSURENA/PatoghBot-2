@@ -342,10 +342,11 @@ try {
       latest_winner: latest?.winner_username || null, latest_title: latest?.title || null });
   });
   app.get('/api/redeem-media/:id', rateLimit({ windowMs: 60e3, max: 300 }), (req, res) => {
-    const media = require('./redeem-actions').mediaById(req.params.id);
+    const speech = require('./db').prepare("SELECT data, 'audio/wav' AS mime FROM flow_audio WHERE id=? AND created>?").get(req.params.id,Date.now()-300000);
+    const media = speech || require('./redeem-actions').mediaById(req.params.id);
     if (!media) return res.status(404).json({ error: 'not_found' });
     res.setHeader('Content-Type', media.mime);
-    res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+    res.setHeader('Cache-Control', speech?'private, no-store':'public, max-age=86400, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     return res.send(media.data);
   });

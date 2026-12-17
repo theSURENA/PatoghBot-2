@@ -94,3 +94,29 @@ test('AND/OR/NOT use actual grants, log every leaf, and include midnight Tehran'
  assert.ok(require('./flows/conditions').evaluate({op:'time',from:'23:30',to:'00:30'},{now:Date.UTC(2026,0,1,20,30),trace:[]}))
  assert.throws(()=>f.save(c,{...base,condition:{op:'not',items:[]}}))
 })
+const actions=require('./flows/actions')
+test('dry run does not enqueue overlay, real OBS failure refunds only this chain',async()=>{
+ const id=f.save(c,{...base,actions:[{type:'text',text:'درود {name}'},{type:'points',delta:-3},{type:'scene',scene:'استراحت'}]})
+ const data={name:'بیننده',uid}
+ const before=points.getBalance(c,uid).points
+ assert.equal(f.preview(c,id,data,actions).find(t=>t.label==='text').note,'درود بیننده')
+ assert.equal(db.prepare('SELECT count(*) n FROM redeem_action_runs').get().n,0)
+ const run=f.send(c,id,'obs',data)
+ for(let i=0;i<3;i++)await f.tick(actions)
+ assert.equal(row(run).status,'failed')
+ assert.match(row(run).trace,/OBS/)
+ assert.equal(db.prepare('SELECT count(*) n FROM redeem_action_runs').get().n,1)
+ assert.equal(points.getBalance(c,uid).points,before)
+})
+test('structured webhook, random actions, portable templates and local destinations',async()=>{
+ const a={type:'webhook',url:'https://example.invalid/fixture',body:'{"msg":"{message}"}'}
+ const message='"\n{}'
+ assert.deepEqual(JSON.parse(actions.bodyFor(a,{message})),{msg:message})
+ assert.throws(()=>f.save(c,{...base,actions:[{...a,url:'https://localhost'}]}))
+ const copy=portable({...base,actions:[{type:'random',choices:[a,{type:'chat',text:'خصوصی'}]}]})
+ assert.doesNotMatch(JSON.stringify(copy),/خصوصی|fixture|message/)
+ const id=f.save(c,{...base,actions:[{type:'poll',text:'ادامه؟',options:['آری','خیر']},{type:'raffle',text:'دور نخست',keyword:'شرکت'}]})
+ const run=f.send(c,id,'games')
+ await f.tick(actions);await f.tick(actions)
+ assert.equal(row(run).status,'done',row(run).trace)
+})

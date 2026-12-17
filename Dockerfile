@@ -4,7 +4,7 @@ WORKDIR /app
 
 # better-sqlite3 uses a prebuilt binary when available; the toolchain is a fallback.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends python3 make g++ \
+ && apt-get install -y --no-install-recommends python3 make g++ espeak-ng \
  && rm -rf /var/lib/apt/lists/*
 
 COPY package.json ./

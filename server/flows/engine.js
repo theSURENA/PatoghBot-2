@@ -144,7 +144,7 @@ function fail(run,error){
 function enqueue(row,key,e,now=Date.now()){
  const r=db.prepare("INSERT OR IGNORE INTO flow_runs(flow,event,created,due,status,trace) VALUES(?,?,?,?,'queued','[]')").run(row.id,hash(key),now,now)
  if(!r.changes)return
- const run={id:r.lastInsertRowid,trace:[],p:{channel:row.channel,e:{...e},actions:spec(row).actions,i:0,debit:0}}
+ const run={id:r.lastInsertRowid,trace:[],p:{channel:row.channel,e:{...e},actions:spec(row).actions.map(require('./actions').choose),i:0,debit:0}}
  if(evaluate(row,run.p.e,now,run.trace))finish(run,'queued',now)
  else finish(run,'skipped')
  return run.id
@@ -200,7 +200,7 @@ function preview(channel,id,data,adapter){
  const row=get(channel,id),now=Date.now(),e=context(channel,data)
  if(evaluate(row,e,now,trace)){
  const p={e,debit:0}
- for(const a of spec(row).actions){
+ for(const a of spec(row).actions.map(require('./actions').choose)){
  try{
  if(a.type!=='delay'&&!adapter?.handles(a)&&!adapter?.external(a))local(row,p,a,now)
  trace.push({label:a.type,ok:true,note:adapter?.describe(a,e)??a.seconds??a.delta})

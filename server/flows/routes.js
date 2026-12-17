@@ -38,7 +38,7 @@ function routes(api,owner,audit){
  const {channel,id}=req.flow
  const {real,confirmation,key,amount,viewers,message}=req.body||{}
  const data={name:'بیننده',amount:integer(amount,0,1e12)?amount:0,viewers:integer(viewers)?viewers:1,message:string(message)?message:'درود',reward:'جایزه'}
- if(!real)return res.json({trace:engine.preview(channel,id,data)})
+ if(!real)return res.json({trace:engine.preview(channel,id,data,require('./actions'))})
  check(confirmation==='EXECUTE'&&string(key,80),'تست واقعی نیاز به تأیید دارد.')
  audit(req,'automation','آزمایش واقعی فلو')
  res.json({run:engine.send(channel,id,'test:'+key,data,true)})

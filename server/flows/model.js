@@ -13,7 +13,11 @@ function validateAction(a,nested=false){
  case 'points':check(integer(a.delta,-1000000)&&a.delta!==0);break
  case 'switch':check(typeof a.on==='boolean');break
  case 'add':case 'remove':case 'draw':case 'reset':break
- default:throw httpError(400,'عملیات شناخته نشد.')
+ case 'random':
+ check(!nested&&Array.isArray(a.choices)&&a.choices.length>1&&a.choices.length<=12)
+ a.choices.forEach(choice=>validateAction(choice,true));break
+ default:require('./actions').validate(a)
+ 
  }
 }
 function validate(input){
