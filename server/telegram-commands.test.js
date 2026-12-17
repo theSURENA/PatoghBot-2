@@ -86,3 +86,22 @@ test('گزارش پایان استریم از جلسه‌ی تمام‌شده س
   assert.match(report, /فالو: 1/);
   assert.match(report, /50000 تومان/);
 });
+
+test('private moderator commands recheck permissions and reject unrelated group members',async()=>{
+  const uid=880051;
+  db.prepare("INSERT INTO moderators(channel_id,kick_user_id,username,telegram_user_id,added_at) VALUES(?,?,'fixture_mod_mobile',?,0)").run(CHANNEL,uid,String(uid));
+  const access=require('./moderator-access');
+  const permissions=access.read(CHANNEL,uid);
+  sent.length=0;
+  access.save(CHANNEL,uid,{...permissions,settings:false});
+  await telegram.handle(uid,'/pause');
+  assert.match(sent.pop(),/دسترسی/);
+  access.save(CHANNEL,uid,{...permissions,settings:true});
+  await telegram.handle(uid,'/pause');
+  assert.match(sent.pop(),/سکوت/);
+  await telegram.handle(uid,'/resume');
+  assert.match(sent.pop(),/حرف/);
+  db.prepare('UPDATE telegram_links SET chat_id=?, owner_tg_user_id=? WHERE channel_id=?').run('-880011','880010',CHANNEL);
+  await telegram.handle(-880011,'/pause',{fromUserId:880012,chatType:'group'});
+  assert.match(sent.pop(),/مجوز/);
+});

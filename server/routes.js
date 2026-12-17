@@ -823,6 +823,11 @@ api.post('/logout', (req, res) => {
 });
 
 // Telegram is linked per streamer: a one-time deep link binds one private chat or group to this channel only.
+api.get('/telegram/launch',wrap(async (req,res)=>{
+  const bot=await telegram.botUsername();
+  if(!bot)throw httpError(503,'نشانی ربات در دسترس نیست.');
+  res.json({url:'https://t.me/'+bot+'?startapp'});
+}));
 api.get('/telegram', (req, res) => {
   const info = telegram.linkInfo(req.channel.id);
   res.json({
@@ -2530,6 +2535,25 @@ function auditTg(req, action, details = '') {
   audit.record(req.channel.id, a.actor, a.role, action, details);
 }
 
+tg.post('/moderation/bans',requireNotViewOnly,wrap(async (req,res)=>{
+  const uid=Number(req.body?.user_id);
+  if (!db.prepare('SELECT 1 FROM chat_messages WHERE channel_id=? AND sender_id=?').get(req.channel.id,uid))
+    throw httpError(400,'پیام این کاربر در کانال پیدا نشد.');
+  await moderation.ban(req.channel.id,uid,{duration:5},req.role==='moderator'?{as:'moderator',moderatorId:req.moderatorId}:{});
+  auditTg(req,'chat_ban','محدودیت پنج‌دقیقه‌ای از تلگرام');
+  res.json({ok:true});
+}));
+tg.post('/songs/control',(req,res)=>{
+  requireSongs(req);
+  const action=req.body?.action;
+  if (!['pause','resume','skip'].includes(action)) throw httpError(400,'فرمان پخش معتبر نیست.');
+  if(songs.currentOf(req.channel.id)?.id!==req.body?.id)throw httpError(409,'قطعه عوض شده است. دوباره همگام کنید.');
+  const result=songs.control(req.channel.id,action);
+  auditTg(req,'music',action);
+  realtime.publish(req.channel.id,'songs',result.view);
+  res.json(result);
+});
+
 tg.put('/telegram/preferences', requireOwner, saveTelegramPreferences);
 
 function quickSettings(settings) {
@@ -2565,6 +2589,7 @@ tg.get('/cockpit', wrap(async (req, res) => {
     tg_user: req.tgUser,
     channels: req.tgChannels,
     permissions: {
+      ...req.grants,
       is_owner: owner,
       can_edit_title: owner || !!req.grants?.stream,
       can_edit_category: owner || !!req.grants?.stream,

@@ -1,3 +1,4 @@
+import {miniRoute,miniSession,signedLaunch} from '../api/miniSession';
 import { discoverRoom, saveRoom } from '../api/chatroom';
 import { useStudioCommands } from './useStudioCommands';
 import { spaStepsToServer, serverStepsToSpa } from '../api/rewardSteps';
@@ -411,6 +412,7 @@ function getInitialPage(): AppPage {
   const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
   if (cleanPath === '/obs-monitor' || cleanPath === '/monitor.html') return 'obs-monitor';
   if (cleanPath === '/raffle-overlay') return 'raffle-overlay';
+  if (miniRoute()) return 'miniapp';
   if (cleanPath === '/miniapp' || cleanPath === '/tg' || cleanPath === '/cockpit-tg.html') return 'miniapp';
   if (document.documentElement.dataset.management === 'true') {
     return 'admin';
@@ -654,6 +656,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setPage = useCallback((p: AppPage) => {
+    if(p==='miniapp'){window.location.assign('/miniapp');return;}
+    if(miniRoute())return;
     if (document.documentElement.dataset.management === 'true' && p !== 'admin') {
       window.location.assign(p === 'landing' ? '/' : '/app/#/' + p);
       return;
@@ -671,6 +675,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const onRouteChange = () => {
+      if((getInitialPage()==='miniapp')!==(page==='miniapp')){location.reload();return}
       setPageState(getInitialPage());
     };
     window.addEventListener('hashchange', onRouteChange);
@@ -716,7 +721,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     setTopDonorPeriodState(period);
   }, []);
   useEffect(() => {
-    if (session.isDemo || !session.authenticated) return;
+    if (page==="miniapp" || session.isDemo || !session.authenticated) return;
     let cancelled = false;
     setDonorState('loading');
     patoghApi.getTopDonors(topDonorPeriod, 10).then((res) => {
@@ -750,6 +755,52 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }
     async function bootstrap() {
       setSessionUnavailable(false);
+      if (page==='miniapp') {
+        setHasActiveSession(false);
+        const init=signedLaunch();
+        miniSession.init=init;
+        miniSession.error='';
+        window.Telegram?.WebApp?.ready?.();
+        if(!init)return;
+        let result=await miniAppApi.getBootstrap(init);
+        if(cancelled)return;
+        let requested=0;
+        try{
+          requested=Number(sessionStorage.getItem('patogh-mini-next'));
+          sessionStorage.removeItem('patogh-mini-next');
+        }catch{/* open the server-selected channel when storage is disabled */}
+        if(requested && result.data?.channels?.some((c:any)=>c.channel_id===requested)){
+          miniSession.channel=requested;
+          result=await miniAppApi.getBootstrap(init);
+          if(cancelled)return;
+        }
+        const cock=result.data;
+        if(!result.ok || !cock?.status || !cock.channel?.slug || !cock.channel.id || !['owner','moderator'].includes(cock.role)){
+          miniSession.error=result.error || 'دریافت اتاق کنترل تأیید نشد.';
+          return;
+        }
+        miniSession.channel=cock.channel.id;
+        miniSession.links=cock.channels;
+        miniSession.grants=cock.permissions || {};
+        resetPreview();
+        applyMiniAppStatus(cock);
+        setBackendReachable(true); setHasActiveSession(true);
+        setSettings(prev => ({ ...prev, ...cock.quick_settings }));
+        setTelegramConfig({ ...telegramDefaults, ...cock.telegram_preferences, connected: !!cock.permissions?.is_owner });
+        if (!cock.chat) setChatMessages([]);
+        setEvents(mapEvents(cock.events || []));
+        setDonations(mapDonations(cock.donations || [], cock.status?.started_at || null));
+        if (cock.goal) setDonationGoal((prev) => ({ ...prev, title: cock.goal.title || prev.title,
+          currentAmount: cock.goal.current ?? cock.goal.current_amount ?? 0,
+          targetAmount: cock.goal.target ?? cock.goal.target_amount ?? prev.targetAmount }));
+        setStreamMeta((prev) => ({ ...prev, isLive: !!cock.status?.is_live,
+          viewers: cock.status?.viewers ?? cock.counters?.viewers ?? 0,
+          title: cock.status?.title || '', category: cock.status?.category_name || '' }));
+        const slug=cock.channel.slug;
+        setSession({authenticated:true,isDemo:false,role:cock.role==='moderator'?'moderator':'streamer',
+          channel:slug,displayName:slug,avatarInitials:slug.slice(0,2),plan:'free'} as UserSession);
+        return;
+      }
       const [meRes, statusRes, yaldaRes, announcementRes] = await Promise.all([
         patoghApi.getMe(),
         patoghApi.getStatus(),
@@ -782,36 +833,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
       // Management never needs a streamer bootstrap or its preview slices.
       if (page === 'admin') return;
-
-      // Telegram Mini App: real initData flow (no web session needed).
-      const tgInitData = (window as any).Telegram?.WebApp?.initData || '';
-      if (tgInitData) {
-        try {
-          const tgRes = await fetch('/api/tg/cockpit', { headers: { 'X-Telegram-Init-Data': tgInitData } });
-          if (tgRes.ok) {
-            const cock: any = await tgRes.json();
-            if (cancelled) return;
-            resetPreview();
-            applyMiniAppStatus(cock);
-            setBackendReachable(true); setHasActiveSession(true);
-            setSettings(prev => ({ ...prev, ...cock.quick_settings }));
-            setTelegramConfig({ ...telegramDefaults, ...cock.telegram_preferences, connected: !!cock.permissions?.is_owner });
-            if (!cock.chat) setChatMessages([]);
-            setEvents(mapEvents(cock.events || []));
-            setDonations(mapDonations(cock.donations || [], cock.status?.started_at || null));
-            if (cock.goal) setDonationGoal((prev) => ({ ...prev, title: cock.goal.title || prev.title,
-              currentAmount: cock.goal.current ?? cock.goal.current_amount ?? 0,
-              targetAmount: cock.goal.target ?? cock.goal.target_amount ?? prev.targetAmount }));
-            setStreamMeta((prev) => ({ ...prev, isLive: !!cock.status?.is_live,
-              viewers: cock.status?.viewers ?? cock.counters?.viewers ?? 0,
-              title: cock.status?.title || '', category: cock.status?.category_name || '' }));
-            const slug = cock.channel?.slug || 'streamer';
-            setSession({ authenticated: true, isDemo: false, role: 'streamer', channel: slug,
-              displayName: slug, avatarInitials: slug.slice(0, 2).toUpperCase(), plan: 'free' } as UserSession);
-            return;
-          }
-        } catch { /* fall through to web session */ }
-      }
 
       if (!meRes.ok || typeof meRes.data?.authenticated !== 'boolean') {
         setSessionUnavailable(true);
@@ -859,7 +880,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           avatarInitials: slug.slice(0, 2).toUpperCase(),
           plan: planId === 'pro' ? 'pro' : 'free',
         } as UserSession);
-        if (full.ok && full.data?.channel?.id && full.data.settings && !full.data.settings_error && full.data.channel.slug === slug && !tgInitData) {
+        if (full.ok && full.data?.channel?.id && full.data.settings && !full.data.settings_error && full.data.channel.slug === slug) {
           setWebChannel({ id: full.data.channel.id, slug, owner: full.data.role === 'owner' });
         }
         if (full.data?.settings && !full.data.settings_error) {
@@ -1047,8 +1068,17 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       lastRefreshAt = Date.now();
       try {
       if (tgInit) {
-        const { data } = await miniAppApi.getBootstrap(tgInit);
-        if (stopped || !data?.status) return;
+        const { data,status,error } = await miniAppApi.getBootstrap(tgInit);
+        if(stopped)return;
+        if(status===401 || status===403 || (data && data.channel?.id!==miniSession.channel)){
+          miniSession.error=error || 'دسترسی کانال تغییر کرد.';
+          setHasActiveSession(false);
+          setSession(prev=>({...prev,authenticated:false,channel:''}));
+          setChatMessages([]);setDonations([]);setEvents([]);
+          return;
+        }
+        if(!data?.status){setBackendReachable(false);return}
+        setBackendReachable(true);
         applyMiniAppStatus(data);
         return;
       }

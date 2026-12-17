@@ -1,3 +1,4 @@
+import {miniSession} from './miniSession.ts';
 import type { CommandRow, TimerRow, StudioList, StudioSave } from './studio';
 import type {
   AppNotification,
@@ -74,9 +75,13 @@ async function performRequest<T>(
       ...((options.headers as Record<string, string>) || {}),
     };
 
+    const mini=path.startsWith('/api/tg/');
+    if (miniSession.init && !mini && !['/api/status','/api/yalda/status','/api/announcement'].includes(path))
+      return {ok:false,data:null,status:403,error:'این گزینه در مینی‌اپ در دسترس نیست.'};
+    if(mini && miniSession.channel) headers['X-Channel-Id']=String(miniSession.channel);
     const res = await fetch(`${API_BASE_URL}${path}`, {
       ...options,
-      credentials: 'include',
+      credentials: mini || miniSession.init ? 'omit' : 'include',
       signal: controller.signal,
       headers,
     });

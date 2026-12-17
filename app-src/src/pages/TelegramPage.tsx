@@ -1,3 +1,4 @@
+import {requestApi} from '../api/client';
 import { PrivateInput } from '../components/PrivateInput';
 import { TelegramLink } from '../components/TelegramLink';
 import React, { useState } from 'react';
@@ -16,14 +17,18 @@ export function TelegramPage() {
     updateTelegramConfig,
     session,
     sendTelegramTest,
-    setPage,
+
     showToast,
   } = usePatogh();
 
   const [handleInput, setHandleInput] = useState(telegramConfig.handle);
-  const miniAppUrl =
-    typeof window !== 'undefined' ? `${window.location.origin}/#/miniapp` : '/#/miniapp';
-
+  const [miniAppUrl,launch]=useState('');
+  React.useEffect(()=>{
+    if(session.isDemo)return;
+    void requestApi<{url:string}>('/api/telegram/launch').then(r=>{
+      if(r.ok && r.data?.url?.startsWith('https://t.me/'))launch(r.data.url);
+    });
+  },[session.isDemo]);
   const handleCopyMiniApp = async () => {
     try {
       await navigator.clipboard.writeText(miniAppUrl);
@@ -84,9 +89,7 @@ export function TelegramPage() {
                 مدیریت سریع اتاق کنترل، چت زنده، دونیت‌ها و قرعه‌کشی از داخل گوشی
               </p>
             </div>
-            <GlassButton onClick={() => setPage('miniapp')} className="text-xs shrink-0">
-              باز کردن مینی‌اپ
-            </GlassButton>
+            {miniAppUrl?<a className="glass-btn rounded-xl px-3 py-2" rel="noreferrer" href={miniAppUrl}>باز کردن مینی‌اپ در تلگرام</a>:<span>از منوی ربات، اتاق کنترل را باز کنید.</span>}
           </div>
 
           <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
@@ -97,7 +100,7 @@ export function TelegramPage() {
               value={miniAppUrl}
               className="glass-input flex-1 rounded-xl px-3 py-1.5 text-[11px] text-left font-mono"
             />
-            <GlassButton onClick={() => void handleCopyMiniApp()} className="min-h-[32px] px-3 py-1 text-[11px]">
+            <GlassButton disabled={!miniAppUrl} onClick={() => void handleCopyMiniApp()} className="min-h-[32px] px-3 py-1 text-[11px]">
               <Copy className="w-3.5 h-3.5" />
               کپی لینک
             </GlassButton>
@@ -111,7 +114,7 @@ export function TelegramPage() {
               دستورهای سریع مدیریتی در چت ربات تلگرام
             </div>
             <div className="text-[11px] text-[var(--text-muted)]">
-              اجازه به دستورهای <Bdi mono>/status</Bdi>، <Bdi mono>/raffle</Bdi> و ارسال پیام به چت کانال
+              اجازه به دستورهای <Bdi mono>/status</Bdi>، <Bdi mono>/queue</Bdi>، <Bdi mono>/skip</Bdi>، <Bdi mono>/musicpause</Bdi>، <Bdi mono>/musicresume</Bdi> و ارسال پیام به چت کانال
             </div>
           </div>
           <SwitchToggle

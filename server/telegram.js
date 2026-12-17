@@ -41,7 +41,13 @@ function miniAppUrl() {
       return '';
     }
   };
-  return usable(explicit) || usable(config.publicUrl ? `${config.publicUrl}/cockpit-tg.html` : '');
+  const target=usable(explicit) || usable(config.publicUrl ? `${config.publicUrl}/cockpit-tg.html` : '');
+  if(!target)return '';
+  const url=new URL(target);
+  if (url.hash.includes('miniapp') || ['/','/app','/app/'].includes(url.pathname)) {
+    url.hash='';url.pathname='/miniapp';
+  }
+  return url.toString();
 }
 
 async function configureMenuButton() {
@@ -204,7 +210,7 @@ function statusReport(channel) {
   ].join('\n');
 }
 
-const HELP = 'دستورها: /status /live /title /category /say /addsong /queue /delete /pause /resume /stats /week /help';
+const HELP = 'دستورها: /status /live /title /category /say /addsong /queue /skip /musicpause /musicresume /delete /pause /resume /stats /week /help';
 
 // One-time code for one streamer (or linked moderator).
 // Deep link t.me/<bot>?start=<code> or group /start@<bot> <code> binds the chat or moderator Telegram ID to that channel.
@@ -301,7 +307,28 @@ async function handle(chatId, text, meta = {}) {
   }
   if (name === '/help') return send(chatId, HELP);
 
-  const channel = linkedChannel(chatId);
+  const actor=String(meta.fromUserId || (isPrivate ? chatId : ''));
+  let channel = linkedChannel(chatId);
+  let mod=null;
+  if(!channel && isPrivate) {
+    const links=db.prepare('SELECT channel_id,kick_user_id FROM moderators WHERE telegram_user_id=?').all(actor);
+    if(links.length>1)return send(chatId,'برای تعیین کانال، اتاق کنترل را باز کنید.',cockpitMarkup());
+    if(links.length===1){mod=links[0];channel=getChannel(mod.channel_id);}
+  }
+  if(channel && !isPrivate){
+    const owner=db.prepare('SELECT owner_tg_user_id FROM telegram_links WHERE channel_id=?').get(channel.id);
+    if(!actor || actor!==String(owner?.owner_tg_user_id)){
+      mod=db.prepare('SELECT kick_user_id FROM moderators WHERE channel_id=? AND telegram_user_id=?').get(channel.id,actor);
+      if(!mod && (owner?.owner_tg_user_id || !['/status','/help'].includes(name)))
+        return send(chatId,'برای این کانال مجوز ندارید.');
+    }
+  }
+  if(channel && mod){
+    const scope={'/title':'stream','/category':'stream','/say':'chat','/delete':'chat','/addsong':'music','/skip':'music',
+      '/musicpause':'music','/musicresume':'music','/pause':'settings','/resume':'settings'}[name];
+    const access=require('./moderator-access').read(channel.id,mod.kick_user_id);
+    if(!access || (scope && !access[scope]))return send(chatId,'صاحب کانال این دسترسی را نداده است.');
+  }
   if (!channel) {
     log('warn', 'telegram', 'دستور از چت بدون اتصال رد شد');
     return send(chatId, 'این چت به هیچ کانالی وصل نیست. از صفحه اتصال‌های PatoghBot کد اتصال بگیرید.');
@@ -350,7 +377,7 @@ async function handle(chatId, text, meta = {}) {
       }
       case '/delete': {
         if (!arg) return send(chatId, 'شناسه پیام را بعد از دستور بنویسید: /delete شناسه');
-        await bot.remove(id, arg.trim());
+        await bot.remove(id, arg.trim(),mod?{as:'moderator',moderatorId:mod.kick_user_id}:{});
         return send(chatId, 'پیام حذف شد');
       }
       case '/addsong': {
@@ -363,6 +390,15 @@ async function handle(chatId, text, meta = {}) {
         return send(chatId, r.now_playing
           ? `در حال پخش: ${r.song.title}`
           : `به صف آهنگ اضافه شد (جایگاه ${r.position}): ${r.song.title}`);
+      }
+      case '/skip':
+      case '/musicpause':
+      case '/musicresume': {
+        const music=require('./songs');
+        if (!isFeatureEnabled(getSettings(id),'song_queue') || !music.currentOf(id))return send(chatId,'آهنگ فعالی وجود ندارد.');
+        const result=music.control(id,{'/skip':'skip','/musicpause':'pause','/musicresume':'resume'}[name]);
+        realtime.publish(id,'songs',result.view);
+        return send(chatId,result.view.current ? (result.view.paused?'مکث · ':'قطعهٔ فعلی · ')+result.view.current.title : 'صف تمام شد.');
       }
       case '/queue': {
         if (!isFeatureEnabled(getSettings(id), 'song_queue')) return send(chatId, 'صف آهنگ در حال حاضر غیرفعال است.');

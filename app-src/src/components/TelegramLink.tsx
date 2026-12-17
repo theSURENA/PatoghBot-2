@@ -4,11 +4,11 @@ import { usePatogh } from '../context/PatoghContext';
 import { AmberButton, GlassButton } from './ui/GlassPrimitives';
 
 export function TelegramLink() {
-  const { showToast, sendTelegramTest } = usePatogh();
+  const { session, showToast, sendTelegramTest } = usePatogh();
   const [url, setUrl] = useState('');
   async function link() {
     setUrl('');
-    const result = await requestApi<{ url: string }>('/api/telegram/link', { method: 'POST' });
+    const result = await requestApi<{ url: string }>(session.role==='moderator'?'/api/moderator/telegram-link':'/api/telegram/link', { method: 'POST' });
     if (!result.ok || !result.data?.url?.startsWith('https://t.me/')) {
       showToast(result.error || 'لینک اتصال دریافت نشد.', 'error');
       return;

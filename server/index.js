@@ -19,9 +19,10 @@ app.set('trust proxy', true);
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  const scriptSrc = req.path === '/cockpit-tg.html' ? "script-src 'self' https://telegram.org" : "script-src 'self'";
+  const miniPage = require('./mini-entry').paths.includes(req.path);
+  const scriptSrc = miniPage ? "script-src 'self' https://telegram.org" : "script-src 'self'";
   const isWidgetPage = req.path === '/widgets' || req.path.startsWith('/widgets/') || req.path.startsWith('/widget/');
-  const isAppPage = req.path === app.locals.managementEntry || req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
+  const isAppPage = miniPage || ['/monitor.html','/obs-monitor','/raffle-overlay'].includes(req.path) || req.path === app.locals.managementEntry || req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
   const styleSrc = (isWidgetPage || isAppPage) ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
   const fontSrc = (isWidgetPage || isAppPage) ? "font-src 'self' data: https://fonts.gstatic.com" : "font-src 'self'";
   const chatFrame = isAppPage ? "frame-src 'self' https://kick.com; " : '';
@@ -224,8 +225,9 @@ const LEGACY_TO_SPA = {
 };
 app.use((req, res, next) => {
   if (req.method !== 'GET') return next();
+  if (require('./mini-entry').paths.includes(req.path)) return require('./mini-entry').serve(SPA_SHELL,res,next);
   if (req.path === '/' || req.path === '/app' || req.path === '/app/'
-    || req.path === '/cockpit-tg.html' || req.path === '/miniapp' || req.path === '/tg'
+    // Telegram aliases '/cockpit-tg.html', '/miniapp', '/tg' are served above.
     || req.path === '/monitor.html' || req.path === '/obs-monitor'
     || req.path === '/raffle-overlay') {
     return res.sendFile(SPA_SHELL);

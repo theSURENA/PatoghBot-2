@@ -1,3 +1,5 @@
+import {channelPost} from '../api/client';
+import {miniSession} from '../api/miniSession';
 import { ManualFlows } from './automations/ManualFlows';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -62,7 +64,7 @@ const QUICK_CATEGORIES = ['Just Chatting', 'Counter-Strike 2', 'Valorant', 'GTA 
 export function TelegramMiniAppPage() {
   const {
     session,
-    setPage,
+    nowPlaying,
     showToast,
     chatMessages,
     sendChatMessage,
@@ -70,7 +72,7 @@ export function TelegramMiniAppPage() {
     deleteChatMessage,
     timeoutChatUser,
     quickCommands,
-    triggerTestAlert,
+
     applyMiniAppStatus,
     streamMeta,
     toggleStreamLive,
@@ -94,6 +96,7 @@ export function TelegramMiniAppPage() {
     backendReachable,
   } = usePatogh();
 
+  const [music,setMusic]=useState<{id:number;title:string;paused:boolean}|null>(null);
   const [tab, setTab] = useState<MiniTab>('cockpit');
   const [chatFilter, setChatFilter] = useState<MiniChatFilter>('all');
   const [msgText, setMsgText] = useState('');
@@ -175,7 +178,8 @@ export function TelegramMiniAppPage() {
     setMiniSyncError(null);
     const res = await miniAppApi.getBootstrap(tgPalette.initData);
     setMiniSyncing(false);
-    if (res.ok && res.data?.status) {
+    if (res.ok && res.data?.channel?.id===miniSession.channel && res.data?.status) {
+      setMusic(res.data.songs?.current ? {...res.data.songs.current,paused:res.data.songs.paused}:null);
       applyMiniAppStatus(res.data);
       setMiniDataSource('live');
       triggerTelegramHaptic('success');
@@ -183,7 +187,7 @@ export function TelegramMiniAppPage() {
     } else {
       setMiniDataSource(backendReachable ? 'live' : 'fallback');
       setMiniSyncError(
-        res.error ? 'ارتباط مستقیم با سرور مینی‌اپ برقرار نشد؛ حالت هماهنگ با پنل فعال است.' : null
+        res.error || 'دریافت داده انجام نشد.'
       );
     }
   }, [applyMiniAppStatus, backendReachable, showToast, tgPalette.initData]);
@@ -193,7 +197,8 @@ export function TelegramMiniAppPage() {
     async function initialSync() {
       const res = await miniAppApi.getBootstrap(tgPalette.initData);
       if (!active) return;
-      if (res.ok && res.data) {
+      if (res.ok && res.data?.channel?.id===miniSession.channel) {
+        setMusic(res.data.songs?.current ? {...res.data.songs.current,paused:res.data.songs.paused}:null);
         setMiniDataSource('live');
       }
     }
@@ -201,7 +206,7 @@ export function TelegramMiniAppPage() {
     return () => {
       active = false;
     };
-  }, [tgPalette.initData]);
+  }, [tgPalette.initData,nowPlaying?.id]);
 
   const pinnedMessage = useMemo(
     () => chatMessages.find((m) => m.pinned && !m.deleted) ?? null,
@@ -377,18 +382,28 @@ export function TelegramMiniAppPage() {
             type="button"
             onClick={() => {
               triggerTelegramHaptic('tap');
-              setPage('cockpit');
+              handleTabSwitch('cockpit');
             }}
             className="glass-btn min-h-[44px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <ArrowRight className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            داشبورد
+            اتاق کنترل
           </button>
         </div>
       </header>
 
       {/* Main Responsive Full-Screen Content */}
       <main className="relative z-10 flex-1 w-full max-w-2xl lg:max-w-4xl mx-auto px-3.5 sm:px-5 pt-3 pb-24 space-y-3.5">
+        {!backendReachable && <p role="alert">ارتباط قطع است. اطلاعات آخرین دریافت نمایش داده می‌شود.</p>}
+        {miniSession.links.length>1 && <label className="flex gap-2 items-center text-xs">کانال فعال
+          <select className="glass-input p-2 rounded-xl" value={miniSession.channel} onChange={e=>{
+            const target=miniSession.links.find(c=>c.channel_id===Number(e.target.value));
+            if(!target)return;
+            sessionStorage.setItem('patogh-mini-next',String(target.channel_id));
+            location.reload();
+          }}>{miniSession.links.map(c=><option key={c.channel_id} value={c.channel_id}>{c.slug} · {c.role==='owner'?'استریمر':'مادریتور'}</option>)}</select>
+        </label>}
+
         {miniSyncing && <SurfaceState compact kind="loading" title="در حال همگام‌سازی…"/>}
         {miniSyncError && (
           <div role="alert" className="glass-panel rounded-xl px-3.5 py-2.5 text-xs text-amber-200 border border-[#F5B544]/30 flex items-center justify-between gap-2">
@@ -546,12 +561,12 @@ export function TelegramMiniAppPage() {
                   type="button"
                   onClick={() => {
                     triggerTelegramHaptic('success');
-                    triggerTestAlert('آلرت آزمایشی از مینی‌اپ تلگرام');
+                    handleTabSwitch('quick');
                   }}
                   className="text-[var(--accent-ink)] font-bold min-h-[44px] px-2 inline-flex items-center gap-1"
                 >
                   <Zap className="w-3.5 h-3.5" />
-                  آلرت تست
+                  ابزارها
                 </button>
               </div>
 
@@ -996,6 +1011,15 @@ export function TelegramMiniAppPage() {
               <h2 className="text-base font-extrabold text-[var(--text-primary)]">
                 تنظیمات سریع ربات و تلگرام
               </h2>
+              <div className="rounded-xl border border-white/10 p-3 space-y-2">
+                <p>پخش موسیقی · {music?.title || 'صف خالی است'}</p>
+                {music && miniSession.grants.music!==false && <div className="flex gap-2">
+                  {[music.paused?'resume':'pause','skip'].map(action=><GlassButton key={action} onClick={async()=>{
+                    const result=await channelPost('/songs/control',{id:music.id,action});
+                    if(!result.ok)return showToast(result.error || 'تغییر پخش انجام نشد.','error');
+                    await refreshMiniAppBootstrap();
+                  }}>{action==='skip'?'آهنگ بعدی':action==='pause'?'مکث':'ادامه'}</GlassButton>)}</div>}
+              </div>
 
               {[
                 {
@@ -1107,7 +1131,7 @@ export function TelegramMiniAppPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-[var(--text-secondary)]">اتصال ربات تلگرام</span>
                   <span className="font-bold text-[var(--accent-ink)]">
-                    <a href="https://t.me/PatoghKickBot">ربات تلگرام</a>
+                    {session.role==='moderator'?'مادریتور متصل':'استریمر متصل'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
@@ -1121,7 +1145,7 @@ export function TelegramMiniAppPage() {
                     ) : (
                       <>
                         <CloudOff className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                        حالت نمایشی (آماده‌ی اتصال API)
+                        ارتباط برقرار نیست
                       </>
                     )}
                   </span>
@@ -1140,12 +1164,12 @@ export function TelegramMiniAppPage() {
                 <GlassButton
                   onClick={() => {
                     triggerTelegramHaptic('tap');
-                    setPage('telegram');
+                    handleTabSwitch('cockpit');
                   }}
                   className="w-full min-h-[46px] text-xs"
                 >
                   <Bell className="w-4 h-4 text-[var(--accent-ink)]" />
-                  تنظیمات کامل تلگرام
+                  بازگشت به اتاق کنترل
                 </GlassButton>
               </div>
             </div>

@@ -13,7 +13,8 @@ const liveData = require('./live-data');
 const rates = require('./rates');
 const weather = require('./weather');
 const { FunStore } = require('./commands/fun');
-const funData = require('./data/fun.json');
+let funData;
+try { funData = require('./data/fun.json'); } catch { funData = { eightBall: [], jokes: [], riddles: [], trivia: [] }; }
 const rafflesPolls = require('./raffles-polls');
 const social = require('./social');
 const adminStore = require('./admin-store');

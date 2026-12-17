@@ -327,7 +327,7 @@ test('mobile workspace handles empty data, dock failure, retry and closed sectio
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
-  for (const [route, container] of [['dashboard', '.studio-home'], ['cockpit', '.studio-chat'], ['miniapp', '.studio-mini']]) {
+  for (const [route, container] of [['dashboard', '.studio-home'], ['cockpit', '.studio-chat']]) {
     await page.goto(origin + '/#/' + route);
     await page.locator(container + ' .surface-state[data-kind=empty]').first().waitFor();
     assert.doesNotMatch(await page.locator('body').innerText(), /kick|vpn/i);
@@ -456,6 +456,7 @@ test('QR approval from a second device, moderator switch and return, dock and ba
   await desktop.getByRole('button',{name:'ساخت داک'}).click();
   await dock.locator('.studio-dock[data-theme=forest]').waitFor();
   await dock.getByText('بازگشت به اتاق کنترل').click();
+  await dock.locator('.studio-dock').waitFor({state:'detached'});
   for (const width of [1440,390]) {
     await desktop.setViewportSize({width,height:900});
     await desktop.locator('.studio-chat').waitFor();
@@ -806,7 +807,7 @@ test(
     );
     require('../server/flows/inputs').mount(app, (_req, _res, next) => next());
     app.use('/api/tg', (req, res, next) =>
-      req.path === '/automations/buttons' ? require('../server/routes').tg(req, res, next) : next(),
+      ['/automations/buttons','/cockpit'].includes(req.path) ? require('../server/routes').tg(req, res, next) : next(),
     );
     app.use(
       '/api',
@@ -832,7 +833,7 @@ test(
     );
     const login = async (c) => {
       await page.context().addCookies([{ name: 'pb_session', value: session.createSession(c), url: origin }]);
-      await page.goto(origin + '/app/#/automations');
+      await page.goto(origin + '/app/?studio='+crypto.randomUUID()+'#/automations');
       await page.reload();
     };
     const panel = page.locator('.fl');
@@ -1118,4 +1119,66 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   await page.reload();
   await page.getByRole('switch',{name:'وضعیت ویرایش'}).waitFor();
   assert.equal(await page.getByText('دوم',{exact:true}).count(),0);
+});
+
+test('signed mobile Telegram launches isolate two linked users, unlinked sessions and stale cookies', {timeout:45000},async t=>{
+  const {createHmac,randomBytes}=require('node:crypto');
+  const before=process.env.TELEGRAM_BOT_TOKEN;
+  process.env.TELEGRAM_BOT_TOKEN=randomBytes(32).toString('hex');
+  t.after(()=>{if(before)process.env.TELEGRAM_BOT_TOKEN=before;else delete process.env.TELEGRAM_BOT_TOKEN});
+  const secret=createHmac('sha256','WebAppData').update(process.env.TELEGRAM_BOT_TOKEN).digest();
+  function launch(id){
+    const params=new URLSearchParams({auth_date:String(Math.floor(Date.now()/1000)),user:JSON.stringify({id})});
+    params.set('hash',createHmac('sha256',secret).update([...params].map(p=>p.join('=')).join('\n')).digest('hex'));
+    return '#tgWebAppData='+encodeURIComponent(params.toString())+'&tgWebAppPlatform=android';
+  }
+  const ids=[31901,31902];
+  for(const id of ids){
+    const slug='fixture-tg-'+id;
+    db.prepare('INSERT INTO channels(id,slug,username,created_at) VALUES(?,?,?,?)').run(id,slug,slug,Date.now());
+    db.prepare('INSERT INTO telegram_links(channel_id,chat_id,owner_tg_user_id,linked_at) VALUES(?,?,?,?)').run(id,String(id),String(id),Date.now());
+    db.prepare("INSERT INTO chat_messages (id,channel_id,sender_id,username,content,created_at) VALUES(?,?,?,'fixture_chat',?,?)")
+      .run('tg-test-'+id,id,id,'پیام آزمایشی '+id,Date.now());
+  }
+  const entry=require('../server/mini-entry');
+  const app=express().use(express.json());
+  app.get(entry.paths,(req,res,next)=>entry.serve('public/app/index.html',res,next));
+  let cookies=0,web=0;
+  app.use('/api/tg',(req,res,next)=>{if(req.get('cookie'))cookies++; next()},require('../server/routes').tg);
+  app.use('/api',(req,res)=>{if(req.path==='/me')web++;res.json({})});
+  app.use(express.static('public'));
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  for(const id of ids){
+    const other=ids.find(n=>n!==id);
+    const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+    page.setDefaultTimeout(7500);
+    await page.context().addCookies([{name:'pb_session',value:session.createSession(other),url:origin}]);
+    await page.addInitScript(()=>localStorage.setItem('patogh_demo_session','1'));
+    await page.route('**/*',r=>{
+      if(r.request().url().startsWith('https://telegram.org/js/telegram-web-app.js'))return r.fulfill({
+        contentType:'application/javascript',body:"window.Telegram={WebApp:{initData:new URLSearchParams(location.hash.slice(1)).get('tgWebAppData')}}"
+      });
+      return new URL(r.request().url()).origin===origin?r.continue():r.abort();
+    });
+    await page.goto(origin+'/cockpit-tg.html'+launch(id));
+    for(let round=0;round<2;round++){
+      if(round)await page.reload();
+      await page.locator('.studio-mini header').getByText('@fixture-tg-'+id).waitFor();
+      await page.getByText('پیام آزمایشی '+id,{exact:true}).first().waitFor();
+      assert.equal((await page.locator('body').innerText()).includes(String(other)),false);
+    }
+    db.prepare('DELETE FROM telegram_links WHERE channel_id=?').run(id);
+    await page.goto(origin+'/tg'+launch(id));
+    await page.locator('.studio-mini [role=alert]').waitFor();
+    assert.equal(await page.locator('.studio-mini header').count(),0);
+    await page.goto(origin+'/miniapp');
+    await page.getByText('اتصال تلگرام لازم است').waitFor();
+    await page.close();
+  }
+  assert.equal(cookies,0);assert.equal(web,0);
 });

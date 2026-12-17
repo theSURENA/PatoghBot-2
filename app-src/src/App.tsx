@@ -1,3 +1,4 @@
+import {miniSession} from './api/miniSession';
 import { PublicChrome } from './components/ui/PublicChrome';
 import { SetupGate } from './components/SetupGate';
 import { SurfaceState } from './components/ui/SurfaceState';
@@ -98,6 +99,14 @@ function AppRouter() {
     return <div className="studio-wait"><Loading /></div>;
   }
 
+  if(page==='miniapp'){
+    if(!miniSession.channel || !hasActiveSession || !session.authenticated || session.isDemo)
+      return <div className="studio-mini studio-wait" dir="rtl"><SurfaceState kind={miniSession.error?'error':'empty'}
+        title={miniSession.error || 'اتصال تلگرام لازم است'} onAction={()=>location.reload()}>
+        در سایت از بخش اتصال‌ها، تلگرام را به کانال وصل کنید. سپس «اتاق کنترل» را از داخل ربات باز کنید.
+      </SurfaceState></div>;
+    return <><ToastViewport/><Suspense fallback={<Loading/>}><TelegramMiniAppPage/></Suspense></>;
+  }
   const setupRequired = session.authenticated && !session.isDemo && session.role === 'streamer' &&
     (!connections.kickConnected || !onboarding.modVerified);
   if (!isChromeless && (!hasActiveSession || setupRequired)) {
@@ -168,13 +177,12 @@ function AppRouter() {
       <ToastViewport />
       {!isStandaloneOverlay &&
         page !== 'not-found' &&
-        page !== 'miniapp' &&
         page !== 'admin' && <SupportChatWidget />}
 
       {page === 'landing' && <LandingPage />}
       {page === 'login' && <LoginPage />}
       {page === 'public' && <Suspense fallback={<Loading />}><PublicPages /></Suspense>}
-      {page === 'miniapp' && <Suspense fallback={<Loading />}><TelegramMiniAppPage /></Suspense>}
+
       {page === 'admin' && <Suspense fallback={<Loading />}><AdminPanelPage /></Suspense>}
       {page === 'obs-monitor' && <Suspense fallback={<Loading />}><ObsMonitorDockPage /></Suspense>}
       {page === 'raffle-overlay' && <Suspense fallback={<Loading />}><RaffleOverlayPage /></Suspense>}
