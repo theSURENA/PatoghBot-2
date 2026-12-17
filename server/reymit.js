@@ -182,9 +182,10 @@ function ingest(channelId, raw, live) {
     donofa.recordAlias(channelId, n.externalId, twin.id);
     return { duplicate: true };
   }
-  db.prepare(`INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at, goal_id, time_known, source)
+  const donationRow = db.prepare(`INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at, goal_id, time_known, source)
     VALUES (?, ?, ?, ?, ?, ?, NULL, ?, 'reymit')`)
     .run(channelId, n.externalId, n.donor, n.amount, n.message, knownAt || 0, knownAt ? 1 : 0);
+  if (live) require('./flows/triggers').emit(channelId,'donation',donationRow.lastInsertRowid,{provider:'reymit',name:n.donor,message:n.message,amount:n.amount});
   if (live) {
     require('./telegram').notifyChannel(channelId, n).catch((e) => log('warn', 'telegram', e.message, channelId));
     realtime.publish(channelId, 'donation', {

@@ -74,12 +74,12 @@ async function fire(channel,trigger,data={},send = require('./bot').say) {
 }
 
 function destinations(channel) {
-  const rows = db.prepare(`SELECT d.slug,d.last_category AS category,d.last_viewers AS viewers,
+  const rows = db.prepare(`SELECT d.slug,d.last_category AS category,d.last_viewers AS viewers,d.last_thumbnail AS thumbnail,d.last_title AS title,d.avatar_url AS avatar,
     c.plan,c.plan_expires_at FROM directory_streamers d LEFT JOIN channels c ON lower(c.slug)=d.slug
     WHERE d.is_live=1 AND d.live_checked_at>? AND d.kick_url IS NOT NULL
-    AND d.slug<>lower(?) ORDER BY d.last_viewers DESC`).all(Date.now()-20*60000,channel.slug);
+    AND d.slug<>lower(?) ORDER BY d.last_viewers DESC`).all(Date.now()-90000,channel.slug);
   return rows.filter(d=>/^[a-z0-9_-]+$/i.test(d.slug) && !directory.isExcluded(d.slug) && !knownBots.isKnownBotUsername(d.slug))
-    .map(d=>({slug:d.slug,category:d.category,viewers:d.viewers,pro:effectivePlanId(d)==='pro'}))
+    .map(d=>({slug:d.slug,category:d.category,viewers:d.viewers,title:d.title,thumbnail:d.thumbnail,avatar:d.avatar,pro:effectivePlanId(d)==='pro'}))
     .sort((a,b)=>Number(b.pro)-Number(a.pro));
 }
 function balance(id) {
@@ -128,8 +128,20 @@ function routes(api,owner,audit) {
       throw httpError(404,'قانون پیدا نشد.');
     res.json({items:rules(req.channel.id)});
   });
-  api.get('/raids',owner,(req,res)=>res.json({items:destinations(req.channel),days:balance(req.channel.id),
-    history:db.prepare('SELECT target,state,viewers,credit,created_at FROM raid_requests WHERE channel_id=? ORDER BY id DESC LIMIT 25').all(req.channel.id)}));
+  api.get('/raids',owner,async(req,res,next)=>{
+    try {
+      // One refresh across all open tabs. Do not block the wallet during a provider outage.
+      let timeout;
+      try {
+        await Promise.race([directory.syncKick({forRaid:true}),new Promise(resolve=>{ timeout=setTimeout(resolve,4500); })]);
+      } finally {clearTimeout(timeout)}
+      const state=directory.syncState('kick');
+      const stale=!!state.last_error || !state.last_success_at || Date.now()-state.last_success_at>90000;
+      res.set('Cache-Control','private, no-store');
+      res.json({items:destinations(req.channel),checked_at:state.last_success_at,stale,days:balance(req.channel.id),
+    history:db.prepare('SELECT target,state,viewers,credit,created_at FROM raid_requests WHERE channel_id=? ORDER BY id DESC LIMIT 25').all(req.channel.id)});
+    } catch(error){next(error)}
+  });
   api.post('/raids',owner,(req,res)=>{requestRaid(req.channel,req.body?.target);res.json({ok:true})});
   api.post('/raids/spend',owner,(req,res)=>{spend(req.channel);res.json({ok:true})});
 }

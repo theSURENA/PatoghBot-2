@@ -25,8 +25,9 @@ app.use((req, res, next) => {
   const isAppPage = req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
   const styleSrc = (isWidgetPage || isAppPage || songPage) ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
   const fontSrc = (isWidgetPage || isAppPage) ? "font-src 'self' data: https://fonts.gstatic.com" : "font-src 'self'";
+  const chatFrame = isAppPage && !songPage ? "frame-src 'self' https://kick.com; " : '';
   const mediaSrc = isWidgetPage ? "media-src 'self' https: data:; " : '';
-  res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}base-uri 'self'; form-action 'self'`);
+  res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}${chatFrame}base-uri 'self'; form-action 'self'`);
   next();
 });
 
@@ -319,6 +320,7 @@ try {
   // Widget configs carry design + custom CSS; capped again in widgets.js.
   app.use('/api/widgets', express.json({ limit: '256kb' }));
   app.use(express.json({ limit: '32kb' }));
+  require('./flows/inputs').mount(app,rateLimit({windowMs:60000,max:90}));
   app.get('/api/overlay/redeems', rateLimit({windowMs:60000,max:300}), require('./redeem-source').serve);
   app.get('/api/overlay/events', rateLimit({ windowMs: 60e3, max: 300 }), async (req, res) => {
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') || '');
@@ -340,10 +342,11 @@ try {
       latest_winner: latest?.winner_username || null, latest_title: latest?.title || null });
   });
   app.get('/api/redeem-media/:id', rateLimit({ windowMs: 60e3, max: 300 }), (req, res) => {
-    const media = require('./redeem-actions').mediaById(req.params.id);
+    const speech = require('./db').prepare("SELECT data, 'audio/wav' AS mime FROM flow_audio WHERE id=? AND created>?").get(req.params.id,Date.now()-300000);
+    const media = speech || require('./redeem-actions').mediaById(req.params.id);
     if (!media) return res.status(404).json({ error: 'not_found' });
     res.setHeader('Content-Type', media.mime);
-    res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+    res.setHeader('Cache-Control', speech?'private, no-store':'public, max-age=86400, immutable');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     return res.send(media.data);
   });
@@ -494,6 +497,7 @@ try {
   });
   app.use('/api/tg', routes.tg);
   app.use('/api', routes.api);
+  require('./management-entry').mount(app);
   app.use('/admin', adminRoutes);
   app.get('/img', categories.imageProxy);
 
@@ -506,6 +510,7 @@ try {
     // Repo-3 §4: expired-session cleanup at startup + daily.
     try { require('./session').pruneExpiredSessions(); } catch { /* db not ready */ }
     setInterval(() => { try { require('./session').pruneExpiredSessions(); } catch { /* ignore */ } }, DAY).unref();
+    require('./flows/worker').start();
     donofa.start();
     require('./reymit').start();
     telegram.start();

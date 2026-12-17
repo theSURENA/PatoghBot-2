@@ -7,7 +7,7 @@ import { channelPost, patoghApi, requestApi } from '../api/client';
 import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, withLiveCounters, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
 import {
   adminApi,
-  adminAuthApi,
+  adminAuthApi, getAdminToken, setAdminToken,
   type AdminAuthStatusResponse,
   type AdminOverviewPayload,
 } from '../api/admin';
@@ -120,6 +120,7 @@ interface PatoghContextValue {
 
   session: UserSession;
   loadingSession: boolean;
+  sessionUnavailable: boolean;
   reportsUnavailable: boolean;
   boardUnavailable: boolean;
   hasActiveSession: boolean;
@@ -358,7 +359,6 @@ const VALID_PAGES: AppPage[] = [
   'billing',
   'support',
   'miniapp',
-  'admin',
   'obs-monitor',
   'raffle-overlay',
   'not-found',
@@ -412,7 +412,7 @@ function getInitialPage(): AppPage {
   if (cleanPath === '/obs-monitor' || cleanPath === '/monitor.html') return 'obs-monitor';
   if (cleanPath === '/raffle-overlay') return 'raffle-overlay';
   if (cleanPath === '/miniapp' || cleanPath === '/tg' || cleanPath === '/cockpit-tg.html') return 'miniapp';
-  if (cleanPath === '/patogh-admin' || cleanPath === '/admin-gate' || cleanPath === '/admin') {
+  if (document.documentElement.dataset.management === 'true') {
     return 'admin';
   }
   if (cleanPath !== '/' && cleanPath !== '/index.html' && cleanPath !== '/app') {
@@ -424,7 +424,6 @@ function getInitialPage(): AppPage {
     if (params.get('autostart') === '1') return 'cockpit';
     return 'landing';
   }
-  if (rawHash === 'patogh-admin' || rawHash === 'admin-gate') return 'admin';
   if (VALID_PAGES.includes(rawHash as AppPage)) return rawHash as AppPage;
   return 'not-found';
 }
@@ -462,6 +461,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [revision, reloadChannel] = useState(0);
   const [reportsUnavailable, setReportsUnavailable] = useState(false);
   const [boardUnavailable, setBoardUnavailable] = useState(false);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
   const [loadingSession, setLoadingSession] = useState(true);
   const [hasActiveSession, setHasActiveSession] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -514,6 +514,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [serviceStatus, setServiceStatus] = useState<ServiceStatusPayload>({overall:'offline',checkedAt:'—',services:[],source:'demo'});
 
   const [adminSessionToken, setAdminSessionToken] = useState<string | null>(null);
+  useEffect(() => {
+    if (page !== 'admin') return;
+    const saved = getAdminToken();
+    if (!saved) return;
+    let active = true;
+    void adminAuthApi.checkSession(saved).then(result => {
+      if (!active || getAdminToken() !== saved) return;
+      if (result.ok && result.data?.ok) setAdminSessionToken(saved);
+      else if ([401,403].includes(result.status)) setAdminToken('');
+    });
+    return () => { active = false };
+  }, [page]);
   const [adminAuthStatus, setAdminAuthStatus] = useState<AdminAuthStatusResponse | null>(null);
   const [adminAuthError, setAdminAuthError] = useState<string | null>(null);
   const [adminAuthBusy, setAdminAuthBusy] = useState(false);
@@ -642,13 +654,17 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setPage = useCallback((p: AppPage) => {
+    if (document.documentElement.dataset.management === 'true' && p !== 'admin') {
+      window.location.assign(p === 'landing' ? '/' : '/app/#/' + p);
+      return;
+    }
     setPageState(p);
     if (typeof window !== 'undefined') {
       const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
       if (cleanPath !== '/' && cleanPath !== '/index.html' && p !== 'obs-monitor' && p !== 'raffle-overlay') {
         window.history.replaceState(null, '', '/');
       }
-      window.location.hash = p === 'landing' ? '' : p === 'admin' ? '#/patogh-admin' : `#/${p}`;
+      window.location.hash = p === 'landing' ? '' : `#/${p}`;
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, []);
@@ -733,6 +749,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         hasApiKeyConfigured: false, hasReymitTokenConfigured: false, platform: 'donofa', donofaStatus: 'pending' });
     }
     async function bootstrap() {
+      setSessionUnavailable(false);
       const [meRes, statusRes, yaldaRes, announcementRes] = await Promise.all([
         patoghApi.getMe(),
         patoghApi.getStatus(),
@@ -762,6 +779,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
               : [],
         });
       }
+
+      // Management never needs a streamer bootstrap or its preview slices.
+      if (page === 'admin') return;
 
       // Telegram Mini App: real initData flow (no web session needed).
       const tgInitData = (window as any).Telegram?.WebApp?.initData || '';
@@ -793,11 +813,14 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         } catch { /* fall through to web session */ }
       }
 
-      if (meRes.ok && meRes.data && meRes.data.authenticated) {
+      if (!meRes.ok || typeof meRes.data?.authenticated !== 'boolean') {
+        setSessionUnavailable(true);
+        return;
+      }
+      if (meRes.data.authenticated) {
         resetPreview();
         const slug = meRes.data.channel?.slug || meRes.data.own_channel?.slug || 'streamer';
         setBackendReachable(true);
-        setHasActiveSession(true);
         window.localStorage.removeItem('patogh_demo_session');
         // Real session: clear every demo slice first — demo data must never
         // masquerade as this streamer's real data.
@@ -814,6 +837,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setBuiltinCommands([]);
         const [full, builtin] = await Promise.all([patoghApi.getMeFull(), requestApi<any>('/api/commands/builtins')]);
         if (cancelled) return;
+        // Never combine an earlier identity with another tab's new account.
+        if (!full.ok || !full.data?.channel || full.data.channel.slug !== slug ||
+            (meRes.data.channel?.id && full.data.channel.id !== meRes.data.channel.id) ||
+            (meRes.data.role && full.data.role && meRes.data.role !== full.data.role)) {
+          setSessionUnavailable(true);
+          return;
+        }
+        setHasActiveSession(true);
+        setAdminViewingChannel(full.data.role === 'admin' ? slug : null);
         if (Array.isArray(builtin.data?.items)) setBuiltinCommands(mapBuiltins(builtin.data.items));
         const planId = full.data?.plan?.id || meRes.data.channel?.plan || 'free';
         setSession({
@@ -1024,7 +1056,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       if (stopped) return;
       setBackendReachable(Boolean(cock.data?.status));
       if (cock.status === 401 || (cock.data?.channel?.slug && cock.data.channel.slug !== session.channel)) {
-        location.replace('/app/#/login');
         location.reload();
         return;
       }
@@ -1086,6 +1117,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const enterDemoMode = useCallback(
     (targetPage: AppPage = 'cockpit') => {
+      setSessionUnavailable(false);
       setSession(DEMO_SESSION);
       setHasActiveSession(true);
       setAdminViewingChannel(null);
@@ -2919,7 +2951,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       if (dirRes.ok && Array.isArray(dirRes.data)) setDirectoryStreamers(dirRes.data);
       if (logRes.ok && Array.isArray(logRes.data)) setAdminLogs(logRes.data);
       if (botRes.ok && botRes.data) setAdminBotAccountConnected(botRes.data.connected);
-      showToast('داده‌های پنل ادمین از سرور دریافت شد.', 'success');
+      if ([ovRes,strRes,tkRes,bugRes,dirRes,logRes,botRes].some(r=>!r.ok))
+        setAdminError('بخشی از اطلاعات پنل خوانده نشد. موارد قبلی ممکن است به‌روز نباشند.');
     } else {
       setAdminDataSource('fallback');
       setAdminStreamers([]); setTickets([]); setBugReports([]);
@@ -2960,25 +2993,19 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     async (channel: string) => {
       const response = await adminApi.impersonateStreamer(channel, adminSessionToken);
       if (!response.ok) return showToast(response.error || 'سرور درخواست را تأیید نکرد.', 'error');
-      setAdminViewingChannel(channel);
-      setSession((prev) => ({
-        ...prev,
-        role: 'admin',
-        channel,
-        displayName: `ادمین در ${channel}`,
-      }));
-      setPage('cockpit');
-      showToast(`ورود با حالت ادمین به کانال ${channel}`, 'info');
+      // Reload all channel slices from the confirmed server session.
+      window.history.replaceState(null, '', '/app/#/dashboard');
+      window.location.reload();
     },
-    [adminSessionToken, setPage, showToast]
+    [adminSessionToken, showToast]
   );
 
-  const exitAdminView = useCallback(() => {
-    setAdminViewingChannel(null);
-    setSession(DEMO_SESSION);
-    setPage('admin');
-    showToast('از حالت نمایش کانال استریمر خارج شدید.', 'info');
-  }, [setPage, showToast]);
+  const exitAdminView = useCallback(async () => {
+    const result = await requestApi('/api/view-as/exit', {method:'POST', body:'{}'});
+    if (!result.ok) return showToast(result.error || 'خروج از نمای کانال انجام نشد.', 'error');
+    window.history.replaceState(null, '', '/app/#/dashboard');
+    window.location.reload();
+  }, [showToast]);
 
   const publishAdminBroadcast = useCallback(
     async (title: string, message: string, audience: AdminBroadcast['audience']) => {
@@ -3067,9 +3094,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         showToast('شناسه و نام استریمر برای دایرکتوری الزامی است.', 'error');
         return;
       }
-      return showToast('افزودن دستی پشتیبانی نمی‌شود. فهرست از همگام‌سازی سرور می‌آید.', 'error');
+      const result = await adminApi.addDirectoryStreamer(payload, adminSessionToken);
+      if (!result.ok) return showToast(result.error || 'کانال تأیید نشد.', 'error');
+      await refreshAdminData();
     },
-    [adminSessionToken, showToast]
+    [adminSessionToken, showToast, refreshAdminData]
   );
 
   const removeDirectoryStreamer = useCallback(
@@ -3105,7 +3134,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       showToast,
       dismissToast,
       session,
-      loadingSession, hasActiveSession, reportsUnavailable, boardUnavailable,
+      loadingSession, sessionUnavailable, hasActiveSession, reportsUnavailable, boardUnavailable,
       backendReachable,
       adminViewingChannel,
       exitAdminView,
@@ -3329,7 +3358,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       events,
       exitAdminView,
       gifTiers,
-      loadingSession, hasActiveSession, reportsUnavailable, boardUnavailable,
+      loadingSession, sessionUnavailable, hasActiveSession, reportsUnavailable, boardUnavailable,
       impersonateStreamer,
       leaderboard,
       logout,

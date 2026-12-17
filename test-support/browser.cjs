@@ -456,6 +456,7 @@ test('real control pages persist automations, mask inputs and open each dock gui
   app.use('/app',express.static('public/app'));
   app.use(express.json());
   app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/automations/'))return next();
     if(['/me','/automations','/raids','/engagement','/engagement/queue','/raffles','/channel-points/summary','/rewards'].includes(req.path))return next();
     res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
   },api);
@@ -473,10 +474,12 @@ test('real control pages persist automations, mask inputs and open each dock gui
   await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   const visit=async name=>page.goto(origin+'/app/#/'+name);
   await visit('automations');
+  await page.getByRole('button',{name:'قوانین قبلی'}).click();
   await page.locator('form textarea').fill('درود از قانون آزمایشی');
   await page.getByRole('button',{name:'ذخیره قانون'}).click();
   await page.getByText('هنوز اجرا نشده').waitFor();
   await page.reload();
+  await page.getByRole('button',{name:'قوانین قبلی'}).click();
   await page.getByText('درود از قانون آزمایشی',{exact:true}).waitFor();
   await visit('raids');
   await page.getByText('درخواست‌های من',{exact:true}).waitFor();
@@ -579,3 +582,435 @@ test('song requests persist across reload, site player advances on YouTube end a
   assert.equal(songs.view(id).current.title,'آهنگ دوم');
   assert.equal(songs.view(id).history[0].status,'done');
 });
+
+test('dashboard entry waits for identity, retries outages and preserves two separate accounts', {timeout: 40000}, async t => {
+  const app = express();
+  app.use('/app', express.static('public/app'));
+  app.get('/', (_, res) => res.sendFile('public/app/index.html', {root: process.cwd()}));
+  let unavailable = false;
+  app.use('/api', (req, res, next) => {
+    if (req.path === '/me') {
+      if (unavailable) return res.status(503).json({message:'تلاش دوباره'});
+      if (req.query.optional) return setTimeout(next, 650);
+      return next();
+    }
+    res.json({items:[], widgets:[], queue:[], counters:{}, status:{}, chat:[]});
+  }, api);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  const browser = await chromium.launch({executablePath: process.env.CHROME_BIN});
+  t.after(() => browser.close());
+  const accounts = await Promise.all([390, 1360].map(async width => {
+    const slug = 'fixture-' + crypto.randomUUID().slice(0,12);
+    const id = Number(db.prepare('INSERT INTO channels (slug, username, access_token, created_at) VALUES (?,?,?,?)')
+      .run(slug,slug,'fixture',Date.now()).lastInsertRowid);
+    require('../server/channels').updateSettings(id,{bot_mod_status:'verified'});
+    const page = await browser.newPage({viewport:{width,height:860}});
+    page.setDefaultTimeout(5500);
+    await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+    await page.route('**/*', r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+    return {page,slug};
+  }));
+  for (const {page,slug} of accounts) {
+    const other = accounts.find(a => a.page !== page).slug;
+    const check = async () => {
+      await page.locator('.studio-home').waitFor();
+      assert.equal(new URL(page.url()).hash, '#/dashboard');
+      const text = await page.locator('.studio-shell').textContent();
+      assert.ok(text.includes(slug) && !text.includes(other));
+      assert.equal(await page.locator('.studio-login').count(), 0);
+    };
+    await page.goto(origin+'/app/');
+    await page.locator('.lp-login').click();
+    await check();
+    await page.reload();
+    await check();
+    await page.goto(origin+'/app/#/login');
+    await check();
+  }
+  const {page} = accounts[0];
+  unavailable = true;
+  await page.reload();
+  await page.locator('.studio-wait [role=alert]').waitFor();
+  assert.equal(await page.locator('.studio-login').count(),0);
+  unavailable = false;
+  await page.getByRole('button',{name:'تلاش دوباره'}).click();
+  await page.locator('.studio-home').waitFor();
+});
+
+test('private management shell restores a verified session and reads back a new directory channel and command', {timeout:45000},async t=>{
+  const key=crypto.randomUUID(), old=process.env.ADMIN_KEY;
+  process.env.ADMIN_KEY=key;
+  const kick=require('../server/kick'),original=kick.publicApi;
+  t.after(()=>{kick.publicApi=original;if(old)process.env.ADMIN_KEY=old;else delete process.env.ADMIN_KEY});
+  kick.publicApi=async (_path,{slug})=>({data:[{slug,broadcaster_user_id:Math.floor(Math.random()*1e6)+1}]});
+  const app=express(),entry=require('../server/management-entry');
+  app.use(express.json());
+  app.use('/app',express.static('public/app'));
+  app.use('/api',(_,res)=>res.json({authenticated:false,enabled:false}));
+  entry.mount(app);
+  app.use('/admin',require('../server/admin-routes'));
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  for(const width of [390,1360]){
+    const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});
+    page.setDefaultTimeout(5000);
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    const tab=name=>page.locator('.admin-sections').getByRole('button',{name,exact:true}).click();
+    await page.goto(origin+'/app/#/admin');
+    await page.getByText('ورود به داشبورد',{exact:true}).waitFor();
+    assert.equal(await page.locator('.studio-gate').count(),0);
+    await page.goto(origin+entry.entryPath());
+    await page.getByPlaceholder('کلید مدیریت').fill(key);
+    await page.locator('.studio-gate button[type=submit]').click();
+    await page.getByText('زمان کار سرور',{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    if(process.env.PB_SCREEN_DIR)await page.screenshot({path:process.env.PB_SCREEN_DIR+'/management-'+width+'.png'});
+    await tab('دایرکتوری فارسی');
+    const slug='fixture-'+crypto.randomUUID().slice(0,10);
+    await page.getByPlaceholder('شناسهٔ کانال کیک').fill(slug);
+    await page.getByRole('button',{name:'بررسی و افزودن'}).click();
+    await page.getByText(slug,{exact:true}).first().waitFor();
+    await page.reload();
+    await tab('دایرکتوری فارسی');
+    await page.getByText(slug,{exact:true}).first().waitFor();
+    await tab('دستورها');
+    const name='cmd'+crypto.randomUUID().slice(0,8);
+    await page.getByLabel('نام دستور',{exact:true}).fill(name);
+    await page.getByLabel('پاسخ',{exact:true}).fill('آزمون');
+    await page.getByRole('button',{name:'افزودن دستور'}).click();
+    await page.getByText('!'+name,{exact:true}).waitFor();
+    await page.reload();
+    await tab('دستورها');
+    await page.getByText('!'+name,{exact:true}).waitFor();
+    assert.equal(require('../server/admin-store').findActiveGlobalCommand(name).response,'آزمون');
+    await tab('تنظیمات سراسری');
+    await page.getByText('دسترسی سراسری قابلیت‌ها',{exact:true}).waitFor();
+    await tab('حمایت‌ها');
+    await page.getByText('گردش حمایت‌ها',{exact:true}).waitFor();
+    await tab('لاگ و سلامت');
+    await page.getByLabel('نوع گزارش').selectOption('audit');
+    await page.getByText('directory_add',{exact:true}).first().waitFor();
+    await page.getByRole('button',{name:'قفل و خروج'}).click();
+    await page.getByPlaceholder('کلید مدیریت').waitFor();
+    await page.reload();
+    await page.getByPlaceholder('کلید مدیریت').waitFor();
+    assert.deepEqual(errors,[]);
+    await page.close();
+  }
+});
+
+test('raid destination opens official owner chat inside the page without crediting a preview', {timeout:30000},async t=>{
+  const app=express(),owner='fixture-'+crypto.randomUUID().slice(0,8),target='fixture-'+crypto.randomUUID().slice(0,8);
+  app.use('/app',express.static('public/app'));
+  const writes=[];
+  app.use('/api',(req,res)=>{
+    if(req.method!=='GET')writes.push(req.path);
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug:owner},account_connected:true,settings:{bot_mod_status:'verified'}});
+    if(req.path==='/raids')return res.json({days:3,history:[],checked_at:Date.now(),stale:false,items:[
+      {slug:target,title:'عنوان پخش آزمایشی',category:'بازی نمونه',thumbnail:'https://example.invalid/preview',viewers:23,pro:true}]});
+    res.json({items:[],widgets:[],counters:{},chat:[],status:{}});
+  });
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  for (const width of [390,1360]) {
+    const page=await browser.newPage({viewport:{width,height:850}});
+    page.setDefaultTimeout(5000);
+    await page.route('**/*',r=>{
+      const url=r.request().url();
+      if(url==='https://kick.com/popout/'+owner+'/chat')return r.fulfill({body:'<meta charset="utf-8"><p>چت آزمایشی</p>',contentType:'text/html; charset=utf-8'});
+      if(url==='https://example.invalid/preview')return r.fulfill({body:'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#493453"/></svg>',contentType:'image/svg+xml'});
+      return new URL(url).origin===origin?r.continue():r.abort();
+    });
+    await page.goto(origin+'/app/#/raids');
+    await page.getByText('عنوان پخش آزمایشی',{exact:true}).waitFor();
+    await page.getByText('۲۳ بیننده',{exact:true}).waitFor();
+    await page.getByText('بازی نمونه',{exact:true}).waitFor();
+    if(process.env.PB_SCREEN_DIR)await page.screenshot({path:process.env.PB_SCREEN_DIR+'/raids-'+width+'.png'});
+    await page.getByRole('button',{name:'انتخاب مقصد'}).click();
+    await page.frameLocator('iframe[title="چت رسمی کانال برای رید"]').getByText('چت آزمایشی').waitFor();
+    await page.getByText('/raid '+target,{exact:true}).waitFor();
+    await page.getByRole('button',{name:'بازگشت به فهرست'}).click();
+    assert.equal(await page.locator('iframe').count(),0);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    assert.deepEqual(writes,[]);
+    await page.close();
+  }
+});
+
+test(
+  'Flow library installs once, round-trips edits across layouts and runs only after confirmation',
+  { timeout: 60000 },
+  async (t) => {
+    const id = 14001;
+    for (const c of [id, id + 1]) {
+      db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)').run(
+        c,
+        'demo_' + (c - id + 1),
+        'نمونه',
+        'fixture',
+        Date.now(),
+      );
+      require('../server/channels').updateSettings(c, { bot_mod_status: 'verified' });
+    }
+    const app = express().use('/app', express.static('public/app')).use(express.json());
+    const monitor = require('../server/monitor');
+    const token = monitor.ensureToken(id);
+    app.get('/monitor.html', (req, res) =>
+      res.sendFile(require('node:path').resolve('public/app', 'index.html')),
+    );
+    app.get('/api/monitor/data', (req, res) =>
+      req.query.token === token ? res.json({ chat: [], live: false, viewers: 0 }) : res.sendStatus(401),
+    );
+    require('../server/flows/inputs').mount(app, (_req, _res, next) => next());
+    app.use('/api/tg', (req, res, next) =>
+      req.path === '/automations/buttons' ? require('../server/routes').tg(req, res, next) : next(),
+    );
+    app.use(
+      '/api',
+      (req, res, next) => {
+        if (req.path === '/me' || req.path.startsWith('/automations')) return next();
+        res.json({ items: [], widgets: [], chat: [], counters: {}, status: {}, leaderboard: [] });
+      },
+      api,
+    );
+    app.use((err, req, res, next) => res.status(err.httpStatus || 500).json({ message: err.message }));
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => server.close());
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 1320, height: 960 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.setDefaultTimeout(6500);
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/*', (r) =>
+      new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
+    );
+    const login = async (c) => {
+      await page.context().addCookies([{ name: 'pb_session', value: session.createSession(c), url: origin }]);
+      await page.goto(origin + '/app/#/automations');
+      await page.reload();
+    };
+    const panel = page.locator('.fl');
+    const btn = (name, scope = panel) => scope.getByRole('button', { name, exact: true });
+    const recipe = (name) => panel.locator('.fl-recipe').filter({ hasText: name });
+    const item = (name) => panel.locator('.fl-item').filter({ hasText: name });
+    const widthOK = async () =>
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const shot = async (name) => {
+      if (process.env.FLOW_SHOTS) {
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(300);
+        await page.screenshot({ path: process.env.FLOW_SHOTS + '/' + name + '.png' });
+      }
+    };
+    try {
+      await login(id);
+      await recipe('صدای هایپ').waitFor();
+      assert.equal(await panel.locator('.fl-recipe').count(), 11);
+      await shot('recipes');
+      await btn('فعال‌سازی', recipe('صدای هایپ')).click();
+      await item('صدای هایپ').waitFor();
+      await page.reload();
+      await item('صدای هایپ').waitFor();
+      await btn('توقف', item('صدای هایپ')).click();
+      await btn('فعال‌سازی', item('صدای هایپ')).waitFor();
+      await btn('قالب‌های آماده').click();
+      await btn('شخصی‌سازی', recipe('جشن هر سومین دونیت')).click();
+      await btn('نمای گره‌ای').waitFor();
+      await shot('editor');
+      await btn('فرم ساده').click();
+      await panel.getByLabel('اجرا پس از چند رویداد').fill('2');
+      await panel.getByLabel('نام فلو').fill('جشن آزمایشی');
+      await panel.getByLabel('فعال پس از ذخیره').check();
+      await btn('نمای گره‌ای').click();
+      await btn('بالا بردن').click();
+      await btn('ذخیرهٔ فلو').click();
+      await item('جشن آزمایشی').waitFor();
+      await page.reload();
+      await item('جشن آزمایشی').waitFor();
+      await panel.getByLabel('جستجو').fill('جشن');
+      assert.equal(await panel.locator('.fl-item').count(), 1);
+      const engine = require('../server/flows/engine'),
+        actions = require('../server/flows/actions');
+      const f = engine.list(id).find((f) => f.name === 'جشن آزمایشی');
+      assert.equal(f.target, 2);
+      assert.equal(f.recipe, 'third');
+      assert.equal(f.actions[0].type, 'text');
+      for (const n of [1, 2])
+        require('../server/donofa').ingest(
+          id,
+          { id: 'fixture-event-' + n, name: 'بیننده', amount: 10000 * n },
+          true,
+        );
+      const runs = () =>
+        db.prepare('SELECT * FROM redeem_action_runs WHERE channel_id=? ORDER BY id').all(id);
+      assert.equal(runs().length, 0);
+      while (await engine.tick(actions)) {}
+      assert.equal(runs().length, 2);
+      assert.equal(JSON.parse(runs()[0].payload_json).steps[0].type, 'text');
+      await btn('گزارش اجرا', item('جشن آزمایشی')).click();
+      await panel.getByText('انجام شد', { exact: true }).waitFor();
+      await btn('بازگشت').click();
+      await item('جشن آزمایشی').getByText('انجام شد', { exact: true }).waitFor();
+      await shot('flows');
+      await page.setViewportSize({ width: 390, height: 844 });
+      await btn('ویرایش', item('جشن آزمایشی')).click();
+      await widthOK();
+      await shot('mobile');
+      await panel.locator('.fl-board').evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await shot('mobile-nodes');
+      await btn('فرم ساده').click();
+      await panel.getByLabel('نام فلو').fill('جشن ویرایش‌شده');
+      await widthOK();
+      await page.route(
+        '**/api/automations/flows',
+        (r) => r.fulfill({ status: 409, json: { message: 'ثبت آزمایشی انجام نشد' } }),
+        { times: 1 },
+      );
+      await btn('ذخیرهٔ فلو').click();
+      await panel.getByText('ثبت آزمایشی انجام نشد', { exact: false }).waitFor();
+      assert.equal(await panel.getByLabel('نام فلو').inputValue(), 'جشن ویرایش‌شده');
+      await btn('ذخیرهٔ فلو').click();
+      await item('جشن ویرایش‌شده').waitFor();
+      await page.reload();
+      await item('جشن ویرایش‌شده').waitFor();
+      const file = page.waitForEvent('download');
+      await btn('خروجی JSON', item('جشن ویرایش‌شده')).click();
+      const download = await file;
+      const buffer = await require('node:fs/promises').readFile(await download.path());
+      assert.equal(JSON.parse(buffer).enabled, false);
+      assert.doesNotMatch(buffer.toString(), /ویرایش‌شده/);
+      await panel
+        .locator('input[type=file]')
+        .setInputFiles({ name: 'flow.json', mimeType: 'application/json', buffer });
+      await panel.getByText('قالب واردشده', { exact: true }).waitFor();
+      assert.equal(await panel.getByLabel('فعال پس از ذخیره').isChecked(), false);
+      await btn('ذخیرهٔ فلو').click();
+      await item('قالب واردشده').waitFor();
+      await btn('کپی', item('جشن ویرایش‌شده')).click();
+      assert.equal(await panel.getByLabel('فعال پس از ذخیره').isChecked(), false);
+      await panel.getByLabel('نام فلو').fill('نمونهٔ دستی');
+      await panel.getByLabel('نوع رویداد').filter({ visible: true }).selectOption('manual');
+      await btn('فرم ساده').click();
+      await panel.getByLabel('اجرا پس از چند رویداد').fill('0');
+      await btn('پیش‌نمایش امن').click();
+      await btn('بررسی بدون اجرا').click();
+      await panel.locator('.fl-trace').waitFor();
+      assert.equal(runs().length, 2);
+      await btn('بازگشت به ویرایش').click();
+      await btn('ذخیرهٔ فلو').click();
+      await btn('ویرایش', item('نمونهٔ دستی')).click();
+      await btn('پیش‌نمایش امن').click();
+      await panel.getByText('تست واقعی با تأیید من').click();
+      page.once('dialog', (d) => d.dismiss());
+      await btn('تست واقعی').click();
+      assert.equal(await engine.tick(actions), false);
+      page.once('dialog', (d) => d.accept());
+      await btn('تست واقعی').click();
+      await panel.getByText('در صف', { exact: true }).waitFor();
+      while (await engine.tick(actions)) {}
+      assert.equal(runs().length, 4);
+      await btn('بازگشت').click();
+      await btn('بازگشت').click();
+      await btn('فعال‌سازی', item('نمونهٔ دستی')).click();
+      await btn('اجرا', item('نمونهٔ دستی')).waitFor();
+      const press = async (close) => {
+        await btn('فلوهای دستی', page).click();
+        const dialog = page.getByRole('dialog', { name: 'فلوهای دستی' });
+        const choose = btn('نمونهٔ دستی', dialog);
+        await choose.click();
+        await btn('لغو و بازگشت به فهرست', dialog).click();
+        assert.equal(await engine.tick(actions), false);
+        await choose.click();
+        await shot(close === 'بازگشت به داک' ? 'dock' : 'telegram');
+        await btn('تأیید اجرا', dialog).click();
+        await dialog.getByText(/در صف/).waitFor();
+        await btn(close, dialog).click();
+        await dialog.waitFor({ state: 'hidden' });
+        while (await engine.tick(actions)) {}
+      };
+      await page.goto(origin + '/monitor.html?token=' + token);
+      await press('بازگشت به داک');
+      assert.equal(runs().length, 6);
+      const { randomBytes, createHmac } = require('node:crypto');
+      const old = process.env.TELEGRAM_BOT_TOKEN;
+      process.env.TELEGRAM_BOT_TOKEN = randomBytes(32).toString('hex');
+      t.after(() => {
+        if (old === undefined) delete process.env.TELEGRAM_BOT_TOKEN;
+        else process.env.TELEGRAM_BOT_TOKEN = old;
+      });
+      db.prepare('INSERT INTO telegram_links(channel_id,chat_id,linked_at) VALUES (?,?,?)').run(
+        id,
+        String(id),
+        Date.now(),
+      );
+      const params = new URLSearchParams({
+        auth_date: String(Math.floor(Date.now() / 1000)),
+        user: JSON.stringify({ id }),
+      });
+      const secret = createHmac('sha256', 'WebAppData').update(process.env.TELEGRAM_BOT_TOKEN).digest();
+      params.set(
+        'hash',
+        createHmac('sha256', secret)
+          .update([...params].map((pair) => pair.join('=')).join('\n'))
+          .digest('hex'),
+      );
+      await page.addInitScript((initData) => {
+        if (location.hash === '#/miniapp') window.Telegram = { WebApp: { initData } };
+      }, params.toString());
+      await page.goto(origin + '/app/#/miniapp');
+      await press('بازگشت به اتاق کنترل');
+      assert.equal(runs().length, 8);
+      await login(id);
+      page.once('dialog', (d) => d.dismiss());
+      await btn('حذف', item('نمونهٔ دستی')).click();
+      assert.equal(await item('نمونهٔ دستی').count(), 1);
+      page.once('dialog', (d) => d.accept());
+      await btn('حذف', item('نمونهٔ دستی')).click();
+      await item('نمونهٔ دستی').waitFor({ state: 'hidden' });
+      await login(id + 1);
+      await recipe('صدای هایپ').waitFor();
+      await widthOK();
+      assert.equal(await panel.locator('.fl-item').count(), 0);
+      for (const [index, width] of [
+        [0, 320],
+        [1, 390],
+        [2, 768],
+        [3, 1024],
+        [4, 1320],
+      ]) {
+        await page.setViewportSize({ width, height: 820 });
+        await widthOK();
+        await page.mouse.move(0, 0);
+        if (width === 390) await shot('mobile-recipes');
+        await btn('شخصی‌سازی', panel.locator('.fl-recipe').nth(index)).click();
+        await btn('فرم ساده').click();
+        await widthOK();
+        await btn('پیش‌نمایش امن').click();
+        await btn('بررسی بدون اجرا').click();
+        await panel.locator('.fl-trace').waitFor();
+        await btn('بازگشت به ویرایش').click();
+        assert.equal(await btn('فرم ساده').getAttribute('aria-pressed'), 'true');
+        page.once('dialog', (d) => d.accept());
+        await btn('بازگشت').click();
+      }
+      assert.deepEqual(errors, []);
+    } catch (e) {
+      await shot('failure');
+      console.error(errors, (await page.locator('body').innerText()).slice(-720));
+      throw e;
+    }
+  },
+);

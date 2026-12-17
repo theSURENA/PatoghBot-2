@@ -77,17 +77,3 @@ export function EmptyState({
     </div>
   );
 }
-
-export function SkeletonBlock({ rows = 3 }: { rows?: number }) {
-  return (
-    <div className="glass-card p-5 space-y-3" aria-busy="true" aria-label="در حال بارگذاری">
-      {Array.from({ length: rows }).map((_, i) => (
-        <div
-          key={i}
-          className="h-10 rounded-xl bg-[var(--bg-elevated)] animate-pulse"
-          style={{ opacity: 0.7 - i * 0.12 }}
-        />
-      ))}
-    </div>
-  );
-}

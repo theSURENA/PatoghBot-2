@@ -119,11 +119,11 @@
   .studio-mini main > div:not(.surface-state), .studio-admin .admin-head + div, .surface-state {
     animation: studio-enter .28s cubic-bezier(.2,.7,.25,1) backwards;
   }
-  .surface-state[data-kind=loading] svg { animation: studio-spin 1s linear infinite }
+
   .studio-dock .dock-chat .surface-state { animation:none }
 }
 @keyframes studio-enter { from {opacity:0; translate:0 6px} }
-@keyframes studio-spin { to {rotate:360deg} }
+
 
 .pb-popover.glass-card, .studio-room .glass-card {
   background:color-mix(in srgb,var(--bg-canvas) 93%,transparent);
@@ -144,7 +144,62 @@
 .studio-public h2{color:var(--accent-ink)}
 :root[data-palette=platform]{--accent:#53e535;--accent-ink:#176b11;--accent-soft:#53e53521;--accent-border:#46c13266;--accent-bright:#86ff70}
 :root.dark[data-palette=platform]{--accent-ink:#88ff75;--bg-canvas:#0b100f}
-@media(prefers-reduced-motion:no-preference){
-  [aria-busy=true],.surface-state:has(.animate-spin){animation:breathing 1s ease-in-out infinite alternate}
+
+/* One feedback surface, from compact requests to route transitions. */
+.studio-progress-view { display:grid; place-items:center; width:100%; min-height:clamp(180px,42dvh,480px); padding:12px }
+.studio-progress-view .surface-state { width:min(380px,100%); padding-block:36px }
+.surface-state[data-kind=loading] {
+  border:1px solid var(--glass-border); border-top-color:var(--accent-border);
+  background:radial-gradient(ellipse at 50% -30%,var(--accent-soft),transparent 85%),var(--glass-bg);
+  box-shadow:var(--glass-highlight); color:var(--text-secondary); border-radius:22px;
 }
-@keyframes breathing{to{opacity:.52}}
+.studio-loop { width:78px; flex:none; stroke:var(--accent-border); overflow:visible }
+.studio-loop path + path { stroke:var(--accent-ink); stroke-dasharray:30 70; filter:drop-shadow(0 0 5px #f5b54460) }
+.is-compact .studio-loop { width:34px }
+@media(prefers-reduced-motion:no-preference){
+  .studio-loop path + path { animation:studio-flow 1.55s linear infinite }
+}
+@keyframes studio-flow { to { stroke-dashoffset:-100 } }
+
+/* Shared working surfaces. Preserve the dock's user-selected typography. */
+:where(.studio-shell,.studio-mini,.studio-admin,.studio-public,.studio-login,.studio-gate) {
+  accent-color:var(--accent); text-align:start; font-family:var(--font-sans);
+}
+:where(.studio-content,.studio-mini,.studio-public,.studio-admin) .glass-card > :where(h2,h3),
+.studio-content .glass-card form > h2 {
+  font-size:clamp(16px,1.2vw,18px); font-weight:800; line-height:1.65; overflow-wrap:anywhere;
+}
+:where(.studio-content,.studio-mini,.studio-public,.studio-admin) :where(p,li,summary,td) { overflow-wrap:anywhere }
+:where(.studio-content,.studio-mini,.studio-public,.studio-admin) :where(.glass-btn,.amber-cta,summary) { cursor:pointer }
+:where(.studio-content,.studio-mini,.studio-public,.studio-admin) :where(button:disabled) { cursor:default }
+:is(.studio-content,.studio-mini,.studio-public,.studio-admin,.studio-login,.studio-gate,.studio-dock)
+:is(button,a,summary,input,select,textarea):focus-visible { outline:2px solid var(--accent-ink); outline-offset:3px }
+:is(.studio-shell,.studio-mini,.studio-public,.studio-admin,.studio-login) .glass-btn[aria-pressed=true] {
+  color:var(--accent-ink); border-color:var(--accent-border); background:var(--accent-soft)
+}
+.studio-content .glass-card { overflow-wrap:anywhere }
+.studio-content .glass-card input[type=range] { accent-color:var(--accent); cursor:pointer; min-height:32px }
+.studio-content .music-search {
+  background:radial-gradient(ellipse 80% 160% at 95% -35%,var(--accent-soft),transparent),var(--glass-bg);
+  border-top-color:var(--accent-border);
+}
+.music-icon,.music-count { display:inline-grid; place-items:center; background:var(--accent-soft);
+  color:var(--accent-ink); border:1px solid var(--accent-border); border-radius:14px; width:40px; height:40px }
+.music-count { height:28px; border-radius:20px; font-size:14px }
+.studio-music summary { font-size:13px; color:var(--text-secondary); padding-block:5px }
+.studio-music details[open] summary { color:var(--accent-ink) }
+.studio-music details p { margin-block:8px; color:var(--text-secondary) }
+.music-track { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px;
+  padding-top:12px; border-top:1px solid var(--border-subtle) }
+.music-track > span { color:var(--accent-ink) }
+.music-track button { min-width:38px; min-height:40px; display:grid; place-items:center; border-radius:12px; color:var(--text-secondary) }
+.music-track button:hover:enabled { color:var(--accent-ink); background:var(--accent-soft) }
+@media(max-width:640px) {
+  .studio-content .glass-card.p-5 { padding:16px; border-radius:20px }
+  .studio-content :is(input,textarea,select).glass-input { font-size:16px }
+  .studio-content :is(.amber-cta,.glass-btn) { min-height:44px; max-width:100%; white-space:normal }
+  .music-search form > * { flex-basis:100% }
+  .music-track { grid-template-columns:auto minmax(0,1fr) }
+  .music-track > :last-child { grid-column:2; justify-self:end }
+  .music-track button { width:44px; min-height:44px }
+}

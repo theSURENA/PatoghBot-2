@@ -50,7 +50,7 @@ const FULL_MIN_INTERVAL_MS = WEEK_MS;
 const FETCH_TIMEOUT_MS = 30e3; // full twitchfarsi payload is several MB
 const TF_FULL_AMOUNT = 10000; // > whole directory; raised if cap is hit
 const TF_MAX_AMOUNT = 40000;
-const KICK_MAX_PAGES = 10;
+const RAID_REFRESH_MS = 30000;
 const ENRICH_CHUNK = 300; // profile pages per background chunk
 const ENRICH_INTERVAL_MS = 5 * 60e3;
 const ENRICH_CONCURRENCY = 3; // parallel profile fetches, starts staggered
@@ -114,18 +114,22 @@ function cookieHeader(setCookie) {
 // ---------- parsers (pure, unit-tested with fictional fixtures) ----------
 
 function parseKickLivestreams(payload) {
-  const list = payload?.data?.livestreams;
+  const list = Array.isArray(payload?.data) ? payload.data : payload?.data?.livestreams;
   if (!Array.isArray(list)) throw new Error('kick livestreams: unexpected shape');
   const items = [];
   for (const s of list) {
     const slug = cleanSlug(s?.channel?.slug);
     if (!slug || isExcluded(slug)) continue;
-    if (s.language && s.language !== 'fa') continue;
-    const started = s.start_time ? Date.parse(s.start_time) : NaN;
+    const lang = s.language_code || s.language;
+    if (lang && !/^fa(?:-|$)/i.test(lang)) continue;
+    const preview = s.thumbnail?.src || s.thumbnail?.url || s.thumbnail;
+    const avatar = s.broadcaster_user?.profile_picture || s.channel.profile_pic;
+    const started = Date.parse(s.started_at || s.start_time);
     items.push({
       slug,
-      display_name: String(s.channel.username || slug).slice(0, 80),
-      avatar_url: /^https:\/\//.test(String(s.channel.profile_pic || '')) ? String(s.channel.profile_pic).slice(0, 500) : null,
+      display_name: String(s.broadcaster_user?.username || s.channel.username || slug).slice(0, 80),
+      avatar_url: /^https:\/\//.test(String(avatar || '')) ? String(avatar).slice(0, 500) : null,
+      thumbnail: typeof preview==='string' && /^https:\/\//i.test(preview) && preview.length<=2048 ? preview : null,
       viewers: Math.max(0, Number(s.viewer_count) || 0),
       category: s.category?.name ? String(s.category.name).slice(0, 100) : null,
       title: s.title ? String(s.title).slice(0, 300) : null,
@@ -299,7 +303,7 @@ function mergeSources(row, add) {
 function upsertKickLive(items, now = Date.now()) {
   items = items.filter((it) => !isExcluded(it.slug));
   const tx = db.transaction(() => {
-    db.prepare('UPDATE directory_streamers SET is_live = 0, live_checked_at = ? WHERE kick_url IS NOT NULL').run(now);
+    db.prepare('UPDATE directory_streamers SET is_live = 0, live_checked_at = ? WHERE is_live = 1 AND kick_url IS NOT NULL').run(now);
     const upsert = db.prepare(`INSERT INTO directory_streamers
       (slug, display_name, avatar_url, sources, kick_url, platform_links, first_seen,
        last_seen_live, last_viewers, last_category, last_title, is_live, live_checked_at, updated_at)
@@ -326,8 +330,8 @@ function upsertKickLive(items, now = Date.now()) {
         row ? row.first_seen : now, now, it.viewers, it.category, it.title, now, now,
       );
       // platform_links only set on insert above; refresh merged links too.
-      db.prepare('UPDATE directory_streamers SET platform_links = ? WHERE slug = ?')
-        .run(JSON.stringify(links), it.slug);
+      db.prepare('UPDATE directory_streamers SET platform_links = ?, last_thumbnail = ? WHERE slug = ?')
+        .run(JSON.stringify(links), it.thumbnail || null, it.slug);
     }
   });
   tx();
@@ -453,29 +457,51 @@ function guestFields(username, { senderId = null, ownerId = null, ownerSlug = ''
 
 // ---------- sync ----------
 
-async function syncKick({ force = false } = {}) {
+async function fetchLiveList(cursor) {
+  const url = KICK_LIVE_URL + (cursor ? '&after='+encodeURIComponent(cursor) : '');
+  const response = await fetchImpl(url, {signal:AbortSignal.timeout(10000)});
+  if (!response.ok) throw Error('HTTP '+response.status);
+  return JSON.parse(await response.text());
+}
+
+// Finish the entire cursor chain before publishing. A broken page cannot
+// turn the remaining channels offline, even when a provider repeats a cursor.
+async function readLivePages(official) {
+  const bySlug = new Map(), cursors = new Set();
+  let cursor;
+  do {
+    const payload = official
+      ? await require('./kick').publicApi('/public/v2/livestreams', {
+          language_code:'fa', limit:1000, ...(cursor ? {cursor} : {})
+        })
+      : await fetchLiveList(cursor);
+    for (const item of parseKickLivestreams(payload)) bySlug.set(item.slug, item);
+    cursor = (payload.pagination || payload.data?.pagination)?.next_cursor;
+    if (cursor && (typeof cursor !== 'string' || cursors.has(cursor))) throw Error('invalid live cursor');
+    if (cursor) {
+      cursors.add(cursor);
+      if (profileDelayMs > 0) await new Promise(r=>setTimeout(r,profileDelayMs));
+    }
+  } while (cursor);
+  return [...bySlug.values()];
+}
+
+async function syncKick({ force = false, forRaid = false } = {}) {
   if (inFlight.kick) return inFlight.kick;
   const run = (async () => {
     const now = Date.now();
     const state = syncState('kick');
-    if (!force && state.last_attempt_at && now - state.last_attempt_at < KICK_MIN_INTERVAL_MS) {
+    if (!force && state.last_attempt_at && now - state.last_attempt_at < (forRaid ? RAID_REFRESH_MS : KICK_MIN_INTERVAL_MS)) {
       return { ok: true, skipped: true, source: 'kick' };
     }
     try {
-      // Walk the cursor chain so small channels below the top-100 are
-      // included too (after=<next_cursor>, probed 2026-12-11).
-      const bySlug = new Map();
-      let url = KICK_LIVE_URL;
-      for (let page = 0; page < KICK_MAX_PAGES && url; page += 1) {
-        const payload = JSON.parse(await fetchText(url, { json: true }));
-        for (const it of parseKickLivestreams(payload)) bySlug.set(it.slug, it);
-        const cursor = payload?.data?.pagination?.next_cursor;
-        url = cursor ? `${KICK_LIVE_URL}&after=${encodeURIComponent(cursor)}` : '';
-        if (url && profileDelayMs > 0) await new Promise((r) => setTimeout(r, profileDelayMs));
+      let items;
+      if (forRaid && require('./config').kick.clientId) {
+        try { items = await readLivePages(true); } catch { /* public list below */ }
       }
-      const items = [...bySlug.values()];
+      if (!items) items = await readLivePages(false);
       upsertKickLive(items, Date.now());
-      crossMatchKickSlugs();
+      if (!forRaid) crossMatchKickSlugs();
       recordSync('kick', { ok: true, itemCount: items.length });
       log('info', 'directory', `kick live sync ok: ${items.length} fa streams live`);
       return { ok: true, source: 'kick', count: items.length };
@@ -868,6 +894,32 @@ function formatRow(r) {
   };
 }
 
+// Manual verification must never mark a channel as live or reset the live list.
+async function addVerifiedChannel(input) {
+  const {httpError} = require('./errors');
+  const slug = String(input ?? '').trim().replace(/^@/, '').toLowerCase();
+  if (!SLUG_RE.test(slug) || slug.length > 25 || isExcluded(slug) || knownBots.isKnownBotUsername(slug))
+    throw httpError(400, 'شناسهٔ کانال مجاز نیست.');
+  let reply;
+  try {
+    reply = await require('./kick').publicApi('/public/v1/channels', {slug});
+  } catch {
+    throw httpError(502, 'اعتبارسنجی کانال در کیک انجام نشد. دوباره تلاش کنید.');
+  }
+  if (!Array.isArray(reply?.data)) throw httpError(502, 'پاسخ کیک معتبر نیست.');
+  const channel = reply.data.find(c => String(c?.slug || '').toLowerCase() === slug);
+  if (!channel || !Number.isSafeInteger(Number(channel.broadcaster_user_id)) || Number(channel.broadcaster_user_id) < 1)
+    throw httpError(404, 'کانال با این شناسه در کیک تأیید نشد.');
+  const now = Date.now();
+  const previous = getRow(slug);
+  db.prepare(`INSERT INTO directory_streamers(slug,display_name,sources,kick_url,first_seen,updated_at)
+    VALUES (?,?,?,?,?,?) ON CONFLICT(slug) DO UPDATE SET
+    sources=excluded.sources, kick_url=excluded.kick_url, updated_at=excluded.updated_at`)
+    .run(slug,slug,mergeSources(previous,['manual']), 'https://kick.com/'+slug, now, now);
+  refreshGuestIndex();
+  return formatRow(getRow(slug));
+}
+
 function listDirectory({ q = '', limit = 300 } = {}) {
   const n = Math.max(1, Math.min(500, Number(limit) || 300));
   // Directory = Persian streamers with evidence only (confirmed kick_url).
@@ -975,6 +1027,7 @@ module.exports = {
   profilesPending,
   syncAll,
   listDirectory,
+  addVerifiedChannel,
   registeredStats,
   guestInfo,
   guestFields,
@@ -983,6 +1036,7 @@ module.exports = {
   EXCLUDED_SLUGS,
   isExcluded,
   parseKickLivestreams,
+  readLivePages,
   parseTwitchFarsiDirectory,
   parseTfLiveCards,
   parseProfileLinks,

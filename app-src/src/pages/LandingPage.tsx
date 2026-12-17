@@ -194,9 +194,9 @@ export function LandingPage() {
     };
   }, [menu]);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const login = () => setPage(hasActiveSession ? 'cockpit' : 'login');
+  const login = () => setPage(hasActiveSession ? 'dashboard' : 'login');
   const cta = <button className="lp-cta" onClick={login}>
-    <span>{hasActiveSession ? 'اتاق کنترل من' : 'ورود به پاتوق‌بات'}</span><ArrowLeft size={20}/>
+    <span>{hasActiveSession ? 'داشبورد من' : 'ورود به پاتوق‌بات'}</span><ArrowLeft size={20}/>
   </button>;
   function visit(tab: Parameters<typeof setPublicTab>[0]) {
     setPublicTab(tab);
@@ -216,7 +216,7 @@ export function LandingPage() {
         <button onClick={() => go('lp-faq')}>پرسش‌های متداول</button>
         <button className="lp-mobile" onClick={() => { setMenu(false); setSupportChatOpen(true); }}>پشتیبانی</button>
       </nav>
-      <button className="lp-login" onClick={login}>{hasActiveSession ? 'اتاق کنترل' : 'ورود'}<ArrowLeft size={17}/></button>
+      <button className="lp-login" onClick={login}>{hasActiveSession ? 'داشبورد' : 'ورود'}<ArrowLeft size={17}/></button>
     </header>
     <main>
       <StreamIntro cta={cta} preview={() => go('lp-preview')}/>
@@ -232,7 +232,7 @@ export function LandingPage() {
         </section>
       </div>
       <section className="lp-end">
-        <h2>{hasActiveSession ? 'برگرد به اتاق کنترل.' : 'اتاق کنترلت رو بساز.'}</h2>{cta}
+        <h2>{hasActiveSession ? 'برگرد به داشبورد.' : 'اتاق کنترلت رو بساز.'}</h2>{cta}
       </section>
     </main>
     <footer className="lp-wrap">

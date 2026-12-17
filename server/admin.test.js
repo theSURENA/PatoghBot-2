@@ -71,6 +71,7 @@ app.use(express.json());
 app.get('/api/help-faq', routes.publicHelpArticles);
 app.post('/api/support/ask', routes.publicSupportAsk);
 app.use('/api', routes.api);
+require('./management-entry').mount(app);
 app.use('/admin', adminRoutes);
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
@@ -111,11 +112,17 @@ function httpCall(method, pathname, { body, headers = {}, cookie = '' } = {}) {
 
 let adminToken = '';
 
-test('unlisted /admin route has noindex and no public page links to /admin', async () => {
-  const page = await httpCall('GET', '/admin');
+test('only the unlisted route serves the management gate, never a public alias', async () => {
+  assert.equal((await httpCall('GET','/admin')).status,404);
+  assert.equal((await httpCall('GET','/admin/api/entry')).status,403);
+  const entry = await httpCall('GET','/admin/api/entry',{headers:{'x-admin-key':process.env.ADMIN_KEY}});
+  assert.equal(entry.json.path,require('./management-entry').entryPath());
+  const page = await httpCall('GET', entry.json.path);
   assert.equal(page.status, 200);
   assert.match(page.headers['x-robots-tag'] || '', /noindex/i);
-  assert.match(page.raw, /<meta name="robots" content="noindex,nofollow">/);
+  assert.match(page.raw, /data-management="true"/);
+  assert.equal(page.headers['referrer-policy'],'no-referrer');
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'../public/app/index.html'),'utf8'),/data-management/);
   assert.ok(!page.raw.includes('AlphaStream'), 'HTML shell must never embed streamer data');
   assert.ok(!page.raw.includes('donofa-secret'), 'HTML shell must never leak secrets');
 
@@ -398,4 +405,58 @@ test('public help and announcements respect copy rules without editing stored ro
     assert.equal(result.status, 400);
   }
   assert.deepEqual(adminStore.getSiteAnnouncement(), prior);
+});
+
+test('verified directory addition is idempotent, keeps previous live evidence and gives only a guest badge', async t => {
+  const kick = require('./kick');
+  const directory = require('./streamer-directory');
+  const headers = {'x-admin-key':process.env.ADMIN_KEY};
+  const slug='fixture-'+crypto.randomUUID().slice(0,12);
+  const route='/admin/api/directory';
+  const add = body => httpCall('POST',route,{body,headers});
+  assert.equal((await httpCall('POST',route,{body:{slug}})).status,403);
+  assert.equal((await add({slug:'bad/path'})).status,400);
+  const original=kick.publicApi;
+  t.after(()=>{kick.publicApi=original});
+  kick.publicApi=async()=>({data:[]});
+  assert.equal((await add({slug})).status,404);
+  kick.publicApi=async()=>{throw Error('unreachable')};
+  assert.equal((await add({slug})).status,502);
+  assert.equal(directory.guestInfo(slug),null);
+  kick.publicApi=async(path,query)=>{
+    assert.equal(path,'/public/v1/channels');
+    assert.deepEqual(query,{slug});
+    return {data:[{slug,broadcaster_user_id:Math.floor(Math.random()*1e6)+1}]};
+  };
+  assert.equal((await add({slug:'@'+slug.toUpperCase()})).json.item.verified,true);
+  assert.equal(directory.guestFields(slug).guest_streamer,true);
+  assert.equal(directory.guestFields(slug,{ownerSlug:slug}).guest_streamer,false);
+  assert.equal(directory.guestFields(slug).guest_live,false);
+  db.prepare('UPDATE directory_streamers SET is_live=1,last_viewers=58,manual_badge=1 WHERE slug=?').run(slug);
+  assert.equal((await add({slug})).status,200);
+  const rows=(await httpCall('GET',route+'?q='+slug,{headers})).json.items;
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].viewers,58);
+  assert.equal(rows[0].manual_badge,true);
+  assert.equal(directory.guestFields(slug).guest_endorsed,true);
+  assert.deepEqual(rows[0].sources,['manual']);
+});
+
+test('admin donation ledger filters by source and excludes donor text, message and external identifiers',async()=>{
+  const slug='fixture-'+crypto.randomUUID().slice(0,12);
+  const now=Date.now();
+  const channel=db.prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)').run(slug,slug,now).lastInsertRowid;
+  for(const source of ['reymit','donofa']) {
+    db.prepare('INSERT INTO donations(channel_id,external_id,donor,message,amount,created_at,source) VALUES(?,?,?,?,?,?,?)')
+      .run(channel,crypto.randomUUID(),'نمونه','آزمایش',1234,now,source);
+  }
+  const path='/admin/api/donations?days=7&q='+slug;
+  const headers={'x-admin-key':process.env.ADMIN_KEY};
+  assert.equal((await httpCall('GET',path)).status,403);
+  const ledger=(await httpCall('GET',path,{headers})).json;
+  assert.equal(ledger.amount,2468);
+  assert.equal(ledger.channels,1);
+  assert.equal(ledger.total,2);
+  assert.doesNotMatch(JSON.stringify(ledger),/external_id|donor|message/);
+  assert.equal((await httpCall('GET',path+'&source=reymit',{headers})).json.amount,1234);
 });

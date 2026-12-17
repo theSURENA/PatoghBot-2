@@ -64,7 +64,7 @@ export async function requestAdmin<T>(
   token?: string | null
 ): Promise<ApiResult<T>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const timer = setTimeout(() => controller.abort(), path === '/admin/api/directory' ? 22000 : 8000);
   try {
     const hasBody = options.body !== undefined && options.body !== null;
     const bearer = token || getAdminToken();
@@ -161,10 +161,8 @@ const mapStreamer = (r: any): AdminStreamerRecord => ({
   channel: r.slug || r.username || '',
   displayName: r.username || r.slug || '',
   plan: r.plan === 'pro' || r.plan === 'ultra' ? 'pro' : 'free',
-  botConnected: !!r.kick_connected,
-  // Server does not report mod status per channel; kick_connected is the
-  // closest real signal (bot acts only where connected).
-  isMod: !!r.kick_connected,
+  botConnected: !!r.kick_connected && !!r.bot_enabled,
+  isMod: !!r.moderator_verified,
   isLive: !!r.is_live,
   isBot: !!r.is_bot,
   lastActive: r.created_at ? faWhen(r.created_at) : '—',
@@ -292,8 +290,8 @@ export const adminApi = {
   },
   markBugReviewed: (id: string, token?: string | null) =>
     requestAdmin(`/admin/api/bug-reports/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: '{}' }, token),
-  listDirectory: async (token?: string | null): Promise<ApiResult<DirectoryStreamer[]>> => {
-    const res = await requestAdmin<any>('/admin/api/directory?limit=200', {}, token);
+  listDirectory: async (token?: string | null, query = ''): Promise<ApiResult<DirectoryStreamer[]>> => {
+    const res = await requestAdmin<any>('/admin/api/directory?limit=200&q='+encodeURIComponent(query), {}, token);
     if (!res.ok) return { ...res, data: null };
     const items = res.data?.items || [];
     return { ok: true, status: res.status, data: (Array.isArray(items) ? items : []).map((d: any) => ({
@@ -304,15 +302,12 @@ export const adminApi = {
       platform: 'kick',
       category: '',
       isLive: !!d.is_live,
-      updatedAt: faWhen(d.last_seen_live || d.live_checked_at || 0),
+      updatedAt: faWhen(d.last_seen_live || d.live_checked_at || d.first_seen || 0),
     })) };
   },
-  // No manual-add route: the directory is built by the weekly sync. The
-  // Studio add form therefore triggers a real refresh instead of faking
-  // a created entry server-side.
-  addDirectoryStreamer: (_payload: Omit<DirectoryStreamer, 'id' | 'updatedAt'>, token?: string | null) =>
-    requestAdmin('/admin/api/directory/refresh', {
-      method: 'POST', body: JSON.stringify({ source: 'all' }),
+  addDirectoryStreamer: (payload: Pick<DirectoryStreamer, 'handle'>, token?: string | null) =>
+    requestAdmin<{ok:boolean;item:{slug:string}}>('/admin/api/directory', {
+      method: 'POST', body: JSON.stringify({slug:payload.handle}),
     }, token),
   removeDirectoryStreamer: (_id: string, _token?: string | null) =>
     Promise.resolve({ ok: false, data: null, status: 501, error: 'حذف دستی از دایرکتوری پشتیبانی نمی‌شود؛ با سینک هفتگی به‌روز می‌شود' } as ApiResult<any>),

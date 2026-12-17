@@ -1,3 +1,4 @@
+import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useMemo, useState } from 'react';
 import {
   Activity,
@@ -52,7 +53,7 @@ function WatchBoard({channel}: {channel: string}) {
   return <GlassCard className="space-y-4">
     <h1 className="text-xl font-extrabold">برترین بینندگان <Bdi>{channel}</Bdi> بر اساس زمان حضور تخمینی</h1>
     <p className="text-xs">دقیقه‌های حضور با فعالیت چت هنگام پخش زنده تخمین زده می‌شوند. تماشای بی‌پیام قابل اندازه‌گیری نیست.</p>
-    {message && <p role="status" aria-busy={message.startsWith("در حال")}>{message}</p>}
+    {message.startsWith('در حال') ? <SurfaceState compact kind="loading" title={message}/> : message && <p role="status">{message}</p>}
     <ol className="divide-y divide-[var(--border-subtle)]">
       {rows.map((row, i) => <li key={i} className="flex flex-wrap gap-3 py-3 text-sm">
         <span className="text-[var(--accent-ink)]">{formatFaNumber(i + 1)}</span>
@@ -179,7 +180,7 @@ export function PublicPages() {
                   </ul>
                 </div>
                 <GlassButton
-                  onClick={() => setPage(hasActiveSession ? 'cockpit' : 'login')}
+                  onClick={() => setPage(hasActiveSession ? 'dashboard' : 'login')}
                   className="w-full"
                 >
                   {hasActiveSession ? 'بازگشت به داشبورد' : 'شروع رایگان'}

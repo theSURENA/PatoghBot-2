@@ -668,7 +668,7 @@ CREATE TABLE IF NOT EXISTS api_metrics (
 
 // Batch 5 columns for pre-existing directory tables (fresh DBs get them
 // from the CREATE TABLE above).
-for (const col of ['tf_followers INTEGER', 'profile_checked_at INTEGER', 'manual_badge INTEGER NOT NULL DEFAULT 0']) {
+for (const col of ['tf_followers INTEGER', 'profile_checked_at INTEGER', 'manual_badge INTEGER NOT NULL DEFAULT 0', 'last_thumbnail TEXT']) {
   const name = col.split(' ')[0];
   const has = db.prepare('PRAGMA table_info(directory_streamers)').all().some((c) => c.name === name);
   if (!has) db.exec(`ALTER TABLE directory_streamers ADD COLUMN ${col}`);

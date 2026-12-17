@@ -13,7 +13,7 @@ import { LayoutShell } from './components/LayoutShell';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 const SongsPage = React.lazy(() => import('./pages/SongsPage'));
-const Automations = React.lazy(() => import('./pages/StreamTools').then(m => ({default:m.Automations})));
+const Automations = React.lazy(() => import('./pages/automations'));
 const Raids = React.lazy(() => import('./pages/StreamTools').then(m => ({default:m.Raids})));
 const PublicPages = React.lazy(() => import('./pages/PublicPages').then(m => ({ default: m.PublicPages })));
 const LiveCockpitPage = React.lazy(() => import('./pages/LiveCockpitPage').then(m => ({ default: m.LiveCockpitPage })));
@@ -59,14 +59,13 @@ function ComingSoonSection({ title }: { title: string }) {
 
 
 function Loading() {
-  return <div className="w-full max-w-xl space-y-4" aria-busy>
+  return <div className="studio-progress-view">
     <SurfaceState kind="loading" title="در حال دریافت اطلاعات…"/>
-    <div aria-hidden className="grid grid-cols-3 gap-3">{[1,2,3].map(i=><div key={i} className="h-16 rounded-2xl bg-[var(--accent-soft)]"/>)}</div>
   </div>;
 }
 
 function AppRouter() {
-  const { page, publicTab, loadingSession, hasActiveSession, session, connections, onboarding, reportsUnavailable, boardUnavailable } = usePatogh();
+  const { page, setPage, publicTab, loadingSession, sessionUnavailable, hasActiveSession, session, connections, onboarding, reportsUnavailable, boardUnavailable } = usePatogh();
 
   const isStandaloneOverlay = page === 'obs-monitor' || page === 'raffle-overlay';
   const isChromeless =
@@ -78,8 +77,24 @@ function AppRouter() {
     page === 'not-found' ||
     isStandaloneOverlay;
 
+  // A click on the landing page can precede the session response. Resolve
+  // the route only after bootstrap, preserving explicit QR and OAuth flows.
+  const loginParams = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+  const normalLogin = page === 'login' && !loginParams.has('code') && loginParams.get('auth') !== 'failed';
+  const redirectLogin = normalLogin && !loadingSession && !sessionUnavailable &&
+    hasActiveSession && session.authenticated && !session.isDemo;
+  React.useEffect(() => {
+    if (!redirectLogin) return;
+    window.history.replaceState(null, '', '/#/dashboard');
+    setPage('dashboard');
+  }, [redirectLogin, setPage]);
+  if (sessionUnavailable && (normalLogin || !isChromeless)) {
+    return <div className="studio-wait"><SurfaceState kind="error"
+      title="بررسی نشست انجام نشد. اتصال به سرور را دوباره امتحان کنید." onAction={() => location.reload()}/></div>;
+  }
+
   // Never flash preview names and chat while resolving the channel.
-  if (loadingSession && (!isChromeless || page === 'miniapp' || (page === 'public' && publicTab === 'leaderboard'))) {
+  if (redirectLogin || (loadingSession && (normalLogin || !isChromeless || page === 'miniapp' || (page === 'public' && publicTab === 'leaderboard')))) {
     return <div className="studio-wait"><Loading /></div>;
   }
 

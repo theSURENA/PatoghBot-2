@@ -84,16 +84,19 @@ async function send(chatId, text, extra = {}) {
 }
 
 async function sendTest(channelId) {
+  return sendFlow(channelId,`پیام آزمایشی PatoghBot برای کانال «${getChannel(channelId)?.slug || channelId}» با موفقیت ارسال شد! دستور /help را بفرستید.`);
+}
+async function sendFlow(channelId,text) {
+  if (!adminStore.isFlagEnabled('telegram_bot')) throw httpError(409,'ربات تلگرام غیرفعال است.');
   if (!activeToken()) throw httpError(503, 'توکن ربات تلگرام روی سرور تنظیم نشده است.');
   const chatId = chatOf(channelId);
   if (!chatId) throw httpError(409, 'ابتدا ربات تلگرام را با کد اتصال به چت خصوصی یا گروه اضافه و لینک کنید.');
-  const ch = getChannel(channelId);
   const res = await fetch(`${API()}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       chat_id: chatId,
-      text: `پیام آزمایشی PatoghBot برای کانال «${ch?.slug || channelId}» با موفقیت ارسال شد! دستور /help را بفرستید.`,
+      text,
     }),
     signal: AbortSignal.timeout(10000),
   }).catch(() => {
@@ -474,4 +477,4 @@ function start() {
   loop();
 }
 
-module.exports = { notifyChannel, start, handle, createLinkCode, linkedChannel, linkInfo, chatOf, unlink, sendTest, sendBroadcast, botStatus, botUsername, nightReport, sendNightReport, configureMenuButton, miniAppUrl };
+module.exports = { sendFlow, notifyChannel, start, handle, createLinkCode, linkedChannel, linkInfo, chatOf, unlink, sendTest, sendBroadcast, botStatus, botUsername, nightReport, sendNightReport, configureMenuButton, miniAppUrl };

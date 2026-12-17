@@ -162,3 +162,57 @@ test('combined automation records partial delivery and sends its overlay exactly
   assert.equal(runs[0].steps[0].text,'هدیه ۳');
   assert.equal(tools.rules(803)[0].outcome,'queued_failed');
 });
+
+test('live raids follow every cursor, preserve metadata, skip self and keep the last complete list on failure',async t=>{
+  const dir=require('./streamer-directory');
+  dir._setProfileDelayForTest(0);
+  t.after(()=>{dir._setFetchForTest(null);dir._setProfileDelayForTest(200)});
+  const prefix='fixture-'+crypto.randomUUID().slice(0,6);
+  const pro=prefix+'-12';
+  db.prepare("INSERT INTO channels(slug,username,plan,created_at) VALUES(?,?,'pro',?)").run(pro,pro,Date.now());
+  const host=channels.getChannel(801);
+  let calls=0;
+  dir._setFetchForTest(async url=>{
+    calls++;
+    const i=Number(new URL(url).searchParams.get('after') || 1);
+    const row={language:'fa',channel:{slug:prefix+'-'+i},title:'عنوان '+i,category:{name:'بازی'},thumbnail:{src:'https://example.invalid/frame.jpg'},viewer_count:50-i};
+    const body={data:{livestreams:[row,{...row,channel:{slug:host.slug}},{...row,language:'en',channel:{slug:prefix+'-en'}}],
+      pagination:{next_cursor:i<12?String(i+1):null}}};
+    return {ok:true,text:async()=>JSON.stringify(body)};
+  });
+  const synced=await dir.syncKick({force:true});
+  assert.equal(synced.ok,true);
+  assert.equal(calls,12);
+  const call=await client(t,host.id);
+  const {data}=await call('raids');
+  assert.equal(calls,12);
+  assert.equal(data.stale,false);
+  assert.equal(data.items.length,12);
+  assert.equal(data.items[0].slug,pro);
+  assert.equal(data.items[0].pro,true);
+  assert.equal(data.items[0].title,'عنوان 12');
+  assert.equal(data.items[0].viewers,38);
+  assert.equal(data.items[0].category,'بازی');
+  assert.equal(data.items[0].thumbnail,'https://example.invalid/frame.jpg');
+  dir._setFetchForTest(async()=>({ok:true,text:async()=>JSON.stringify({data:{livestreams:[],pagination:{next_cursor:'same'}}})}));
+  assert.equal((await dir.syncKick({force:true})).ok,false);
+  const stale=(await call('raids')).data;
+  assert.equal(stale.stale,true);
+  assert.equal(stale.items.length,12);
+  assert.equal(stale.checked_at,data.checked_at);
+});
+
+test('official v2 Persian livestream pagination and thumbnail shape',async t=>{
+  const dir=require('./streamer-directory'),kick=require('./kick'),original=kick.publicApi;
+  t.after(()=>{kick.publicApi=original});
+  kick.publicApi=async(path,q)=>{
+    assert.equal(path,'/public/v2/livestreams');
+    assert.equal(q.language_code,'fa');
+    return {data:[{channel:{slug:q.cursor?'fixture-2':'fixture-1'},language_code:'fa-IR',viewer_count:7,
+      title:'عنوان',thumbnail:'https://example.invalid/preview',category:{name:'بازی'}}],
+      pagination:{next_cursor:q.cursor?null:'next'}};
+  };
+  const rows=await dir.readLivePages(true);
+  assert.equal(rows.length,2);
+  assert.equal(rows[1].thumbnail,'https://example.invalid/preview');
+});

@@ -103,7 +103,7 @@ export function PublicChrome({ children }: PublicChromeProps) {
                     {session.displayName}
                   </span>
                 </div>
-                <AmberButton onClick={() => setPage('cockpit')} className="px-4 py-2 text-xs">
+                <AmberButton onClick={() => setPage('dashboard')} className="px-4 py-2 text-xs">
                   <LayoutDashboard className="w-4 h-4" />
                   داشبورد استریمر
                 </AmberButton>
@@ -158,7 +158,7 @@ export function PublicChrome({ children }: PublicChromeProps) {
             </div>
             <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap gap-2">
               {hasActiveSession ? (
-                <AmberButton onClick={() => setPage('cockpit')} className="w-full text-xs">
+                <AmberButton onClick={() => setPage('dashboard')} className="w-full text-xs">
                   رفتن به داشبورد ({session.displayName})
                 </AmberButton>
               ) : (

@@ -125,8 +125,8 @@ export interface DashboardPayload {
 }
 
 export const patoghApi = {
-  getMe: () => requestApi<any>('/api/me?optional=1'),
-  getMeFull: () => requestApi<any>('/api/me'),
+  getMe: () => requestApi<any>('/api/me?optional=1', {cache: 'no-store'}),
+  getMeFull: () => requestApi<any>('/api/me', {cache: 'no-store'}),
   getCockpit: () => requestApi<any>('/api/cockpit'),
   getChat: (filter = 'all') => requestApi<any>(`/api/chat?filter=${filter}`),
   sayChat: (text: string, replyTo?: string) => requestApi<any>('/api/chat/say', { method: 'POST', body: JSON.stringify({ text, reply_to_message_id: replyTo }) }),

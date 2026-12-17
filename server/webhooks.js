@@ -138,6 +138,9 @@ function onRewardRedemption(channel, p) {
   } catch (e) {
     log('warn', 'webhook', `اجرای اکشن چنل‌پوینت ناموفق بود: ${e.message}`, channel.id);
   }
+  const eventId = p.id ?? p.redemption_id;
+  if (eventId && !['rejected','cancelled'].includes(String(p.status).toLowerCase()))
+    require('./flows/triggers').emit(channel.id,'redeem',eventId,{name:p.redeemer?.username,uid:Number(p.redeemer?.user_id)||null,rewardId:String(p.reward?.id||''),reward:p.reward?.title,message:p.user_input,amount:Number(p.reward?.cost)||0});
   addEvent(channel.id, 'reward', p.redeemer?.username || 'ناشناس');
   realtime.publish(channel.id, 'channel_points', { at: Date.now() });
 }
@@ -150,6 +153,8 @@ function addEvent(channelId, type, username, amount = 0) {
     .get(channelId, type, username, amount, at - 10e3);
   if (dup) return;
   db.prepare('INSERT INTO events (channel_id, type, username, amount, created_at) VALUES (?, ?, ?, ?, ?)').run(channelId, type, username, amount, at);
+  if (['follow','sub','renew','gift'].includes(type))
+    require('./flows/triggers').emit(channelId,type,at+':'+username,{name:username,amount});
   realtime.publish(channelId, 'event', { type, username, amount, at });
 }
 
@@ -206,7 +211,7 @@ async function onChat(channel, p) {
   // Pairing code (§1 v2): a one-time code typed in chat by the broadcaster or a
   // moderator proves PATOGHbot is a moderator. Wrong/expired codes and codes
   // from ordinary chatters are silently ignored — never a chat reply.
-  modPairCode.tryVerifyWithCode(channel.id, fullContent, s);
+  const paired = modPairCode.tryVerifyWithCode(channel.id, fullContent, s);
   const content = fullContent.slice(0, 500);
   const filtersActive = isFeatureEnabled(settings, 'filters');
   const reasons = isExternalBot || !filtersActive ? [] : moderationReasons(fullContent, settings.banned_words, settings.moderation_filters);
@@ -351,6 +356,9 @@ async function onChat(channel, p) {
     saveUserActivity();
   }
 
+  if (!flagged && !isPatoghBot && !paired.matched) require('./flows/triggers').capture(channel.id,p.message_id,{
+    uid:Number(s.user_id),name:s.username,message:content,badges:rawBadges.map(b=>String(b.type).toLowerCase())
+  });
   realtime.publish(channel.id, 'chat', view);
   realtime.publish(channel.id, 'counters', {});
 
