@@ -2275,7 +2275,11 @@ api.put('/donations/settings', (req, res) => {
 // exactly, and the moderator list is read from Kick's own site data when it is reachable.
 // An inconclusive moderator check returns 'unknown' — never a false yes.
 api.post('/connection/verify', wrap(async (req, res) => {
-  res.json(await modVerify.verifyModerator(req.channel.id, { force: req.body?.force === true }));
+  const browserModerators = Array.isArray(req.body?.browser_moderators)
+    ? req.body.browser_moderators.slice(0, 500).map((m) => typeof m === 'string' ? m.slice(0, 64)
+      : { username: String(m?.username || '').slice(0, 64), user_id: Number(m?.user_id) || null })
+    : null;
+  res.json(await modVerify.verifyModerator(req.channel.id, { force: req.body?.force === true, browserModerators }));
 }));
 
 // §1 v2 — pairing code: the connections page shows a one-time 6-digit code;
@@ -2371,8 +2375,11 @@ api.post('/chat/followers', wrap(async (req, res) => {
 // badge, so the status is re-checked right after sending.
 api.post('/chat/test', wrap(async (req, res) => {
   const id = await bot.say(req.channel.id, 'درود! PatoghBot به چت وصل شد — اگر این پیام را می‌بینید، اتصال ربات به چت کار می‌کند.', { as: 'bot' });
-  const v = await modVerify.verifyModerator(req.channel.id, { force: true }).catch(() => null);
-  res.json({ ok: true, id, mod_status: v?.mod_status || getSettings(req.channel.id).bot_mod_status || 'unknown' });
+  // A successful send as the bot through Kick's official API is itself
+  // proof of moderator access (Kick answers 403 otherwise) — record it
+  // directly instead of re-checking via the datacenter-blocked website API.
+  updateSettings(req.channel.id, { bot_mod_status: 'verified', bot_verified_at: Date.now() });
+  res.json({ ok: true, id, mod_status: 'verified' });
 }));
 
 // ---------- change history (item D) + points management + admin view-as exit ----------

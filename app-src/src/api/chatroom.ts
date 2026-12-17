@@ -40,3 +40,33 @@ export async function discoverRoom(channel: Channel, signal: AbortSignal, follow
   if (followersOnly) return String(room);
   return saveRoom(channel, String(room), true);
 }
+
+// Kick's website API blocks datacenter IPs, so the moderator list is read
+// from the streamer's own browser (where Kick answers) and only
+// usernames/ids are sent to the server for the mod check.
+export async function fetchBrowserModerators(slug: string) {
+  const out: { username: string; user_id: number | null }[] = [];
+  const collect = (list: any) => {
+    if (!Array.isArray(list)) return;
+    for (const e of list.slice(0, 500)) {
+      const username = String(e?.username || e?.slug || e?.user?.username || e?.user?.slug || (typeof e === 'string' ? e : '')).slice(0, 64);
+      const uid = Number(e?.user_id ?? e?.id ?? e?.user?.id ?? e?.user?.user_id);
+      if (username) out.push({ username, user_id: Number.isSafeInteger(uid) ? uid : null });
+    }
+  };
+  for (const path of ['channels/', 'channels/']) {
+    try {
+      const suffix = path === 'channels/' && out.length ? '/chatroom' : '';
+      const r = await fetch('https://kick.com/api/v2/' + path + encodeURIComponent(slug) + suffix, {
+        credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!r.ok) continue;
+      const d = await r.json();
+      collect(d?.chatroom?.moderators); collect(d?.moderators);
+      collect(Array.isArray(d?.data) ? d.data : d?.data?.moderators);
+      if (out.length) break;
+    } catch { /* server-side check still runs */ }
+  }
+  return out;
+}
