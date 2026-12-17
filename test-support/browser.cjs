@@ -297,7 +297,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   t.diagnostic(samples.length + ' copy samples including ' + shells.length + ' HTML shells');
 });
 
-test('mobile workspace handles empty data, dock failure, retry and closed sections without changing OBS routes', { timeout: 90000 }, async t => {
+test('mobile workspace handles empty data, dock failure, retry and widget editor bookmarks without changing OBS routes', { timeout: 90000 }, async t => {
   const app = express();
   app.use('/app', express.static('public/app'));
   app.use('/widgets', express.static('public/widgets'));
@@ -335,7 +335,7 @@ test('mobile workspace handles empty data, dock failure, retry and closed sectio
   }
   for (const section of ['widgets']) {
     await page.goto(origin + '/#/' + section);
-    await page.locator('main').getByText('درحال ساخت', { exact: true }).waitFor();
+    await page.locator('main .widget-studio').waitFor();
   }
   await page.goto(origin + '/monitor.html?token=' + privateId);
   await page.locator('.studio-wait [role="alert"]').waitFor();
@@ -346,8 +346,8 @@ test('mobile workspace handles empty data, dock failure, retry and closed sectio
   assert.equal((await page.locator('body').innerText()).includes(privateId), false);
   requests.length = 0;
   await page.goto(origin + '/widgets/editor');
-  await page.getByText('درحال ساخت', { exact: true }).waitFor();
-  assert.equal(requests.includes('/widgets'), false);
+  await page.waitForURL('**/app/#/widgets');
+  await page.locator('main .widget-studio').waitFor();
   for (const path of ['/widget/alerts', '/widgets/#/widget/alerts']) {
     await page.goto(origin + path + '?token=' + privateId);
     await page.locator('body.pure-render-mode').waitFor({ state: 'attached' });
@@ -560,7 +560,7 @@ test('dedicated OBS source displays a saved reward in Chromium and reports a rev
   await page.locator('#overlayState').filter({hasText:'لغو شده'}).waitFor();
 });
 
-test('song requests persist across reload, site player advances on audio end and leaves widgets closed', {timeout:40000}, async t=>{
+test('song requests persist across reload, site player advances on audio end and preserves Browser Sources', {timeout:40000}, async t=>{
   const id=987,slug='fixture_pb_'+id;
   db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)')
     .run(id,slug,slug,'fixture',Date.now());

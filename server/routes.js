@@ -377,6 +377,7 @@ function requireChannel(req, res, next) {
 const moderatorAccess=require('./moderator-access');
 const moderatorLimits=moderatorAccess.guard;
 api.use(requireChannel, moderatorLimits);
+api.use('/widget-studio', require('./widget-studio').studio);
 
 // Owner-only is now a SHORT list (item G): moderators have near-owner
 // operational access. What stays owner-only: Donofa API key (secret/money),

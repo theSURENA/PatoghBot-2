@@ -31,6 +31,13 @@ app.use((req, res, next) => {
   next();
 });
 
+app.get('/widget-engine/sandbox.html', require('./widget-sandbox'));
+app.use('/widget-engine', (req, res, next) => {
+  res.set('Referrer-Policy', 'no-referrer');
+  res.set('Content-Security-Policy', "default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+  next();
+});
+
 const port = Number(process.env.PORT) || 3000;
 let startupError = null;
 
@@ -474,6 +481,7 @@ try {
     res.setHeader('Cache-Control', 'no-store');
     res.json(out);
   });
+  app.use('/api/widget-source', require('./widget-studio').source);
   app.use('/api/tg', routes.tg);
   app.use('/api', routes.api);
   require('./management-entry').mount(app);

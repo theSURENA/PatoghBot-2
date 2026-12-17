@@ -20,7 +20,7 @@ import {
   updateWidget,
 } from './store/api';
 
-// Keep direct editor bookmarks in the same closed state as the main navigation.
+// Route editor bookmarks to the dashboard. Do not redirect OBS hashes.
 // Both existing OBS link formats continue through PureRenderPage.
 const GALLERY_CLOSED = true;
 
@@ -77,7 +77,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (route.view === 'render' || GALLERY_CLOSED) return;
+    if (route.view === 'render') return;
+    if (GALLERY_CLOSED) { window.location.replace('/app/#/widgets'); return; }
     let alive = true;
     listWidgets()
       .then((items) => {
@@ -259,8 +260,8 @@ export default function App() {
     return (
       <main dir="rtl" style={{ minHeight: '100dvh', display: 'grid', placeContent: 'center', textAlign: 'center', color: '#F5B544', background: '#0C0A12' }}>
         <h1>ویجت‌ها</h1>
-        <p>درحال ساخت</p>
-        <a href="/app/#/dashboard" style={{color: 'inherit'}}>بازگشت به داشبورد</a>
+        <p>در حال باز کردن ویرایشگر…</p>
+        <a href="/app/#/widgets" style={{color: 'inherit'}}>بازگشت به داشبورد</a>
       </main>
     );
   }
