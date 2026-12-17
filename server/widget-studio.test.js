@@ -1,0 +1,215 @@
+require('../test-support/offline.cjs');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { randomBytes, randomUUID } = require('node:crypto');
+const { once } = require('node:events');
+const express = require('express');
+
+process.env.ENCRYPTION_KEY = randomBytes(32).toString('base64url');
+const db = require('./db');
+const session = require('./session');
+const legacy = require('./widgets');
+const { registry, settings } = require('../public/widget-engine/registry.mjs');
+
+function channel(name) {
+  return db
+    .prepare('INSERT INTO channels (slug, username, created_at) VALUES (?, ?, ?)')
+    .run(name, name, Date.now()).lastInsertRowid;
+}
+
+// Populate a pre-existing Browser Source before loading the studio migration.
+const existing = channel('DemoStreamer');
+const old = legacy.create(existing, {
+  schemaVersion: 1,
+  type: 'alerts',
+  enabled: true,
+  name: 'هشدارهای من',
+  scene: { width: 640, height: 200 },
+  position: {},
+  design: {},
+  settings: {},
+});
+const before = legacy.get(existing, old.widget.id);
+const { api } = require('./routes');
+
+async function fixture(t) {
+  const app = express();
+  app.use(require('./compress').compress());
+  app.use(express.json());
+  app.use('/api/widget-source', require('./widget-studio').source);
+  app.use('/api', api);
+  app.use((err, req, res, next) => res.status(err.httpStatus || err.status || 500).json({}));
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => {
+    server.close();
+    server.closeAllConnections();
+  });
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  function client(id, role = 'owner') {
+    const cookie = id ? 'pb_session=' + session.createSession(id, role) : '';
+    return async (path = '', body, status = 200, headers = {}) => {
+      const res = await fetch(origin + '/api/widget-studio/W00' + path, {
+        method: body === undefined ? 'GET' : 'POST',
+        headers: { Cookie: cookie, 'Content-Type': 'application/json', 'X-Patogh-Widget': '1', ...headers },
+        body: JSON.stringify(body),
+      });
+      assert.equal(res.status, status, 'status for ' + (path || 'read') + ': ' + res.status);
+      return res.json();
+    };
+  }
+  async function events(url, status = 200) {
+    // Don't include even temporary credentials in assertion output or query strings.
+    assert.ok(/^\/widget-engine\/#[-_A-Za-z0-9]{43}$/.test(url), 'private fragment link expected');
+    const res = await fetch(origin + '/api/widget-source/events', {
+      headers: { Authorization: 'Bearer ' + url.split('#')[1] },
+      signal: AbortSignal.timeout(5000),
+    });
+    assert.equal(res.status, status);
+    if (!res.ok) return;
+    assert.match(res.headers.get('Content-Type'), /^text\/event-stream/);
+    assert.match(res.headers.get('Cache-Control'), /no-store/);
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    t.after(() => reader.cancel().catch(() => {}));
+    let buffer = '';
+    return async function next(type) {
+      for (;;) {
+        const end = buffer.indexOf('\n\n');
+        if (end < 0) {
+          const { done, value } = await reader.read();
+          assert.ok(!done, 'stream ended before ' + type);
+          buffer += value;
+          continue;
+        }
+        const data = buffer
+          .slice(0, end)
+          .split('\n')
+          .find((line) => line.startsWith('data:'));
+        buffer = buffer.slice(end + 2);
+        if (!data) continue;
+        const message = JSON.parse(data.slice(5));
+        if (message.type === type) return message;
+      }
+    };
+  }
+  return { client, events };
+}
+
+test('all registered widgets render from empty and partial settings, with strict validation on writes', () => {
+  assert.ok(registry.has('W00'));
+  for (const [id, widget] of registry) {
+    for (const input of [{}, { enabled: true }, { mode: 'light', textSize: 24 }]) {
+      const config = settings(id, input);
+      assert.equal(config.width, widget.width);
+      assert.equal(config.height, widget.height);
+      const result = widget.render(config, null, String);
+      assert.doesNotMatch(JSON.stringify(result), /undefined/);
+      assert.ok(result.title);
+    }
+  }
+  for (const invalid of [
+    { enabled: 'true' },
+    { timeZone: 'bad zone' },
+    { textSize: 73 },
+    { title: 'x'.repeat(65) },
+    { accent: 'url(external)' },
+    { unknown: 1 },
+    { offsetY: 1.5 },
+  ])
+    assert.throws(() => settings('W00', invalid, true), TypeError);
+});
+
+test('studio is owner scoped and rejects cross-site form writes, invalid config and stale revisions', async (t) => {
+  const { client } = await fixture(t);
+  const owner = client(existing);
+  const other = client(channel('TestViewer2'));
+  const moderator = client(existing, 'moderator');
+  await client()('/open', {}, 401);
+  await moderator('/open', {}, 403);
+  await owner('/open', {}, 400, { 'X-Patogh-Widget': '' });
+  const initial = await owner('/open', {});
+  assert.ok(initial.config.enabled);
+  assert.equal((await owner('/open', {})).id, initial.id);
+  const second = await other('/open', {});
+  assert.notEqual(second.id, initial.id);
+  assert.ok((await owner('/link', {})).url !== (await other('/link', {})).url);
+  await moderator('/link', {}, 403);
+  await moderator('/rotate', { confirmed: true }, 403);
+  const { revision, config } = initial;
+  await owner('/save', { revision, config: { ...config, textSize: 99 } }, 400);
+  const edited = { ...config, title: 'درود به همه', accent: '#E0A040' };
+  const saved = await owner('/save', { revision, config: edited });
+  assert.ok(saved.revision > revision);
+  await owner('/save', { revision, config }, 409);
+  const readback = await client(existing)();
+  assert.deepEqual(readback.config, edited);
+  assert.equal(readback.revision, saved.revision);
+  assert.deepEqual((await other()).config, second.config);
+  // Simulate a lost POST response. A retry is one test on this channel only.
+  const event = { id: randomUUID() };
+  await owner('/test', event);
+  await owner('/test', event);
+  const queued = db.prepare('SELECT widget_id, payload FROM widget_queue_events').all();
+  assert.equal(queued.length, 1);
+  assert.equal(queued[0].widget_id, initial.id);
+  assert.equal(JSON.parse(queued[0].payload).source, 'test');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM events').get().n, 0);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM donations').get().n, 0);
+  assert.deepEqual(legacy.get(existing, old.widget.id), before);
+  assert.ok(legacy.renderConfig(old.token, 'alerts'));
+});
+
+test('history retains twenty revisions across soft deletion, restore and a new device', async (t) => {
+  const { client } = await fixture(t);
+  const id = channel('GuestUser');
+  const owner = client(id);
+  const initial = await owner('/open', {});
+  let { revision } = initial;
+  for (let i = 0; i < 22; i++) {
+    const next = await owner('/save', { revision, config: { ...initial.config, textSize: 12 + i } });
+    assert.ok(next.revision > revision);
+    revision = next.revision;
+  }
+  const { versions } = await owner('/history');
+  assert.ok(new Set(versions.map((v) => v.revision)).size >= 20);
+  const prior = versions.find((v) => v.config.textSize === 18);
+  assert.ok(prior);
+  await owner('/delete', { revision });
+  const removed = await client(id)('/open', {});
+  assert.ok(removed.deletedAt);
+  assert.equal(removed.id, initial.id);
+  await owner('/restore', { revision: removed.revision });
+  const restored = await owner();
+  assert.ok(!restored.deletedAt);
+  assert.equal(restored.config.textSize, 33);
+  await owner('/save', { revision: restored.revision, config: prior.config });
+  assert.deepEqual((await client(id)()).config, prior.config);
+});
+
+test('a live source gets patches, immediate revocation, and a snapshot only with the current link', async (t) => {
+  const { client, events } = await fixture(t);
+  const id = channel('ViewerOne');
+  const owner = client(id);
+  const { revision, config } = await owner('/open', {});
+  const { url } = await owner('/link', {});
+  assert.ok((await client(id)('/link', {})).url === url, 'stable link on another device');
+  assert.ok(!JSON.stringify(await owner()).includes(url.split('#')[1]));
+  const next = await events(url);
+  const snapshot = await next('snapshot');
+  assert.equal(snapshot.revision, revision);
+  assert.deepEqual(snapshot.config, config);
+  const edited = { ...config, title: 'خوش آمدید' };
+  const saved = await owner('/save', { revision, config: edited });
+  const patch = await next('patch');
+  assert.equal(patch.revision, saved.revision);
+  assert.deepEqual(patch.patch, { title: edited.title });
+  await owner('/rotate', { confirmed: false }, 400);
+  assert.ok((await owner('/link', {})).url === url);
+  const rotated = await owner('/rotate', { confirmed: true });
+  assert.ok(rotated.url !== url, 'rotation issued a different link');
+  await next('revoked');
+  await events(url, 401);
+  const reconnect = await events(rotated.url);
+  assert.deepEqual((await reconnect('snapshot')).config, edited);
+  assert.ok(legacy.renderConfig(old.token, 'alerts'));
+});

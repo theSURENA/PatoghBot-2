@@ -1,0 +1,173 @@
+require('./offline.cjs');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { randomBytes } = require('node:crypto');
+const { once } = require('node:events');
+const express = require('express');
+const { chromium } = require('playwright-core');
+process.env.ENCRYPTION_KEY = randomBytes(32).toString('base64url');
+const db = require('../server/db');
+const session = require('../server/session');
+const { api } = require('../server/routes');
+
+test(
+  'W00 dashboard, preview, live source, draft recovery, history and rotation',
+  { timeout: 60000 },
+  async (t) => {
+    const name = 'DemoStreamer';
+    const id = db
+      .prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)')
+      .run(name, name, Date.now()).lastInsertRowid;
+    const app = express();
+    app.use(require('../server/compress').compress());
+    app.get('/widget-engine/sandbox.html', require('../server/widget-sandbox'));
+    app.use('/widget-engine', (req, res, next) => {
+      res.set(
+        'Content-Security-Policy',
+        "default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+      );
+      next();
+    });
+    app.use(express.static('public'));
+    app.use(express.json());
+    app.use('/api/widget-source', require('../server/widget-studio').source);
+    let failSave = false;
+    app.use(
+      '/api',
+      (req, res, next) => {
+        if (req.path === '/widget-studio/W00/save' && failSave) return res.status(503).json({});
+        if (req.path.startsWith('/widget-studio')) return next();
+        if (req.path === '/me')
+          return res.json({
+            authenticated: true,
+            channel: { slug: name },
+            account_connected: true,
+            settings: { bot_mod_status: 'verified' },
+          });
+        res.json({ items: [], widgets: [], chat: [], counters: {}, status: {}, leaderboard: [] });
+      },
+      api,
+    );
+    const server = app.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => {
+      server.close();
+      server.closeAllConnections();
+    });
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+    t.after(() => browser.close());
+    const page = await browser.newPage({ viewport: { width: 1440, height: 940 }, reducedMotion: 'reduce' });
+    page.setDefaultTimeout(6500);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.context().addCookies([{ name: 'pb_session', value: session.createSession(id), url: origin }]);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/*', (r) =>
+      new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
+    );
+    const studio = page.locator('.widget-studio');
+    const preview = studio.frameLocator('iframe').locator('strong');
+    const button = (name) => studio.getByRole('button', { name, exact: true });
+    const shot = async (name) => {
+      if (!process.env.WIDGET_SHOTS) return;
+      await page.waitForTimeout(600);
+      await page.screenshot({ path: process.env.WIDGET_SHOTS + '/' + name + '.png', fullPage: true });
+    };
+    const link = async () => {
+      await page.waitForFunction(() =>
+        navigator.clipboard.readText().then((text) => text.includes('/widget-engine/#')),
+      );
+      return page.evaluate(() => navigator.clipboard.readText());
+    };
+    await page.goto(origin + '/app/#/widgets');
+    await preview.waitFor();
+    await shot('desktop');
+    await button('تست در پیش‌نمایش').click();
+    await studio.frameLocator('iframe').locator('b').waitFor();
+    await button('کپی لینک خصوصی').click();
+    const first = await link();
+    const source = await browser.newPage({ viewport: { width: 640, height: 200 } });
+    source.setDefaultTimeout(6500);
+    source.on('pageerror', (e) => errors.push(e.message));
+    let loads = 0;
+    source.on('load', () => loads++);
+    await source.goto(first);
+    await source.locator('strong').waitFor();
+    assert.equal(await source.locator('b').isVisible(), false);
+    await button('تست روی استریم').click();
+    await source.locator('b').waitFor();
+    assert.equal(await source.locator('b').innerText(), 'TEST');
+    await button('داده').click();
+    const input = studio.getByLabel('عنوان پیام');
+    const title = 'درود به پاتوق';
+    await input.fill(title);
+    await preview.filter({ hasText: title }).waitFor();
+    assert.notEqual(await source.locator('strong').textContent(), title);
+    await button('ذخیرهٔ تغییرات').click();
+    await source.locator('strong').filter({ hasText: title }).waitFor();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').waitFor();
+    await page.reload();
+    await button('داده').click();
+    assert.equal(await input.inputValue(), title);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await button('ظاهر').click();
+    await shot('mobile');
+    await button('تست در پیش‌نمایش').click();
+    await studio.frameLocator('iframe').locator('b').waitFor();
+    await button('تست روی استریم').click();
+    await source.locator('b').waitFor();
+    await button('تست').click();
+    await button('رد کردن').click();
+    await source.locator('b').waitFor({state:'hidden'});
+    for (const tab of ['ظاهر', 'رفتار', 'تست', 'داده']) {
+      await button(tab).click();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    }
+    failSave = true;
+    await input.fill('خوش آمدید');
+    await button('ذخیرهٔ تغییرات').click();
+    await button('تلاش مجدد').waitFor();
+    assert.equal(await input.inputValue(), 'خوش آمدید');
+    failSave = false;
+    await page.reload();
+    await button('داده').click();
+    assert.equal(await input.inputValue(), 'خوش آمدید');
+    await button('تلاش مجدد').click();
+    await source.locator('strong').filter({ hasText: 'خوش آمدید' }).waitFor();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').waitFor();
+    await button('نسخه‌ها').click();
+    await button('بازگردانی به ویرایشگر').first().click();
+    assert.equal(await input.inputValue(), title);
+    await button('واگرد').click();
+    assert.equal(await input.inputValue(), 'خوش آمدید');
+    await button('چرخش لینک').click();
+    await button('ادامه').click();
+    await button('تأیید و کپی لینک تازه').click();
+    await source.getByText(/باطل شده/).waitFor();
+    assert.equal(loads, 1);
+    await page.waitForFunction((old) => navigator.clipboard.readText().then((s) => s !== old), first);
+    const second = await link();
+    await source.goto(second);
+    await source.locator('strong').filter({ hasText: 'خوش آمدید' }).waitFor();
+    await button('داده').click();
+    await input.fill('');
+    await studio.getByLabel('زیرنویس',{exact:true}).fill('');
+    await preview.filter({hasText:'هنوز پیامی نداریم'}).waitFor();
+    await button('رفتار').click();
+    await studio.getByRole('switch',{name:'حالت سبک'}).click();
+    await button('ذخیرهٔ تغییرات').click();
+    await source.locator('main.static strong').filter({hasText:'هنوز پیامی نداریم'}).waitFor();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+    await shot('empty');
+    await button('نسخه‌ها').click();
+    await button('حذف ویجت').click();
+    await button('حذف ویجت').click();
+    await source.getByText(/باطل شده/).waitFor();
+    await button('بازیابی ویجت').click();
+    await preview.filter({hasText:'هنوز پیامی نداریم'}).waitFor();
+    await source.reload();
+    await source.locator('strong').filter({hasText:'هنوز پیامی نداریم'}).waitFor();
+    assert.deepEqual(errors, []);
+  },
+);

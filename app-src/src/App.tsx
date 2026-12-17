@@ -26,7 +26,7 @@ const ChannelPointsPage = React.lazy(() => import('./pages/ChannelPointsPage').t
 const GifDonationsPage = React.lazy(() => import('./pages/GifDonationsPage').then(m => ({ default: m.GifDonationsPage })));
 const RafflePollPage = React.lazy(() => import('./pages/RafflePollPage').then(m => ({ default: m.RafflePollPage })));
 const DonationsPage = React.lazy(() => import('./pages/DonationsPage').then(m => ({ default: m.DonationsPage })));
-const WidgetsPage = React.lazy(() => import('./pages/WidgetsPage').then(m => ({ default: m.WidgetsPage })));
+const WidgetStudioPage = React.lazy(() => import('./pages/widgetStudio/WidgetStudioPage'));
 const ModeratorsPage = React.lazy(() => import('./pages/ModeratorsPage').then(m => ({ default: m.ModeratorsPage })));
 const DockBuilder = React.lazy(() => import('./pages/DockBuilder').then(m => ({ default: m.DockBuilder })));
 const ConnectionsPage = React.lazy(() => import('./pages/ConnectionsPage').then(m => ({ default: m.ConnectionsPage })));
@@ -40,24 +40,6 @@ const AdminPanelPage = React.lazy(() => import('./pages/AdminPanelPage').then(m 
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 const ObsMonitorDockPage = React.lazy(() => import('./pages/ObsMonitorDockPage').then(m => ({ default: m.ObsMonitorDockPage })));
 const RaffleOverlayPage = React.lazy(() => import('./pages/RaffleOverlayPage').then(m => ({ default: m.RaffleOverlayPage })));
-
-// Temporarily closed sections (batch 28): widgets show a
-// coming-soon state; existing OBS widget token URLs are server routes and
-// keep working untouched.
-function ComingSoonSection({ title }: { title: string }) {
-  return (
-    <div className="glass-panel rounded-3xl px-6 py-16 text-center space-y-3">
-      <span className="inline-flex px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-xs font-extrabold">
-        درحال ساخت
-      </span>
-      <h2 className="text-lg font-extrabold text-[var(--text-primary)]">{title}</h2>
-      <p className="text-sm text-[var(--text-secondary)] leading-7 max-w-md mx-auto">
-        این بخش موقتاً بسته است و داریم نسخه‌ی بهترش را می‌سازیم؛ به‌زودی برمی‌گردد.
-      </p>
-    </div>
-  );
-}
-
 
 function Loading() {
   return <div className="studio-progress-view">
@@ -147,7 +129,7 @@ function AppRouter() {
       case 'donations':
         return <DonationsPage />;
       case 'widgets':
-        return <ComingSoonSection title="ویجت‌ها" />;
+        return <WidgetStudioPage />;
       case 'moderators':
         return <ModeratorsPage />;
       case 'dock': return <DockBuilder/>;
