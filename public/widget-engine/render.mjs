@@ -1,3 +1,5 @@
+import { createDisplay,sample } from './display.mjs';
+import { families } from './themes.mjs';
 import { registry, theme, settings } from './registry.mjs';
 import { digits } from './format.mjs';
 import { mountSandbox } from './sandbox.js';
@@ -7,6 +9,8 @@ const stage = $('main'),
   card = $('#card'),
   sub = $('#sub'),
   custom = $('#custom');
+const display=createDisplay(stage,card,$('#copy'));
+let family;
 const demo = location.search === '?sandbox=demo';
 let config,
   kind,
@@ -65,7 +69,7 @@ function animate(enter) {
   };
   const to = { opacity: 1, transform: 'none' };
   return card.animate(enter ? [from, to] : [to, from], {
-    duration: (enter ? theme.motion.enter : theme.motion.exit) / config.animSpeed,
+    duration: (enter ? (family?.enter||theme.motion.enter) : theme.motion.exit) / config.animSpeed,
     easing: theme.motion.easing,
   });
 }
@@ -73,9 +77,12 @@ function animate(enter) {
 function paint() {
   const model = registry.get(kind).render(config, event, (text) => digits(text, config.numerals));
   stage.hidden = !config.enabled || (model.empty && (config.autoHideWhenEmpty || !config.showEmptyState));
+  display.paint(kind,config,event,model,reduced);
+  if(model.empty&&(config.autoHideWhenEmpty||!config.showEmptyState))stage.hidden=true;
   $('strong').textContent = model.empty ? model.emptyLabel : model.title;
   $('b').hidden = event?.source !== 'test';
-  sub.textContent = model.subtitle;
+  if(!((kind==='W17'&&config.options.timer!=='کارها')||(kind==='W11'&&config.options.start)||(['W18','W23'].includes(kind)&&!model.empty))) sub.textContent = model.subtitle;
+  if(kind==='W23'&&model.empty)sub.textContent='';
   if (box) box.setText(model.subtitle);
   fit();
   updatePulse();
@@ -83,8 +90,11 @@ function paint() {
 }
 function apply(input, enter) {
   config = settings(kind, input);
-  const c = config,
-    palette = theme[c.mode];
+  family=families.find(f=>f.slug===config.theme);
+  const c=config,palette=(family||theme)[c.mode];
+  stage.dataset.pattern=family?.pattern||'';
+  stage.style.setProperty('--second',palette.secondary);
+  $('#copy').getAnimations().forEach(a=>a.cancel());
   const resolve = (value, fallback) => (value === 'inherit' ? fallback : value);
   const accent = resolve(c.accent, palette.accent);
   reduced =
@@ -119,7 +129,7 @@ function apply(input, enter) {
       Math.round(255 * alpha)
         .toString(16)
         .padStart(2, '0'),
-    radius: ({ glass: 18, pill: 999, block: 4, bare: 0 }[c.style] ?? c.radius) + 'px',
+    radius: ({ glass: 18, pill: 999, block: 4, bare: 0 }[c.style] ?? family?.radius ?? c.radius) + 'px',
     pad: c.padding + 'px',
   }))
     stage.style.setProperty('--' + key, value);
@@ -156,6 +166,7 @@ function stop() {
 function play(next) {
   stop();
   event = next;
+  display.feed(kind,config,next);
   paint();
   box?.emit(event, sub.textContent);
   animate(true);
@@ -163,7 +174,7 @@ function play(next) {
     const exit = animate(false);
     if (exit) exit.onfinish = stop;
     else stop();
-  }, 2760);
+  },next.source==='test'?2760:Math.max(500,((config.rules?.[next.kind]?.duration||3)+(config.rules?.[next.kind]?.delay||0))*1000-240));
 }
 window.addEventListener('resize', fit);
 document.fonts.ready.then(fit);
@@ -172,11 +183,20 @@ if (demo) {
   // A demo never opens a source connection or accepts messages from another tab.
   addEventListener('message', ({ origin, source, data }) => {
     if (origin !== location.origin || source !== parent || !registry.has(data?.kind)) return;
-    kind = data.kind;
+    if(data.relay){
+      if(!config||kind!==data.kind)return;
+      display.setMute(data.muted);
+      if(!data.event)stop();else play(data.event);
+      return;
+    }
+    if(data.layer&&data.kind==='scene')return;
+    display.setPreview(data.layer?data.preview:true);
+    if(kind&&kind!==data.kind){clearTimeout(timer);event=null;display.clear()}
+    kind=data.kind;
     error = '';
     offline = data.offline;
     apply(data.config, !config);
-    if (data.test) play({ source: 'test', kind: 'custom', message: 'این یک پیام آزمایشی است' });
+    if (data.test) play(sample(data.eventType));
   });
 } else {
   // OBS can replace only the fragment without navigating away. Discard all
@@ -194,6 +214,7 @@ if (demo) {
     revoked = true;
     clearTimeout(timer);
     box?.destroy();
+    display.clear();
     stage.hidden = true;
     updatePulse();
     showStatus();
@@ -206,6 +227,7 @@ if (demo) {
       kind = data.kind;
       revision = data.revision;
       error = '';
+      display.setTotal(data.total||0);
       apply(data.config, true);
       attempt = 0;
     } else if (data.type === 'patch' && data.revision === revision + 1) {
@@ -213,10 +235,13 @@ if (demo) {
       apply({ ...config, ...data.patch }, false);
     } else if (data.revision !== undefined && data.revision !== revision) {
       throw Error('revision');
-    } else if (data.type === 'skip') stop();
+    } else if(data.type==='activity'){play(data.event);}
+    else if(data.type==='total'){display.setTotal(data.value);paint();}
+    else if(data.type==='mute'){display.setMute(data.muted);}
+    else if(data.type==='skip'){display.forward(null);stop();}
     else if (data.type === 'event') {
       if (!played.has(data.seq)) {
-        play(data.event);
+        display.setMute(data.muted);play(data.event);
         lastSeq = data.seq;
         played.add(lastSeq);
         if (played.size > 100) played.delete(played.values().next().value);

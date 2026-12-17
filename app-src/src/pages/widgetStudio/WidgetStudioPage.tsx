@@ -29,8 +29,10 @@ import {
   X,
 } from 'lucide-react';
 import { usePatogh } from '../../context/PatoghContext';
-import { defaults, digits, formatDateTime, theme, widget, type Config } from './registry';
+import { digits, formatDateTime, theme, registry,families, type Config } from './registry';
 import { useStudio } from './useStudio';
+import {Gallery,Special,Transfer} from './Catalog';
+import {Scene} from './Scene';
 import './studio.css';
 
 type Studio = ReturnType<typeof useStudio>;
@@ -112,8 +114,8 @@ function Slider({
 }
 
 function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
-  const { draft: c, edit, status } = s;
-  const palette = theme[c.mode],
+  const { draft: c, edit, status, widget } = s;
+  const palette = (families.find(f=>f.slug===c.theme)||theme)[c.mode],
     accent = c.accent === 'inherit' ? palette.accent : c.accent;
   const select = (label: string, key: keyof Config, options: Record<string, string>) => (
     <label>
@@ -145,6 +147,8 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
   if (tab === 0)
     return (
       <>
+        {widget.id==='scene'?<Scene studio={s}/>:widget.id!=='W00'&&<Special studio={s}/>}
+        {select('خانوادهٔ تم','theme',{inherit:'پیش‌فرض',...Object.fromEntries([theme,...families].map(f=>[f.slug,f.name]))})}
         <div className="ws-pair">
           {select('سبک نمایش', 'style', {
             clean: 'تمیز',
@@ -221,6 +225,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
           زیرنویس
           <input maxLength={100} value={c.subtitle} onChange={(e) => edit({ subtitle: e.target.value })} />
         </label>
+        <Transfer studio={s}/>
         {select('اعداد', 'numerals', { fa: 'فارسی', en: 'لاتین' })}
         <label>
           منطقهٔ زمانی
@@ -348,10 +353,10 @@ function Preview({ studio: s }: { studio: Studio }) {
   const [background, setBackground] = useState(0);
   const [full, setFull] = useState(false);
   const send = (test = false) =>
-    frame.current?.contentWindow?.postMessage({ kind: widget.id, config: s.draft, test }, location.origin);
+    frame.current?.contentWindow?.postMessage({ kind: s.widget.id, config: s.draft, test,eventType:s.eventType }, location.origin);
   useEffect(() => {
     send();
-  }, [s.draft]);
+  }, [s.draft,s.eventType]);
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setFull(false);
@@ -413,8 +418,14 @@ function Dialog({ title, close, children }: { title: string; close: () => void; 
   );
 }
 
-export default function WidgetStudioPage() {
-  const s = useStudio(),
+export default function WidgetStudioPage(){
+  const initial=()=>{const hash=location.hash.split('?')[1];const id=new URLSearchParams(hash).get('source');return registry.has(id)?id:'W00'};
+  const [kind,choose]=useState(initial);
+  function select(id:string){const u=new URL(location.href);u.hash='/widgets?source='+id;history.replaceState(history.state,'',u);choose(id);}
+  return <Editor key={kind} kind={kind} select={select}/>;
+}
+function Editor({kind,select}:{kind:string,select:(id:string)=>void}){
+  const s = useStudio(kind),{widget,defaults}=s,
     { showToast } = usePatogh();
   const [tab, setTab] = useState(0);
   const [dialog, setDialog] = useState('');
@@ -469,7 +480,7 @@ export default function WidgetStudioPage() {
   if (s.document?.deletedAt)
     return (
       <div className="widget-studio ws-panel">
-        <h2>پیام خوشامد حذف شده است.</h2>
+        <h2>{widget.title} حذف شده است.</h2>
         <p>تا ۳۰ روز فرصت دارید تنظیمات و لینک قبلی را بازیابی کنید.</p>
         <button className="ws-button ws-primary" onClick={s.toggleDelete}>
           بازیابی ویجت
@@ -478,6 +489,7 @@ export default function WidgetStudioPage() {
     );
   return (
     <div dir="rtl" className="widget-studio">
+      <Gallery studio={s} select={select}/>
       {title}
       <div className="ws-layout">
         <Preview studio={s} />
@@ -625,7 +637,7 @@ export default function WidgetStudioPage() {
           </p>
           <p>
             «تست روی استریم» را بزنید. اگر پیام را ندیدید، فعال بودن ویجت، اتصال و تازه بودن لینک را بررسی
-            کنید. این ویجت بی‌صداست.
+            کنید. برای پخش صدا، صدای مرورگر را در میکسر فعال کنید.
           </p>
         </Dialog>
       )}

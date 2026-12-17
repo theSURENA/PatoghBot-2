@@ -12,7 +12,7 @@ const { api } = require('../server/routes');
 
 test(
   'W00 dashboard, preview, live source, draft recovery, history and rotation',
-  { timeout: 60000 },
+  { timeout: 100000 },
   async (t) => {
     const name = 'DemoStreamer';
     const id = db
@@ -29,7 +29,7 @@ test(
       next();
     });
     app.use(express.static('public'));
-    app.use(express.json());
+    app.use(express.json({limit:'128kb'}));
     app.use('/api/widget-source', require('../server/widget-studio').source);
     let failSave = false;
     app.use(
@@ -48,6 +48,7 @@ test(
       },
       api,
     );
+    app.use((err,req,res,next)=>res.status(err.httpStatus||err.status||500).json({message:'خطای آزمون'}));
     const server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     t.after(() => {
@@ -168,6 +169,49 @@ test(
     await preview.filter({hasText:'هنوز پیامی نداریم'}).waitFor();
     await source.reload();
     await source.locator('strong').filter({hasText:'هنوز پیامی نداریم'}).waitFor();
+    await page.setViewportSize({width:390,height:844});
+    await button('کاتالوگ ویجت‌ها').click();
+    assert.equal(await studio.locator('[data-widget]').count(),47);
+    await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('الات');
+    assert(await studio.locator('[data-widget=W01]').isVisible());
+    await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('');
+    await shot('catalog');
+    await studio.locator('[data-widget=W05]').click();
+    const target=studio.getByLabel('هدف',{exact:true});
+    await target.fill('2500000');
+    await button('ذخیرهٔ تغییرات').click();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+    await page.reload();
+    await target.waitFor();
+    assert.equal(await target.inputValue(),'2500000');
+    await shot('goal');
+    await button('ویرایش صحنه').click();
+    await button('افزودن لایه از تنظیمات ذخیره‌شده').click();
+    await studio.locator('.ws-canvas button').first().waitFor();
+    await studio.getByLabel('ویجت لایه').selectOption('W01');
+    await button('افزودن لایه از تنظیمات ذخیره‌شده').click();
+    await studio.locator('.ws-canvas button').nth(1).waitFor();
+    await button('ذخیرهٔ تغییرات').click();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+    await page.reload();
+    await studio.locator('.ws-canvas button').nth(1).waitFor();
+    await button('کپی لینک خصوصی').click();
+    await page.waitForFunction((old)=>navigator.clipboard.readText().then(s=>s!==old),second);
+    await source.goto(await link());
+    await source.frameLocator('iframe').first().locator('.meter').waitFor();
+    await button('تست روی استریم').click();
+    await source.frameLocator('iframe').nth(1).locator('b').waitFor();
+    assert.equal(await source.locator('iframe').count(),2);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await page.setViewportSize({width:1440,height:940});
+    await shot('scene');
+    const frame=studio.frameLocator('.ws-stage iframe');
+    for(let i=1;i<=45;i++){
+      const kind='W'+String(i).padStart(2,'0');
+      const {settings}=require('../public/widget-engine/registry.mjs');
+      await page.locator('.ws-stage iframe').evaluate((el,data)=>el.contentWindow.postMessage(data,location.origin),{kind,config:settings(kind),test:true});
+      await frame.locator('main[data-kind="'+kind+'"]').waitFor({state:'attached'});
+    }
     assert.deepEqual(errors, []);
   },
 );

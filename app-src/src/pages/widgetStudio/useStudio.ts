@@ -1,19 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { requestApi } from '../../api/client';
 import { usePatogh } from '../../context/PatoghContext';
-import { defaults, widget, type Config, type Snapshot, type Status, type Version } from './registry';
+import { registry,settings, type Config, type Snapshot, type Status, type Version } from './registry';
 
-function api<T>(path = '', body?: object) {
-  return requestApi<T>('/api/widget-studio/' + widget.id + path, {
+function apiFor(kind:string){return function api<T>(path = '', body?: object) {
+  return requestApi<T>('/api/widget-studio/' + kind + path, {
     cache: 'no-store',
     headers: { 'X-Patogh-Widget': '1' },
     ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
   });
 }
+}
 const same = (a: Config, b: Config) => JSON.stringify(a) === JSON.stringify(b);
 const message = (reason: string, fallback: string) => (/[آ-ی]/.test(reason || '') ? reason : fallback);
 
-export function useStudio() {
+export function useStudio(kind:string) {
+  const widget=registry.get(kind);
+  const defaults:Config=settings(kind);
+  const api=apiFor(kind);
+  const [eventType,setEventType]=useState('follow');
   const { session, showToast } = usePatogh();
   const demo = session.isDemo;
   const [document, setDocument] = useState<Snapshot>();
@@ -229,7 +234,7 @@ export function useStudio() {
     return true;
   }
   return {
-    demo,
+    demo,widget,defaults,eventType,setEventType,
     document,
     status,
     draft,
@@ -263,6 +268,6 @@ export function useStudio() {
     hideLink: () => setManualLink(''),
     toggleDelete,
     control: (action: string) => command('/control', { action, confirmed: action === 'clear' }),
-    test: () => command('/test', { id: crypto.randomUUID() }),
+    test: () => command('/test', { id: crypto.randomUUID(),event:eventType }),
   };
 }

@@ -519,3 +519,35 @@
     font-size: 12px;
   }
 }
+.ws-gallery,.ws-chips,.ws-search{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+.ws-gallery{justify-content:space-between}
+.widget-studio .ws-library{width:min(94vw,900px);max-height:85dvh;padding:22px;background:var(--bg-surface-solid);color:inherit;overflow:auto}
+.ws-search{flex-wrap:nowrap}
+.ws-search svg{flex:none;color:var(--gold)}
+.ws-chips{gap:6px}
+.widget-studio .ws-chips button[aria-pressed=true],.widget-studio .ws-fields button[aria-checked=true]{color:var(--gold);border-color:var(--gold)}
+.ws-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px}
+.widget-studio .ws-cards button{display:flex;flex-direction:column;align-items:stretch;padding:7px 7px 12px;text-align:right;background:var(--fill);border:1px solid var(--line);border-radius:16px;gap:3px;transition:border-color .2s}
+.widget-studio .ws-cards button:hover{border-color:var(--gold)}
+.ws-cards strong,.ws-cards small{margin-inline:6px}
+.ws-cards small{color:var(--muted)}
+.ws-art{--tone:#e6a640;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:4px;margin-bottom:6px;aspect-ratio:2.2;border-radius:10px;color:var(--tone);background:radial-gradient(ellipse at 15% 123%,var(--tone),transparent 60%),#1e142b}
+.ws-art[data-name=سرگرمی],.ws-art[data-name=چت]{--tone:#6ce1b8}
+.ws-art[data-name=ابزار],.ws-art[data-name=صحنه]{--tone:#b9a1ff}
+.ws-art[data-name=بازی],.ws-art[data-name=آلرت]{--tone:#ff92a6}
+.ws-art bdi{font:700 20px system-ui;margin-inline-end:6px}
+.ws-art i{background:currentColor;border-radius:5px;width:4px;height:18px;transform:skew(-12deg)}
+.ws-art i:nth-child(3){height:30px}
+@media(prefers-reduced-motion:no-preference){.ws-cards button:hover i{animation:wsBeat .6s infinite alternate}}
+@keyframes wsBeat{to{transform:scaleY(.5)}}
+.ws-pixels,.ws-board{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:2px}
+.ws-board{grid-template-columns:repeat(3,1fr)}
+.widget-studio .ws-pixels button{aspect-ratio:1;background:var(--line);min-height:0;padding:0;border-radius:3px}
+.widget-studio .ws-pixels button[aria-pressed=true]{background:var(--gold)}
+.widget-studio [hidden]{display:none!important}
+.ws-canvas-wrap{overflow:auto;max-height:350px;direction:ltr;background:#100e1a;border-radius:8px}
+.ws-canvas{position:relative;overflow:hidden;background-image:linear-gradient(#ffffff13 1px,transparent 1px),linear-gradient(90deg,#ffffff13 1px,transparent 1px)}
+.widget-studio .ws-canvas button{position:absolute;touch-action:none;user-select:none;display:grid;place-content:center;min-height:0;overflow:hidden;cursor:move;font-size:11px;line-height:1.2;padding:0;color:white;background:#7552ba99;border:1px solid #d8c9ff}
+.widget-studio .ws-canvas button[aria-pressed=true]{background:#b8792899;border-color:#ffbc58}
+.ws-fields label,.ws-fields .ws-pair,.ws-fields input,.ws-fields select{min-width:0;max-width:100%}
+@media(max-width:550px){.widget-studio .ws-library{padding:12px}.ws-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.ws-gallery{gap:4px}.ws-cards strong{font-size:13px}.ws-cards small{font-size:11px}}
