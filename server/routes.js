@@ -316,7 +316,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
     kickChat.syncChannel(kickId).catch(() => {});
 
     // The phone asked to return to a QR page after login: send it back there instead of the dashboard.
-    const cookies = [session.setCookie(req, session.createSession(kickId)), clearOauth];
+    const cookies = [session.setCookie(req, session.createSession(kickId, 'owner', null, me.slug)), clearOauth];
     const back = qr.qrReturnPath(req);
     if (back) cookies.push(qr.clearReturnCookie);
     res.setHeader('Set-Cookie', cookies);
@@ -358,7 +358,16 @@ function requireChannel(req, res, next) {
     return res.status(401).json({ error: 'unauthorized', message: 'اول با حساب استریم وارد شوید' });
   }
   session.refreshCookie(req, res);
-  const channel = getChannel(sess.channel_id);
+  let channel = getChannel(sess.channel_id);
+  // Serverless: the OAuth callback may have created the channel row on a
+  // different instance with its own ephemeral SQLite. A signed owner
+  // session carrying the slug can safely materialize the row here so the
+  // dashboard opens instead of bouncing back to the login page.
+  if (!channel && sess.role === 'owner' && sess.slug) {
+    db.prepare(`INSERT OR IGNORE INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)`)
+      .run(sess.channel_id, sess.slug, sess.slug, Date.now());
+    channel = getChannel(sess.channel_id);
+  }
   if (!channel) return res.status(401).json({ error: 'unauthorized', message: 'اول با حساب استریم وارد شوید' });
   req.channel = channel;
   req.role = sess.role || 'owner';
