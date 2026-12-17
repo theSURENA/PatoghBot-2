@@ -4,3 +4,6 @@ data/
 *.db-wal
 *.db-shm
 .env
+
+!server/data/
+!server/data/fun.json

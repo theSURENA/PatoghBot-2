@@ -5,3 +5,7 @@ data
 *.db
 *.db-wal
 *.db-shm
+
+# fun.json is shipped content, not runtime data
+!server/data/
+!server/data/fun.json
