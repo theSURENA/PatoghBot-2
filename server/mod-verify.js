@@ -3,6 +3,7 @@ const kick = require('./kick');
 const realtime = require('./realtime');
 const { log } = require('./log');
 const knownBots = require('./known-bots');
+const botAccount = require('./bot-account');
 const { getChannel, getSettings, updateSettings, setChatroomId } = require('./channels');
 
 const KICK_HEADERS = {
@@ -115,7 +116,7 @@ async function resolveChatroomId(channelId, slugHint = null) {
   return null;
 }
 
-async function verifyModerator(channelId, { force = false, browserModerators = null } = {}) {
+async function verifyModerator(channelId, { force = false, browserModerators = null, proofVerified = false } = {}) {
   const channel = getChannel(channelId);
   if (!channel) {
     return {
@@ -132,7 +133,7 @@ async function verifyModerator(channelId, { force = false, browserModerators = n
     };
   }
 
-  const botRow = db.prepare('SELECT kick_user_id, username, access_token FROM bot_account WHERE id = 1').get();
+  const botRow = botAccount.getRow(db);
   const botConnected = !!(botRow?.access_token);
   const botProblem = knownBots.botIdentityProblem(botRow, channelId);
   const botIdentityOk = botProblem === null;
@@ -201,7 +202,7 @@ async function verifyModerator(channelId, { force = false, browserModerators = n
   }
 
   const prev = getSettings(channelId);
-  if (modStatus === 'unknown' && prev.bot_mod_status === 'verified') {
+  if (modStatus === 'unknown' && (prev.bot_mod_status === 'verified' || proofVerified)) {
     modStatus = 'verified';
   }
 

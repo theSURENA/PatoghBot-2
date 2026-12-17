@@ -4,6 +4,7 @@ const db = require('./db');
 const oauthState = require('./oauth-state');
 const secrets = require('./secrets');
 const knownBots = require('./known-bots');
+const botAccount = require('./bot-account');
 const { httpError } = require('./errors');
 
 const K = config.kick;
@@ -152,6 +153,7 @@ function exchangeCode(code, verifier, redirect) {
 // Tokens are sealed at rest when ENCRYPTION_KEY is set (server/secrets.js);
 // legacy plaintext rows pass through open() unchanged.
 function load(kind, channelId) {
+  if (kind === 'bot') botAccount.materialize(db);
   const row = kind === 'bot'
     ? db.prepare('SELECT * FROM bot_account WHERE id = 1').get()
     : db.prepare('SELECT * FROM channels WHERE id = ?').get(channelId);
