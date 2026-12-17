@@ -158,6 +158,7 @@ function apply(input, enter) {
   if (enter) animate(true);
 }
 function stop() {
+  if(event)display.silence();
   clearTimeout(timer);
   event = null;
   card.getAnimations().forEach((a) => a.cancel());
@@ -183,6 +184,7 @@ if (demo) {
   // A demo never opens a source connection or accepts messages from another tab.
   addEventListener('message', ({ origin, source, data }) => {
     if (origin !== location.origin || source !== parent || !registry.has(data?.kind)) return;
+    if(data.liveTotal!==undefined){if(config&&kind===data.kind){display.setTotal(data.liveTotal);paint();}return;}
     if(data.relay){
       if(!config||kind!==data.kind)return;
       display.setMute(data.muted);
@@ -192,7 +194,7 @@ if (demo) {
     if(data.layer&&data.kind==='scene')return;
     display.setPreview(data.layer?data.preview:true);
     if(kind&&kind!==data.kind){clearTimeout(timer);event=null;display.clear()}
-    kind=data.kind;
+    kind=data.kind;display.setTotal(data.total||0);
     error = '';
     offline = data.offline;
     apply(data.config, !config);
@@ -227,7 +229,8 @@ if (demo) {
       kind = data.kind;
       revision = data.revision;
       error = '';
-      display.setTotal(data.total||0);
+      display.setTotal(data.total||0);display.setTotals(data.totals||{});
+      if(data.recent?.length)display.setRecent(data.recent);
       apply(data.config, true);
       attempt = 0;
     } else if (data.type === 'patch' && data.revision === revision + 1) {
@@ -235,7 +238,9 @@ if (demo) {
       apply({ ...config, ...data.patch }, false);
     } else if (data.revision !== undefined && data.revision !== revision) {
       throw Error('revision');
-    } else if(data.type==='activity'){play(data.event);}
+    } else if(data.type==='layers'){display.setTotals(data.totals);apply(data.config,false);}
+    else if(data.type==='layerTotal'){display.updateTotal(data.kind,data.value);}
+    else if(data.type==='activity'){play(data.event);}
     else if(data.type==='total'){display.setTotal(data.value);paint();}
     else if(data.type==='mute'){display.setMute(data.muted);}
     else if(data.type==='skip'){display.forward(null);stop();}

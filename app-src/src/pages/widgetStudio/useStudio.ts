@@ -194,11 +194,11 @@ export function useStudio(kind:string) {
         );
     } else showToast(message(result.error, 'فرمان اجرا نشد.'), 'error');
   }
-  async function copy(rotate = false) {
+  async function copy(rotate = false,filtered = false) {
     setManualLink('');
     const result = await api<{ url: string }>(
-      rotate ? '/rotate' : '/link',
-      rotate ? { confirmed: true } : {},
+      filtered?'/filtered-link':rotate ? '/rotate' : '/link',
+      filtered?{event:eventType,confirmed:rotate}:rotate ? { confirmed: true } : {},
     );
     if (!result.data?.url) return showToast(message(result.error, 'دریافت لینک ممکن نشد.'), 'error');
     const url = location.origin + result.data.url;

@@ -271,3 +271,34 @@ test('provider delivery feeds the unified source, totals never double count test
   assert.equal((await goal()).total, 1700);
   assert.equal((await alert()).queue.pending, 0);
 });
+test('a filtered token cannot see other events or rotate the unified link',async t=>{
+ const {client,events}=await fixture(t);
+ const id=channel('FilterFixture'),api=client(id,'owner','W01');
+ await api('/open',{});
+ const both=await api('/link',{});
+ const follow=await api('/filtered-link',{event:'follow'});
+ assert.notEqual(follow.url,both.url);
+ const reader=await events(follow.url);await reader('snapshot');
+ const triggers=require('./flows/triggers');
+ triggers.emit(id,'donation','demo-first',{amount:60000});
+ triggers.emit(id,'follow','demo-second',{});
+ assert.equal((await reader('event')).event.kind,'follow');
+ await api('/filtered-link',{event:'follow',confirmed:true});
+ await reader('revoked');
+ await events(follow.url,401);
+ assert.equal((await api('/link',{})).url,both.url);
+});
+test('saved layers follow the owner source and event list survives a renderer restart',async t=>{
+ const {client,events}=await fixture(t);
+ const id=channel('StudioLayers'),scene=client(id,'owner','scene'),feed=client(id,'owner','W07');
+ const a=await scene('/open',{}),f=await feed('/open',{});
+ a.config.layers=[{kind:'W07',name:'رویداد',config:f.config,x:0,y:0,w:400,h:600,hidden:false,locked:false,group:0}];
+ await scene('/save',{revision:a.revision,config:a.config});
+ const watch=await events((await scene('/link',{})).url);await watch('snapshot');
+ await feed('/save',{revision:1,config:{...f.config,title:'تغییر زنده'}});
+ assert.equal((await watch('layers')).config.layers[0].config.title,'تغییر زنده');
+ require('./flows/triggers').emit(id,'donation','sample',{amount:300000,message:'متن خصوصی'});
+ const reader=await events((await feed('/link',{})).url);
+ const {recent}=await reader('snapshot');
+ assert.equal(recent[0].amount.value,300000);assert(!recent[0].message);
+});

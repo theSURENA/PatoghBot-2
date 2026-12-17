@@ -182,3 +182,9 @@ main[data-kind=W31] .pixels{aspect-ratio:auto}
 [data-pattern=ink] #card{border-width:3px;box-shadow:6px 6px var(--second)}
 [data-pattern=beat] #card{border-bottom:6px solid var(--second)}
 .composition .layer{right:auto;bottom:auto}
+.alert-file{display:block;max-width:100%;max-height:6em;object-fit:contain}
+#card[data-position="چپ"]{flex-direction:row-reverse}
+#card[data-position="بالا"]{flex-direction:column}
+#card[data-position="پس‌زمینه"] .mark{position:absolute;inset:0;opacity:.32;z-index:0}
+#card[data-position="پس‌زمینه"] .alert-file{width:100%!important;height:100%;object-fit:cover}
+#card[data-position="پس‌زمینه"] #copy{position:relative}

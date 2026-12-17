@@ -29,7 +29,7 @@ export function Scene({studio:s}:{studio:Studio}){
  else if(result.status!==404)return warn('خواندن تنظیمات ممکن نشد.');
  }
  const width=Math.min(c.width,config.width),height=Math.min(c.height,config.height);
- add({kind,name:w.title,config,x:Math.round((c.width-width)/2),y:Math.round((c.height-height)/2),w:width,h:height,locked:false,hidden:false,group:0});
+ add({kind,name:w.title,config,x:Math.round((c.width-width)/2),y:Math.round(Math.min(c.height-height,(c.height-height)/2+items.length*(height+16))),w:width,h:height,locked:false,hidden:false,group:0});
  }
  function duplicate(){if(layer)add({...layer,name:layer.name.slice(0,45)+' دوم',group:0,locked:false,x:Math.min(c.width-30,layer.x+30),y:Math.min(c.height-30,layer.y+30)});}
  function remove(){
@@ -85,7 +85,7 @@ export function Scene({studio:s}:{studio:Studio}){
  <div className="ws-pair"><button className="ws-button" onClick={flip}>{c.width>c.height?'چیدمان عمودی':'چیدمان افقی'}</button><button className="ws-button" onClick={()=>grid(!snap)}>شبکه {snap?'روشن':'خاموش'}</button></div>
  <label>ویجت لایه<select value={kind} onChange={e=>setKind(e.target.value)}>{sources.map(w=><option key={w.id} value={w.id}>{w.title}</option>)}</select></label>
  <button className="ws-button" disabled={items.length>=12} onClick={insert}>افزودن لایه از تنظیمات ذخیره‌شده</button>
- <small>هر لایه یک کپی مستقل است. جای آن را روی بوم بکشید. با نگه داشتن شیفت چند لایه انتخاب کنید.</small>
+ <small>هر لایه تنظیمات ویجت تکی را در پخش دنبال می‌کند. جای آن را روی بوم بکشید. با نگه داشتن شیفت چند لایه انتخاب کنید.</small>
  {error&&<p role="alert">{error}</p>}
  <div className="ws-canvas-wrap"><div ref={canvas} className="ws-canvas" dir="ltr" style={{aspectRatio:c.width+'/'+c.height,width:zoom+'%',backgroundSize:snap?1000/c.width+'% '+1000/c.height+'%':'0 0'}}>
  {items.map((l,i)=><button key={i} onPointerDown={e=>start(e,i)} aria-pressed={group.includes(i)} style={{left:l.x/c.width*100+'%',top:l.y/c.height*100+'%',width:l.w/c.width*100+'%',height:l.h/c.height*100+'%',opacity:l.hidden?.4:1}}>{l.name}</button>)}</div></div>

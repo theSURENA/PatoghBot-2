@@ -1,3 +1,4 @@
+import { requestApi } from '../../api/client';
 import React,{useState,useRef,useEffect} from 'react';
 import { LayoutGrid, Layers, Search, X, Play, Download, Upload } from 'lucide-react';
 import { registry, alerts, ruleFields, options, chime, settings,digits,type Config } from './registry';
@@ -28,10 +29,31 @@ export function Gallery({studio:s,select}:{studio:Studio,select:(id:string)=>voi
  </dialog></div>
 }
 
+function UploadFile({audio,chosen,update}){
+ const [message,setMessage]=useState(''),[uploading,setUploading]=useState(false);
+ async function upload(f:File){
+ if(!f)return;
+ const kind=audio?'sound':f.type.startsWith('video/')?'video':'image';
+ if(f.size>(kind==='video'?8:2)*1024*1024)return setMessage('حجم فایل بیش از حد مجاز است.');
+ setUploading(true);
+ try{
+ const reader=new FileReader();
+ const data=await new Promise<string>((resolve,reject)=>{reader.onerror=reject;reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.readAsDataURL(f)});
+ const result=await requestApi<any>('/api/channel-points/media',{method:'POST',body:JSON.stringify({kind,mime:f.type,name:'رسانهٔ ویجت',data_base64:data})});
+ if(!result.data?.media?.id)throw Error();
+ update((audio?'':kind+':')+result.data.media.id);setMessage('فایل آماده است. تنظیمات را ذخیره کنید.');
+ }catch{setMessage('بارگذاری ممکن نشد. نوع و اندازهٔ فایل را بررسی کنید.');}
+ finally{setUploading(false)}
+ }
+ return <div><label>{audio?'صدای شخصی تا ۲ مگابایت':'تصویر تا ۲ یا ویدئو تا ۸ مگابایت'}<input disabled={uploading} type="file" accept={audio?'audio/mpeg,audio/ogg,audio/wav':'image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm'} onChange={e=>upload(e.target.files[0])}/></label>
+ {chosen&&<button className="ws-link" onClick={()=>update('')}>برداشتن فایل</button>}<small>{uploading?'در حال بارگذاری…':message}</small></div>;
+}
 export function Fields({schema,values,patch}){
  return <>{Object.entries(schema).map(([key,spec]:[string,any])=>{
  const [label,value,min,max]=spec;
  const update=v=>patch({[key]:v});
+ if(key==='media'||key==='audio')return <UploadFile key={key} audio={key==='audio'} chosen={values[key]} update={update}/>;
+ if(key.endsWith('Color'))return <label key={key}>{label}<input type="color" value={values[key]||'#ffffff'} onChange={e=>update(e.target.value)}/><button className="ws-link" onClick={()=>update('')}>رنگ تم</button></label>;
  const prop={value:values[key],onChange:e=>update(e.target.value)};
  if(typeof value==='boolean')return <button key={key} className="ws-button" role="switch" aria-checked={values[key]} onClick={()=>update(!values[key])}>{label} · {values[key]?'روشن':'خاموش'}</button>;
  return <label key={key}>{label}
@@ -46,7 +68,7 @@ export function Transfer({studio:s}:{studio:Studio}){
  const file=useRef<HTMLInputElement>(null);
  function download(){
  const link=document.createElement('a');
- const url=URL.createObjectURL(new Blob([JSON.stringify({kind:s.widget.id,config:s.draft},null,2)],{type:'application/json'}));
+ const url=URL.createObjectURL(new Blob([JSON.stringify({kind:s.widget.id,config:s.draft},(k,v)=>k==='media'||k==='audio'?'':v,2)],{type:'application/json'}));
  link.href=url;link.download='patogh-'+s.widget.id+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
  }
  async function read(f:File){
@@ -85,10 +107,12 @@ export function Special({studio:s}:{studio:Studio}){
  const type=s.eventType,rule=c.rules?.[type];
  const {sound,volume,filter,...specific}=options(k);
  delete specific.pixels;delete specific.board;delete specific.start;
- const step=(n:number)=>patch({count:Math.max(0,Math.min(1e12,o.count+n*(o.step||1)))});
+ const step=(n:number)=>patch({count:Math.max(k==='W05'?-1e12:0,Math.min(1e12,o.count+n*(o.step||1)))});
  return <>
  {k==='W01'&&<>
  <label>رویداد آلرت<select value={type} onChange={e=>s.setEventType(e.target.value)}>{Object.keys(alerts).map(key=><option key={key} value={key}>{alerts[key][0]}</option>)}</select></label>
+ <button className="ws-button" disabled={s.demo} onClick={()=>s.copy(false,true)}>کپی لینک فقط برای {alerts[type][0]}</button>
+ <button className="ws-link" disabled={s.demo} onClick={()=>{if(confirm('لینک تکی این رویداد لغو شود؟')&&confirm('لینک قدیمی دیگر کار نخواهد کرد. لینک جدید بگیریم؟'))s.copy(true,true)}}>چرخش لینک تکی این رویداد</button>
  <details><summary>تنظیمات {alerts[type][0]}</summary><Fields schema={ruleFields(type)} values={rule} patch={p=>s.edit({rules:{...c.rules,[type]:{...rule,...p}}})}/></details>
  </>}
  <Fields schema={specific} values={o} patch={patch}/>

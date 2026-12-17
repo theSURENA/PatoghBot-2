@@ -120,6 +120,10 @@ function createQueue(
   const first = db.prepare(`SELECT seq, payload, status FROM widget_queue_events
     WHERE widget_id=? AND status IN ('sending','pending')
     ORDER BY (status='sending') DESC, priority DESC, seq LIMIT 1`);
+  const matching=db.prepare(`SELECT seq,payload,status FROM widget_queue_events
+    WHERE widget_id=? AND status IN ('sending','pending') AND
+    (status='sending' OR json_extract(payload,'$.kind') IN (SELECT value FROM json_each(?)))
+    ORDER BY (status='sending') DESC,priority DESC,seq LIMIT 1`);
   const send = db.prepare("UPDATE widget_queue_events SET status='sending' WHERE seq=?");
   const sent = db.prepare(
     "SELECT payload FROM widget_queue_events WHERE widget_id=? AND seq=? AND status='sending'",
@@ -177,10 +181,10 @@ function createQueue(
 
   // Reconnect re-offers the exact unacknowledged sequence. A cumulative
   // last_seq comparison would lose earlier, lower-priority events.
-  function next(widgetId) {
+  function next(widgetId,kinds) {
     sweep(widgetId);
     if (state.get(widgetId)?.paused || waitMs(widgetId)) return null;
-    const row = first.get(widgetId);
+    const row = kinds?matching.get(widgetId,JSON.stringify(kinds)):first.get(widgetId);
     if (!row) return null;
     if (row.status !== 'sending') send.run(row.seq);
     return { seq: row.seq, event: JSON.parse(row.payload) };

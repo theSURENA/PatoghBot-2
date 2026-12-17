@@ -23,12 +23,57 @@ const { bus } = require('./widget-events');
 const aggregate = new Set(['W05', 'W08', 'W17', 'W21', 'W22', 'W35']);
 const queued = new Set(['W01', 'W02', 'W04']);
 const windows = new Map();
+const lastVoices=new Map();
+const feeds=new Set(['W06','W07','W23','W24','W25']);
+function remember(id,event){
+ // Never retain chat, private message text or a test event in the feed.
+ const {message,...safe}=event;
+ if(event.kind==='song')safe.message=message;
+ const result=db.prepare('INSERT OR IGNORE INTO widget_history(source,event_id,payload) VALUES(?,?,?)').run(id,event.id,JSON.stringify(safe));
+ if(result.changes) db.prepare('DELETE FROM widget_history WHERE source=? AND seq NOT IN (SELECT seq FROM widget_history WHERE source=? ORDER BY seq DESC LIMIT 30)').run(id,id);
+ return result.changes;
+}
+function historyFor(id){
+ return db.prepare('SELECT payload FROM widget_history WHERE source=? ORDER BY seq DESC LIMIT 30').all(id).map(row=>JSON.parse(row.payload));
+}
+function liveConfig(row){
+ const config=settings(row.kind,JSON.parse(row.config));
+ if(row.kind!=='scene')return config;
+ config.layers=config.layers.map(layer=>{
+ const child=read(row.channel_id,layer.kind);
+ if(child?.deleted_at)return {...layer,hidden:true,config:settings(layer.kind)};
+ return child?{...layer,config:settings(layer.kind,JSON.parse(child.config))}:layer;
+ });
+ return config;
+}
+function sceneTotals(row){
+ if(row.kind!=='scene')return {};
+ return Object.fromEntries(db.prepare("SELECT id,kind FROM widget_sources WHERE channel_id=? AND deleted_at IS NULL").all(row.channel_id).filter(r=>aggregate.has(r.kind)&&JSON.parse(row.config).layers.some(l=>l.kind===r.kind&&!l.hidden)).map(r=>[r.kind,total(r.id)]));
+}
+function refreshScene(row){
+ if(row.kind==='scene')return;
+ const scene=read(row.channel_id,'scene');
+ if(!scene||scene.deleted_at||!JSON.parse(scene.config).layers.some(l=>l.kind===row.kind))return;
+ publish(scene.id,{type:'layers',config:liveConfig(scene),totals:sceneTotals(scene)});
+}
+function alertCount(channel){
+ const parent=read(channel,'W01');
+ if(!parent||parent.deleted_at)return 0;
+ const state=queue.status(parent.id);
+ return state.pending+state.sending;
+}
+function badge(id){
+ const parent=db.prepare("SELECT channel_id FROM widget_sources WHERE id=? AND kind='W01'").get(id);
+ if(!parent)return;
+ const widget=read(parent.channel_id,'W03');
+ if(widget)publish(widget.id,{type:'total',value:alertCount(parent.channel_id)});
+}
 function total(id) {
   return db.prepare('SELECT COALESCE(SUM(value),0) n FROM widget_totals WHERE source=?').get(id).n;
 }
 function filtered(config, event) {
   const copy = { ...event };
-  for (const word of (config.options?.filter || '')
+  for (const word of ([config.options?.filter,config.rules?.[event.kind]?.wordFilter].join('،'))
     .split(/[,،]/)
     .map((w) => w.trim())
     .filter(Boolean))
@@ -51,28 +96,40 @@ function duration(kind, config, event) {
 let installed = false;
 bus.on('event', (channel, event) => {
   if (!installed) {
-    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='widget_totals'").get()) return;
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='widget_alert_links'").get()) return;
     installed = true;
   }
   if (!queue) queue = createQueue(db, { gap: displayMs + intervalMs });
   const chat = event.kind === 'chat';
   const rows = db
     .prepare(
-      "SELECT id,kind,config FROM widget_sources WHERE channel_id=? AND deleted_at IS NULL AND kind!='W00'",
+      "SELECT id,kind,config,channel_id FROM widget_sources WHERE channel_id=? AND deleted_at IS NULL AND kind!='W00' AND (?=0 OR kind IN ('W09','W10','W16','W19','W20','W27','W34','W38','scene'))",
     )
-    .all(channel);
+    .all(channel,Number(chat));
   for (const row of rows) {
     const { id, kind } = row;
     if (chat && !listeners.has(id)) continue;
-    const c = JSON.parse(row.config);
+    const c = kind==='scene'?liveConfig(row):JSON.parse(row.config);
     if (!accepts(kind, c, event)) continue;
     const safe = filtered(c, event);
+    if(kind==='W04'&&c.options.cooldown){
+       const key=hash(id+event.actor.displayName), now=Date.now();
+       if(lastVoices.get(key)>now)continue;
+       for(const [k,until] of lastVoices)if(until<=now)lastVoices.delete(k);
+       lastVoices.set(key,now+c.options.cooldown*1000);
+    }
+    if(feeds.has(kind)&&!remember(id,safe))continue;
     if (aggregate.has(kind)) {
-      const amount = ['W05', 'W22', 'W35'].includes(kind) ? (event.amount?.value ?? 1) : 1;
+      const amount=kind==='W17'?(event.kind==='donation'?event.amount.value*c.options.extra:event.kind==='follow'?30:60):['W05','W22','W35'].includes(kind)?(event.amount?.value??1):1;
       const result = db
         .prepare('INSERT OR IGNORE INTO widget_totals VALUES (?,?,?)')
         .run(id, event.id, amount);
-      if (result.changes) publish(id, { type: 'total', value: total(id) });
+      if(result.changes){
+         const value=total(id);publish(id,{type:'total',value});
+         const scene=read(channel,'scene');
+         if(scene&&!scene.deleted_at&&JSON.parse(scene.config).layers.some(l=>l.kind===kind&&!l.hidden))
+            publish(scene.id,{type:'layerTotal',kind,value});
+       }
     } else if (queued.has(kind) || (kind === 'scene' && Object.hasOwn(alerts, event.kind))) {
       if (c.options?.offline && liveState(channel).live === false) continue;
       if (c.options?.rateLimit) {
@@ -80,7 +137,7 @@ bus.on('event', (channel, event) => {
         if (recent.length >= c.options.rateLimit) continue;
         windows.set(id, [...recent, Date.now()]);
       }
-      if (!queue.enqueue(id, safe).duplicate) pump(id);
+      if (!queue.enqueue(id, safe).duplicate){ pump(id);badge(id); }
     } else publish(id, { type: 'activity', event: safe });
   }
 });
@@ -112,11 +169,12 @@ function liveState(channel) {
   return state ? { live: !!state.is_live, at: state.updated_at } : { live: null };
 }
 function status(id) {
-  const row = db.prepare('SELECT last_seen,channel_id FROM widget_sources WHERE id=?').get(id);
+  const row = db.prepare('SELECT last_seen,channel_id,kind FROM widget_sources WHERE id=?').get(id);
+  const queueId=row.kind==='W03'?read(row.channel_id,'W01')?.id||id:id;
   return {
     connected: !!listeners.get(id)?.size,
     lastSeen: row.last_seen,
-    queue: { ...queue.status(id), playing: queue.waitMs(id) > intervalMs },
+    queue: { ...queue.status(queueId), playing: queue.waitMs(queueId) > intervalMs },
     stream: liveState(row.channel_id),
     total: total(id),
   };
@@ -200,6 +258,17 @@ studio.post('/:kind/save', (req, res) => {
   } catch {
     throw httpError(400, 'مقدار تنظیمات معتبر نیست. متن و اندازه‌ها را بررسی کنید.');
   }
+  const checkMedia = cfg=>{
+    for(const rule of Object.values(cfg.rules||{})){
+      const [kind,id]=rule.media.split(':');
+      for(const [media,type] of [[id,kind],[rule.audio,'sound']]){
+        if(media&&!db.prepare('SELECT 1 FROM redeem_media WHERE id=? AND channel_id=? AND kind=?').get(media,req.channel.id,type))
+          throw httpError(400,'فایل به این حساب تعلق ندارد. آن را دوباره انتخاب کنید.');
+      }
+    }
+  };
+  checkMedia(config);
+  for(const layer of config.layers||[])checkMedia(layer.config);
   const previous = JSON.parse(row.config);
   const patch = Object.fromEntries(Object.entries(config).filter(([k, v]) => previous[k] !== v));
   db.transaction(() => {
@@ -220,7 +289,13 @@ studio.post('/:kind/save', (req, res) => {
     if (!result.changes) throw httpError(409, 'نسخه تغییر کرده است.');
   }).immediate();
   const revision = row.revision + 1;
-  publish(row.id, { type: 'patch', revision, patch });
+  if(row.kind==='scene'){
+     const scene=read(row.channel_id,row.kind);
+     publish(row.id,{type:'snapshot',kind:'scene',revision,config:liveConfig(scene),totals:sceneTotals(scene)});
+  }else{
+     publish(row.id, { type: 'patch', revision, patch });
+     refreshScene(row);
+  }
   if (config.enabled && !previous.enabled) pump(row.id);
   res.json({ revision });
 });
@@ -236,10 +311,25 @@ for (const action of ['delete', 'restore']) {
       row.id,
     );
     if (action === 'delete') publish(row.id, { type: 'revoked' });
+    refreshScene(row);
     res.json(view(read(req.channel.id, row.kind)));
   });
 }
 
+studio.post('/W01/filtered-link',(req,res)=>{
+ const {event,confirmed}=req.body;
+ if(!Object.hasOwn(alerts,event))throw httpError(400,'رویداد معتبر نیست.');
+ const id=req.widget.id;
+ const prev=db.prepare('SELECT * FROM widget_alert_links WHERE source=? AND kind=?').get(id,event);
+ if(prev&&confirmed!==true){
+  if(!sealingActive()||!prev.sealed_link)throw httpError(409,'برای کپی دوباره لینک را بچرخانید.');
+  return res.json({url:'/widget-engine/#'+open(prev.sealed_link)});
+ }
+ const token=randomBytes(32).toString('base64url');
+ db.prepare('INSERT INTO widget_alert_links VALUES (?,?,?,?) ON CONFLICT(source,kind) DO UPDATE SET token_hash=excluded.token_hash,sealed_link=excluded.sealed_link').run(id,event,hash(token),sealingActive()?seal(token):null);
+ for(const client of listeners.get(id)||[])if(client.filterKind===event){send(client,{type:'revoked'});client.end();}
+ res.json({url:'/widget-engine/#'+token});
+});
 function issue(row) {
   const token = randomBytes(32).toString('base64url');
   db.prepare('UPDATE widget_sources SET token_hash=?,sealed_link=?,last_seen=NULL WHERE id=?').run(
@@ -247,7 +337,7 @@ function issue(row) {
     sealingActive() ? seal(token) : null,
     row.id,
   );
-  publish(row.id, { type: 'revoked' });
+  for(const client of listeners.get(row.id)||[])if(!client.filterKind){send(client,{type:'revoked'});client.end();}
   return token;
 }
 // The fragment stays off the HTTP request line. Never store a plaintext copy,
@@ -268,10 +358,11 @@ function pump(id, only) {
   if (!clients?.size) return;
   const row = db.prepare('SELECT config FROM widget_sources WHERE id=? AND deleted_at IS NULL').get(id);
   if (!row || !JSON.parse(row.config).enabled) return;
-  const item = queue.next(id);
+  const filters=[...clients].map(r=>r.filterKind);
+  const item = queue.next(id,filters.every(Boolean)?filters:null);
   if (!item) return;
   for (const res of only ? [only] : clients) {
-    if (res.delivery === item.seq) continue;
+    if (res.delivery === item.seq || res.filterKind&&res.filterKind!==item.event.kind) continue;
     res.delivery = item.seq;
     send(res, { type: 'event', ...item, muted: queue.status(id).muted });
   }
@@ -299,7 +390,9 @@ studio.post(
 );
 studio.post('/:kind/control', (req, res) => {
   const { action, confirmed } = req.body;
-  const { id } = req.widget;
+  const parent=req.widget.kind==='W03'?read(req.channel.id,'W01'):req.widget;
+  if(!parent||parent.deleted_at)throw httpError(404,'ابتدا آلرت یکپارچه را اضافه کنید.');
+  const {id}=parent;
   // Once the renderer has acknowledged, the active item is no longer pending.
   // Skipping it must not also throw away the next event.
   const playing = queue.waitMs(id) > intervalMs;
@@ -319,8 +412,8 @@ studio.post('/:kind/control', (req, res) => {
   }
   if (['mute', 'unmute'].includes(action)) publish(id, { type: 'mute', muted: action === 'mute' });
   if (['skip', 'clear'].includes(action)) publish(id, { type: 'skip' });
-  pump(id);
-  res.json(status(id));
+  pump(id);badge(id);
+  res.json(status(req.widget.id));
 });
 
 source.use(
@@ -336,6 +429,13 @@ source.use(
     req.widget = db
       .prepare('SELECT * FROM widget_sources WHERE token_hash=? AND deleted_at IS NULL')
       .get(req.widgetHash);
+    if(!req.widget){
+      const link=db.prepare('SELECT source,kind FROM widget_alert_links WHERE token_hash=?').get(req.widgetHash);
+      if(link){
+         req.widget=db.prepare("SELECT * FROM widget_sources WHERE id=? AND deleted_at IS NULL AND kind='W01'").get(link.source);
+         req.filterKind=link.kind;
+      }
+    }
     if (!req.widget) return res.status(401).json({ message: 'لینک این ویجت باطل شده است.' });
     next();
   },
@@ -345,6 +445,7 @@ source.get('/events', (req, res) => {
   const { id } = row;
   const clients = listeners.get(id) || new Set();
   if (clients.size >= 20) return res.sendStatus(429);
+  res.filterKind=req.filterKind;
   clients.add(res);
   listeners.set(id, clients);
   res.set({
@@ -358,15 +459,18 @@ source.get('/events', (req, res) => {
     type: 'snapshot',
     kind: row.kind,
     revision: row.revision,
-    config: settings(row.kind, JSON.parse(row.config)),
+    config:liveConfig(row),
+    recent:feeds.has(row.kind)?historyFor(id):[],
+    totals:sceneTotals(row),
     stream: liveState(row.channel_id),
-    total: total(row.id),
+    total: row.kind==='W03'?alertCount(row.channel_id):total(row.id),
   });
   pump(id, res);
   const heartbeat = setInterval(() => {
     try {
       const latest = read(row.channel_id, row.kind);
-      if (!latest || latest.token_hash !== row.token_hash || latest.deleted_at) {
+      const activeHash=req.filterKind?db.prepare('SELECT token_hash FROM widget_alert_links WHERE source=? AND kind=?').get(id,req.filterKind)?.token_hash:latest?.token_hash;
+      if (!latest || activeHash !== req.widgetHash || latest.deleted_at) {
         send(res, { type: 'revoked' });
         return res.end();
       }
@@ -388,10 +492,12 @@ source.post('/ack', (req, res) => {
   const playing = db
     .prepare("SELECT payload FROM widget_queue_events WHERE widget_id=? AND status='sending'")
     .get(id);
+  if(req.filterKind&&playing&&JSON.parse(playing.payload).kind!==req.filterKind)return res.sendStatus(403);
   const spacing =
     intervalMs +
-    duration(req.widget.kind, JSON.parse(req.widget.config), playing && JSON.parse(playing.payload));
+    duration(req.widget.kind, liveConfig(req.widget), playing && JSON.parse(playing.payload));
   if (queue.ack(id, req.body?.seq, spacing)) setTimeout(() => pump(id), queue.waitMs(id) + 1).unref();
+  badge(id);
   res.sendStatus(204);
 });
 module.exports = { studio, source };
