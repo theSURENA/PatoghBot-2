@@ -38,3 +38,10 @@ test('توکن دستکاری‌شده رد می‌شود', () => {
   const tampered = token.slice(0, -2) + 'xx';
   assert.equal(session.sessionOf(fakeReq(tampered)), null);
 });
+
+test('نشست موقت مدیر بعد از خروج از روی امضا برنمی‌گردد', () => {
+  const req = fakeReq(session.createSession(779, 'admin'));
+  assert.equal(session.sessionOf(req).role, 'admin');
+  session.deleteSession(req);
+  assert.equal(session.sessionOf(req), null);
+});

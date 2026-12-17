@@ -93,6 +93,8 @@ function sessionOf(req) {
   // signed payload is enough; materialize the row so the rest of the app
   // (refresh, revoke, cleanup) sees a normal session.
   if (!row && sealed) {
+    // Temporary view-as access ends with the local grant, including on exit.
+    if (sealed.role === "admin") return null;
     if (sealed.expires_at < Date.now()) return null;
     try {
       db.prepare('INSERT OR IGNORE INTO sessions (token, channel_id, role, kick_user_id, expires_at) VALUES (?, ?, ?, ?, ?)')
