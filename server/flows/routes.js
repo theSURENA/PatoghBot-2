@@ -1,47 +1,67 @@
-const db=require('../db')
-const engine=require('./engine')
-const {portable,check,string,integer}=require('./model')
-const {Router}=require('express')
-function routes(api,owner,audit){
- const r=Router()
- api.use('/automations/flows',owner,r)
- r.use((req,res,next)=>{res.set('Cache-Control','private, no-store');next()})
- r.get('/',(req,res)=>res.json({recipes:require('./recipes'),items:engine.list(req.channel.id),obs:require('./obs').connected(req.channel.id)}))
- r.post('/obs-key',(req,res)=>res.json({key:require('./obs').rotate(req.channel.id)}))
- r.post('/',(req,res)=>{
- const id=engine.save(req.channel.id,req.body,req.body?.id)
- audit(req,'automation','ذخیرهٔ فلو')
- res.json({id})
- })
- r.param('id',(req,res,next,value)=>{
- check(integer(+value,1,Number.MAX_SAFE_INTEGER))
- req.flow=engine.get(req.channel.id,+value)
- next()
- })
- r.post('/:id/key',(req,res)=>res.json({key:require('./inputs').rotate(req.flow)}))
- r.get('/:id/export',(req,res)=>res.json(portable(engine.spec(req.flow))))
- r.get('/:id/log',(req,res)=>{
- const items=db.prepare('SELECT id,status,created,trace FROM flow_runs WHERE flow=? ORDER BY id DESC LIMIT 50').all(req.flow.id)
- res.json({items:items.map(x=>({...x,trace:JSON.parse(x.trace)}))})
- })
- r.delete('/:id',(req,res)=>{
- check(!db.prepare("SELECT 1 FROM flow_runs WHERE flow=? AND status IN ('queued','sending')").get(req.flow.id),'تا پایان اجرای جاری صبر کنید.')
- db.prepare('DELETE FROM flows WHERE id=?').run(req.flow.id)
- audit(req,'automation','حذف فلو')
- res.json({ok:true})
- })
- r.post('/:id/reset',(req,res)=>{
- engine.writeState(req.flow.id,{})
- res.json({ok:true})
- })
- r.post('/:id/test',(req,res)=>{
- const {channel,id}=req.flow
- const {real,confirmation,key,amount,viewers,message}=req.body||{}
- const data={name:'بیننده',amount:integer(amount,0,1e12)?amount:0,viewers:integer(viewers)?viewers:1,message:string(message)?message:'درود',reward:'جایزه'}
- if(!real)return res.json({trace:engine.preview(channel,id,data,require('./actions'))})
- check(confirmation==='EXECUTE'&&string(key,80),'تست واقعی نیاز به تأیید دارد.')
- audit(req,'automation','آزمایش واقعی فلو')
- res.json({run:engine.send(channel,id,'test:'+key,data,true)})
- })
+const db = require('../db');
+const engine = require('./engine');
+const { portable, check, string, integer } = require('./model');
+const { Router } = require('express');
+function routes(api, owner, audit) {
+  const r = Router();
+  api.use('/automations/flows', owner, r);
+  r.use((req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    next();
+  });
+  r.get('/', (req, res) =>
+    res.json({
+      recipes: require('./recipes'),
+      items: engine.list(req.channel.id),
+      obs: require('./obs').connected(req.channel.id),
+    }),
+  );
+  r.post('/obs-key', (req, res) => res.json({ key: require('./obs').rotate(req.channel.id) }));
+  r.post('/', (req, res) => {
+    const id = engine.save(req.channel.id, req.body, req.body?.id);
+    audit(req, 'automation', 'ذخیرهٔ فلو');
+    res.json({ id });
+  });
+  r.param('id', (req, res, next, value) => {
+    check(integer(+value, 1, Number.MAX_SAFE_INTEGER));
+    req.flow = engine.get(req.channel.id, +value);
+    next();
+  });
+  r.post('/:id/key', (req, res) => res.json({ key: require('./inputs').rotate(req.flow) }));
+  r.get('/:id/export', (req, res) => res.json(portable(engine.spec(req.flow))));
+  r.get('/:id/log', (req, res) => {
+    const items = db
+      .prepare('SELECT id,status,created,trace FROM flow_runs WHERE flow=? ORDER BY id DESC LIMIT 50')
+      .all(req.flow.id);
+    res.json({ items: items.map((x) => ({ ...x, trace: JSON.parse(x.trace) })) });
+  });
+  r.delete('/:id', (req, res) => {
+    check(
+      !db.prepare("SELECT 1 FROM flow_runs WHERE flow=? AND status IN ('queued','sending')").get(req.flow.id),
+      'تا پایان اجرای جاری صبر کنید.',
+    );
+    db.prepare('DELETE FROM flows WHERE id=?').run(req.flow.id);
+    audit(req, 'automation', 'حذف فلو');
+    res.json({ ok: true });
+  });
+  r.post('/:id/reset', (req, res) => {
+    engine.writeState(req.flow.id, {});
+    res.json({ ok: true });
+  });
+  r.post('/:id/test', (req, res) => {
+    const { channel, id } = req.flow;
+    const { real, confirmation, key, amount, viewers, message } = req.body || {};
+    const data = {
+      name: 'بیننده',
+      amount: integer(amount, 0, 1e12) ? amount : 0,
+      viewers: integer(viewers) ? viewers : 1,
+      message: string(message) ? message : 'درود',
+      reward: 'جایزه',
+    };
+    if (!real) return res.json({ trace: engine.preview(channel, id, data, require('./actions')) });
+    check(confirmation === 'EXECUTE' && string(key, 80), 'تست واقعی نیاز به تأیید دارد.');
+    audit(req, 'automation', 'آزمایش واقعی فلو');
+    res.json({ run: engine.send(channel, id, 'test:' + key, data, true) });
+  });
 }
-module.exports=routes
+module.exports = routes;

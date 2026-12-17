@@ -211,7 +211,7 @@ async function onChat(channel, p) {
   // Pairing code (§1 v2): a one-time code typed in chat by the broadcaster or a
   // moderator proves PATOGHbot is a moderator. Wrong/expired codes and codes
   // from ordinary chatters are silently ignored — never a chat reply.
-  modPairCode.tryVerifyWithCode(channel.id, fullContent, s);
+  const paired = modPairCode.tryVerifyWithCode(channel.id, fullContent, s);
   const content = fullContent.slice(0, 500);
   const filtersActive = isFeatureEnabled(settings, 'filters');
   const reasons = isExternalBot || !filtersActive ? [] : moderationReasons(fullContent, settings.banned_words, settings.moderation_filters);
@@ -356,7 +356,7 @@ async function onChat(channel, p) {
     saveUserActivity();
   }
 
-  if (!flagged && !isPatoghBot) require('./flows/triggers').emit(channel.id,'chat',p.message_id,{
+  if (!flagged && !isPatoghBot && !paired.matched) require('./flows/triggers').capture(channel.id,p.message_id,{
     uid:Number(s.user_id),name:s.username,message:content,badges:rawBadges.map(b=>String(b.type).toLowerCase())
   });
   realtime.publish(channel.id, 'chat', view);
