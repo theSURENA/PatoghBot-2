@@ -28,13 +28,46 @@ function routes(api, owner, audit) {
     audit(req, 'automation', 'انتخاب قالب ' + recipe.flow.name);
     res.json({ id });
   });
+  // Draft preview accepts a simulated role only. No simulated actor or
+  // permissions can reach the actual test endpoint.
+  r.post('/preview', (req, res) => {
+    const { draft, sample = {} } = req.body || {};
+    check(
+      draft && sample && integer(sample.amount, 0, 1e12) && integer(sample.viewers),
+      'مبلغ و تعداد بیننده باید عدد صحیح و نامنفی باشند.',
+    );
+    const data = {
+      name: 'بیننده',
+      message: string(sample.message, 500) ? sample.message : '',
+      reward: string(sample.reward, 160) ? sample.reward : 'جایزه',
+      amount: sample.amount,
+      viewers: sample.viewers,
+      first: true,
+      uid: -1,
+      badges: ['moderator', 'vip', 'subscriber', 'broadcaster', 'og'].includes(sample.role)
+        ? [sample.role]
+        : [],
+    };
+    if (typeof sample.live === 'boolean') data.live = sample.live;
+    if (draft.trigger?.type === 'donation') {
+      data.provider = draft.trigger.provider === 'all' ? 'donofa' : draft.trigger.provider || 'donofa';
+      data.approximate = data.provider === 'foreign';
+    }
+    res.json({ trace: engine.preview(req.channel.id, draft.id, data, require('./actions'), draft) });
+  });
   r.post('/import', (req, res) => res.json({ draft: require('./model').importDraft(req.body) }));
   r.post('/obs-key', (req, res) => res.json({ key: require('./obs').rotate(req.channel.id) }));
   r.post('/', (req, res) => {
     const key = req.body?.requestKey;
+    const fromRecipe = req.body?.fromRecipe;
+    if (fromRecipe)
+      check(
+        recipes.some((r) => r.key === fromRecipe),
+        'قالب پیدا نشد.',
+      );
     const id =
       req.body?.id == null && string(key, 80)
-        ? engine.createOnce(req.channel.id, 'draft:' + key, req.body)
+        ? engine.createOnce(req.channel.id, fromRecipe ? 'recipe:' + fromRecipe : 'draft:' + key, req.body)
         : engine.save(req.channel.id, req.body, req.body?.id);
     audit(req, 'automation', 'ذخیرهٔ فلو');
     res.json({ id });

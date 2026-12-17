@@ -28,7 +28,7 @@ module.exports = [
     'جشن هر سومین دونیت',
     'بعد از سه حمایت، صدا و متن روی اورلی نمایش بده و از نو بشمار.',
     { type: 'donation' },
-    [sound('coin'), { type: 'text', text: 'سومین حمایت! سپاس از {name}' }],
+    [sound('coin'), { type: 'text', text: 'حمایت شمارهٔ {count}، سپاس از {name}!' }],
     { target: 3 },
   ),
   recipe(
@@ -36,7 +36,7 @@ module.exports = [
     'تشکر صوتی',
     'حمایت از ۱۰۰ هزار تومان را با صدای فارسی روی اورلی بخوان.',
     { type: 'donation', minimum: 100000 },
-    [{ type: 'tts', minimum: 100000, text: '{name} عزیز، از حمایت شما سپاسگزاریم.' }],
+    [{ type: 'tts', minimum: 0, text: '{name} عزیز، از حمایت شما سپاسگزاریم.' }],
     { cooldown: 15 },
   ),
   recipe(

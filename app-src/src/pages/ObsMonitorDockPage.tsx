@@ -1,3 +1,4 @@
+import { ManualFlows } from './automations/ManualFlows';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import { requestApi } from '../api/client';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -803,6 +804,7 @@ export function ObsMonitorDockPreview({
                 )}
               </span>
 
+              {isMonitor && <ManualFlows token={monitorToken} />}
               <button
                 type="button"
                 onClick={() => void handleRefresh()}

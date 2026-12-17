@@ -1,3 +1,4 @@
+import { ManualFlows } from './automations/ManualFlows';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -361,6 +362,7 @@ export function TelegramMiniAppPage() {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {tgPalette.initData && <ManualFlows initData={tgPalette.initData} />}
           <button
             type="button"
             onClick={() => void refreshMiniAppBootstrap()}

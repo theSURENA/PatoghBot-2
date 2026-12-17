@@ -13,7 +13,7 @@ import { LayoutShell } from './components/LayoutShell';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 const SongsPage = React.lazy(() => import('./pages/SongsPage'));
-const Automations = React.lazy(() => import('./pages/StreamTools').then(m => ({default:m.Automations})));
+const Automations = React.lazy(() => import('./pages/automations'));
 const Raids = React.lazy(() => import('./pages/StreamTools').then(m => ({default:m.Raids})));
 const PublicPages = React.lazy(() => import('./pages/PublicPages').then(m => ({ default: m.PublicPages })));
 const LiveCockpitPage = React.lazy(() => import('./pages/LiveCockpitPage').then(m => ({ default: m.LiveCockpitPage })));

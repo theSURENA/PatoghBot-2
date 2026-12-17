@@ -76,6 +76,7 @@ function choose(a) {
   return { ...a, text: texts[Math.floor(Math.random() * texts.length)] };
 }
 function describe(a, e) {
+  if (a.type === 'tts') checkSpeech(render(a.text, e), e, a);
   return render(a.text, e) || a.scene || a.source || a.delta || a.seconds || a.type;
 }
 function queue(c, config, text) {
@@ -145,8 +146,11 @@ function synthesize(text) {
     proc.stdin.end(text.replace(/[\[\]<>]/g, ' ').slice(0, 200));
   });
 }
-async function speech(c, text, e, a) {
+function checkSpeech(text, e, a) {
   check(text.trim() && (e.amount || 0) >= (a.minimum || 0), 'حداقل مبلغ یا متن گفتار تأمین نشد.');
+}
+async function speech(c, text, e, a) {
+  checkSpeech(text, e, a);
   const free = () =>
     check(
       !db.prepare('SELECT 1 FROM flow_audio WHERE channel=? AND created>?').get(c, Date.now() - 15000),

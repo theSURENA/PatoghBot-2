@@ -250,6 +250,33 @@ test('owner API save, reopen, dry run, execution, history, export and second acc
   assert.equal((await request(path + '/test', { real: true })).status, 400);
   assert.equal((await request(path + '/test', {})).trace.at(-1).note, 'آزمایش خصوصی');
   assert.equal((await request(path + '/log')).items.length, 0);
+  const draft = {
+    ...input,
+    id,
+    live: true,
+    trigger: { type: 'command', text: '!مکث' },
+    condition: { op: 'role', role: 'moderator' },
+  };
+  const sample = { message: '!مکث', amount: 0, viewers: 1, live: true, role: 'moderator' };
+  const simulate = async (changes, config = draft) =>
+    (await request('/preview', { draft: config, sample: { ...sample, ...changes } })).trace.at(-1);
+  assert.equal((await simulate({})).note, 'آزمایش خصوصی');
+  const pick = {
+    ...draft,
+    id: undefined,
+    actions: [{ type: 'add' }, { type: 'draw' }, { type: 'text', text: 'درود {name}' }],
+  };
+  assert.equal((await simulate({}, pick)).note, 'درود بیننده');
+  assert.equal((await simulate({ role: 'viewer' })).ok, false);
+  assert.equal((await simulate({ message: 'درود' })).ok, false);
+  assert.equal((await simulate({ live: false })).ok, false);
+  assert.equal(
+    (await simulate({}, { ...draft, actions: [{ type: 'tts', minimum: 10, text: 'درود' }] })).ok,
+    false,
+  );
+  assert.equal((await client(c + 1)('/preview', { draft, sample })).status, 404);
+  assert.equal((await request(path + '/log')).items.length, 0);
+  assert.equal(f.list(c).find((x) => x.id === id).count, 0);
   const real = { real: true, key: 'fixture-confirm', confirmation: 'EXECUTE' };
   assert.ok((await request(path + '/test', real)).run);
   assert.ok(!(await request(path + '/test', real)).run);

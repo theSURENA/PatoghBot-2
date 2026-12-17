@@ -111,6 +111,11 @@ function summary(row) {
   return { count, on, size: members.length };
 }
 const writeState = (id, s) => db.prepare('UPDATE flows SET state=? WHERE id=?').run(JSON.stringify(s), id);
+function checkpoint(row, state) {
+  // A draft has no database row. Carry its changes into later simulated steps.
+  if (row.simulated) row.state = JSON.stringify(state);
+  else writeState(row.id, state);
+}
 function evaluate(row, e, now, trace) {
   const f = spec(row),
     s = stateOf(row, e, now);
@@ -149,7 +154,7 @@ function evaluate(row, e, now, trace) {
   e.count = ++s.count;
   if (f.target) {
     if (!gate('رسیدن شمارنده به ' + f.target, s.count >= f.target)) {
-      writeState(row.id, s);
+      checkpoint(row, s);
       return false;
     }
     s.count = 0;
@@ -158,7 +163,7 @@ function evaluate(row, e, now, trace) {
   if (f.minute || f.hour) s.times.push(now);
   if (f.perUser) s.users[key] = now;
   s.total++;
-  writeState(row.id, s);
+  checkpoint(row, s);
   return true;
 }
 function adjust(c, uid, delta, type) {
@@ -204,11 +209,11 @@ function local(row, p, a, now) {
       e.name = s.members.splice(Math.floor(Math.random() * s.members.length), 1)[0].name;
       break;
     case 'reset':
-      return writeState(row.id, {});
+      return checkpoint(row, {});
     default:
       throw httpError(400, 'عملیات در دسترس نیست.');
   }
-  writeState(row.id, s);
+  checkpoint(row, s);
 }
 const update = db.prepare('UPDATE flow_runs SET status=?,due=?,payload=?,trace=? WHERE id=?');
 function finish(run, status, due = 0) {
@@ -311,16 +316,25 @@ function recover() {
       ),
     )();
 }
-function preview(channel, id, data, adapter) {
+function preview(channel, id, data, adapter, draft) {
   // Roll back the same state and balance code, including auto resets. Remote
   // services and queues must never be called here.
   const rollback = Symbol();
   let trace = [];
   try {
     db.transaction(() => {
-      const row = get(channel, id),
-        now = Date.now(),
+      const row = id == null && draft ? { id: -1, channel, state: '{}' } : get(channel, id);
+      const now = Date.now(),
         e = context(channel, data);
+      row.simulated = true;
+      if (draft) {
+        if (typeof data.live === 'boolean') e.live = data.live;
+        row.spec = JSON.stringify(validate(draft));
+        const t = spec(row).trigger;
+        const matched = require('./triggers').match(t, e);
+        trace.push({ label: 'تطابق رویداد نمونه', ok: matched });
+        if (!matched) throw rollback;
+      }
       if (evaluate(row, e, now, trace)) {
         const p = { e, debit: 0 };
         for (const a of spec(row).actions.map(require('./actions').choose)) {
