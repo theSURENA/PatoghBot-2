@@ -2072,6 +2072,7 @@ function timerMinimum(value) {
 }
 
 require('./stream-tools').routes(api, requireOwner, auditReq);
+require('./flows/inputs').manual(api);
 require('./flows/routes')(api, requireOwner, auditReq);
 require('./studio-routes')(api, {
   str, parseAliases, commandName, COMMAND_NAME, validRole, countOf, auditReq, timerMinimum,
@@ -2526,6 +2527,7 @@ function requireTgChannel(req, res, next) {
   next();
 }
 tg.use(requireTgChannel, moderatorLimits);
+require('./flows/inputs').manual(tg);
 
 // Item G: linked moderators use the Mini App operationally (title,
 // category, bot mute, Donofa sync) exactly like the web cockpit.

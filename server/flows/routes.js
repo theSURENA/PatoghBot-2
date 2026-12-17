@@ -6,7 +6,8 @@ function routes(api,owner,audit){
  const r=Router()
  api.use('/automations/flows',owner,r)
  r.use((req,res,next)=>{res.set('Cache-Control','private, no-store');next()})
- r.get('/',(req,res)=>res.json({items:engine.list(req.channel.id)}))
+ r.get('/',(req,res)=>res.json({items:engine.list(req.channel.id),obs:require('./obs').connected(req.channel.id)}))
+ r.post('/obs-key',(req,res)=>res.json({key:require('./obs').rotate(req.channel.id)}))
  r.post('/',(req,res)=>{
  const id=engine.save(req.channel.id,req.body,req.body?.id)
  audit(req,'automation','ذخیرهٔ فلو')
@@ -17,6 +18,7 @@ function routes(api,owner,audit){
  req.flow=engine.get(req.channel.id,+value)
  next()
  })
+ r.post('/:id/key',(req,res)=>res.json({key:require('./inputs').rotate(req.flow)}))
  r.get('/:id/export',(req,res)=>res.json(portable(engine.spec(req.flow))))
  r.get('/:id/log',(req,res)=>{
  const items=db.prepare('SELECT id,status,created,trace FROM flow_runs WHERE flow=? ORDER BY id DESC LIMIT 50').all(req.flow.id)

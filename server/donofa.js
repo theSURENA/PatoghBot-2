@@ -545,9 +545,10 @@ function ingest(channelId, raw, live, opts = {}) {
     if (n.externalId !== merged.external_id) recordAlias(channelId, n.externalId, target.id);
     if (target.external_id !== merged.external_id) recordAlias(channelId, target.external_id, target.id);
   } else {
-    db.prepare(`INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at, goal_id, time_known)
+    const donationRow = db.prepare(`INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at, goal_id, time_known)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(channelId, n.externalId, n.donor, n.amount, n.message, knownAt || 0, n.goalId, knownAt ? 1 : 0);
+    if (live || opts.poll && knownAt && Math.abs(Date.now()-knownAt)<120000) require('./flows/triggers').emit(channelId,'donation',donationRow.lastInsertRowid,{provider:'donofa',name:n.donor,message:n.message,amount:n.amount});
     inserted = true;
     changed = true;
   }
@@ -765,7 +766,7 @@ async function pollLast(channelId) {
   if (!apiKey) return;
   const s = stateOf(channelId);
   try {
-    for (const d of items(await call(apiKey, '/api/v2/donates/last'))) ingest(channelId, d, false);
+    for (const d of items(await call(apiKey, '/api/v2/donates/last'))) ingest(channelId, d, false, {poll:true});
     s.lastSyncAt = Math.max(s.lastSyncAt, Date.now());
     s.errors.list = null;
   } catch (e) {

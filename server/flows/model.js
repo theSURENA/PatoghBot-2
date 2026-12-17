@@ -19,7 +19,7 @@ function validateAction(a,nested=false){
 function validate(input){
  check(input&&JSON.stringify(input).length<=16000&&string(input.name,80)&&typeof input.enabled==='boolean')
  const {name,enabled,trigger,actions,condition=null,reset='manual',live=false}=input
- check(trigger?.type==='manual')
+ require('./triggers').validateTrigger(trigger,{check,integer,string,time})
  check(!condition)
  check(['manual','day','session'].includes(reset)&&typeof live==='boolean')
  check(Array.isArray(actions)&&actions.length&&actions.length<=24,'یک تا ۲۴ مرحله انتخاب کنید.')

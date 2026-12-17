@@ -40,6 +40,7 @@ function attach(server) {
 
   server.on('upgrade', (req, socket, head) => {
     const url = String(req.url || '');
+    if (url === '/ws-flow-obs') return require('./flows/obs').upgrade(req,socket,head);
     if (url.startsWith('/ws-tg')) {
       const tgAuth = parseTgWsAuth(req);
       if (!tgAuth) {

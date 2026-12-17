@@ -70,6 +70,7 @@ function ensureCurrent(channelId, settings) {
   db.prepare('UPDATE song_state SET current_song_id = ?, updated_at = ? WHERE channel_id = ?')
     .run(next.id, Date.now(), channelId);
   db.prepare('DELETE FROM song_skip_votes WHERE channel_id = ? AND song_id = ?').run(channelId, next.id);
+  require('./flows/triggers').emit(channelId,'song',next.id,{message:next.title});
   return { ...next, status: 'playing' };
 }
 

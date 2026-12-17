@@ -67,6 +67,8 @@ function evaluate(row,e,now,trace){
  const f=spec(row),s=stateOf(row,e,now)
  const gate=(label,pass)=>{trace.push({label,ok:!!pass});return pass}
  if(!gate('ربات فعال باشد',isBotEnabled(getSettings(row.channel)))||!gate('سوییچ روشن باشد',s.on))return false
+ if(f.trigger.minimum&&!gate(f.trigger.type==="raid"?"حداقل بیننده":"حداقل مبلغ",(f.trigger.type==="raid"?e.viewers:e.amount)>=f.trigger.minimum))return false
+ if(e.quiet&&!gate("چت ساکت است",false))return false
  if(f.live&&!gate('پخش زنده باشد',e.live))return false
  const key=e.uid|| (e.name?hash(e.name):null)
  s.times=s.times.filter(t=>t>now-3600000)

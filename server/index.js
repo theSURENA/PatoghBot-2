@@ -320,6 +320,7 @@ try {
   // Widget configs carry design + custom CSS; capped again in widgets.js.
   app.use('/api/widgets', express.json({ limit: '256kb' }));
   app.use(express.json({ limit: '32kb' }));
+  require('./flows/inputs').mount(app,rateLimit({windowMs:60000,max:90}));
   app.get('/api/overlay/redeems', rateLimit({windowMs:60000,max:300}), require('./redeem-source').serve);
   app.get('/api/overlay/events', rateLimit({ windowMs: 60e3, max: 300 }), async (req, res) => {
     const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') || '');

@@ -42,6 +42,7 @@ function setState(channelId, patch) {
     db.prepare('UPDATE stream_sessions SET ended_at = ? WHERE channel_id = ? AND ended_at IS NULL').run(now, channelId);
     log('info', 'stream', 'استریم پایان یافت', channelId);
   }
+  if (isLive !== wasLive) require('./flows/triggers').emit(channelId,isLive?'live':'offline',isLive?next.started_at:cur.started_at,{message:next.title || ''});
   if (isLive !== wasLive) realtime.publish(channelId, isLive ? 'live' : 'offline', {});
   realtime.publish(channelId, 'status', snapshot(channelId));
 }
