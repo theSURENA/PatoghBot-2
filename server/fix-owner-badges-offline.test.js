@@ -71,19 +71,19 @@ test('main/social/custom/coin commands answer while stream is offline', async ()
   assert.equal(replies[2], 'پاسخ آفلاین');
 });
 
-test('Persian chat command resolves first eligible YouTube result and queues the next request',async t=>{
+test('Persian chat command resolves first eligible audio result and queues the next request',async t=>{
   const previous=globalThis.fetch;
   t.after(()=>{globalThis.fetch=previous});
   let count=0;
   globalThis.fetch=async (url,options)=>{
-    if(!String(url).includes('youtubei/v1/search'))return previous(url,options);
+    if(!String(url).includes('api.audius.co/v1/tracks/search'))return previous(url,options);
     const id=++count;
-    const video=(videoId,title,length)=>({videoRenderer:{videoId,title:{simpleText:title},lengthText:{simpleText:length}}});
-    return {ok:true,json:async()=>({items:[video('zzzzzzzzzz9','طولانی','59:45'),video('aaaaaaaaaa'+id,'قطعه '+id,'3:00'),video('bbbbbbbbbb2','موسیقی آزمایشی','4:00')]})};
+    return {ok:true,json:async()=>({data:[{id:'tooLong',title:'طولانی',duration:5000,is_streamable:true},
+      {id:'offline'+id,title:'قطعه '+id,duration:180,is_streamable:true}]})};
   };
   updateSettings(C,{song:{mode:'site',user_cooldown_sec:0}});
   for(const id of [42,43])await bot.runCommand(C,{id,username:'fixture_pb_'+id,badges:[]},'!آهنگ موسیقی آزمایشی');
   const board=require('./songs').view(C);
-  assert.equal(board.current?.video_id,'aaaaaaaaaa1');
-  assert.equal(board.queue[0]?.video_id,'aaaaaaaaaa2');
+  assert.equal(board.current?.audio_id,'offline1');
+  assert.equal(board.queue[0]?.audio_id,'offline2');
 });

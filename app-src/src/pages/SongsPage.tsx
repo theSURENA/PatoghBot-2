@@ -4,15 +4,15 @@ import {usePatogh} from '../context/PatoghContext';
 import {requestApi} from '../api/client';
 import {AmberButton,GlassButton,GlassCard} from '../components/ui/GlassPrimitives';
 import {SurfaceState} from '../components/ui/SurfaceState';
-import {PrivateInput} from '../components/PrivateInput';
 
-type Track={id:number;title:string;requested_by:string;duration_sec:number;status:string};
-type Board={enabled:boolean;settings:{mode:string;video_visible:boolean;show_card:boolean;max_duration_sec:number;skip_votes_needed:number};
+
+type Track={id:number;audio_id:string|null;channel_title:string;title:string;requested_by:string;duration_sec:number;status:string};
+type Board={enabled:boolean;settings:{mode:string;queue_cap:number;per_user_limit:number;user_cooldown_sec:number;max_duration_sec:number;skip_votes_needed:number};
   current:Track|null;queue:Track[];history:Track[];volume:number;paused:boolean;skip_votes:number;player:{active:boolean;kind:string}};
-const modes={site:'سایت',browser:'OBS',both:'اولین خروجی متصل',off:'فقط صف'};
+const modes={site:'پخش در سایت',off:'فقط صف'};
 const fa=(n:number)=>n.toLocaleString('fa-IR');
 function TrackInfo({track}:{track:Track}){
-  return <div className="min-w-0 flex-1 break-words"><strong dir="auto">{track.title}</strong>
+  return <div className="min-w-0 flex-1 break-words"><strong dir="auto">{track.title}</strong> <bdi>{track.channel_title}</bdi>
     <p className="text-xs text-[var(--text-secondary)]">درخواست <bdi>{track.requested_by}</bdi>
     {track.duration_sec>0 && ' · '+fa(Math.floor(track.duration_sec/60))+' دقیقه و '+fa(track.duration_sec%60)+' ثانیه'}</p></div>
 }
@@ -23,45 +23,73 @@ export function SongsPage(){
   const [query,search]=useState('');
   const [error,fail]=useState('');
   const [busy,wait]=useState(false);
-  const [link,reveal]=useState('');
+  const [playerId]=useState(()=>crypto.randomUUID());
+  const [claimed,claim]=useState(false);
+  const [message,status]=useState('');
+  const [time,clock]=useState(0);
+  const [duration,length]=useState(0);
+  const audio=useRef<HTMLAudioElement>(null);
+  const channel=session.channel;
+  const currentId=board?.current?.id;
+  const audioId=board?.current?.audio_id;
+  const source=claimed && audioId && board?.settings.mode!=='off' ? 'https://api.audius.co/v1/tracks/'+encodeURIComponent(audioId)+'/stream?app_name=Patogh' : undefined;
+  const play=()=>{
+    const el=audio.current;
+    if(!el?.getAttribute('src'))return;
+    void el.play().catch(e=>{
+      if(e.name!=='AbortError')status(e.name==='NotAllowedError'?'برای اجازهٔ مرورگر، شروع پخش را بزنید.':'بارگیری صدا انجام نشد. اتصال یا دسترسی به قطعه را بررسی کنید.');
+    });
+  };
+  useEffect(()=>{clock(0);length(0);status('')},[currentId,source]);
+  useEffect(()=>{
+    if(!source || board?.paused)audio.current?.pause();
+    else play();
+  },[source,board?.paused,currentId]);
+  useEffect(()=>{if(audio.current)audio.current.volume=(board?.volume??80)/100},[board?.volume,source,currentId]);
+  useEffect(()=>{
+    if(session.isDemo)return;
+    const release=()=>fetch('/api/songs/player/release',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel,player_id:playerId}),keepalive:true}).catch(()=>{});
+    window.addEventListener('pagehide',release);
+    return ()=>{window.removeEventListener('pagehide',release);void release()};
+  },[channel,playerId,session.isDemo]);
   const [revision,reload]=useState(0);
   const seq=useRef(0);
+  const expiry=useRef(0);
+  useEffect(()=>()=>window.clearTimeout(expiry.current),[]);
   useEffect(()=>{
-    if(session.isDemo || busy)return;
+    if(session.isDemo)return;
     let pending=false;
     async function read(){
       if(pending)return;
       pending=true;
       const id=++seq.current;
-      const r=await requestApi<Board>('/api/songs',{cache:'no-store'});
+      const r=await requestApi<{view:Board;claimed:boolean}>('/api/songs/player/claim',{method:'POST',body:JSON.stringify({channel,player_id:playerId})});
       pending=false;
       if(id!==seq.current)return;
-      if(!r.ok || !r.data?.settings || !Array.isArray(r.data.queue))return fail(r.error||'دریافت صف انجام نشد.');
-      set(r.data);fail('');
+      if(!r.ok || !r.data?.view?.settings){claim(false);return fail(r.error||'دریافت صف انجام نشد.')}
+      window.clearTimeout(expiry.current);
+      if(r.data.claimed)expiry.current=window.setTimeout(()=>{audio.current?.pause();claim(false);fail('ارتباط پخش‌کننده قطع شد.')},13500);
+      claim(r.data.claimed);set(r.data.view);fail('');
     }
     void read();
-    const timer=setInterval(()=>{if(!document.hidden)void read()},3500);
+    const timer=setInterval(()=>{void read()},3500);
     return ()=>{clearInterval(timer);seq.current++};
-  },[busy,session.channel,revision,session.isDemo]);
+  },[channel,playerId,revision,session.isDemo]);
   async function write(path:string,body:unknown){
     if(busy)return false;
     wait(true);
     const r=await requestApi<{url?:string;view?:Board}>('/api/songs'+path,{method:path==='/settings'?'PUT':'POST',body:JSON.stringify(body)});
     wait(false);
     if(!r.ok || !r.data){showToast(r.error||'درخواست ثبت نشد.','error');return false}
-    if(r.data.view)set(r.data.view);
-    if(r.data.url){
-      const url=location.origin+r.data.url;
-      try{await navigator.clipboard.writeText(url);reveal('');showToast('لینک خصوصی آهنگ کپی شد.','success')}
-      catch{reveal(url);showToast('کپی خودکار انجام نشد. لینک را دستی کپی کنید.','error')}
-    }
+    if(r.data.view){seq.current++;set(r.data.view);}
     return true;
   }
-  if(session.isDemo)return <GlassCard>برای جست‌وجو و پخش یوتیوب وارد حساب کانال شوید. بیننده‌ها با «!آهنگ نام آهنگ» درخواست می‌دهند.</GlassCard>;
+  if(session.isDemo)return <GlassCard>برای جست‌وجو و پخش Audius وارد حساب کانال شوید. بیننده‌ها با «!آهنگ نام آهنگ» درخواست می‌دهند.</GlassCard>;
   if(!board)return <SurfaceState kind={error?'error':'loading'} title={error||'در حال دریافت صف آهنگ…'} onAction={error?()=>reload(n=>n+1):undefined}/>;
   if(!board.enabled)return <SurfaceState title="صف آهنگ برای این کانال غیرفعال است."/>;
-  const {settings,current,queue,player,paused}=board;
-  const site=['site','both'].includes(settings.mode);
+  const {settings,current,queue,paused}=board;
+  const site=settings.mode!=='off';
+  const stamp=(n:number)=>[Math.floor(n/60),Math.floor(n%60)].map(x=>String(x).padStart(2,'0')).join(':');
   const move=(index:number,d:number)=>{
     const ids=queue.map(s=>s.id);
     [ids[index],ids[index+d]]=[ids[index+d],ids[index]];
@@ -71,22 +99,42 @@ export function SongsPage(){
     {error && <SurfaceState kind="error" title={error} onAction={()=>reload(n=>n+1)}/>}
     <GlassCard className="music-search space-y-4">
       <h2 className="flex items-center gap-2 font-bold"><span className="music-icon"><Music2 size={20}/></span> درخواست آهنگ</h2>
-      <details><summary>درخواست از چت و محدودیت زمان</summary><p>در چت بنویسید <bdi>!آهنگ نام آهنگ</bdi> یا لینک یوتیوب را پس از فرمان بگذارید. اولین نتیجهٔ غیرزنده تا {fa(settings.max_duration_sec/60)} دقیقه وارد صف می‌شود. برای دیدن نوبت‌ها <bdi>!صف‌آهنگ</bdi> را بفرستید.</p></details>
+      <details><summary>درخواست از چت و محدودیت زمان</summary><p>در چت بنویسید <bdi>!آهنگ نام آهنگ</bdi> یا نام خواننده را پس از فرمان بگذارید. اولین نسخهٔ قابل پخش در Audius تا {fa(settings.max_duration_sec/60)} دقیقه وارد صف می‌شود. برای دیدن نوبت‌ها <bdi>!صف‌آهنگ</bdi> را بفرستید.</p></details>
       <form className="flex flex-wrap gap-2" onSubmit={async e=>{e.preventDefault();if(await write('',{query}))search('')}}>
-        <input className="glass-input min-w-0 flex-1 rounded-xl p-3" aria-label="نام آهنگ یا لینک یوتیوب" placeholder="نام آهنگ یا لینک یوتیوب" dir="auto" maxLength={150} required value={query} onChange={e=>search(e.target.value)}/>
+        <input className="glass-input min-w-0 flex-1 rounded-xl p-3" aria-label="نام آهنگ یا نام خواننده" placeholder="نام آهنگ یا نام خواننده" dir="auto" maxLength={150} required value={query} onChange={e=>search(e.target.value)}/>
         <AmberButton disabled={busy||!query.trim()} type="submit">{busy?'در حال بررسی…':'افزودن به صف'}</AmberButton>
       </form>
     </GlassCard>
     <div className="grid xl:grid-cols-2 gap-4 items-start">
       <GlassCard className="space-y-4 min-w-0">
         <div className="flex items-center gap-2 text-[var(--accent-ink)]"><Radio size={18}/>
-          {error?'وضعیت پخش نامشخص است':!current?'آمادهٔ درخواست':paused?'مکث':settings.mode==='off'?'پخش خاموش است':!player.active?'در انتظار پخش‌کننده':player.kind==='site'?'پخش در سایت':'پخش در OBS'}</div>
+          {error?'وضعیت پخش نامشخص است':!current?'آمادهٔ درخواست':paused?'مکث':settings.mode==='off'?'پخش خاموش است':!claimed?'پخش در تب دیگری فعال است':!audioId?'درخواست قدیمی':message || 'پخش صوتی در سایت'}</div>
         {current && <TrackInfo track={current}/>}
         <div className="flex flex-wrap gap-2">{Object.entries(modes).map(([key,label])=>
-          <button key={key} disabled={busy} aria-pressed={settings.mode===key} className="glass-btn rounded-xl px-3 py-2 aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent-ink)]" onClick={()=>write('/settings',{mode:key})}>{label}</button>)}</div>
-        {site && <>
-          <iframe title="پخش یوتیوب" className="w-full aspect-video min-h-52 rounded-xl bg-black" allow="autoplay; encrypted-media" src={'/song-player.html?site='+encodeURIComponent(session.channel)}/>
-          <p>برای ادامهٔ پخش، این صفحه را باز نگه دارید. اگر مرورگر صدا را مسدود کرد، شروع پخش را بزنید.</p></>}
+          <button key={key} disabled={busy} aria-pressed={site?key==='site':key==='off'} className="glass-btn rounded-xl px-3 py-2 aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent-ink)]" onClick={()=>write('/settings',{mode:key})}>{label}</button>)}</div>
+        <audio ref={audio} key={currentId} src={source} preload="metadata"
+          onPlaying={()=>status('در حال پخش')} onWaiting={()=>status('در حال دریافت صدا…')}
+          onTimeUpdate={e=>clock(e.currentTarget.currentTime)}
+          onLoadedMetadata={e=>length(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)}
+          onError={()=>{if(source)status('صدا دریافت نشد. دوباره تلاش کنید یا آهنگ بعدی را بزنید.')}}
+          onEnded={async()=>{
+            const r=await requestApi<{view:Board}>('/api/songs/player/ended',{method:'POST',body:JSON.stringify({channel,player_id:playerId,song_id:currentId})});
+            if(r.ok && r.data?.view)set(r.data.view);
+            else fail(r.error||'پایان آهنگ ثبت نشد.');
+          }}/>
+        {site && current && !audioId && <GlassButton disabled={busy} onClick={()=>write('/'+current.id+'/audio',{})}>یافتن نسخهٔ صوتی با همین نام در Audius</GlassButton>}
+        {source && <div className="space-y-3">
+          <div dir="ltr" className="flex gap-3 items-center tabular-nums">
+            <span>{stamp(time)}</span>
+            <input className="min-w-0 flex-1 accent-amber-400" aria-label="زمان پخش" type="range" min={0} max={duration||1} step={0.1} value={Math.min(time,duration)} disabled={!duration} onChange={e=>{if(audio.current)audio.current.currentTime=+e.target.value}}/>
+            <span>{stamp(duration)}</span>
+          </div>
+          {!paused && <div className="flex flex-wrap gap-2">
+            <GlassButton onClick={()=>{if(audio.current?.error)audio.current.load(); play()}}>شروع پخش</GlassButton>
+            <GlassButton onClick={()=>{if(audio.current)audio.current.currentTime=0}}>از ابتدا</GlassButton>
+          </div>}
+          <p className="text-xs">برای ادامهٔ پخش، این صفحه را باز نگه دارید. منبع صدا Audius است.</p>
+        </div>}
         {current && <div className="flex flex-wrap items-center gap-3">
           <AmberButton disabled={busy} onClick={()=>write('/control',{action:paused?'resume':'pause'})}>{paused?'ادامه':'مکث'}</AmberButton>
           <GlassButton disabled={busy} onClick={()=>write('/control',{action:'skip'})}>آهنگ بعدی</GlassButton>
@@ -94,13 +142,13 @@ export function SongsPage(){
         </div>}
         <label className="flex gap-3">صدا {fa(board.volume)}٪
           <input aria-label="بلندی صدا" type="range" min="0" max="100" key={board.volume} defaultValue={board.volume} disabled={busy} onPointerUp={e=>write('/control',{action:'volume',value:+e.currentTarget.value})} onKeyUp={e=>write('/control',{action:'volume',value:+e.currentTarget.value})}/></label>
-        {['browser','both'].includes(settings.mode) && <>
-          <p>لینک خصوصی را در Browser Source قرار دهید و صدا را در میکسر باز کنید. در حالت اولین خروجی متصل، فقط یک پخش‌کننده صدا دارد.</p>
-          {session.role==='streamer' && <div className="flex gap-2 flex-wrap"><GlassButton disabled={busy} onClick={()=>write('/player-link',{})}>کپی لینک آهنگ OBS</GlassButton>
-          <GlassButton disabled={busy} onClick={()=>{if(confirm('فقط لینک اختصاصی قبلی آهنگ غیرفعال شود؟'))void write('/player-link',{rotate:true})}}>تعویض لینک آهنگ</GlassButton></div>}
-          {link && <PrivateInput className="glass-input w-full" value={link} readOnly dir="ltr"/>}
-          <div className="flex gap-4">{(['video_visible','show_card'] as const).map(k=><label key={k}><input type="checkbox" checked={settings[k]} disabled={busy} onChange={e=>write('/settings',{[k]:e.target.checked})}/> {k==='show_card'?'کارت آهنگ':'تصویر ویدیو'}</label>)}</div>
-        </>}
+        <details><summary>تنظیمات درخواست</summary>
+          <form className="space-y-3 py-3" key={JSON.stringify(settings)} onSubmit={e=>{e.preventDefault();void write('/settings',{...Object.fromEntries(new FormData(e.currentTarget)),mode:site?'site':'off'})}}>
+            {([['max_duration_sec','حداکثر زمان به ثانیه',60,3600],['queue_cap','ظرفیت صف',1,200],['per_user_limit','سهم هر بیننده',1,20],['user_cooldown_sec','فاصلهٔ درخواست‌ها به ثانیه',0,600],['skip_votes_needed','رأی لازم برای رد',1,50]] as const).map(([name,label,min,max])=>
+              <label key={name} className="flex justify-between gap-2">{label}<input className="glass-input rounded-xl px-2 w-24" type="number" required name={name} min={min} max={max} defaultValue={settings[name]}/></label>)}
+            <GlassButton type="submit" disabled={busy}>ذخیره تنظیمات صف</GlassButton>
+          </form>
+        </details>
       </GlassCard>
       <GlassCard className="space-y-4 min-w-0">
         <h2 className="flex items-center justify-between font-bold">نوبت‌های بعدی <span className="music-count">{fa(queue.length)}</span></h2>

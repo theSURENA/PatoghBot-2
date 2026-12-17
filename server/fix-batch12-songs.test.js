@@ -92,13 +92,13 @@ test('reorder + remove + history', () => {
 });
 
 test('claim: one active player, standby for second, mode gating, expiry', () => {
-  const first = songs.claim(C, 'player-a', 'browser');
+  const first = songs.claim(C, 'player-a', 'site');
   assert.equal(first.claimed, true);
   const second = songs.claim(C, 'player-b', 'site');
   assert.equal(second.claimed, false);
   assert.equal(second.standby, true);
   // Same player heartbeat keeps the claim.
-  assert.equal(songs.claim(C, 'player-a', 'browser').claimed, true);
+  assert.equal(songs.claim(C, 'player-a', 'site').claimed, true);
   // Expire it: the other player may take over.
   db.prepare('UPDATE song_state SET claim_expires_at = ? WHERE channel_id = ?').run(Date.now() - 1, C);
   assert.equal(songs.claim(C, 'player-b', 'site').claimed, true);
@@ -112,7 +112,7 @@ test('claim: one active player, standby for second, mode gating, expiry', () => 
 });
 
 test('playerEnded: only claim holder advances, stale ack ignored', () => {
-  songs.claim(C, 'player-a', 'browser');
+  songs.claim(C, 'player-a', 'site');
   const cur = songs.view(C).current;
   const notHolder = songs.playerEnded(C, 'player-b', cur.id);
   assert.equal(notHolder.ok, false);
@@ -138,37 +138,22 @@ test('voteSkip: votes accumulate, requester/mod skip instantly', () => {
   assert.equal(songs.view(C).current, null);
 });
 
-test('requestSong: honest failure when YouTube unreachable, nothing queued', async () => {
+test('requestSong: honest failure when audio service unreachable, nothing queued', async () => {
   const before = songs.view(C).queue.length;
   const failFetch = async () => { throw new Error('network down'); };
   const r = await songs.requestSong(C, 'some song name', 'viewer1', { fetchImpl: failFetch });
   assert.equal(r.ok, false);
-  assert.match(r.message, /یوتیوب الان در دسترس نیست/);
+  assert.match(r.message, /ارتباط با سرویس صوتی/);
   assert.equal(songs.view(C).queue.length, before);
 });
 
-test('requestSong: best match from innertube-shaped response is queued', async () => {
-  const payload = {
-    contents: [{ videoRenderer: {
-      videoId: 'gggggggggg7',
-      title: { runs: [{ text: 'Fictional Artist - Golden Hour (Official Audio)' }] },
-      ownerText: { runs: [{ text: 'Fictional Artist - Topic' }] },
-      lengthText: { simpleText: '3:24' },
-      viewCountText: { simpleText: '1,200,000 views' },
-      thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/gggggggggg7/hqdefault.jpg' }] },
-    } }, { videoRenderer: {
-      videoId: 'hhhhhhhhhh8',
-      title: { runs: [{ text: 'Golden Hour 1 hour loop' }] },
-      ownerText: { runs: [{ text: 'Loop Channel' }] },
-      lengthText: { simpleText: '1:00:01' },
-      viewCountText: { simpleText: '50,000 views' },
-      thumbnail: { thumbnails: [] },
-    } }],
-  };
+test('requestSong: ignores restricted, unlisted and overlong tracks', async () => {
+  const sample={id:'offlineTrack',duration:204,title:'آهنگ نمونه',is_streamable:true};
+  const payload={data:[{...sample,id:'locked',is_stream_gated:true},{...sample,id:'private',is_unlisted:true},{...sample,id:'long',duration:5000},sample]};
   const okFetch = async () => ({ ok: true, status: 200, json: async () => payload, text: async () => '' });
   const r = await songs.requestSong(C, 'fictional artist golden hour', 'viewer5', { fetchImpl: okFetch });
   assert.equal(r.ok, true);
-  assert.equal(r.song.video_id, 'gggggggggg7');
+  assert.equal(r.song.audio_id, 'offlineTrack');
   assert.equal(r.song.duration_sec, 204);
 });
 

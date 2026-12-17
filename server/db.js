@@ -441,6 +441,7 @@ for (const [table, col] of [
   // Batch 12: real YouTube song queue. Legacy title-only rows keep
   // video_id NULL and are shown as unplayable history, never faked.
   ['songs', 'video_id TEXT'],
+  ['songs', 'audio_id TEXT'],
   ['songs', 'duration_sec INTEGER'],
   ['songs', 'thumbnail TEXT'],
   ['songs', 'channel_title TEXT'],

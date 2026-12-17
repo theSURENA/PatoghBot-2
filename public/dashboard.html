@@ -841,73 +841,7 @@
 
 
         <section class="dsec" id="songs" hidden>
-          <h2>صف آهنگ</h2>
-          <p class="muted">بیننده‌ها با <bdi>!آهنگ نام آهنگ</bdi> از یوتیوب درخواست می‌دهند؛ بهترین نتیجه خودکار به صف می‌رود. صدا از جایی پخش می‌شود که خودت انتخاب می‌کنی.</p>
-          <div class="cols">
-            <div class="card">
-              <h3>پخش‌کننده</h3>
-              <div class="seg" id="songModeSeg" role="group" aria-label="حالت پخش آهنگ">
-                <button type="button" data-mode="browser">Browser Source در OBS</button>
-                <button type="button" data-mode="site">پخش روی سایت</button>
-                <button type="button" data-mode="both">هر دو (یکی فعال)</button>
-                <button type="button" data-mode="off">خاموش</button>
-              </div>
-              <div id="songNow" class="u-mt10"></div>
-              <div id="songSitePlayer" class="song-site-player" hidden>
-                <div id="songYt"></div>
-                <p class="muted u-fs12" id="songPlayerState"></p>
-              </div>
-              <div class="row u-mt10" id="songControls">
-                <button class="btn sm ghost" id="songPauseBtn" type="button">توقف</button>
-                <button class="btn sm ghost" id="songSkipBtn" type="button">رد کردن</button>
-                <label class="row u-g8-aic grow">صدا
-                  <input class="grow" id="songVolume" type="range" min="0" max="100" value="80" aria-label="صدای آهنگ">
-                </label>
-              </div>
-              <div class="stack u-mt10">
-                <b class="u-fs13">لینک Browser Source برای OBS</b>
-                <p class="muted u-fs12">این لینک خصوصی است و با لینک اورلی چنل‌پوینت/گیف دونیت یکی است؛ در چت نفرستش. در OBS یک Browser Source با همین لینک بساز.</p>
-                <div class="row">
-                  <input class="grow" id="songPlayerUrl" readonly placeholder="هنوز ساخته نشده" dir="ltr">
-                  <button class="btn sm" id="songPlayerCreate" type="button">ساخت / چرخش لینک</button>
-                  <button class="btn sm ghost" id="songPlayerCopy" type="button">کپی</button>
-                </div>
-              </div>
-            </div>
-            <div class="card">
-              <h3>افزودن آهنگ</h3>
-              <form class="row" id="songForm">
-                <input class="grow" id="songIn" maxlength="200" placeholder="نام آهنگ یا لینک یوتیوب">
-                <button class="btn sm" type="submit">جست‌وجو</button>
-              </form>
-              <div id="songMatches" class="u-mt10"></div>
-              <h3 class="u-mt12">صف فعلی</h3>
-              <div id="songList"></div>
-              <h3 class="u-mt12">تاریخچه پخش</h3>
-              <div id="songHistory"></div>
-            </div>
-            <div class="card">
-              <h3>تنظیمات صف</h3>
-              <form class="stack" id="songSettingsForm">
-                <label>حداکثر مدت هر آهنگ (دقیقه)<input id="songMaxMin" type="number" min="1" max="60" step="1"></label>
-                <label>ظرفیت صف<input id="songQueueCap" type="number" min="1" max="200" step="1"></label>
-                <label>حداکثر آهنگ هر بیننده در صف<input id="songPerUser" type="number" min="1" max="20" step="1"></label>
-                <label>فاصله بین درخواست‌های یک بیننده (ثانیه)<input id="songCooldown" type="number" min="0" max="600" step="5"></label>
-                <label>رأی لازم برای رد کردن با رأی چت<input id="songSkipVotes" type="number" min="1" max="50" step="1"></label>
-                <label class="row u-g8-aic"><input class="u-w-auto" id="songShowCard" type="checkbox"> نمایش کارت «در حال پخش» روی استریم</label>
-                <label>جای کارت
-                  <select id="songCardPos">
-                    <option value="bottom-right">پایین راست</option>
-                    <option value="bottom-left">پایین چپ</option>
-                    <option value="top-right">بالا راست</option>
-                    <option value="top-left">بالا چپ</option>
-                  </select>
-                </label>
-                <label class="row u-g8-aic"><input class="u-w-auto" id="songVideoVisible" type="checkbox"> نمایش تصویر ویدیو در Browser Source (پیش‌فرض فقط صدا و کارت)</label>
-                <button class="btn sm" type="submit">ذخیره تنظیمات</button>
-              </form>
-            </div>
-          </div>
+          <h2>صف آهنگ</h2><a href="/app/#/songs" class="btn">پخش صوتی و مدیریت صف</a>
         </section>
 
         <section class="dsec" id="personality" hidden>

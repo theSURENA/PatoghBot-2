@@ -17,7 +17,7 @@ const { getSettings, isFeatureEnabled } = require('./channels');
 const CLAIM_TTL_MS = 15000;
 const lastRequestAt = new Map(); // `${channelId}:${username}` -> ts (cooldown)
 
-const SONG_COLUMNS = 'id, title, video_id, duration_sec, thumbnail, channel_title, requested_by, status, position, source, created_at, played_at';
+const SONG_COLUMNS = 'id, title, video_id, audio_id, duration_sec, thumbnail, channel_title, requested_by, status, position, source, created_at, played_at';
 
 function stateRow(channelId) {
   db.prepare('INSERT OR IGNORE INTO song_state (channel_id, updated_at) VALUES (?, ?)')
@@ -58,7 +58,7 @@ function ensureCurrent(channelId, settings) {
   if (current) return current;
   if (cfg.mode === 'off') return null;
   const next = db.prepare(
-    `SELECT ${SONG_COLUMNS} FROM songs WHERE channel_id = ? AND status = 'queued' AND video_id IS NOT NULL
+    `SELECT ${SONG_COLUMNS} FROM songs WHERE channel_id = ? AND status = 'queued' AND (video_id IS NOT NULL OR audio_id IS NOT NULL)
      ORDER BY position, id LIMIT 1`,
   ).get(channelId);
   if (!next) {
@@ -105,8 +105,8 @@ function addResolved(channelId, item, requestedBy, { source = 'chat', bypassLimi
   if (!isFeatureEnabled(settings, 'song_queue')) {
     return { ok: false, message: 'صف آهنگ در این کانال غیرفعال است.' };
   }
-  if (!item?.video_id || !youtube.VIDEO_ID.test(item.video_id)) {
-    return { ok: false, message: 'این آهنگ در یوتیوب پیدا نشد.' };
+  if (!(item?.audio_id && /^[a-zA-Z0-9_-]{3,40}$/.test(item.audio_id)) && !(item?.video_id && youtube.VIDEO_ID.test(item.video_id))) {
+    return { ok: false, message: 'شناسه آهنگ معتبر نیست.' };
   }
   if (Number(item.duration_sec) > cfg.max_duration_sec) {
     return {
@@ -123,7 +123,7 @@ function addResolved(channelId, item, requestedBy, { source = 'chat', bypassLimi
     if (mine.length >= cfg.per_user_limit) {
       return { ok: false, message: `@${requestedBy} تو همین حالا ${mine.length} آهنگ در صف داری (حداکثر ${cfg.per_user_limit}).` };
     }
-    if (active.some((s) => s.video_id === item.video_id)) {
+    if (active.some((s) => item.audio_id ? s.audio_id === item.audio_id : s.video_id === item.video_id)) {
       return { ok: false, message: 'این آهنگ همین حالا در صف است.' };
     }
     const cdKey = `${channelId}:${String(requestedBy || '').toLowerCase()}`;
@@ -138,11 +138,11 @@ function addResolved(channelId, item, requestedBy, { source = 'chat', bypassLimi
     "SELECT COALESCE(MAX(position), 0) AS p FROM songs WHERE channel_id = ? AND status IN ('queued', 'playing')",
   ).get(channelId).p;
   const info = db.prepare(
-    `INSERT INTO songs (channel_id, title, video_id, duration_sec, thumbnail, channel_title,
+    `INSERT INTO songs (channel_id, title, video_id, audio_id, duration_sec, thumbnail, channel_title,
        requested_by, status, position, source, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)`,
   ).run(
-    channelId, String(item.title || '').slice(0, 200), item.video_id,
+    channelId, String(item.title || '').slice(0, 200), item.video_id || null, item.audio_id || null,
     Number(item.duration_sec) || null, item.thumbnail || null,
     String(item.channel_title || '').slice(0, 120) || null,
     String(requestedBy || '').slice(0, 60) || null,
@@ -156,28 +156,35 @@ function addResolved(channelId, item, requestedBy, { source = 'chat', bypassLimi
   return { ok: true, song, position, now_playing: position === 0 };
 }
 
-// Resolve a free-text request (name or URL) to the best YouTube match
-// and queue it. fetchImpl injectable for tests.
+async function searchAudio(query,maxSeconds,fetchImpl=globalThis.fetch) {
+  let term=String(query||'').trim().slice(0,200);
+  if (!term) return { ok:false,message:'نام آهنگ را وارد کنید.' };
+  try {
+    // Old requests may point to videos. Only use their public title as a search hint.
+    const video=/^https?:/.test(term) && youtube.parseVideoId(term);
+    if (video) {
+      const info=await youtube.videoInfo(video,{fetchImpl});
+      term=info.item?.title;
+      if (!term) return {ok:false,message:'عنوان پیدا نشد. نام آهنگ را وارد کنید.'};
+    }
+    const url=new URL('https://api.audius.co/v1/tracks/search');
+    url.search=new URLSearchParams({query:term,limit:'20',app_name:'Patogh'});
+    const response=await fetchImpl(url.href,{signal:AbortSignal.timeout(8000)});
+    if (!response.ok) throw Error();
+    const {data}=await response.json();
+    const items=data.filter(t=>t?.is_streamable===true && !t.is_stream_gated && !t.is_unlisted && !t.is_delete
+      && /^[a-zA-Z0-9_-]{3,40}$/.test(t.id||'') && t.title && t.duration>0 && t.duration<=maxSeconds)
+      .map(t=>({audio_id:t.id,title:String(t.title).slice(0,200),duration_sec:Math.round(t.duration),channel_title:t.user?.name || ''}));
+    return items.length ? {ok:true,items} : {ok:false,message:'نسخه صوتی قابل پخش در محدودهٔ زمانی کانال پیدا نشد.'};
+  } catch { return {ok:false,message:'ارتباط با سرویس صوتی برقرار نشد. صف تغییر نکرد.'}; }
+}
+
 async function requestSong(channelId, query, requestedBy, { source = 'chat', bypassLimits = false, fetchImpl } = {}) {
   const settings = getSettings(channelId);
-  if (!isFeatureEnabled(settings, 'song_queue')) {
-    return { ok: false, message: 'صف آهنگ در این کانال غیرفعال است.' };
-  }
-  const q = String(query || '').trim().slice(0, 200);
-  if (!q) return { ok: false, message: 'نام آهنگ را بنویس؛ مثلاً: !آهنگ نام خواننده نام آهنگ' };
-  const videoId = youtube.parseVideoId(q);
-  let item = null;
-  if (videoId) {
-    const info = await youtube.videoInfo(videoId, { fetchImpl });
-    if (!info.ok) return { ok: false, message: 'یوتیوب الان در دسترس نیست؛ آهنگ اضافه نشد. کمی بعد دوباره تلاش کن.' };
-    item = info.item;
-  } else {
-    const found = await youtube.search(q, { fetchImpl, maxDurationSec: settings.song.max_duration_sec, firstPlayable: true });
-    if (!found.ok) return { ok: false, message: 'یوتیوب الان در دسترس نیست؛ آهنگ اضافه نشد. کمی بعد دوباره تلاش کن.' };
-    if (!found.items.length) return { ok: false, message: `برای «${q}» آهنگ مناسبی در یوتیوب پیدا نشد.` };
-    item = found.items[0];
-  }
-  return addResolved(channelId, item, requestedBy, { source, bypassLimits });
+  if (!isFeatureEnabled(settings, 'song_queue')) return {ok:false,message:'صف آهنگ در این کانال غیرفعال است.'};
+  const found=await searchAudio(query,settings.song.max_duration_sec,fetchImpl);
+  if(!found.ok) return found;
+  return addResolved(channelId, found.items[0], requestedBy, {source,bypassLimits});
 }
 
 function finishCurrent(channelId, status = 'done') {
@@ -237,7 +244,7 @@ function claim(channelId, playerId, kind) {
   const st = stateRow(channelId);
   const now = Date.now();
   const enabled = isFeatureEnabled(settings,'song_queue');
-  const allowed = enabled && (mode === 'both' || mode === kind);
+  const allowed = enabled && mode !== 'off' && kind === 'site';
   if (!allowed) {
     return { claimed: false, standby: false, reason: !enabled || mode === 'off' ? 'off' : 'mode', view: view(channelId) };
   }
@@ -299,7 +306,7 @@ function wrongSong(channelId, username) {
 }
 
 module.exports = {
-  view, queueOf, historyOf, currentOf, ensureCurrent, addResolved, requestSong,
+  view, queueOf, historyOf, currentOf, ensureCurrent, addResolved, requestSong, searchAudio,
   finishCurrent, control, removeSong, reorder, claim, release, playerEnded,
   voteSkip, wrongSong, CLAIM_TTL_MS,
 };

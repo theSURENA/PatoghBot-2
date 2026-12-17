@@ -71,7 +71,7 @@ export function LiveSongs() {
       <GlassCard className="space-y-4">
         <h2 className="font-bold">پخش آهنگ</h2>
         <p className="text-sm">{!view.enabled ? 'صف آهنگ برای این کانال غیرفعال است.' :
-          view.player?.active ? 'پخش‌کننده متصل است.' : 'پخش‌کننده متصل نیست. برای شنیدن آهنگ، پخش‌کنندهٔ OBS را باز کنید.'}</p>
+          view.player?.active ? 'پخش‌کننده متصل است.' : 'پخش‌کننده متصل نیست. برای شنیدن آهنگ، صف آهنگ را در سایت باز کنید.'}</p>
         <bdi className="block font-bold text-[var(--accent-ink)]">{view.current?.title || 'آهنگی برای پخش نیست'}</bdi>
         <fieldset disabled={busy || !view.enabled} className="space-y-4 min-w-0">
           {view.current && <div className="flex flex-wrap gap-2">

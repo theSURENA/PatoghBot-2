@@ -214,7 +214,7 @@ test('changing one streamer plan affects ONLY that streamer', async () => {
   assert.equal(rB6.status, 409, 'Streamer B remains on free plan (limit 5)');
 });
 
-test('per-streamer feature toggle only disables feature for that streamer', async () => {
+test('per-streamer feature toggle only disables feature for that streamer', async t => {
   const authHeaders = { Authorization: `Bearer ${adminToken}` };
   const dis = await httpCall('PATCH', `/admin/api/streamers/${A}/feature`, {
     headers: authHeaders,
@@ -222,7 +222,10 @@ test('per-streamer feature toggle only disables feature for that streamer', asyn
   });
   assert.equal(dis.status, 200);
 
-  const track = { video: { video_id: 'testTrack01', title: 'Local track', duration_sec: 90 } };
+  const original=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=original});
+  globalThis.fetch=(url,opts)=>String(url).startsWith('https://api.audius.co/') ? Promise.resolve({ok:true,json:async()=>({data:[{id:'offlineTest',title:'Local track',is_streamable:true,duration:90}]})}) : original(url,opts);
+  const track = {query:'Local track'};
   const songA = await httpCall('POST', '/api/songs', { cookie: cookieA, body: track });
   assert.equal(songA.status, 403);
 

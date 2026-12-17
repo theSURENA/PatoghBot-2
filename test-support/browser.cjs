@@ -534,7 +534,7 @@ test('dedicated OBS source displays a saved reward in Chromium and reports a rev
   await page.locator('#overlayState').filter({hasText:'لغو شده'}).waitFor();
 });
 
-test('song requests persist across reload, site player advances on YouTube end and leaves widgets closed', {timeout:40000}, async t=>{
+test('song requests persist across reload, site player advances on audio end and leaves widgets closed', {timeout:40000}, async t=>{
   const id=987,slug='fixture_pb_'+id;
   db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)')
     .run(id,slug,slug,'fixture',Date.now());
@@ -557,30 +557,39 @@ test('song requests persist across reload, site player advances on YouTube end a
   page.setDefaultTimeout(8500);
   await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
   await page.route('**/*',r=>{
-    if(r.request().url()==='https://www.youtube.com/iframe_api')return r.fulfill({contentType:'application/javascript',body:`
-      window.YT={PlayerState:{ENDED:0,PLAYING:1,PAUSED:2},Player:class {
-        constructor(id,o){window.endTrack=()=>o.events.onStateChange({data:0});setTimeout(o.events.onReady,10)}
-        loadVideoById(id){document.getElementById('ytPlayer').textContent=id}
-        setVolume(){} getPlayerState(){return 1} stopVideo(){}
-      }};window.onYouTubeIframeAPIReady();`});
+    if(r.request().url().startsWith('https://api.audius.co/v1/tracks/')) {
+      const wav=Buffer.alloc(44+8000*15,128);
+      wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);
+      wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
+      wav.writeUInt32LE(8000,24);wav.writeUInt32LE(8000,28);wav.writeUInt16LE(1,32);
+      wav.writeUInt16LE(8,34);wav.write('data',36);wav.writeUInt32LE(wav.length-44,40);
+      const start=Number(r.request().headers().range?.match(/bytes=(\d+)/)?.[1]||0);
+      return r.fulfill({status:206,headers:{'accept-ranges':'bytes','content-range':'bytes '+start+'-'+(wav.length-1)+'/'+wav.length},contentType:'audio/wav',body:wav.subarray(start)});
+    }
     return new URL(r.request().url()).origin===origin?r.continue():r.abort();
   });
-  const fetchImpl=async()=>({ok:true,json:async()=>({items:['aaaaaaaaaa1','bbbbbbbbbb2'].map((videoId,i)=>({
-    videoRenderer:{videoId,title:{simpleText:i?'Other official audio':'آهنگ اول'},lengthText:{simpleText:'۳:۰۵'}}
-  }))})});
-  assert.equal((await songs.requestSong(id,'Other official audio','fixture_pb_987',{fetchImpl})).song.video_id,'aaaaaaaaaa1');
-  songs.addResolved(id,{video_id:'bbbbbbbbbb2',title:'آهنگ دوم'},'fixture_pb_988');
+  const fetchImpl=async()=>({ok:true,json:async()=>({data:[{id:'offlineA',title:'آهنگ اول',duration:15,is_streamable:true}]})});
+  assert.equal((await songs.requestSong(id,'قطعه','fixture_pb_987',{fetchImpl})).song.audio_id,'offlineA');
+  songs.addResolved(id,{audio_id:'offlineB',title:'آهنگ دوم'},'fixture_pb_988');
+  songs.addResolved(id,{audio_id:'offlineC',title:'آهنگ سوم'},'fixture_pb_989');
   await page.goto(origin+'/app/#/songs');
-  await page.getByRole('button',{name:'سایت',exact:true}).click();
-  const player=page.frameLocator('iframe[title="پخش یوتیوب"]');
-  await player.getByText('aaaaaaaaaa1').waitFor();
+  await page.getByText('آهنگ اول',{exact:true}).waitFor();
+  assert.equal(await page.locator('video,iframe[title*="یوتیوب"]').count(),0);
+  await page.getByLabel('جلو بردن').last().click();
+  await page.waitForFunction(()=>document.querySelector('.music-track')?.textContent.includes('سوم'));
+  await page.getByLabel('حذف از صف').first().click();
+  await page.getByText('آهنگ سوم',{exact:true}).first().waitFor({state:'hidden'});
   await page.reload();
   await page.getByText('آهنگ دوم',{exact:true}).waitFor();
-  await player.getByText('aaaaaaaaaa1').waitFor();
-  await player.locator('#ytPlayer').evaluate(el=>el.ownerDocument.defaultView.endTrack());
-  await player.getByText('bbbbbbbbbb2').waitFor();
+  await page.getByText('شروع پخش',{exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('audio')?.currentTime>0);
+  await page.getByRole('button',{name:'مکث',exact:true}).click();
+  await page.getByRole('button',{name:'ادامه',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('audio')?.paused===false);
+  await page.locator('audio').evaluate(el=>{el.currentTime=el.duration-0.1});
+  await page.waitForFunction(()=>document.querySelector('audio')?.src.includes('offlineB'));
   assert.equal(songs.view(id).current.title,'آهنگ دوم');
-  assert.equal(songs.view(id).history[0].status,'done');
+  assert.equal(songs.view(id).history.find(track=>track.audio_id==='offlineA').status,'done');
 });
 
 test('dashboard entry waits for identity, retries outages and preserves two separate accounts', {timeout: 40000}, async t => {

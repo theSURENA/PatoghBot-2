@@ -41,7 +41,7 @@ const DEFAULT_SETTINGS = {
   // 'browser' (OBS Browser Source), 'site' (dashboard/cockpit player),
   // 'both' (either may claim; still one active player), 'off'.
   song: {
-    mode: 'browser',
+    mode: 'site',
     max_duration_sec: 600,
     queue_cap: 50,
     per_user_limit: 3,

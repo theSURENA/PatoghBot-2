@@ -19,14 +19,13 @@ app.set('trust proxy', true);
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  const songPage = req.path === '/song-player.html';
-  const scriptSrc = songPage ? "script-src 'self' https://www.youtube.com https://s.ytimg.com; frame-src https://www.youtube.com" : req.path === '/cockpit-tg.html' ? "script-src 'self' https://telegram.org" : "script-src 'self'";
+  const scriptSrc = req.path === '/cockpit-tg.html' ? "script-src 'self' https://telegram.org" : "script-src 'self'";
   const isWidgetPage = req.path === '/widgets' || req.path.startsWith('/widgets/') || req.path.startsWith('/widget/');
-  const isAppPage = req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
-  const styleSrc = (isWidgetPage || isAppPage || songPage) ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
+  const isAppPage = req.path === app.locals.managementEntry || req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
+  const styleSrc = (isWidgetPage || isAppPage) ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
   const fontSrc = (isWidgetPage || isAppPage) ? "font-src 'self' data: https://fonts.gstatic.com" : "font-src 'self'";
-  const chatFrame = isAppPage && !songPage ? "frame-src 'self' https://kick.com; " : '';
-  const mediaSrc = isWidgetPage ? "media-src 'self' https: data:; " : '';
+  const chatFrame = isAppPage ? "frame-src 'self' https://kick.com; " : '';
+  const mediaSrc = isAppPage ? "media-src 'self' https:; " : isWidgetPage ? "media-src 'self' https: data:; " : '';
   res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}${chatFrame}base-uri 'self'; form-action 'self'`);
   next();
 });
@@ -364,36 +363,7 @@ try {
   // Round-4 §13 — private OBS monitor data: token only, no login, so the
   // OBS browser dock (no session cookie) can read it. Registered before the
   // /api router, whose requireChannel would reject a cookieless request.
-  // Song player Browser Source (batch 12): private overlay token, no
-  // session cookie in OBS. Claim/heartbeat/ended keep exactly one
-  // active player; the link is the key, keep it private.
-  const songsModule = require('./songs');
-  const songPlayerChannel = (req) => {
-    const match = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization') || '');
-    return match ? require('./song-source').resolve(match[1]) || overlay.channelIdOfToken(match[1]) : null;
-  };
-  app.post('/api/song-player/claim', rateLimit({ windowMs: 60e3, max: 120 }), (req, res) => {
-    const channelId = songPlayerChannel(req);
-    if (!channelId) return res.status(401).json({ error: 'not_authorized', message: 'لینک پخش‌کننده معتبر نیست' });
-    const playerId = String(req.body?.player_id || '').slice(0, 80);
-    if (!playerId) return res.status(400).json({ error: 'bad_request', message: 'شناسه پخش‌کننده لازم است' });
-    res.setHeader('Cache-Control', 'no-store');
-    res.json(songsModule.claim(channelId, playerId, 'browser'));
-  });
-  app.post('/api/song-player/ended', rateLimit({ windowMs: 60e3, max: 60 }), (req, res) => {
-    const channelId = songPlayerChannel(req);
-    if (!channelId) return res.status(401).json({ error: 'not_authorized', message: 'لینک پخش‌کننده معتبر نیست' });
-    const r = songsModule.playerEnded(channelId, String(req.body?.player_id || '').slice(0, 80),
-      Number(req.body?.song_id) || 0, req.body?.error === true);
-    realtime.publish(channelId, 'songs', songsModule.view(channelId));
-    res.setHeader('Cache-Control', 'no-store');
-    res.json(r);
-  });
-  app.post('/api/song-player/release', rateLimit({ windowMs: 60e3, max: 60 }), (req, res) => {
-    const channelId = songPlayerChannel(req);
-    if (!channelId) return res.status(401).json({ error: 'not_authorized', message: 'لینک پخش‌کننده معتبر نیست' });
-    res.json(songsModule.release(channelId, String(req.body?.player_id || '').slice(0, 80)));
-  });
+  app.use('/api/song-player', (_req,res)=>res.status(410).json({message:'پخش موسیقی فقط داخل سایت است.'}));
   app.get('/api/monitor/data', rateLimit({ windowMs: 60e3, max: 120 }), async (req, res) => {
     const result = await monitor.data(String(req.query.token || ''));
     if (!result) return res.status(401).json({ error: 'not_authorized', message: 'توکن مانیتور معتبر نیست' });

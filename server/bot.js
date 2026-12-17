@@ -137,7 +137,7 @@ const BUILTIN_CATALOG = [
   { key: 'gamble', name: 'شرط', aliases: ['gamble', 'شرط'], role: 'all', category: 'تعامل و سرگرمی', description: 'شرط سکه‌ای با تاس ۱ تا ۱۰۰ (حداکثر ۱۰۰۰)', example: '!شرط 10' },
   { key: 'bug', name: 'باگ', aliases: ['bug', 'گزارش'], role: 'all', category: 'عمومی', description: 'گزارش باگ به تیم پاتوق‌بات با زمینه‌ی چت (برای هر بیننده)', example: '!باگ دستور دلار جواب نمی‌ده' },
   { key: 'user', name: 'کاربر', aliases: ['user', 'profile', 'پروفایل'], role: 'all', category: 'وفاداری', description: 'کارت پروفایل: سکه، رتبه، سطح و استریک', example: '!کاربر @user' },
-  { key: 'songrequest', name: 'آهنگ', aliases: ['play', 'sr', 'درخواست‌آهنگ', 'درخواست'], role: 'all', category: 'صف آهنگ', description: 'درخواست آهنگ از یوتیوب با نام یا لینک؛ اولین نتیجهٔ مجاز به صف اضافه می‌شود', example: '!آهنگ نام خواننده نام آهنگ' },
+  { key: 'songrequest', name: 'آهنگ', aliases: ['play', 'sr', 'درخواست‌آهنگ', 'درخواست'], role: 'all', category: 'صف آهنگ', description: 'درخواست صوتی از Audius با نام آهنگ', example: '!آهنگ نام خواننده نام آهنگ' },
   { key: 'currentsong', name: 'آهنگ‌فعلی', aliases: ['song', 'currentsong', 'الان‌چی‌پخش‌میشه'], role: 'all', category: 'صف آهنگ', description: 'آهنگ در حال پخش و درخواست‌دهنده‌اش', example: '!آهنگ‌فعلی' },
   { key: 'songqueue', name: 'صف‌آهنگ', aliases: ['queue', 'صف', 'songs'], role: 'all', category: 'صف آهنگ', description: 'فهرست صف آهنگ', example: '!صف‌آهنگ' },
   { key: 'songskip', name: 'ردکن', aliases: ['skip', 'اسکیپ'], role: 'all', category: 'صف آهنگ', description: 'رد کردن آهنگ فعلی (درخواست‌دهنده و ماد فوری، بقیه با رأی)', example: '!ردکن' },

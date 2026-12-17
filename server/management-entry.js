@@ -15,6 +15,7 @@ function entryPath() {
 
 function mount(app) {
   const entry = entryPath();
+  app.locals.managementEntry = entry;
   function privateHeaders(req, res, next) {
     res.set({'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer',
       'X-Robots-Tag':'noindex, nofollow', 'X-Frame-Options':'DENY'});
