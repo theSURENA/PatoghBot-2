@@ -508,6 +508,7 @@ try {
     // Repo-3 §4: expired-session cleanup at startup + daily.
     try { require('./session').pruneExpiredSessions(); } catch { /* db not ready */ }
     setInterval(() => { try { require('./session').pruneExpiredSessions(); } catch { /* ignore */ } }, DAY).unref();
+    require('./flows/worker').start();
     donofa.start();
     require('./reymit').start();
     telegram.start();
