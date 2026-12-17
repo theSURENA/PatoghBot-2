@@ -3110,11 +3110,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleAdminBotAccount = useCallback(async () => {
-    const next = !adminBotAccountConnected;
-    const response = await adminApi.setBotAccountConnection(next, adminSessionToken);
-    if (!response.ok) return showToast(response.error || 'تغییر اتصال ربات انجام نشد.', 'error');
-    setAdminBotAccountConnected(next);
-  }, [adminBotAccountConnected, adminSessionToken, showToast]);
+    const response = await adminApi.startBotConnect(adminSessionToken);
+    if (!response.ok || !response.data?.url) return showToast(response.error || 'شروع اتصال ربات انجام نشد.', 'error');
+    window.location.href = response.data.url;
+  }, [adminSessionToken, showToast]);
 
   const value = useMemo<PatoghContextValue>(
     () => ({

@@ -1,50 +1,29 @@
-// Bot-account connection is owner-only (2026-12-11): the site owner
-// connects the PATOGHbot account ONCE from the admin panel and every
-// streamer shares that single global bot_account row. Streamers never
-// see a "connect the bot account" step.
-//
-// The admin panel's token lives only in page memory (no cookie), so the
-// OAuth redirect cannot carry admin auth. Instead the panel asks
-// POST /admin/api/bot-connect/start (behind requireAdmin) for a
-// one-time ticket and navigates to /auth/kick/start?role=bot&ticket=…
-// The ticket is single-use, short-lived, stored hashed, and carries the
-// requested scope set server-side so the query string cannot widen it.
+// Owner-only PATOGHbot connection ticket. Signed + short-lived so it
+// verifies on ANY instance (Vercel serverless / future VPS alike);
+// identity validation in the OAuth callback still stores only PATOGHbot.
 'use strict';
-
 const crypto = require('crypto');
-
+const config = require('./config');
 const TICKET_TTL_MS = 5 * 60e3;
-const tickets = new Map(); // sha256(ticket) -> { scope, expiresAt }
-
-const hash = (ticket) => crypto.createHash('sha256').update(String(ticket || ''), 'utf8').digest('hex');
-
-function prune() {
-  const now = Date.now();
-  for (const [key, row] of tickets) {
-    if (row.expiresAt <= now) tickets.delete(key);
-  }
+function secret(){return (config.oauthStateSecret||'').trim()||(config.adminKey||'').trim()||(config.kick.clientSecret||'').trim();}
+function createTicket(scope){
+  const s=secret(); if(!s) throw new Error('bot connect secret not configured');
+  const payload=Buffer.from(JSON.stringify({scope:scope==='moderation'?'moderation':'default',exp:Date.now()+TICKET_TTL_MS,nonce:crypto.randomBytes(16).toString('base64url')})).toString('base64url');
+  const sig=crypto.createHmac('sha256',s).update('bot-connect:'+payload).digest('base64url');
+  return payload+'.'+sig;
 }
-
-// scope: 'moderation' for the full scope set, anything else = default set.
-function createTicket(scope) {
-  prune();
-  const ticket = crypto.randomBytes(32).toString('base64url');
-  tickets.set(hash(ticket), {
-    scope: scope === 'moderation' ? 'moderation' : 'default',
-    expiresAt: Date.now() + TICKET_TTL_MS,
-  });
-  return ticket;
+function consumeTicket(ticket){
+  try{
+    const s=secret(); if(!s||typeof ticket!=='string') return null;
+    const i=ticket.lastIndexOf('.'); if(i<=0) return null;
+    const payload=ticket.slice(0,i), sig=ticket.slice(i+1);
+    const expected=crypto.createHmac('sha256',s).update('bot-connect:'+payload).digest('base64url');
+    const a=Buffer.from(sig), b=Buffer.from(expected);
+    if(a.length!==b.length||!crypto.timingSafeEqual(a,b)) return null;
+    const data=JSON.parse(Buffer.from(payload,'base64url').toString('utf8'));
+    if(!data||typeof data.exp!=='number'||data.exp<=Date.now()||typeof data.nonce!=='string') return null;
+    try{const db=require('./db');db.exec('CREATE TABLE IF NOT EXISTS bot_connect_tickets (nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)');db.prepare('DELETE FROM bot_connect_tickets WHERE expires_at<=?').run(Date.now());db.prepare('INSERT INTO bot_connect_tickets (nonce,expires_at) VALUES (?,?)').run(crypto.createHash('sha256').update(data.nonce).digest('hex'),data.exp);}catch(e){if(String(e.message||'').includes('UNIQUE'))return null;}
+    return {scope:data.scope==='moderation'?'moderation':'default',expiresAt:data.exp};
+  }catch{return null;}
 }
-
-// Single-use: a valid ticket is consumed whether or not login succeeds.
-function consumeTicket(ticket) {
-  if (typeof ticket !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(ticket)) return null;
-  const key = hash(ticket);
-  const row = tickets.get(key);
-  if (!row) return null;
-  tickets.delete(key);
-  if (row.expiresAt <= Date.now()) return null;
-  return row;
-}
-
-module.exports = { createTicket, consumeTicket, TICKET_TTL_MS };
+module.exports={createTicket,consumeTicket,TICKET_TTL_MS};

@@ -368,7 +368,7 @@ test('Bot OAuth callback rejects a non-bot account and stores nothing', async ()
   });
   assert.equal(cb.status, 302);
   const loc = cb.headers.get('location');
-  assert.match(loc, /^\/admin\?auth=failed&failure=[a-f0-9]{32}$/);
+  assert.match(loc, /^\/[a-zA-Z0-9_-]{20,96}\?auth=failed&failure=[a-f0-9]{32}$/);
   const failureId = new URL(`http://127.0.0.1${loc}`).searchParams.get('failure');
   const failureRes = await fetch(`${base}/auth/kick/failure/${failureId}`);
   assert.equal(failureRes.status, 200);
@@ -407,7 +407,7 @@ test('Bot OAuth callback stores the genuine PATOGHbot account', async () => {
       },
     });
     assert.equal(cb.status, 302);
-    assert.equal(cb.headers.get('location'), '/admin?auth=bot');
+    assert.match(cb.headers.get('location'), /^\/[a-zA-Z0-9_-]{20,96}\?auth=bot$/);
     const row = db.prepare('SELECT * FROM bot_account WHERE id = 1').get();
     assert.equal(row.username, 'patoghbot');
     assert.equal(row.kick_user_id, 999001);
@@ -424,7 +424,7 @@ test('Bot OAuth start without an admin ticket is refused (streamers cannot conne
   });
   assert.equal(res.status, 302);
   const loc = res.headers.get('location');
-  assert.match(loc, /^\/admin\?auth=failed&failure=[a-f0-9]{32}$/);
+  assert.match(loc, /^\/[a-zA-Z0-9_-]{20,96}\?auth=failed&failure=[a-f0-9]{32}$/);
   const failureId = new URL(`http://127.0.0.1${loc}`).searchParams.get('failure');
   const failureJson = await (await fetch(`${base}/auth/kick/failure/${failureId}`)).json();
   assert.equal(failureJson.error_code, 'bot_connect_admin_only');
@@ -441,5 +441,5 @@ test('Bot OAuth start without an admin ticket is refused (streamers cannot conne
     headers: { 'x-forwarded-host': 'patoghbot-2.fly.dev', 'x-forwarded-proto': 'https' },
   });
   const replayLoc = replay.headers.get('location');
-  assert.match(replayLoc, /^\/admin\?auth=failed&failure=[a-f0-9]{32}$/);
+  assert.match(replayLoc, /^\/[a-zA-Z0-9_-]{20,96}\?auth=failed&failure=[a-f0-9]{32}$/);
 });

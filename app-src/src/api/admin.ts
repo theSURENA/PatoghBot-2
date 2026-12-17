@@ -335,8 +335,10 @@ export const adminApi = {
   // Connecting PATOGHbot is a Kick OAuth flow (POST
   // /admin/api/bot-connect/start returns a one-time ticket URL); there is
   // no connect/disconnect toggle on the server.
-  setBotAccountConnection: (_next: boolean, _token?: string | null) =>
-    Promise.resolve({ ok: false, data: null, status: 501, error: 'برای اتصال ربات، با حساب ربات وارد شوید.' } as ApiResult<any>),
+  startBotConnect: (token?: string | null) =>
+    requestAdmin<{ok:boolean;url:string}>('/admin/api/bot-connect/start', {
+      method: 'POST', body: JSON.stringify({}),
+    }, token),
 };
 
 export type { AdminBroadcast, ServiceStatusPayload };

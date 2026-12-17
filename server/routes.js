@@ -110,7 +110,7 @@ function oauthFailure(res, errorCode, errorDescription, channelId = null, req = 
   }
   // Bot-account failures belong to the owner: send them back to the admin
   // panel, never to a streamer page (streamers cannot start that flow).
-  const returnTo = meta.returnTo === '/admin' ? '/admin' : '/dashboard.html';
+  const returnTo = /^\/[a-zA-Z0-9_-]{20,96}$/.test(meta.returnTo || '') ? meta.returnTo : '/dashboard.html';
   return res.redirect(`${returnTo}?auth=failed&failure=${id}`);
 }
 
@@ -153,7 +153,7 @@ auth.get('/kick/start', authLimit, (req, res) => {
         failStage: 'before_authorize',
         providerSide: false,
         redirectUri: activeRedirect,
-        returnTo: '/admin',
+        returnTo: require('./management-entry').entryPath(),
       });
     }
     scope = config.kick.scopes;
@@ -286,7 +286,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
           failStage: 'after_callback_return',
           providerSide: false,
           redirectUri: row.redirect || activeRedirect,
-          returnTo: '/admin',
+          returnTo: require('./management-entry').entryPath(),
         });
       }
       db.prepare(`INSERT INTO bot_account (id, kick_user_id, username, access_token, refresh_token, token_expires_at, scopes, updated_at)
@@ -296,7 +296,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
           token_expires_at = excluded.token_expires_at, scopes = excluded.scopes, updated_at = excluded.updated_at`)
         .run(kickId, me.slug, secrets.seal(tokens.access), secrets.seal(tokens.refresh ?? null), tokens.expiresAt, tokens.scope ?? null, Date.now());
       res.setHeader('Set-Cookie', clearOauth);
-      return res.redirect('/admin?auth=bot');
+      return res.redirect(require('./management-entry').entryPath() + '?auth=bot');
     }
 
     db.prepare(`INSERT INTO channels (id, slug, username, access_token, refresh_token, token_expires_at, scopes, created_at)
