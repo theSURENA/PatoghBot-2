@@ -1,0 +1,61 @@
+'use strict';
+const { chmodSync } = require('node:fs');
+const { randomUUID } = require('node:crypto');
+const { installQueue } = require('./widget-queue');
+
+// Never change widget_instances or its credentials. A rollback normally
+// just redeploys the previous code, which doesn't know these tables exist.
+function backup(db, direction) {
+  if (db.memory) return;
+  const path = db.name + '.widgets-v1-' + direction + '-' + randomUUID() + '.db';
+  // A consistent snapshot including pages in the WAL. Fail closed on disk errors.
+  db.prepare('VACUUM INTO ?').run(path);
+  chmodSync(path, 0o600);
+  return path;
+}
+
+function migrate(db) {
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='widget_schema'").get()) {
+    if (db.prepare('SELECT schema_version FROM widget_schema').get()?.schema_version !== 1)
+      throw Error('نسخهٔ پایگاه دادهٔ ویجت‌ها پشتیبانی نمی‌شود.');
+    return;
+  }
+  const snapshot = backup(db, 'before');
+  db.transaction(() => {
+    db.exec(`
+      CREATE TABLE widget_schema (schema_version INTEGER PRIMARY KEY);
+      INSERT INTO widget_schema VALUES (1);
+      CREATE TABLE widget_sources (
+        id TEXT PRIMARY KEY, channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL, revision INTEGER NOT NULL, config TEXT NOT NULL, updated_at INTEGER NOT NULL,
+        token_hash TEXT UNIQUE, sealed_link TEXT, deleted_at INTEGER, last_seen INTEGER,
+        UNIQUE(channel_id,kind)
+      );
+      CREATE TABLE widget_versions (
+        source_id TEXT NOT NULL REFERENCES widget_sources(id) ON DELETE CASCADE,
+        revision INTEGER NOT NULL, config TEXT NOT NULL, at INTEGER NOT NULL,
+        PRIMARY KEY(source_id,revision)
+      );`);
+    installQueue(db);
+  }).immediate();
+  return snapshot;
+}
+
+// Offline maintenance only. Preserve the latest data in a second snapshot.
+function rollback(db) {
+  if (db.prepare('SELECT schema_version FROM widget_schema').get().schema_version !== 1)
+    throw Error('نسخهٔ نادرست برای بازگشت.');
+  const snapshot = backup(db, 'rollback');
+  db.transaction(() =>
+    db.exec(`
+    DROP TABLE widget_queue_events;
+    DROP TABLE widget_queue_state;
+    DROP TABLE widget_versions;
+    DROP TABLE widget_sources;
+    DROP TABLE widget_schema;
+  `),
+  ).immediate();
+  return snapshot;
+}
+
+module.exports = { migrate, rollback };
