@@ -245,7 +245,7 @@ test('catalog and scene retain settings and separate links across fresh owner se
     assert(!links.has(url));
     links.add(url);
   }
-  assert.equal(links.size, 47);
+  assert.equal(links.size, 58);
 });
 test('provider delivery feeds the unified source, totals never double count tests or retries', async (t) => {
   const { client, events } = await fixture(t);
@@ -406,4 +406,55 @@ test('profile transfer exports no credentials or custom scripts and cannot overw
   assert.equal((await other('/link', {})).url, old);
   assert.equal((await client(b, 'owner', 'W32')()).config.title, 'نمونه');
   assert.deepEqual((await copy('/import', out)).added, []);
+});
+
+test('all seven timer links, five goal links and simulated donation adjustments remain independent', async (t) => {
+  const { client } = await fixture(t),
+    id = channel('TimeFixture');
+  const { timerText, prayerTimes, cities } = require('../public/widget-engine/timers.mjs');
+  const slots = [
+    'W05',
+    'W05b',
+    'W05c',
+    'W05d',
+    'W05e',
+    'W17a',
+    'W17b',
+    'W17c',
+    'W17d',
+    'W17e',
+    'W17f',
+    'W17g',
+  ];
+  for (const slot of slots) await client(id, 'owner', slot)('/open', {});
+  const extra = client(id, 'owner', 'W05e');
+  const { config, revision } = await extra();
+  config.options.source = 'دستی';
+  config.options.count = 2500;
+  await extra('/save', { config, revision });
+  for (let n = 0; n < 2; n++) require('./flows/triggers').emit(id, 'donation', 'sample', { amount: 10000 });
+  const timer = await client(id, 'owner', 'W17b')();
+  assert.equal(timer.total, 10000);
+  assert.equal((await client(id, 'owner', 'W17c')()).total, 0);
+  assert.equal((await client(id, 'owner', 'W05')()).total, 10000);
+  assert.equal((await extra()).total, 0);
+  assert.equal((await extra()).config.options.count, 2500);
+  const now = Date.UTC(2026, 2, 20);
+  assert.equal(timerText(timer.config, now, timer.total), '02:47:40');
+  const stop = settings('W17c');
+  stop.options.elapsed = 11;
+  stop.options.start = now - 10000;
+  assert.equal(timerText(stop, now), '00:00:21');
+  stop.options.start = 0;
+  assert.equal(timerText(stop, now + 3600000), '00:00:11');
+  const work = settings('W17f');
+  work.options.start = now;
+  assert.equal(timerText(work, now + 25 * 60000), 'استراحت 00:05:00');
+  for (const city of Object.keys(cities)) {
+    const [dawn, dusk] = prayerTimes(now, city, 'مؤسسهٔ ژئوفیزیک تهران');
+    assert(dawn < dusk && dawn > now && dusk < now + 86400000);
+  }
+  const west = prayerTimes(now, 'تبریز', 'جعفری'),
+    east = prayerTimes(now, 'مشهد', 'جعفری');
+  assert(west.every((v, i) => v > east[i]));
 });

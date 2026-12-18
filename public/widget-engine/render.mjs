@@ -89,7 +89,7 @@ function paint() {
   $('strong').textContent = model.empty ? model.emptyLabel : model.title;
   $('b').hidden = event?.source !== 'test';
   if (!(
-    (kind === 'W17' && config.options.timer !== 'کارها') ||
+    (kind.startsWith('W17') && config.options.timer !== 'کارها') ||
     (kind === 'W11' && config.options.start) ||
     (['W18', 'W23'].includes(kind) && !model.empty)
   ))

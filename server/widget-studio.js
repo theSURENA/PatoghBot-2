@@ -18,7 +18,7 @@ const listeners = new Map();
 const displayMs = 3000;
 const intervalMs = 500;
 let queue;
-const { accepts, alerts } = require('../public/widget-engine/catalog.mjs');
+const { accepts, alerts, familyOf } = require('../public/widget-engine/catalog.mjs');
 const { bus } = require('./widget-events');
 const aggregate = new Set(['W05', 'W08', 'W17', 'W21', 'W22', 'W35']);
 const queued = new Set(['W01', 'W02', 'W04']);
@@ -75,7 +75,8 @@ function sceneTotals(row) {
       .all(row.channel_id)
       .filter(
         (r) =>
-          aggregate.has(r.kind) && JSON.parse(row.config).layers.some((l) => l.kind === r.kind && !l.hidden),
+          aggregate.has(familyOf(r.kind)) &&
+          JSON.parse(row.config).layers.some((l) => l.kind === r.kind && !l.hidden),
       )
       .map((r) => [r.kind, total(r.id)]),
   );
@@ -201,15 +202,18 @@ bus.on('event', (channel, event) => {
       lastVoices.set(key, now + c.options.cooldown * 1000);
     }
     if (feeds.has(kind) && !remember(id, safe)) continue;
-    if (aggregate.has(kind)) {
+    const group = familyOf(kind);
+    if (aggregate.has(group)) {
       const amount =
-        kind === 'W17'
+        group === 'W17'
           ? event.kind === 'donation'
             ? event.amount.value * c.options.extra
             : event.kind === 'follow'
-              ? 30
-              : 60
-          : ['W05', 'W22', 'W35'].includes(kind)
+              ? c.options.addFollow
+              : event.kind === 'platform_currency'
+                ? c.options.addCurrency
+                : c.options.addSub * (event.kind === 'giftsub_bulk' ? event.count : 1)
+          : ['W05', 'W22', 'W35'].includes(group)
             ? (event.amount?.value ?? 1)
             : 1;
       const result = db

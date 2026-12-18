@@ -1,5 +1,7 @@
+import { familyOf } from './catalog.mjs';
+import { timerText } from './timers.mjs';
 import { chatMove, wordResult, winner } from './interactions.mjs';
-import { digits, formatNumber, formatAmount, formatDateTime } from './format.mjs';
+import { digits, formatNumber, formatAmount } from './format.mjs';
 import { alerts, accepts } from './catalog.mjs';
 import { chime } from './audio.mjs';
 
@@ -46,35 +48,6 @@ function node(tag, cls, text = '') {
   el.className = cls;
   el.textContent = text;
   return el;
-}
-const clock = (n) =>
-  [Math.floor(n / 3600), Math.floor(n / 60) % 60, n % 60].map((v) => String(v).padStart(2, '0')).join(':');
-export function timerText(c, now, total) {
-  const o = c.options;
-  const elapsed = o.start ? Math.max(0, Math.floor((now - o.start) / 1000)) : 0;
-  if (o.timer === 'ساعت') return formatDateTime(now, c.numerals, c.timeZone);
-  if (o.timer === 'افطار و سحر') {
-    const [h, m] = o.clock.split(':').map(Number);
-    if (!(h >= 0 && h < 24 && m >= 0 && m < 60)) return 'زمان را بررسی کنید';
-    const local = new Intl.DateTimeFormat('en-GB', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      timeZone: c.timeZone,
-    })
-      .format(now)
-      .split(':')
-      .map(Number);
-    return clock((86400 + (h - local[0]) * 3600 + (m - local[1]) * 60 - local[2]) % 86400);
-  }
-  if (o.timer === 'کرنومتر') return clock(elapsed);
-  if (o.timer === 'تمرکز و استراحت')
-    return (
-      (elapsed % 1800 < 1500 ? 'تمرکز ' : 'استراحت ') +
-      clock((elapsed % 1800 < 1500 ? 1500 : 1800) - (elapsed % 1800))
-    );
-  const remain = o.seconds + total - elapsed;
-  return remain > 0 ? clock(remain) : 'زمان تمام شد';
 }
 export function createDisplay(stage, card, copy) {
   const extra = node('div', 'visual'),
@@ -248,6 +221,8 @@ export function createDisplay(stage, card, copy) {
       if (qr[i] === '1') ctx.fillRect((i % n) + 4, Math.floor(i / n) + 4, 1, 1);
     extra.append(canvas);
   }
+  let opened = Date.now(),
+    ended = false;
   function paint(kind, c, event, model, reduced) {
     const o = c.options || {},
       num = (n) => formatNumber(n, c.numerals),
@@ -261,6 +236,7 @@ export function createDisplay(stage, card, copy) {
     card.hidden = kind === 'scene';
     scene.hidden = !card.hidden;
     stage.dataset.kind = kind;
+    kind = familyOf(kind);
     card.dataset.layout = '';
     if (kind === 'scene') {
       compose(c);
@@ -489,7 +465,13 @@ export function createDisplay(stage, card, copy) {
       }
       case 'W17':
         if (o.timer === 'کارها') linesOf(rows);
-        else loop(() => dynamic(timerText(c, Date.now(), total)));
+        else
+          loop(() => {
+            const next = timerText(c, Date.now(), total, opened);
+            dynamic(next);
+            if (next === o.finish && o.start && !ended && !muted && !preview) chime(o.zeroSound, o.volume);
+            ended = next === o.finish;
+          });
         break;
       case 'W18':
       case 'W23': {

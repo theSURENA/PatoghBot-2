@@ -173,7 +173,7 @@ test(
     await source.locator('strong').filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     await button('کاتالوگ ویجت‌ها').click();
-    assert.equal(await studio.locator('[data-widget]').count(), 47);
+    assert.equal(await studio.locator('[data-widget]').count(), 58);
     await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('الات');
     assert(await studio.locator('[data-widget=W01]').isVisible());
     await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('');
@@ -226,9 +226,9 @@ test(
       const originPath = origin + '/app/#/widgets?source=';
       const tab = await browser.newPage({ viewport: { width: 720, height: 400 } });
       tab.on('pageerror', (e) => errors.push(e.message));
-      const stats = [];
-      for (let i = 1; i <= 45; i++) {
-        const kind = 'W' + String(i).padStart(2, '0');
+      for (const kind of require('../public/widget-engine/registry.mjs').registry.keys()) {
+        if (kind === 'W00' || kind === 'scene') continue;
+        const i = Number(kind.slice(1)) || 1;
         const apiURL = origin + '/api/widget-studio/' + kind;
         const write = async (path, body = {}) => {
           const result = await page

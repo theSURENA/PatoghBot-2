@@ -394,8 +394,22 @@ export function Special({ studio: s }: { studio: Studio }) {
   delete specific.pixels;
   delete specific.board;
   delete specific.start;
+  delete specific.elapsed;
+  if (k.startsWith('W17')) {
+    if (k !== 'W17') delete specific.timer;
+    if (o.timer !== 'دوناتون')
+      for (const key of ['extra', 'maxSeconds', 'addFollow', 'addSub', 'addCurrency']) delete specific[key];
+    if (o.timer !== 'افطار و سحر') for (const key of ['method', 'city', 'both']) delete specific[key];
+    if (o.timer !== 'تمرکز و استراحت') for (const key of ['work', 'rest']) delete specific[key];
+    if (o.timer !== 'کارها') delete specific.list;
+    if (!['شمارش معکوس', 'دوناتون'].includes(o.timer))
+      for (const key of ['seconds', 'finish', 'zeroSound']) delete specific[key];
+    if (!['شمارش معکوس', 'دوناتون', 'کرنومتر', 'تمرکز و استراحت'].includes(o.timer)) delete specific.trigger;
+    if (o.trigger !== 'ساعت هدف' && !(o.timer === 'افطار و سحر' && o.method === 'دستی'))
+      delete specific.clock;
+  }
   const step = (n: number) =>
-    patch({ count: Math.max(k === 'W05' ? -1e12 : 0, Math.min(1e12, o.count + n * (o.step || 1))) });
+    patch({ count: Math.max(k.startsWith('W05') ? -1e12 : 0, Math.min(1e12, o.count + n * (o.step || 1))) });
   return (
     <>
       {k === 'W01' && (
@@ -453,10 +467,55 @@ export function Special({ studio: s }: { studio: Studio }) {
           قرعهٔ تازه
         </button>
       )}
-      {o.start != null && (
+      {o.timer === 'افطار و سحر' && o.method !== 'دستی' && (
+        <small>
+          اوقات تقریبی با مختصات مرکز شهر محاسبه می‌شوند. برای کاربرد شرعی با تقویم محلی تطبیق دهید.
+        </small>
+      )}
+      {o.timer === 'کارها' &&
+        o.list.split('\n').map(
+          (line, i) =>
+            line.trim() && (
+              <button
+                key={i}
+                className="ws-button"
+                aria-pressed={line.startsWith('✓ ')}
+                onClick={() =>
+                  patch({
+                    list: o.list
+                      .split('\n')
+                      .map((v, j) => (j !== i ? v : v.startsWith('✓ ') ? v.slice(2) : '✓ ' + v))
+                      .join('\n'),
+                  })
+                }
+              >
+                {line}
+              </button>
+            ),
+        )}
+      {k === 'W11' && (
         <button className="ws-button" onClick={() => patch({ start: o.start ? 0 : Date.now() })}>
-          {o.start ? 'توقف و بازنشانی' : 'شروع زمان‌سنج'}
+          {o.start ? 'بازنشانی' : 'شروع شمارش'}
         </button>
+      )}
+      {specific.trigger && o.trigger === 'دستی' && (
+        <div className="ws-pair">
+          <button
+            className="ws-button"
+            onClick={() =>
+              patch(
+                o.start
+                  ? { elapsed: o.elapsed + Math.max(0, Math.floor((Date.now() - o.start) / 1000)), start: 0 }
+                  : { start: Date.now() },
+              )
+            }
+          >
+            {o.start ? 'مکث زمان‌سنج' : o.elapsed ? 'ادامهٔ زمان‌سنج' : 'شروع زمان‌سنج'}
+          </button>
+          <button className="ws-button" onClick={() => patch({ start: 0, elapsed: 0 })}>
+            بازنشانی زمان
+          </button>
+        </div>
       )}
       {k === 'W30' && <Dictation onText={(caption) => patch({ caption })} />}
       {o.pixels != null && (

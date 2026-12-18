@@ -1,3 +1,4 @@
+import { cities } from './timers.mjs';
 export const alerts = {
   donation: ['حمایت', '{name} حمایت کرد', '{amount}'],
   follow: ['فالو', '{name} دنبال کرد', 'ممنون که هستی'],
@@ -154,6 +155,19 @@ export const types = {
   W15: { symbol: ['نشان', ['✦', '☾', '♡', '◌']] },
   W16: { emoji: ['شکلک', '✨ 🌸 💛', 48], particles: ['تعداد', 16, 1, 40] },
   W17: {
+    trigger: ['آغاز', ['دستی', 'باز شدن منبع', 'ساعت هدف']],
+    elapsed: ['زمان سپری‌شده', 0, 0, 1e10],
+    finish: ['متن پایان', 'زمان تمام شد', 90],
+    method: ['روش محاسبه', ['مؤسسهٔ ژئوفیزیک تهران', 'جعفری', 'دستی']],
+    city: ['شهر', Object.keys(cities)],
+    both: ['نمایش هر دو زمان', true],
+    work: ['دقیقهٔ تمرکز', 25, 1, 240],
+    rest: ['دقیقهٔ استراحت', 5, 1, 60],
+    maxSeconds: ['سقف زمان به ثانیه', 86400, 1, 604800],
+    addFollow: ['فالو، ثانیه', 30, 0, 3600],
+    addSub: ['ساب، ثانیه', 60, 0, 3600],
+    addCurrency: ['ارز، ثانیه', 300, 0, 3600],
+    zeroSound: ['صدای پایان', sounds],
     timer: ['نوع', ['شمارش معکوس', 'دوناتون', 'کرنومتر', 'ساعت', 'افطار و سحر', 'تمرکز و استراحت', 'کارها']],
     seconds,
     start: ['زمان آغاز', 0, 0, 9e12],
@@ -218,6 +232,29 @@ export const types = {
   W45: {},
   scene: {},
 };
+// Stable independent source keys keep the existing W05 and W17 credentials usable.
+export const familyOf = (id) => (/^W17[a-g]$/.test(id) ? 'W17' : /^W05[b-e]$/.test(id) ? 'W05' : id);
+for (const [i, type] of types.W17.timer[1].entries()) {
+  const id = 'W17' + 'abcdefg'[i],
+    base = catalog[16];
+  catalog.push({
+    ...base,
+    id,
+    category: 'زمان‌سنج‌ها',
+    title: type,
+    fields: { ...base.fields, title: [type, 64] },
+    width: i === 4 ? 900 : 600,
+    height: i === 6 ? 500 : 180,
+  });
+  types[id] = { ...types.W17, timer: ['نوع', [type]] };
+}
+for (const [i, label] of ['دوم', 'سوم', 'چهارم', 'پنجم'].entries()) {
+  const id = 'W05' + 'bcde'[i],
+    base = catalog[4],
+    title = 'هدف ' + label;
+  catalog.push({ ...base, id, title, fields: { ...base.fields, title: [title, 64] } });
+  types[id] = types.W05;
+}
 export const options = (id) => ({
   ...types[id],
   ...(['scene', 'W00'].includes(id)
@@ -320,6 +357,7 @@ export const initialRules = Object.fromEntries(
   Object.keys(alerts).map((type) => [type, initialFields(ruleFields(type))]),
 );
 export function accepts(id, c, e) {
+  id = familyOf(id);
   if (!c.enabled) return false;
   if (e.source === 'test') return true;
   if (id === 'scene') return c.layers.some((l) => !l.hidden && accepts(l.kind, l.config, e));
@@ -348,7 +386,11 @@ export function accepts(id, c, e) {
   if (id === 'W07' && (e.amount?.value || 0) < opt.minimum) return false;
   if (id === 'W27') return false;
   if (id === 'W05') return { حمایت: 'donation', ساب: 'sub', فالو: 'follow' }[opt.source] === e.kind;
-  if (id === 'W17') return opt.timer === 'دوناتون';
+  if (id === 'W17')
+    return (
+      opt.timer === 'دوناتون' &&
+      ['donation', 'follow', 'sub', 'resub', 'giftsub', 'giftsub_bulk', 'platform_currency'].includes(e.kind)
+    );
   if (id === 'W35') return e.kind === 'donation';
   return ['W04', 'W06', 'W07', 'W08', 'W21', 'W22', 'W24', 'W25', 'W28', 'W32'].includes(id);
 }
