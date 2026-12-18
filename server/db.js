@@ -507,6 +507,16 @@ CREATE TABLE IF NOT EXISTS session_chatter_stats (
   PRIMARY KEY (session_id, kick_user_id)
 );
 CREATE INDEX IF NOT EXISTS session_chatter_top ON session_chatter_stats(session_id, message_count DESC, updated_at ASC);
+CREATE TABLE IF NOT EXISTS clip_moments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  channel_id INTEGER NOT NULL,
+  requested_by TEXT,
+  label TEXT,
+  stream_title TEXT,
+  offset_sec INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS clip_moments_channel ON clip_moments(channel_id, created_at DESC);
 CREATE TABLE IF NOT EXISTS chat_reminders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   channel_id INTEGER NOT NULL,

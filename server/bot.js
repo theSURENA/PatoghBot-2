@@ -923,9 +923,24 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
     return `${g.title}: ${formatToman(g.current)} از ${formatToman(g.target)} تومان (${pct}٪)${sourceNote}`;
   }
   if (command === 'clip') {
-    const chUrl = channel?.slug ? `https://kick.com/${channel.slug}` : '';
-    const detail = live ? `«${state.title || channel?.slug || ''}»` : 'آفلاین';
-    return chUrl ? `کلیپ لحظه‌های استریم (${detail}): ${chUrl}` : `کانال ${detail}`;
+    // Kick's official API has no clip-creation endpoint, so !کلیپ records
+    // the exact moment (offset from stream start) for cutting the clip
+    // from the VOD / Kick clips page afterwards. Never claim a clip file
+    // was created.
+    const clipsUrl = channel?.slug ? `https://kick.com/${channel.slug}/clips` : '';
+    if (!live) {
+      return clipsUrl
+        ? `استریم آفلاین است؛ کلیپ‌های قبلی کانال: ${clipsUrl}`
+        : 'استریم آفلاین است و لحظه‌ای برای کلیپ ثبت نشد.';
+    }
+    const label = args.join(' ').trim().slice(0, 120) || null;
+    const offsetSec = state.started_at
+      ? Math.max(0, Math.floor((Date.now() - Number(state.started_at)) / 1000))
+      : null;
+    db.prepare('INSERT INTO clip_moments (channel_id, requested_by, label, stream_title, offset_sec, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(channelId, sender?.username || null, label, state.title || null, offsetSec, Date.now());
+    const stamp = offsetSec == null ? '' : ` در ${Math.floor(offsetSec / 3600)}:${String(Math.floor(offsetSec % 3600 / 60)).padStart(2, '0')}:${String(offsetSec % 60).padStart(2, '0')} استریم`;
+    return `@${sender.username} لحظه کلیپ${stamp} ثبت شد${label ? ` («${label}»)` : ''} 🎬 کلیپ‌های کانال: ${clipsUrl}`;
   }
   if (command === 'timer') {
     const mins = Number(args[0]);
