@@ -29,9 +29,21 @@ import {
   X,
 } from 'lucide-react';
 import { usePatogh } from '../../context/PatoghContext';
-import { digits, formatDateTime, theme, registry, families, type Config } from './registry';
+import {
+  ENTER_ANIMS,
+  EXIT_ANIMS,
+  IDLE_ANIMS,
+  SOUND_DEFS,
+  SOUND_PACKS,
+  digits,
+  formatDateTime,
+  playSound,
+  registry,
+  type Config,
+} from './registry';
 import { useStudio } from './useStudio';
 import { Gallery, Special, Transfer } from './Catalog';
+import { AppearancePanel } from './AppearancePanel';
 import { Scene } from './Scene';
 import './studio.css';
 
@@ -115,9 +127,6 @@ function Slider({
 
 function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
   const { draft: c, edit, status, widget } = s;
-  const paletteFamily = families.find((f) => f.slug === c.theme) || theme;
-  const palette = paletteFamily[c.mode === 'light' ? 'light' : 'dark'] || theme.dark,
-    accent = c.accent === 'inherit' || !c.accent ? palette.accent : c.accent;
   const select = (label: string, key: keyof Config, options: Record<string, string>) => (
     <label>
       {label}
@@ -145,76 +154,32 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
     />
   );
   const q = status?.queue;
+  const anim = c.animation || { enter: c.animIn || 'fade', exit: c.animOut || 'fade', idle: 'none', speed: c.animSpeed || 1 };
+  const soundCfg = c.sound || { pack: 'patogh', enabled: true, volume: 0.6 };
   if (tab === 0)
     return (
       <>
         {widget.id === 'scene' ? <Scene studio={s} /> : widget.id !== 'W00' && <Special studio={s} />}
-        {select(widget.id === 'W45' ? 'تم سراسری حساب' : 'خانوادهٔ تم', 'theme', {
-          inherit: 'پیش‌فرض',
-          ...Object.fromEntries([theme, ...families].map((f) => [f.slug, f.name])),
-        })}
-        <div className="ws-pair">
-          {select('سبک نمایش', 'style', {
-            clean: 'تمیز',
-            glass: 'شیشه‌ای',
-            bare: 'بدون پس‌زمینه',
-            block: 'بلوکی',
-            pill: 'قرصی',
-          })}
-          {select('حالت رنگ', 'mode', { dark: 'تیره', light: 'روشن' })}
-        </div>
-        <div className="ws-line">
-          رنگ اصلی{' '}
-          <span dir="ltr" className="ws-hex">
-            {accent.toUpperCase()}
-          </span>
-        </div>
-        <div className="ws-swatches">
-          {['inherit', '#F26F85', '#BB89FF', '#719AFF', '#38C8B1'].map((value, i) => (
-            <button
-              key={value}
-              className="ws-color"
-              aria-label={['کهربایی پیش‌فرض', 'مرجانی', 'بنفش', 'آبی', 'فیروزه‌ای'][i]}
-              aria-pressed={value === c.accent}
-              onClick={() => edit({ accent: value })}
-            >
-              <span style={{ background: i ? value : palette.accent }}>
-                {value === c.accent && <Check size={16} />}
-              </span>
-            </button>
-          ))}
-          <label className="ws-wheel">
-            <input
-              type="color"
-              aria-label="رنگ دلخواه"
-              value={accent}
-              onChange={(e) => edit({ accent: e.target.value })}
-            />
-          </label>
-        </div>
-        {range('textSize', 'اندازهٔ متن', 12, 72)}
-        {range('radius', 'گردی گوشه‌ها', 0, 48)}
-        <details>
-          <summary>تنظیمات بیشتر</summary>
-          {select('قلم', 'font', { inherit: 'فونت پیش‌فرض', Vazirmatn: 'وزیرمتن' })}
-          {select('سایه', 'shadow', { soft: 'ملایم', strong: 'پررنگ', none: 'بدون سایه' })}
-          {range('padding', 'فاصلهٔ داخلی', 0, 48)}
-          {range('bgOpacity', 'کدری زمینه', 0, 1, 0.01)}
-          {(['textColor', 'bgColor'] as const).map((key, i) => (
-            <div className="ws-line" key={key}>
-              <label>
-                {i ? 'رنگ زمینه' : 'رنگ متن'}{' '}
-                <input
-                  type="color"
-                  value={c[key] === 'inherit' ? palette[i ? 'bg' : 'text'] : c[key]}
-                  onChange={(e) => edit({ [key]: e.target.value })}
-                />
-              </label>
-              <button className="ws-link" onClick={() => edit({ [key]: 'inherit' })}>
-                رنگ پیش‌فرض
-              </button>
+        <AppearancePanel studio={s} />
+        <details className="ws-acc">
+          <summary>تنظیمات سریع ظاهر</summary>
+          <div className="ws-acc-body">
+            <div className="ws-pair">
+              {select('سبک نمایش', 'style', {
+                clean: 'تمیز',
+                glass: 'شیشه‌ای',
+                bare: 'بدون پس‌زمینه',
+                block: 'بلوکی',
+                pill: 'قرصی',
+              })}
+              {select('حالت رنگ', 'mode', { dark: 'تیره', light: 'روشن' })}
             </div>
-          ))}
+            {range('textSize', 'اندازهٔ متن', 12, 72)}
+            {range('radius', 'گردی گوشه‌ها', 0, 48)}
+            {range('padding', 'فاصلهٔ داخلی', 0, 48)}
+            {range('bgOpacity', 'کدری زمینه', 0, 1, 0.01)}
+            {select('سایه', 'shadow', { soft: 'ملایم', strong: 'پررنگ', none: 'بدون سایه' })}
+          </div>
         </details>
       </>
     );
@@ -251,54 +216,145 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
         {toggle('lightMode', 'حالت سبک')}
         {select('کاهش حرکت', 'reducedMotion', { auto: 'مطابق تنظیم دستگاه', on: 'روشن', off: 'خاموش' })}
         <div className="ws-pair">
-          {select('ورود', 'animIn', { scale: 'بزرگ‌نمایی', fade: 'محو', none: 'بدون حرکت' })}
-          {select('خروج', 'animOut', { slide: 'رو به بالا', fade: 'محو', none: 'بدون حرکت' })}
+          <label>
+            انیمیشن ورود ({digits(ENTER_ANIMS.length, c.numerals)})
+            <select
+              value={anim.enter}
+              onChange={(e) =>
+                edit({ animIn: e.target.value, animation: { ...anim, enter: e.target.value } })
+              }
+            >
+              {ENTER_ANIMS.map((a) => (
+                <option key={a.id} value={a.id}>{a.nameFa}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            انیمیشن خروج ({digits(EXIT_ANIMS.length, c.numerals)})
+            <select
+              value={anim.exit}
+              onChange={(e) =>
+                edit({ animOut: e.target.value, animation: { ...anim, exit: e.target.value } })
+              }
+            >
+              {EXIT_ANIMS.map((a) => (
+                <option key={a.id} value={a.id}>{a.nameFa}</option>
+              ))}
+            </select>
+          </label>
         </div>
-        {range('animSpeed', 'سرعت حرکت', 0.5, 2, 0.1)}
-        <details>
-          <summary>اندازه و جایگاه</summary>
-          <button
-            className="ws-link"
-            onClick={() => edit({ width: widget.portrait[0], height: widget.portrait[1] })}
+        <label>
+          انیمیشن در حالت انتظار (Idle)
+          <select
+            value={anim.idle}
+            onChange={(e) => edit({ animation: { ...anim, idle: e.target.value } })}
           >
-            اندازهٔ عمودی
-          </button>
-          {range('width', 'عرض', 150, 3840)}
-          {range('height', 'ارتفاع', 100, 3840)}
-          {select('جایگاه', 'anchor', {
-            center: 'وسط',
-            top: 'بالا',
-            bottom: 'پایین',
-            left: 'چپ',
-            right: 'راست',
-          })}
-          {range('offsetX', 'افقی', -1920, 1920)}
-          {range('offsetY', 'عمودی', -1920, 1920)}
+            {IDLE_ANIMS.map((a) => (
+              <option key={a.id} value={a.id}>{a.nameFa}</option>
+            ))}
+          </select>
+        </label>
+        <Slider
+          numerals={c.numerals}
+          label="سرعت حرکت"
+          value={Number(anim.speed || 1)}
+          min={0.5}
+          max={2.5}
+          step={0.1}
+          set={(v) => edit({ animSpeed: v, animation: { ...anim, speed: v } })}
+        />
+        <details className="ws-acc">
+          <summary>پک صدای تم و پیش‌شنیدن</summary>
+          <div className="ws-acc-body">
+            <label>
+              پک صدا
+              <select
+                value={soundCfg.pack}
+                onChange={(e) => edit({ sound: { ...soundCfg, pack: e.target.value } })}
+              >
+                {Object.entries(SOUND_PACKS).map(([id, pack]: [string, any]) => (
+                  <option key={id} value={id}>{pack.nameFa}</option>
+                ))}
+              </select>
+            </label>
+            <div className="ws-chip-row">
+              {SOUND_DEFS.map((sd) => (
+                <button
+                  key={sd.id}
+                  type="button"
+                  className="ws-chip"
+                  title={sd.feeling}
+                  onClick={() => {
+                    playSound(sd.id, soundCfg.volume ?? 0.6);
+                    edit({ options: { ...(c.options || {}), sound: sd.id } });
+                  }}
+                >
+                  <Volume2 size={12} /> {sd.nameFa}
+                </button>
+              ))}
+            </div>
+          </div>
         </details>
-        <details>
-          <summary>کد سفارشی</summary>
-          <p>
-            کد فقط در فضای جداگانهٔ زیرنویس اجرا می‌شود. برای رنگ و اندازه از <bdi>#output</bdi> و برای متن از{' '}
-            <bdi>Patogh.render.text()</bdi> استفاده کنید.
-          </p>
-          <label>
-            سبک زیرنویس (CSS)
-            <textarea
-              dir="ltr"
-              maxLength={4000}
-              value={c.customCss}
-              onChange={(e) => edit({ customCss: e.target.value })}
-            />
-          </label>
-          <label>
-            کد جاوااسکریپت
-            <textarea
-              dir="ltr"
-              maxLength={8000}
-              value={c.customJs}
-              onChange={(e) => edit({ customJs: e.target.value })}
-            />
-          </label>
+        <details className="ws-acc">
+          <summary>اندازه و جایگاه</summary>
+          <div className="ws-acc-body">
+            <button
+              className="ws-link"
+              onClick={() => edit({ width: widget.portrait[0], height: widget.portrait[1] })}
+            >
+              اندازهٔ عمودی
+            </button>
+            {range('width', 'عرض', 150, 3840)}
+            {range('height', 'ارتفاع', 100, 3840)}
+            {select('جایگاه', 'anchor', {
+              center: 'وسط',
+              top: 'بالا',
+              bottom: 'پایین',
+              left: 'چپ',
+              right: 'راست',
+            })}
+            {range('offsetX', 'افقی', -1920, 1920)}
+            {range('offsetY', 'عمودی', -1920, 1920)}
+          </div>
+        </details>
+        <details className="ws-acc">
+          <summary>کد سفارشی و راهنمای متغیرها</summary>
+          <div className="ws-acc-body">
+            <p>
+              کد CSS فقط داخل <bdi dir="ltr">.w-root</bdi> اعمال می‌شود و از سایر بخش‌ها جداست.
+            </p>
+            <div className="ws-css-vars" dir="ltr">
+              --w-text · --w-accent · --w-secondary · --w-tertiary · --w-glow · --w-bg-final · --w-frame-color · --w-texture-opacity · --w-radius · --w-clip
+            </div>
+            <label>
+              کلاس سفارشی (customClass)
+              <input
+                dir="ltr"
+                value={c.customClass || ''}
+                onChange={(e) => edit({ customClass: e.target.value })}
+                placeholder="my-overlay"
+              />
+            </label>
+            <label>
+              سبک سفارشی (CSS)
+              <textarea
+                dir="ltr"
+                maxLength={4000}
+                value={c.customCss}
+                onChange={(e) => edit({ customCss: e.target.value })}
+                placeholder=".w-title { letter-spacing: 0.02em; }"
+              />
+            </label>
+            <label>
+              کد جاوااسکریپت
+              <textarea
+                dir="ltr"
+                maxLength={8000}
+                value={c.customJs}
+                onChange={(e) => edit({ customJs: e.target.value })}
+              />
+            </label>
+          </div>
         </details>
       </>
     );

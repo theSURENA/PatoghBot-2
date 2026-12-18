@@ -12,7 +12,18 @@ import { turn, winner as win } from '../../../../public/widget-engine/interactio
 import { requestApi } from '../../api/client';
 import React, { useState, useRef, useEffect } from 'react';
 import { Play, Download, Upload } from 'lucide-react';
-import { registry, alerts, ruleFields, options, chime, settings, digits, type Config } from './registry';
+import {
+  SCHEMA_VERSION,
+  registry,
+  alerts,
+  ruleFields,
+  options,
+  chime,
+  settings,
+  validateConfig,
+  digits,
+  type Config,
+} from './registry';
 import type { useStudio } from './useStudio';
 type Studio = ReturnType<typeof useStudio>;
 export { Gallery } from './Gallery';
@@ -139,7 +150,7 @@ export function Transfer({ studio: s }: { studio: Studio }) {
       new Blob(
         [
           JSON.stringify(
-            { kind: s.widget.id, config: s.draft },
+            { schemaVersion: SCHEMA_VERSION, kind: s.widget.id, config: s.draft },
             (k, v) => (k === 'media' || k === 'audio' ? '' : v),
             2,
           ),
@@ -155,16 +166,22 @@ export function Transfer({ studio: s }: { studio: Studio }) {
   async function read(f: File) {
     if (!f) return;
     try {
-      if (f.size > 120000) throw Error();
+      if (f.size > 120000) throw new Error('حجم فایل بیش از حد مجاز است.');
       const data = JSON.parse(await f.text());
-      if (data.kind !== s.widget.id || !data.config) throw Error();
+      if (data.kind !== s.widget.id || !data.config) {
+        throw new Error('فایل معتبر این ویجت را انتخاب کنید.');
+      }
+      const check = validateConfig(data.config);
+      if (!check.ok) {
+        throw new Error(check.errors.join(' '));
+      }
       const merged = settings(data.kind, { ...s.draft, ...data.config }, true);
       if (!confirm('تنظیمات فایل و کد سفارشی احتمالی آن در پیش‌نمایش باز شود؟ فقط فایل مطمئن را وارد کنید.'))
         return;
       s.edit(merged);
       setError('');
-    } catch {
-      setError('فایل معتبر این ویجت را انتخاب کنید.');
+    } catch (err: any) {
+      setError(err?.message && /[آ-ی]/.test(err.message) ? err.message : 'فایل معتبر این ویجت را انتخاب کنید.');
     }
   }
   return (

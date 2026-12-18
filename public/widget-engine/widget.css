@@ -1,0 +1,1044 @@
+/* موتور ظاهر و تزئینات ویجت‌های پاتوق‌بات v2 — کاملاً قرنطینه در .w-root */
+
+:root {
+  color-scheme: normal;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: 'Dastkhat', 'Vazirmatn', system-ui, -apple-system, sans-serif;
+}
+
+#output {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+}
+
+/* ====== لایه اصلی قرنطینه ====== */
+.w-root {
+  --w-font: 'Dastkhat', 'Vazirmatn', system-ui, sans-serif;
+  --w-bg: #14101C;
+  --w-bg-final: rgba(20, 16, 28, 0.88);
+  --w-text: #F4F1EA;
+  --w-muted: #B6AEC4;
+  --w-accent: #F5B544;
+  --w-secondary: #C084FC;
+  --w-tertiary: #FFE099;
+  --w-on-accent: #1F1304;
+  --w-border: rgba(245, 181, 68, 0.35);
+  --w-progress: #F5B544;
+  --w-bar-fill: #F5B544;
+  --w-bar-track: rgba(255, 255, 255, 0.14);
+  --w-bar-h: 12px;
+  --w-bar-radius: 999px;
+  --w-glow: #F5B544;
+  --w-shadow: rgba(0, 0, 0, 0.48);
+  --w-radius: 16px;
+  --w-border-width: 1px;
+  --w-border-style: solid;
+  --w-padding: 16px;
+  --w-title-size: 18px;
+  --w-weight: 700;
+  --w-line-height: 1.5;
+  --w-letter-spacing: 0px;
+  --w-align: start;
+  --w-transform: none;
+  --w-text-shadow: none;
+  --w-blur: 12px;
+  --w-frame-color: #F5B544;
+  --w-frame-thickness: 2px;
+  --w-frame-inset: 0px;
+  --w-texture-color: #F5B544;
+  --w-texture-opacity: 0.14;
+  --w-texture-scale: 1;
+  --w-texture-speed: 1;
+  --w-pattern-color: #F5B544;
+  --w-pattern-opacity: 0.14;
+  --w-clip: 0px;
+  --w-media-scale: 1;
+  --w-density: 1;
+  --w-enter-ms: 480ms;
+  --w-exit-ms: 360ms;
+  --w-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 640px);
+  max-height: 100%;
+  direction: rtl;
+  font-family: var(--w-font);
+  color: var(--w-text);
+  line-height: var(--w-line-height);
+  text-align: var(--w-align);
+  transform-origin: center;
+  overflow-wrap: anywhere;
+}
+
+.w-root.w-flip {
+  direction: ltr;
+}
+
+.w-surface {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  padding: calc(var(--w-padding) * var(--w-density));
+  background: var(--w-bg-final);
+  color: var(--w-text);
+  border: var(--w-border-width) var(--w-border-style) var(--w-border);
+  border-radius: var(--w-radius);
+  box-shadow: 0 12px 34px var(--w-shadow);
+  backdrop-filter: blur(var(--w-blur));
+  -webkit-backdrop-filter: blur(var(--w-blur));
+  transition: background 0.25s ease, border-color 0.25s ease, border-radius 0.25s ease;
+}
+
+.w-root.w-style--bare .w-surface {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.w-root.w-style--clean .w-surface {
+  backdrop-filter: none;
+}
+
+.w-root.w-style--pill .w-surface {
+  border-radius: 999px;
+  padding-inline: calc(var(--w-padding) * 1.35 * var(--w-density));
+}
+
+.w-root.w-style--block .w-surface {
+  backdrop-filter: none;
+}
+
+/* برش گوشه و لبه‌های خاص */
+.w-root.w-edge--cut .w-surface {
+  clip-path: polygon(
+    var(--w-clip, 12px) 0, 100% 0, 100% calc(100% - var(--w-clip, 12px)),
+    calc(100% - var(--w-clip, 12px)) 100%, 0 100%, 0 var(--w-clip, 12px)
+  );
+  border-radius: 0;
+}
+
+.w-root.w-edge--notch .w-surface {
+  clip-path: polygon(
+    10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px),
+    calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px
+  );
+  border-radius: 0;
+}
+
+.w-root.w-edge--pill .w-surface {
+  border-radius: 999px;
+}
+
+.w-root.w-edge--arch .w-surface {
+  border-radius: 28px 28px 8px 8px;
+}
+
+.w-root.w-edge--crystal .w-surface {
+  clip-path: polygon(
+    14px 0, calc(100% - 14px) 0, 100% 50%,
+    calc(100% - 14px) 100%, 14px 100%, 0 50%
+  );
+  border-radius: 0;
+}
+
+.w-root.w-edge--pixel .w-surface {
+  border-radius: 0;
+  box-shadow:
+    inset -3px -3px 0 rgba(0, 0, 0, 0.28),
+    inset 3px 3px 0 rgba(255, 255, 255, 0.14),
+    0 5px 0 rgba(0, 0, 0, 0.55);
+}
+
+.w-root.w-edge--brutal-offset .w-surface {
+  box-shadow: 6px 6px 0 var(--w-shadow, #111111);
+}
+
+.w-root.w-edge--torn .w-surface {
+  clip-path: polygon(
+    0 3%, 8% 0, 17% 4%, 28% 0, 39% 3%, 51% 0, 62% 4%, 74% 0, 85% 3%, 95% 0, 100% 4%,
+    100% 96%, 91% 100%, 79% 96%, 67% 100%, 54% 96%, 41% 100%, 28% 96%, 15% 100%, 4% 96%, 0 100%
+  );
+  border-radius: 0;
+}
+
+.w-root.w-edge--double .w-surface {
+  border-style: double;
+  border-width: max(3px, var(--w-border-width));
+}
+
+.w-root.w-edge--ribbon .w-surface {
+  border-radius: 6px;
+}
+
+.w-root.w-edge--brush .w-surface {
+  border-radius: 10px 4px 14px 6px;
+}
+
+/* ====== لایه محتوای اصلی ====== */
+.w-inner {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: calc(10px * var(--w-density));
+  min-width: 0;
+}
+
+/* ====== لایه‌های تزئینی (همیشه pointer-events: none) ====== */
+.w-pattern,
+.w-texture,
+.w-frame,
+.w-glow-layer,
+.w-decor__rail,
+.w-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.w-pattern {
+  z-index: 1;
+  opacity: var(--w-pattern-opacity, 0.14);
+}
+
+.w-texture {
+  z-index: 2;
+  opacity: var(--w-texture-opacity, 0.16);
+  background-size: calc(28px * var(--w-texture-scale, 1)) calc(28px * var(--w-texture-scale, 1));
+}
+
+.w-particles {
+  z-index: 2;
+  overflow: hidden;
+}
+
+.w-frame {
+  z-index: 3;
+  inset: var(--w-frame-inset, 0px);
+  border-radius: inherit;
+}
+
+.w-glow-layer {
+  z-index: 0;
+  inset: -10px;
+  border-radius: inherit;
+}
+
+.w-decor__rail {
+  z-index: 5;
+  inset: auto;
+  background: var(--w-accent);
+}
+
+.w-decor__rail--start { top: 0; bottom: 0; inset-inline-start: 0; width: 4px; }
+.w-decor__rail--end { top: 0; bottom: 0; inset-inline-end: 0; width: 4px; }
+.w-decor__rail--top { top: 0; left: 0; right: 0; height: 4px; }
+.w-decor__rail--bottom { bottom: 0; left: 0; right: 0; height: 4px; }
+
+.w-decor__rail--gradient {
+  background: linear-gradient(180deg, var(--w-accent), var(--w-secondary));
+}
+.w-decor__rail--top.w-decor__rail--gradient,
+.w-decor__rail--bottom.w-decor__rail--gradient {
+  background: linear-gradient(90deg, var(--w-accent), var(--w-secondary));
+}
+
+.w-decor__rail--rainbow {
+  background: linear-gradient(180deg, #ff5f9e, #ffe066, #66f2a2, #62c5ff, #c084fc);
+}
+.w-decor__rail--top.w-decor__rail--rainbow,
+.w-decor__rail--bottom.w-decor__rail--rainbow {
+  background: linear-gradient(90deg, #ff5f9e, #ffe066, #66f2a2, #62c5ff, #c084fc);
+}
+
+/* ====== ۲۴ الگو (Pattern) ====== */
+.w-pattern--dots {
+  background-image: radial-gradient(var(--w-pattern-color) 1.3px, transparent 1.3px);
+  background-size: 14px 14px;
+}
+.w-pattern--stripes {
+  background-image: repeating-linear-gradient(-45deg, var(--w-pattern-color) 0 4px, transparent 4px 12px);
+}
+.w-pattern--grid {
+  background-image:
+    linear-gradient(var(--w-pattern-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--w-pattern-color) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.w-pattern--hazard {
+  background-image: repeating-linear-gradient(45deg, var(--w-pattern-color) 0 8px, transparent 8px 18px);
+}
+.w-pattern--perforation {
+  background-image:
+    radial-gradient(circle at 0 50%, var(--w-pattern-color) 3px, transparent 3.5px),
+    radial-gradient(circle at 100% 50%, var(--w-pattern-color) 3px, transparent 3.5px);
+  background-size: 100% 18px;
+}
+.w-pattern--checker {
+  background-image: repeating-conic-gradient(var(--w-pattern-color) 0% 25%, transparent 0% 50%);
+  background-size: 16px 16px;
+}
+.w-pattern--scanlines {
+  background-image: repeating-linear-gradient(0deg, var(--w-pattern-color) 0 1px, transparent 1px 4px);
+}
+.w-pattern--halftone {
+  background-image: radial-gradient(var(--w-pattern-color) 22%, transparent 24%);
+  background-size: 8px 8px;
+}
+.w-pattern--grain {
+  background-image:
+    radial-gradient(var(--w-pattern-color) 0.7px, transparent 0.7px),
+    radial-gradient(var(--w-tertiary) 0.7px, transparent 0.7px);
+  background-size: 6px 6px, 9px 9px;
+  background-position: 0 0, 3px 4px;
+}
+.w-pattern--speckle {
+  background-image:
+    radial-gradient(circle at 18% 32%, var(--w-pattern-color) 2px, transparent 2.5px),
+    radial-gradient(circle at 72% 18%, var(--w-pattern-color) 1.5px, transparent 2px),
+    radial-gradient(circle at 61% 74%, var(--w-pattern-color) 2.5px, transparent 3px),
+    radial-gradient(circle at 31% 83%, var(--w-pattern-color) 1.2px, transparent 2px);
+  background-size: 64px 64px;
+}
+.w-pattern--clouds {
+  background-image:
+    radial-gradient(ellipse 38px 16px at 20% 80%, var(--w-pattern-color), transparent 70%),
+    radial-gradient(ellipse 46px 18px at 78% 28%, var(--w-pattern-color), transparent 70%);
+}
+.w-pattern--petals {
+  background-image:
+    radial-gradient(ellipse 5px 3px at 20% 25%, var(--w-pattern-color), transparent 70%),
+    radial-gradient(ellipse 4px 2.5px at 75% 65%, var(--w-pattern-color), transparent 70%),
+    radial-gradient(ellipse 5px 2.5px at 45% 82%, var(--w-pattern-color), transparent 70%);
+  background-size: 56px 56px;
+}
+.w-pattern--stars {
+  background-image:
+    radial-gradient(circle at 15% 25%, #fff 1.2px, transparent 1.8px),
+    radial-gradient(circle at 78% 18%, var(--w-pattern-color) 1.6px, transparent 2.2px),
+    radial-gradient(circle at 52% 68%, #fff 1px, transparent 1.6px),
+    radial-gradient(circle at 86% 79%, var(--w-pattern-color) 1.3px, transparent 2px);
+  background-size: 72px 72px;
+}
+.w-pattern--bricks {
+  background-image:
+    linear-gradient(var(--w-pattern-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--w-pattern-color) 1px, transparent 1px);
+  background-size: 28px 14px;
+}
+.w-pattern--tile {
+  background-image:
+    linear-gradient(45deg, var(--w-pattern-color) 12%, transparent 12%, transparent 88%, var(--w-pattern-color) 88%),
+    linear-gradient(-45deg, var(--w-pattern-color) 12%, transparent 12%, transparent 88%, var(--w-pattern-color) 88%),
+    radial-gradient(circle, transparent 34%, var(--w-pattern-color) 35%, var(--w-pattern-color) 40%, transparent 41%);
+  background-size: 30px 30px;
+}
+.w-pattern--hex {
+  background-image:
+    radial-gradient(circle at 50% 0, transparent 10px, var(--w-pattern-color) 11px, transparent 12px),
+    radial-gradient(circle at 50% 100%, transparent 10px, var(--w-pattern-color) 11px, transparent 12px);
+  background-size: 26px 26px;
+}
+.w-pattern--circuit {
+  background-image:
+    linear-gradient(90deg, transparent 48%, var(--w-pattern-color) 49%, var(--w-pattern-color) 51%, transparent 52%),
+    linear-gradient(0deg, transparent 48%, var(--w-pattern-color) 49%, var(--w-pattern-color) 51%, transparent 52%),
+    radial-gradient(circle, var(--w-pattern-color) 2px, transparent 2.5px);
+  background-size: 34px 34px;
+}
+.w-pattern--topo {
+  background-image: repeating-radial-gradient(ellipse at 25% 40%, transparent 0 11px, var(--w-pattern-color) 12px, transparent 13px);
+}
+.w-pattern--wood {
+  background-image: repeating-linear-gradient(2deg, var(--w-pattern-color) 0 2px, transparent 2px 10px);
+}
+.w-pattern--waves {
+  background-image: repeating-radial-gradient(circle at 50% 100%, transparent 0 12px, var(--w-pattern-color) 13px, transparent 14px);
+  background-size: 40px 24px;
+}
+.w-pattern--vignette {
+  background: radial-gradient(ellipse at center, transparent 48%, #00000099 100%);
+  opacity: 0.55;
+}
+.w-pattern--sunburst {
+  background: repeating-conic-gradient(from 0deg, var(--w-pattern-color) 0deg 10deg, transparent 10deg 24deg);
+}
+.w-pattern--manga-lines {
+  background: repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg 5deg, var(--w-pattern-color) 5.5deg 6.2deg, transparent 6.8deg 14deg);
+  mask-image: radial-gradient(circle, transparent 45%, #000 88%);
+  -webkit-mask-image: radial-gradient(circle, transparent 45%, #000 88%);
+}
+
+/* ====== بافت‌ها (Texture) ====== */
+.w-texture--scanlines {
+  background-image: repeating-linear-gradient(0deg, var(--w-texture-color) 0 1px, transparent 1px 4px);
+}
+.w-texture--grain, .w-texture--paper {
+  background-image:
+    radial-gradient(var(--w-texture-color) 0.7px, transparent 0.8px),
+    radial-gradient(rgba(255,255,255,0.28) 0.6px, transparent 0.7px);
+  background-size: 5px 5px, 8px 8px;
+}
+.w-texture--halftone {
+  background-image: radial-gradient(var(--w-texture-color) 24%, transparent 26%);
+  background-size: calc(8px * var(--w-texture-scale)) calc(8px * var(--w-texture-scale));
+}
+.w-texture--speckle {
+  background-image:
+    radial-gradient(circle at 20% 25%, var(--w-texture-color) 1.8px, transparent 2.4px),
+    radial-gradient(circle at 75% 65%, var(--w-texture-color) 2.2px, transparent 2.8px);
+}
+.w-texture--clouds {
+  background-image:
+    radial-gradient(ellipse 60px 26px at 18% 72%, var(--w-texture-color), transparent 72%),
+    radial-gradient(ellipse 75px 28px at 82% 28%, var(--w-texture-color), transparent 72%);
+  background-size: 100% 100%;
+}
+.w-texture--bricks {
+  background-image:
+    linear-gradient(var(--w-texture-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--w-texture-color) 1px, transparent 1px);
+  background-size: calc(28px * var(--w-texture-scale)) calc(14px * var(--w-texture-scale));
+}
+.w-texture--tile {
+  background-image:
+    linear-gradient(45deg, var(--w-texture-color) 11%, transparent 11%, transparent 89%, var(--w-texture-color) 89%),
+    linear-gradient(-45deg, var(--w-texture-color) 11%, transparent 11%, transparent 89%, var(--w-texture-color) 89%);
+}
+.w-texture--wood {
+  background-image: repeating-linear-gradient(3deg, var(--w-texture-color) 0 1px, transparent 1px 8px);
+}
+.w-texture--hex {
+  background-image:
+    radial-gradient(circle at 50% 0, transparent 9px, var(--w-texture-color) 10px, transparent 11px),
+    radial-gradient(circle at 50% 100%, transparent 9px, var(--w-texture-color) 10px, transparent 11px);
+}
+.w-texture--waves {
+  background-image: repeating-radial-gradient(circle at 50% 100%, transparent 0 10px, var(--w-texture-color) 11px, transparent 12px);
+}
+.w-texture--topo {
+  background-image: repeating-radial-gradient(ellipse at 20% 45%, transparent 0 12px, var(--w-texture-color) 13px, transparent 14px);
+}
+.w-texture--animated.w-texture--scanlines,
+.w-texture--animated.w-texture--waves,
+.w-texture--animated.w-texture--stripes {
+  animation: wScrollTex calc(6s / var(--w-texture-speed, 1)) linear infinite;
+}
+
+@keyframes wScrollTex {
+  from { background-position: 0 0; }
+  to { background-position: 0 36px; }
+}
+
+/* ====== ذرات سبک (حداکثر ۱۸ عدد) ====== */
+.w-particle {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--w-texture-color, var(--w-tertiary));
+  opacity: 0.72;
+  will-change: transform, opacity;
+}
+.w-particle--petals, .w-particle--leaves {
+  width: 9px;
+  height: 5px;
+  border-radius: 80% 0 80% 0;
+  animation: wFallDrift calc(7s / var(--w-texture-speed, 1)) linear infinite;
+}
+.w-particle--snow {
+  width: 5px;
+  height: 5px;
+  background: #ffffff;
+  box-shadow: 0 0 6px #ffffff88;
+  animation: wFallDrift calc(8s / var(--w-texture-speed, 1)) linear infinite;
+}
+.w-particle--stars {
+  width: 4px;
+  height: 4px;
+  box-shadow: 0 0 8px var(--w-texture-color, #fff);
+  animation: wTwinkle calc(2.8s / var(--w-texture-speed, 1)) ease-in-out infinite;
+}
+.w-particle--rain {
+  width: 1.5px;
+  height: 16px;
+  border-radius: 2px;
+  animation: wRainDrop calc(1.2s / var(--w-texture-speed, 1)) linear infinite;
+}
+.w-particle--sparks, .w-particle--embers {
+  width: 4px;
+  height: 4px;
+  box-shadow: 0 0 8px var(--w-texture-color, #ff6b2b);
+  animation: wRiseSpark calc(4.2s / var(--w-texture-speed, 1)) ease-out infinite;
+}
+.w-particle--fireflies {
+  width: 5px;
+  height: 5px;
+  box-shadow: 0 0 12px var(--w-texture-color, #ffe066);
+  animation: wFirefly calc(4.5s / var(--w-texture-speed, 1)) ease-in-out infinite;
+}
+
+@keyframes wFallDrift {
+  0% { transform: translate(0, -14px) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.85; }
+  85% { opacity: 0.85; }
+  100% { transform: translate(24px, 190px) rotate(220deg); opacity: 0; }
+}
+@keyframes wRainDrop {
+  0% { transform: translateY(-20px); opacity: 0; }
+  20% { opacity: 0.65; }
+  100% { transform: translate(-10px, 210px); opacity: 0; }
+}
+@keyframes wRiseSpark {
+  0% { transform: translate(0, 14px) scale(1); opacity: 0; }
+  18% { opacity: 0.95; }
+  100% { transform: translate(-14px, -130px) scale(0.4); opacity: 0; }
+}
+@keyframes wFirefly {
+  0%, 100% { transform: translate(0, 0); opacity: 0.2; }
+  50% { transform: translate(12px, -14px); opacity: 1; }
+}
+
+/* ====== ۱۳ قاب تزئینی (Frame) ====== */
+.w-frame--double {
+  border: var(--w-frame-thickness) double var(--w-frame-color);
+  outline: 1px solid var(--w-frame-color);
+  outline-offset: -6px;
+}
+.w-frame--ornament {
+  border: var(--w-frame-thickness) solid var(--w-frame-color);
+  box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0.16), inset 0 0 0 5px var(--w-frame-color);
+}
+.w-frame--pixel {
+  border: var(--w-frame-thickness) solid var(--w-frame-color);
+  box-shadow:
+    inset 0 0 0 2px #00000055,
+    inset 0 2px 0 #ffffff44;
+  border-radius: 0;
+}
+.w-frame--brush {
+  border: var(--w-frame-thickness) solid var(--w-frame-color);
+  border-radius: 8px 3px 12px 4px;
+  opacity: 0.85;
+}
+.w-frame--hud {
+  background:
+    linear-gradient(var(--w-frame-color), var(--w-frame-color)) top left / 22px var(--w-frame-thickness) no-repeat,
+    linear-gradient(var(--w-frame-color), var(--w-frame-color)) top left / var(--w-frame-thickness) 22px no-repeat,
+    linear-gradient(var(--w-frame-color), var(--w-frame-color)) top right / 22px var(--w-frame-thickness) no-repeat,
+    linear-gradient(var(--w-frame-color), var(--w-frame-color)) top right / var(--w-frame-thickness) 22px no-repeat,
+    linear-gradient(var(--w-frame-color), var(--w-frame-color)) bottom left / 22px var(--w-frame-thickness) no-repeat,
+    linear-gradient(var(--w-frame-color), var(--w-frame-color)) bottom left / var(--w-frame-thickness) 22px no-repeat,
+    linear-gradient(var(--w-frame-color), var(--w-frame-color)) bottom right / 22px var(--w-frame-thickness) no-repeat,
+    linear-gradient(var(--w-frame-color), var(--w-frame-color)) bottom right / var(--w-frame-thickness) 22px no-repeat;
+}
+.w-frame--vine {
+  border: var(--w-frame-thickness) dashed var(--w-frame-color);
+  box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--w-frame-color) 28%, transparent);
+}
+.w-frame--neon {
+  border: var(--w-frame-thickness) solid var(--w-frame-color);
+  box-shadow: 0 0 12px var(--w-frame-color), inset 0 0 10px var(--w-frame-color);
+}
+.w-frame--arch {
+  border: var(--w-frame-thickness) solid var(--w-frame-color);
+  border-radius: 26px 26px 8px 8px;
+}
+.w-frame--ribbon {
+  border-block: var(--w-frame-thickness) solid var(--w-frame-color);
+}
+.w-frame--sketch {
+  border: var(--w-frame-thickness) solid var(--w-frame-color);
+  transform: rotate(-0.4deg);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--w-frame-color) 45%, transparent);
+}
+.w-frame--tile {
+  border: max(3px, var(--w-frame-thickness)) double var(--w-frame-color);
+  box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--w-frame-color) 24%, transparent);
+}
+.w-frame--crystal {
+  border: var(--w-frame-thickness) solid var(--w-frame-color);
+  box-shadow: inset 0 0 16px color-mix(in srgb, var(--w-frame-color) 32%, transparent);
+}
+.w-frame--animated {
+  animation: wFrameGlow 3s ease-in-out infinite;
+}
+@keyframes wFrameGlow {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+/* گوشواره‌های قاب */
+.w-frame__corner {
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-color: var(--w-frame-color);
+  border-style: solid;
+}
+.w-frame__corner--tl { top: 4px; left: 4px; border-width: 2px 0 0 2px; }
+.w-frame__corner--tr { top: 4px; right: 4px; border-width: 2px 2px 0 0; }
+.w-frame__corner--bl { bottom: 4px; left: 4px; border-width: 0 0 2px 2px; }
+.w-frame__corner--br { bottom: 4px; right: 4px; border-width: 0 2px 2px 0; }
+
+/* ====== ۹ هاله (Glow) ====== */
+.w-glow--soft { box-shadow: 0 0 28px color-mix(in srgb, var(--w-glow) 35%, transparent); }
+.w-glow--ring { box-shadow: 0 0 0 2px var(--w-glow), 0 0 22px color-mix(in srgb, var(--w-glow) 45%, transparent); }
+.w-glow--conic {
+  background: conic-gradient(from 0deg, var(--w-accent), var(--w-secondary), var(--w-tertiary), var(--w-accent));
+  opacity: 0.22;
+  filter: blur(18px);
+}
+.w-glow--neon { box-shadow: 0 0 10px var(--w-glow), 0 0 28px var(--w-glow); }
+.w-glow--inner { box-shadow: inset 0 0 32px color-mix(in srgb, var(--w-glow) 45%, transparent); }
+.w-glow--dual { box-shadow: -14px 0 28px color-mix(in srgb, var(--w-accent) 36%, transparent), 14px 0 28px color-mix(in srgb, var(--w-secondary) 36%, transparent); }
+.w-glow--drop { filter: drop-shadow(0 6px 14px color-mix(in srgb, var(--w-glow) 50%, transparent)); }
+.w-glow--aura {
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--w-glow) 40%, transparent), transparent 72%);
+  filter: blur(16px);
+}
+
+/* ====== تایپوگرافی ====== */
+.w-title {
+  margin: 0;
+  font-size: calc(var(--w-title-size) * 1.15);
+  font-weight: var(--w-weight);
+  line-height: var(--w-line-height);
+  text-transform: var(--w-transform);
+  text-shadow: var(--w-text-shadow);
+  color: var(--w-text);
+}
+
+.w-title.w-text-outline {
+  -webkit-text-stroke: 0.8px rgba(0, 0, 0, 0.72);
+  paint-order: stroke fill;
+}
+
+.w-title.w-text-bg {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.48);
+}
+
+.w-title.w-text-fill {
+  background: var(--w-text-fill-bg);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.w-subtitle {
+  margin: 0;
+  font-size: max(12px, calc(var(--w-title-size) * 0.78));
+  color: var(--w-muted);
+}
+
+.w-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--w-accent);
+  color: var(--w-on-accent);
+  width: fit-content;
+}
+
+.w-icon-box {
+  display: grid;
+  place-items: center;
+  width: calc(44px * var(--w-media-scale));
+  height: calc(44px * var(--w-media-scale));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--w-accent) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--w-accent) 55%, transparent);
+  color: var(--w-accent);
+  font-size: calc(22px * var(--w-media-scale));
+  flex: none;
+}
+
+.w-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.w-row--top { flex-direction: column; text-align: center; }
+.w-row--end { flex-direction: row-reverse; }
+
+.w-grow { flex: 1; min-width: 0; }
+
+/* ====== نوار پیشرفت / مدل‌های هدف (W05) ====== */
+.w-bar-track {
+  position: relative;
+  width: 100%;
+  height: var(--w-bar-h);
+  border-radius: var(--w-bar-radius);
+  background: var(--w-bar-track);
+  overflow: hidden;
+}
+.w-bar-fill {
+  height: 100%;
+  background: var(--w-bar-fill);
+  border-radius: inherit;
+  transition: width 0.45s var(--w-ease);
+}
+
+.w-segments {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  width: 100%;
+}
+.w-seg {
+  height: 14px;
+  border-radius: 3px;
+  background: var(--w-bar-track);
+}
+.w-seg.is-on {
+  background: var(--w-bar-fill);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--w-accent) 45%, transparent);
+}
+.w-blocks {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 3px;
+  width: 100%;
+}
+.w-block-unit {
+  aspect-ratio: 1;
+  background: var(--w-bar-track);
+  border: 1px solid #00000066;
+}
+.w-block-unit.is-on {
+  background: var(--w-bar-fill);
+  box-shadow: inset 0 2px 0 #ffffff44, inset 0 -2px 0 #00000044;
+}
+
+.w-ring-wrap {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.w-ring {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(var(--w-accent) calc(var(--pct, 62) * 1%), var(--w-bar-track) 0);
+  flex: none;
+}
+.w-ring span {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--w-bg);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.w-thermo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.w-thermo-tube {
+  width: 24px;
+  height: 110px;
+  border-radius: 999px;
+  background: var(--w-bar-track);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  border: 1px solid var(--w-border);
+  flex: none;
+}
+.w-thermo-fill {
+  width: 100%;
+  background: linear-gradient(180deg, var(--w-secondary), var(--w-accent));
+  border-radius: inherit;
+}
+
+/* ====== چت (W38) ====== */
+.w-chat-list { display: grid; gap: 7px; }
+.w-msg {
+  font-size: max(13px, calc(var(--w-title-size) * 0.8));
+  line-height: 1.5;
+  padding: 5px 9px;
+  border-radius: 10px;
+}
+.w-msg b { color: var(--w-accent); margin-inline-end: 6px; }
+.w-chat--bubbles .w-msg {
+  background: color-mix(in srgb, var(--w-accent) 12%, rgba(0, 0, 0, 0.25));
+  border: 1px solid color-mix(in srgb, var(--w-border) 70%, transparent);
+  border-radius: 14px 14px 4px 14px;
+}
+.w-chat--terminal .w-msg {
+  font-family: 'Space Mono', 'VT323', monospace;
+  background: rgba(0, 0, 0, 0.35);
+  border-inline-start: 2px solid var(--w-accent);
+  border-radius: 0;
+}
+.w-chat--hud-lines .w-msg {
+  border-bottom: 1px dashed var(--w-border);
+  border-radius: 0;
+}
+.w-chat--cards .w-msg {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  border: 1px solid var(--w-border);
+}
+.w-chat--cloud .w-msg {
+  background: color-mix(in srgb, var(--w-secondary) 16%, transparent);
+  border-radius: 999px;
+  padding-inline: 14px;
+  width: fit-content;
+}
+
+/* ====== پدیوم و لیست‌ها (W06) ====== */
+.w-podium {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+.w-pod {
+  text-align: center;
+  padding: 10px 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--w-accent) 14%, transparent);
+  border: 1px solid var(--w-border);
+}
+.w-pod--1 { padding-block: 16px; border-color: var(--w-accent); }
+.w-dock { display: flex; gap: 8px; flex-wrap: wrap; }
+.w-dock-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--w-border);
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 12px;
+}
+
+/* ====== زمان‌سنج‌ها (W17 / W17c) ====== */
+.w-timer-num {
+  font-size: calc(var(--w-title-size) * 2.1);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  direction: ltr;
+  text-align: center;
+}
+.w-flip-row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  direction: ltr;
+}
+.w-flip-card {
+  min-width: 56px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--w-border);
+  font-size: calc(var(--w-title-size) * 1.45);
+  font-weight: 900;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ====== پخش‌کننده صدا / موزیک (W42) ====== */
+.w-vinyl {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--w-accent) 0 18%, #111 19% 46%, #292929 47% 50%, #111 51%);
+  border: 2px solid var(--w-border);
+  flex: none;
+  animation: wSpinSlow 8s linear infinite;
+}
+.w-eq { display: flex; align-items: flex-end; gap: 3px; height: 26px; }
+.w-eq i {
+  display: block;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--w-accent);
+  animation: wEq 1.1s ease-in-out infinite alternate;
+}
+.w-eq i:nth-child(2) { animation-delay: 0.2s; }
+.w-eq i:nth-child(3) { animation-delay: 0.4s; }
+.w-eq i:nth-child(4) { animation-delay: 0.1s; }
+@keyframes wEq { from { height: 6px; } to { height: 24px; } }
+
+/* ====== صحنه چندلایه (scene) ====== */
+.w-scene {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--w-border);
+  background: radial-gradient(ellipse at 70% 20%, color-mix(in srgb, var(--w-accent) 18%, transparent), transparent 60%), rgba(10, 8, 16, 0.72);
+}
+.w-scene-layer {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--w-border);
+  background: var(--w-bg-final);
+  color: var(--w-text);
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px;
+  overflow: hidden;
+}
+
+/* ====== تست برچسب ====== */
+.w-test-pill {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  z-index: 9;
+  background: #f5b544;
+  color: #1c1204;
+  font: 800 10px/1 system-ui;
+  padding: 3px 7px;
+  border-radius: 999px;
+  letter-spacing: 0.06em;
+}
+
+/* ====== ۲۴ انیمیشن ورود ====== */
+.w-enter--fade { animation: wFade var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--slide-up { animation: wSlideUp var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--slide-down { animation: wSlideDown var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--slide-right { animation: wSlideRight var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--slide-left { animation: wSlideLeft var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--pop, .w-enter--scale { animation: wPop var(--w-enter-ms) cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.w-enter--bounce { animation: wBounce var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--flip { animation: wFlip var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--zoom { animation: wZoom var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--elastic { animation: wElastic var(--w-enter-ms) cubic-bezier(0.2, 1.65, 0.4, 1) both; }
+.w-enter--swing { animation: wSwing var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--typewriter { animation: wWipeRight var(--w-enter-ms) steps(12, end) both; }
+.w-enter--letter-wave { animation: wSlideUp var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--glitch { animation: wGlitchIn var(--w-enter-ms) steps(2, end) both; }
+.w-enter--pixel-in { animation: wPixelIn var(--w-enter-ms) steps(5, end) both; }
+.w-enter--ink-reveal { animation: wInkReveal var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--wipe-left { animation: wWipeLeft var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--wipe-right { animation: wWipeRight var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--blur-in { animation: wBlurIn var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--drop { animation: wDrop var(--w-enter-ms) cubic-bezier(0.22, 1.35, 0.36, 1) both; }
+.w-enter--tilt { animation: wTilt var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--unfold { animation: wUnfold var(--w-enter-ms) var(--w-ease) both; }
+.w-enter--lightning { animation: wLightning var(--w-enter-ms) ease-out both; }
+
+@keyframes wFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wSlideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes wSlideDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes wSlideRight { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes wSlideLeft { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes wPop { from { opacity: 0; transform: scale(0.84); } to { opacity: 1; transform: scale(1); } }
+@keyframes wBounce { 0% { opacity: 0; transform: translateY(-26px); } 60% { opacity: 1; transform: translateY(6px); } 100% { transform: translateY(0); } }
+@keyframes wFlip { from { opacity: 0; transform: perspective(600px) rotateX(-55deg); } to { opacity: 1; transform: perspective(600px) rotateX(0); } }
+@keyframes wZoom { from { opacity: 0; transform: scale(1.18); } to { opacity: 1; transform: scale(1); } }
+@keyframes wElastic { from { opacity: 0; transform: scale(0.75, 1.15); } to { opacity: 1; transform: scale(1, 1); } }
+@keyframes wSwing { 0% { opacity: 0; transform: rotate(-6deg); } 55% { opacity: 1; transform: rotate(3deg); } 100% { transform: rotate(0); } }
+@keyframes wGlitchIn { 0% { opacity: 0; transform: translate(-8px, 2px); } 35% { opacity: 1; transform: translate(6px, -2px); } 70% { transform: translate(-3px, 1px); } 100% { transform: translate(0, 0); } }
+@keyframes wPixelIn { from { opacity: 0; transform: scale(0.92); filter: contrast(1.8); } to { opacity: 1; transform: scale(1); filter: contrast(1); } }
+@keyframes wInkReveal { from { opacity: 0; transform: scale(0.95); clip-path: circle(8% at 50% 50%); } to { opacity: 1; transform: scale(1); clip-path: circle(90% at 50% 50%); } }
+@keyframes wWipeLeft { from { opacity: 0; clip-path: inset(0 0 0 100%); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+@keyframes wWipeRight { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
+@keyframes wBlurIn { from { opacity: 0; filter: blur(10px); transform: scale(0.98); } to { opacity: 1; filter: blur(0); transform: scale(1); } }
+@keyframes wDrop { from { opacity: 0; transform: translateY(-34px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes wTilt { from { opacity: 0; transform: rotate(-4deg) translateY(14px); } to { opacity: 1; transform: rotate(0) translateY(0); } }
+@keyframes wUnfold { from { opacity: 0; transform: scaleY(0.15); } to { opacity: 1; transform: scaleY(1); } }
+@keyframes wLightning { 0% { opacity: 0; } 20% { opacity: 1; filter: brightness(2.2); } 45% { opacity: 0.4; } 70% { opacity: 1; filter: brightness(1.4); } 100% { opacity: 1; filter: brightness(1); } }
+
+/* ====== ۱۴ انیمیشن Idle ====== */
+.w-idle--float { animation: wFloat 3.4s ease-in-out infinite; }
+.w-idle--pulse { animation: wPulse 2.4s ease-in-out infinite; }
+.w-idle--breathe { animation: wBreathe 4s ease-in-out infinite; }
+.w-idle--sway { animation: wSway 4.2s ease-in-out infinite; }
+.w-idle--flicker { animation: wFlicker 3.2s linear infinite; }
+.w-idle--glitch { animation: wIdleGlitch 4.5s steps(2, end) infinite; }
+.w-idle--drift { animation: wDrift 6s ease-in-out infinite; }
+.w-idle--twinkle { animation: wTwinkle 2.8s ease-in-out infinite; }
+.w-idle--scan .w-surface::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--w-accent) 22%, transparent) 50%, transparent 100%);
+  transform: translateY(-100%);
+  animation: wScan 3.4s linear infinite;
+}
+.w-idle--shine .w-surface::after {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,0.22) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: wShine 3.8s ease-in-out infinite;
+}
+.w-idle--spin-slow .w-icon-box { animation: wSpinSlow 10s linear infinite; }
+.w-idle--heartbeat { animation: wHeartbeat 1.8s ease-in-out infinite; }
+.w-idle--wobble { animation: wWobble 2.8s ease-in-out infinite; }
+
+@keyframes wFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes wPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.022); } }
+@keyframes wBreathe { 0%, 100% { opacity: 0.94; transform: scale(1); } 50% { opacity: 1; transform: scale(1.015); } }
+@keyframes wSway { 0%, 100% { transform: rotate(-0.8deg); } 50% { transform: rotate(0.8deg); } }
+@keyframes wFlicker { 0%, 92%, 100% { opacity: 1; } 94% { opacity: 0.7; } 96% { opacity: 0.95; } 98% { opacity: 0.6; } }
+@keyframes wIdleGlitch { 0%, 94%, 100% { transform: translate(0, 0); } 95% { transform: translate(2px, -1px); } 97% { transform: translate(-2px, 1px); } }
+@keyframes wDrift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+@keyframes wTwinkle { 0%, 100% { opacity: 0.88; } 50% { opacity: 1; } }
+@keyframes wScan { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
+@keyframes wShine { 0%, 40% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@keyframes wSpinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes wHeartbeat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.04); } 28% { transform: scale(1); } 42% { transform: scale(1.03); } }
+@keyframes wWobble { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-1.5deg); } 75% { transform: rotate(1.5deg); } }
+
+/* ====== احترام کامل به prefers-reduced-motion ====== */
+.w-reduced,
+.w-reduced *,
+.w-reduced .w-surface::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-root,
+  .w-root *,
+  .w-root .w-surface::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,7 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { requestApi } from '../../api/client';
 import { usePatogh } from '../../context/PatoghContext';
-import { registry, settings, type Config, type Snapshot, type Status, type Version } from './registry';
+import {
+  registry,
+  settings,
+  migrateConfig,
+  type Config,
+  type CustomTheme,
+  type Snapshot,
+  type Status,
+  type Version,
+} from './registry';
+
+const STORAGE_V2_KEY = 'patogh-widgets-v2';
+const STORAGE_V1_KEY = 'patogh-widgets-v1';
+const CUSTOM_THEMES_KEY = 'patogh-widget-custom-themes';
+const FAV_SKINS_KEY = 'patogh-widget-fav-skins';
 
 function apiFor(kind: string) {
   return function api<T>(path = '', body?: object) {
@@ -14,6 +28,69 @@ function apiFor(kind: string) {
 }
 const same = (a: Config, b: Config) => JSON.stringify(a) === JSON.stringify(b);
 const message = (reason: string, fallback: string) => (/[آ-ی]/.test(reason || '') ? reason : fallback);
+
+function readDemoStore(): Record<string, Config> {
+  try {
+    const v2 = localStorage.getItem(STORAGE_V2_KEY);
+    if (v2) return JSON.parse(v2) || {};
+    const v1 = localStorage.getItem(STORAGE_V1_KEY);
+    if (v1) {
+      const parsed = JSON.parse(v1) || {};
+      const migrated: Record<string, Config> = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        migrated[k] = migrateConfig(v, k);
+      }
+      localStorage.setItem(STORAGE_V2_KEY, JSON.stringify(migrated));
+      return migrated;
+    }
+  } catch {
+    /* مرورگر ممکن است localStorage را محدود کند */
+  }
+  return {};
+}
+
+function writeDemoStore(store: Record<string, Config>) {
+  try {
+    localStorage.setItem(STORAGE_V2_KEY, JSON.stringify(store));
+  } catch {
+    /* نادیده گرفتن محدودیت ذخیره‌سازی */
+  }
+}
+
+export function loadCustomThemes(): CustomTheme[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUSTOM_THEMES_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCustomThemes(list: CustomTheme[]) {
+  try {
+    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(list));
+  } catch {}
+}
+
+export function loadFavoriteSkins(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(FAV_SKINS_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveFavoriteSkins(list: string[]) {
+  try {
+    localStorage.setItem(FAV_SKINS_KEY, JSON.stringify(list));
+  } catch {}
+}
+
+export function stripGeometry(cfg: Config): Partial<Config> {
+  const { width, height, anchor, offsetX, offsetY, layers, title, subtitle, ...styleOnly } = cfg;
+  return styleOnly;
+}
 
 export function useStudio(kind: string) {
   const widget = registry.get(kind) ?? registry.get('W00') ?? {
@@ -31,7 +108,13 @@ export function useStudio(kind: string) {
   const demo = session.isDemo;
   const [document, setDocument] = useState<Snapshot>();
   const [status, setStatus] = useState<Status>();
-  const [draft, setDraft] = useState<Config>(defaults);
+  const [draft, setDraft] = useState<Config>(() => {
+    if (demo) {
+      const store = readDemoStore();
+      if (store[kind]) return settings(kind, store[kind]);
+    }
+    return defaults;
+  });
   const [versions, setVersions] = useState<Version[]>([]);
   const [past, setPast] = useState<Config[]>([]);
   const [future, setFuture] = useState<Config[]>([]);
@@ -43,13 +126,25 @@ export function useStudio(kind: string) {
   const [offline, setOffline] = useState(false);
   const [conflict, setConflict] = useState<Snapshot>();
   const [manualLink, setManualLink] = useState('');
+  const [customThemes, setCustomThemes] = useState<CustomTheme[]>(() => loadCustomThemes());
+  const [favoriteSkins, setFavoriteSkins] = useState<string[]>(() => loadFavoriteSkins());
   const dirty = !!document && !same(draft, document.config);
   const key = 'widget-draft:' + document?.id;
   const writing = useRef(false);
+
+  // همگام‌سازی پیش‌نویس در حالت نمایشی با localStorage (patogh-widgets-v2)
+  useEffect(() => {
+    if (!demo) return;
+    const store = readDemoStore();
+    store[kind] = draft;
+    writeDemoStore(store);
+  }, [demo, kind, draft]);
+
   function accept(data: Snapshot) {
-    setDocument(data);
+    const migrated = settings(kind, data.config);
+    setDocument({ ...data, config: migrated });
     setStatus(data);
-    setDraft(data.config);
+    setDraft(migrated);
     setOffline(false);
     setConflict(undefined);
     setSaveError('');
@@ -67,7 +162,7 @@ export function useStudio(kind: string) {
       try {
         const stored = JSON.parse(localStorage.getItem('widget-draft:' + data.id) || 'null');
         if (stored?.config && !same(stored.config, data.config)) {
-          setDraft(stored.config);
+          setDraft(settings(kind, stored.config));
           if (stored.revision !== data.revision) setConflict(data);
           else setSaveError('پیش‌نویس ذخیره‌نشده را برگرداندیم.');
         }
@@ -109,8 +204,142 @@ export function useStudio(kind: string) {
   function edit(patch: Partial<Config>) {
     setPast((list) => [...list.slice(-49), draft]);
     setFuture([]);
-    setDraft({ ...draft, ...patch });
+    setDraft((prev) => ({ ...prev, ...patch }));
   }
+
+  function applyStyleToAll(sameCategoryOnly = false) {
+    const store = readDemoStore();
+    const style = stripGeometry(draft);
+    let count = 0;
+    for (const [id, meta] of registry.entries() as any) {
+      if (id === 'scene') continue;
+      if (sameCategoryOnly && meta.category !== widget.category) continue;
+      const existing = store[id] ? settings(id, store[id]) : settings(id);
+      store[id] = { ...existing, ...style };
+      count++;
+    }
+    writeDemoStore(store);
+    showToast(`استایل روی ${count} ویجت اعمال شد (اندازه و جایگاه دست نخورد).`, 'success');
+  }
+
+  function copyStyleFrom(sourceKind: string) {
+    const store = readDemoStore();
+    const sourceCfg = store[sourceKind] ? settings(sourceKind, store[sourceKind]) : settings(sourceKind);
+    edit(stripGeometry(sourceCfg));
+    showToast('استایل از ویجت انتخابی کپی شد.', 'success');
+  }
+
+  function addCustomTheme(nameFa: string) {
+    const clean = nameFa.trim().slice(0, 40);
+    if (!clean) return;
+    const id = 'custom-' + Date.now();
+    const c = draft.colors;
+    const bg = c?.background || draft.bgColor || '#14101C';
+    const text = c?.text || draft.textColor || '#F4F1EA';
+    const accent = c?.accent || draft.accent || '#F5B544';
+    const secondary = c?.secondary || accent;
+    const entry: CustomTheme = {
+      id,
+      slug: id,
+      name: clean,
+      nameFa: clean,
+      descriptionFa: 'تم شخصی ساخته‌شده در استودیو',
+      family: 'minimal',
+      isCustom: true,
+      skin: draft.skin,
+      soundPack: draft.sound?.pack || 'patogh',
+      tags: ['شخصی'],
+      dark: { ...c, bg, text, accent, secondary },
+      light: { ...c, bg, text, accent, secondary },
+      accent,
+      bgColor: bg,
+      textColor: text,
+      preview: { bg, surface: bg, accent, text, secondary },
+      decor: { ...(draft.decor || {}) },
+      design: {
+        mode: draft.mode,
+        style: draft.style,
+        font: draft.font,
+        radius: draft.radius,
+        padding: draft.padding,
+        bgOpacity: draft.bgOpacity,
+        frame: draft.frame,
+        texture: draft.texture,
+        shape: draft.shape,
+        animation: draft.animation,
+        backgroundGradient: draft.backgroundGradient,
+        progressGradient: draft.progressGradient,
+      },
+    };
+    const next = [entry, ...customThemes];
+    setCustomThemes(next);
+    saveCustomThemes(next);
+    edit({ theme: id });
+    showToast(`تم «${clean}» ذخیره شد.`, 'success');
+  }
+
+  function deleteCustomTheme(id: string) {
+    const next = customThemes.filter((t) => t.id !== id);
+    setCustomThemes(next);
+    saveCustomThemes(next);
+    showToast('تم شخصی حذف شد.', 'info');
+  }
+
+  function importCustomTheme(raw: any): boolean {
+    if (!raw || typeof raw !== 'object' || !(raw.nameFa || raw.name)) return false;
+    const id = 'custom-' + Date.now();
+    const item: CustomTheme = {
+      ...raw,
+      id,
+      slug: id,
+      isCustom: true,
+      nameFa: String(raw.nameFa || raw.name).slice(0, 40),
+      name: String(raw.name || raw.nameFa).slice(0, 40),
+      tags: Array.isArray(raw.tags) ? raw.tags : ['شخصی'],
+    };
+    const next = [item, ...customThemes];
+    setCustomThemes(next);
+    saveCustomThemes(next);
+    showToast(`تم «${item.nameFa}» وارد شد.`, 'success');
+    return true;
+  }
+
+  function toggleFavoriteSkin(skinId: string) {
+    const next = favoriteSkins.includes(skinId)
+      ? favoriteSkins.filter((s) => s !== skinId)
+      : [...favoriteSkins, skinId];
+    setFavoriteSkins(next);
+    saveFavoriteSkins(next);
+  }
+
+  function applyScenePackToStorage(pack: { theme: string; items: { kind: string; nameFa: string; model: string; x: number; y: number; w: number; h: number }[] }) {
+    const store = readDemoStore();
+    for (const item of pack.items) {
+      const base = settings(item.kind);
+      base.theme = pack.theme;
+      base.layout = { ...(base.layout || { density: 'normal', flip: false, mediaPosition: 'start', mediaSize: 1 }), model: item.model };
+      store[item.kind] = base;
+    }
+    store['scene'] = {
+      ...settings('scene'),
+      theme: pack.theme,
+      layers: pack.items.map((item) => ({
+        kind: item.kind,
+        name: item.nameFa,
+        config: store[item.kind],
+        x: item.x,
+        y: item.y,
+        w: item.w,
+        h: item.h,
+        locked: false,
+        hidden: false,
+        group: 0,
+      })),
+    };
+    writeDemoStore(store);
+    showToast(`پک صحنه روی ${pack.items.length} ویجت اعمال شد.`, 'success');
+  }
+
   function undo(redo = false) {
     const list = redo ? future : past;
     if (!list.length || busy) return;
@@ -149,7 +378,6 @@ export function useStudio(kind: string) {
     setDeferred(false);
     try {
       const write = await api<{ revision: number }>('/save', { revision: document.revision, config: draft });
-      // A lost response can mean the transaction committed. Confirm before retrying.
       const read = await api<Snapshot>();
       if (!read.data?.config || (!write.ok && !same(read.data.config, draft))) {
         cache();
@@ -282,5 +510,15 @@ export function useStudio(kind: string) {
     review: (seq: number, approve: boolean) => command('/review', { seq, approve }),
     control: (action: string) => command('/control', { action, confirmed: action === 'clear' }),
     test: () => command('/test', { id: crypto.randomUUID(), event: eventType }),
+    // ابزارهای حرفه‌ای نسخه ۲
+    customThemes,
+    addCustomTheme,
+    deleteCustomTheme,
+    importCustomTheme,
+    favoriteSkins,
+    toggleFavoriteSkin,
+    applyStyleToAll,
+    copyStyleFrom,
+    applyScenePackToStorage,
   };
 }

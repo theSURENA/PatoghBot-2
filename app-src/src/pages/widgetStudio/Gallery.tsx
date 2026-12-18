@@ -20,8 +20,6 @@ import {
   Users,
   Frame,
   MonitorPlay,
-  Palette,
-  Camera,
   Star,
   Type,
   Vote,
@@ -55,59 +53,30 @@ import {
   Sunset,
   Hourglass,
 } from 'lucide-react';
-import { digits, registry, settings, families, theme } from './registry';
+import {
+  digits,
+  registry,
+  settings,
+  families,
+  theme,
+  applyThemeToConfig,
+  modelsFor,
+} from './registry';
+import { SCENE_PACKS, type ScenePack } from './scenePacks';
 import type { useStudio } from './useStudio';
 type Studio = ReturnType<typeof useStudio>;
 const widgets = Array.from(registry.values()) as any[];
 const icons = [
-  Heart,
-  Gift,
-  Sparkles,
-  ListOrdered,
-  AudioLines,
-  Target,
-  Users,
-  ChartColumn,
-  Coins,
-  MessageCircle,
-  MessageSquareQuote,
-  MonitorPlay,
-  Camera,
-  Frame,
-  PanelsTopLeft,
-  Star,
-  Sparkles,
-  Clock3,
-  Type,
-  Vote,
-  Dices,
-  Trophy,
-  Shield,
-  Music,
-  Film,
-  Star,
-  Table2,
-  Gamepad2,
-  Spade,
-  Paintbrush,
-  Subtitles,
-  Pencil,
-  Code,
-  KeyRound,
-  Grid3x3,
-  ShoppingBag,
-  Image,
-  Flower2,
-  MessagesSquare,
-  FlaskConical,
-  Wand2,
-  PanelsTopLeft,
-  Volume2,
-  BookOpen,
-  Activity,
-  ArrowRightLeft,
+  Heart, Gift, Sparkles, ListOrdered, AudioLines, Target, Users, ChartColumn, Coins, MessageCircle,
+  MessageSquareQuote, MonitorPlay, CameraIconFallback, Frame, PanelsTopLeft, Star, Sparkles, Clock3,
+  Type, Vote, Dices, Trophy, Shield, Music, Film, Star, Table2, Gamepad2, Spade, Paintbrush, Subtitles,
+  Pencil, Code, KeyRound, Grid3x3, ShoppingBag, Image, Flower2, MessagesSquare, FlaskConical, Wand2,
+  PanelsTopLeft, Volume2, BookOpen, Activity, ArrowRightLeft,
 ];
-const variants = {
+function CameraIconFallback(props: any) {
+  return <MonitorPlay {...props} />;
+}
+const variants: Record<string, any> = {
   W17a: Hourglass,
   W17b: Coins,
   W17c: Timer,
@@ -127,14 +96,17 @@ const norm = (s: string) =>
     .toLowerCase();
 const palettes = [theme, ...families];
 
-function QuickView({ widget: w, open, close }) {
-  const [palette, setPalette] = useState('inherit'),
-    [style, change] = useState('clean');
+function QuickView({ widget: w, open, close }: { widget: any; open: () => void; close: () => void }) {
+  const [palette, setPalette] = useState('amber');
+  const [style, change] = useState('glass');
+  const widgetModels = modelsFor(w.id);
+  const [model, setModel] = useState(widgetModels[0]?.id || '');
   const ref = useRef<HTMLIFrameElement>(null);
   const send = () => {
-    const config = settings(w.id);
-    config.theme = palette;
+    let config = settings(w.id);
+    config = applyThemeToConfig(config, palette);
     config.style = style;
+    config.layout = { ...(config.layout || { density: 'normal', flip: false, mediaPosition: 'start', mediaSize: 1 }), model };
     if (config.options) config.options.sound = 'خاموش';
     if (w.id === 'scene')
       config.layers = ['W05', 'W17c', 'W00'].map((kind, i) => ({
@@ -161,7 +133,7 @@ function QuickView({ widget: w, open, close }) {
       if (!document.hidden) send();
     }, 3250);
     return () => clearInterval(id);
-  }, [w, style, palette]);
+  }, [w, style, palette, model]);
   return (
     <div className="ws-fields">
       <div className="ws-line">
@@ -175,33 +147,42 @@ function QuickView({ widget: w, open, close }) {
       </div>
       <div className="ws-pair">
         <label>
-          تم نمونه
+          تم نمونه ({digits(palettes.length)})
           <select value={palette} onChange={(e) => setPalette(e.target.value)}>
-            <option value="inherit">پیش‌فرض</option>
-            {palettes.map((p) => (
+            {palettes.map((p: any) => (
               <option key={p.slug} value={p.slug}>
-                {p.name}
+                {p.nameFa || p.name}
               </option>
             ))}
           </select>
         </label>
         <label>
-          سبک نمونه
-          <select value={style} onChange={(e) => change(e.target.value)}>
-            {Object.entries({
-              clean: 'تمیز',
-              glass: 'شیشه‌ای',
-              bare: 'بدون پس‌زمینه',
-              block: 'بلوکی',
-              pill: 'قرصی',
-            }).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
+          مدل چیدمان
+          <select value={model} onChange={(e) => setModel(e.target.value)}>
+            {widgetModels.map((m: any) => (
+              <option key={m.id} value={m.id}>
+                {m.nameFa}
               </option>
             ))}
           </select>
         </label>
       </div>
+      <label>
+        سبک نمونه
+        <select value={style} onChange={(e) => change(e.target.value)}>
+          {Object.entries({
+            clean: 'تمیز',
+            glass: 'شیشه‌ای',
+            bare: 'بدون پس‌زمینه',
+            block: 'بلوکی',
+            pill: 'قرصی',
+          }).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
       <small>این نمونه محلی و بی‌صداست. تنظیمات ذخیره‌شدهٔ شما را تغییر نمی‌دهد.</small>
       <div className="ws-pair">
         <button className="ws-button" onClick={send}>
@@ -218,12 +199,16 @@ function QuickView({ widget: w, open, close }) {
 
 export function Gallery({ studio: s, select }: { studio: Studio; select: (id: string) => void }) {
   const modal = useRef<HTMLDialogElement>(null);
-  const [query, find] = useState(''),
-    [group, filter] = useState(''),
-    [sample, show] = useState<any>();
+  const [query, find] = useState('');
+  const [group, filter] = useState('');
+  const [mode, setMode] = useState<'widgets' | 'packs'>('widgets');
+  const [sample, show] = useState<any>();
   const groups = [...new Set(widgets.map((w) => w.category))];
   const shown = widgets.filter(
     (w) => (!group || w.category === group) && norm(w.id + w.title + w.category).includes(norm(query)),
+  );
+  const shownPacks = SCENE_PACKS.filter((p) =>
+    norm(p.nameFa + p.descriptionFa + p.tags.join(' ')).includes(norm(query)),
   );
   function go(id: string) {
     if (!s.dirty || confirm('تغییرات ذخیره‌نشده کنار گذاشته شوند؟')) {
@@ -231,20 +216,46 @@ export function Gallery({ studio: s, select }: { studio: Studio; select: (id: st
       select(id);
     }
   }
+  function applyPack(pack: ScenePack) {
+    s.applyScenePackToStorage(pack);
+    s.edit(applyThemeToConfig(s.draft, pack.theme));
+    modal.current?.close();
+    select('scene');
+  }
   return (
     <div className="ws-gallery">
-      <button disabled={s.busy} className="ws-button" onClick={() => modal.current.showModal()}>
-        <LayoutGrid />
-        کاتالوگ ویجت‌ها
-      </button>
+      <div className="ws-actions">
+        <button
+          disabled={s.busy}
+          className="ws-button"
+          onClick={() => {
+            setMode('widgets');
+            modal.current?.showModal();
+          }}
+        >
+          <LayoutGrid />
+          کاتالوگ ویجت‌ها
+        </button>
+        <button
+          disabled={s.busy}
+          className="ws-button"
+          onClick={() => {
+            setMode('packs');
+            modal.current?.showModal();
+          }}
+        >
+          <Sparkles />
+          پک‌های صحنه ({digits(SCENE_PACKS.length)})
+        </button>
+      </div>
       <button disabled={s.busy} className="ws-link" onClick={() => go('scene')}>
         <Layers />
         ویرایش صحنه
       </button>
       <dialog ref={modal} aria-label="کاتالوگ ویجت‌ها" className="ws-library" onClose={() => show(null)}>
         <div className="ws-line">
-          <h2>{sample ? 'پیش‌نمایش قالب' : 'انتخاب ویجت'}</h2>
-          <button className="ws-link" aria-label="بستن" onClick={() => modal.current.close()}>
+          <h2>{sample ? 'پیش‌نمایش قالب' : mode === 'packs' ? 'پک‌های صحنه آماده' : 'انتخاب ویجت'}</h2>
+          <button className="ws-link" aria-label="بستن" onClick={() => modal.current?.close()}>
             <X />
           </button>
         </div>
@@ -252,59 +263,126 @@ export function Gallery({ studio: s, select }: { studio: Studio; select: (id: st
           <QuickView widget={sample} open={() => go(sample.id)} close={() => show(null)} />
         ) : (
           <>
+            <div className="ws-chips">
+              <button
+                type="button"
+                className="ws-button"
+                aria-pressed={mode === 'widgets'}
+                onClick={() => setMode('widgets')}
+              >
+                <LayoutGrid size={15} />
+                ویجت‌ها ({digits(widgets.length)})
+              </button>
+              <button
+                type="button"
+                className="ws-button"
+                aria-pressed={mode === 'packs'}
+                onClick={() => setMode('packs')}
+              >
+                <Sparkles size={15} />
+                پک‌های صحنه ({digits(SCENE_PACKS.length)})
+              </button>
+            </div>
             <label className="ws-search">
               <Search />
-              <input value={query} onChange={(e) => find(e.target.value)} placeholder="جست‌وجو در ویجت‌ها…" />
+              <input
+                value={query}
+                onChange={(e) => find(e.target.value)}
+                placeholder={mode === 'packs' ? 'جست‌وجو در پک‌های صحنه…' : 'جست‌وجو در ویجت‌ها…'}
+              />
             </label>
-            <div className="ws-chips">
-              {['', ...groups].map((g) => (
-                <button key={g} className="ws-button" aria-pressed={group === g} onClick={() => filter(g)}>
-                  {g || 'همه'}
-                </button>
-              ))}
-            </div>
-            <div className="ws-cards">
-              {shown.map((w) => {
-                const Icon = variants[w.id] || icons[Number(w.id.slice(1, 3))] || LayoutGrid;
-                return (
-                  <div key={w.id} className="ws-card-item">
-                    <button data-widget={w.id} onClick={() => go(w.id)}>
-                      <span className="ws-art" data-name={w.category}>
-                        <Icon aria-hidden="true" />
-                        <bdi>{w.id === 'scene' ? 'لایه‌ها' : w.id}</bdi>
-                      </span>
-                      <strong>{w.title}</strong>
-                      <small>
-                        {w.category} ·{' '}
-                        <bdi dir="ltr">
-                          {digits(w.width)} × {digits(w.height)}
-                        </bdi>
-                      </small>
-                    </button>
-                    <button
-                      className="ws-try"
-                      aria-label={'تست محلی ' + w.title}
-                      onClick={() => {
-                        show(w);
-                        modal.current.scrollTop = 0;
+            {mode === 'packs' ? (
+              <div className="ws-pack-grid">
+                {shownPacks.map((pack) => (
+                  <article key={pack.id} className="ws-pack-card">
+                    <div
+                      className="ws-pack-preview"
+                      style={{
+                        background: pack.preview.bg,
+                        borderColor: pack.preview.accent,
+                        color: pack.preview.text,
                       }}
                     >
-                      <Play />
+                      <span
+                        className="ws-pack-bar"
+                        style={{ background: pack.preview.accent, width: '58%' }}
+                      />
+                      <div className="ws-pack-row">
+                        <i style={{ background: pack.preview.surface, borderColor: `${pack.preview.accent}66` }} />
+                        <i style={{ background: pack.preview.surface, borderColor: `${pack.preview.accent}66` }} />
+                      </div>
+                      <span className="ws-pack-count" style={{ background: pack.preview.accent, color: pack.preview.bg }}>
+                        {digits(pack.items.length)} ویجت هماهنگ
+                      </span>
+                    </div>
+                    <strong>{pack.nameFa}</strong>
+                    <small>{pack.descriptionFa}</small>
+                    <button type="button" className="ws-button ws-primary" onClick={() => applyPack(pack)}>
+                      <Sparkles size={14} />
+                      اعمال و ساخت پک
                     </button>
-                  </div>
-                );
-              })}
-            </div>
-            {!shown.length && (
-              <button
-                className="ws-link"
-                onClick={() => {
-                  filter('');
-                  find('');
-                }}
-              >
-                نتیجه‌ای پیدا نشد. همهٔ قالب‌ها را ببین
-              </button>
+                  </article>
+                ))}
+                {!shownPacks.length && <small>پک صحنه‌ای با این عبارت پیدا نشد.</small>}
+              </div>
+            ) : (
+              <>
+                <div className="ws-chips">
+                  {['', ...groups].map((g) => (
+                    <button
+                      key={g}
+                      className="ws-button"
+                      aria-pressed={group === g}
+                      onClick={() => filter(g)}
+                    >
+                      {g || 'همه'}
+                    </button>
+                  ))}
+                </div>
+                <div className="ws-cards">
+                  {shown.map((w) => {
+                    const Icon = variants[w.id] || icons[Number(w.id.slice(1, 3))] || LayoutGrid;
+                    return (
+                      <div key={w.id} className="ws-card-item">
+                        <button data-widget={w.id} onClick={() => go(w.id)}>
+                          <span className="ws-art" data-name={w.category}>
+                            <Icon aria-hidden="true" />
+                            <bdi>{w.id === 'scene' ? 'لایه‌ها' : w.id}</bdi>
+                          </span>
+                          <strong>{w.title}</strong>
+                          <small>
+                            {w.category} ·{' '}
+                            <bdi dir="ltr">
+                              {digits(w.width)} × {digits(w.height)}
+                            </bdi>
+                          </small>
+                        </button>
+                        <button
+                          className="ws-try"
+                          aria-label={'تست محلی ' + w.title}
+                          onClick={() => {
+                            show(w);
+                            if (modal.current) modal.current.scrollTop = 0;
+                          }}
+                        >
+                          <Play />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                {!shown.length && (
+                  <button
+                    className="ws-link"
+                    onClick={() => {
+                      filter('');
+                      find('');
+                    }}
+                  >
+                    نتیجه‌ای پیدا نشد. همهٔ قالب‌ها را ببین
+                  </button>
+                )}
+              </>
             )}
           </>
         )}
