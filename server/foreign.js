@@ -3,7 +3,33 @@ const db = require('./db');
 const { httpError } = require('./errors');
 const { log } = require('./log');
 const digest = value => crypto.createHash('sha256').update(value).digest('hex');
-const currencies = ['USD','EUR','GBP','CAD','AED','TRY','USDT','BTC','ETH'];
+const currencies = ['USD','EUR','GBP','CAD','AED','TRY','USDT','BTC','ETH','IRR'];
+// Provider payloads (Donofa/Reymit) may spell a currency as a symbol or
+// word. currencyOf returns null for Toman/no currency, the ISO code for a
+// known foreign currency, and undefined for an unknown foreign currency —
+// unknown money must be dropped, never summed as Toman.
+const aliases = { USD:'USD', DOLLAR:'USD', '$':'USD', 'دلار':'USD', EUR:'EUR', EURO:'EUR', '€':'EUR', 'یورو':'EUR',
+  GBP:'GBP', '£':'GBP', CAD:'CAD', AED:'AED', TRY:'TRY', USDT:'USDT', BTC:'BTC', ETH:'ETH', IRR:'IRR', 'ریال':'IRR' };
+function currencyOf(raw) {
+  const c = String(raw ?? '').trim().toUpperCase();
+  if (!c || c === 'IRT' || c === 'TOMAN' || c === 'تومان') return null;
+  return aliases[c] || aliases[String(raw).trim()] || undefined;
+}
+// Decimal original amount as a clean string ('1.10' stays '1.10'), or null.
+// Persian/Arabic digits and thousand separators are accepted.
+function originalAmount(raw) {
+  let s;
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw) || raw <= 0) return null;
+    s = Number.isInteger(raw) && raw < 1e15 ? String(raw)
+      : raw.toFixed(8).replace(/\.?0+$/, '');
+  } else if (typeof raw === 'string') {
+    s = raw.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+      .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+      .replace(/[,٬\s_]/g, '').replace(/تومان|ریال|IRT|IRR/gi, '');
+  } else return null;
+  return /^\d{1,12}(?:\.\d{1,8})?$/.test(s) && Number(s) > 0 ? s : null;
+}
 const has = id => !!db.prepare("SELECT 1 FROM donations WHERE channel_id=? AND source='foreign' LIMIT 1").get(id);
 function rotate(id) {
   const key = crypto.randomBytes(32).toString('hex');
@@ -19,6 +45,11 @@ function authorize(header) {
 async function quote(currency, original) {
   if (!currencies.includes(currency) || !/^\d{1,12}(?:\.\d{1,8})?$/.test(original) || !(Number(original)>0))
     throw httpError(400,'ارز یا مبلغ نامعتبر است.');
+  if (currency === 'IRR') { // Rial is exactly a tenth of a Toman; no feed needed.
+    const amount = Math.round(Number(original) / 10);
+    if (!Number.isSafeInteger(amount) || amount < 1) throw httpError(400,'معادل خارج از محدوده است.');
+    return { amount, rate_toman: 0.1, rate_at: Date.now(), rate_source: 'IRR/10' };
+  }
   const feed = await require('./rates').fetchRateItems();
   const item = feed?.items[currency.toLowerCase()];
   const rate = item?.toman;
@@ -62,12 +93,18 @@ async function record(channel,body,auth) {
     realtime.publish(channel,'donation',event);
     realtime.publish(channel,'counters',{});
     const onError = err => log('warn','foreign',err.message,channel);
+    let chatQueued = 0;
     for(const run of [
-      () => require('./flows/triggers').emit(channel,'donation',read.id,{provider:'foreign',name,message,amount:q.amount,approximate:true}),
+      () => { chatQueued = require('./flows/triggers')
+        .emit(channel,'donation',read.id,{provider:'foreign',name,message,amount:q.amount,approximate:true})?.chatQueued || 0; },
+      // Same single-reply rule as Donofa/Reymit: settings thanks only
+      // when no automation flow already replies in chat.
+      () => require('./donation-thanks').maybeThank(channel,
+        { donor:name, amount:q.amount, chatQueued, approximate:true, source:'foreign' }),
       () => require('./donation-gif').runForDonation(channel,{...event,externalId}),
       () => require('./telegram').notifyChannel(channel,event)
     ]) { try { Promise.resolve(run()).catch(onError); } catch(e) { onError(e); } }
   }
   return read;
 }
-module.exports={has,rotate,authorize,quote,record,currencies};
+module.exports={has,rotate,authorize,quote,record,currencies,currencyOf,originalAmount};

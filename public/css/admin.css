@@ -660,3 +660,18 @@
 
 /* Plan grant days input in the streamers table (batch 7 item 5). */
 .adm-input-sm{width:72px;padding:6px 8px;font-size:var(--fs-2)}
+
+/* Global settings: TOTP QR + usage bars + log chips */
+.adm-totp-body { display: grid; gap: 12px; margin-top: 12px; justify-items: start; }
+.adm-qr-wrap { background: #fff; padding: 12px; border-radius: var(--r-md); line-height: 0; }
+.adm-qr { width: 232px; height: 232px; max-width: 70vw; }
+.adm-totp-code { width: 220px; max-width: 100%; text-align: center; letter-spacing: 2px; }
+.adm-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.adm-usage { margin-bottom: 10px; }
+.adm-bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 6px; }
+.adm-bar-fill { height: 100%; border-radius: 99px; background: var(--g, #22c55e); transition: width .3s ease; }
+.adm-bar-fill.warn { background: #f59e0b; }
+.adm-bar-fill.bad { background: #ef4444; }
+.adm-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.adm-chip { border: 1px solid var(--line-strong); background: rgba(255,255,255,.04); color: var(--muted); border-radius: 99px; padding: 4px 12px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.adm-chip.active { color: #86EFAC; border-color: var(--g-line); background: rgba(22,163,74,.16); }

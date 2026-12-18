@@ -2288,13 +2288,23 @@ api.post('/connection/verify', wrap(async (req, res) => {
   res.json(result);
 }));
 
-// §1 v2 — pairing code: the connections page shows a one-time 6-digit code;
-// the streamer or a moderator types it in Kick chat and the bot marks the
-// channel verified (see server/mod-pair-code.js). Owner-only: the code itself
-// is only ever shown to the channel owner.
+// §1 v2 — pairing code: the connections page shows a one-time random code;
+// the streamer or a moderator types it in Kick chat, PATOGHbot sees it in
+// chat (webhooks.onChat → mod-pair-code.tryVerifyWithCode) and the channel
+// is marked verified. Owner-only: the code is only ever shown to the owner.
+// GET also reports verified/method so the page can poll this one endpoint
+// and flip to «تایید شد» the moment the code lands in chat.
 const modCodeLimit = rateLimit({ windowMs: 60e3, max: 5 });
 api.get('/mod-code', requireOwner, (req, res) => {
-  res.json({ ...modPairCode.getModPairCode(req.channel.id), ttl_ms: modPairCode.CODE_TTL_MS });
+  const settings = getSettings(req.channel.id);
+  res.json({
+    ...modPairCode.getModPairCode(req.channel.id),
+    ttl_ms: modPairCode.CODE_TTL_MS,
+    verified: settings.bot_mod_status === 'verified',
+    bot_mod_status: settings.bot_mod_status || 'unknown',
+    bot_mod_method: settings.bot_mod_method || null,
+    bot_verified_at: settings.bot_verified_at || null,
+  });
 });
 api.post('/mod-code', requireOwner, modCodeLimit, (req, res) => {
   res.json({ ...modPairCode.createModPairCode(req.channel.id), ttl_ms: modPairCode.CODE_TTL_MS });

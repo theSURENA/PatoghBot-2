@@ -33,7 +33,7 @@ const res = (status, body) => ({ ok: status >= 200 && status < 300, status, json
 
 // ---------- (5)(7)(10) shape hardening, dedupe, timestamps ----------
 
-test('شکل‌های مختلف دونیت خوانده می‌شوند؛ زباله ذخیره نمی‌شود', () => {
+test('شکل‌های مختلف دونیت خوانده می‌شوند؛ زباله ذخیره نمی‌شود', async () => {
   mk(6101, 'shapechan');
   donofa.saveKey(6101, 'key-shape');
   // donorName/createdAt/currency/status/goalId (public-page shape)
@@ -48,14 +48,29 @@ test('شکل‌های مختلف دونیت خوانده می‌شوند؛ زب�
     { id: 'b2', name: 'X', amount: -500 },
     { id: 'b3', name: 'X', amount: 5000, status: 'pending' },
     { id: 'b4', name: 'X', amount: 5000, isVisible: false },
-    { id: 'b5', name: 'X', amount: 5000, currency: 'USD' },
+    { id: 'b5', name: 'X', amount: 5000, currency: 'XYZ' },
     { id: 'b6', name: 'X', amount: 'abc' },
     null, undefined, 'junk',
   ]) {
     assert.equal(donofa.ingest(6101, bad, false).skipped, true, JSON.stringify(bad));
   }
+  // Known foreign currency is no longer dropped: it converts at the
+  // fresh rate and stores original + Toman equivalent (never raw).
+  const rates = require('./rates');
+  const realRates = rates.fetchRateItems;
+  rates.fetchRateItems = async () => ({ items: { usd: { toman: 100000, updated: Date.now() } }, at: Date.now(), source: 'fixture.invalid' });
+  try {
+    const fxr = await donofa.ingest(6101, { id: 'fx1', name: 'FxFan', amount: '2.50', currency: 'USD', message: 'hi' }, false);
+    assert.equal(fxr.inserted, true);
+    assert.equal(fxr.amount, 250000);
+  } finally { rates.fetchRateItems = realRates; }
   const rows = rowsOf(6101);
-  assert.equal(rows.length, 2);
+  assert.equal(rows.length, 3);
+  const fxRow = rows.find((x) => x.external_id === 'fx1');
+  assert.equal(fxRow.currency, 'USD');
+  assert.equal(fxRow.original_amount, '2.50');
+  assert.equal(fxRow.amount, 250000);
+  assert.equal(fxRow.rate_toman, 100000);
   const first = rows.find((x) => x.external_id === '11');
   assert.equal(first.amount, 12500);
   assert.equal(first.goal_id, '77');

@@ -7,7 +7,7 @@
   let flagsCache = [];
   let streamersState = { q: '', plan: '', live: '', page: 1, selectedId: null };
   let commandsState = { q: '', page: 1, editingId: null };
-  let healthState = { level: '', logPage: 1, auditPage: 1 };
+  let healthState = { level: '', category: '', group: true, logPage: 1, auditPage: 1 };
   let supportState = { q: '', status: 'open', page: 1 };
 
   const PANELS = {
@@ -22,6 +22,7 @@
     support: () => $('#panelSupport'),
     bugs: () => $('#panelBugs'),
     plans: () => $('#panelPlans'),
+    settings: () => $('#panelSettings'),
   };
 
   function clearNode(node) {
@@ -70,6 +71,7 @@
     if (!res.ok) {
       const err = new Error(data.message || 'خطا در اجرای درخواست');
       err.status = res.status;
+      err.code = data.error || '';
       throw err;
     }
     return data;
@@ -695,6 +697,8 @@
       page: String(healthState.logPage),
       limit: '12',
       level: healthState.level,
+      category: healthState.category,
+      group: healthState.group ? '1' : '0',
     });
     const [h, logs, audit] = await Promise.all([
       adminApi('/health'),
@@ -702,23 +706,93 @@
       adminApi(`/audit?page=${healthState.auditPage}&limit=12`),
     ]);
 
-    const hGrid = el('div', 'adm-health-grid');
-    const c1 = el('div', 'adm-card');
-    c1.append(el('h3', 'adm-card-title', 'سرویس‌ها و اتصالات'));
+    const fmtBytes = (bytes) => {
+      if (bytes == null || !Number.isFinite(Number(bytes))) return 'نامشخص';
+      const units = ['بایت', 'KB', 'MB', 'GB', 'TB'];
+      let v = Number(bytes);
+      let i = 0;
+      while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
+      return `${toFa(v >= 100 ? Math.round(v) : Math.round(v * 10) / 10)} ${units[i]}`;
+    };
+    const fmtPct = (pct) => (pct == null ? 'نامشخص' : `${toFa(pct)}٪`);
+    const usageRow = (label, usedBytes, totalBytes, pct, extra = '') => {
+      const wrap = el('div', 'adm-usage');
+      const top = el('div', 'adm-kv');
+      top.append(el('span', '', label), el('strong', '', totalBytes
+        ? `${fmtBytes(usedBytes)} از ${fmtBytes(totalBytes)} (${fmtPct(pct)})${extra}`
+        : 'نامشخص'));
+      wrap.append(top);
+      if (pct != null) {
+        const bar = el('div', 'adm-bar');
+        const fill = el('div', `adm-bar-fill${pct >= 90 ? ' bad' : pct >= 75 ? ' warn' : ''}`);
+        fill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+        bar.append(fill);
+        wrap.append(bar);
+      }
+      return wrap;
+    };
+
+    // --- Resources (real host numbers; unknown stays «نامشخص») ---
+    const r = h.resources || {};
+    const resCard = el('div', 'adm-card');
+    resCard.append(el('h3', 'adm-card-title', 'منابع سرور'));
+    if (r.ram) resCard.append(usageRow('حافظه RAM', r.ram.used_bytes, r.ram.total_bytes, r.ram.used_percent,
+      r.ram.available_bytes != null ? ` · آزاد واقعی: ${fmtBytes(r.ram.available_bytes)}` : ''));
+    if (r.swap) resCard.append(usageRow('حافظه Swap', r.swap.used_bytes, r.swap.total_bytes, r.swap.used_percent));
+    else {
+      const kv = el('div', 'adm-kv');
+      kv.append(el('span', '', 'حافظه Swap'), el('strong', '', 'ندارد / نامشخص'));
+      resCard.append(kv);
+    }
+    if (r.disk) resCard.append(usageRow('دیسک (محل دیتابیس)', r.disk.used_bytes, r.disk.total_bytes, r.disk.used_percent,
+      ` · آزاد: ${fmtBytes(r.disk.free_bytes)}`));
+    const cpuKv = el('div', 'adm-kv');
+    cpuKv.append(el('span', '', 'پردازنده CPU'), el('strong', '',
+      `${r.cpu?.cores ? `${fmt(r.cpu.cores)} هسته` : 'نامشخص'} · مشغول: ${fmtPct(r.cpu?.busy_percent)} · بار: ${(r.cpu?.loadavg || []).map((n) => toFa(n)).join(' / ') || 'نامشخص'}${r.cpu?.model ? ` · ${r.cpu.model}` : ''}`));
+    resCard.append(cpuKv);
     [
-      ['دیتابیس', h.database.ok ? `سالم (${fmt(h.database.size_kb)} KB)` : 'خطا'],
-      ['اپ سرویس پخش', h.kick.client_configured ? `تنظیم‌شده (${h.kick.client_id_hint})` : 'تنظیم‌نشده'],
-      ['حساب PATOGHbot', h.kick.bot_account.configured ? `@${h.kick.bot_account.username}` : 'متصل نیست'],
-      ['وب‌سوکت چت کانال', h.kick.chat_ws.connected ? `متصل (${fmt(h.kick.chat_ws.subscribed_rooms)} روم)` : 'در انتظار'],
-      ['ربات تلگرام', h.telegram.configured ? `@${h.telegram.username || 'bot'} (${fmt(h.telegram.linked_channels)} کانال)` : 'تنظیم‌نشده'],
-      ['سرویس Donofa', `${fmt(h.donofa.connected_channels)} از ${fmt(h.donofa.configured_channels)} کانال زنده`],
+      ['آپ‌تایم سرور (هاست)', r.host ? formatDuration(r.host.uptime_sec) : 'نامشخص'],
+      ['آپ‌تایم برنامه', formatDuration(r.process?.uptime_sec ?? h.server.uptime_sec)],
+      ['حافظه خود برنامه', r.process ? `${fmtBytes(r.process.rss_bytes)} (هیپ: ${fmtBytes(r.process.heap_used_bytes)})` : `${fmt(h.server.memory_mb)} MB`],
+      ['نسخه برنامه', `${r.version?.app || 'نامشخص'}${r.version?.commit ? ` · کامیت ${r.version.commit}` : ''} · Node ${r.version?.node || h.server.node}`],
+      ['سیستم‌عامل', r.host ? `${r.host.platform} (${r.host.arch}) · ${r.host.hostname}` : 'نامشخص'],
+      ['دیتابیس', h.database.ok ? `${fmtBytes(h.database.size_bytes)}${h.database.wal_size_bytes ? ` + WAL ${fmtBytes(h.database.wal_size_bytes)}` : ''}` : 'خطا'],
+      ['آخرین پشتیبان دیتابیس', r.backup ? `${r.backup.name} · ${fmtBytes(r.backup.size_bytes)} · ${ago(r.backup.modified_at)}` : 'پشتیبانی کنار دیتابیس پیدا نشد'],
     ].forEach(([k, v]) => {
       const kv = el('div', 'adm-kv');
       kv.append(el('span', '', k), el('strong', '', v));
-      c1.append(kv);
+      resCard.append(kv);
     });
-    hGrid.append(c1);
-    panel.append(hGrid);
+    panel.append(resCard);
+
+    // --- Services with last-success times ---
+    const svcCard = el('div', 'adm-card');
+    svcCard.append(el('h3', 'adm-card-title', 'سرویس‌ها و آخرین موفقیت'));
+    const svcWrap = el('div', 'adm-table-wrap');
+    const svcTbl = el('table', 'adm-table');
+    const svcHead = el('tr');
+    ['سرویس', 'وضعیت', 'جزئیات', 'آخرین موفقیت', 'آخرین خطا'].forEach((t) => svcHead.append(el('th', '', t)));
+    const svcThead = el('thead');
+    svcThead.append(svcHead);
+    svcTbl.append(svcThead);
+    const svcBody = el('tbody');
+    (h.services || []).forEach((svc) => {
+      const tr = el('tr');
+      const okTd = el('td');
+      okTd.append(el('span', `adm-tag ${svc.ok ? 'ok' : 'bad'}`, svc.ok ? 'سالم' : 'نیازمند توجه'));
+      tr.append(
+        el('td', '', svc.label),
+        okTd,
+        el('td', '', svc.detail || '—'),
+        el('td', '', svc.last_success_at ? ago(svc.last_success_at) : 'ثبت نشده'),
+        el('td', '', svc.last_error || '—'),
+      );
+      svcBody.append(tr);
+    });
+    svcTbl.append(svcBody);
+    svcWrap.append(svcTbl);
+    svcCard.append(svcWrap);
+    panel.append(svcCard);
 
     // Bot account: connected ONCE here by the owner; every streamer
     // shares it. Streamers never see this step anywhere.
@@ -758,43 +832,98 @@
     botCard.append(botActions);
     panel.append(botCard);
 
-    // Logs card
+    // Logs card: Persian categories, 24h summary chips, grouped repeats.
     const logsCard = el('div', 'adm-card');
     const lHead = el('div', 'adm-sec-head');
     lHead.append(el('h3', 'adm-card-title', 'لاگ سیستم و خطاهای اخیر'));
     const lvlSel = el('select', 'adm-select adm-select-sm');
-    [['', 'همه سطوح'], ['error', 'فقط خطا (error)'], ['warn', 'هشدار (warn)'], ['info', 'اطلاعات (info)']].forEach(([v, l]) => {
+    [['', 'همه سطوح'], ['error', 'فقط خطا'], ['warn', 'هشدار'], ['info', 'اطلاعات']].forEach(([v, l]) => {
       const o = el('option', '', l);
       o.value = v;
       if (v === healthState.level) o.selected = true;
       lvlSel.append(o);
     });
+    lvlSel.setAttribute('aria-label', 'سطح لاگ');
     lvlSel.addEventListener('change', () => {
       healthState.level = lvlSel.value;
       healthState.logPage = 1;
       renderHealth();
     });
-    lHead.append(lvlSel);
+    const catSel = el('select', 'adm-select adm-select-sm');
+    const allCat = el('option', '', 'همه دسته‌ها');
+    allCat.value = '';
+    catSel.append(allCat);
+    (logs.categories || []).forEach((cat) => {
+      const o = el('option', '', cat.label);
+      o.value = cat.key;
+      if (cat.key === healthState.category) o.selected = true;
+      catSel.append(o);
+    });
+    catSel.setAttribute('aria-label', 'دسته لاگ');
+    catSel.addEventListener('change', () => {
+      healthState.category = catSel.value;
+      healthState.logPage = 1;
+      renderHealth();
+    });
+    const groupWrap = el('label', 'adm-check');
+    const groupIn = el('input');
+    groupIn.type = 'checkbox';
+    groupIn.checked = healthState.group;
+    groupWrap.append(groupIn, el('span', '', 'گروه‌بندی تکراری‌ها'));
+    groupIn.addEventListener('change', () => {
+      healthState.group = groupIn.checked;
+      healthState.logPage = 1;
+      renderHealth();
+    });
+    const filters = el('div', 'adm-row-actions');
+    filters.append(catSel, lvlSel, groupWrap);
+    lHead.append(filters);
     logsCard.append(lHead);
+
+    const summary = logs.summary_24h || {};
+    const chips = el('div', 'adm-chip-row');
+    Object.entries(summary).filter(([, v]) => v.total > 0).forEach(([key, v]) => {
+      const chip = el('button', `adm-chip${healthState.category === key ? ' active' : ''}`,
+        `${v.label}: ${fmt(v.total)}${v.error ? ` (${fmt(v.error)} خطا)` : ''}`);
+      chip.type = 'button';
+      chip.title = '۲۴ ساعت گذشته — برای فیلتر کلیک کنید';
+      chip.addEventListener('click', () => {
+        healthState.category = healthState.category === key ? '' : key;
+        healthState.logPage = 1;
+        renderHealth();
+      });
+      chips.append(chip);
+    });
+    if (chips.childNodes.length) {
+      logsCard.append(el('p', 'adm-sub', 'خلاصه ۲۴ ساعت گذشته:'), chips);
+    }
 
     const lWrap = el('div', 'adm-table-wrap');
     const lTbl = el('table', 'adm-table');
     const lHeadRow = el('tr');
-    ['سطح', 'بخش', 'پیام', 'زمان'].forEach((t) => lHeadRow.append(el('th', '', t)));
-    lTbl.append(el('thead', '', ''));
-    lTbl.firstChild.append(lHeadRow);
+    ['سطح', 'دسته / بخش', 'پیام', 'تکرار', 'آخرین زمان'].forEach((t) => lHeadRow.append(el('th', '', t)));
+    const lThead = el('thead');
+    lThead.append(lHeadRow);
+    lTbl.append(lThead);
     const lBody = el('tbody');
     (logs.items || []).forEach((r) => {
       const tr = el('tr');
       const lvlTd = el('td');
-      lvlTd.append(el('span', `adm-tag ${r.level === 'error' ? 'bad' : r.level === 'warn' ? 'warn' : 'ok'}`, r.level));
-      tr.append(lvlTd, el('td', 'ltr', r.source), el('td', '', r.message), el('td', '', ago(r.created_at)));
+      lvlTd.append(el('span', `adm-tag ${r.level === 'error' ? 'bad' : r.level === 'warn' ? 'warn' : 'ok'}`, r.level_label || r.level));
+      const catTd = el('td');
+      catTd.append(el('div', '', r.category_label || 'سایر'), el('small', 'adm-sub', r.source_label || r.source));
+      const countTd = el('td');
+      if (r.count > 1) countTd.append(el('span', 'adm-tag warn', `${fmt(r.count)} بار`));
+      else countTd.textContent = '۱ بار';
+      const timeTd = el('td', '', ago(r.last_at || r.created_at));
+      if (r.count > 1 && r.first_at) timeTd.title = `از ${ago(r.first_at)} تا ${ago(r.last_at)}`;
+      tr.append(lvlTd, catTd, el('td', '', r.message), countTd, timeTd);
       lBody.append(tr);
     });
     if (!logs.items.length) {
       const tr = el('tr');
-      const td = el('td', '', 'لاگی ثبت نشده است');
-      td.colSpan = 4;
+      const td = el('td', '', 'لاگی با این فیلتر ثبت نشده است');
+      td.colSpan = 5;
       tr.append(td);
       lBody.append(tr);
     }
@@ -1622,6 +1751,170 @@
     panel.append(listCard);
   }
 
+  // ---------- Global settings: TOTP (QR drawn in-browser) + announcement ----------
+
+  async function renderSettings() {
+    const panel = PANELS.settings();
+    clearNode(panel);
+    const head = el('div', 'adm-sec-head');
+    head.append(el('h2', '', 'تنظیمات سراسری'));
+    head.append(el('p', 'adm-sub', 'امنیت ورود مالک و اعلان بالای سایت.'));
+    panel.append(head);
+
+    const [totpStatus, announcement] = await Promise.all([
+      adminApi('/totp/status'),
+      adminApi('/site-announcement').catch(() => ({ item: null })),
+    ]);
+
+    // --- TOTP card ---
+    const card = el('div', 'adm-card');
+    card.append(el('h3', 'adm-card-title', 'ورود دومرحله‌ای (Google Authenticator)'));
+    const statusKv = el('div', 'adm-kv');
+    statusKv.append(
+      el('span', '', 'وضعیت'),
+      el('strong', '', totpStatus.enabled
+        ? `فعال${totpStatus.enabled_at ? ` از ${ago(totpStatus.enabled_at)}` : ''} · کد بازیابی باقی‌مانده: ${fmt(totpStatus.recovery_left)}`
+        : 'غیرفعال — ورود فقط با کلید مالک است'),
+    );
+    card.append(statusKv);
+    const body = el('div', 'adm-totp-body');
+    card.append(body);
+    panel.append(card);
+
+    const codeInput = () => {
+      const input = el('input', 'adm-input ltr adm-totp-code');
+      input.type = 'text';
+      input.inputMode = 'numeric';
+      input.autocomplete = 'one-time-code';
+      input.placeholder = 'کد ۶ رقمی Authenticator';
+      return input;
+    };
+
+    if (!totpStatus.enabled) {
+      const startBtn = el('button', 'btn primary', 'شروع راه‌اندازی و نمایش QR');
+      startBtn.type = 'button';
+      body.append(el('p', 'adm-sub', 'با Google Authenticator کد QR را اسکن کنید، بعد کد ۶ رقمی را برای فعال‌سازی وارد کنید. QR همین‌جا در مرورگر شما ساخته می‌شود و کلید به هیچ سرویسی فرستاده نمی‌شود.'));
+      body.append(startBtn);
+      startBtn.addEventListener('click', async () => {
+        startBtn.disabled = true;
+        try {
+          const setup = await adminApi('/totp/setup', { method: 'POST', body: {} });
+          clearNode(body);
+          const qrWrap = el('div', 'adm-qr-wrap');
+          const canvas = document.createElement('canvas');
+          canvas.className = 'adm-qr';
+          canvas.setAttribute('role', 'img');
+          canvas.setAttribute('aria-label', 'کد QR راه‌اندازی ورود دومرحله‌ای');
+          qrWrap.append(canvas);
+          body.append(qrWrap);
+          if (window.QRCode?.toCanvas) {
+            await window.QRCode.toCanvas(canvas, setup.otpauth, { width: 232, margin: 2, errorCorrectionLevel: 'M' });
+          } else {
+            qrWrap.append(el('p', 'adm-sub', 'ساخت QR در مرورگر ممکن نشد؛ کلید زیر را دستی در Authenticator وارد کنید.'));
+          }
+          const secretRow = el('div', 'adm-kv');
+          secretRow.append(el('span', '', 'کلید دستی'), el('strong', 'ltr', setup.secret));
+          body.append(secretRow);
+          const input = codeInput();
+          const enableBtn = el('button', 'btn primary', 'فعال‌سازی ورود دومرحله‌ای');
+          enableBtn.type = 'button';
+          const row = el('div', 'adm-row-actions');
+          row.append(input, enableBtn);
+          body.append(row);
+          input.focus();
+          enableBtn.addEventListener('click', async () => {
+            enableBtn.disabled = true;
+            try {
+              const res = await adminApi('/totp/enable', { method: 'POST', body: { totp_code: input.value.trim() } });
+              clearNode(body);
+              body.append(el('p', 'adm-sub', 'ورود دومرحله‌ای فعال شد. این کدهای بازیابی را همین حالا جایی امن نگه دارید؛ دوباره نمایش داده نمی‌شوند و هرکدام فقط یک بار کار می‌کند:'));
+              const list = el('pre', 'adm-preview ltr', (res.recovery_codes || []).join('\n'));
+              body.append(list);
+              const copyBtn = el('button', 'btn sm ghost', 'کپی کدهای بازیابی');
+              copyBtn.type = 'button';
+              copyBtn.addEventListener('click', () => window.PB.copyText((res.recovery_codes || []).join('\n'), 'کدهای بازیابی'));
+              const doneBtn = el('button', 'btn sm primary', 'نگه داشتم');
+              doneBtn.type = 'button';
+              doneBtn.addEventListener('click', () => renderSettings());
+              const actions = el('div', 'adm-row-actions');
+              actions.append(copyBtn, doneBtn);
+              body.append(actions);
+              toast('ورود دومرحله‌ای فعال شد');
+            } catch (e) {
+              enableBtn.disabled = false;
+              toast(e.message || 'کد درست نیست', true);
+            }
+          });
+        } catch (e) {
+          startBtn.disabled = false;
+          toast(e.message || 'شروع راه‌اندازی ناموفق بود', true);
+        }
+      });
+    } else {
+      body.append(el('p', 'adm-sub', 'برای خاموش‌کردن، کد فعلی Authenticator را وارد کنید.'));
+      const input = codeInput();
+      const disableBtn = el('button', 'btn danger-ghost', 'خاموش‌کردن ورود دومرحله‌ای');
+      disableBtn.type = 'button';
+      const row = el('div', 'adm-row-actions');
+      row.append(input, disableBtn);
+      body.append(row);
+      disableBtn.addEventListener('click', async () => {
+        const ok = await confirmDialog({ title: 'خاموش‌کردن ورود دومرحله‌ای', desc: 'بعد از این، ورود به پنل فقط با کلید مالک انجام می‌شود.' });
+        if (!ok) return;
+        disableBtn.disabled = true;
+        try {
+          await adminApi('/totp/disable', { method: 'POST', body: { totp_code: input.value.trim() } });
+          toast('ورود دومرحله‌ای خاموش شد');
+          renderSettings();
+        } catch (e) {
+          disableBtn.disabled = false;
+          toast(e.message || 'کد درست نیست', true);
+        }
+      });
+    }
+
+    // --- Site announcement card ---
+    const annCard = el('div', 'adm-card');
+    annCard.append(el('h3', 'adm-card-title', 'اعلان بالای سایت'));
+    const item = announcement.item || {};
+    const titleIn = el('input', 'adm-input');
+    titleIn.placeholder = 'عنوان اعلان';
+    titleIn.value = item.title || '';
+    const msgIn = el('textarea', 'adm-textarea');
+    msgIn.placeholder = 'متن اعلان';
+    msgIn.value = item.message || '';
+    const activeWrap = el('label', 'adm-check');
+    const activeIn = el('input');
+    activeIn.type = 'checkbox';
+    activeIn.checked = item.active !== false;
+    activeWrap.append(activeIn, el('span', '', 'نمایش اعلان در سایت'));
+    const saveBtn = el('button', 'btn primary', 'ذخیره اعلان');
+    saveBtn.type = 'button';
+    saveBtn.addEventListener('click', async () => {
+      saveBtn.disabled = true;
+      try {
+        await adminApi('/site-announcement', {
+          method: 'PUT',
+          body: { title: titleIn.value.trim(), message: msgIn.value.trim(), active: activeIn.checked },
+        });
+        toast('اعلان سایت ذخیره شد');
+      } catch (e) {
+        toast(e.message || 'ذخیره اعلان ناموفق بود', true);
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+    const form = el('div', 'adm-form-grid');
+    const wrapField = (lbl, input, cls = '') => {
+      const d = el('div', cls);
+      d.append(el('label', 'adm-label', lbl), input);
+      return d;
+    };
+    form.append(wrapField('عنوان', titleIn), wrapField('متن', msgIn, 'adm-form-full'), activeWrap, saveBtn);
+    annCard.append(form);
+    panel.append(annCard);
+  }
+
   async function renderTab(tab) {
     activeTab = tab;
     $$('.adm-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
@@ -1640,6 +1933,7 @@
       else if (tab === 'support') await renderSupport();
       else if (tab === 'bugs') await renderBugs();
       else if (tab === 'plans') await renderPlans();
+      else if (tab === 'settings') await renderSettings();
     } catch (e) {
       if (e.status !== 403) toast(e.message || 'خطا در بارگذاری بخش', true);
     }
@@ -1678,15 +1972,21 @@
       const btn = $('#loginSubmitBtn');
       btn.disabled = true;
       try {
-        const res = await adminApi('/login', { method: 'POST', body: { admin_key: key } });
+        const totpCode = ($('#totpInput')?.value || '').trim();
+        const res = await adminApi('/login', { method: 'POST', body: { admin_key: key, totp_code: totpCode } });
         adminToken = res.token || '';
         $('#adminKeyInput').value = '';
+        if ($('#totpInput')) $('#totpInput').value = '';
         showShell(res.actor || 'مالک سایت');
         adminApi('/bug-reports?status=open&limit=1')
           .then((d) => updateBugsBadge(d.open_count || 0))
           .catch(() => {});
         await renderTab('overview');
       } catch (err) {
+        if (err.code === 'totp_required') {
+          $('#totpField').hidden = false;
+          $('#totpInput').focus();
+        }
         errBox.textContent = err.message || 'دسترسی نداری';
         errBox.hidden = false;
       } finally {

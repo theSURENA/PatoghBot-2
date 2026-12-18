@@ -7,7 +7,7 @@
   <title>پنل مدیریت مالک — PatoghBot</title>
   <link rel="icon" type="image/png" href="/img/logo.png">
   <link rel="stylesheet" href="/css/app.css?v=19">
-  <link rel="stylesheet" href="/css/admin.css?v=6">
+  <link rel="stylesheet" href="/css/admin.css?v=7">
 </head>
 <body class="adm-body">
   <main id="gateView" class="adm-gate">
@@ -23,6 +23,10 @@
       <form id="loginForm" class="adm-gate-form" autocomplete="off">
         <label class="adm-label" for="adminKeyInput">کلید مالک (ADMIN_KEY)</label>
         <input id="adminKeyInput" class="adm-input ltr" type="password" name="admin_key" placeholder="کلید محرمانه مالک را وارد کنید" required autocomplete="current-password">
+        <div id="totpField" hidden>
+          <label class="adm-label" for="totpInput">کد Google Authenticator یا کد بازیابی</label>
+          <input id="totpInput" class="adm-input ltr" type="text" name="totp_code" inputmode="numeric" autocomplete="one-time-code" placeholder="کد ۶ رقمی">
+        </div>
         <div id="gateNotice" class="adm-alert ok" role="status" hidden></div>
         <div id="gateError" class="adm-alert bad" role="alert" hidden>دسترسی نداری</div>
         <button id="loginSubmitBtn" class="btn primary full" type="submit">ورود به پنل مالک</button>
@@ -59,6 +63,7 @@
         <button type="button" class="adm-tab" data-tab="support">پشتیبانی و راهنما</button>
         <button type="button" class="adm-tab" data-tab="bugs" id="bugsTabBtn">گزارش‌های باگ</button>
         <button type="button" class="adm-tab" data-tab="plans">پلن‌ها</button>
+        <button type="button" class="adm-tab" data-tab="settings">تنظیمات سراسری</button>
       </nav>
 
       <section class="adm-main" aria-live="polite">
@@ -73,6 +78,7 @@
         <div id="panelSupport" class="adm-panel" hidden></div>
         <div id="panelBugs" class="adm-panel" hidden></div>
         <div id="panelPlans" class="adm-panel" hidden></div>
+        <div id="panelSettings" class="adm-panel" hidden></div>
       </section>
     </div>
   </div>
@@ -90,6 +96,7 @@
   </div>
 
   <script src="/js/common.js?v=14"></script>
-  <script src="/js/admin.js?v=7"></script>
+  <script src="/js/vendor/qrcode.min.js?v=1"></script>
+  <script src="/js/admin.js?v=8"></script>
 </body>
 </html>

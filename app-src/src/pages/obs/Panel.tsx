@@ -47,7 +47,7 @@ export default function Panel() {
   const m=state?.metrics,p=state?.platform,i=inventory;
   const button=(title:string,type:string,props={},ask=false)=><button className={btn} onClick={()=>send({type,...props},ask?title+' انجام شود؟':undefined)}>{title}</button>;
   const metrics=[
-    ['بیت‌ریت · kbps',fmt(m?.kbps)],['فریم افتاده',fmt(m?.dropped)],['FPS',fmt(m?.fps)],['CPU ٪',fmt(m?.cpu)],
+    ['بیت‌ریت OBS · kbps',fmt(m?.kbps)],['فریم افتاده',fmt(m?.dropped)],['FPS',fmt(m?.fps)],['CPU ٪',fmt(m?.cpu)],
     ['مدت پخش',m?.duration==null?'—':[Math.floor(m.duration/3600000),Math.floor(m.duration/60000)%60,Math.floor(m.duration/1000)%60].map(n=>String(n).padStart(2,'0')).join(':')],
     ['تأخیر تقریبی چت تا سرور',state?.chatMs==null?'—':fmt(state.chatMs)+' ms'],
     ['کیک',!p?'نامشخص':p.is_live?'زنده · '+fmt(p.viewers)+' بیننده':'آفلاین'],
@@ -66,6 +66,7 @@ export default function Panel() {
         <small>{name}</small><strong className="block text-lg"><bdi>{value}</bdi></strong>
       </div>)}</div>
       {p && <small>آخرین وضعیت کیک · {new Date(p.updated_at).toLocaleString('fa-IR')}</small>}
+      <small className="block">کیک بیت‌ریت پخش نمی‌دهد؛ بیت‌ریت از خروجی OBS اندازه‌گیری می‌شود و تأخیر چت تخمینی است.</small>
       <details className="space-y-3" open={!state?.connected}>
         <summary className="cursor-pointer">رابط خصوصی رایانهٔ پخش</summary>
         <p>لینک را در مرورگر رایانهٔ OBS با همین حساب باز کنید و آن برگه را باز نگه دارید. فرمان‌ها را از اینجا یا گوشی بفرستید. لینک و رمز را روی استریم نمایش ندهید.</p>

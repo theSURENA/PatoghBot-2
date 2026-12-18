@@ -435,8 +435,8 @@
         pairCountdown = setInterval(tick, 1000);
         pairPoll = setInterval(async () => {
           try {
-            const cs = await PB.api('/chat/status');
-            if (cs.mod_status === 'verified') {
+            const cs = await PB.api('/mod-code');
+            if (cs.verified) {
               stopPairTimers();
               setStatus('#modStatus', 'ok', 'مادریتور تایید شد');
               applyModVisual('verified');
@@ -446,7 +446,7 @@
               renderWizard(real.setup);
             }
           } catch { /* keep polling; the next tick retries */ }
-        }, 15000);
+        }, 3000);
       };
       if (pairNewBtn) {
         pairNewBtn.onclick = async () => {

@@ -38,7 +38,7 @@ function routes(api,wrap) {
   });
   api.get('/obs/status',(req,res)=>{
     const c=req.channel.id;
-    const st=db.prepare('SELECT is_live,viewers,updated_at FROM live_state WHERE channel_id=?').get(c);
+    const st=db.prepare('SELECT is_live,viewers,started_at,title,updated_at FROM live_state WHERE channel_id=?').get(c);
     res.json({...obs.status(c),chatMs:health.delay(c),platform:st?.updated_at ? st : null});
   });
   api.get('/obs/inventory',wrap(async(req,res)=>{

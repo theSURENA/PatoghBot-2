@@ -24,6 +24,8 @@ const support = require('./support');
 const { hasAccessClaim, publicCopy } = require('./public-copy');
 const secrets = require('./secrets');
 const totp = require('./totp');
+const systemHealth = require('./system-health');
+const logCategories = require('./log-categories');
 
 const router = express.Router();
 const ADMIN_SESSION_TTL_MS = 12 * 3600e3;
@@ -175,7 +177,7 @@ router.post('/api/logout', requireAdmin, (req, res) => {
 
 // Protect everything below with requireAdmin
 router.use('/api', requireAdmin);
-router.get('/api/totp/status',(req,res)=>{const r=totpRow();res.json({enabled:!!r?.secret,pending:!!r?.pending_secret,recovery_left:r?.recovery_hashes?JSON.parse(r.recovery_hashes).length:0});});
+router.get('/api/totp/status',(req,res)=>{const r=totpRow();res.json({enabled:!!r?.secret,pending:!!r?.pending_secret,recovery_left:r?.recovery_hashes?JSON.parse(r.recovery_hashes).length:0,enabled_at:r?.enabled_at||null});});
 router.post('/api/totp/setup',(req,res)=>{const secret=totp.generateSecret();db.prepare('INSERT INTO admin_totp(id,pending_secret) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET pending_secret=excluded.pending_secret').run(secrets.seal(secret));const label=encodeURIComponent('PatoghBot Admin');res.json({secret,otpauth:`otpauth://totp/${label}?secret=${secret}&issuer=PatoghBot&digits=6&period=30`});});
 router.post('/api/totp/enable',(req,res)=>{const r=totpRow();if(!r?.pending_secret)return res.status(400).json({error:'no_pending',message:'اول راه‌اندازی را شروع کنید'});let secret;try{secret=secrets.open(r.pending_secret);}catch{return res.status(500).json({error:'sealed'});}if(!totp.verify(secret,req.body?.totp_code))return res.status(401).json({error:'bad_code',message:'کد Authenticator درست نیست'});const recovery=Array.from({length:8},()=>crypto.randomBytes(5).toString('hex').toUpperCase().replace(/(.{5})/,'$1-'));db.prepare('UPDATE admin_totp SET secret=?,pending_secret=NULL,recovery_hashes=?,enabled_at=? WHERE id=1').run(secrets.seal(secret),JSON.stringify(recovery.map(c=>hashToken(c))),Date.now());adminStore.recordAudit(req.adminActor,'totp_enabled','admin','ورود دومرحله‌ای فعال شد',clientIp(req));res.json({ok:true,recovery_codes:recovery});});
 router.post('/api/totp/disable',(req,res)=>{const r=totpRow();let ok=false;try{ok=r?.secret&&totp.verify(secrets.open(r.secret),req.body?.totp_code);}catch{}if(!ok)return res.status(401).json({error:'bad_code',message:'کد Authenticator درست نیست'});db.prepare('DELETE FROM admin_totp WHERE id=1').run();res.json({ok:true});});
@@ -591,16 +593,45 @@ router.delete('/api/commands/:id', (req, res) => {
 
 router.get('/api/health', (req, res) => {
   let dbOk = true;
-  let dbSizeKb = 0;
+  let dbSizeBytes = 0;
+  let walSizeBytes = 0;
   try {
     db.prepare('SELECT 1').get();
-    if (fs.existsSync(config.dbPath)) dbSizeKb = Math.round(fs.statSync(config.dbPath).size / 1024);
+    if (fs.existsSync(config.dbPath)) dbSizeBytes = fs.statSync(config.dbPath).size;
+    if (fs.existsSync(config.dbPath + '-wal')) walSizeBytes = fs.statSync(config.dbPath + '-wal').size;
   } catch {
     dbOk = false;
   }
   const botAcc = botAccount.getRow(db);
-  const donofaTotal = db.prepare('SELECT COUNT(*) AS n FROM donofa_keys').get().n;
-  const donofaLiveCount = db.prepare('SELECT channel_id FROM donofa_keys').all().filter((r) => donofa.statusOf(r.channel_id).status === 'connected').length;
+  const donofaRows = db.prepare('SELECT channel_id FROM donofa_keys').all();
+  const donofaStatuses = donofaRows.map((r) => donofa.statusOf(r.channel_id));
+  const donofaLiveCount = donofaStatuses.filter((s) => s.status === 'connected').length;
+  const donofaLastSync = Math.max(0, ...donofaStatuses.map((s) => Number(s.last_sync_at) || 0)) || null;
+  const chatWs = kickChat.status();
+  const tg = telegram.botStatus();
+  const supportStatus = support.getSupportStatus();
+  const resources = systemHealth.collectResources({ dbPath: config.dbPath });
+  const maxAt = (sql) => { try { return db.prepare(sql).get()?.at || null; } catch { return null; } };
+  const lastChatAt = maxAt('SELECT MAX(created_at) AS at FROM chat_messages');
+  const lastWebhookAt = maxAt('SELECT MAX(created_at) AS at FROM processed_webhooks');
+  const lastDonationAt = maxAt('SELECT MAX(created_at) AS at FROM donations');
+  const directoryLastSuccess = maxAt('SELECT MAX(last_success_at) AS at FROM directory_sync_state');
+  const directoryError = (() => { try { return db.prepare("SELECT last_error FROM directory_sync_state WHERE last_error IS NOT NULL ORDER BY last_attempt_at DESC LIMIT 1").get()?.last_error || null; } catch { return null; } })();
+
+  // One row per service: honest ok/detail plus the last time it
+  // demonstrably worked (null = never / not recorded, never invented).
+  const services = [
+    { key: 'database', label: 'دیتابیس', ok: dbOk, detail: dbOk ? 'پاسخ می‌دهد' : 'پاسخ نمی‌دهد', last_success_at: dbOk ? Date.now() : null, last_error: null },
+    { key: 'kick_chat', label: 'شنود چت کانال‌ها', ok: chatWs.connected, detail: chatWs.connected ? `${chatWs.subscribed_rooms} روم متصل` : 'متصل نیست', last_success_at: lastChatAt, last_error: null },
+    { key: 'webhook', label: 'وب‌هوک رویدادها', ok: Boolean(lastWebhookAt), detail: lastWebhookAt ? 'رویداد دریافت شده' : 'هنوز رویدادی ثبت نشده', last_success_at: lastWebhookAt, last_error: null },
+    { key: 'bot_account', label: 'حساب PATOGHbot', ok: Boolean(botAcc?.access_token), detail: botAcc?.access_token ? `@${botAcc.username}` : 'متصل نیست', last_success_at: botAcc?.updated_at || null, last_error: null },
+    { key: 'telegram', label: 'ربات تلگرام', ok: tg.configured && !tg.last_poll_error, detail: tg.configured ? `@${tg.username || 'bot'} · ${tg.linked_channels} کانال` : 'تنظیم‌نشده', last_success_at: tg.last_poll_ok_at || null, last_error: tg.last_poll_error || null },
+    { key: 'donofa', label: 'دونوفا', ok: donofaLiveCount > 0, detail: `${donofaLiveCount} از ${donofaRows.length} کانال زنده`, last_success_at: donofaLastSync, last_error: donofaStatuses.find((s) => s.error)?.error || null },
+    { key: 'donations', label: 'ثبت دونیشن', ok: Boolean(lastDonationAt), detail: lastDonationAt ? 'دونیشن ثبت شده' : 'هنوز دونیشنی ثبت نشده', last_success_at: lastDonationAt, last_error: null },
+    { key: 'directory', label: 'دایرکتوری استریمرها', ok: Boolean(directoryLastSuccess) && !directoryError, detail: directoryError ? 'آخرین همگام‌سازی خطا داشت' : 'همگام‌سازی انجام شده', last_success_at: directoryLastSuccess, last_error: directoryError },
+    { key: 'support', label: 'پشتیبانی هوشمند', ok: supportStatus.ai_configured, detail: supportStatus.ai_configured ? 'کلید هوش مصنوعی تنظیم است' : 'کلید تنظیم نشده', last_success_at: supportStatus.last_ok || null, last_error: supportStatus.last_error ? `${supportStatus.last_error.model || ''} ${supportStatus.last_error.status || ''}`.trim() : null },
+    { key: 'backup', label: 'پشتیبان دیتابیس', ok: Boolean(resources.backup), detail: resources.backup ? resources.backup.name : 'پشتیبانی کنار دیتابیس پیدا نشد', last_success_at: resources.backup?.modified_at || null, last_error: null },
+  ];
 
   res.json({
     server: {
@@ -609,9 +640,13 @@ router.get('/api/health', (req, res) => {
       memory_mb: Math.round(process.memoryUsage().rss / 1048576),
       node: process.version,
     },
+    resources,
+    services,
     database: {
       ok: dbOk,
-      size_kb: dbSizeKb,
+      size_kb: Math.round(dbSizeBytes / 1024),
+      size_bytes: dbSizeBytes,
+      wal_size_bytes: walSizeBytes,
       wal: true,
     },
     kick: {
@@ -625,14 +660,15 @@ router.get('/api/health', (req, res) => {
         durable_env: Boolean(botAccount.envBot()),
         env_name: botAccount.ENV_NAME,
       } : { configured: false, durable_env: Boolean(botAccount.envBot()), env_name: botAccount.ENV_NAME },
-      chat_ws: kickChat.status(),
+      chat_ws: chatWs,
     },
-    telegram: telegram.botStatus(),
+    telegram: tg,
     donofa: {
-      configured_channels: donofaTotal,
+      configured_channels: donofaRows.length,
       connected_channels: donofaLiveCount,
+      last_sync_at: donofaLastSync,
     },
-    support: support.getSupportStatus(),
+    support: supportStatus,
   });
 });
 
@@ -669,19 +705,51 @@ router.post('/api/bot-connect/start', (req, res) => {
 router.get('/api/logs', (req, res) => {
   const level = ['info', 'warn', 'error'].includes(req.query.level) ? req.query.level : null;
   const channel = Number(req.query.channel_id) || null;
+  const category = logCategories.CATEGORIES[req.query.category] ? req.query.category : null;
+  const grouped = req.query.group !== '0';
   const limit = Math.min(Math.max(1, Number(req.query.limit) || 20), 100);
   const page = Math.max(1, Number(req.query.page) || 1);
+  // Category filter = its source list; 'other' = everything unmapped.
+  const catSources = category && category !== 'other' ? logCategories.sourcesOf(category) : null;
+  const knownSources = Object.values(logCategories.CATEGORIES).flatMap((c) => c.sources);
+  let catSql = '';
+  let catParams = [];
+  if (catSources?.length) {
+    catSql = ` AND source IN (${catSources.map(() => '?').join(',')})`;
+    catParams = catSources;
+  } else if (category === 'other') {
+    catSql = ` AND source NOT IN (${knownSources.map(() => '?').join(',')})`;
+    catParams = knownSources;
+  }
+  const where = `WHERE (? IS NULL OR level = ?) AND (? IS NULL OR channel_id = ?)${catSql}`;
+  const whereParams = [level, level, channel, channel, ...catParams];
 
-  const total = db.prepare('SELECT COUNT(*) AS n FROM logs WHERE (? IS NULL OR level = ?) AND (? IS NULL OR channel_id = ?)')
-    .get(level, level, channel, channel).n;
+  const total = db.prepare(`SELECT COUNT(*) AS n FROM logs ${where}`).get(...whereParams).n;
+  // Grouping folds repeats within a wider window, then pages the groups.
+  const fetchLimit = grouped ? Math.min(limit * 10, 500) : limit;
   const pages = Math.max(1, Math.ceil(total / limit));
   const curPage = Math.min(page, pages);
-  const offset = (curPage - 1) * limit;
+  const offset = grouped ? 0 : (curPage - 1) * limit;
+  const rows = db.prepare(`SELECT id, level, source, channel_id, message, created_at FROM logs
+    ${where} ORDER BY id DESC LIMIT ? OFFSET ?`).all(...whereParams, fetchLimit, offset);
+  const allItems = grouped ? logCategories.groupLogs(rows) : rows.map((r) => ({ ...logCategories.decorate(r), count: 1, first_at: r.created_at, last_at: r.created_at }));
+  const items = grouped ? allItems.slice((curPage - 1) * limit, curPage * limit) : allItems;
 
-  const items = db.prepare(`SELECT id, level, source, channel_id, message, created_at FROM logs
-    WHERE (? IS NULL OR level = ?) AND (? IS NULL OR channel_id = ?) ORDER BY id DESC LIMIT ? OFFSET ?`)
-    .all(level, level, channel, channel, limit, offset);
-  res.json({ items, total, page: curPage, limit, pages });
+  // 24h summary per Persian category + level for the filter chips.
+  const since = Date.now() - 86400e3;
+  const summaryRows = db.prepare('SELECT level, source, COUNT(*) AS n FROM logs WHERE created_at >= ? GROUP BY level, source').all(since);
+  const summary = {};
+  for (const [key, cat] of Object.entries(logCategories.CATEGORIES)) summary[key] = { label: cat.label, total: 0, error: 0, warn: 0, info: 0 };
+  for (const r of summaryRows) {
+    const bucket = summary[logCategories.categoryOf(r.source)];
+    bucket.total += r.n;
+    if (bucket[r.level] != null) bucket[r.level] += r.n;
+  }
+  res.json({
+    items, total, page: curPage, limit, pages, grouped,
+    categories: Object.entries(logCategories.CATEGORIES).map(([key, cat]) => ({ key, label: cat.label })),
+    summary_24h: summary,
+  });
 });
 
 router.get('/api/audit', (req, res) => {

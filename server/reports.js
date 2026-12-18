@@ -176,14 +176,16 @@ function searchReports(channelId, { type = 'donations', from = 0, to = 0, q: que
   const like = `%${needle.replace(/[%_\\]/g, '\\$&')}%`;
   let rows = [];
   if (t === 'donations') {
-    rows = db.prepare(`SELECT id, donor, amount, message, created_at FROM donations
+    rows = db.prepare(`SELECT id, donor, amount, message, created_at, currency, original_amount, rate_toman, rate_at, rate_source FROM donations
       WHERE channel_id = ? AND created_at >= ? AND created_at <= ?
       AND (? = '' OR donor LIKE ? ESCAPE '\\' OR COALESCE(message, '') LIKE ? ESCAPE '\\')
       ORDER BY created_at DESC LIMIT ?`).all(channelId, fromMs, toMs, needle, like, like, lim)
       .map((r) => ({
         id: r.id, at: r.created_at, username: r.donor, amount: r.amount,
-        summary: `${r.donor} — ${r.amount} تومان`,
-        detail: { donor: r.donor, amount: r.amount, message: r.message || '' },
+        summary: `${r.donor} — ${r.currency ? `${r.original_amount} ${r.currency} · حدود ` : ''}${r.amount} تومان`,
+        detail: { donor: r.donor, amount: r.amount, message: r.message || '',
+          ...(r.currency ? { currency: r.currency, original_amount: r.original_amount,
+            rate_toman: r.rate_toman, rate_at: r.rate_at, rate_source: r.rate_source } : {}) },
       }));
   } else if (t === 'events') {
     rows = db.prepare(`SELECT id, type, username, amount, created_at FROM events

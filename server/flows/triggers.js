@@ -110,7 +110,7 @@ function emit(channel, kind, key, data = {}, now = Date.now()) {
     kind === 'chat'
       ? db.prepare(query + 'IN (' + chatKinds + ') AND updated<=?').all(channel, now)
       : db.prepare(query + '=?').all(channel, kind);
-  if (!rows.length) return;
+  if (!rows.length) return { chatQueued: 0 };
   const e = engine.context(channel, data);
   if (kind === 'chat' && rows.some((r) => r.kind === 'first'))
     e.first = !db
@@ -119,10 +119,24 @@ function emit(channel, kind, key, data = {}, now = Date.now()) {
       )
       .get(channel, e.uid, key);
   const matching = rows.filter((row) => match(engine.spec(row).trigger, e));
+  // Report how many queued runs will actually speak in chat, so the
+  // donation settings thank-you can stand down when a flow already
+  // replies (one chat reply per donation). Skipped runs (cooldown,
+  // condition, minimum, target) and non-chat actions do not count.
+  let chatQueued = 0;
   if (matching.length)
     db.transaction(() => {
-      for (const row of matching) engine.enqueue(row, kind + ':' + key, e, now);
+      for (const row of matching) {
+        const runId = engine.enqueue(row, kind + ':' + key, e, now);
+        if (!runId) continue;
+        const run = db.prepare('SELECT status, payload FROM flow_runs WHERE id=?').get(runId);
+        if (run?.status !== 'queued' || !run.payload) continue;
+        try {
+          if (JSON.parse(run.payload).actions.some((a) => a.type === 'chat')) chatQueued += 1;
+        } catch { /* unreadable payload never blocks the event */ }
+      }
     })();
+  return { chatQueued };
 }
 function timers(now = Date.now()) {
   const local = new Date(now + 12600000).toISOString();

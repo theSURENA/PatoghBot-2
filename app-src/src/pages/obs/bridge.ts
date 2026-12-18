@@ -1,3 +1,4 @@
+import {reconnectDelayMs,MAX_CLOUD_RECONNECTS} from './streamStatus';
 type Call = (type:string,data?:any)=>Promise<any>;
 async function digest(text:string) {
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
@@ -67,13 +68,13 @@ async function action(call:Call,a:any) {
 
 export function connect(key:string,port:number,password:string,report:(status:string,call?:Call)=>void) {
   const obs=new WebSocket('ws://127.0.0.1:'+port,'obswebsocket.json');
-  let cloud:WebSocket,closed=false,busy=false,interval:number;
+  let cloud:WebSocket,closed=false,busy=false,interval:number,attempts=0,reconnectTimer:number;
   const replies=new Map<string,(reply?:any)=>void>();
   const timeout=window.setTimeout(()=>stop('زمان اتصال تمام شد. درگاه و رمز OBS را بررسی کنید.'),12000);
   function stop(message='اتصال متوقف شد.') {
     if(closed)return;
     closed=true;
-    clearTimeout(timeout);clearInterval(interval);
+    clearTimeout(timeout);clearInterval(interval);clearTimeout(reconnectTimer);
     cloud?.close();obs.close();
     for(const done of replies.values())done();
     report(message);
@@ -96,7 +97,7 @@ export function connect(key:string,port:number,password:string,report:(status:st
     busy=true;
     try {
       const [s,r,g,v]=await Promise.all([call('GetStreamStatus'),call('GetRecordStatus'),call('GetStats'),call('GetVideoSettings').catch(()=>null)]);
-      if(!closed)cloud.send(JSON.stringify({type:'health',data:{
+      if(!closed && cloud?.readyState===1)cloud.send(JSON.stringify({type:'health',data:{
         live:s.outputActive,reconnecting:s.outputReconnecting,bytes:s.outputBytes,duration:s.outputDuration,
         frames:s.outputTotalFrames,dropped:s.outputSkippedFrames,congestion:s.outputCongestion,record:r.outputActive,paused:r.outputPaused,
         cpu:g.cpuUsage,fps:g.activeFps,target:v?.fpsDenominator?v.fpsNumerator/v.fpsDenominator:undefined,
@@ -113,23 +114,37 @@ export function connect(key:string,port:number,password:string,report:(status:st
         send(1,{rpcVersion:1,eventSubscriptions:68,authentication:a?await digest(await digest(password+a.salt)+a.challenge):undefined});
         password='';
       } else if(op===2) {
-        cloud=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws-flow-obs','pb-obs.'+key);
-        cloud.onclose=()=>stop('ارتباط سایت قطع شد. اعتبار لینک و نشست صاحب کانال را بررسی کنید.');
-        cloud.onopen=()=>{
-          clearTimeout(timeout);report('رابط OBS متصل است. این برگه را باز نگه دارید.',call);
-          sample(); interval=window.setInterval(sample,4000);
+        // The OBS socket stays up across site hiccups: only the cloud
+        // socket reconnects (with backoff). OBS itself is never
+        // auto-reconnected because the password was cleared after Identify.
+        const connectCloud=()=>{
+          if(closed)return;
+          cloud=new WebSocket(location.origin.replace(/^http/,'ws')+'/ws-flow-obs','pb-obs.'+key);
+          cloud.onclose=()=>{
+            if(closed)return;
+            if(obs.readyState!==1 || attempts>=MAX_CLOUD_RECONNECTS)
+              return stop('ارتباط سایت قطع شد. اعتبار لینک و نشست صاحب کانال را بررسی کنید.');
+            report('ارتباط سایت قطع شد؛ در حال اتصال مجدد… این برگه را باز نگه دارید.');
+            reconnectTimer=window.setTimeout(connectCloud,reconnectDelayMs(attempts++));
+          };
+          cloud.onopen=()=>{
+            attempts=0;
+            clearTimeout(timeout);report('رابط OBS متصل است. این برگه را باز نگه دارید.',call);
+            sample(); if(!interval)interval=window.setInterval(sample,4000);
+          };
+          cloud.onmessage=async event=>{
+            const {id,action:a}=JSON.parse(event.data);
+            let ok=false,data;
+            try{
+              const result=await action(call,a);
+              if(a.type==='inventory')data=result;
+              ok=true;
+            }catch{ /* Reject unsupported commands without forwarding local error details. */ }
+            if(!closed && cloud.readyState===1)cloud.send(JSON.stringify({reply:id,ok,data}));
+            if(ok && a.type!=='inventory')sample();
+          };
         };
-        cloud.onmessage=async event=>{
-          const {id,action:a}=JSON.parse(event.data);
-          let ok=false,data;
-          try{
-            const result=await action(call,a);
-            if(a.type==='inventory')data=result;
-            ok=true;
-          }catch{ /* Reject unsupported commands without forwarding local error details. */ }
-          if(!closed)cloud.send(JSON.stringify({reply:id,ok,data}));
-          if(ok && a.type!=='inventory')sample();
-        };
+        connectCloud();
       } else if(op===7) replies.get(d.requestId)?.(d);
       else if(op===5 && cloud?.readyState===1) {
         const scene=d.eventType==='CurrentProgramSceneChanged';

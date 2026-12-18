@@ -2,8 +2,6 @@ const crypto = require('crypto');
 const config = require('./config');
 const db = require('./db');
 const realtime = require('./realtime');
-const bot = require('./bot');
-const { isFeatureEnabled, getSettings: getChannelSettings } = require('./channels');
 const { log } = require('./log');
 const { httpError } = require('./errors');
 const { createDonofaWs } = require('./donofa-ws');
@@ -252,18 +250,27 @@ const unwrap = (d) => {
 const PAID_STATUSES = new Set(['paid', 'success', 'successful', 'completed', 'complete', 'approved', 'done', 'پرداخت‌شده', 'موفق']);
 
 // One donation in any known shape → normalized row, or null when it must
-// not be stored: amount <= 0, unpaid, invisible, or non-Toman currency
-// (never summed as Toman).
+// not be stored: amount <= 0, unpaid, invisible, or an unknown foreign
+// currency (never summed as Toman). A known foreign currency (USD, EUR…)
+// is preserved with its decimal original amount; ingest() converts it to
+// the Toman equivalent at the fresh rate and stores both, so it appears
+// in the donations list like a manual foreign receipt.
 function normalizeDonation(raw) {
   const d = unwrap(raw);
-  const currency = String(d.currency ?? d.currency_code ?? '').trim().toUpperCase();
-  if (currency && currency !== 'IRT' && currency !== 'TOMAN') return null;
+  const fx = require('./foreign');
+  const currency = fx.currencyOf(d.currency ?? d.currency_code);
+  if (currency === undefined) return null;
   const status = d.status ?? d.state ?? d.payment_status;
   if (status !== undefined && status !== null && status !== ''
     && !PAID_STATUSES.has(String(status).trim().toLowerCase())) return null;
   if (d.isVisible === false || d.is_visible === false || d.visible === false) return null;
-  const amount = parseAmount(d.amount ?? d.price ?? d.value ?? d.total);
-  if (!(amount > 0)) return null;
+  const rawAmount = d.amount ?? d.price ?? d.value ?? d.total;
+  const original_amount = currency ? fx.originalAmount(rawAmount) : null;
+  if (currency && !original_amount) return null;
+  // amount is the Toman figure; for foreign rows it is filled in by
+  // ingest() after conversion (0 here means "not converted yet").
+  const amount = currency ? 0 : parseAmount(rawAmount);
+  if (!currency && !(amount > 0)) return null;
   const donorRaw = d.donorName ?? d.donor_name ?? d.name
     ?? (typeof d.donor === 'string' ? d.donor : d.donor?.name ?? d.donor?.username)
     ?? d.username ?? d.user?.name ?? d.user?.username ?? d.payer ?? d.payer_name ?? 'ناشناس';
@@ -277,6 +284,8 @@ function normalizeDonation(raw) {
   return {
     donor,
     amount,
+    currency: currency || null,
+    original_amount,
     message: message ? String(message).slice(0, 300) : null,
     at,
     goalId: goalIdRaw === undefined || goalIdRaw === null || goalIdRaw === '' ? null : String(goalIdRaw),
@@ -287,7 +296,7 @@ function normalizeDonation(raw) {
       // NOTE: this hash differs from the real Donofa id, and from the hash
       // of the same donation seen with its message/time — ingest() therefore
       // fuzzy-matches id-less rows instead of trusting this key alone.
-      ? `h:${crypto.createHash('sha256').update(`${donor}|${amount}|${message || ''}|${at || ''}`).digest('hex')}`
+      ? `h:${crypto.createHash('sha256').update(`${donor}|${currency ? `${original_amount} ${currency}` : amount}|${message || ''}|${at || ''}`).digest('hex')}`
       : String(idRaw),
   };
 }
@@ -380,19 +389,28 @@ async function top(channelId) {
   const s = stateOf(channelId);
   if (s.top && Date.now() - s.topAt < 60e3) return s.top;
   try {
-    s.top = items(await call(apiKey, '/api/v2/donates/top'))
-      .map((raw) => {
-        const d = unwrap(raw);
-        const currency = String(d.currency ?? '').trim().toUpperCase();
-        if (currency && currency !== 'IRT' && currency !== 'TOMAN') return null;
-        const amount = parseAmount(d.amount ?? d.total ?? d.price);
-        if (!(amount > 0)) return null;
-        const name = d.donorName ?? d.donor_name ?? d.name
-          ?? (typeof d.donor === 'string' ? d.donor : d.donor?.name) ?? d.username ?? 'ناشناس';
-        return { name: String(name || 'ناشناس'), amount };
-      })
-      .filter(Boolean)
-      .slice(0, 10);
+    const fx = require('./foreign');
+    const entries = [];
+    for (const raw of items(await call(apiKey, '/api/v2/donates/top'))) {
+      const d = unwrap(raw);
+      const currency = fx.currencyOf(d.currency ?? d.currency_code);
+      if (currency === undefined) continue;
+      const name = d.donorName ?? d.donor_name ?? d.name
+        ?? (typeof d.donor === 'string' ? d.donor : d.donor?.name) ?? d.username ?? 'ناشناس';
+      if (currency) {
+        // Foreign total: show the Toman equivalent, never the raw figure.
+        const original = fx.originalAmount(d.amount ?? d.total ?? d.price);
+        if (!original) continue;
+        try {
+          const q = await fx.quote(currency, original);
+          entries.push({ name: String(name || 'ناشناس'), amount: q.amount, currency, original_amount: original });
+        } catch { /* no fresh rate: omit rather than show a wrong sum */ }
+        continue;
+      }
+      const amount = parseAmount(d.amount ?? d.total ?? d.price);
+      if (amount > 0) entries.push({ name: String(name || 'ناشناس'), amount });
+    }
+    s.top = entries.slice(0, 10);
     s.topAt = Date.now();
     s.lastSyncAt = Math.max(s.lastSyncAt, s.topAt);
     s.errors.top = null;
@@ -511,12 +529,114 @@ function aliasTarget(channelId, externalId) {
   } catch { return null; }
 }
 
+// Foreign-currency Donofa donation: convert at the fresh rate (same
+// quote as manual foreign receipts) and store original + Toman
+// equivalent + rate, source stays 'donofa'. Async only on this path;
+// Toman ingest stays synchronous. When no fresh rate exists nothing is
+// stored and the next poll/backfill retries — never summed raw.
+async function ingestForeign(channelId, n, live, opts = {}) {
+  const knownAt = n.at || (live ? Date.now() : null);
+  const exact = db.prepare('SELECT * FROM donations WHERE channel_id = ? AND external_id = ?')
+    .get(channelId, n.externalId) || aliasTarget(channelId, n.externalId);
+  const sameReceipt = (row) => row.currency === n.currency
+    && Number(row.original_amount) === Number(n.original_amount);
+  if (exact && sameReceipt(exact)) {
+    // Re-poll of a stored receipt: enrich message/time/goal only, the
+    // historical rate and Toman equivalent never move.
+    const message = msgKey(n.message) ? n.message : exact.message;
+    const created = exact.time_known && exact.created_at > 0 ? exact.created_at : (knownAt || 0);
+    const changed = message !== exact.message || created !== exact.created_at
+      || (n.goalId && n.goalId !== exact.goal_id);
+    if (changed) {
+      db.prepare('UPDATE donations SET donor = ?, message = ?, created_at = ?, time_known = ?, goal_id = ? WHERE id = ?')
+        .run(n.donor, message, created, created ? 1 : 0, n.goalId || exact.goal_id, exact.id);
+      if (!opts.defer) realtime.publish(channelId, 'counters', {});
+    }
+    return changed ? { updated: true, foreign: true } : { duplicate: true, foreign: true };
+  }
+  if (!exact) {
+    // Id-less copy of a stored receipt (same donor/currency/original,
+    // compatible message/time, one side hash-keyed): one donation.
+    const twin = db.prepare(`SELECT * FROM donations WHERE channel_id = ? AND COALESCE(source,'donofa') = 'donofa'
+      AND currency = ?`).all(channelId, n.currency).find((c) =>
+      Number(c.original_amount) === Number(n.original_amount)
+      && donorKey(c.donor) === donorKey(n.donor) && messageCompatible(c.message, n.message)
+      && (isHashId(c.external_id) || !n.hasRealId)
+      && (!(c.time_known && c.created_at > 0) || !knownAt
+        || Math.abs(c.created_at - knownAt) <= FUZZY_NEAR_MS
+        || (Math.abs(c.created_at - knownAt) <= FUZZY_MSG_MS
+          && msgKey(c.message) && msgKey(c.message) === msgKey(n.message))));
+    if (twin) {
+      if (!msgKey(twin.message) && n.message) {
+        db.prepare('UPDATE donations SET message = ? WHERE id = ?').run(n.message, twin.id);
+      }
+      recordAlias(channelId, n.externalId, twin.id);
+      return { duplicate: true, foreign: true };
+    }
+  }
+  let q;
+  try {
+    q = await require('./foreign').quote(n.currency, n.original_amount);
+  } catch (e) {
+    log('warn', 'donofa', `دونیت ارزی ثبت نشد: ${e.message}`, channelId);
+    return { skipped: true, foreign: true, reason: e.message };
+  }
+  const at = knownAt || 0;
+  let donationId;
+  if (exact) { // corrected amount/currency under the same Donofa id
+    db.prepare(`UPDATE donations SET donor = ?, amount = ?, message = ?, created_at = ?, time_known = ?,
+      goal_id = ?, original_amount = ?, currency = ?, rate_toman = ?, rate_at = ?, rate_source = ? WHERE id = ?`)
+      .run(n.donor, q.amount, n.message, at || exact.created_at, at || exact.created_at ? 1 : 0,
+        n.goalId || exact.goal_id, n.original_amount, n.currency, q.rate_toman, q.rate_at, q.rate_source, exact.id);
+    donationId = exact.id;
+    if (!opts.defer) { realtime.publish(channelId, 'counters', {}); scheduleGoalRefresh(channelId); }
+    return { updated: true, foreign: true, amount: q.amount };
+  }
+  const insertedRow = db.prepare(`INSERT INTO donations (channel_id, external_id, donor, amount, message,
+      created_at, goal_id, time_known, source, original_amount, currency, rate_toman, rate_at, rate_source)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'donofa', ?, ?, ?, ?, ?)
+    ON CONFLICT(channel_id, external_id) DO NOTHING`)
+    .run(channelId, n.externalId, n.donor, q.amount, n.message, at, n.goalId, at ? 1 : 0,
+      n.original_amount, n.currency, q.rate_toman, q.rate_at, q.rate_source);
+  if (!insertedRow.changes) return { duplicate: true, foreign: true }; // WS+poll race
+  donationId = insertedRow.lastInsertRowid;
+  let chatQueued = 0;
+  if (live || (opts.poll && knownAt && Math.abs(Date.now() - knownAt) < 120000)) {
+    chatQueued = require('./flows/triggers').emit(channelId, 'donation', donationId,
+      { provider: 'donofa', name: n.donor, message: n.message, amount: q.amount, approximate: true })?.chatQueued || 0;
+  }
+  if (live) {
+    const s = stateOf(channelId);
+    s.lastSyncAt = Math.max(s.lastSyncAt, Date.now());
+    s.errors.ws = null;
+    const event = { donor: n.donor, amount: q.amount, message: n.message, at, created_at: at,
+      time_known: at ? 1 : 0, currency: n.currency, original_amount: n.original_amount,
+      rate_toman: q.rate_toman, rate_at: q.rate_at, rate_source: q.rate_source, source: 'donofa' };
+    realtime.publish(channelId, 'donation', event);
+    require('./telegram').notifyChannel(channelId, event)
+      .catch((e) => log('warn', 'telegram', e.message, channelId));
+    require('./donation-thanks').maybeThank(channelId,
+      { donor: n.donor, amount: q.amount, chatQueued, approximate: true, source: 'donofa' });
+    try {
+      require('./donation-gif').runForDonation(channelId,
+        { donor: n.donor, amount: q.amount, message: n.message, source: 'donofa', externalId: n.externalId });
+    } catch (e) { log('warn', 'donofa', `گیف دونیت: ${e.message}`, channelId); }
+  }
+  if (!opts.defer) {
+    realtime.publish(channelId, 'counters', {});
+    scheduleGoalRefresh(channelId);
+  }
+  return { inserted: true, foreign: true, amount: q.amount };
+}
+
 function ingest(channelId, raw, live, opts = {}) {
   const n = normalizeDonation(raw);
   if (!n) return { skipped: true };
+  if (n.currency) return ingestForeign(channelId, n, live, opts);
   const knownAt = n.at || (live ? Date.now() : null);
-  // Donofa ingest only ever matches Donofa rows (never a Reymit twin).
-  const rows = db.prepare("SELECT * FROM donations WHERE channel_id = ? AND amount = ? AND COALESCE(source, 'donofa') = 'donofa'")
+  // Donofa ingest only ever matches Donofa rows (never a Reymit twin,
+  // never a foreign-currency receipt whose converted sum coincides).
+  const rows = db.prepare("SELECT * FROM donations WHERE channel_id = ? AND amount = ? AND COALESCE(source, 'donofa') = 'donofa' AND currency IS NULL")
     .all(channelId, n.amount);
   // Exact id match regardless of amount, so a corrected amount updates
   // the row instead of colliding with the UNIQUE constraint. An alias
@@ -526,6 +646,7 @@ function ingest(channelId, raw, live, opts = {}) {
   const target = exact || fuzzyCandidate(rows, n, knownAt);
   let inserted = false;
   let changed = false;
+  let chatQueued = 0;
   let at = knownAt || 0;
   if (target) {
     const merged = mergeFields(target, { ...n, at: knownAt });
@@ -533,10 +654,13 @@ function ingest(channelId, raw, live, opts = {}) {
     changed = merged.donor !== target.donor || merged.amount !== target.amount
       || merged.message !== target.message || merged.created_at !== target.created_at
       || merged.time_known !== target.time_known || merged.external_id !== target.external_id
-      || merged.goal_id !== target.goal_id;
+      || merged.goal_id !== target.goal_id || !!target.currency;
     if (changed) {
+      // A Toman correction under a formerly foreign id clears the
+      // receipt fields so the list never shows a stale original amount.
       db.prepare(`UPDATE donations SET donor = ?, amount = ?, message = ?, created_at = ?,
-        time_known = ?, goal_id = ?, external_id = ? WHERE id = ?`)
+        time_known = ?, goal_id = ?, external_id = ?, currency = NULL, original_amount = NULL,
+        rate_toman = NULL, rate_at = NULL, rate_source = NULL WHERE id = ?`)
         .run(merged.donor, merged.amount, merged.message, merged.created_at,
           merged.time_known, merged.goal_id, merged.external_id, target.id);
     }
@@ -548,7 +672,9 @@ function ingest(channelId, raw, live, opts = {}) {
     const donationRow = db.prepare(`INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at, goal_id, time_known)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(channelId, n.externalId, n.donor, n.amount, n.message, knownAt || 0, n.goalId, knownAt ? 1 : 0);
-    if (live || opts.poll && knownAt && Math.abs(Date.now()-knownAt)<120000) require('./flows/triggers').emit(channelId,'donation',donationRow.lastInsertRowid,{provider:'donofa',name:n.donor,message:n.message,amount:n.amount});
+    if (live || opts.poll && knownAt && Math.abs(Date.now()-knownAt)<120000) {
+      chatQueued = require('./flows/triggers').emit(channelId,'donation',donationRow.lastInsertRowid,{provider:'donofa',name:n.donor,message:n.message,amount:n.amount})?.chatQueued || 0;
+    }
     inserted = true;
     changed = true;
   }
@@ -560,13 +686,10 @@ function ingest(channelId, raw, live, opts = {}) {
     realtime.publish(channelId, 'donation', { donor: n.donor, amount: n.amount, message: n.message, at, created_at: at, time_known: at ? 1 : 0 });
     if (inserted) {
       require('./telegram').notifyChannel(channelId, n).catch((e) => log('warn', 'telegram', e.message, channelId));
-      // Automatic thanks, only when bot + donofa_thanks are enabled and amount clears threshold.
-      const ds = getSettings(channelId);
-      const chSettings = getChannelSettings(channelId);
-      if (isFeatureEnabled(chSettings, 'donofa_thanks') && ds.thanks_text && n.amount >= ds.min_alert_amount) {
-        const text = ds.thanks_text.replaceAll('{donor}', n.donor).replaceAll('{amount}', String(n.amount));
-        bot.say(channelId, text).catch((e) => log('warn', 'donofa', `تشکر خودکار: ${e.message}`, channelId));
-      }
+      // One chat reply only: settings thanks stands down when an
+      // automation flow already queued its chat reply for this donation.
+      require('./donation-thanks').maybeThank(channelId,
+        { donor: n.donor, amount: n.amount, chatQueued, source: 'donofa' });
       // Donation GIF (batch 18): only genuinely new live rows fire the
       // amount-range alert; merged duplicates/backfill never replay.
       try {
@@ -595,11 +718,13 @@ function collapseDonations(rows) {
   for (let i = 0; i < list.length; i += 1) {
     if (consumed.has(i)) continue;
     const a = list[i];
-    if (a.source === 'foreign') { out.push(a); continue; }
+    // foreign receipts are distinct payments: never collapse them away
+    if (a.source === 'foreign' || a.currency) { out.push(a); continue; }
     let keep = a;
     for (let j = i + 1; j < list.length; j += 1) {
       if (consumed.has(j)) continue;
       const b = list[j];
+      if (b.source === 'foreign' || b.currency) continue;
       if ((a.source || 'donofa') !== (b.source || 'donofa')) continue;
       if (exactSignature(a.donor, a.amount, a.message, a.time_known === 0 ? 0 : a.created_at,
         b.donor, b.amount, b.message, b.time_known === 0 ? 0 : b.created_at)) {
@@ -633,7 +758,7 @@ function dedupeDonations(onlyChannelId = null) {
     // threshold and the rest would escape.
     const suspects = new Set();
     {
-      const rows = db.prepare("SELECT * FROM donations WHERE channel_id = ? AND source != 'foreign' ORDER BY id").all(channelId);
+      const rows = db.prepare("SELECT * FROM donations WHERE channel_id = ? AND source != 'foreign' AND currency IS NULL ORDER BY id").all(channelId);
       const counterpartOf = (row) => rows.filter((c) => c.id !== row.id
         && donorKey(c.donor) === donorKey(row.donor) && c.amount === row.amount
         && messageCompatible(c.message, row.message)
@@ -653,7 +778,7 @@ function dedupeDonations(onlyChannelId = null) {
       }
     }
     for (;;) {
-      const rows = db.prepare("SELECT * FROM donations WHERE channel_id = ? AND source != 'foreign' ORDER BY id").all(channelId);
+      const rows = db.prepare("SELECT * FROM donations WHERE channel_id = ? AND source != 'foreign' AND currency IS NULL ORDER BY id").all(channelId);
       if (rows.length < 2) break;
       const richness = (r) => (msgKey(r.message) ? 4 : 0) + (!isHashId(r.external_id) ? 2 : 0)
         + (r.time_known && r.created_at > 0 ? 1 : 0) - (suspects.has(r.id) ? 10 : 0);
@@ -737,7 +862,11 @@ let wsClient = createDonofaWs({
   wsUrl: D.wsUrl,
   log,
   onDonate: (channelId, data) => {
-    try { ingest(channelId, data, true); } catch (e) {
+    // Foreign-currency rows convert asynchronously; Toman stays sync.
+    try {
+      Promise.resolve(ingest(channelId, data, true))
+        .catch((e) => log('warn', 'donofa', `دونیت نامعتبر: ${e.message}`, channelId));
+    } catch (e) {
       log('warn', 'donofa', `دونیت نامعتبر: ${e.message}`, channelId);
     }
   },
@@ -767,7 +896,7 @@ async function pollLast(channelId) {
   if (!apiKey) return;
   const s = stateOf(channelId);
   try {
-    for (const d of items(await call(apiKey, '/api/v2/donates/last'))) ingest(channelId, d, false, {poll:true});
+    for (const d of items(await call(apiKey, '/api/v2/donates/last'))) await ingest(channelId, d, false, {poll:true});
     s.lastSyncAt = Math.max(s.lastSyncAt, Date.now());
     s.errors.list = null;
   } catch (e) {
@@ -805,7 +934,7 @@ async function backfill(channelId, { force = false } = {}) {
         if (seenIds.has(n.externalId)) continue;
         seenIds.add(n.externalId);
         fresh += 1;
-        const r = ingest(channelId, raw, false, { defer: true });
+        const r = await ingest(channelId, raw, false, { defer: true });
         if (r.inserted) inserted += 1;
         else if (r.updated) updated += 1;
         else if (r.skipped) skipped += 1;
@@ -861,8 +990,10 @@ function fieldOf(objText, name) {
 // Parse donofa.ir/<slug>: a Next.js page whose RSC payload embeds goals
 // (targetAmount/currentAmount) and the latest donates slice
 // ({id,donorName,message,currency,amount,createdAt,status,goalId,
-// isVisible}). Only paid, visible, Toman donations are returned. This is
-// a latest-slice view, never a full history — callers label it as such.
+// isVisible}). Only paid, visible donations are returned; foreign ones
+// carry currency/original_amount with amount 0 until publicDonations()
+// fills the Toman equivalent. This is a latest-slice view, never a full
+// history — callers label it as such.
 function parsePublicPage(html) {
   const text = unescapeRsc(html);
   const donations = [];
@@ -891,7 +1022,9 @@ function parsePublicPage(html) {
     // empty, times equal / one side missing / within 60s = one gift.
     // The kept row is enriched from the richer copy.
     const twin = donations.find((d) => donorKey(d.donor) === donorKey(n.donor)
-      && d.amount === n.amount
+      && (n.currency
+        ? d.currency === n.currency && Number(d.original_amount) === Number(n.original_amount)
+        : !d.currency && d.amount === n.amount)
       && messageCompatible(d.message, n.message)
       && (!d.created_at || !n.at || Math.abs(d.created_at - n.at) <= 60e3));
     seen.add(n.externalId);
@@ -904,6 +1037,7 @@ function parsePublicPage(html) {
     donations.push({
       donor: n.donor, amount: n.amount, message: n.message,
       created_at: n.at || 0, time_known: n.at ? 1 : 0, goal_id: n.goalId,
+      ...(n.currency ? { currency: n.currency, original_amount: n.original_amount } : {}),
     });
   }
   donations.sort((a, b) => (b.time_known - a.time_known) || (b.created_at - a.created_at));
@@ -953,6 +1087,21 @@ async function publicDonations(channelId, { force = false } = {}) {
       });
       if (!res.ok) throw new Error(`public page ${res.status}`);
       const parsed = parsePublicPage(await res.text());
+      if (parsed) {
+        // Foreign slice rows get their Toman equivalent at the fresh
+        // rate; without a rate the row is omitted, never shown as 0/raw.
+        const fx = require('./foreign');
+        const converted = [];
+        for (const d of parsed.donations) {
+          if (!d.currency) { converted.push(d); continue; }
+          try {
+            const q = await fx.quote(d.currency, d.original_amount);
+            converted.push({ ...d, amount: q.amount, rate_toman: q.rate_toman,
+              rate_at: q.rate_at, rate_source: q.rate_source });
+          } catch { /* omit until a fresh rate exists */ }
+        }
+        parsed.donations = converted;
+      }
       const data = parsed ? {
         source: 'public',
         label: PUBLIC_LABEL,
@@ -989,7 +1138,7 @@ const publicCached = (channelId) => {
 function goalFor(channelId) {
   const s = stateOf(channelId);
   const configured = hasKey(channelId);
-  const localRows = collapseDonations(db.prepare('SELECT donor, amount, message, created_at, time_known, source FROM donations WHERE channel_id = ?').all(channelId));
+  const localRows = collapseDonations(db.prepare('SELECT donor, amount, message, created_at, time_known, source, currency FROM donations WHERE channel_id = ?').all(channelId));
   const local = { n: localRows.length, s: localRows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0) };
   let goal;
   if (configured && s.goal) {
@@ -1014,7 +1163,7 @@ function goalFor(channelId) {
   if (['donofa','reymit'].includes(primary)) {
     goal.current = Number(goal.current || 0) + localRows.reduce((sum,r) => sum + (r.source===primary ? 0 : Number(r.amount)),0);
   }
-  goal.approximate = localRows.some(r => r.source === 'foreign');
+  goal.approximate = localRows.some(r => r.source === 'foreign' || r.currency);
   goal.configured = configured;
   goal.donations_count_local = local.n;
   goal.donations_total_local = local.s;

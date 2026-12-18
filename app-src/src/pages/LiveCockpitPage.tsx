@@ -44,6 +44,7 @@ import { LivePulse } from '../components/ui/LivePulse';
 
 import { Badges, BadgePicker } from '../components/chat/Badges';
 import { DockDialog } from './DockBuilder';
+import StreamStatus from './obs/StreamStatus';
 import { useCategories } from '../data/useCategories';
 
 function EventTime({at, timestamp}: {at?:number;timestamp:string}) {
@@ -617,6 +618,7 @@ export function LiveCockpitPage() {
 
       {/* SIDE CONTROL RAIL (4 cols on xl) */}
       <div className="studio-tools xl:col-span-4 space-y-4">
+        {!session.isDemo && session.role === 'streamer' && <StreamStatus />}
         {/* Stream Live Controls */}
         <GlassCard className="space-y-3.5">
           <div className="flex items-center justify-between gap-2">
