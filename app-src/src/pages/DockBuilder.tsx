@@ -57,7 +57,7 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
     previewWidth === 300 || previewWidth === 360 || previewWidth === 420 ? previewWidth : 360;
 
   const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://patoghbot-2.fly.dev';
+    typeof window !== 'undefined' ? window.location.origin : 'https://patoghbot.ir';
   const monitorUrl = !connections.obsMonitorToken || session.isDemo ? '' : buildObsMonitorUrl(origin, connections.obsMonitorToken, obsDockConfig);
 
   const copyMonitorUrl = async () => {

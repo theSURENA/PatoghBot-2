@@ -11,6 +11,7 @@ import { CommandPalette } from './components/ui/CommandPalette';
 import { SupportChatWidget } from './components/ui/SupportChatWidget';
 import { YaldaAtmosphere } from './components/ui/YaldaAtmosphere';
 import { LayoutShell } from './components/LayoutShell';
+import { MiniPlayer } from './components/MiniPlayer';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 const SongsPage = React.lazy(() => import('./pages/SongsPage'));
@@ -154,9 +155,9 @@ function AppRouter() {
     <>
       {!isStandaloneOverlay && page !== 'landing' && <AuroraBackdrop />}
       <YaldaAtmosphere />
-      {/* The player lives only on the song page to avoid duplicate audio. */}
       <CommandPalette />
       <ToastViewport />
+      <MiniPlayer />
       {!isStandaloneOverlay &&
         page !== 'not-found' &&
         page !== 'admin' && <SupportChatWidget />}

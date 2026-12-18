@@ -506,6 +506,9 @@ router.post('/api/directory/badge',(req,res)=>{
   adminStore.recordAudit(req.adminActor,'directory_badge',slug,req.body.enabled?'اعطای نشان':'برداشتن نشان دستی',clientIp(req));
   res.json({ok:true});
 });
+router.get('/api/directory/approvals', (req, res) => {
+  res.json({ ok: true, ...directory.approvalsCheck() });
+});
 router.get('/api/directory', (req, res) => {
   res.json(directory.listDirectory({ q: str(req.query.q, 80), limit: req.query.limit }));
 });
@@ -680,7 +683,7 @@ router.get('/api/health', (req, res) => {
 // Sealed durable copy of the central bot account for the host env
 // (PATOGH_BOT_ACCOUNT_SEALED). Admin-authenticated only; the blob is
 // AES-GCM sealed and useless without ENCRYPTION_KEY. Paste it into
-// Vercel/VPS env once after connecting PATOGHbot and every instance
+// host env once after connecting PATOGHbot and every instance
 // keeps the connection across logins and redeploys.
 router.get('/api/bot-connect/sealed', (req, res) => {
   const row = botAccount.getRow(db);

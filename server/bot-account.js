@@ -1,13 +1,13 @@
 // Durable central PATOGHbot account for serverless/ephemeral hosts.
 //
-// On Vercel every instance has its own throwaway SQLite file, so a bot
+// On an ephemeral host every instance has its own throwaway SQLite file, so a bot
 // account connected through the admin panel lived only on the instance
 // that handled the OAuth callback; the next login/request landing on
 // another instance saw "bot not connected" and moderator checks failed.
 // The durable copy is a sealed blob in the PATOGH_BOT_ACCOUNT_SEALED env
 // var (AES-256-GCM via server/secrets.js, key = ENCRYPTION_KEY): every
 // instance materializes it into its local bot_account row at startup,
-// so all existing readers work unchanged on Vercel and on a VPS (where
+// so all existing readers work unchanged on an ephemeral host and on a VPS (where
 // the DB row alone also keeps working when the env var is absent).
 const secrets = require('./secrets');
 const knownBots = require('./known-bots');
@@ -33,7 +33,7 @@ function envBot() {
   } catch { return null; }
 }
 
-// Sealed blob for the admin to paste into the host env (Vercel/VPS).
+// Sealed blob for the admin to paste into the host env.
 // Tokens inside stay encrypted; the blob is useless without ENCRYPTION_KEY.
 function sealBotRow(row) {
   if (!row?.access_token && !row?.refresh_token) return null;

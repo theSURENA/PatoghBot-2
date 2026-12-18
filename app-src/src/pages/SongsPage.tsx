@@ -4,17 +4,38 @@ import {usePatogh} from '../context/PatoghContext';
 import {requestApi} from '../api/client';
 import {AmberButton,GlassButton,GlassCard} from '../components/ui/GlassPrimitives';
 import {SurfaceState} from '../components/ui/SurfaceState';
+import {playerId as sharedPlayerId} from '../components/MiniPlayer';
 
 
-type Track={id:number;audio_id:string|null;channel_title:string;title:string;requested_by:string;duration_sec:number;status:string};
+type Track={id:number;audio_id:string|null;channel_title:string|null;title:string;requested_by:string|null;duration_sec:number|null;status:string};
 type Board={enabled:boolean;settings:{mode:string;queue_cap:number;per_user_limit:number;user_cooldown_sec:number;max_duration_sec:number;skip_votes_needed:number};
   current:Track|null;queue:Track[];history:Track[];volume:number;paused:boolean;skip_votes:number;player:{active:boolean;kind:string}};
 const modes={site:'پخش در سایت',off:'فقط صف'};
 const fa=(n:number)=>n.toLocaleString('fa-IR');
+// دادهٔ ناقص/قدیمی سرور نباید صفحه را کرش کند: هر فیلد گمشده مقدار امن می‌گیرد.
+function normalizeBoard(raw:any):Board|null{
+  if(!raw || typeof raw!=='object' || !raw.settings || typeof raw.settings!=='object')return null;
+  const track=(t:any):Track|null=>t && typeof t==='object' && Number.isFinite(Number(t.id)) ? {
+    id:Number(t.id), audio_id:typeof t.audio_id==='string'?t.audio_id:null,
+    channel_title:typeof t.channel_title==='string'?t.channel_title:null,
+    title:String(t.title||'بدون عنوان'), requested_by:typeof t.requested_by==='string'&&t.requested_by?t.requested_by:null,
+    duration_sec:Number.isFinite(Number(t.duration_sec))?Number(t.duration_sec):null, status:String(t.status||''),
+  } : null;
+  const list=(v:any)=>Array.isArray(v)?v.map(track).filter(Boolean) as Track[]:[];
+  return {
+    enabled:raw.enabled!==false,
+    settings:{mode:String(raw.settings.mode||'site'),queue_cap:Number(raw.settings.queue_cap)||50,
+      per_user_limit:Number(raw.settings.per_user_limit)||3,user_cooldown_sec:Number(raw.settings.user_cooldown_sec)||0,
+      max_duration_sec:Number(raw.settings.max_duration_sec)||600,skip_votes_needed:Number(raw.settings.skip_votes_needed)||3},
+    current:track(raw.current), queue:list(raw.queue), history:list(raw.history),
+    volume:Number.isFinite(Number(raw.volume))?Number(raw.volume):80, paused:!!raw.paused,
+    skip_votes:Number(raw.skip_votes)||0, player:raw.player&&typeof raw.player==='object'?raw.player:{active:false,kind:''},
+  };
+}
 function TrackInfo({track}:{track:Track}){
-  return <div className="min-w-0 flex-1 break-words"><strong dir="auto">{track.title}</strong> <bdi>{track.channel_title}</bdi>
-    <p className="text-xs text-[var(--text-secondary)]">درخواست <bdi>{track.requested_by}</bdi>
-    {track.duration_sec>0 && ' · '+fa(Math.floor(track.duration_sec/60))+' دقیقه و '+fa(track.duration_sec%60)+' ثانیه'}</p></div>
+  return <div className="min-w-0 flex-1 break-words"><strong dir="auto">{track.title}</strong>{track.channel_title && <> <bdi>{track.channel_title}</bdi></>}
+    <p className="text-xs text-[var(--text-secondary)]">اضافه‌شده توسط {track.requested_by ? <bdi>{track.requested_by}</bdi> : 'نامشخص'}
+    {!!track.duration_sec && track.duration_sec>0 && ' · '+fa(Math.floor(track.duration_sec/60))+' دقیقه و '+fa(track.duration_sec%60)+' ثانیه'}</p></div>
 }
 
 export function SongsPage(){
@@ -23,7 +44,7 @@ export function SongsPage(){
   const [query,search]=useState('');
   const [error,fail]=useState('');
   const [busy,wait]=useState(false);
-  const [playerId]=useState(()=>crypto.randomUUID());
+  const [playerId]=useState(sharedPlayerId);
   const [claimed,claim]=useState(false);
   const [message,status]=useState('');
   const [time,clock]=useState(0);
@@ -66,10 +87,10 @@ export function SongsPage(){
       const r=await requestApi<{view:Board;claimed:boolean}>('/api/songs/player/claim',{method:'POST',body:JSON.stringify({channel,player_id:playerId})});
       pending=false;
       if(id!==seq.current)return;
-      if(!r.ok || !r.data?.view?.settings){claim(false);return fail(r.error||'دریافت صف انجام نشد.')}
+      const view=normalizeBoard(r.data?.view); if(!r.ok || !view){claim(false);return fail(r.error||'دریافت صف انجام نشد.')}
       window.clearTimeout(expiry.current);
       if(r.data.claimed)expiry.current=window.setTimeout(()=>{audio.current?.pause();claim(false);fail('ارتباط پخش‌کننده قطع شد.')},13500);
-      claim(r.data.claimed);set(r.data.view);fail('');
+      claim(r.data.claimed);set(view);fail('');
     }
     void read();
     const timer=setInterval(()=>{void read()},3500);
@@ -81,7 +102,7 @@ export function SongsPage(){
     const r=await requestApi<{url?:string;view?:Board}>('/api/songs'+path,{method:path==='/settings'?'PUT':'POST',body:JSON.stringify(body)});
     wait(false);
     if(!r.ok || !r.data){showToast(r.error||'درخواست ثبت نشد.','error');return false}
-    if(r.data.view){seq.current++;set(r.data.view);}
+    const view=normalizeBoard(r.data.view); if(view){seq.current++;set(view);}
     return true;
   }
   if(session.isDemo)return <GlassCard>برای جست‌وجو و پخش Audius وارد حساب کانال شوید. بیننده‌ها با «!آهنگ نام آهنگ» درخواست می‌دهند.</GlassCard>;
@@ -119,7 +140,7 @@ export function SongsPage(){
           onError={()=>{if(source)status('صدا دریافت نشد. دوباره تلاش کنید یا آهنگ بعدی را بزنید.')}}
           onEnded={async()=>{
             const r=await requestApi<{view:Board}>('/api/songs/player/ended',{method:'POST',body:JSON.stringify({channel,player_id:playerId,song_id:currentId})});
-            if(r.ok && r.data?.view)set(r.data.view);
+            const view=normalizeBoard(r.data?.view); if(r.ok && view)set(view);
             else fail(r.error||'پایان آهنگ ثبت نشد.');
           }}/>
         {site && current && !audioId && <GlassButton disabled={busy} onClick={()=>write('/'+current.id+'/audio',{})}>یافتن نسخهٔ صوتی با همین نام در Audius</GlassButton>}

@@ -289,7 +289,7 @@ export function PublicChrome({ children }: PublicChromeProps) {
 
           <div className="mt-8 pt-6 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
             <span>درود بر جامعه‌ی استریمرهای فارسی — پاتوق‌بات</span>
-            <span>نسخه‌ی آزمایشی رابط کاربری شیشه‌ای</span>
+            <span>© {new Date().getFullYear().toLocaleString('fa-IR',{useGrouping:false})} تیم پاتوق‌بات (PatoghBot Team) · همهٔ حقوق محفوظ است.</span>
           </div>
         </div>
       </footer>

@@ -44,7 +44,7 @@ export function WidgetsPage() {
 
   const selected = widgets.find((w) => w.id === selectedId) ?? widgets[0];
   const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://patoghbot-2.fly.dev';
+    typeof window !== 'undefined' ? window.location.origin : 'https://patoghbot.ir';
   const obsUrl = selected && selected.obsToken ? buildObsOverlayUrl(origin, selected.serverType || selected.kind, selected.obsToken) : '';
 
   const handleCopyUrl = () => {

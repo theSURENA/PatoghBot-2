@@ -7,15 +7,12 @@ Persian RTL, Persian donations (Donofa + Reymit), and Jalali dates.
 Kick bot account: `PATOGHbot` (replies get 403 until the streamer runs
 `/mod PATOGHbot`). Telegram bot: `@PatoghKickBot` + Mini App.
 
-Live: https://patoghbot-2.fly.dev (Fly.io app `patoghbot-2`, region fra,
-Node 22, port 3000, SQLite on a 1GB volume at `/app/data`).
-**Push to `main` auto-deploys.** A separate branch does not deploy until merged.
-Fly has no card yet: the trial machine stops every ~5 min and returns in ~12s,
-so saves must survive a restart mid-request (retry, honest errors).
+Live domain: https://patoghbot.ir on the project VPS (Node 22, port 3000,
+SQLite persistent storage). Deploy = pull `main` on the VPS and restart.
 
 Read the project skills in `.agents/skills/` before working:
 `patoghbot-rules`, `verify-fix-on-live-state`, `builder-prompt-checklist`,
-`deploy-fly`, `persian-rtl-ui`.
+`persian-rtl-ui`.
 
 ## Hard rules (violating these = work rejected)
 
@@ -35,8 +32,8 @@ Read the project skills in `.agents/skills/` before working:
    are added in the new style. Keep Studio's own additions; the owner judges
    them on the live site.
 5. **Never wipe existing data** in a port, merge, or migration.
-6. **Fly/Studio separation:** the Fly version contains no trace of the Studio
-   version (no firebase, no ai.studio). Streamers only ever get the Fly link.
+6. **Live/Studio separation:** the live version contains no trace of the Studio
+   version (no firebase, no ai.studio). Streamers only ever get the live link.
 7. **First login requests all Kick scopes** (full access) so new features
    never need a re-login. Login is persistent; asking to log in again is a bug.
 8. **Identity:** command messages only from the `patoghbot` Kick account;
@@ -56,7 +53,7 @@ Read the project skills in `.agents/skills/` before working:
     a second account, the exact surface the user sees, desktop + mobile
     screenshots for UI. Check the exact commit's CI before calling it ready.
 12. No secret/key/token in chat, code, files, or logs. Secrets live only in
-    Fly secrets / secure panels. Never ask the owner to paste a key in chat.
+    host env / secure panels. Never ask the owner to paste a key in chat.
 
 ## Decisions (do not reopen unless the owner says so)
 
@@ -67,7 +64,7 @@ Read the project skills in `.agents/skills/` before working:
   decides. (390k Toman/month for Pro was only a proposal.)
 - Rial payment not started. Critical chain, in order: domain → eNamad →
   payment gateway (ZarinPal recommended). No custom domain yet.
-- Host is Fly.io. Figma is for mockups/design system only, not live code.
+- Host is the project VPS. Figma is for mockups/design system only, not live code.
 - Direction: make the existing pillars flawless enough to tempt Persian
   streamers to switch — fast no-VPN dock/control room, Donofa+Reymit
   donations, channel-point action chains, Telegram companion, 2-minute

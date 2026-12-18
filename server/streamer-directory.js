@@ -920,6 +920,33 @@ async function addVerifiedChannel(input) {
   return formatRow(getRow(slug));
 }
 
+// Streamer-approval health check: verified vs pending, golden ticks, and
+// inconsistencies (a manual badge on an unverified/excluded/bot row must
+// never happen — badge endpoint guards it, this proves it).
+function approvalsCheck() {
+  const { counts, sync } = listDirectory({ limit: 1 });
+  const bad = db.prepare(
+    'SELECT slug FROM directory_streamers WHERE manual_badge = 1 AND kick_url IS NULL LIMIT 20',
+  ).all().map((r) => r.slug);
+  const excludedBadged = db.prepare(
+    'SELECT slug FROM directory_streamers WHERE manual_badge = 1',
+  ).all().map((r) => r.slug).filter((slug) => isExcluded(slug) || knownBots.isKnownBotUsername(slug));
+  return {
+    ok: bad.length === 0 && excludedBadged.length === 0,
+    verified: counts.verified,
+    pending_unknown: counts.unknown,
+    profiles_pending: counts.profiles_pending,
+    manual_badges: counts.manual_badges,
+    live_now: counts.live_now,
+    issues: [
+      ...bad.map((slug) => ({ slug, issue: 'manual_badge_without_verification' })),
+      ...excludedBadged.map((slug) => ({ slug, issue: 'manual_badge_on_excluded_or_bot' })),
+    ],
+    sync,
+    checked_at: Date.now(),
+  };
+}
+
 function listDirectory({ q = '', limit = 300 } = {}) {
   const n = Math.max(1, Math.min(500, Number(limit) || 300));
   // Directory = Persian streamers with evidence only (confirmed kick_url).
@@ -942,7 +969,8 @@ function listDirectory({ q = '', limit = 300 } = {}) {
     SELECT COUNT(*) AS total,
       COALESCE(SUM(CASE WHEN kick_url IS NOT NULL THEN 1 ELSE 0 END), 0) AS verified,
       COALESCE(SUM(CASE WHEN kick_url IS NOT NULL AND is_live = 1 THEN 1 ELSE 0 END), 0) AS live_now,
-      COALESCE(SUM(CASE WHEN kick_url IS NOT NULL AND last_seen_live >= ? THEN 1 ELSE 0 END), 0) AS seen_live_week
+      COALESCE(SUM(CASE WHEN kick_url IS NOT NULL AND last_seen_live >= ? THEN 1 ELSE 0 END), 0) AS seen_live_week,
+      COALESCE(SUM(CASE WHEN kick_url IS NOT NULL AND manual_badge = 1 THEN 1 ELSE 0 END), 0) AS manual_badges
     FROM directory_streamers WHERE slug NOT IN (${excl.map(() => '?').join(',')})
   `).get(Date.now() - WEEK_MS, ...excl);
   const totalAll = Number(agg.total) || 0;
@@ -960,6 +988,7 @@ function listDirectory({ q = '', limit = 300 } = {}) {
     verified,
     unknown: totalAll - verified,
     seen_live_week: Number(agg.seen_live_week) || 0,
+    manual_badges: Number(agg.manual_badges) || 0,
     profiles_pending: pending,
     enrichment: {
       pending,
@@ -1027,6 +1056,7 @@ module.exports = {
   profilesPending,
   syncAll,
   listDirectory,
+  approvalsCheck,
   addVerifiedChannel,
   registeredStats,
   guestInfo,

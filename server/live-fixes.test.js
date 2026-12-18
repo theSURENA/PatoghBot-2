@@ -92,11 +92,11 @@ function reqJson(method, pathname, body) {
   });
 }
 
-test('تلگرام: حذف کامل freemilk.app، کش متکی به توکن و لینک patoghbot-2.fly.dev', async () => {
+test('تلگرام: حذف کامل freemilk.app، کش متکی به توکن و لینک patoghbot.ir', async () => {
   process.env.TELEGRAM_MINI_APP_URL = 'https://freemilk.app/cockpit-tg.html';
   assert.equal(telegram.miniAppUrl(), '');
-  process.env.TELEGRAM_MINI_APP_URL = 'https://patoghbot-2.fly.dev/cockpit-tg.html';
-  assert.equal(telegram.miniAppUrl(), 'https://patoghbot-2.fly.dev/cockpit-tg.html');
+  process.env.TELEGRAM_MINI_APP_URL = 'https://patoghbot.ir/cockpit-tg.html';
+  assert.equal(telegram.miniAppUrl(), 'https://patoghbot.ir/cockpit-tg.html');
 
   const realFetch = global.fetch;
   global.fetch = async (url) => {

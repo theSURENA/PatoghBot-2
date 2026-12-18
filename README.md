@@ -2,7 +2,7 @@
 
 > A Persian-language bot and live cockpit for Kick streamers — an alternative to BotRix and KickBot, built for Persian-speaking channels.
 >
-> **Live site:** <https://patoghbot-2.fly.dev>
+> **Live site:** <https://patoghbot.ir>
 > **Kick bot:** [PATOGHbot](https://kick.com/PATOGHbot) (moderate it with `/mod PATOGHbot`)
 > **Telegram bot:** [@PatoghKickBot](https://t.me/PatoghKickBot)
 >
@@ -189,15 +189,15 @@ AI cost notes (checked 2026-12-05, for the future Ultra plan): Gemini 2.5 Flash 
 
 ### Live build
 
-- **This repository is the live build.** The live site is <https://patoghbot-2.fly.dev>, hosted on Fly.io (region `fra`) on an always-on machine, with auto-deploy on every push to `main` via GitHub Actions. There is no final custom domain yet.
+- **This repository is the live build.** The live site is <https://patoghbot.ir>, hosted on the project VPS (always-on).
 
 ### Stack
 
-- **Node.js application** (Express), hosted on Fly.io (region `fra`, always-on machine); every push to `main` auto-deploys via GitHub Actions.
-- **Kick:** official public API at `api.kick.com/public/v1`, OAuth 2.1 with PKCE at `id.kick.com`. Redirect URI `https://patoghbot-2.fly.dev/auth/kick/callback`, webhook `https://patoghbot-2.fly.dev/webhooks/kick`. Scopes: `user:read`, `channel:read`, `channel:write`, `chat:write`, `events:subscribe`; moderation scopes (`moderation:ban`, `moderation:chat_message:manage`) are being enabled in the Kick developer portal — until then ban/timeout actions may fail. Chat is received via Centrifugo realtime plus `chat.message.sent` webhooks (Ed25519 signature verification, dedupe); the streamer enters the `chatroom_id` manually in the connections page because Kick's official API does not expose it. Chat is sent with `POST /public/v1/chat` using the bot account's own token — command replies only ever come from the PATOGHbot account. Categories: `GET /public/v2/categories` (no auth), change via `PATCH /public/v1/channels` with `category_id` (needs `channel:write`). Kick has no official watch-time endpoint (watch time is tracked bot-side from chat presence) and no official VOD/clip endpoint.
+- **Node.js application** (Express), hosted on the project VPS (always-on).
+- **Kick:** official public API at `api.kick.com/public/v1`, OAuth 2.1 with PKCE at `id.kick.com`. Redirect URI `https://patoghbot.ir/auth/kick/callback`, webhook `https://patoghbot.ir/webhooks/kick`. Scopes: `user:read`, `channel:read`, `channel:write`, `chat:write`, `events:subscribe`; moderation scopes (`moderation:ban`, `moderation:chat_message:manage`) are being enabled in the Kick developer portal — until then ban/timeout actions may fail. Chat is received via Centrifugo realtime plus `chat.message.sent` webhooks (Ed25519 signature verification, dedupe); the streamer enters the `chatroom_id` manually in the connections page because Kick's official API does not expose it. Chat is sent with `POST /public/v1/chat` using the bot account's own token — command replies only ever come from the PATOGHbot account. Categories: `GET /public/v2/categories` (no auth), change via `PATCH /public/v1/channels` with `category_id` (needs `channel:write`). Kick has no official watch-time endpoint (watch time is tracked bot-side from chat presence) and no official VOD/clip endpoint.
 - **Donofa:** API v2. Iran base `https://api.donofa.ir`, global base `https://api.donofa.com`. Authentication on every HTTP endpoint: header `Authorization: Api <API_KEY>`, server-side only, never in client code. Endpoints: `GET /api/v2/goals`, `GET /api/v2/goals/default`, `GET /api/v2/donates`, `GET /api/v2/donates/last`, `GET /api/v2/donates/top`. Live donations over WebSocket `wss://ws.donofa.com/app/AF5Ed2JK` (Laravel Reverb/Pusher), channel `user.<API_KEY>`, events `.donate.created`, `.goal.updated`, `.goal.completed`, `.timer.updated`, `.tts.created`. Errors: 401 = invalid key, 403 = plan limit or another user's goal, 404 = no goal exists, 422 = validation, 429 = rate limit. Each streamer supplies their own Donofa API key. Realtime WebSocket with REST polling only as fallback. The streamer enters only the bare API key in the connections page; the server adds the `Api ` prefix itself when sending the Authorization header.
 - **Telegram:** bot [@PatoghKickBot](https://t.me/PatoghKickBot) (ID 9249475872). The Mini App cockpit is a hidden page (`/cockpit-tg.html`): no link anywhere on the site, opened only from the Telegram bot's Mini App button. Auth via Telegram WebApp `initData` validated server-side with the bot token (HMAC-SHA256 + fresh `auth_date`); direct browser access is rejected with a clear message and no data. The Mini App opens the streamer's own linked channel; linked moderators get limited rights.
-- **Database:** SQLite via `better-sqlite3` on a persistent Fly volume mounted at `/app/data` (`DB_PATH=/app/data/patoghbot.db`). Data, tokens, sessions and settings survive restarts and deploys — after any deploy, no streamer redoes their connections (the no-reset rule).
+- **Database:** SQLite via `better-sqlite3` on persistent VPS storage at `/app/data` (`DB_PATH=/app/data/patoghbot.db`). Data, tokens, sessions and settings survive restarts and deploys — after any deploy, no streamer redoes their connections (the no-reset rule).
 - **OAuth state:** the `state` and PKCE verifier are carried in a signed `pb_oauth` cookie (HMAC-SHA256, 10-minute life).
 - **Layers (target architecture):** Kick connection, Donofa connection, Telegram connection, data, commands (each command a module with name, access level, cooldown and test), moderation, points/loyalty, and a message queue — all separated, so changing one API means changing one layer. Per-channel data is fully isolated: no channel ever sees another channel's data.
 - **Support is AI-only.** There is no human support team planned; support is an AI help chat on the site and inside the Telegram bot, grounded in the guide, FAQ and command list. It never invents prices, features or commands, and says "I don't know" when unsure.
@@ -222,7 +222,7 @@ Secrets belong only in the hosting platform's secret settings — never in chat,
 | `KICK_CLIENT_SECRET` | Kick app client secret (server-side only) |
 | `OAUTH_STATE_SECRET` | The site's own signing key for the `pb_oauth` login cookie (random string, at least 32 chars). Falls back to `ADMIN_KEY`, then `KICK_CLIENT_SECRET` if unset |
 | `TELEGRAM_BOT_TOKEN` | Token of [@PatoghKickBot](https://t.me/PatoghKickBot) from @BotFather (server-side only) |
-| `TELEGRAM_MINI_APP_URL` | URL of the hidden Mini App cockpit, `https://patoghbot-2.fly.dev/cockpit-tg.html` |
+| `TELEGRAM_MINI_APP_URL` | URL of the hidden Mini App cockpit, `https://patoghbot.ir/cockpit-tg.html` |
 | `TELEGRAM_ADMIN_CHAT_ID` | Telegram chat ID of the product owner, for admin-only commands and reports |
 | `ADMIN_KEY` | Owner-only key for the `/admin` panel (at least 32 chars) |
 
@@ -234,8 +234,8 @@ Donofa keys are per-streamer: each streamer enters their own Donofa API key in t
 
 **As of 2026-12-11. The live site is the current state — check it before trusting anything written here.**
 
-- Active development. This repository is the live build, hosted on Fly.io at <https://patoghbot-2.fly.dev> (region `fra`, always-on machine, auto-deploy on every push to `main` via GitHub Actions). The round-4 feature set is implemented and live on Fly: one complete Kick connection, moderator mode, persistent login, Donofa v2 realtime, the private OBS monitor dock, public OBS overlays, Telegram bot + Mini App cockpit, points/shop/streaks/watch time, full Persian/English chat commands, AI support chat, notifications, and the login hub (Kick / QR / moderator).
-- Data lives in SQLite on a persistent Fly volume at `/app/data`, so connections, tokens, sessions and settings survive restarts and deploys.
+- Active development. This repository is the live build, hosted on the project VPS at <https://patoghbot.ir>. The round-4 feature set is implemented and live: one complete Kick connection, moderator mode, persistent login, Donofa v2 realtime, the private OBS monitor dock, public OBS overlays, Telegram bot + Mini App cockpit, points/shop/streaks/watch time, full Persian/English chat commands, AI support chat, notifications, and the login hub (Kick / QR / moderator).
+- Data lives in SQLite on persistent VPS storage at `/app/data`, so connections, tokens, sessions and settings survive restarts and deploys.
 - No final custom domain yet. No subscription payments yet; plans/prices are not finalized. No native OBS plugin (by decision, not by omission).
 
 ## Known open issues
@@ -243,7 +243,6 @@ Donofa keys are per-streamer: each streamer enters their own Donofa API key in t
 As of 2026-12-11:
 
 1. **Final live command proof is still open.** The last end-to-end proof on a test channel needs the streamer to enter the `chatroom_id` in the connections page and test a command in chat.
-2. **Fly trial limit.** The Fly machine restarts roughly every 5 minutes until a card is added to the Fly account; each restart briefly interrupts the bot.
 3. **Moderation scopes pending.** `moderation:ban` and `moderation:chat_message:manage` are being enabled in the Kick developer portal; until then ban/timeout actions may fail.
 4. **Plans and prices not finalized.** The Free/Pro split and prices are still being decided one by one.
 5. **Deferred features.** TTS, song requests and clip creation are deferred.
@@ -254,7 +253,7 @@ As of 2026-12-11:
 
 Order as decided by the owner:
 
-1. **Final live verification** — end-to-end command proof on a test channel, moderation scopes enabled in the Kick portal, and a card on the Fly account so the machine stops restarting.
+1. **Final live verification** — end-to-end command proof on a test channel, moderation scopes enabled in the Kick portal.
 2. **OBS control** — obs-websocket control from the cockpit (scene/source/mute), after the overlays and monitor dock that are already live. OBS comes before Ultra.
 3. **Admin panel and logo.**
 4. **Free + Pro launch** (Ultra deferred). Prices decided one by one.
@@ -277,7 +276,7 @@ The full product specification lives in the repository's spec folder (see below)
 
 ## Links
 
-- **Live site:** <https://patoghbot-2.fly.dev>
+- **Live site:** <https://patoghbot.ir>
 - **Telegram bot:** <https://t.me/PatoghKickBot>
 - **Kick bot:** <https://kick.com/PATOGHbot>
 - **This repository (the live build):** <https://github.com/theSURENA/PatoghBot-2>

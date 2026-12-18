@@ -40,7 +40,7 @@ export type PublicTab =
   | 'privacy'
   | 'terms';
 
-export type ChatBadge = 'streamer' | 'guest' | 'mod' | 'vip' | 'sub' | 'follower' | 'bot' | 'og' | 'founder' | 'top_chatter' | 'verified' | 'staff' | 'sub_gifter' | 'level';
+export type ChatBadge = 'streamer' | 'guest' | 'mod' | 'vip' | 'sub' | 'bot' | 'og' | 'founder' | 'top_chatter' | 'verified' | 'staff' | 'sub_gifter' | 'level';
 
 export type ChatFilter = 'all' | 'commands' | 'donations' | 'mods';
 
@@ -382,7 +382,9 @@ export interface AuditLogEntry {
   timestamp: string;
 }
 
+export interface ConnectionCardItem { id: string; title: string; state: 'ok'|'warn'|'down'|'off'; detail: string; last_sync_at: number|null; href: string }
 export interface ConnectionStatus {
+  card?: ConnectionCardItem[];
   lastChecked?: string;
   botConnected?: boolean;
   kickConnected: boolean;

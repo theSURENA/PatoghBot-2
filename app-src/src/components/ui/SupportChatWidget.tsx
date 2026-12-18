@@ -60,6 +60,24 @@ export function SupportChatWidget() {
     }
   };
 
+  const [escalating, setEscalating] = useState(false);
+  const escalate = async () => {
+    if (escalating) return;
+    setEscalating(true);
+    const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.text || input.trim();
+    try {
+      const res = await fetch('/api/support/escalate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: lastUser || 'درخواست پشتیبانی انسانی',
+          transcript: messages.map((m) => `${m.role === 'user' ? 'کاربر' : 'دستیار'}: ${m.text}`).join('\n') }),
+      });
+      const data = (await res.json()) as { reply?: string; message?: string };
+      if (res.ok && data.reply) setMessages((prev) => [...prev, { role: 'assistant', text: data.reply! }]);
+      else setErrorMsg(data.message || 'ثبت تیکت انسانی انجام نشد.');
+    } catch { setErrorMsg('ارتباط با سرور پشتیبانی برقرار نشد.'); }
+    finally { setEscalating(false); }
+  };
+
   const openGuide = () => {
     setSupportChatOpen(false);
     if (hasActiveSession) {
@@ -194,15 +212,11 @@ export function SupportChatWidget() {
               راهنمای تنظیم و قالب‌ها
             </button>
             <button
-              type="button"
-              onClick={() => {
-                setSupportChatOpen(false);
-                setPage(hasActiveSession ? 'support' : 'login');
-              }}
-              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1"
+              type="button" disabled={escalating} onClick={() => void escalate()}
+              className="text-[var(--accent-ink)] hover:underline inline-flex items-center gap-1 disabled:opacity-50"
             >
               <LifeBuoy className="w-3 h-3" />
-              ثبت تیکت
+              {escalating ? 'در حال ثبت تیکت…' : 'پشتیبانی انسانی'}
             </button>
           </div>
         </div>

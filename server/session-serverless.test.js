@@ -4,7 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-// Vercel/serverless: OAuth callback and /api/me can land on different
+// Serverless: OAuth callback and /api/me can land on different
 // instances with separate ephemeral SQLite files. The signed session token
 // must validate without the local sessions row, or login bounces back to
 // the login page right after granting Kick access.

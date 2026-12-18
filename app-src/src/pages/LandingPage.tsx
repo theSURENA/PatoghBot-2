@@ -245,7 +245,7 @@ export function LandingPage() {
       <button onClick={() => visit('terms')}>شرایط استفاده</button>
       <button onClick={() => setSupportChatOpen(true)}>گفت‌وگو با پشتیبانی</button>
       <button onClick={() => setPage('support')}>تماس و ثبت درخواست</button>
-      <small>© پاتوق‌بات · اتاق کنترل استریم</small>
+      <small>© {new Date().getFullYear().toLocaleString('fa-IR',{useGrouping:false})} تیم پاتوق‌بات (PatoghBot Team) · همهٔ حقوق محفوظ است.</small>
     </footer>
   </div>;
 }

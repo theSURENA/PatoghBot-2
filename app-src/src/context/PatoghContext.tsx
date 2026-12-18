@@ -915,7 +915,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         if (dash?.donations || cock?.donations) setDonations(mapDonations(dash?.donations || cock?.donations, cock?.status?.started_at));
         const synced = dash?.donofa_status || full.data?.donofa_status;
         setConnections(prev => ({ ...prev, reymitConnected: !!dash?.reymit_status?.configured,
-          telegramConnected: !!tgRes.data?.linked }));
+          telegramConnected: !!tgRes.data?.linked,
+          card: Array.isArray(dash?.connection_card) ? dash.connection_card : prev.card }));
         setDonationGoal(prev => ({ ...prev, platform: dash?.donation_platform || 'donofa',
           hasReymitTokenConfigured: !!dash?.reymit_status?.configured,
           hasApiKeyConfigured: !!full.data?.donofa_ready,

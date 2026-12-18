@@ -129,6 +129,12 @@ export function AdminPanelPage() {
   const [matches,setMatches]=useState<typeof directoryStreamers>();
   const [dirError,dirFail]=useState('');
   const [checking,setChecking]=useState(false);
+  const [approvals,setApprovals]=useState<any>(null);
+  const loadApprovals=async()=>{
+    const res=await requestAdmin<any>('/admin/api/directory/approvals',{},adminSessionToken);
+    if(res.ok && res.data) setApprovals(res.data);
+  };
+  useEffect(()=>{ if(adminAuthenticated && activeTab==='directory') void loadApprovals(); },[adminAuthenticated,activeTab,version]);
   useEffect(()=>{
     if (!adminAuthenticated || activeTab!=='directory') return;
     let active=true;
@@ -794,6 +800,18 @@ export function AdminPanelPage() {
                   value={dirHandle} onChange={e=>setDirHandle(e.target.value)}/>
                 <AmberButton disabled={checking || !dirHandle.trim()} type="submit">بررسی و افزودن</AmberButton>
               </form>
+              <div className="glass-panel rounded-2xl p-3 space-y-2 text-xs leading-6" aria-label="بررسی تأیید استریمرها">
+                <div className="flex items-center justify-between gap-2">
+                  <strong>بررسی تأیید استریمرها</strong>
+                  <GlassButton onClick={()=>void loadApprovals()}>بررسی دوباره</GlassButton>
+                </div>
+                {!approvals ? <p>در حال بررسی…</p> : <>
+                  <p>تأییدشده: {Number(approvals.verified||0).toLocaleString('fa-IR')} · در انتظار بررسی: {Number(approvals.pending_unknown||0).toLocaleString('fa-IR')} · تیک طلایی: {Number(approvals.manual_badges||0).toLocaleString('fa-IR')} · زنده الان: {Number(approvals.live_now||0).toLocaleString('fa-IR')}</p>
+                  {approvals.ok
+                    ? <p className="text-emerald-400">ناسازگاری در تأییدها پیدا نشد.</p>
+                    : <p className="text-red-400">{approvals.issues?.length?.toLocaleString('fa-IR')} ناسازگاری: {approvals.issues?.map((i:any)=>i.slug).join('، ')}</p>}
+                </>}
+              </div>
               {checking && <SurfaceState compact kind="loading" title="در حال بررسی کانال…"/>}
               {dirError && <SurfaceState compact kind="error" title={dirError}/>}
               <RaidReviews/>
@@ -889,7 +907,7 @@ export function AdminPanelPage() {
               <div className="glass-panel rounded-xl p-3 space-y-1">
                 <div className="text-[var(--text-muted)]">سرور رله (Relay Gateway)</div>
                 <Bdi mono className="font-bold text-[var(--text-primary)]">
-                  patogbot2.vercel.app
+                  {typeof window !== 'undefined' ? window.location.host : 'patoghbot.ir'}
                 </Bdi>
               </div>
             </div>

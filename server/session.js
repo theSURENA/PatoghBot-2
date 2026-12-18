@@ -13,7 +13,7 @@ const TTL_MS = 30 * 86400e3;
 //
 // Serverless/multi-instance: the session token itself is a signed payload
 // (same idea as oauth-state.js). SQLite is a per-instance local file on
-// Vercel, so a session row written by the OAuth callback instance does not
+// an ephemeral host, so a session row written by the OAuth callback instance does not
 // exist on the instance serving /api/me — login appeared to succeed, then
 // the dashboard bounced back to the login page. The HMAC-signed token is
 // verifiable on ANY instance with the stable env secret; the SQLite row is

@@ -1,7 +1,7 @@
 // Stateless moderator proof cookie.
 //
 // bot_mod_status lives in channel settings (SQLite). On ephemeral hosts
-// (Vercel) a verified channel lands on a fresh instance whose settings
+// a verified channel lands on a fresh instance whose settings
 // say "unknown", so the setup gate blocks the streamer again after every
 // login. Once verification succeeds we issue an HMAC-signed cookie bound
 // to the channel id; any instance can validate it without shared storage.

@@ -166,12 +166,9 @@ async function postJson(url, body) {
 
 async function syncChannel(channelId) {
   const ch = getChannel(channelId);
-  if (!ch || !ch.access_token) {
-    // No token is not an error (logged-out channel) — track it so
-    // status() shows why the room is missing, but stay quiet.
-    unresolvedChannels.set(channelId, { reason: 'no_token', at: Date.now(), loggedAt: 0 });
-    return null;
-  }
+  if (!ch) return null;
+  // Repo-3 §7: chat listening does not depend on the streamer's token.
+  // A known chatroom (or a slug we can resolve) is enough to subscribe.
   let chatroomId = ch.chatroom_id ? Number(ch.chatroom_id) : null;
   if (!chatroomId) {
     try {
@@ -197,7 +194,7 @@ async function syncChannel(channelId) {
 async function syncAll() {
   let rows;
   try {
-    rows = db.prepare('SELECT id FROM channels WHERE access_token IS NOT NULL').all();
+    rows = db.prepare('SELECT id FROM channels WHERE access_token IS NOT NULL OR chatroom_id IS NOT NULL').all();
   } catch (e) {
     log('error', 'kick-chat', `خواندن کانال‌ها برای همگام‌سازی چت ناموفق بود: ${e.message}`);
     return 0;
@@ -359,7 +356,7 @@ async function connect() {
   try {
     // The connection endpoint needs one channel id; any connected channel
     // works — the returned Centrifugo URL is regional, not per-channel.
-    const rows = db.prepare('SELECT id FROM channels WHERE access_token IS NOT NULL').all();
+    const rows = db.prepare('SELECT id FROM channels ORDER BY (access_token IS NULL), id LIMIT 1').all();
     if (!rows.length) {
       connecting = false;
       return;
@@ -391,6 +388,7 @@ async function connect() {
     });
     sock.on('message', (data) => {
       armPingWatchdog();
+      lastMessageAt = Date.now();
       for (const line of String(data).split('\n')) {
         if (line.trim()) handleFrame(line);
       }
@@ -453,6 +451,26 @@ function stop() {
   roomToChannel.clear();
 }
 
+let lastMessageAt = 0;
+// Repo-3 §7 compat: a failed subscription is forgotten so the next sync
+// retries it, instead of the room staying silently unsubscribed forever.
+function handlePusherMessage(raw) {
+  lastMessageAt = Date.now();
+  let frame;
+  try { frame = JSON.parse(String(raw)); } catch { return false; }
+  if (frame?.event === 'pusher:subscription_error') {
+    const m = /^chatrooms\.(\d+)\.v2$/i.exec(String(frame.channel || ''));
+    if (m) { confirmedRooms.delete(Number(m[1])); }
+    return true;
+  }
+  return false;
+}
+// Stale-socket watchdog: no frames for a while on a live socket = reconnect.
+function watchdogTick(now = Date.now()) {
+  if (!started || !ws || ws.readyState !== WebSocket.OPEN) return false;
+  if (lastMessageAt && now - lastMessageAt > PING_WATCHDOG_MS) { reconnect('stale-socket'); return true; }
+  return false;
+}
 function status() {
   return {
     started,
@@ -461,6 +479,7 @@ function status() {
     pending_rooms: roomToChannel.size - confirmedRooms.size,
     wanted_rooms: roomToChannel.size + unresolvedChannels.size,
     unresolved_channels: [...unresolvedChannels.entries()].map(([channel_id, v]) => ({ channel_id, reason: v.reason })),
+    ...(lastMessageAt ? { last_message_at: lastMessageAt } : {}),
   };
 }
 
@@ -471,6 +490,8 @@ module.exports = {
   syncChannel,
   setChatroomId,
   normalizePusherChat,
+  handlePusherMessage,
+  watchdogTick,
   isSubscribed: (channelId, roomId) => confirmedRooms.has(roomId) && roomToChannel.get(roomId) === channelId,
   status,
 };

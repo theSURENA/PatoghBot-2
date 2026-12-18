@@ -128,7 +128,7 @@ const BUILTIN_CATALOG = [
   { key: 'luck', name: 'شانس', aliases: ['luck'], role: 'all', category: 'تعامل و سرگرمی', description: 'درصد شانس امروز شما در استریم', example: '!شانس' },
   { key: 'quote', name: 'نقل‌قول', aliases: ['نقل', 'نقلقول', 'quote'], role: 'all', category: 'تعامل و سرگرمی', description: 'جمله و نقل‌قول تصادفی', example: '!نقل‌قول' },
   { key: '8ball', name: '8ball', aliases: ['magicball','گوی','گوی‌جادویی'], role: 'all', category: 'تعامل و سرگرمی', description: 'پاسخ تصادفی به سؤال بله/خیر', example: '!8ball امشب می‌بریم؟' },
-  { key: 'joke', name: 'جوک', aliases: ['لطیفه', 'joke'], role: 'all', category: 'تعامل و سرگرمی', description: 'جوک و لطیفه تصادفی استریم', example: '!لطیفه' },
+  { key: 'joke', name: 'لطیفه', aliases: ['جوک', 'joke'], role: 'all', category: 'تعامل و سرگرمی', description: 'جوک و لطیفه تصادفی استریم', example: '!لطیفه' },
   { key: 'riddle', name: 'معما', aliases: ['riddle'], role: 'all', category: 'تعامل و سرگرمی', description: 'طرح معما و پاسخ با !معما جواب', example: '!معما' },
   { key: 'riddleAnswer', name: 'جواب', aliases: ['جواب', 'answer', 'پاسخ'], role: 'all', category: 'تعامل و سرگرمی', description: 'نمایش جواب معمای فعال کانال', example: '!جواب' },
   { key: 'trivia', name: 'تریویا', aliases: ['trivia'], role: 'all', category: 'تعامل و سرگرمی', description: 'سؤال اطلاعات عمومی؛ اولین جواب درست ۱۰ سکه می‌گیرد', example: '!تریویا' },
@@ -1156,7 +1156,7 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
       if (LIVE_RATE_COMMANDS.has(b.key) && !isFeatureEnabled(settings, 'live_rates')) return false;
       return true;
     });
-    const builtins = catalog.map((b) => b.name);
+    const builtins = catalog.flatMap((b) => b.key === 'joke' ? [b.name, 'جوک'] : [b.name]);
     const custom = db.prepare('SELECT * FROM commands WHERE channel_id = ? AND enabled = 1').all(channelId)
       .filter((row) => canUseCommand(channelId, sender, row.required_role || 'all'))
       .map((row) => row.name);
@@ -1205,7 +1205,17 @@ async function sendReply(channelId, text, commandName) {
   }
 }
 
+const COMMAND_UNAVAILABLE_TEXT = 'این دستور فعلاً در دسترس نیست؛ کمی بعد دوباره تلاش کن.';
+// Repo-3 §7: an internal failure answers honestly instead of silence.
 async function runCommand(channelId, sender, content) {
+  try {
+    return await runCommandInner(channelId, sender, content);
+  } catch (e) {
+    log('error', 'bot', `خطای داخلی دستور: ${e.message}`, channelId);
+    try { await say(channelId, COMMAND_UNAVAILABLE_TEXT); } catch { /* send path down; logged above */ }
+  }
+}
+async function runCommandInner(channelId, sender, content) {
   const text = content;
   if (knownBots.isKnownBot(sender?.username, sender?.id, null, sender?.badges)) return;
   const settings = getSettings(channelId);
@@ -1397,4 +1407,4 @@ async function runCommand(channelId, sender, content) {
   }
 }
 
-module.exports = { canUseCommand, say, remove, runCommand, toChatView, topChatterOf, BUILTIN_CATALOG, builtinCatalogFor, funFor, NOT_MOD_EXPLAIN_MS, NOT_MOD_EXPLAIN_TEXT, SHOUTOUT_COOLDOWN_MS };
+module.exports = { canUseCommand, say, remove, runCommand, COMMAND_UNAVAILABLE_TEXT, toChatView, topChatterOf, BUILTIN_CATALOG, builtinCatalogFor, funFor, NOT_MOD_EXPLAIN_MS, NOT_MOD_EXPLAIN_TEXT, SHOUTOUT_COOLDOWN_MS };

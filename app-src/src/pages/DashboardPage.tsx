@@ -80,6 +80,20 @@ export function DashboardPage() {
       {!session.isDemo && !backendReachable &&
         <SurfaceState compact kind="error" title="اطلاعات کانال در دسترس نیست." onAction={() => location.reload()}/>}
       {session.missingScopes && <a href="/auth/kick/start" className="block glass-panel rounded-xl p-4">بعضی دسترسی‌ها ناقص است. برای تکمیل اتصال کلیک کنید.</a>}
+      {!session.isDemo && !!connections.card?.length && <GlassCard className="space-y-3" aria-label="وضعیت اتصال">
+        <h3 className="text-sm font-extrabold">وضعیت اتصال</h3>
+        <div className="grid sm:grid-cols-3 gap-3">
+          {connections.card.map((c) => <button key={c.id} type="button" onClick={() => setPage(c.id === 'telegram' ? 'telegram' : 'connections')}
+            className="glass-panel rounded-2xl p-3 text-right space-y-1">
+            <span className="flex items-center gap-2 text-xs font-bold">
+              <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full ${c.state === 'ok' ? 'bg-emerald-400' : c.state === 'warn' ? 'bg-amber-400' : c.state === 'down' ? 'bg-red-400' : 'bg-zinc-500'}`} />
+              <Bdi>{c.title}</Bdi>
+            </span>
+            <span className="block text-[11px] text-[var(--text-secondary)] leading-5">{c.detail}</span>
+            <span className="block text-[10px] text-[var(--text-muted)]">{c.last_sync_at ? 'آخرین همگام‌سازی: ' + new Date(c.last_sync_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }) : 'هنوز همگام‌سازی ثبت نشده'}</span>
+          </button>)}
+        </div>
+      </GlassCard>}
       {/* KPIs with period-over-period deltas */}
       <div className="studio-metrics grid grid-cols-2 xl:grid-cols-4 gap-3">
         <GlassCard className="space-y-2">

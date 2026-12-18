@@ -1,4 +1,5 @@
 import { ChannelPicker } from '../components/ChannelPicker';
+import { OnboardingTour, SectionHelpButton } from './OnboardingTour';
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
@@ -92,6 +93,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     dismissAdminBroadcast,
     adminViewingChannel,
     exitAdminView,
+    switchToModeratedChannel,
     yaldaEnabled,
   } = usePatogh();
 
@@ -265,6 +267,29 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
+        {/* Moderator exit: always visible, never buried in the profile menu */}
+        {session.role === 'moderator' && (
+          <div className="bg-[var(--accent-soft)] backdrop-blur-xl border-b border-[var(--accent-border)] px-4 sm:px-6 py-2">
+            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-[var(--accent-ink)]">حالت مادریتوری کانال <Bdi>{session.channel}</Bdi></span>
+              <span className="flex gap-2">
+                <button type="button" className="amber-cta px-3.5 py-1 rounded-full text-[11px] font-bold"
+                  onClick={async () => {
+                    try {
+                      const r = await fetch('/api/moderator/channels').then((x) => x.json()).catch(() => null);
+                      const own = r?.own_channel?.slug;
+                      if (own) { await switchToModeratedChannel(own); return; }
+                    } catch { /* fall through to logout */ }
+                    logout();
+                  }}>
+                  خروج از حالت مادریتور
+                </button>
+                <button type="button" className="glass-btn px-3.5 py-1 rounded-full text-[11px] font-bold" onClick={logout}>خروج از حساب</button>
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Sticky Top Bar */}
         <header className="sticky top-0 z-20 px-4 sm:px-6 pt-3">
           <div className="studio-bar max-w-7xl mx-auto glass-panel rounded-[18px] h-14 px-3.5 sm:px-4 flex items-center justify-between gap-2">
@@ -304,6 +329,8 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                   <span className="hidden sm:inline">خطای اتصال ربات</span>
                 </button>
               )}
+
+              <SectionHelpButton />
 
               {/* Ctrl+K Palette trigger */}
               <button
@@ -508,7 +535,11 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
         {/* Unified Width Page Content */}
         <main className="studio-content flex-1 min-w-0 px-4 sm:px-6 pt-5 pb-28 lg:pb-10">
           <div className="max-w-7xl mx-auto">{children}</div>
+          <footer className="max-w-7xl mx-auto mt-10 pt-4 border-t border-[var(--border-subtle)] text-center text-[11px] text-[var(--text-muted)]">
+            © {new Date().getFullYear().toLocaleString('fa-IR', { useGrouping: false })} تیم پاتوق‌بات (PatoghBot Team) · همهٔ حقوق محفوظ است.
+          </footer>
         </main>
+        <OnboardingTour />
       </div>
 
       {/* Mobile Bottom Dock */}

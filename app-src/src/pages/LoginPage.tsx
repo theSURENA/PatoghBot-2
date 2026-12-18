@@ -133,7 +133,7 @@ export function LoginPage() {
       </main>
 
       <footer className="text-center text-xs text-[var(--text-muted)]">
-        پاتوق‌بات · اتاق کنترل استریم
+        © {new Date().getFullYear().toLocaleString('fa-IR',{useGrouping:false})} تیم پاتوق‌بات (PatoghBot Team) · همهٔ حقوق محفوظ است.
       </footer>
     </div>
   );

@@ -12,6 +12,8 @@ const DEFAULT_FEATURES = {
   donofa_thanks: true,
   loyalty: true,
   raffles_polls: true,
+  live_rates: true,
+  song_queue: true,
   // Batch 14 (BotRix-style engagement).
   point_drops: true,
   predictions: true,

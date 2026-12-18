@@ -1,5 +1,5 @@
 // Owner-only PATOGHbot connection ticket. Signed + short-lived so it
-// verifies on ANY instance (Vercel serverless / future VPS alike);
+// verifies on ANY instance (any instance alike);
 // identity validation in the OAuth callback still stores only PATOGHbot.
 'use strict';
 const crypto = require('crypto');

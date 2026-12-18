@@ -45,6 +45,7 @@ const botAccount = require('./bot-account');
 const modProof = require('./mod-proof');
 const socialStats = require('./social-stats');
 const songs = require('./songs');
+const dashboardStats = require('./dashboard-stats'); // repo-3 §8
 const audit = require('./audit');
 const points = require('./points');
 const { DAY, dayKey, dayStart, getChannel, getSettings, readSettings, updateSettings, parseFeatures, isFeatureEnabled, recordKnownStreamer } = require('./channels');
@@ -752,7 +753,7 @@ api.get('/moderator/channels', (req, res) => {
   if (!sess || !kickUserId) {
     return res.status(401).json({ error: 'unauthorized', message: 'اول به‌عنوان مادریتور وارد شوید' });
   }
-  const rows = db.prepare('SELECT m.channel_id, c.slug, (m.telegram_user_id IS NOT NULL) AS telegram_linked FROM moderators m JOIN channels c ON c.id = m.channel_id WHERE m.kick_user_id = ? ORDER BY c.slug').all(kickUserId);
+  const rows = db.prepare('SELECT m.channel_id, c.slug, c.avatar_url, (m.telegram_user_id IS NOT NULL) AS telegram_linked FROM moderators m JOIN channels c ON c.id = m.channel_id WHERE m.kick_user_id = ? ORDER BY c.slug').all(kickUserId);
   // Round-4 §5 — live state per channel so the moderator sees what is on
   // air before picking a channel; one click enters that channel's cockpit.
   const items = rows.map((r) => {
@@ -765,7 +766,12 @@ api.get('/moderator/channels', (req, res) => {
       category_name: st.category_name || null,
     };
   });
-  res.json({ items, own_channel: channelIdentity(getChannel(kickUserId)) });
+  res.json({ items, own_channel: channelIdentity(getChannel(kickUserId)),
+    // Repo-3 §5: explicit moderator rights, shown before picking a channel.
+    rights: {
+      can: ['مشاهدهٔ اتاق کنترل و چت زنده', 'حذف پیام، تایم‌اوت و بن با توکن خودتان', 'مدیریت دستورها و قرعه‌کشی در حد مجوزهای اعطاشده'],
+      cannot: ['مشاهده یا تغییر کلیدهای دونوفا و اتصال‌ها', 'تغییر پلن و اشتراک کانال', 'حذف کانال یا انتقال مالکیت'],
+    } });
 });
 
 // Switch the active channel by slug (dashboard + cockpit banners): own
@@ -1451,6 +1457,16 @@ api.get('/dashboard', wrap(async (req, res) => {
     active_poll: rafflesPolls.activePoll(id),
     social: social.socialStats(getSettings(id)),
     monitor: monitor.status(id),
+    // Repo-3 §8: honest connection card (Kick/Telegram/Donofa + last sync).
+    connection_card: dashboardStats.connectionCard({
+      kick: { connected: !!req.channel.access_token, heartbeat_status: heartbeat.statusOf(id).status,
+        scopes_complete: req.role === 'moderator' ? undefined : config.kick.fullScopes.split(/\s+/).every((sc) => typeof req.channel.scopes === 'string' && req.channel.scopes.split(/\s+/).includes(sc)),
+        checked_at: heartbeat.statusOf(id).checkedAt },
+      telegram: { enabled: !!config.telegram.token, linked: !!telegram.linkInfo(id),
+        linked_at: telegram.linkInfo(id)?.linked_at || null },
+      donofa: donofa.statusOf(id),
+      owner: req.role === 'owner',
+    }),
   });
 }));
 
@@ -2125,7 +2141,8 @@ api.post('/songs/search', songSearchLimit, wrap(async (req, res) => {
 
 api.post('/songs', songSearchLimit, wrap(async (req, res) => {
   requireSongs(req);
-  const requestedBy = str(req.body.requested_by, 40) || req.channel.username || 'استریمر';
+  // Who added the song comes from the real actor (owner/moderator), never client input.
+  const requestedBy = actorOf(req).actor;
   const result = await songs.requestSong(req.channel.id,str(req.body.query || req.body.video?.title || req.body.title,200),requestedBy,
     { source: 'dashboard', bypassLimits: true });
   if (!result.ok) throw httpError(422, result.message);

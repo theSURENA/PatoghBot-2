@@ -133,13 +133,39 @@ async function askGemini(question, { fetchImpl = globalThis.fetch, key = apiKey(
   return { ok: false, status: lastStatus, reply: FALLBACK_REPLY };
 }
 
+// درخواست پشتیبانی انسانی: کاربر صریح می‌خواهد یا دستیار جواب ندارد.
+const HUMAN_RE = /(پشتیبانی انسانی|اپراتور|انسان|آدم واقعی|تیکت|با خودتون|با خودتان|human|operator)/i;
+function wantsHuman(text) { return HUMAN_RE.test(String(text || '')); }
+
+// ارجاع به انسان = تیکت واقعی در همان صندوقی که پنل ادمین می‌خواند.
+// کاربر واردشده تیکت حساب می‌گیرد (در صفحهٔ پشتیبانی خودش می‌بیندش)؛
+// بازدیدکننده سؤال باز ثبت می‌کند. هیچ‌وقت «ثبت شد» دروغ گفته نمی‌شود.
+function escalateToHuman({ channelId = null, askerName = 'کاربر', question, transcript = '' }) {
+  const q = String(question || '').trim().slice(0, 500);
+  if (!q) return null;
+  const body = transcript ? `${q}\n\n--- گفت‌وگو با دستیار هوشمند ---\n${String(transcript).slice(0, 1200)}` : q;
+  if (channelId) {
+    const info = db.prepare(
+      "INSERT INTO support_questions (channel_id, asker_name, source, question, status, created_at) VALUES (?, ?, 'account-ticket', ?, 'open', ?)",
+    ).run(channelId, String(askerName || 'کاربر').slice(0, 60),
+      `ارجاع از پشتیبانی هوشمند\n${body}`.slice(0, 1600), Date.now());
+    return Number(info.lastInsertRowid);
+  }
+  return recordUnanswered({ channelId, askerName, source: 'human-escalation', question: body.slice(0, 500) });
+}
+
 function identifyAsker(req) {
   try {
     const session = require('./session');
     const sess = session.sessionOf(req);
+    // تیکت مدراتور مال حساب خودش است (مثل /api/tickets)، نه کانال فعال.
+    if (sess?.role === 'moderator' && sess.kick_user_id) {
+      const mod = db.prepare('SELECT username FROM moderators WHERE kick_user_id = ? LIMIT 1').get(sess.kick_user_id);
+      return { channelId: sess.kick_user_id, askerName: mod?.username || sess.slug || 'مادریتور' };
+    }
     if (sess?.channel_id) {
-      const ch = db.prepare('SELECT id, username FROM channels WHERE id = ?').get(sess.channel_id);
-      if (ch) return { channelId: ch.id, askerName: ch.username };
+      const ch = db.prepare('SELECT id, username, slug FROM channels WHERE id = ?').get(sess.channel_id);
+      if (ch) return { channelId: ch.id, askerName: ch.username || ch.slug };
     }
   } catch {}
   return { channelId: null, askerName: String(req.body?.name || '').trim().slice(0, 60) || 'بازدیدکننده' };
@@ -154,25 +180,45 @@ function createRouter({ fetchImpl, getKey } = {}) {
     const question = String(req.body?.question || req.body?.message || '').trim().slice(0, 500);
     if (!question) return res.status(400).json({ error: 'bad_request', message: 'سوال نمی‌تواند خالی باشد' });
     const asker = identifyAsker(req);
+    if (wantsHuman(question)) {
+      const ticketId = escalateToHuman({ ...asker, question, transcript: String(req.body?.transcript || '') });
+      return res.json({ ok: true, ai_available: true, answered: false, escalated: true, ticket_id: ticketId,
+        reply: ticketId
+          ? `حتماً؛ درخواستت برای پشتیبانی انسانی ثبت شد (تیکت شمارهٔ ${ticketId.toLocaleString('fa-IR')}). پاسخ را در بخش «راهنما و پشتیبانی» می‌بینی.`
+          : 'ثبت تیکت انجام نشد؛ لطفاً از بخش «راهنما و پشتیبانی» تیکت ثبت کن.' });
+    }
     const key = getKey ? getKey() : apiKey();
 
     if (!key) {
       const questionId = recordUnanswered({ ...asker, question });
-      return res.json({ ok: true, ai_available: false, answered: false, reply: NO_KEY_REPLY, question_id: questionId });
+      return res.json({ ok: true, ai_available: false, answered: false, escalated: true, ticket_id: questionId, reply: NO_KEY_REPLY, question_id: questionId });
     }
 
     const result = await askGemini(question, { fetchImpl, key });
     if (!result.ok) {
       const questionId = recordUnanswered({ ...asker, question });
-      return res.json({ ok: true, ai_available: true, answered: false, reply: result.reply, question_id: questionId });
+      return res.json({ ok: true, ai_available: true, answered: false, escalated: true, ticket_id: questionId, reply: result.reply, question_id: questionId });
     }
 
     const unsupported = hasAccessClaim(result.reply);
     const unanswered = unsupported || isUnanswered(result.reply);
     const reply = unsupported ? 'دربارهٔ شرایط دسترسی اطلاعات تأییدشده‌ای ندارم.' : publicCopy(stripMarker(result.reply));
     let questionId = null;
-    if (unanswered) questionId = recordUnanswered({ ...asker, question });
-    return res.json({ ok: true, ai_available: true, answered: !unanswered, reply, question_id: questionId });
+    if (unanswered) questionId = escalateToHuman({ ...asker, question });
+    return res.json({ ok: true, ai_available: true, answered: !unanswered, escalated: unanswered,
+      ticket_id: questionId, reply: unanswered && questionId
+        ? `${reply}\n\nسؤالت برای پشتیبانی انسانی ثبت شد (تیکت شمارهٔ ${questionId.toLocaleString('fa-IR')}).`
+        : reply, question_id: questionId });
+  });
+
+  router.post('/escalate', chatLimit, (req, res) => {
+    const question = String(req.body?.question || req.body?.message || '').trim().slice(0, 500)
+      || 'درخواست پشتیبانی انسانی از چت پشتیبانی';
+    const asker = identifyAsker(req);
+    const ticketId = escalateToHuman({ ...asker, question, transcript: String(req.body?.transcript || '') });
+    if (!ticketId) return res.status(400).json({ error: 'bad_request', message: 'ثبت تیکت انجام نشد.' });
+    return res.json({ ok: true, escalated: true, ticket_id: ticketId,
+      reply: `درخواست پشتیبانی انسانی ثبت شد (تیکت شمارهٔ ${ticketId.toLocaleString('fa-IR')}). پاسخ را در بخش «راهنما و پشتیبانی» می‌بینی.` });
   });
 
   return router;
@@ -186,6 +232,8 @@ module.exports = {
   isUnanswered,
   stripMarker,
   recordUnanswered,
+  escalateToHuman,
+  wantsHuman,
   NO_KEY_REPLY,
   FALLBACK_REPLY,
   GEMINI_MODEL,

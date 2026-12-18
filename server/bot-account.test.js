@@ -1,4 +1,4 @@
-// Durable central bot account + stateless mod proof (Vercel ephemeral DB).
+// Durable central bot account + stateless mod proof (ephemeral DB).
 process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'test-encryption-key-for-bot-account';
 process.env.OAUTH_STATE_SECRET = process.env.OAUTH_STATE_SECRET || 'test-oauth-state-secret';
 const assert = require('assert');

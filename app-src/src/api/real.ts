@@ -22,7 +22,7 @@ export function mapChat(items: any[] = []): ChatMessage[] {
       ...((r.badges || []).map((b: any) => {
         const t = typeof b === 'string' ? b : b.type;
         return t === 'broadcaster' ? 'streamer' : t === 'moderator' ? 'mod' : t === 'subscriber' ? 'sub' : t;
-      }).filter((t: string) => ['streamer','mod','vip','sub','follower','bot','og','founder','top_chatter','verified','staff','sub_gifter','level'].includes(t))),
+      }).filter((t: string) => ['streamer','mod','vip','sub','bot','og','founder','top_chatter','verified','staff','sub_gifter','level'].includes(t))),
       ...(r.guest_streamer ? ['guest'] : []),
     ].filter((t: string, i: number, a: string[]) => a.indexOf(t) === i && !(t === 'streamer' && r.guest_streamer)),
     guestEndorsed: r.guest_endorsed === true,

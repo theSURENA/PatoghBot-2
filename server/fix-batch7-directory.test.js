@@ -191,6 +191,6 @@ test('admin UI: no twitch stats, verified/unknown + ETA shown, asset versions bu
   assert.ok(adminJs.includes('eta_minutes'), 'ETA rendered');
   assert.ok(adminJs.includes('فهرست زنده‌ی فارسی'), 'Persian live source shown');
   const adminHtml = fs.readFileSync(path.join(__dirname, 'views', 'admin.html'), 'utf8');
-  assert.ok(adminHtml.includes('/js/admin.js?v=7'));
-  assert.ok(adminHtml.includes('/css/admin.css?v=6'));
+  assert.ok(adminHtml.includes('/js/admin.js?v=8'));
+  assert.ok(adminHtml.includes('/css/admin.css?v=7'));
 });

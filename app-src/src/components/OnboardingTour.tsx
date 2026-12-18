@@ -1,0 +1,110 @@
+import React, { useEffect, useState } from 'react';
+import { HelpCircle, X } from 'lucide-react';
+import { usePatogh } from '../context/PatoghContext';
+import type { AppPage } from '../types/patogh';
+
+// راهنمای هر بخش: یک توضیح کوتاه + قدم‌های عملی. کلیدها همان شناسهٔ صفحه‌ها هستند.
+export const SECTION_HELP: Partial<Record<AppPage, { title: string; body: string; steps: string[] }>> = {
+  cockpit: { title: 'اتاق کنترل', body: 'چت زنده، رویدادها و کنترل سریع استریم از همین‌جا انجام می‌شود.', steps: ['پیام‌ها را زنده ببینید و با حساب خودتان پاسخ دهید.', 'روی پیام، حذف/تایم‌اوت/پین را از منوی همان پیام انجام دهید.', 'وضعیت زنده و بیننده بالای صفحه به‌روز می‌شود.'] },
+  dashboard: { title: 'داشبورد', body: 'نمای کلی کانال: آمار امروز، رویدادهای اخیر و وضعیت اتصال‌ها.', steps: ['کارت وضعیت اتصال را بررسی کنید؛ سبز یعنی اتصال واقعی.', 'برای جزئیات هر بخش از منوی کنار وارد شوید.'] },
+  commands: { title: 'دستورات چت', body: 'دستورهای آماده و سفارشی ربات در چت.', steps: ['دستور را روشن/خاموش کنید و متن پاسخ را ویرایش کنید.', 'دستور سفارشی با نام فارسی یا انگلیسی بسازید.', 'بعد از ذخیره، در چت تست کنید تا پاسخ واقعی را ببینید.'] },
+  automations: { title: 'اتوماسیون', body: 'وقتی رویدادی رخ داد، خودکار پیام یا متن روی استریم بفرستید.', steps: ['رویداد (فالو، ساب، دونیت…) را انتخاب کنید.', 'متن پیام را با {user} و {amount} بنویسید.', 'فاصلهٔ اجرا را بگذارید تا اسپم نشود.'] },
+  raids: { title: 'رید و کیف پول', body: 'پخش‌های فارسی زنده را ببینید، مقصد رید انتخاب کنید و اعتبار پرو بگیرید.', steps: ['با جست‌وجو یا دسته‌بندی، مقصد را پیدا کنید؛ تعداد بیننده روی هر کارت است.', '«انتخاب مقصد» را بزنید و فرمان رید را در چت رسمی بفرستید.', 'بعد از تأیید رید، درخواست بررسی اعتبار را ثبت کنید.'] },
+  timers: { title: 'تایمرها', body: 'پیام‌های دوره‌ای خودکار در چت.', steps: ['متن و فاصلهٔ زمانی را مشخص کنید.', 'برای پیام‌های تبلیغاتی فاصله را زیاد بگذارید.'] },
+  points: { title: 'سکه و فروشگاه', body: 'بیننده‌ها با حضور در چت سکه می‌گیرند و از فروشگاه خرید می‌کنند.', steps: ['آیتم فروشگاه با قیمت سکه بسازید.', 'خریدهای منتظر تحویل را تأیید کنید.'] },
+  'channel-points': { title: 'چنل‌پوینت', body: 'جایزه‌های چنل‌پوینت و زنجیرهٔ اکشن هنگام ریدیم.', steps: ['جایزه بسازید یا از جایزه‌های موجود انتخاب کنید.', 'مرحله‌های پخش (متن/گیف/صدا) را به زنجیره اضافه کنید.', 'لینک منبع ریدیم را یک بار در OBS بگذارید.'] },
+  'gif-donations': { title: 'گیف دونیت', body: 'نمایش گیف و رسانه همراه دونیت روی استریم.', steps: ['منبع پخش ریدیم را در OBS روشن نگه دارید.', 'حداقل مبلغ نمایش را تنظیم کنید.'] },
+  raffle: { title: 'قرعه‌کشی و نظرسنجی', body: 'قرعه‌کشی بین بیننده‌ها و نظرسنجی زنده در چت.', steps: ['قرعه‌کشی را شروع کنید تا بیننده‌ها با دستور وارد شوند.', 'برنده را از همین صفحه اعلام کنید.'] },
+  songs: { title: 'صف آهنگ', body: 'بیننده‌ها با !آهنگ درخواست می‌دهند و پخش در سایت انجام می‌شود.', steps: ['نام آهنگ را وارد کنید تا به صف اضافه شود؛ کنار هر آهنگ نوشته شده چه کسی اضافه‌اش کرده.', 'با رفتن به بخش‌های دیگر، مینی‌پلیر پایین صفحه پخش را ادامه می‌دهد.', 'مکث، آهنگ بعدی و بلندی صدا از همین صفحه یا مینی‌پلیر است.'] },
+  donations: { title: 'دونیت‌ها', body: 'حمایت‌های ثبت‌شده، هدف دونیت و تاریخچه.', steps: ['کلید دونوفا را فقط به‌صورت خام (بدون Api) در اتصال‌ها وارد کنید.', 'هدف دونیت را اینجا تنظیم کنید.'] },
+  widgets: { title: 'ویجت‌ها', body: 'ویجت‌های روی استریم برای OBS و Meld.', steps: ['ویجت را بسازید، پیش‌نمایش بگیرید و لینک Browser Source را کپی کنید.', 'لینک‌ها خصوصی‌اند؛ روی استریم نشانشان ندهید.'] },
+  moderators: { title: 'مدیران چت', body: 'به مادریتورها دسترسی پنل بدهید و مجوز هرکدام را جدا تنظیم کنید.', steps: ['نام کاربری مادریتور را اضافه و مجوزها را انتخاب کنید.', 'مادریتور با ورود خودش، کانال شما را از «حالت مادریتوری» انتخاب می‌کند و هر وقت خواست با دکمهٔ خروج بالای صفحه برمی‌گردد.'] },
+  dock: { title: 'داک OBS و Meld', body: 'لینک خصوصی داک مانیتور برای کنار پیش‌نمایش پخش.', steps: ['لینک را در Custom Browser Docks وارد کنید.', 'داک را به صحنهٔ پخش اضافه نکنید و لینکش را به کسی ندهید.'] },
+  connections: { title: 'اتصال‌ها', body: 'اتصال کانال، ربات، دونوفا و تلگرام از اینجا بررسی و کامل می‌شود.', steps: ['اگر ربات مادریتور نیست، در چت کانال /mod PATOGHbot را بزنید.', 'کلید دونوفا را خام وارد کنید؛ پیشوند را سرور خودش اضافه می‌کند.'] },
+  reports: { title: 'گزارش‌ها', body: 'آمار پیام، فالوور، دونیت و رشد کانال در بازه‌های مختلف.', steps: ['بازه را عوض کنید و خروجی بگیرید.'] },
+  telegram: { title: 'تلگرام', body: 'ربات تلگرام و مینی‌اپ اتاق کنترل روی گوشی.', steps: ['تلگرام را به کانال وصل کنید و مینی‌اپ را از داخل ربات باز کنید.'] },
+  settings: { title: 'تنظیمات', body: 'تنظیمات کانال، پیام‌ها و رفتار ربات.', steps: ['بعد از هر ذخیره، صفحه را تازه کنید و مقدار را دوباره ببینید تا از ثبتش مطمئن شوید.'] },
+  billing: { title: 'تعرفه‌ها و اشتراک', body: 'پلن فعلی و امکانات هر پلن.', steps: ['اعتبار رید از بخش رید و کیف پول قابل فعال‌سازی است.'] },
+  support: { title: 'راهنما و پشتیبانی', body: 'راهنمای تنظیم، پاسخ هوشمند و تیکت پشتیبانی انسانی.', steps: ['اول از پشتیبانی هوشمند بپرسید؛ اگر جواب کافی نبود، همان‌جا تیکت انسانی ثبت کنید.'] },
+};
+
+const TOUR: { page: AppPage; title: string; body: string }[] = [
+  { page: 'cockpit', title: 'اتاق کنترل', body: 'چت زنده و کنترل استریم اینجاست. از اینجا شروع کنید.' },
+  { page: 'connections', title: 'اتصال‌ها', body: 'اول مطمئن شوید ربات مادریتور کانال است و دونوفا وصل است.' },
+  { page: 'commands', title: 'دستورات چت', body: 'دستورهای ربات را روشن و شخصی‌سازی کنید.' },
+  { page: 'songs', title: 'صف آهنگ', body: 'درخواست آهنگ بیننده‌ها و پخش در سایت؛ با مینی‌پلیر در همهٔ بخش‌ها ادامه پیدا می‌کند.' },
+  { page: 'raids', title: 'رید و کیف پول', body: 'پخش‌های فارسی زنده، انتخاب مقصد رید و اعتبار پرو.' },
+  { page: 'support', title: 'راهنما و پشتیبانی', body: 'هر بخش دکمهٔ راهنما دارد؛ پشتیبانی هوشمند و تیکت انسانی هم اینجاست.' },
+];
+
+const tourKey = (channel: string) => `patogh:tour:v1:${channel.toLowerCase()}`;
+
+export function SectionHelpButton() {
+  const { page } = usePatogh();
+  const [open, setOpen] = useState(false);
+  const help = SECTION_HELP[page];
+  useEffect(() => { setOpen(false); }, [page]);
+  if (!help) return null;
+  return <>
+    <button type="button" onClick={() => setOpen(true)} aria-label={`راهنمای بخش ${help.title}`}
+      className="glass-btn w-9 h-9 rounded-full flex items-center justify-center shrink-0" title="راهنمای این بخش">
+      <HelpCircle className="w-4 h-4" />
+    </button>
+    {open && <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-3" role="dialog" aria-label={`راهنمای ${help.title}`} onClick={() => setOpen(false)}>
+      <div className="glass-card w-full max-w-md p-5 space-y-3 text-sm leading-7" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h2 className="font-extrabold">راهنمای {help.title}</h2>
+          <button type="button" aria-label="بستن راهنما" onClick={() => setOpen(false)} className="glass-btn w-8 h-8 rounded-full flex items-center justify-center"><X className="w-4 h-4" /></button>
+        </div>
+        <p className="text-[var(--text-secondary)]">{help.body}</p>
+        <ol className="list-decimal pr-5 space-y-1">{help.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+        <button type="button" className="glass-btn rounded-xl px-3 py-2 w-full"
+          onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent('patogh:start-tour')); }}>
+          شروع تور آشنایی از اول
+        </button>
+      </div>
+    </div>}
+  </>;
+}
+
+// تور اولین ورود: فقط یک بار برای هر کانال، قابل رد کردن و قابل شروع دوباره از راهنما.
+export function OnboardingTour() {
+  const { session, setPage } = usePatogh();
+  const [step, setStep] = useState<number | null>(null);
+  const channel = session.channel;
+  const eligible = session.authenticated && !session.isDemo && !!channel;
+  useEffect(() => {
+    if (!eligible) return;
+    try { if (!localStorage.getItem(tourKey(channel))) setStep(0); } catch { /* storage blocked */ }
+  }, [eligible, channel]);
+  useEffect(() => {
+    const start = () => setStep(0);
+    window.addEventListener('patogh:start-tour', start);
+    return () => window.removeEventListener('patogh:start-tour', start);
+  }, []);
+  useEffect(() => { if (step !== null) setPage(TOUR[step].page); }, [step, setPage]);
+  if (step === null || !eligible) return null;
+  const finish = () => {
+    try { localStorage.setItem(tourKey(channel), '1'); } catch { /* ignore */ }
+    setStep(null);
+  };
+  const item = TOUR[step];
+  return <div className="fixed z-[80] bottom-24 lg:bottom-8 inset-x-3 sm:inset-x-auto sm:right-6 sm:w-[380px]" role="dialog" aria-label="تور آشنایی پاتوق‌بات">
+    <div className="glass-card p-5 space-y-3 text-sm leading-7 border border-[var(--accent-border)] shadow-2xl">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] text-[var(--accent-ink)] font-bold">تور آشنایی · {(step + 1).toLocaleString('fa-IR')} از {TOUR.length.toLocaleString('fa-IR')}</span>
+        <button type="button" onClick={finish} className="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs">رد کردن تور</button>
+      </div>
+      <h2 className="font-extrabold text-base">{item.title}</h2>
+      <p className="text-[var(--text-secondary)]">{item.body}</p>
+      <div className="flex gap-1.5" aria-hidden="true">{TOUR.map((t, i) => <span key={t.page} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-[var(--accent)]' : 'bg-[var(--bg-elevated)]'}`} />)}</div>
+      <div className="flex gap-2">
+        {step > 0 && <button type="button" className="glass-btn rounded-xl px-4 py-2" onClick={() => setStep(step - 1)}>قبلی</button>}
+        <button type="button" className="amber-cta rounded-xl px-4 py-2 flex-1 font-bold"
+          onClick={() => (step === TOUR.length - 1 ? finish() : setStep(step + 1))}>
+          {step === TOUR.length - 1 ? 'تمام شد، شروع کنیم' : 'بعدی'}
+        </button>
+      </div>
+    </div>
+  </div>;
+}

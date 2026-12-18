@@ -97,13 +97,13 @@ test('calculatePollPercentages totals cleanly', () => {
 });
 
 test('OBS overlay, raffle overlay, and private monitor URLs keep display tokens separate', () => {
-  const ovUrl = buildObsOverlayUrl('https://patoghbot-2.fly.dev/', 'donation-goal', 'obs_ro_123');
-  assert.equal(ovUrl, 'https://patoghbot-2.fly.dev/overlay/donation-goal?token=obs_ro_123');
+  const ovUrl = buildObsOverlayUrl('https://patoghbot.ir/', 'donation-goal', 'obs_ro_123');
+  assert.equal(ovUrl, 'https://patoghbot.ir/overlay/donation-goal?token=obs_ro_123');
 
-  const monUrl = buildObsMonitorUrl('https://patoghbot-2.fly.dev/', 'mon_priv_99');
-  assert.equal(monUrl, 'https://patoghbot-2.fly.dev/obs-monitor?dock_token=mon_priv_99');
+  const monUrl = buildObsMonitorUrl('https://patoghbot.ir/', 'mon_priv_99');
+  assert.equal(monUrl, 'https://patoghbot.ir/obs-monitor?dock_token=mon_priv_99');
 
-  const customMonUrl = buildObsMonitorUrl('https://patoghbot-2.fly.dev/', 'mon_priv_99', {
+  const customMonUrl = buildObsMonitorUrl('https://patoghbot.ir/', 'mon_priv_99', {
     theme: 'purple-glass',
     fontSize: 15,
     showGoal: false,
@@ -112,8 +112,8 @@ test('OBS overlay, raffle overlay, and private monitor URLs keep display tokens 
   assert.ok(customMonUrl.includes('font=15'));
   assert.ok(customMonUrl.includes('hide=goal'));
 
-  const rafUrl = buildRaffleOverlayUrl('https://patoghbot-2.fly.dev/', 'raf_123');
-  assert.equal(rafUrl, 'https://patoghbot-2.fly.dev/raffle-overlay?token=raf_123&theme=amber-glass');
+  const rafUrl = buildRaffleOverlayUrl('https://patoghbot.ir/', 'raf_123');
+  assert.equal(rafUrl, 'https://patoghbot.ir/raffle-overlay?token=raf_123&theme=amber-glass');
 });
 
 test('buildSocialCommands auto-generates 6 social triggers including Discord and Twitch', () => {

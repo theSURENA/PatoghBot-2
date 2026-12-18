@@ -157,7 +157,7 @@ async function verifyModerator(channelId, { force = false, browserModerators = n
   let modStatus = 'unknown';
   let chatroomId = channel.chatroom_id ? Number(channel.chatroom_id) : null;
 
-  // Kick's website API 403s datacenter IPs (Vercel/Fly), so the streamer's
+  // Kick's website API 403s datacenter IPs, so the streamer's
   // own browser reads the moderator list and sends only names/ids here.
   if (Array.isArray(browserModerators) && browserModerators.length) {
     const detected = inspectModeratorsPayload({ moderators: browserModerators.slice(0, 500) }, candidates, botKickId);

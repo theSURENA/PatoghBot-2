@@ -83,6 +83,9 @@ async function handle(req, res) {
   try {
     await dispatch(type, payload, id);
   } catch (e) {
+    // Repo-3 §7: a failed dispatch releases its id so Kick's retry is
+    // processed instead of being swallowed by the dedupe guard.
+    try { db.prepare('DELETE FROM processed_webhooks WHERE message_id = ?').run(id); } catch { /* keep original error */ }
     log('error', 'webhook', `${type}: ${e.message}`);
   }
 }

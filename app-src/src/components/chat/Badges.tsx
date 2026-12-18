@@ -1,4 +1,4 @@
-import { Bot, Crown, ShieldCheck, Star, Gem, BadgeCheck, Award, Gift, Heart, Radio, MessageCircle, UserCheck, Sparkles, TrendingUp } from 'lucide-react';
+import { Bot, Crown, ShieldCheck, Star, Gem, BadgeCheck, Award, Gift, Radio, MessageCircle, UserCheck, Sparkles, TrendingUp } from 'lucide-react';
 import type { ChatBadge } from '../../types/patogh';
 import { usePatogh } from '../../context/PatoghContext';
 
@@ -13,7 +13,6 @@ const badges = {
   founder: ['بنیان‌گذار', Sparkles, '#f8e196'],
   top_chatter: ['تاپ‌چتر', MessageCircle, '#4ce7de'],
   sub_gifter: ['اهدای ساب', Gift, '#ff99ab'],
-  follower: ['فالوور', Heart, '#d8d6ef'],
   verified: ['تأییدشده', BadgeCheck, '#80c4ff'],
   staff: ['تیم پلتفرم', UserCheck, '#9de4ce'],
   level: ['لول', TrendingUp, '#ffd166'],

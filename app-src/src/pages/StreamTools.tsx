@@ -24,11 +24,14 @@ function useData<T>(url:string,admin=false) {
   const [data,set]=useState<T>();
   const [error,fail]=useState('');
   const [busy,wait]=useState(false);
+  const [refreshing,setRefreshing]=useState(false);
   const seq=React.useRef(0);
   const read=React.useCallback(async()=>{
+    setRefreshing(true);
     const count=++seq.current;
     const res=await (admin?requestAdmin<T>(url,{},adminSessionToken):requestApi<T>(url,{cache:'no-store'}));
     if(count!==seq.current) return;
+    setRefreshing(false);
     if(res.ok && res.data){set(res.data);fail('')}
     else fail(res.error || 'دریافت اطلاعات انجام نشد.');
   },[url,admin,adminSessionToken]);
@@ -49,7 +52,7 @@ function useData<T>(url:string,admin=false) {
     return res.ok;
   }
   const state = error ? <SurfaceState kind="error" title={error} onAction={read}/> : !data ? <SurfaceState kind="loading" title="در حال دریافت…"/> : null;
-  return {data,busy,write,state,read};
+  return {data,busy,write,state,read,refreshing};
 }
 
 export function Automations(){
@@ -103,13 +106,20 @@ function RaidPreview({stream}:{stream:Destination}){
 
 export function Raids(){
   const {session,showToast}=usePatogh();
-  const {data,busy,write,state,read}=useData<Board>('/api/raids');
+  const {data,busy,write,state,read,refreshing}=useData<Board>('/api/raids');
+  const [category,setCategory]=useState('');
+  const [sort,setSort]=useState<'viewers'|'category'>('viewers');
   const [selected,choose]=useState('');
   const [search,filter]=useState('');
   const [copied,copy]=useState(false);
   if(session.isDemo) return <GlassCard>فهرست زنده و کیف پول برای صاحب کانال فعال است.</GlassCard>;
   if(state || !data) return state;
-  const visible=data.items.filter(d=>[d.slug,d.title,d.category].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const categories=[...new Set(data.items.map(d=>d.category).filter(Boolean) as string[])].sort();
+  const visible=data.items
+    .filter(d=>(!category || d.category===category) && [d.slug,d.title,d.category].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+    .slice().sort((a,b)=>sort==='category'
+      ? String(a.category||'').localeCompare(String(b.category||''),'fa') || (b.viewers||0)-(a.viewers||0)
+      : (b.viewers||0)-(a.viewers||0));
   const chat='https://kick.com/popout/'+encodeURIComponent(session.channel)+'/chat';
   const current=data.items.find(d=>d.slug===selected);
   const command='/raid '+selected;
@@ -148,18 +158,28 @@ export function Raids(){
     <div className="flex gap-3 flex-wrap items-center">
       <h2 className="font-bold">پخش‌های فارسی · {fa(visible.length)}</h2>
       <input className="glass-input basis-full order-last sm:order-none sm:flex-1 rounded-xl p-3" value={search} onChange={e=>filter(e.target.value)} placeholder="جست‌وجوی کانال، عنوان یا بازی"/>
-      <GlassButton disabled={busy} onClick={read}>به‌روزرسانی</GlassButton>
+      <select aria-label="مرتب‌سازی فهرست زنده" className="glass-input rounded-xl p-3" value={sort} onChange={e=>setSort(e.target.value as 'viewers'|'category')}>
+        <option value="viewers">بیشترین بیننده</option>
+        <option value="category">دسته‌بندی</option>
+      </select>
+      <GlassButton disabled={busy || refreshing} onClick={read}>{refreshing?'در حال به‌روزرسانی…':'به‌روزرسانی فهرست زنده'}</GlassButton>
     </div>
     {data.checked_at && <p className="text-xs text-[var(--text-secondary)]">آخرین دریافت · {date(data.checked_at)}</p>}
     {data.stale && <SurfaceState compact kind="error" title="فهرست زنده به‌روز نشد. تا دریافت اطلاعات تازه، انتخاب مقصد متوقف است." onAction={read}/>}
-    {!visible.length && !data.stale && <SurfaceState title={search?'مقصدی با این جست‌وجو پیدا نشد.':'پخش زندهٔ فارسی پیدا نشد.'}/>}
-    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+    {!!categories.length && <div className="flex gap-2 overflow-x-auto pb-1" aria-label="فیلتر دسته‌بندی">
+      <button type="button" aria-pressed={!category} onClick={()=>setCategory('')}
+        className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${!category?'amber-cta':'glass-btn'}`}>همهٔ دسته‌ها</button>
+      {categories.map(c=><button key={c} type="button" aria-pressed={category===c} onClick={()=>setCategory(category===c?'':c)}
+        className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${category===c?'amber-cta':'glass-btn'}`}><bdi>{c}</bdi></button>)}
+    </div>}
+    {!visible.length && !data.stale && <SurfaceState title={search || category?'مقصدی با این جست‌وجو پیدا نشد.':'پخش زندهٔ فارسی پیدا نشد.'}/>}
+    <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[70dvh] overflow-y-auto overscroll-contain pe-1" aria-label="فهرست پخش‌های زنده">
       {visible.map(d=><GlassCard key={d.slug} padding="p-3" className="space-y-3">
         <RaidPreview stream={d}/>
         <div className="flex gap-3 items-center px-1">
           {d.avatar && <img loading="lazy" className="size-10 rounded-full" referrerPolicy="no-referrer" src={d.avatar} alt="" onError={e=>{e.currentTarget.hidden=true}}/>}
           <div className="min-w-0"><h3 className="font-bold truncate"><bdi>{d.slug}</bdi></h3>
-            <p className="text-xs text-[var(--text-secondary)]"><bdi>{d.category||'بازی نامشخص'}</bdi></p></div>
+            <p className="text-xs text-[var(--text-secondary)]"><bdi>{d.category||'دسته نامشخص'}</bdi> · {fa(d.viewers||0)} بینندهٔ زنده</p></div>
         </div>
         <p className="px-1 line-clamp-2 min-h-12 leading-6" title={d.title||''}><bdi>{d.title||'بدون عنوان'}</bdi></p>
         <GlassButton className="w-full" disabled={data.stale} onClick={()=>{choose(d.slug);copy(false);window.scrollTo({top:0})}}>انتخاب مقصد</GlassButton>
