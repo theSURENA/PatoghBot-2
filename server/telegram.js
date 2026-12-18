@@ -79,14 +79,82 @@ async function configureMenuButton() {
   }
 }
 
+async function api(method, payload = {}) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(`${API()}/${method}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10000),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429 && attempt < 2) {
+        const wait = Math.min(30, Number(data?.parameters?.retry_after) || 1);
+        await new Promise((r) => setTimeout(r, wait * 1000));
+        continue;
+      }
+      if (!res.ok || !data.ok) log('warn', 'telegram', `${method}: ${data.description || res.status}`);
+      return data;
+    } catch (e) {
+      if (attempt === 2) { log('warn', 'telegram', `${method}: ${e.message}`); return {}; }
+      await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+    }
+  }
+  return {};
+}
+
 async function send(chatId, text, extra = {}) {
-  const payload = { chat_id: chatId, text, ...extra };
-  await fetch(`${API()}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(10000),
-  }).catch((e) => log('warn', 'telegram', e.message));
+  const data = await api('sendMessage', { chat_id: chatId, text, link_preview_options: { is_disabled: true }, ...extra });
+  return data.result || null;
+}
+
+// Bot API 9.4+ coloured buttons; Bot API 10.5 settings/commands configured from code.
+const COMMANDS = [
+  ['menu', 'منوی سریع اتاق کنترل'], ['status', 'وضعیت کانال و اتصال‌ها'],
+  ['live', 'وضعیت استریم و هدف دونیت'], ['stats', 'آمار امروز'],
+  ['week', 'گزارش ۷ روز اخیر'], ['title', 'تغییر عنوان استریم'],
+  ['category', 'تغییر کتگوری استریم'], ['say', 'ارسال پیام در چت استریم'],
+  ['addsong', 'افزودن آهنگ به صف'], ['queue', 'صف آهنگ'],
+  ['skip', 'آهنگ بعدی'], ['musicpause', 'مکث آهنگ'], ['musicresume', 'ادامه آهنگ'],
+  ['poll', 'نظرسنجی: سوال | گزینه۱ | گزینه۲'], ['goal', 'پیشرفت هدف دونیت'],
+  ['pause', 'سکوت ربات چت'], ['resume', 'فعال‌کردن ربات چت'], ['help', 'راهنما'],
+].map(([command, description]) => ({ command, description }));
+
+function menuKeyboard(isPrivate = true) {
+  const url = miniAppUrl();
+  const rows = [
+    [{ text: 'وضعیت استریم', callback_data: 'tg:live', style: 'primary' }, { text: 'آمار امروز', callback_data: 'tg:stats' }],
+    [{ text: 'صف آهنگ', callback_data: 'tg:queue' }, { text: 'هدف دونیت', callback_data: 'tg:goal' }],
+    [{ text: 'سکوت ربات', callback_data: 'tg:pause', style: 'danger' }, { text: 'فعال‌کردن ربات', callback_data: 'tg:resume', style: 'success' }],
+  ];
+  if (isPrivate && url && /^https:\/\//i.test(url)) rows.unshift([{ text: 'اتاق کنترل', web_app: { url }, style: 'primary' }]);
+  return { inline_keyboard: rows };
+}
+
+function parsePoll(arg) {
+  const parts = String(arg || '').split('|').map((x) => x.trim()).filter(Boolean);
+  if (parts.length < 3 || parts.length > 11) return null;
+  return { question: parts[0].slice(0, 300), options: parts.slice(1).map((text) => ({ text: text.slice(0, 100) })) };
+}
+
+async function configureBot() {
+  if (!activeToken()) return false;
+  const results = await Promise.allSettled([
+    api('setMyCommands', { commands: COMMANDS }),
+    api('setMyCommands', { commands: COMMANDS, scope: { type: 'all_private_chats' } }),
+    api('setMyDescription', { description: 'اتاق کنترل استریم در تلگرام: وضعیت لایو، آمار، صف آهنگ، نظرسنجی و کنترل سریع کانال.', language_code: 'fa' }),
+    api('setMyShortDescription', { short_description: 'اتاق کنترل استریم', language_code: 'fa' }),
+    // Bot API 10.5: settings that used to need @BotFather.
+    api('setMySettings', {
+      can_join_groups: true,
+      supports_inline_queries: true,
+      inline_query_placeholder: 'وضعیت استریم من',
+      callback_query_mode: 'auto',
+    }),
+    configureMenuButton(),
+  ]);
+  return results.some((r) => r.status === 'fulfilled');
 }
 
 async function sendTest(channelId) {
@@ -210,7 +278,7 @@ function statusReport(channel) {
   ].join('\n');
 }
 
-const HELP = 'دستورها: /status /live /title /category /say /addsong /queue /skip /musicpause /musicresume /delete /pause /resume /stats /week /help';
+const HELP = 'دستورها: /menu /status /live /stats /week /goal /poll /title /category /say /addsong /queue /skip /musicpause /musicresume /delete /pause /resume /help\nنظرسنجی: /poll سوال | گزینه۱ | گزینه۲';
 
 // One-time code for one streamer (or linked moderator).
 // Deep link t.me/<bot>?start=<code> or group /start@<bot> <code> binds the chat or moderator Telegram ID to that channel.
@@ -305,7 +373,7 @@ async function handle(chatId, text, meta = {}) {
     }
     return send(chatId, `اتصال انجام شد! تلگرام شما به کانال «${chName}» لینک شد و از این چت فقط روی همین کانال دستور اجرا می‌شود.`, cockpitMarkup());
   }
-  if (name === '/help') return send(chatId, HELP);
+  if (name === '/help' || name === '/menu') return send(chatId, HELP, { reply_markup: menuKeyboard(isPrivate) });
 
   const actor=String(meta.fromUserId || (isPrivate ? chatId : ''));
   let channel = linkedChannel(chatId);
@@ -340,6 +408,18 @@ async function handle(chatId, text, meta = {}) {
 
   try {
     switch (name) {
+      case '/goal': {
+        const g = donofa.goalFor(id);
+        const pct = g.target > 0 ? Math.min(100, Math.round((g.current / g.target) * 100)) : 0;
+        const bar = '█'.repeat(Math.round(pct / 10)) + '░'.repeat(10 - Math.round(pct / 10));
+        return send(chatId, `هدف دونیت\n${bar} ${pct}٪\n${Number(g.current).toLocaleString('fa-IR')} از ${Number(g.target).toLocaleString('fa-IR')} تومان`);
+      }
+      case '/poll': {
+        const poll = parsePoll(arg);
+        if (!poll) return send(chatId, 'نظرسنجی: /poll سوال | گزینه۱ | گزینه۲');
+        const data = await api('sendPoll', { chat_id: chatId, ...poll, is_anonymous: false, allows_multiple_answers: false });
+        return data.ok ? null : send(chatId, 'ساخت نظرسنجی ناموفق بود.');
+      }
       case '/status':
         return send(chatId, statusReport(channel));
       case '/stats':
@@ -424,6 +504,34 @@ async function handle(chatId, text, meta = {}) {
   }
 }
 
+async function handleCallback(query) {
+  const chatId = query.message?.chat?.id;
+  const type = query.message?.chat?.type || 'private';
+  await api('answerCallbackQuery', { callback_query_id: query.id });
+  if (!chatId) return;
+  const action = String(query.data || '').replace(/^tg:/, '');
+  const map = { live: '/live', stats: '/stats', queue: '/queue', goal: '/goal', pause: '/pause', resume: '/resume' };
+  if (map[action]) await handle(chatId, map[action], { fromUserId: query.from?.id ?? null, chatType: type });
+}
+
+// Inline mode (Bot API 10.5 settings): share own live status into any chat.
+async function handleInline(query) {
+  const actor = String(query.from?.id || '');
+  const link = db.prepare('SELECT channel_id FROM telegram_links WHERE owner_tg_user_id = ?').get(actor);
+  const results = [];
+  if (link) {
+    const channel = getChannel(link.channel_id);
+    const s = stream.snapshot(link.channel_id);
+    const text = `${s.is_live ? '🔴 زنده' : '⚪ آفلاین'} · ${channel?.username || ''}\n${s.title || ''}\nبیننده: ${s.viewers}`;
+    results.push({ type: 'article', id: 'live', title: 'وضعیت استریم من', description: s.is_live ? 'الان زنده‌ام' : 'الان آفلاینم',
+      input_message_content: { message_text: text }, reply_markup: menuKeyboard(false) });
+  } else {
+    results.push({ type: 'article', id: 'invite', title: 'اتاق کنترل استریم', description: 'کنترل استریم از تلگرام',
+      input_message_content: { message_text: 'اتاق کنترل استریم با PatoghBot' } });
+  }
+  await api('answerInlineQuery', { inline_query_id: query.id, results, cache_time: 10, is_personal: true });
+}
+
 async function deleteWebhook() {
   try {
     await fetch(`${API()}/deleteWebhook?drop_pending_updates=false`, {
@@ -440,7 +548,8 @@ async function loop() {
   await deleteWebhook();
   for (;;) {
     try {
-      const res = await fetch(`${API()}/getUpdates?timeout=25&offset=${offset}`, { signal: AbortSignal.timeout(35e3) });
+      const allowed = encodeURIComponent(JSON.stringify(['message', 'callback_query', 'inline_query']));
+      const res = await fetch(`${API()}/getUpdates?timeout=25&offset=${offset}&allowed_updates=${allowed}`, { signal: AbortSignal.timeout(35e3) });
       const data = await res.json().catch(() => ({}));
       if (res.status === 409 || data?.error_code === 409) {
         log('warn', 'telegram', 'getUpdates 409 Conflict — clearing stale webhook');
@@ -454,6 +563,8 @@ async function loop() {
       }
       for (const u of data.result || []) {
         offset = u.update_id + 1;
+        if (u.callback_query) { await handleCallback(u.callback_query); continue; }
+        if (u.inline_query) { await handleInline(u.inline_query); continue; }
         const m = u.message;
         const type = m?.chat?.type;
         if (!m?.text || !m.text.trim().startsWith('/')) continue;
@@ -485,6 +596,7 @@ async function sendBroadcast(chatIds, text) {
       const data = await res.json().catch(() => ({}));
       if (res.ok && data?.ok) sent += 1;
       else failed += 1;
+      await new Promise((r) => setTimeout(r, 40));
     } catch {
       failed += 1;
     }
@@ -509,8 +621,8 @@ function start() {
     log('warn', 'telegram', 'TELEGRAM_BOT_TOKEN تنظیم نشده است؛ ربات تلگرام غیرفعال است');
     return;
   }
-  configureMenuButton().catch(() => {});
+  configureBot().catch(() => {});
   loop();
 }
 
-module.exports = { sendFlow, notifyChannel, start, handle, createLinkCode, linkedChannel, linkInfo, chatOf, unlink, sendTest, sendBroadcast, botStatus, botUsername, nightReport, sendNightReport, configureMenuButton, miniAppUrl };
+module.exports = { COMMANDS, menuKeyboard, parsePoll, configureBot, handleCallback, handleInline, sendFlow, notifyChannel, start, handle, createLinkCode, linkedChannel, linkInfo, chatOf, unlink, sendTest, sendBroadcast, botStatus, botUsername, nightReport, sendNightReport, configureMenuButton, miniAppUrl };
