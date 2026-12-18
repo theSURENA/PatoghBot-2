@@ -1,113 +1,57 @@
 # PatoghBot — operating rules for coding agents
 
-PatoghBot (پاتوق‌بات) is a Persian bot + live control room («اتاق کنترل») for Kick
-streamers, a Persian alternative to BotRix/KickBot. Its core advantage: the
-dashboard/dock/overlays work **without a VPN** for streamers in Iran, with full
-Persian RTL, Persian donations (Donofa + Reymit), and Jalali dates.
-Kick bot account: `PATOGHbot` (replies get 403 until the streamer runs
-`/mod PATOGHbot`). Telegram bot: `@PatoghKickBot` + Mini App.
+Persian stream control room («اتاق کنترل استریم») for Persian-speaking
+streamers. Kick bot `PATOGHbot` (needs `/mod PATOGHbot`), Telegram
+`@PatoghKickBot` + Mini App. Production: project VPS, Node 22, systemd
+`patoghbot`, SQLite persistent, deploy via `patoghbot-update` from `main`.
+Temporary HTTPS host exists until `patoghbot.ir` registration completes.
 
-Live domain: https://patoghbot.ir on the project VPS (Node 22, port 3000,
-SQLite persistent storage). Deploy = pull `main` on the VPS and restart.
+Read `.agents/skills/` first: `patoghbot-rules`, `verify-fix-on-live-state`,
+`builder-prompt-checklist`, `persian-rtl-ui`.
 
-Read the project skills in `.agents/skills/` before working:
-`patoghbot-rules`, `verify-fix-on-live-state`, `builder-prompt-checklist`,
-`persian-rtl-ui`.
+## Repository map
 
-## Hard rules (violating these = work rejected)
+- `server/` — **real backend**, entry `server/index.js`; tests `server/*.test.js`.
+- `app-src/` — React SPA source; `widgets-src/` — widget studio source.
+- `public/` — static site + overlays + widget engine + built bundles (served).
+- `scripts/` — test/release tooling. `docs/archive/` — historical, never runtime.
+- **Never commit** a generated demo backend (`server.ts`), `metadata.json`, or a
+  duplicate `src/` tree from an AI studio export. They shadow the real server
+  and have already broken production scripts once. Merge UI changes only;
+  keep root `package.json` scripts/deps serving `server/index.js` + SPA build.
 
-1. **Privacy is absolute.** No private chats, personal information, or the
-   separate «خمسه» bot anywhere in the site/product. **No real person's
-   handle/ID as a sample, example, default, fixture, or demo — anywhere.**
-   Streamer-directory data is read at runtime from the DB in the admin panel
-   only, never hardcoded.
-2. **Widgets and the song queue are CLOSED** behind a «درحال ساخت» badge until
-   the owner says what he wants. Do not reopen or touch them. Existing OBS
-   widget token URLs stay untouched.
-3. **Donofa key:** the streamer enters only the bare key; the server prepends
-   `Api ` itself. Strip the prefix if pasted (never `Api Api`), trim whitespace.
-4. **Base UI is the Studio new UI** — amber `#F5B544` on plum-black `#0C0A12`,
-   liquid-glass, minimal, Dastkhat font, «اتاق کنترل» not «کاکپیت». Never
-   deliver a recolor/reskin of the old UI as the new UI. Missing old features
-   are added in the new style. Keep Studio's own additions; the owner judges
-   them on the live site.
-5. **Never wipe existing data** in a port, merge, or migration.
-6. **Live/Studio separation:** the live version contains no trace of the Studio
-   version (no firebase, no ai.studio). Streamers only ever get the live link.
-7. **First login requests all Kick scopes** (full access) so new features
-   never need a re-login. Login is persistent; asking to log in again is a bug.
-8. **Identity:** command messages only from the `patoghbot` Kick account;
-   human chat only from the logged-in streamer/moderator's own account.
-   Moderators have full bot + Telegram Mini App access.
-9. **Badges/directory:** the owner is excluded from the streamer list and
-   never badged; logging in does not grant a streamer tick (only real live
-   evidence); a known streamer in another channel gets the purple
-   «استریمر مهمان» badge; the bot account is excluded from directory, points,
-   streaks, and leaderboards, and its commands are not executed.
-10. **«ذخیره شد» is not evidence.** This project has repeatedly shipped saves
-    that silently failed while the UI claimed success. Every save must
-    round-trip: change → save → refresh → read back from server → trigger the
-    downstream thing it feeds (command/action/alert). Server errors surface
-    to the user in plain Persian, never masked as success.
-11. **Green tests are not done.** Verify on live state and pre-existing data,
-    a second account, the exact surface the user sees, desktop + mobile
-    screenshots for UI. Check the exact commit's CI before calling it ready.
-12. No secret/key/token in chat, code, files, or logs. Secrets live only in
-    host env / secure panels. Never ask the owner to paste a key in chat.
+## Hard rules
 
-## Decisions (do not reopen unless the owner says so)
+1. Privacy absolute: no private chats/personal info; **no real handle/ID as
+   sample/example/default/fixture/demo anywhere**. Directory data runtime-only.
+2. Donofa key: bare key only; server prepends `Api `, strips pasted prefix.
+3. UI one theme everywhere (admin included): amber `#F5B544` on plum-black
+   `#0C0A12`, liquid-glass, Dastkhat, RTL, «اتاق کنترل» not «کاکپیت».
+   Public text: slogan «اتاق کنترل استریم», no platform name, no «بدون VPN».
+4. Never wipe data. Existing widget/OBS token URLs stay untouched.
+5. Full-scope login once, persistent; re-login prompts are bugs.
+6. Identity: bot messages only from `PATOGHbot`; human chat from the
+   streamer's own account. Moderators get full bot + Mini App access.
+7. «ذخیره شد» is not evidence: save → refresh → read back → trigger downstream.
+   Green tests are not done: verify live, second account, desktop + mobile,
+   exact-commit CI (CI runs on `main` pushes too).
+8. No secrets in chat/code/files/logs; host env only. Never ask owner to paste keys.
+9. Support is AI (Gemini) with full site knowledge, human tone, typing delay;
+   unknown/stuck → ticket in support + admin panel.
 
-- Plans: **Free + Pro at launch; Ultra (AI) deferred** until after launch and
-  first revenue. OBS before Ultra. The Free/Pro split is proposed, not final;
-  plan gating is not really enforced yet.
-- **Pricing is undecided. No prices anywhere on the site** until the owner
-  decides. (390k Toman/month for Pro was only a proposal.)
-- Rial payment not started. Critical chain, in order: domain → eNamad →
-  payment gateway (ZarinPal recommended). No custom domain yet.
-- Host is the project VPS. Figma is for mockups/design system only, not live code.
-- Direction: make the existing pillars flawless enough to tempt Persian
-  streamers to switch — fast no-VPN dock/control room, Donofa+Reymit
-  donations, channel-point action chains, Telegram companion, 2-minute
-  Persian onboarding — plus P0 stability, Rial payment, beta launch.
-- Parked until after launch/revenue: full Automation Studio, OBS control,
-  CRM, AI copilot, chat games, international expansion. Do not start these
-  without an explicit order.
-- Support is AI-only by owner decision; no human support hire.
+## Decisions
+
+- Free + Pro at launch; Ultra (AI) deferred. Pricing undecided — no prices on site.
+- Widgets/automation/song queue are open and actively built (owner order);
+  Ramadan widgets removed, Nowruz/Yalda packs are structural, not recolors.
+- Rial chain: domain → eNamad → gateway (ZarinPal). Support AI-only.
+- Khamseh (خمسه) is a separate bot, not part of this product; event reactions
+  belong to PatoghBot only, never duplicated.
 
 ## Workflow
 
-- **Branch → review → merge.** Work on a separate branch, push it, report the
-  branch name. Never push/deploy straight to `main` without review, especially
-  when `main` just moved and your work could land on top of a fresh fix.
-- Before each batch, diff your plan against the standing rules above and the
-  `builder-prompt-checklist` skill (hidden key-only admin, Yalda theme,
-  badge rules, closed widgets…). Forgotten items are the recurring failure.
-- Architecture: Node server (bot + API + `/ws`) in one process; SPA source in
-  `app-src/`, build in `public/app/`; command catalog `BUILTIN_CATALOG` in
-  `server/bot.js`. Surfaces that must not break: OBS monitor dock (private,
-  write-capable link), overlays, song player, Telegram Mini App, widget token
-  URLs, hidden key-only admin (no site link). Chat realtime is Centrifugo
-  only (Pusher is retired). `chatroom_id` has no official source and the
-  channel API 403s from datacenter IPs, so chatroom resolution must happen in
-  the streamer's own browser. Kick-dashboard-created rewards are not
-  API-editable (name/cost only via Kick); Kick has no reward cooldown.
-- Khamseh (خمسه) is a separate bot for one streamer's chat and is **not** part
-  of this product. Event reactions (donations, raids, gifted subs, follows,
-  streaks) belong to PatoghBot; Khamseh stays silent on them and on shared
-  commands so nothing is sent twice. Do not break that boundary.
-
-## Working with the owner (سورنا)
-
-- He writes short, direct Persian; reply **short and in Persian**. When he says
-  «فقط فیکس کن وارد جزئیات نشو» — just fix it and report the result, no
-  interrogation.
-- He has given full permission for ordinary work: do it, don't ask first.
-  Big decisions (pricing, plan split, hosting, reopening widgets) are his.
-- When he asks for an opinion, give a verdict with numbers, not a menu.
-  Own mistakes plainly and immediately. Never repeat the same news twice.
-- UI order: visual mockup first, his approval, then apply.
-- Call ChatGPT «داتس». In bot/site text greet with «درود», never «سلام», and
-  prefer Persian words. Remind him of forgotten items as work progresses.
-- Do not pressure the main live tester streamer for access or fixes; he is in
-  Iran and his VPN disrupts redemptions/game speed — everything must work
-  without a VPN.
+- Owner writes short direct Persian; reply short, in Persian. Full permission
+  for ordinary work; pricing/plan/hosting decisions are his.
+- UI: mockup first, approval, then apply — unless he says push all.
+- Before a batch, diff the plan against these rules; forgotten items are the
+  recurring failure. Report only what was verified; list untested checks.

@@ -230,6 +230,13 @@
     })
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, json: j }; }); })
       .then(function (res) {
+        // Human-feeling pause: keep the typing indicator briefly, scaled
+        // with reply length, instead of answering instantly like a bot.
+        var replyText = (res.json && res.json.reply) || '';
+        var delay = Math.min(2600, 900 + replyText.length * 12);
+        return new Promise(function (resolve) { setTimeout(function () { resolve(res); }, delay); });
+      })
+      .then(function (res) {
         removeTyping(typing);
         if (res.status === 429) {
           bubble('پیام‌ها زیاد شد؛ کمی صبر کن و دوباره تلاش کن.', false);
