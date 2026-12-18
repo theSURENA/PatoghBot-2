@@ -28,13 +28,19 @@ function useData<T>(url:string,admin=false) {
     else fail(res.error || 'دریافت اطلاعات انجام نشد.');
   },[url,admin,adminSessionToken]);
   useEffect(()=>{
-    if(!admin && session.isDemo) return;
+    if(!admin && session.isDemo){ set({items:[
+      {slug:'demo_streamer_1',category:'Counter-Strike 2',title:'پخش نمایشی اول',thumbnail:null,avatar:null,viewers:842,pro:true},
+      {slug:'demo_streamer_2',category:'Valorant',title:'پخش نمایشی دوم',thumbnail:null,avatar:null,viewers:517,pro:false},
+      {slug:'demo_streamer_3',category:'Just Chatting',title:'گپ نمایشی',thumbnail:null,avatar:null,viewers:326,pro:false},
+      {slug:'demo_streamer_4',category:'EA FC 26',title:'مسابقهٔ نمایشی',thumbnail:null,avatar:null,viewers:198,pro:false},
+    ],history:[{id:1,slug:'demo_streamer_5',target:'demo_streamer_1',created_at:Date.now()-864e5,state:'approved',credit:3,viewers:64}],days:7,stale:false,checked_at:Date.now()} as T); return; }
     void read();
     const timer=setInterval(()=>{if(!document.hidden) void read()},30000);
     return ()=>{clearInterval(timer);seq.current++};
   },[read,admin,session.isDemo]);
   async function write(path:string,body:unknown,method='POST') {
-    if(busy || (!admin && session.isDemo)) return false;
+    if(!admin && session.isDemo){ if(path==='/spend')set((d:any)=>d?{...d,days:0}:d); return true; }
+    if(busy) return false;
     wait(true);
     const options={method,body:JSON.stringify(body)};
     const res=await (admin?requestAdmin(url+path,options,adminSessionToken):requestApi(url+path,options));
@@ -67,7 +73,6 @@ export function Raids(){
   const [selected,choose]=useState('');
   const [search,filter]=useState('');
   const [copied,copy]=useState(false);
-  if(session.isDemo) return <GlassCard>فهرست زنده و کیف پول برای صاحب کانال فعال است.</GlassCard>;
   if(state || !data) return state;
   const categories=[...new Set(data.items.map(d=>d.category).filter(Boolean) as string[])].sort();
   const visible=data.items
@@ -81,7 +86,7 @@ export function Raids(){
   return <div className="space-y-5 text-sm leading-8">
     <GlassCard className="space-y-3">
       <div className="flex flex-wrap items-center gap-3 justify-between">
-        <h2>کیف پول رید · {fa(data.days)} روز پرو</h2>
+        <h2>اعتبار رید · {fa(data.days)} روز پرو{session.isDemo?' · پیش‌نمایش':''}</h2>
         {!!data.days && <AmberButton disabled={busy} onClick={async()=>{if(confirm('همهٔ اعتبار برای پلن پرو مصرف شود؟')&&await write('/spend',{}))showToast('درخواست اعمال اعتبار تأیید شد.','success')}}>فعال‌سازی یا تمدید با کل اعتبار</AmberButton>}
       </div>
       <p className="text-[var(--text-secondary)]">رید را در چت رسمی همین صفحه انجام دهید. برای بیش از ۵ بیننده، بعد از بررسی رید اعتبار پرو دریافت می‌کنید.</p>

@@ -57,7 +57,7 @@ export const SIDEBAR_NAV_ITEMS: NavEntry[] = [
   { id: 'dashboard', label: 'داشبورد', icon: LayoutDashboard },
   { id: 'commands', label: 'دستورات چت', icon: Terminal },
   { id: 'automations', label: 'اتوماسیون', icon: Sparkles },
-  { id: 'raids', label: 'رید و کیف پول', icon: Radio },
+  { id: 'raids', label: 'رید و استریمرها', icon: Radio },
   { id: 'timers', label: 'تایمرها', icon: Clock },
   { id: 'points', label: 'سکه و فروشگاه', icon: Trophy },
   { id: 'channel-points', label: 'چنل‌پوینت', icon: Flame },

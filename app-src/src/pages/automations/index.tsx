@@ -503,7 +503,6 @@ function Workspace() {
 }
 export default function Automations() {
   const { session } = usePatogh();
-  if (session.isDemo) return <p>برای اجرای خودکار روی رویداد واقعی وارد کانال شوید.</p>;
   if (session.role === 'moderator')
     return (
       <>
