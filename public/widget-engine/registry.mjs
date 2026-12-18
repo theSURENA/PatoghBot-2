@@ -128,6 +128,22 @@ export function settings(id, input = {}, strict = false) {
         Object.keys(value).length === 15 &&
         Object.keys(alerts).every((k) => validFields(value[k], ruleFields(k))),
     ];
+  if (id === 'scene' && !strict && Array.isArray(input.layers)) {
+    // Older snapshots may predate fields added to a layer's own schema.
+    input = {
+      ...input,
+      layers: input.layers.map((l) =>
+        l &&
+        registry.has(l.kind) &&
+        l.kind !== 'scene' &&
+        l.config &&
+        typeof l.config === 'object' &&
+        !Array.isArray(l.config)
+          ? { ...l, config: settings(l.kind, l.config) }
+          : l,
+      ),
+    };
+  }
   if (id === 'scene')
     fields.layers = [
       [],
@@ -137,7 +153,18 @@ export function settings(id, input = {}, strict = false) {
         JSON.stringify(layers).length < 80000 &&
         layers.every((layer) => {
           if (!layer || !registry.has(layer.kind) || layer.kind === 'scene' || !layer.config) return false;
-          const { kind, config, ...rest } = layer;
+          const { kind, config, other, angle = 0, opacity = 100, ...rest } = layer;
+          const geometry = {
+            x: ['', 0, -3840, 3840],
+            y: ['', 0, -3840, 3840],
+            w: ['', 100, 20, 3840],
+            h: ['', 100, 20, 3840],
+            angle: ['', 0, -180, 180],
+            opacity: ['', 100, 0, 100],
+          };
+          if (other !== undefined && !validFields(other, geometry)) return false;
+          if (!validFields({ angle, opacity }, { angle: geometry.angle, opacity: geometry.opacity }))
+            return false;
           if (
             !validFields(rest, {
               name: ['', '', 50],

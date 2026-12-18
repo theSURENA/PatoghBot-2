@@ -711,3 +711,43 @@
     font-size: 11px;
   }
 }
+.ws-canvas {
+  touch-action: none;
+}
+.ws-canvas:before,
+.ws-canvas:after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  background: #ffffff49;
+}
+.ws-canvas:before {
+  inset: 50% 0 auto;
+  height: 1px;
+}
+.ws-canvas:after {
+  inset: 0 50% 0 auto;
+  width: 1px;
+}
+.ws-select-area {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed #ffcf80;
+  background: #ffbc5838;
+  z-index: 2;
+}
+.ws-layer-list {
+  display: grid;
+  gap: 5px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.widget-studio .ws-layer-list button {
+  justify-content: start;
+  word-break: break-word;
+}
+.widget-studio .ws-layer-list button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: var(--gold);
+}

@@ -1,3 +1,4 @@
+import { flipLayers, alignLayers, snapDelta } from './layout.mjs';
 import React, { useState, useRef, useEffect } from 'react';
 import { requestApi } from '../../api/client';
 import { registry, settings, digits, type Layer } from './registry';
@@ -17,6 +18,71 @@ export function Scene({ studio: s }: { studio: Studio }) {
     [error, warn] = useState('');
   const canvas = useRef<HTMLDivElement>(null);
   const layer = items[index];
+  const [clip, copy] = useState<Layer>();
+  const [multiple, multi] = useState(false);
+  const marquee = useRef<HTMLSpanElement>(null);
+  const [dragged, drag] = useState<number | null>(null);
+  const toggleIndex = (i: number) => {
+    if (i !== index) select(selected.includes(i) ? selected.filter((j) => j !== i) : [...selected, i]);
+  };
+  function paste() {
+    if (!clip || items.length >= 12) return;
+    add({
+      ...clip,
+      group: 0,
+      locked: false,
+      x: Math.round((c.width - clip.w) / 2),
+      y: Math.round((c.height - clip.h) / 2),
+    });
+  }
+  function selectBox(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.target !== canvas.current) return;
+    const area = canvas.current,
+      rect = area.getBoundingClientRect();
+    const x0 = e.clientX - rect.left,
+      y0 = e.clientY - rect.top;
+    const box = marquee.current;
+    let indices: number[] = [];
+    area.setPointerCapture(e.pointerId);
+    area.onpointermove = (ev) => {
+      const x1 = ev.clientX - rect.left,
+        y1 = ev.clientY - rect.top;
+      const x = Math.min(x0, x1),
+        y = Math.min(y0, y1),
+        w = Math.abs(x1 - x0),
+        h = Math.abs(y1 - y0);
+      Object.assign(box.style, {
+        display: 'block',
+        top: y + 'px',
+        left: x + 'px',
+        width: w + 'px',
+        height: h + 'px',
+      });
+      indices = items.flatMap((l, i) =>
+        (l.x / c.width) * rect.width <= x + w &&
+        ((l.x + l.w) / c.width) * rect.width >= x &&
+        (l.y / c.height) * rect.height <= y + h &&
+        ((l.y + l.h) / c.height) * rect.height >= y
+          ? [i]
+          : [],
+      );
+    };
+    area.onlostpointercapture = () => {
+      box.style.display = 'none';
+      area.onpointermove = null;
+      area.onlostpointercapture = null;
+      if (indices.length) pick(indices[0]);
+      select(indices.slice(1));
+    };
+  }
+  function reorder(from: number, to: number) {
+    if (from === to || items[from]?.locked || !items[from]) return;
+    const layers = items.slice();
+    layers.splice(to, 0, ...layers.splice(from, 1));
+    edit({ layers });
+    choose(to);
+  }
+
   const group = items
     .map((it, i) => (i === index || selected.includes(i) || (it.group && it.group === layer?.group) ? i : -1))
     .filter((i) => i >= 0);
@@ -80,19 +146,19 @@ export function Scene({ studio: s }: { studio: Studio }) {
     select([]);
   }
   function order(to: number) {
-    const layers = items.slice();
-    layers.splice(index, 1);
-    layers.splice(to, 0, layer);
-    edit({ layers });
-    choose(to);
+    reorder(index, to);
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest('input,textarea,select,dialog')) return;
       if (e.ctrlKey || e.metaKey) {
-        if (!['z', 'd', 'g'].includes(e.key.toLowerCase())) return;
+        if (s.busy || !['z', 'd', 'g', 'c', 'v'].includes(e.key.toLowerCase())) return;
+        if (e.key === 'c' && window.getSelection()?.toString()) return;
+        if (e.key === 'v' && !clip) return;
         e.preventDefault();
         if (e.key.toLowerCase() === 'z') s.undo(e.shiftKey);
+        else if (e.key === 'c') copy(layer);
+        else if (e.key === 'v') paste();
         else if (e.key === 'd') duplicate();
         else groupLayers();
       } else if (e.key === 'Delete') remove();
@@ -101,8 +167,8 @@ export function Scene({ studio: s }: { studio: Studio }) {
     return () => window.removeEventListener('keydown', onKey);
   });
   function start(e: React.PointerEvent<HTMLButtonElement>, i: number) {
-    if (e.shiftKey) {
-      select(selected.includes(i) ? selected.filter((j) => j !== i) : [...selected, i]);
+    if (e.shiftKey || multiple) {
+      toggleIndex(i);
       return;
     }
     const moved = group.includes(i)
@@ -115,12 +181,18 @@ export function Scene({ studio: s }: { studio: Studio }) {
     const el = e.currentTarget,
       rect = canvas.current.getBoundingClientRect();
     el.setPointerCapture(e.pointerId);
-    const round = (x: number) => (snap ? Math.round(x / 10) * 10 : Math.round(x));
+    const origin = items[i];
     let dx = 0,
       dy = 0;
     el.onpointermove = (evt) => {
-      dx = round(((evt.clientX - e.clientX) / rect.width) * c.width);
-      dy = round(((evt.clientY - e.clientY) / rect.height) * c.height);
+      dx = snapDelta(origin.x, origin.w, c.width, ((evt.clientX - e.clientX) / rect.width) * c.width, snap);
+      dy = snapDelta(
+        origin.y,
+        origin.h,
+        c.height,
+        ((evt.clientY - e.clientY) / rect.height) * c.height,
+        snap,
+      );
       moved.forEach((j) => {
         if (!items[j].locked)
           (canvas.current.children[j] as HTMLElement).style.transform =
@@ -158,13 +230,7 @@ export function Scene({ studio: s }: { studio: Studio }) {
     edit({
       width: c.height,
       height: c.width,
-      layers: items.map((l) => ({
-        ...l,
-        x: Math.round((l.x * c.height) / c.width),
-        y: Math.round((l.y * c.width) / c.height),
-        w: Math.max(20, Math.round(l.w * Math.min(1, c.height / c.width))),
-        h: Math.max(20, Math.round(l.h * Math.min(1, c.height / c.width))),
-      })),
+      layers: flipLayers(items, c.width, c.height),
     });
   }
   return (
@@ -198,6 +264,7 @@ export function Scene({ studio: s }: { studio: Studio }) {
       <div className="ws-canvas-wrap">
         <div
           ref={canvas}
+          onPointerDown={selectBox}
           className="ws-canvas"
           dir="ltr"
           style={{
@@ -216,23 +283,84 @@ export function Scene({ studio: s }: { studio: Studio }) {
                 top: (l.y / c.height) * 100 + '%',
                 width: (l.w / c.width) * 100 + '%',
                 height: (l.h / c.height) * 100 + '%',
-                opacity: l.hidden ? 0.4 : 1,
+                opacity: l.hidden ? 0.35 : Math.max(0.3, (l.opacity ?? 100) / 100),
+                rotate: (l.angle ?? 0) + 'deg',
               }}
             >
               {l.name}
             </button>
           ))}
+          <span className="ws-select-area" ref={marquee} />
         </div>
       </div>
       <label>
         بزرگ‌نمایی {digits(zoom)}٪
         <input type="range" min={25} max={200} value={zoom} onChange={(e) => scale(Number(e.target.value))} />
       </label>
+      {items.length > 0 && (
+        <>
+          <button className="ws-button" aria-pressed={multiple} onClick={() => multi(!multiple)}>
+            {multiple ? 'پایان انتخاب چندتایی' : 'انتخاب چند لایه'} · {digits(group.length)}
+          </button>
+          <div className="ws-layer-list">
+            {items.map((l, i) => (
+              <button
+                className="ws-button"
+                key={i}
+                draggable={!l.locked}
+                aria-pressed={group.includes(i)}
+                onDragStart={() => drag(i)}
+                onDragEnd={() => drag(null)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (dragged !== null) reorder(dragged, i);
+                  drag(null);
+                }}
+                onClick={(e) => (e.shiftKey || multiple ? toggleIndex(i) : choose(i))}
+              >
+                {digits(i + 1)} · {l.name}
+                {l.locked ? ' · قفل' : ''}
+                {l.hidden ? ' · پنهان' : ''}
+              </button>
+            ))}
+          </div>
+          <details>
+            <summary>هم‌ترازی روی بوم</summary>
+            <div className="ws-pair">
+              {Object.entries({
+                left: 'چپ',
+                x: 'وسط افقی',
+                right: 'راست',
+                top: 'بالا',
+                y: 'وسط عمودی',
+                bottom: 'پایین',
+                spaceX: 'فاصلهٔ افقی',
+                spaceY: 'فاصلهٔ عمودی',
+              }).map(([action, label]) => (
+                <button
+                  key={action}
+                  className="ws-button"
+                  disabled={action.startsWith('space') && group.length < 3}
+                  onClick={() => edit({ layers: alignLayers(items, group, action, c.width, c.height) })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </details>
+        </>
+      )}
+      {clip && (
+        <button className="ws-button" onClick={paste} disabled={items.length >= 12}>
+          چسباندن {clip.name}
+        </button>
+      )}
       {layer && (
         <>
           <label>
             لایه‌ها
-            <select value={index} onChange={(e) => choose(Number(e.target.value))}>
+            <select aria-label="لایه‌ها" value={index} onChange={(e) => choose(Number(e.target.value))}>
               {items.map((l, i) => (
                 <option key={i} value={i}>
                   {digits(i + 1)} · {l.name}
@@ -276,13 +404,50 @@ export function Scene({ studio: s }: { studio: Studio }) {
             </button>
             <button
               className="ws-button"
-              disabled={index === items.length - 1}
+              disabled={layer.locked || index === items.length - 1}
               onClick={() => order(index + 1)}
             >
               جلوتر
             </button>
-            <button className="ws-button" disabled={!index} onClick={() => order(index - 1)}>
+            <button className="ws-button" disabled={layer.locked || !index} onClick={() => order(index - 1)}>
               عقب‌تر
+            </button>
+            <label>
+              زاویه
+              <input
+                type="number"
+                min={-180}
+                max={180}
+                disabled={layer.locked}
+                value={layer.angle ?? 0}
+                onChange={(e) =>
+                  change({ angle: Math.round(Math.min(180, Math.max(-180, +e.target.value))) })
+                }
+              />
+            </label>
+            <label>
+              کدری {digits(layer.opacity ?? 100)}٪
+              <input
+                type="range"
+                disabled={layer.locked}
+                min={0}
+                max={100}
+                value={layer.opacity ?? 100}
+                onChange={(e) => change({ opacity: Number(e.target.value) })}
+              />
+            </label>
+            <button
+              className="ws-button"
+              disabled={layer.locked || index === items.length - 1}
+              onClick={() => order(items.length - 1)}
+            >
+              بالاترین
+            </button>
+            <button className="ws-button" disabled={layer.locked || !index} onClick={() => order(0)}>
+              پایین‌ترین
+            </button>
+            <button className="ws-button" onClick={() => copy(layer)}>
+              کپی لایه
             </button>
             <button className="ws-button" onClick={duplicate}>
               تکثیر

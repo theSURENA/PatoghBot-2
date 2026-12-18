@@ -64,7 +64,11 @@ export type Snapshot = Status & {
   hasLink: boolean;
   copyable: boolean;
 };
+type Geometry = { x: number; y: number; w: number; h: number; angle: number; opacity: number };
 export type Layer = {
+  angle?: number;
+  opacity?: number;
+  other?: Geometry;
   kind: string;
   name: string;
   config: Config;

@@ -458,3 +458,37 @@ test('all seven timer links, five goal links and simulated donation adjustments 
     east = prayerTimes(now, 'مشهد', 'جعفری');
   assert(west.every((v, i) => v > east[i]));
 });
+
+test('switching orientation preserves edits, selection alignment respects locks and scene input is bounded', () => {
+  const { flipLayers, alignLayers, snapDelta } = require('../app-src/src/pages/widgetStudio/layout.mjs');
+  const config = settings('scene');
+  const base = {
+    kind: 'W05',
+    name: 'هدف',
+    config: settings('W05'),
+    x: 120,
+    y: 300,
+    w: 600,
+    h: 120,
+    locked: false,
+    hidden: false,
+    group: 0,
+  };
+  config.layers = [base, { ...base, locked: true, x: 240 }];
+  const portrait = flipLayers(config.layers, 1920, 1080);
+  portrait[0].x = 100;
+  portrait[0].angle = 32;
+  const wide = flipLayers(portrait, 1080, 1920);
+  assert.equal(wide[0].x, 120);
+  assert.equal(wide[0].w, 600);
+  assert.equal(wide[0].other.angle, 32);
+  assert.equal(flipLayers(wide, 1920, 1080)[0].x, 100);
+  const output = alignLayers(wide, [0, 1], 'right', 1920, 1080);
+  assert.equal(output[1].x, 240);
+  assert.equal(output[0].x, 1320);
+  assert.equal(snapDelta(120, 600, 1920, 541, true), 540);
+  config.layers = output;
+  assert.deepEqual(settings('scene', config, true), config);
+  output[0].opacity = 101;
+  assert.throws(() => settings('scene', config, true));
+});

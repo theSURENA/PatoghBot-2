@@ -110,6 +110,8 @@ export function createDisplay(stage, card, copy) {
         width: w + 'px',
         height: h + 'px',
         zIndex: String(frames.length),
+        transform: 'rotate(' + (layer.angle ?? 0) + 'deg)',
+        opacity: String((layer.opacity ?? 100) / 100),
       });
       const config = {
         ...layer.config,
