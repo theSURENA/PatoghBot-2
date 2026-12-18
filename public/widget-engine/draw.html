@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>نقاشی مهمان | اتاق کنترل استریم</title>
+    <link rel="stylesheet" href="./draw.css" />
+    <script type="module" src="./guest.mjs"></script>
+  </head>
+  <body>
+    <h1>نقاشی مهمان</h1>
+    <p>هر خط با برداشتن قلم روی پخش زنده فرستاده می‌شود. اطلاعات شخصی ننویسید.</p>
+    <div>
+      <label
+        >ابزار
+        <select></select
+      ></label>
+      <label>رنگ <input type="color" value="#f5b544" /></label>
+      <label>ضخامت <input type="range" min="1" max="48" value="6" /></label>
+      <button>پاک کردن همه</button>
+    </div>
+    <canvas width="1920" height="1080" aria-label="بوم نقاشی مهمان"></canvas>
+    <p role="status"></p>
+  </body>
+</html>

@@ -519,3 +519,302 @@
     font-size: 12px;
   }
 }
+.ws-gallery,
+.ws-chips,
+.ws-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+.ws-gallery {
+  justify-content: space-between;
+}
+.widget-studio .ws-library {
+  width: min(94vw, 900px);
+  max-height: 85dvh;
+  padding: 22px;
+  background: var(--bg-surface-solid);
+  color: inherit;
+  overflow: auto;
+}
+.ws-search {
+  flex-wrap: nowrap;
+}
+.ws-search svg {
+  flex: none;
+  color: var(--gold);
+}
+.ws-chips {
+  gap: 6px;
+}
+.widget-studio .ws-chips button[aria-pressed='true'],
+.widget-studio .ws-fields button[aria-checked='true'] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.ws-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 12px;
+}
+.widget-studio .ws-cards button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 7px 7px 12px;
+  text-align: right;
+  background: var(--fill);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  gap: 3px;
+  transition: border-color 0.2s;
+}
+.widget-studio .ws-cards button:hover {
+  border-color: var(--gold);
+}
+.ws-cards strong,
+.ws-cards small {
+  margin-inline: 6px;
+}
+.ws-cards small {
+  color: var(--muted);
+}
+.ws-art {
+  --tone: #e6a640;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  aspect-ratio: 2.2;
+  border-radius: 10px;
+  color: var(--tone);
+  background: radial-gradient(ellipse at 15% 123%, var(--tone), transparent 60%), #1e142b;
+}
+.ws-art[data-name='سرگرمی'],
+.ws-art[data-name='چت'] {
+  --tone: #6ce1b8;
+}
+.ws-art[data-name='ابزار'],
+.ws-art[data-name='صحنه'] {
+  --tone: #b9a1ff;
+}
+.ws-art[data-name='بازی'],
+.ws-art[data-name='آلرت'] {
+  --tone: #ff92a6;
+}
+.ws-art bdi {
+  font: 700 20px system-ui;
+  margin-inline-end: 6px;
+}
+
+.ws-card-item {
+  position: relative;
+  min-width: 0;
+}
+.ws-card-item > [data-widget] {
+  width: 100%;
+  height: 100%;
+}
+.widget-studio .ws-art {
+  isolation: isolate;
+  justify-content: flex-end;
+  padding: 8px 16px;
+  position: relative;
+  min-height: 76px;
+}
+.ws-art::before {
+  content: '';
+  position: absolute;
+  inset: -100% 0 0 15%;
+  transform: rotate(25deg);
+  background: repeating-radial-gradient(
+    ellipse at center,
+    transparent 0 8px,
+    var(--tone) 9px,
+    transparent 10px 16px
+  );
+  opacity: 0.12;
+  z-index: -1;
+}
+.widget-studio .ws-art bdi {
+  font: 600 11px/1.2 system-ui;
+  color: #fff9;
+  position: absolute;
+  inset: 7px 8px auto auto;
+  margin: 0;
+}
+.widget-studio .ws-art svg {
+  width: 36px;
+  height: 36px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-9deg);
+  stroke-width: 1.6;
+  filter: drop-shadow(0 2px 8px var(--tone));
+}
+.widget-studio .ws-cards .ws-try {
+  display: grid;
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  place-items: center;
+  width: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  background: #150e23c9;
+  color: #fff;
+  border: 1px solid #fff4;
+  padding: 0;
+}
+.widget-studio .ws-cards .ws-try svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+.widget-studio .ws-cards .ws-try:is(:hover, :focus-visible) {
+  color: var(--gold);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ws-card-item:is(:hover, :focus-within) .ws-art svg {
+    animation: wsFloatIcon 1.55s infinite alternate ease-in-out;
+  }
+}
+@keyframes wsFloatIcon {
+  to {
+    transform: translate(-50%, -59%) rotate(5deg) scale(1.06);
+  }
+}
+.ws-pixels,
+.ws-board {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 2px;
+}
+.ws-board {
+  grid-template-columns: repeat(3, 1fr);
+}
+.widget-studio .ws-pixels button {
+  aspect-ratio: 1;
+  background: var(--line);
+  min-height: 0;
+  padding: 0;
+  border-radius: 3px;
+}
+.widget-studio .ws-pixels button[aria-pressed='true'] {
+  background: var(--gold);
+}
+.widget-studio [hidden] {
+  display: none !important;
+}
+.ws-canvas-wrap {
+  overflow: auto;
+  max-height: 350px;
+  direction: ltr;
+  background: #100e1a;
+  border-radius: 8px;
+}
+.ws-canvas {
+  position: relative;
+  overflow: hidden;
+  background-image:
+    linear-gradient(#ffffff13 1px, transparent 1px), linear-gradient(90deg, #ffffff13 1px, transparent 1px);
+}
+.widget-studio .ws-canvas button {
+  position: absolute;
+  touch-action: none;
+  user-select: none;
+  display: grid;
+  place-content: center;
+  min-height: 0;
+  overflow: hidden;
+  cursor: move;
+  font-size: 11px;
+  line-height: 1.2;
+  padding: 0;
+  color: white;
+  background: #7552ba99;
+  border: 1px solid #d8c9ff;
+}
+.widget-studio .ws-canvas button[aria-pressed='true'] {
+  background: #b8792899;
+  border-color: #ffbc58;
+}
+.ws-fields label,
+.ws-fields .ws-pair,
+.ws-fields input,
+.ws-fields select {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 550px) {
+  .widget-studio .ws-library {
+    padding: 12px;
+  }
+  .ws-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .ws-gallery {
+    gap: 4px;
+  }
+  .ws-cards strong {
+    font-size: 13px;
+  }
+  .ws-cards small {
+    font-size: 11px;
+  }
+}
+.ws-canvas {
+  touch-action: none;
+}
+.ws-canvas:before,
+.ws-canvas:after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  background: #ffffff49;
+}
+.ws-canvas:before {
+  inset: 50% 0 auto;
+  height: 1px;
+}
+.ws-canvas:after {
+  inset: 0 50% 0 auto;
+  width: 1px;
+}
+.ws-select-area {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+  border: 1px dashed #ffcf80;
+  background: #ffbc5838;
+  z-index: 2;
+}
+.ws-layer-list {
+  display: grid;
+  gap: 5px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+.widget-studio .ws-layer-list button {
+  justify-content: start;
+  word-break: break-word;
+}
+.widget-studio .ws-layer-list button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.widget-studio .ws-ink {
+  width: 100%;
+  touch-action: none;
+  background: #181620;
+  border: 1px dashed #af8e52;
+  border-radius: 12px;
+  cursor: crosshair;
+}

@@ -1,19 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { requestApi } from '../../api/client';
 import { usePatogh } from '../../context/PatoghContext';
-import { defaults, widget, type Config, type Snapshot, type Status, type Version } from './registry';
+import { registry, settings, type Config, type Snapshot, type Status, type Version } from './registry';
 
-function api<T>(path = '', body?: object) {
-  return requestApi<T>('/api/widget-studio/' + widget.id + path, {
-    cache: 'no-store',
-    headers: { 'X-Patogh-Widget': '1' },
-    ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
-  });
+function apiFor(kind: string) {
+  return function api<T>(path = '', body?: object) {
+    return requestApi<T>('/api/widget-studio/' + kind + path, {
+      cache: 'no-store',
+      headers: { 'X-Patogh-Widget': '1' },
+      ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+    });
+  };
 }
 const same = (a: Config, b: Config) => JSON.stringify(a) === JSON.stringify(b);
 const message = (reason: string, fallback: string) => (/[آ-ی]/.test(reason || '') ? reason : fallback);
 
-export function useStudio() {
+export function useStudio(kind: string) {
+  const widget = registry.get(kind);
+  const defaults: Config = settings(kind);
+  const api = apiFor(kind);
+  const [eventType, setEventType] = useState('follow');
   const { session, showToast } = usePatogh();
   const demo = session.isDemo;
   const [document, setDocument] = useState<Snapshot>();
@@ -189,11 +195,11 @@ export function useStudio() {
         );
     } else showToast(message(result.error, 'فرمان اجرا نشد.'), 'error');
   }
-  async function copy(rotate = false) {
+  async function copy(rotate = false, filtered = false) {
     setManualLink('');
     const result = await api<{ url: string }>(
-      rotate ? '/rotate' : '/link',
-      rotate ? { confirmed: true } : {},
+      filtered ? '/filtered-link' : rotate ? '/rotate' : '/link',
+      filtered ? { event: eventType, confirmed: rotate } : rotate ? { confirmed: true } : {},
     );
     if (!result.data?.url) return showToast(message(result.error, 'دریافت لینک ممکن نشد.'), 'error');
     const url = location.origin + result.data.url;
@@ -230,6 +236,10 @@ export function useStudio() {
   }
   return {
     demo,
+    widget,
+    defaults,
+    eventType,
+    setEventType,
     document,
     status,
     draft,
@@ -262,7 +272,8 @@ export function useStudio() {
     manualLink,
     hideLink: () => setManualLink(''),
     toggleDelete,
+    review: (seq: number, approve: boolean) => command('/review', { seq, approve }),
     control: (action: string) => command('/control', { action, confirmed: action === 'clear' }),
-    test: () => command('/test', { id: crypto.randomUUID() }),
+    test: () => command('/test', { id: crypto.randomUUID(), event: eventType }),
   };
 }

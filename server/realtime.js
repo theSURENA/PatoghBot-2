@@ -86,6 +86,10 @@ function attach(server) {
 }
 
 function publish(channelId, type, data) {
+  if (type === 'poll' || type === 'raffle') {
+    try { require('./widget-events').bus.emit('interaction',channelId,type); }
+    catch { console.warn('[widgets] تازه‌سازی تعامل ناموفق بود'); }
+  }
   if (type === 'donation' || type === 'event' || type === 'live' || type === 'offline') {
     const trigger = type === 'event' ? (data.type === 'reward' ? 'redeem' : data.type) : type;
     require('./stream-tools').fire(channelId,trigger,data).catch(() => console.warn('automation dispatch failed'));

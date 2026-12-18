@@ -3,6 +3,10 @@ import { registry, settings, theme } from '../../../../public/widget-engine/regi
 export { digits, formatDateTime } from '../../../../public/widget-engine/format.mjs';
 
 export type Config = {
+  theme: string;
+  options?: Record<string, any>;
+  rules?: Record<string, any>;
+  layers?: Layer[];
   title: string;
   subtitle: string;
   enabled: boolean;
@@ -36,6 +40,8 @@ export type Config = {
 };
 export type Version = { revision: number; config: Config; at: number };
 export type Status = {
+  total?: number;
+  waiting?: { seq: number; name: string; kind: string; message: string }[];
   connected: boolean;
   lastSeen: number;
   stream: { live: boolean | null; at?: number };
@@ -51,6 +57,7 @@ export type Status = {
 };
 export type Snapshot = Status & {
   id: string;
+  inherited?: string;
   kind: string;
   revision: number;
   config: Config;
@@ -58,6 +65,23 @@ export type Snapshot = Status & {
   hasLink: boolean;
   copyable: boolean;
 };
-export const widget = registry.get('W00');
-export const defaults: Config = settings(widget.id);
-export { theme };
+type Geometry = { x: number; y: number; w: number; h: number; angle: number; opacity: number };
+export type Layer = {
+  angle?: number;
+  opacity?: number;
+  other?: Geometry;
+  kind: string;
+  name: string;
+  config: Config;
+  locked: boolean;
+  hidden: boolean;
+  group: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+export { registry, settings, theme };
+export { options, alerts, ruleFields } from '../../../../public/widget-engine/catalog.mjs';
+export { families } from '../../../../public/widget-engine/themes.mjs';
+export { chime } from '../../../../public/widget-engine/audio.mjs';

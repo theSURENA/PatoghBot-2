@@ -11,8 +11,8 @@ const session = require('../server/session');
 const { api } = require('../server/routes');
 
 test(
-  'W00 dashboard, preview, live source, draft recovery, history and rotation',
-  { timeout: 60000 },
+  'W00 recovery and rotation, 45 catalog previews, saved goal and composite source',
+  { timeout: process.env.WIDGET_CHECK_CATALOG ? 300000 : 100000 },
   async (t) => {
     const name = 'DemoStreamer';
     const id = db
@@ -29,7 +29,7 @@ test(
       next();
     });
     app.use(express.static('public'));
-    app.use(express.json());
+    app.use(express.json({ limit: '128kb' }));
     app.use('/api/widget-source', require('../server/widget-studio').source);
     let failSave = false;
     app.use(
@@ -47,6 +47,9 @@ test(
         res.json({ items: [], widgets: [], chat: [], counters: {}, status: {}, leaderboard: [] });
       },
       api,
+    );
+    app.use((err, req, res, next) =>
+      res.status(err.httpStatus || err.status || 500).json({ message: 'خطای آزمون' }),
     );
     const server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
@@ -71,6 +74,7 @@ test(
     const button = (name) => studio.getByRole('button', { name, exact: true });
     const shot = async (name) => {
       if (!process.env.WIDGET_SHOTS) return;
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       await page.waitForTimeout(600);
       await page.screenshot({ path: process.env.WIDGET_SHOTS + '/' + name + '.png', fullPage: true });
     };
@@ -119,7 +123,7 @@ test(
     await source.locator('b').waitFor();
     await button('تست').click();
     await button('رد کردن').click();
-    await source.locator('b').waitFor({state:'hidden'});
+    await source.locator('b').waitFor({ state: 'hidden' });
     for (const tab of ['ظاهر', 'رفتار', 'تست', 'داده']) {
       await button(tab).click();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
@@ -152,12 +156,12 @@ test(
     await source.locator('strong').filter({ hasText: 'خوش آمدید' }).waitFor();
     await button('داده').click();
     await input.fill('');
-    await studio.getByLabel('زیرنویس',{exact:true}).fill('');
-    await preview.filter({hasText:'هنوز پیامی نداریم'}).waitFor();
+    await studio.getByLabel('زیرنویس', { exact: true }).fill('');
+    await preview.filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
     await button('رفتار').click();
-    await studio.getByRole('switch',{name:'حالت سبک'}).click();
+    await studio.getByRole('switch', { name: 'حالت سبک' }).click();
     await button('ذخیرهٔ تغییرات').click();
-    await source.locator('main.static strong').filter({hasText:'هنوز پیامی نداریم'}).waitFor();
+    await source.locator('main.static strong').filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
     await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
     await shot('empty');
     await button('نسخه‌ها').click();
@@ -165,9 +169,216 @@ test(
     await button('حذف ویجت').click();
     await source.getByText(/باطل شده/).waitFor();
     await button('بازیابی ویجت').click();
-    await preview.filter({hasText:'هنوز پیامی نداریم'}).waitFor();
+    await preview.filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
     await source.reload();
-    await source.locator('strong').filter({hasText:'هنوز پیامی نداریم'}).waitFor();
+    await source.locator('strong').filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await button('کاتالوگ ویجت‌ها').click();
+    assert.equal(await studio.locator('[data-widget]').count(), 58);
+    await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('الات');
+    assert(await studio.locator('[data-widget=W01]').isVisible());
+    await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('');
+    await shot('catalog');
+    await button('تست محلی هدف حمایت').click();
+    const sample = studio.frameLocator('.ws-library iframe');
+    await sample.locator('.meter').waitFor();
+    await studio.getByLabel('تم نمونه').selectOption('T6');
+    await sample.locator('main[data-pattern=seeds]').waitFor();
+    await shot('quick');
+    await button('بازگشت به فهرست').click();
+    await studio.locator('[data-widget=W05]').click();
+    const target = studio.getByLabel('هدف', { exact: true });
+    await target.fill('2500000');
+    await studio.getByLabel('اصلاح دستی').fill('625000');
+    await button('ذخیرهٔ تغییرات').click();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+    await page.reload();
+    await target.waitFor();
+    assert.equal(await target.inputValue(), '2500000');
+    await studio.frameLocator('.ws-stage iframe').locator('#sub').filter({ hasText: '۲۵٪' }).waitFor();
+    await shot('goal');
+    await button('ویرایش صحنه').click();
+    await button('افزودن لایه از تنظیمات ذخیره‌شده').click();
+    await studio.locator('.ws-canvas button').first().waitFor();
+    await studio.getByLabel('ویجت لایه').selectOption('W01');
+    await button('افزودن لایه از تنظیمات ذخیره‌شده').click();
+    await studio.locator('.ws-canvas button').nth(1).waitFor();
+    const horizontal = studio.getByLabel('افقی', { exact: true });
+    await horizontal.fill('140');
+    await button('چیدمان عمودی').click();
+    await horizontal.fill('310');
+    await studio.getByLabel('زاویه', { exact: true }).fill('15');
+    await button('چیدمان افقی').click();
+    assert.equal(await horizontal.inputValue(), '140');
+    await button('ذخیرهٔ تغییرات').click();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+    await page.reload();
+    await studio.locator('.ws-canvas button').nth(1).waitFor();
+    await studio.getByRole('combobox', { name: 'لایه‌ها', exact: true }).selectOption('1');
+    assert.equal(await horizontal.inputValue(), '140');
+    await button('چیدمان عمودی').click();
+    assert.equal(await horizontal.inputValue(), '310');
+    assert.equal(await studio.getByLabel('زاویه', { exact: true }).inputValue(), '15');
+    await button('چیدمان افقی').click();
+    await button('کپی لینک خصوصی').click();
+    await page.waitForFunction((old) => navigator.clipboard.readText().then((s) => s !== old), second);
+    await source.goto(await link());
+    await source.frameLocator('iframe').first().locator('.meter').waitFor();
+    await button('تست روی استریم').click();
+    await source.frameLocator('iframe').nth(1).locator('b').waitFor();
+    assert.equal(await source.locator('iframe').count(), 2);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.setViewportSize({ width: 1440, height: 940 });
+    await shot('scene');
+    const frame = studio.frameLocator('.ws-stage iframe');
+    for (let i = 1; i <= 45; i++) {
+      const kind = 'W' + String(i).padStart(2, '0');
+      const { settings } = require('../public/widget-engine/registry.mjs');
+      await page
+        .locator('.ws-stage iframe')
+        .evaluate((el, data) => el.contentWindow.postMessage(data, location.origin), {
+          kind,
+          config: settings(kind),
+          test: true,
+        });
+      await frame.locator('main[data-kind="' + kind + '"]').waitFor({ state: 'attached' });
+    }
     assert.deepEqual(errors, []);
+    await page.goto(origin + '/app/#/widgets?source=W33');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.reload();
+    await button('افزودن کی‌فریم').click();
+    const middle = studio.getByLabel('حرکت افقی', { exact: true }).last();
+    await middle.fill('-332');
+    await button('ذخیرهٔ تغییرات').click();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+    await page.reload();
+    await button('حذف کی‌فریم').waitFor();
+    assert.equal(await middle.inputValue(), '-332');
+    await button('کپی لینک خصوصی').click();
+    await page.waitForFunction((old) => navigator.clipboard.readText().then((s) => s !== old), source.url());
+    await source.goto(await link());
+    await source.locator('strong').waitFor();
+    const motion = (el) =>
+      el
+        .getAnimations()[0]
+        ?.effect.getKeyframes()
+        .map((f) => [f.offset, f.transform]);
+    await source.locator('main[data-kind=W33]').waitFor();
+    const trajectory = await source.locator('#copy').evaluate(motion);
+    assert.equal(trajectory.length, 3);
+    assert.match(trajectory[1][1], /-332px/);
+    assert.deepEqual(await frame.locator('#copy').evaluate(motion), trajectory);
+    await shot('motion');
+    await button('کاتالوگ ویجت‌ها').click();
+    await studio.locator('[data-widget=W31]').click();
+    const surface = studio.locator('.ws-ink');
+    await surface.waitFor();
+    await button('کپی لینک خصوصی').click();
+    await page.waitForFunction((old) => navigator.clipboard.readText().then((s) => s !== old), source.url());
+    await source.goto(await link());
+    await source.locator('.ink-layer').waitFor();
+    const visible = async (value) =>
+      source.waitForFunction(
+        (expected) => {
+          const c = document.querySelector('.ink-layer');
+          return (
+            !!c &&
+            c
+              .getContext('2d')
+              .getImageData(c.width / 2 - 80, c.height / 2 - 80, 160, 160)
+              .data.some((v, i) => i % 4 === 3 && v > 0) === expected
+          );
+        },
+        value,
+        { timeout: 5000 },
+      );
+    const stroke = async (tab, locator) => {
+      await locator.scrollIntoViewIfNeeded();
+      const { x, y, width, height } = await locator.boundingBox();
+      await tab.mouse.move(x + width * 0.25, y + height * 0.25);
+      await tab.mouse.down();
+      await tab.mouse.move(x + width * 0.75, y + height * 0.75, { steps: 8 });
+      await tab.mouse.up();
+    };
+    await visible(false);
+    await stroke(page, surface);
+    await visible(true);
+    page.once('dialog', (d) => d.accept());
+    await button('پاک کردن خطوط زنده').click();
+    await visible(false);
+    await button('کپی لینک موقت مهمان').click();
+    await page.waitForFunction(() => navigator.clipboard.readText().then((s) => s.includes('draw.html#')));
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    guest.setDefaultTimeout(6000);
+    await guest.goto(await page.evaluate(() => navigator.clipboard.readText()));
+    assert.ok(!guest.url().includes('#'));
+    await stroke(guest, guest.locator('canvas'));
+    await visible(true);
+    await button('بستن دسترسی مهمان').click();
+    await studio.getByText('دسترسی مهمان بسته شد.').waitFor();
+    await stroke(guest, guest.locator('canvas'));
+    await guest.getByText(/زمان آن تمام شده/).waitFor();
+    await guest.close();
+    await shot('draw');
+    await button('کاتالوگ ویجت‌ها').click();
+    await studio.locator('[data-widget=W42]').click();
+    await button('فالو').click();
+    await button('علاقه به قطره آرام').click();
+    await button('قطره آرام').click();
+    await button('ذخیرهٔ تغییرات').click();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+    await page.reload();
+    assert.equal(await button('علاقه به قطره آرام').getAttribute('aria-pressed'), 'true');
+    assert.equal(await button('قطره آرام').getAttribute('aria-pressed'), 'true');
+    await frame.locator('#sub').filter({ hasText: 'قطره آرام' }).waitFor();
+    await shot('sounds');
+
+    if (process.env.WIDGET_CHECK_CATALOG) {
+      await source.close();
+      const originPath = origin + '/app/#/widgets?source=';
+      const tab = await browser.newPage({ viewport: { width: 720, height: 400 } });
+      tab.on('pageerror', (e) => errors.push(e.message));
+      for (const kind of require('../public/widget-engine/registry.mjs').registry.keys()) {
+        if (kind === 'W00' || kind === 'scene') continue;
+        const i = Number(kind.slice(1)) || 1;
+        const apiURL = origin + '/api/widget-studio/' + kind;
+        const write = async (path, body = {}) => {
+          const result = await page
+            .context()
+            .request.post(apiURL + path, { headers: { 'X-Patogh-Widget': '1' }, data: body });
+          assert.equal(result.status(), 200, kind + ' ' + path);
+          return result.json();
+        };
+        const { config, revision } = await write('/open');
+        config.title = 'نسخهٔ آزمایشی ' + i;
+        config.theme = 'T' + (2 + (i % 21));
+        await write('/save', { revision, config });
+        const { url } = await write('/link');
+        await tab.goto(origin + url);
+        const frame = tab.locator('main[data-kind="' + kind + '"]');
+        await frame.waitFor({ state: 'attached', timeout: 6000 });
+        await write('/test', { id: require('crypto').randomUUID(), event: 'donation' });
+        await tab.locator('b:not([hidden])').waitFor({ state: 'attached', timeout: 5000 });
+        if (process.env.WIDGET_SHOTS && [1, 5, 9, 11, 17, 19, 20, 34].includes(i)) {
+          await tab.waitForTimeout(550);
+          await tab.screenshot({
+            path: process.env.WIDGET_SHOTS + '/' + kind + '.png',
+            omitBackground: true,
+          });
+        }
+        await tab.reload();
+        await frame.waitFor({ state: 'attached', timeout: 6000 });
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(originPath + kind);
+        await page.reload();
+        await button('داده').click();
+        assert.equal(await studio.getByLabel('عنوان پیام').inputValue(), config.title, kind);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        assert.equal(overflow, 0, kind);
+        assert.deepEqual(errors, [], kind);
+        console.log(kind, 'save, TEST, source reload and mobile readback OK');
+      }
+    }
   },
 );

@@ -14,10 +14,30 @@ function backup(db, direction) {
   return path;
 }
 
+function installStats(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS widget_totals (
+    source TEXT NOT NULL REFERENCES widget_sources(id) ON DELETE CASCADE,
+    delivery TEXT NOT NULL, value REAL NOT NULL,
+    PRIMARY KEY(source,delivery)
+  ) WITHOUT ROWID;
+  CREATE TABLE IF NOT EXISTS widget_history (
+   seq INTEGER PRIMARY KEY, source TEXT NOT NULL REFERENCES widget_sources(id) ON DELETE CASCADE,
+   event_id TEXT NOT NULL, payload TEXT NOT NULL, UNIQUE(source,event_id)
+  );
+  CREATE INDEX IF NOT EXISTS widget_recent ON widget_history(source,seq);
+  CREATE TABLE IF NOT EXISTS widget_alert_links (
+   source TEXT NOT NULL REFERENCES widget_sources(id) ON DELETE CASCADE, kind TEXT NOT NULL,
+   token_hash TEXT UNIQUE NOT NULL, sealed_link TEXT, PRIMARY KEY(source,kind)
+  );`);
+}
 function migrate(db) {
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='widget_schema'").get()) {
     if (db.prepare('SELECT schema_version FROM widget_schema').get()?.schema_version !== 1)
       throw Error('نسخهٔ پایگاه دادهٔ ویجت‌ها پشتیبانی نمی‌شود.');
+    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='widget_alert_links'").get()) {
+      backup(db, 'statistics');
+      installStats(db);
+    }
     return;
   }
   const snapshot = backup(db, 'before');
@@ -37,6 +57,7 @@ function migrate(db) {
         PRIMARY KEY(source_id,revision)
       );`);
     installQueue(db);
+    installStats(db);
   }).immediate();
   return snapshot;
 }
@@ -51,6 +72,9 @@ function rollback(db) {
     DROP TABLE widget_queue_events;
     DROP TABLE widget_queue_state;
     DROP TABLE widget_versions;
+    DROP TABLE IF EXISTS widget_history;
+    DROP TABLE IF EXISTS widget_alert_links;
+    DROP TABLE IF EXISTS widget_totals;
     DROP TABLE widget_sources;
     DROP TABLE widget_schema;
   `),

@@ -1,6 +1,16 @@
+import {
+  catalog,
+  options,
+  initialFields,
+  validFields,
+  initialRules,
+  alerts,
+  ruleFields,
+} from './catalog.mjs';
+import { families } from './themes.mjs';
 import { welcome } from './welcome.mjs';
 
-export const registry = new Map([welcome].map((widget) => [widget.id, widget]));
+export const registry = new Map([welcome, ...catalog].map((widget) => [widget.id, widget]));
 export const theme = {
   slug: 'patogh-amber',
   name: 'شیشهٔ کهربایی',
@@ -41,7 +51,7 @@ const range = (initial, min, max, whole = true) => [
 const base = {
   enabled: toggle(true),
   style: oneOf('clean', 'glass', 'bare', 'block', 'pill'),
-  theme: oneOf('inherit', theme.slug),
+  theme: oneOf('inherit', theme.slug, ...families.map((f) => f.slug)),
   mode: oneOf('dark', 'light'),
   accent: color,
   font: oneOf('inherit', 'Vazirmatn'),
@@ -88,6 +98,94 @@ export function settings(id, input = {}, strict = false) {
   for (const [key, [initial, max]] of Object.entries(widget.fields)) {
     fields[key] = [initial, (value) => typeof value === 'string' && value.length <= max];
   }
+  if (id !== 'W00') {
+    const schema = options(id);
+    fields.options = [initialFields(schema), (value) => validFields(value, schema)];
+    if (!strict && input.options) {
+      const merged = initialFields(schema);
+      for (const [k, spec] of Object.entries(schema)) {
+        const v = input.options[k];
+        if (validFields({ [k]: v }, { [k]: spec })) merged[k] = v;
+      }
+      input = { ...input, options: merged };
+    }
+  }
+  if (id === 'W01' && !strict && input.rules) {
+    const merged = structuredClone(initialRules);
+    for (const type of Object.keys(alerts)) {
+      for (const [k, spec] of Object.entries(ruleFields(type))) {
+        const v = input.rules[type]?.[k];
+        if (validFields({ [k]: v }, { [k]: spec })) merged[type][k] = v;
+      }
+    }
+    input = { ...input, rules: merged };
+  }
+  if (id === 'W01')
+    fields.rules = [
+      structuredClone(initialRules),
+      (value) =>
+        value &&
+        Object.keys(value).length === 15 &&
+        Object.keys(alerts).every((k) => validFields(value[k], ruleFields(k))),
+    ];
+  if (id === 'scene' && !strict && Array.isArray(input.layers)) {
+    // Older snapshots may predate fields added to a layer's own schema.
+    input = {
+      ...input,
+      layers: input.layers.map((l) =>
+        l &&
+        registry.has(l.kind) &&
+        l.kind !== 'scene' &&
+        l.config &&
+        typeof l.config === 'object' &&
+        !Array.isArray(l.config)
+          ? { ...l, config: settings(l.kind, l.config) }
+          : l,
+      ),
+    };
+  }
+  if (id === 'scene')
+    fields.layers = [
+      [],
+      (layers) =>
+        Array.isArray(layers) &&
+        layers.length <= 12 &&
+        JSON.stringify(layers).length < 80000 &&
+        layers.every((layer) => {
+          if (!layer || !registry.has(layer.kind) || layer.kind === 'scene' || !layer.config) return false;
+          const { kind, config, other, angle = 0, opacity = 100, ...rest } = layer;
+          const geometry = {
+            x: ['', 0, -3840, 3840],
+            y: ['', 0, -3840, 3840],
+            w: ['', 100, 20, 3840],
+            h: ['', 100, 20, 3840],
+            angle: ['', 0, -180, 180],
+            opacity: ['', 100, 0, 100],
+          };
+          if (other !== undefined && !validFields(other, geometry)) return false;
+          if (!validFields({ angle, opacity }, { angle: geometry.angle, opacity: geometry.opacity }))
+            return false;
+          if (
+            !validFields(rest, {
+              name: ['', '', 50],
+              locked: ['', false],
+              hidden: ['', false],
+              x: ['', 0, -3840, 3840],
+              y: ['', 0, -3840, 3840],
+              w: ['', 100, 20, 3840],
+              h: ['', 100, 20, 3840],
+              group: ['', 0, 0, 1e13],
+            })
+          )
+            return false;
+          try {
+            settings(kind, config, true);
+            return true;
+          } catch {
+            return false;
+          }
+        }),
+    ];
   if (strict && Object.keys(input).some((key) => !Object.hasOwn(fields, key)))
     throw new TypeError('گزینهٔ ناشناخته در تنظیمات.');
   return Object.fromEntries(

@@ -326,6 +326,8 @@ try {
   // Redeem-action media upload: base64 JSON, caps enforced in redeem-actions.
   app.use('/api/channel-points/media', express.json({ limit: '12mb' }));
   // Widget configs carry design + custom CSS; capped again in widgets.js.
+  app.use('/api/widget-studio/profiles/import',express.json({ limit: '1mb' }));
+  app.use('/api/widget-studio', express.json({ limit: '128kb' }));
   app.use('/api/widgets', express.json({ limit: '256kb' }));
   app.use(express.json({ limit: '32kb' }));
   app.post('/hooks/support', rateLimit({windowMs:60000,max:60}), async (req,res,next) => {

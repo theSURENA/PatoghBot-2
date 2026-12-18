@@ -29,8 +29,10 @@ import {
   X,
 } from 'lucide-react';
 import { usePatogh } from '../../context/PatoghContext';
-import { defaults, digits, formatDateTime, theme, widget, type Config } from './registry';
+import { digits, formatDateTime, theme, registry, families, type Config } from './registry';
 import { useStudio } from './useStudio';
+import { Gallery, Special, Transfer } from './Catalog';
+import { Scene } from './Scene';
 import './studio.css';
 
 type Studio = ReturnType<typeof useStudio>;
@@ -112,8 +114,8 @@ function Slider({
 }
 
 function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
-  const { draft: c, edit, status } = s;
-  const palette = theme[c.mode],
+  const { draft: c, edit, status, widget } = s;
+  const palette = (families.find((f) => f.slug === c.theme) || theme)[c.mode],
     accent = c.accent === 'inherit' ? palette.accent : c.accent;
   const select = (label: string, key: keyof Config, options: Record<string, string>) => (
     <label>
@@ -145,6 +147,11 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
   if (tab === 0)
     return (
       <>
+        {widget.id === 'scene' ? <Scene studio={s} /> : widget.id !== 'W00' && <Special studio={s} />}
+        {select(widget.id === 'W45' ? 'تم سراسری حساب' : 'خانوادهٔ تم', 'theme', {
+          inherit: 'پیش‌فرض',
+          ...Object.fromEntries([theme, ...families].map((f) => [f.slug, f.name])),
+        })}
         <div className="ws-pair">
           {select('سبک نمایش', 'style', {
             clean: 'تمیز',
@@ -221,6 +228,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
           زیرنویس
           <input maxLength={100} value={c.subtitle} onChange={(e) => edit({ subtitle: e.target.value })} />
         </label>
+        <Transfer studio={s} />
         {select('اعداد', 'numerals', { fa: 'فارسی', en: 'لاتین' })}
         <label>
           منطقهٔ زمانی
@@ -302,6 +310,22 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
         <Radio />
         تست روی استریم
       </button>
+      {status?.waiting?.map((item) => (
+        <section key={item.seq}>
+          <b>در انتظار بررسی</b>
+          <p dir="auto">
+            {item.name} · {item.message}
+          </p>
+          <div className="ws-pair">
+            <button className="ws-button" onClick={() => s.review(item.seq, true)}>
+              پخش شود
+            </button>
+            <button className="ws-button" onClick={() => s.review(item.seq, false)}>
+              رد پیام
+            </button>
+          </div>
+        </section>
+      ))}
       {q && (
         <>
           <div className="ws-line">
@@ -348,10 +372,21 @@ function Preview({ studio: s }: { studio: Studio }) {
   const [background, setBackground] = useState(0);
   const [full, setFull] = useState(false);
   const send = (test = false) =>
-    frame.current?.contentWindow?.postMessage({ kind: widget.id, config: s.draft, test }, location.origin);
+    frame.current?.contentWindow?.postMessage(
+      {
+        kind: s.widget.id,
+        config: s.draft,
+        total: s.status?.total,
+        actualGoal: !test && s.widget.id.startsWith('W05'),
+        test,
+        inherited: s.document?.inherited,
+        eventType: s.eventType,
+      },
+      location.origin,
+    );
   useEffect(() => {
     send();
-  }, [s.draft]);
+  }, [s.draft, s.eventType, s.status?.total]);
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setFull(false);
@@ -414,7 +449,23 @@ function Dialog({ title, close, children }: { title: string; close: () => void; 
 }
 
 export default function WidgetStudioPage() {
-  const s = useStudio(),
+  const initial = () => {
+    const hash = location.hash.split('?')[1];
+    const id = new URLSearchParams(hash).get('source');
+    return registry.has(id) ? id : 'W00';
+  };
+  const [kind, choose] = useState(initial);
+  function select(id: string) {
+    const u = new URL(location.href);
+    u.hash = '/widgets?source=' + id;
+    history.replaceState(history.state, '', u);
+    choose(id);
+  }
+  return <Editor key={kind} kind={kind} select={select} />;
+}
+function Editor({ kind, select }: { kind: string; select: (id: string) => void }) {
+  const s = useStudio(kind),
+    { widget, defaults } = s,
     { showToast } = usePatogh();
   const [tab, setTab] = useState(0);
   const [dialog, setDialog] = useState('');
@@ -469,7 +520,7 @@ export default function WidgetStudioPage() {
   if (s.document?.deletedAt)
     return (
       <div className="widget-studio ws-panel">
-        <h2>پیام خوشامد حذف شده است.</h2>
+        <h2>{widget.title} حذف شده است.</h2>
         <p>تا ۳۰ روز فرصت دارید تنظیمات و لینک قبلی را بازیابی کنید.</p>
         <button className="ws-button ws-primary" onClick={s.toggleDelete}>
           بازیابی ویجت
@@ -478,6 +529,7 @@ export default function WidgetStudioPage() {
     );
   return (
     <div dir="rtl" className="widget-studio">
+      <Gallery studio={s} select={select} />
       {title}
       <div className="ws-layout">
         <Preview studio={s} />
@@ -625,8 +677,30 @@ export default function WidgetStudioPage() {
           </p>
           <p>
             «تست روی استریم» را بزنید. اگر پیام را ندیدید، فعال بودن ویجت، اتصال و تازه بودن لینک را بررسی
-            کنید. این ویجت بی‌صداست.
+            کنید. برای پخش صدا، صدای مرورگر را در میکسر فعال کنید.
           </p>
+          <details>
+            <summary>زمینه سیاه است یا تصویر بریده می‌شود</summary>
+            <p>
+              ویجت را به عنوان منبع مرورگر روی یک تصویر رنگی آزمایش کنید. ابعاد منبع را با عددهای بالا یکسان
+              کنید. برای متن شناور سبک بدون پس‌زمینه را انتخاب کنید و کدهای سفارشی پس‌زمینهٔ منبع را بررسی
+              کنید.
+            </p>
+          </details>
+          <details>
+            <summary>منبع ساکت است</summary>
+            <p>
+              در تنظیمات ویجت یک صدا انتخاب و پیش‌شنیدن را امتحان کنید. در صف آلرت و میکسر پخش، صدا را وصل و
+              خروجی پایش را بررسی کنید. برای خواندن متن، دستگاه پخش باید صدای فارسی محلی داشته باشد.
+            </p>
+          </details>
+          <details>
+            <summary>لینک باطل شده است</summary>
+            <p>
+              از همین صفحه لینک خصوصی فعلی را کپی کنید و نشانی منبع را به طور کامل جایگزین کنید. لینک را به چت
+              یا پشتیبانی نفرستید. چرخش دوباره، لینک تازه را نیز باطل می‌کند.
+            </p>
+          </details>
         </Dialog>
       )}
       {['rotate', 'confirm'].includes(dialog) && (
