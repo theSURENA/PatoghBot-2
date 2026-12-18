@@ -1,4 +1,4 @@
-import { familyOf } from './catalog.mjs';
+import { familyOf, playbackRule, keyframes } from './catalog.mjs';
 import { timerText } from './timers.mjs';
 import { chatMove, wordResult, winner } from './interactions.mjs';
 import { digits, formatNumber, formatAmount } from './format.mjs';
@@ -188,10 +188,11 @@ export function createDisplay(stage, card, copy) {
       recent.length = Math.min(recent.length, Math.max(c.options?.limit || 30, 1));
     }
     if (muted) return;
-    const sound = c.rules?.[e.kind]?.sound;
-    if (c.rules?.[e.kind]?.audio) {
+    const rule = playbackRule(kind, c, e);
+    const sound = rule?.sound;
+    if (rule?.audio) {
       silence();
-      track = new Audio('/api/redeem-media/' + c.rules[e.kind].audio);
+      track = new Audio('/api/redeem-media/' + rule.audio);
       track.volume = c.options.volume;
       track.play().catch(() => {});
     } else if (c.options) chime(sound && sound !== 'خاموش' ? sound : c.options.sound, c.options.volume);
@@ -231,6 +232,9 @@ export function createDisplay(stage, card, copy) {
       fmt = (t) => digits(String(t), c.numerals);
     clearInterval(tick);
     clearTimeout(delay);
+    copy.getAnimations().forEach((a) => a.cancel());
+    card.querySelector('.gold-dust')?.remove();
+    delete card.dataset.gold;
     extra.replaceChildren();
     extra.className = 'visual';
     glyph.style.display = kind === 'W00' ? '' : 'none';
@@ -284,12 +288,12 @@ export function createDisplay(stage, card, copy) {
           stage.hidden = true;
           break;
         }
-        const rule = c.rules?.[e.kind];
+        const rule = playbackRule(kind, c, e);
         [model.title, model.subtitle] = lines(e, c);
-        if (rule && !rule.hideMessage && e.message && e.kind !== 'custom')
+        if (kind === 'W01' && rule && !rule.hideMessage && e.message && e.kind !== 'custom')
           model.subtitle += ' · ' + e.message;
         if (kind === 'W04') model.subtitle = e.message || model.subtitle;
-        if (rule) {
+        if (rule && kind === 'W01') {
           const first = copy.querySelector('strong'),
             second = copy.querySelector('#sub');
           first.style.color = rule.line1Color;
@@ -313,17 +317,35 @@ export function createDisplay(stage, card, copy) {
           };
           file.src = '/api/redeem-media/' + id;
           mark.replaceChildren(file);
-          file.style.width = rule.mediaScale * 1.6 + 'em';
+          file.style.width = (rule.mediaScale || 1) * 1.6 + 'em';
         }
         card.dataset.layout = rule?.layout || 'کارت';
         if (kind === 'W02') {
-          const amount = e.amount?.value || 0;
-          if (amount < o.threshold) [model.title, model.subtitle] = lines(e, { ...c, options: {} });
-          else if (amount >= o.premium) {
-            card.dataset.layout = 'تمام‌صفحه';
-            icon('♛');
-            model.title = o.special.replaceAll('{name}', e.actor.displayName);
-          } else icon('★');
+          [model.title, model.subtitle] = lines(e, {
+            ...c,
+            options: { headline: rule?.headline || undefined },
+          });
+          if (rule && rule.effect !== 'ساده') {
+            card.dataset.gold = 'true';
+            if (!rule.media) icon(rule.layout === 'تمام‌صفحه' ? '♛' : '★');
+            if (!reduced) {
+              const dust = node('div', 'gold-dust');
+              card.append(dust);
+              for (let i = 0; i < (rule.effect === 'طلایی' ? 12 : 30); i++) {
+                const particle = node('i', '');
+                dust.append(particle);
+                particle.style.left = ((i * 37) % 100) + '%';
+                particle.animate(
+                  [
+                    { transform: 'translateY(0)', opacity: 0 },
+                    { opacity: 1 },
+                    { transform: 'translateY(-5em)', opacity: 0 },
+                  ],
+                  { duration: 2000, iterations: Infinity, delay: -i * 173 },
+                );
+              }
+            }
+          }
         }
         if (rule && !reduced) {
           const frames = {
@@ -565,23 +587,13 @@ export function createDisplay(stage, card, copy) {
         break;
       case 'W33':
         if (!reduced)
-          copy.animate(
-            [
-              { transform: 'none', opacity: 1 },
-              {
-                transform:
-                  'translate(' + o.x + 'px,' + o.y + 'px) rotate(' + o.angle + 'deg) scale(' + o.scale + ')',
-                opacity: o.opacity,
-              },
-            ],
-            {
-              duration: o.seconds * 1000,
-              iterations: o.loop ? Infinity : 1,
-              direction: 'alternate',
-              fill: 'forwards',
-              easing: 'ease-in-out',
-            },
-          );
+          copy.animate(keyframes(o), {
+            duration: o.seconds * 1000,
+            iterations: o.loop ? Infinity : 1,
+            direction: 'alternate',
+            fill: 'forwards',
+            easing: { خطی: 'linear', نرم: 'ease-in-out', منحنی: 'cubic-bezier(.2,.85,.35,1.2)' }[o.easing],
+          });
         break;
       case 'W34':
         if (o.game === 'دوز') {

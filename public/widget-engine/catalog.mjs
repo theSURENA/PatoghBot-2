@@ -111,6 +111,9 @@ export const types = {
   W01: { offline: ['پنهان هنگام آفلاین', true], rateLimit: ['حداکثر در دقیقه', 10, 1, 60] },
   W02: {
     event,
+    matchBy: ['معیار بازه', ['مبلغ', 'ماه', 'سطح', 'تعداد']],
+    rule: ['اولویت بازه', ['بالاترین آستانه', 'اولین تطبیق']],
+    variants: ['بازه‌ها', null],
     threshold: ['حداقل مبلغ', 100000, 0, 1e12],
     premium: ['آستانهٔ تمام‌صفحه', 500000, 0, 1e12],
     special: ['متن تمام‌صفحه', 'حمایت طلایی از {name}', 120],
@@ -197,6 +200,9 @@ export const types = {
   W31: { pixels: ['نقاشی', '', 1024] },
   W32: {},
   W33: {
+    frames: ['کی‌فریم‌ها', null],
+    easing: ['شتاب حرکت', ['نرم', 'خطی', 'منحنی']],
+    previewOnSelect: ['پیش‌نمایش با انتخاب', true],
     seconds: ['مدت حرکت', 3, 1, 60],
     x: ['حرکت افقی', 80, -800, 800],
     y: ['حرکت عمودی', 0, -500, 500],
@@ -317,9 +323,54 @@ export const ruleFields = (type) => ({
     ],
   ],
 });
+export const frameFields = {
+  at: ['زمان به درصد', 50, 1, 99],
+  ...Object.fromEntries(['x', 'y', 'angle', 'scale', 'opacity'].map((k) => [k, types.W33[k]])),
+};
+export const variantFields = {
+  from: ['از', 0, 0, 1e12],
+  to: ['تا (منفی یک برای نامحدود)', -1, -1, 1e12],
+  headline: ['متن جایگزین', '', 120],
+  layout: ['چیدمان', ['کارت', 'تمام‌صفحه', 'بنر']],
+  effect: ['جلوه', ['ساده', 'طلایی', 'طلایی با ذره']],
+  duration: ['مدت نمایش', 8, 2, 60],
+  media: ['رسانه', '', 40],
+  audio: ['فایل صدا', '', 32],
+  sound: ['صدا', sounds],
+};
+export function suggestedVariants(o) {
+  const base = initialFields(variantFields);
+  return [
+    { ...base, from: o.premium, headline: o.special, layout: 'تمام‌صفحه', effect: 'طلایی با ذره' },
+    { ...base, from: o.threshold, to: o.premium - 1, headline: o.headline, effect: 'طلایی' },
+    { ...base, to: o.threshold - 1 },
+  ].filter((v) => v.to < 0 || v.from <= v.to);
+}
+export function variation(o, e) {
+  const n = { مبلغ: e.amount?.value, ماه: e.months, تعداد: e.count, سطح: e.actor?.tier }[o.matchBy] ?? 0;
+  const variants = o.variants.length ? o.variants : suggestedVariants(o);
+  const matching = variants.filter((v) => n >= v.from && (v.to < 0 || n <= v.to));
+  return o.rule === 'اولین تطبیق' ? matching[0] : matching.sort((a, b) => b.from - a.from)[0];
+}
+export function playbackRule(kind, c, e) {
+  return kind === 'W02' ? variation(c.options, e) : c.rules?.[e.kind];
+}
+export function keyframes(o) {
+  return [
+    { offset: 0, transform: 'none', opacity: 1 },
+    ...[...o.frames, { ...o, at: 100 }].map((f) => ({
+      offset: f.at / 100,
+      opacity: f.opacity,
+      transform: 'translate(' + f.x + 'px,' + f.y + 'px) rotate(' + f.angle + 'deg) scale(' + f.scale + ')',
+    })),
+  ];
+}
 export function initialFields(schema) {
   return Object.fromEntries(
-    Object.entries(schema).map(([key, [, value]]) => [key, Array.isArray(value) ? value[0] : value]),
+    Object.entries(schema).map(([key, [, value]]) => [
+      key,
+      value === null ? [] : Array.isArray(value) ? value[0] : value,
+    ]),
   );
 }
 export function validFields(data, schema) {
@@ -332,6 +383,18 @@ export function validFields(data, schema) {
     return false;
   return Object.entries(schema).every(([key, [, value, min, max]]) => {
     const item = data[key];
+    if (key === 'frames')
+      return (
+        Array.isArray(item) &&
+        item.length <= 20 &&
+        item.every((f, i) => validFields(f, frameFields) && (!i || f.at > item[i - 1].at))
+      );
+    if (key === 'variants')
+      return (
+        Array.isArray(item) &&
+        item.length <= 12 &&
+        item.every((v) => validFields(v, variantFields) && (v.to === -1 || v.to >= v.from))
+      );
     if (key === 'qr')
       return (
         typeof item === 'string' &&
@@ -381,7 +444,8 @@ export function accepts(id, c, e) {
   }
   const opt = c.options;
   if (opt?.event && opt.event !== 'همه' && alerts[e.kind][0] !== opt.event) return false;
-  if (id === 'W02') return e.kind === 'donation' || opt.event !== 'همه';
+  if (id === 'W02')
+    return (opt.event !== 'همه' || opt.matchBy !== 'مبلغ' || e.kind === 'donation') && !!variation(opt, e);
   if (id === 'W04') return e.kind === 'donation' && !!e.message && (e.amount?.value || 0) >= opt.minimum;
   if (id === 'W07' && (e.amount?.value || 0) < opt.minimum) return false;
   if (id === 'W27') return false;

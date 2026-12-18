@@ -1,3 +1,9 @@
+import {
+  frameFields,
+  variantFields,
+  suggestedVariants,
+  initialFields,
+} from '../../../../public/widget-engine/catalog.mjs';
 import { Profiles, Health, ChatBox } from './Tools';
 import { turn, winner as win } from '../../../../public/widget-engine/interactions.mjs';
 import { requestApi } from '../../api/client';
@@ -296,6 +302,124 @@ function Artwork({ config: c, patch }: { config: Config; patch: (v: any) => void
     </details>
   );
 }
+function MotionFrames({ o, patch }) {
+  const [at, select] = useState(50);
+  const frame = o.frames.find((f) => f.at === at);
+  const edit = (p) => {
+    const next = {
+      ...Object.fromEntries(Object.keys(frameFields).map((k) => [k, o[k]])),
+      at,
+      ...frame,
+      ...p,
+    };
+    patch({ frames: [...o.frames.filter((f) => f.at !== at), next].sort((a, b) => a.at - b.at) });
+  };
+  const { at: time, ...fields } = frameFields;
+  const jump = (n: number) => {
+    select(n);
+    if (o.previewOnSelect)
+      document
+        .querySelector<HTMLIFrameElement>('.ws-stage iframe')
+        ?.contentWindow?.postMessage({ kind: 'W33', seek: n }, location.origin);
+  };
+  return (
+    <section className="ws-fields">
+      <h3>خط زمان</h3>
+      <small>حرکت از حالت عادی شروع می‌شود. تنظیمات بالا نقطهٔ پایان را تعیین می‌کنند.</small>
+      <label>
+        زمان کی‌فریم · {digits(String(at))}٪
+        <input type="range" dir="ltr" min={1} max={99} value={at} onChange={(e) => jump(+e.target.value)} />
+      </label>
+      <div className="ws-chips">
+        {o.frames.map((f) => (
+          <button key={f.at} className="ws-button" aria-pressed={at === f.at} onClick={() => jump(f.at)}>
+            {digits(String(f.at))}٪
+          </button>
+        ))}
+      </div>
+      {frame ? (
+        <>
+          <Fields schema={fields} values={frame} patch={edit} />
+          <button className="ws-link" onClick={() => patch({ frames: o.frames.filter((f) => f.at !== at) })}>
+            حذف کی‌فریم
+          </button>
+        </>
+      ) : (
+        <button className="ws-button" disabled={o.frames.length >= 20} onClick={() => edit({})}>
+          افزودن کی‌فریم
+        </button>
+      )}
+      <button
+        className="ws-button"
+        onClick={() =>
+          document
+            .querySelector<HTMLIFrameElement>('.ws-stage iframe')
+            ?.contentWindow?.postMessage({ kind: 'W33', seek: 0 }, location.origin)
+        }
+      >
+        اجرای حرکت از ابتدا
+      </button>
+    </section>
+  );
+}
+function Conditions({ o, patch }) {
+  const rows = o.variants;
+  const change = (variants) => patch({ variants });
+  return (
+    <section className="ws-fields">
+      <h3>بازه‌های آلرت</h3>
+      <small>
+        ترتیب از بالا به پایین است. فقط یک بازه پخش می‌شود. بازه‌های اختصاصی جایگزین آستانه‌های ساده می‌شوند.
+      </small>
+      {!rows.length ? (
+        <button className="ws-button" onClick={() => change(suggestedVariants(o))}>
+          ویرایش سه بازهٔ پیشنهادی
+        </button>
+      ) : (
+        <>
+          {rows.map((r, i) => (
+            <details key={i}>
+              <summary>
+                {digits(String(i + 1))} · {digits(String(r.from))} تا{' '}
+                {r.to < 0 ? 'بی‌نهایت' : digits(String(r.to))} · {r.effect}
+              </summary>
+              <Fields
+                schema={variantFields}
+                values={r}
+                patch={(p) => change(rows.map((v, j) => (i === j ? { ...v, ...p } : v)))}
+              />
+              <div className="ws-pair">
+                <button
+                  className="ws-button"
+                  disabled={!i}
+                  onClick={() => {
+                    const next = [...rows];
+                    next.splice(i, 1);
+                    next.splice(i - 1, 0, r);
+                    change(next);
+                  }}
+                >
+                  یک ردیف بالاتر
+                </button>
+                <button className="ws-link" onClick={() => change(rows.filter((_, j) => i !== j))}>
+                  حذف بازه
+                </button>
+              </div>
+            </details>
+          ))}
+          <button
+            className="ws-button"
+            disabled={rows.length >= 12}
+            onClick={() => change([...rows, initialFields(variantFields)])}
+          >
+            بازهٔ تازه
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
 export function Special({ studio: s }: { studio: Studio }) {
   const c = s.draft,
     o = c.options,
@@ -304,6 +428,10 @@ export function Special({ studio: s }: { studio: Studio }) {
   const type = s.eventType,
     rule = c.rules?.[type];
   const { sound, volume, filter, ...specific } = options(k);
+  delete specific.frames;
+  delete specific.variants;
+  if (o.variants?.length)
+    for (const key of ['threshold', 'premium', 'special', 'headline']) delete specific[key];
   delete specific.qr;
   delete specific.pixels;
   delete specific.board;
@@ -366,6 +494,8 @@ export function Special({ studio: s }: { studio: Studio }) {
       )}
       {o.qr != null && <Artwork config={c} patch={patch} />}
       <Fields schema={specific} values={o} patch={patch} />
+      {k === 'W33' && <MotionFrames o={o} patch={patch} />}
+      {k === 'W02' && <Conditions o={o} patch={patch} />}
       {o.count != null && (
         <div className="ws-pair">
           <button className="ws-button" onClick={() => step(1)}>

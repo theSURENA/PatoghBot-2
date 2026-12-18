@@ -492,3 +492,50 @@ test('switching orientation preserves edits, selection alignment respects locks 
   output[0].opacity = 101;
   assert.throws(() => settings('scene', config, true));
 });
+test('conditional ranges choose one winner, validate ownership and persist with their sound', async (t) => {
+  const { variation, initialFields, variantFields, accepts } = require('../public/widget-engine/catalog.mjs');
+  const { client } = await fixture(t);
+  const owner = client(channel('DemoVariants'), 'owner', 'W02');
+  const { config, revision } = await owner('/open', {});
+  const o = config.options;
+  const evt = { kind: 'donation', amount: { value: 500000 }, actor: { tier: 3 }, count: 4, months: 5 };
+  assert.equal(variation(o, evt).layout, 'تمام‌صفحه');
+  const base = initialFields(variantFields);
+  o.variants = [
+    { ...base, from: 1 },
+    { ...base, from: 3, to: 6, sound: 'بلور آرام' },
+  ];
+  for (const metric of ['سطح', 'ماه', 'تعداد']) {
+    o.matchBy = metric;
+    assert.equal(variation(o, evt).from, 3);
+    assert.equal(variation({ ...o, rule: 'اولین تطبیق' }, evt).from, 1);
+  }
+  assert.equal(accepts('W02', config, { ...evt, count: 0 }), false);
+  o.variants[0].media = 'image:' + 'a'.repeat(32);
+  await owner('/save', { revision, config }, 400);
+  o.variants[0].media = '';
+  await owner('/save', { revision, config });
+  assert.equal(variation((await owner()).config.options, evt).sound, 'بلور آرام');
+});
+test('intermediate motion points survive saves, reject unordered times and keep legacy endpoints', async (t) => {
+  const { keyframes, initialFields, frameFields } = require('../public/widget-engine/catalog.mjs');
+  const { client } = await fixture(t);
+  const owner = client(channel('DemoMotion'), 'owner', 'W33');
+  const { config, revision } = await owner('/open', {});
+  const o = config.options;
+  assert.deepEqual(
+    keyframes(o).map((f) => f.offset),
+    [0, 1],
+  );
+  const mid = initialFields(frameFields);
+  o.frames = [mid, mid];
+  await owner('/save', { revision, config }, 400);
+  o.frames = [mid, { ...mid, at: 80, x: -332 }];
+  await owner('/save', { revision, config });
+  const frames = keyframes((await owner()).config.options);
+  assert.deepEqual(
+    frames.map((f) => f.offset),
+    [0, 0.5, 0.8, 1],
+  );
+  assert.match(frames[2].transform, /-332px/);
+});

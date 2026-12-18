@@ -241,6 +241,32 @@ test(
       await frame.locator('main[data-kind="' + kind + '"]').waitFor({ state: 'attached' });
     }
     assert.deepEqual(errors, []);
+    await page.goto(origin + '/app/#/widgets?source=W33');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.reload();
+    await button('افزودن کی‌فریم').click();
+    const middle = studio.getByLabel('حرکت افقی', { exact: true }).last();
+    await middle.fill('-332');
+    await button('ذخیرهٔ تغییرات').click();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+    await page.reload();
+    await button('حذف کی‌فریم').waitFor();
+    assert.equal(await middle.inputValue(), '-332');
+    await button('کپی لینک خصوصی').click();
+    await page.waitForFunction((old) => navigator.clipboard.readText().then((s) => s !== old), source.url());
+    await source.goto(await link());
+    await source.locator('strong').waitFor();
+    const motion = (el) =>
+      el
+        .getAnimations()[0]
+        ?.effect.getKeyframes()
+        .map((f) => [f.offset, f.transform]);
+    await source.locator('main[data-kind=W33]').waitFor();
+    const trajectory = await source.locator('#copy').evaluate(motion);
+    assert.equal(trajectory.length, 3);
+    assert.match(trajectory[1][1], /-332px/);
+    assert.deepEqual(await frame.locator('#copy').evaluate(motion), trajectory);
+    await shot('motion');
     if (process.env.WIDGET_CHECK_CATALOG) {
       await source.close();
       const originPath = origin + '/app/#/widgets?source=';

@@ -1,3 +1,4 @@
+import { playbackRule } from './catalog.mjs';
 import { createDisplay, sample } from './display.mjs';
 import { families } from './themes.mjs';
 import { registry, theme, settings } from './registry.mjs';
@@ -182,6 +183,7 @@ function stop() {
 function play(next) {
   stop();
   event = next;
+  const rule = playbackRule(kind, config, next);
   display.feed(kind, config, next);
   paint();
   box?.emit(event, sub.textContent);
@@ -192,12 +194,7 @@ function play(next) {
       if (exit) exit.onfinish = stop;
       else stop();
     },
-    next.source === 'test'
-      ? 2760
-      : Math.max(
-          500,
-          ((config.rules?.[next.kind]?.duration || 3) + (config.rules?.[next.kind]?.delay || 0)) * 1000 - 240,
-        ),
+    next.source === 'test' ? 2760 : Math.max(500, ((rule?.duration || 3) + (rule?.delay || 0)) * 1000 - 240),
   );
 }
 window.addEventListener('resize', fit);
@@ -207,6 +204,20 @@ if (demo) {
   // A demo never opens a source connection or accepts messages from another tab.
   addEventListener('message', ({ origin, source, data }) => {
     if (origin !== location.origin || source !== parent || !registry.has(data?.kind)) return;
+    if (
+      kind === 'W33' &&
+      data.kind === kind &&
+      Number.isInteger(data.seek) &&
+      data.seek >= 0 &&
+      data.seek <= 100
+    ) {
+      for (const a of $('#copy').getAnimations()) {
+        a.currentTime = config.options.seconds * 10 * data.seek;
+        if (data.seek) a.pause();
+        else a.play();
+      }
+      return;
+    }
     if (data.liveState !== undefined) {
       if (config) {
         display.setState(data.liveState);

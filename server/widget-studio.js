@@ -18,7 +18,7 @@ const listeners = new Map();
 const displayMs = 3000;
 const intervalMs = 500;
 let queue;
-const { accepts, alerts, familyOf } = require('../public/widget-engine/catalog.mjs');
+const { accepts, alerts, familyOf, playbackRule } = require('../public/widget-engine/catalog.mjs');
 const { bus } = require('./widget-events');
 const aggregate = new Set(['W05', 'W08', 'W17', 'W21', 'W22', 'W35']);
 const queued = new Set(['W01', 'W02', 'W04']);
@@ -167,8 +167,8 @@ function duration(kind, config, event) {
         .filter((l) => !l.hidden && accepts(l.kind, l.config, event))
         .map((l) => duration(l.kind, l.config, event)),
     );
-  const rule = config.rules?.[event.kind];
-  return rule ? (rule.duration + rule.delay) * 1000 : displayMs;
+  const rule = playbackRule(kind, config, event);
+  return rule ? (rule.duration + (rule.delay || 0)) * 1000 : displayMs;
 }
 let installed = false;
 bus.on('event', (channel, event) => {
@@ -324,7 +324,7 @@ function portable(kind, config) {
   const clean = settings(kind, config, true);
   clean.customJs = '';
   clean.customCss = '';
-  for (const rule of Object.values(clean.rules || {})) {
+  for (const rule of [...Object.values(clean.rules || {}), ...(clean.options?.variants || [])]) {
     rule.media = '';
     rule.audio = '';
   }
@@ -443,7 +443,7 @@ studio.post('/:kind/save', (req, res) => {
     throw httpError(400, 'مقدار تنظیمات معتبر نیست. متن و اندازه‌ها را بررسی کنید.');
   }
   const checkMedia = (cfg) => {
-    for (const rule of Object.values(cfg.rules || {})) {
+    for (const rule of [...Object.values(cfg.rules || {}), ...(cfg.options?.variants || [])]) {
       const [kind, id] = rule.media.split(':');
       for (const [media, type] of [
         [id, kind],

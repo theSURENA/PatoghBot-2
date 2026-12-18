@@ -32,6 +32,7 @@ function capture(channel, type, key, data = {}, at = Date.now()) {
     count: Math.trunc(amount) || 1,
     months: Math.trunc(amount) || 1,
   };
+  if (Number.isSafeInteger(data.tier) && data.tier > 0) event.actor.tier = data.tier;
   if (finance) event.amount = { value: amount, currency: 'IRT' };
   try {
     bus.emit('event', channel, event);

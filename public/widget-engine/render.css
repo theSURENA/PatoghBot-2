@@ -430,3 +430,29 @@ main[data-kind='W31'] .pixels {
     transform: translate(6px, -48px) rotate(30deg);
   }
 }
+#card[data-gold] {
+  outline: 2px solid #f6b94c;
+  outline-offset: -3px;
+}
+main:not(.static) #card[data-gold] {
+  animation: gold-line 2s ease-in-out infinite;
+}
+@keyframes gold-line {
+  50% {
+    outline-color: #fff7bf;
+  }
+}
+.gold-dust {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.gold-dust i {
+  position: absolute;
+  bottom: 0;
+  background: #ffcf58;
+  border-radius: 50%;
+  width: 0.15em;
+  height: 0.15em;
+}
