@@ -810,3 +810,11 @@
   color: var(--gold);
   border-color: var(--gold);
 }
+.widget-studio .ws-ink {
+  width: 100%;
+  touch-action: none;
+  background: #181620;
+  border: 1px dashed #af8e52;
+  border-radius: 12px;
+  cursor: crosshair;
+}

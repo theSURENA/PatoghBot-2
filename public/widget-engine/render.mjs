@@ -218,6 +218,7 @@ if (demo) {
       }
       return;
     }
+    if (data.ink && kind === 'W31' && data.kind === kind) return display.ink(data.ink);
     if (data.liveState !== undefined) {
       if (config) {
         display.setState(data.liveState);
@@ -280,6 +281,7 @@ if (demo) {
   }
   async function receive(data, signal) {
     if (data.type === 'revoked') return revoke();
+    if (data.type === 'ink') return display.ink(data.line);
     if (data.stream) offline = data.stream.live === false;
     if (data.type === 'snapshot') {
       inherited = data.inherited || inherited;

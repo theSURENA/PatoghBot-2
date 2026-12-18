@@ -1,3 +1,4 @@
+import { brushes } from './ink.mjs';
 import { cities } from './timers.mjs';
 export const alerts = {
   donation: ['حمایت', '{name} حمایت کرد', '{amount}'],
@@ -197,7 +198,18 @@ export const types = {
   W28: { list: ['کارت‌ها', 'ستاره\nامتیاز دوبرابر\nشانس دوباره', 500], draw: ['شمارهٔ کارت', 0, 0, 1e9] },
   W29: { pixels: ['نقاشی', '', 1024] },
   W30: { caption: ['گفتار', '', 500] },
-  W31: { pixels: ['نقاشی', '', 1024] },
+  W31: {
+    pixels: ['نقاشی', '', 1024],
+    tool: ['ابزار نقاشی', brushes],
+    penColor: ['رنگ قلم', '#f5b544', 7],
+    thickness: ['ضخامت قلم', 6, 1, 48],
+    opacity: ['کدری قلم', 0.5, 0.05, 1],
+    fadeAfter: ['زمان پاک شدن به ثانیه (صفر برای ماندن)', 0, 0, 3600],
+    space: ['فضای نقاشی', ['تمام صفحه', 'نیمهٔ راست']],
+    guestLink: ['اجازهٔ ساخت لینک مهمان', true],
+    guestTokenTTL: ['اعتبار لینک مهمان به دقیقه', 30, 1, 120],
+    guestCanClear: ['اجازهٔ پاک کردن به مهمان', false],
+  },
   W32: {},
   W33: {
     frames: ['کی‌فریم‌ها', null],

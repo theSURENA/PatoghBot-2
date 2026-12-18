@@ -456,3 +456,15 @@ main:not(.static) #card[data-gold] {
   width: 0.15em;
   height: 0.15em;
 }
+.ink-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ink-layer[data-side='true'] {
+  width: 50%;
+  left: 50%;
+  right: 0;
+}

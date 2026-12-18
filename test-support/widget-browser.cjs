@@ -267,6 +267,58 @@ test(
     assert.match(trajectory[1][1], /-332px/);
     assert.deepEqual(await frame.locator('#copy').evaluate(motion), trajectory);
     await shot('motion');
+    await button('کاتالوگ ویجت‌ها').click();
+    await studio.locator('[data-widget=W31]').click();
+    const surface = studio.locator('.ws-ink');
+    await surface.waitFor();
+    await button('کپی لینک خصوصی').click();
+    await page.waitForFunction((old) => navigator.clipboard.readText().then((s) => s !== old), source.url());
+    await source.goto(await link());
+    await source.locator('.ink-layer').waitFor();
+    const visible = async (value) =>
+      source.waitForFunction(
+        (expected) => {
+          const c = document.querySelector('.ink-layer');
+          return (
+            !!c &&
+            c
+              .getContext('2d')
+              .getImageData(c.width / 2 - 80, c.height / 2 - 80, 160, 160)
+              .data.some((v, i) => i % 4 === 3 && v > 0) === expected
+          );
+        },
+        value,
+        { timeout: 5000 },
+      );
+    const stroke = async (tab, locator) => {
+      await locator.scrollIntoViewIfNeeded();
+      const { x, y, width, height } = await locator.boundingBox();
+      await tab.mouse.move(x + width * 0.25, y + height * 0.25);
+      await tab.mouse.down();
+      await tab.mouse.move(x + width * 0.75, y + height * 0.75, { steps: 8 });
+      await tab.mouse.up();
+    };
+    await visible(false);
+    await stroke(page, surface);
+    await visible(true);
+    page.once('dialog', (d) => d.accept());
+    await button('پاک کردن خطوط زنده').click();
+    await visible(false);
+    await button('کپی لینک موقت مهمان').click();
+    await page.waitForFunction(() => navigator.clipboard.readText().then((s) => s.includes('draw.html#')));
+    const guest = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    guest.setDefaultTimeout(6000);
+    await guest.goto(await page.evaluate(() => navigator.clipboard.readText()));
+    assert.ok(!guest.url().includes('#'));
+    await stroke(guest, guest.locator('canvas'));
+    await visible(true);
+    await button('بستن دسترسی مهمان').click();
+    await studio.getByText('دسترسی مهمان بسته شد.').waitFor();
+    await stroke(guest, guest.locator('canvas'));
+    await guest.getByText(/زمان آن تمام شده/).waitFor();
+    await guest.close();
+    await shot('draw');
+
     if (process.env.WIDGET_CHECK_CATALOG) {
       await source.close();
       const originPath = origin + '/app/#/widgets?source=';

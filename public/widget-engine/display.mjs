@@ -1,3 +1,4 @@
+import { inkSurface } from './ink.mjs';
 import { familyOf, playbackRule, keyframes } from './catalog.mjs';
 import { timerText } from './timers.mjs';
 import { chatMove, wordResult, winner } from './interactions.mjs';
@@ -65,6 +66,16 @@ export function createDisplay(stage, card, copy) {
     track?.pause();
     track = null;
     window.speechSynthesis?.cancel();
+  }
+  let canvas, applyInk;
+  function ink(line) {
+    if (applyInk) applyInk(line, Number(canvas.dataset.fade));
+    for (const f of frames) if (f.layer.kind === 'W31') post(f, { kind: 'W31', ink: line });
+  }
+  function disposeCanvas() {
+    applyInk?.({ clear: true });
+    canvas?.remove();
+    canvas = applyInk = null;
   }
   const scene = node('div', 'composition');
   stage.append(scene);
@@ -241,6 +252,7 @@ export function createDisplay(stage, card, copy) {
     mark.hidden = true;
     card.hidden = kind === 'scene';
     scene.hidden = !card.hidden;
+    if (kind !== 'W31') disposeCanvas();
     stage.dataset.kind = kind;
     kind = familyOf(kind);
     card.dataset.layout = '';
@@ -576,8 +588,26 @@ export function createDisplay(stage, card, copy) {
           ),
         );
         break;
+      case 'W31': {
+        if (!canvas || canvas.width !== c.width || canvas.height !== c.height) {
+          disposeCanvas();
+          canvas = node('canvas', 'ink-layer');
+          canvas.width = c.width;
+          canvas.height = c.height;
+          stage.append(canvas);
+          applyInk = inkSurface(canvas);
+        }
+        canvas.dataset.fade = String(o.fadeAfter);
+        canvas.dataset.side = String(o.space === 'نیمهٔ راست');
+        if (!o.pixels.includes('1')) {
+          card.hidden = !demo;
+          model.title = 'برای نقاشی روی بوم بکشید';
+          model.subtitle = '';
+          break;
+        }
+      }
+      // Legacy grid drawings remain visible until their owner clears them.
       case 'W29':
-      case 'W31':
         extra.classList.add('pixels');
         for (let i = 0; i < 256; i++) extra.append(node('i', o.pixels[i] === '1' ? 'lit' : ''));
         break;
@@ -651,6 +681,7 @@ export function createDisplay(stage, card, copy) {
   }
   return {
     paint,
+    ink,
     feed,
     silence,
     forward,
@@ -669,6 +700,7 @@ export function createDisplay(stage, card, copy) {
       if (v) silence();
     },
     clear: () => {
+      disposeCanvas();
       silence();
       clearInterval(tick);
       clearTimeout(delay);

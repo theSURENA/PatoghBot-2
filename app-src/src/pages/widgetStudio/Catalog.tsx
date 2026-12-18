@@ -1,3 +1,4 @@
+import { Draw } from './Draw';
 import {
   frameFields,
   variantFields,
@@ -562,7 +563,8 @@ export function Special({ studio: s }: { studio: Studio }) {
         </div>
       )}
       {k === 'W30' && <Dictation onText={(caption) => patch({ caption })} />}
-      {o.pixels != null && (
+      {k === 'W31' && <Draw studio={s} />}
+      {o.pixels != null && (k !== 'W31' || o.pixels.includes('1')) && (
         <>
           <div className="ws-pixels" dir="ltr">
             {Array.from({ length: 256 }, (_, i) => (

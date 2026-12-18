@@ -488,6 +488,14 @@ studio.post('/:kind/save', (req, res) => {
     if (!result.changes) throw httpError(409, 'نسخه تغییر کرده است.');
   }).immediate();
   const revision = row.revision + 1;
+  if (
+    row.kind === 'W31' &&
+    (!config.enabled ||
+      ['guestLink', 'guestTokenTTL', 'guestCanClear'].some(
+        (k) => config.options[k] !== previous.options?.[k],
+      ))
+  )
+    revokeInk(row.channel_id);
   if (row.kind === 'W45') refreshProfile(row.channel_id);
   if (row.kind === 'scene') {
     const scene = read(row.channel_id, row.kind);
@@ -519,6 +527,7 @@ for (const action of ['delete', 'restore']) {
       Date.now(),
       row.id,
     );
+    if (row.kind === 'W31') revokeInk(row.channel_id);
     if (action === 'delete') publish(row.id, { type: 'revoked' });
     refreshScene(row);
     if (row.kind === 'W45') refreshProfile(row.channel_id);
@@ -665,6 +674,7 @@ studio.post('/:kind/control', (req, res) => {
   res.json(status(req.widget.id));
 });
 
+const revokeInk = require('./widget-ink').installInk({ studio, source, publish, read, ready });
 source.use(
   rateLimit({ windowMs: 60000, max: 300 }),
   (req, res, next) => {

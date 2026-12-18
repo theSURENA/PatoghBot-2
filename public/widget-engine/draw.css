@@ -1,0 +1,49 @@
+@font-face {
+  font-family: Dastkhat;
+  src: url(/fonts/Dastkhat-widget.woff2) format('woff2');
+  font-display: swap;
+}
+body {
+  max-width: 1080px;
+  margin: auto;
+  padding: 1rem;
+  background: #0c0a12;
+  color: #fcf8f1;
+  font:
+    18px/1.5 Dastkhat,
+    sans-serif;
+}
+h1 {
+  color: #f5b544;
+  font-size: 1.6em;
+}
+div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  accent-color: #f5b544;
+  background: #231f2a;
+  border: 1px solid #594e61;
+  border-radius: 0.6rem;
+  vertical-align: middle;
+}
+button,
+select {
+  padding: 0.35em 0.75em;
+  cursor: pointer;
+}
+canvas {
+  width: 100%;
+  margin-top: 1rem;
+  touch-action: none;
+  background: #181620;
+  border-radius: 1rem;
+  cursor: crosshair;
+}

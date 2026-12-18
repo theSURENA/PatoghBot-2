@@ -92,7 +92,7 @@ async function fixture(t) {
       }
     };
   }
-  return { client, events };
+  return { client, events, origin };
 }
 
 test('all registered widgets render from empty and partial settings, with strict validation on writes', () => {
@@ -538,4 +538,54 @@ test('intermediate motion points survive saves, reject unordered times and keep 
     [0, 0.5, 0.8, 1],
   );
   assert.match(frames[2].transform, /-332px/);
+});
+test('drawing tickets expire, cannot read the stream, and only relay validated strokes to live layers', async (t) => {
+  const { client, events, origin } = await fixture(t);
+  const id = channel('DemoInk'),
+    api = client(id, 'owner', 'W31'),
+    scene = client(id, 'owner', 'scene');
+  const { config } = await api('/open', {});
+  const s = await scene('/open', {});
+  s.config.layers = [
+    { kind: 'W31', config, name: 'خط', x: 0, y: 0, w: 1200, h: 800, hidden: false, locked: false, group: 0 },
+  ];
+  await scene('/save', { revision: s.revision, config: s.config });
+  const watch = await events((await scene('/link', {})).url);
+  await watch('snapshot');
+  const { url } = await api('/link', {});
+  const solo = await events(url);
+  await solo('snapshot');
+  const line = { tool: 'قلم', thickness: 6, color: '#ffaa55', opacity: 0.5, points: [12, 4500, 9800, 2111] };
+  const post = async (url, data) => {
+    const res = await fetch(origin + '/api/widget-source/ink', {
+      method: 'POST',
+      headers: { Authorization: 'Ink ' + url.split('#')[1], 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return res.status;
+  };
+  const key = (await api('/guest', {})).url;
+  await events(key.replace('draw.html', ''), 401);
+  assert.equal(await post(url, line), 401);
+  assert.equal(await post(key, { ...line, points: [1, 2, -1, 4] }), 400);
+  assert.equal(await post(key, { ...line, message: 'متن' }), 400);
+  assert.equal(await post(key, { clear: true }), 403);
+  assert.equal(await post(key, { ...line, tool: 'پاک‌کن' }), 403);
+  assert.equal(await post(key, line), 200);
+  assert.deepEqual((await solo('ink')).line, line);
+  assert.deepEqual((await watch('ink')).line, line);
+  await api('/ink', { clear: true });
+  assert.deepEqual((await watch('ink')).line, { clear: true });
+  const second = (await api('/guest', {})).url;
+  assert.equal(await post(key, line), 401);
+  await api('/guest', { revoke: true });
+  assert.equal(await post(second, line), 401);
+  const final = await api('/guest', {});
+  const clock = t.mock.method(Date, 'now', () => final.until + 1);
+  try {
+    assert.equal(await post(final.url, line), 401);
+  } finally {
+    clock.mock.restore();
+  }
+  assert.ok((await api('/link', {})).url === url);
 });
