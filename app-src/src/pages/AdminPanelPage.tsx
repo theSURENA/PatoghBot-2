@@ -103,6 +103,9 @@ export function AdminPanelPage() {
   } = usePatogh();
 
   const [keyInput, setKeyInput] = useState('');
+  const [totpInput, setTotpInput] = useState('');
+  const [totpSetup, setTotpSetup] = useState<any>(null);
+  const [totpMsg, setTotpMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
@@ -181,7 +184,7 @@ export function AdminPanelPage() {
     e.preventDefault();
     if (!keyInput.trim()) return;
     const isUnclaimed = adminAuthStatus?.mode === 'unclaimed';
-    const ok = isUnclaimed ? await claimAdminKey(keyInput) : await verifyAdminKey(keyInput);
+    const ok = isUnclaimed ? await claimAdminKey(keyInput) : await verifyAdminKey(keyInput, totpInput);
     if (ok) {
       setKeyInput('');
     }
@@ -235,6 +238,7 @@ export function AdminPanelPage() {
               </button>
             </div>
 
+            <input dir="ltr" value={totpInput} onChange={(e)=>setTotpInput(e.target.value)} placeholder="کد Google Authenticator یا بازیابی (اگر فعال است)" className="glass-input w-full rounded-xl px-4 py-3 text-sm text-left" autoComplete="one-time-code" />
             {adminAuthError && (
               <SurfaceState compact kind="error" title={adminAuthError}/>
             )}
@@ -570,7 +574,7 @@ export function AdminPanelPage() {
         {activeTab === 'streamers' && <ChannelOperations key={version}/>}
         {activeTab === 'donations' && <DonationLedger key={version}/>}
         {activeTab === 'commands' && <GlobalCommands key={version}/>}
-        {activeTab === 'flags' && <FeatureControls key={version}/>}
+        {activeTab === 'flags' && (<><GlassCard className="p-5 space-y-3"><h3 className="font-black">ورود دومرحله‌ای Google Authenticator</h3><p className="text-xs">اول راه‌اندازی را بزن، کلید را در Authenticator وارد کن، بعد کد ۶رقمی را اینجا تأیید کن. کدهای بازیابی را امن نگه دار.</p><div className="flex gap-2"><AmberButton onClick={async()=>{const r=await requestAdmin<any>('/admin/api/totp/setup',{method:'POST',body:'{}'});setTotpSetup(r.data);setTotpMsg(r.ok?'کلید ساخته شد':'خطا');}}>شروع راه‌اندازی</AmberButton><input dir="ltr" value={totpInput} onChange={e=>setTotpInput(e.target.value)} placeholder="کد ۶رقمی" className="glass-input rounded-xl px-3 py-2 text-sm"/><AmberButton onClick={async()=>{const r=await requestAdmin<any>('/admin/api/totp/enable',{method:'POST',body:JSON.stringify({totp_code:totpInput})});setTotpMsg(r.ok?'فعال شد. کدهای بازیابی: '+(r.data.recovery_codes||[]).join(' ، '):(r.error||'خطا'));}}>فعال‌سازی</AmberButton></div>{totpSetup?.secret&&<p dir="ltr" className="text-xs break-all select-all">{totpSetup.secret}</p>}{totpMsg&&<p className="text-xs break-all">{totpMsg}</p>}</GlassCard><FeatureControls key={version}/></>)}
 
         {/* TAB 3: Global Broadcast */}
         {activeTab === 'broadcast' && (

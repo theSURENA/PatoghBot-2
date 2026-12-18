@@ -23,6 +23,7 @@ const knownBots = require('./known-bots');
 const support = require('./support');
 const { hasAccessClaim, publicCopy } = require('./public-copy');
 const secrets = require('./secrets');
+const totp = require('./totp');
 
 const router = express.Router();
 const ADMIN_SESSION_TTL_MS = 12 * 3600e3;
@@ -136,6 +137,9 @@ router.get('/', (req, res) => {
 
 // ---------- Admin Auth ----------
 
+db.exec('CREATE TABLE IF NOT EXISTS admin_totp (id INTEGER PRIMARY KEY CHECK(id=1), secret TEXT, pending_secret TEXT, recovery_hashes TEXT, enabled_at INTEGER)');
+function totpRow(){return db.prepare('SELECT * FROM admin_totp WHERE id=1').get();}
+function recoveryOk(input){const row=totpRow();if(!row?.recovery_hashes)return false;const hashes=JSON.parse(row.recovery_hashes);const h=hashToken(String(input||'').trim().toUpperCase());const i=hashes.indexOf(h);if(i<0)return false;hashes.splice(i,1);db.prepare('UPDATE admin_totp SET recovery_hashes=? WHERE id=1').run(JSON.stringify(hashes));return true;}
 router.post('/api/login', loginLimit, (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -144,6 +148,12 @@ router.post('/api/login', loginLimit, (req, res) => {
   if (!expected || !keysMatch(provided, expected)) {
     adminStore.recordAudit('ناشناس', 'login_failed', 'admin', 'تلاش ناموفق ورود به پنل مالک', clientIp(req));
     return rejectAdmin(res);
+  }
+  const trow = totpRow();
+  if (trow?.secret) {
+    const code = String(req.body?.totp_code || '').trim();
+    let ok=false; try { ok = totp.verify(secrets.open(trow.secret), code) || recoveryOk(code); } catch { ok=false; }
+    if (!ok) { adminStore.recordAudit('ناشناس','login_totp_failed','admin','کد دومرحله‌ای نامعتبر',clientIp(req)); return res.status(401).json({error:'totp_required',message:'کد Google Authenticator یا کد بازیابی را وارد کنید'}); }
   }
   const now = Date.now();
   db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').run(now);
@@ -165,6 +175,10 @@ router.post('/api/logout', requireAdmin, (req, res) => {
 
 // Protect everything below with requireAdmin
 router.use('/api', requireAdmin);
+router.get('/api/totp/status',(req,res)=>{const r=totpRow();res.json({enabled:!!r?.secret,pending:!!r?.pending_secret,recovery_left:r?.recovery_hashes?JSON.parse(r.recovery_hashes).length:0});});
+router.post('/api/totp/setup',(req,res)=>{const secret=totp.generateSecret();db.prepare('INSERT INTO admin_totp(id,pending_secret) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET pending_secret=excluded.pending_secret').run(secrets.seal(secret));const label=encodeURIComponent('PatoghBot Admin');res.json({secret,otpauth:`otpauth://totp/${label}?secret=${secret}&issuer=PatoghBot&digits=6&period=30`});});
+router.post('/api/totp/enable',(req,res)=>{const r=totpRow();if(!r?.pending_secret)return res.status(400).json({error:'no_pending',message:'اول راه‌اندازی را شروع کنید'});let secret;try{secret=secrets.open(r.pending_secret);}catch{return res.status(500).json({error:'sealed'});}if(!totp.verify(secret,req.body?.totp_code))return res.status(401).json({error:'bad_code',message:'کد Authenticator درست نیست'});const recovery=Array.from({length:8},()=>crypto.randomBytes(5).toString('hex').toUpperCase().replace(/(.{5})/,'$1-'));db.prepare('UPDATE admin_totp SET secret=?,pending_secret=NULL,recovery_hashes=?,enabled_at=? WHERE id=1').run(secrets.seal(secret),JSON.stringify(recovery.map(c=>hashToken(c))),Date.now());adminStore.recordAudit(req.adminActor,'totp_enabled','admin','ورود دومرحله‌ای فعال شد',clientIp(req));res.json({ok:true,recovery_codes:recovery});});
+router.post('/api/totp/disable',(req,res)=>{const r=totpRow();let ok=false;try{ok=r?.secret&&totp.verify(secrets.open(r.secret),req.body?.totp_code);}catch{}if(!ok)return res.status(401).json({error:'bad_code',message:'کد Authenticator درست نیست'});db.prepare('DELETE FROM admin_totp WHERE id=1').run();res.json({ok:true});});
 
 router.get('/api/entry', (req, res) => res.json({path: require('./management-entry').entryPath()}));
 

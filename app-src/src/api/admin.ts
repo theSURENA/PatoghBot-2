@@ -95,10 +95,10 @@ export async function requestAdmin<T>(
   }
 }
 
-const loginWithKey = async (key: string): Promise<ApiResult<AdminAuthTokenResponse>> => {
+const loginWithKey = async (key: string, totpCode = ''): Promise<ApiResult<AdminAuthTokenResponse>> => {
   const res = await requestAdmin<{ ok: boolean; token: string }>('/admin/api/login', {
     method: 'POST',
-    body: JSON.stringify({ admin_key: key.trim() }),
+    body: JSON.stringify({ admin_key: key.trim(), totp_code: totpCode.trim() }),
   });
   if (res.ok && res.data?.token) {
     setAdminToken(res.data.token);
@@ -115,7 +115,7 @@ export const adminAuthApi = {
     status: 200,
     data: { configured: true, mode: 'env' },
   }),
-  verifyKey: (key: string) => loginWithKey(key),
+  verifyKey: (key: string, totpCode = '') => loginWithKey(key, totpCode),
   // No server-side claim exists; kept for the Studio call site and behaves
   // exactly like verify (mode is never 'unclaimed', so it is not reached).
   claimKey: (key: string) => loginWithKey(key),

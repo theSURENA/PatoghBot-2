@@ -301,7 +301,7 @@ interface PatoghContextValue {
   adminAuthError: string | null;
   adminAuthBusy: boolean;
   refreshAdminAuthStatus: () => Promise<void>;
-  verifyAdminKey: (key: string) => Promise<boolean>;
+  verifyAdminKey: (key: string, totpCode?: string) => Promise<boolean>;
   claimAdminKey: (key: string) => Promise<boolean>;
   logoutAdmin: () => Promise<void>;
   yaldaEnabled: boolean;
@@ -2830,10 +2830,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const verifyAdminKey = useCallback(
-    async (key: string): Promise<boolean> => {
+    async (key: string, totpCode = ''): Promise<boolean> => {
       setAdminAuthBusy(true);
       setAdminAuthError(null);
-      const res = await adminAuthApi.verifyKey(key);
+      const res = await adminAuthApi.verifyKey(key, totpCode);
       setAdminAuthBusy(false);
       if (res.ok && res.data?.token) {
         setAdminSessionToken(res.data.token);
