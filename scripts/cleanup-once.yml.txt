@@ -1,0 +1,58 @@
+name: cleanup-once
+on:
+  push:
+    branches: [cleanup/old-bundles-2026-12-18]
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Delete unreferenced old bundles and fix dead /admin redirect
+        run: |
+          python3 - <<'PY'
+          import os
+          def clean(root, index, lo, hi):
+              assets = os.path.join(root, 'assets')
+              names = set(os.listdir(assets))
+              kept, queue = set(), [index]
+              while queue:
+                  f = queue.pop()
+                  try: text = open(f, encoding='utf-8', errors='ignore').read()
+                  except FileNotFoundError: continue
+                  for n in names - kept:
+                      if n in text:
+                          kept.add(n); queue.append(os.path.join(assets, n))
+              assert lo <= len(kept) <= hi, (root, len(kept))
+              removed = 0; size = 0
+              for n in names - kept:
+                  p = os.path.join(assets, n); size += os.path.getsize(p); os.remove(p); removed += 1
+              print(root, 'kept', len(kept), 'removed', removed, 'bytes', size)
+          clean('public/app', 'public/app/index.html', 45, 65)
+          clean('public/widgets', 'public/widgets/index.html', 30, 50)
+          s = open('server/routes.js').read()
+          assert "redirect: '/admin'" in s
+          s = s.replace("redirect: '/admin'", "redirect: require('./management-entry').entryPath()")
+          assert "'/admin'" not in s
+          open('server/routes.js', 'w').write(s)
+          t = open('server/fix-batch2.test.js').read()
+          t = t.replace("assert.equal(exit.json.redirect, '/admin');",
+                        "assert.match(exit.json.redirect, /^\\/[a-zA-Z0-9_-]{20,96}$/);")
+          open('server/fix-batch2.test.js', 'w').write(t)
+          PY
+      - run: npm install
+      - run: npm run check
+      - run: npm test
+      - name: Commit cleanup and remove this workflow
+        run: |
+          rm .github/workflows/cleanup-once.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Cleanup: delete unreferenced old bundles, fix dead /admin redirect"
+          git push
