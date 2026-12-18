@@ -2,97 +2,11 @@ import { Profiles, Health, ChatBox } from './Tools';
 import { turn, winner as win } from '../../../../public/widget-engine/interactions.mjs';
 import { requestApi } from '../../api/client';
 import React, { useState, useRef, useEffect } from 'react';
-import { LayoutGrid, Layers, Search, X, Play, Download, Upload } from 'lucide-react';
+import { Play, Download, Upload } from 'lucide-react';
 import { registry, alerts, ruleFields, options, chime, settings, digits, type Config } from './registry';
 import type { useStudio } from './useStudio';
 type Studio = ReturnType<typeof useStudio>;
-const widgets = Array.from(registry.values()) as any[];
-const norm = (s: string) =>
-  s
-    .replaceAll('ي', 'ی')
-    .replaceAll('ك', 'ک')
-    .replace(/[آأ]/g, 'ا')
-    .replace(/\s|‌/g, '')
-    .replace('الات', 'الرت')
-    .toLowerCase();
-
-export function Gallery({ studio: s, select }: { studio: Studio; select: (id: string) => void }) {
-  const modal = useRef<HTMLDialogElement>(null);
-  const [query, find] = useState(''),
-    [group, filter] = useState('');
-  const groups = [...new Set(widgets.map((w) => w.category))];
-  const shown = widgets.filter(
-    (w) => (!group || w.category === group) && norm(w.id + w.title + w.category).includes(norm(query)),
-  );
-  function go(id: string) {
-    if (!s.dirty || confirm('تغییرات ذخیره‌نشده کنار گذاشته شوند؟')) {
-      modal.current?.close();
-      select(id);
-    }
-  }
-  return (
-    <div className="ws-gallery">
-      <button disabled={s.busy} className="ws-button" onClick={() => modal.current.showModal()}>
-        <LayoutGrid />
-        کاتالوگ ویجت‌ها
-      </button>
-      <button disabled={s.busy} className="ws-link" onClick={() => go('scene')}>
-        <Layers />
-        ویرایش صحنه
-      </button>
-      <dialog ref={modal} aria-label="کاتالوگ ویجت‌ها" className="ws-library">
-        <div className="ws-line">
-          <h2>انتخاب ویجت</h2>
-          <button className="ws-link" aria-label="بستن" onClick={() => modal.current.close()}>
-            <X />
-          </button>
-        </div>
-        <label className="ws-search">
-          <Search />
-          <input value={query} onChange={(e) => find(e.target.value)} placeholder="جست‌وجو در ویجت‌ها…" />
-        </label>
-        <div className="ws-chips">
-          {['', ...groups].map((g) => (
-            <button key={g} className="ws-button" aria-pressed={group === g} onClick={() => filter(g)}>
-              {g || 'همه'}
-            </button>
-          ))}
-        </div>
-        <div className="ws-cards">
-          {shown.map((w) => (
-            <button key={w.id} data-widget={w.id} onClick={() => go(w.id)}>
-              <span className="ws-art" data-name={w.category}>
-                <bdi>{w.id === 'scene' ? 'لایه‌ها' : w.id}</bdi>
-                <i />
-                <i />
-                <i />
-              </span>
-              <strong>{w.title}</strong>
-              <small>
-                {w.category} ·{' '}
-                <bdi dir="ltr">
-                  {digits(w.width)} × {digits(w.height)}
-                </bdi>
-              </small>
-            </button>
-          ))}
-        </div>
-        {!shown.length && (
-          <button
-            className="ws-link"
-            onClick={() => {
-              filter('');
-              find('');
-            }}
-          >
-            نتیجه‌ای پیدا نشد. همهٔ قالب‌ها را ببین
-          </button>
-        )}
-      </dialog>
-    </div>
-  );
-}
-
+export { Gallery } from './Gallery';
 function UploadFile({ audio, chosen, update }) {
   const [message, setMessage] = useState(''),
     [uploading, setUploading] = useState(false);

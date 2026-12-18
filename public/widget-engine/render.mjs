@@ -229,6 +229,7 @@ if (demo) {
       return;
     }
     if (data.layer && data.kind === 'scene') return;
+    display.setMute(!!data.muted);
     display.setPreview(data.layer ? data.preview : true);
     if (kind && kind !== data.kind) {
       clearTimeout(timer);

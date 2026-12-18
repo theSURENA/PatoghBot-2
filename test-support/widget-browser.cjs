@@ -178,6 +178,13 @@ test(
     assert(await studio.locator('[data-widget=W01]').isVisible());
     await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('');
     await shot('catalog');
+    await button('تست محلی هدف حمایت').click();
+    const sample = studio.frameLocator('.ws-library iframe');
+    await sample.locator('.meter').waitFor();
+    await studio.getByLabel('تم نمونه').selectOption('T6');
+    await sample.locator('main[data-pattern=seeds]').waitFor();
+    await shot('quick');
+    await button('بازگشت به فهرست').click();
     await studio.locator('[data-widget=W05]').click();
     const target = studio.getByLabel('هدف', { exact: true });
     await target.fill('2500000');
