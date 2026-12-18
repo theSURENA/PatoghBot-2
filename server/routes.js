@@ -41,6 +41,8 @@ const secrets = require('./secrets');
 const social = require('./social');
 const monitor = require('./monitor');
 const botConnect = require('./bot-connect');
+const botAccount = require('./bot-account');
+const modProof = require('./mod-proof');
 const socialStats = require('./social-stats');
 const songs = require('./songs');
 const audit = require('./audit');
@@ -619,10 +621,10 @@ api.get('/me', (req, res) => {
   }
   const c = req.channel;
   const plan = planOfChannel(c);
-  const bot_account = db.prepare('SELECT access_token FROM bot_account WHERE id = 1').get() || null;
   // Streamers only ever learn whether the shared bot account is connected;
-  // connecting it is the owner's job in the admin panel.
-  const bot_connected = !!bot_account?.access_token;
+  // connecting it is the owner's job in the admin panel. Durable env copy
+  // counts too, so ephemeral instances never report a false disconnect.
+  const bot_connected = botAccount.connected(db);
   const identity = identityOf(session.sessionOf(req));
   // NULL/unknown scopes (connected before scopes were recorded) count as NOT
   // ready: the streamer must reconnect once so the new scope is granted.
@@ -630,6 +632,7 @@ api.get('/me', (req, res) => {
   // Moderators get the full operational payload (item G); only the plan
   // catalog (billing) stays owner/admin-only.
   const settingsRes = readSettings(c.id);
+  if (modProof.has(req, c.id) && settingsRes.settings) settingsRes.settings.bot_mod_status = 'verified';
   res.json({
     ...identity,
     permissions:req.grants,
@@ -878,12 +881,12 @@ api.delete('/telegram', requireOwner, (req, res) => {
   res.json({ ok: true });
 });
 
-function setupWizardFor(channel) {
+function setupWizardFor(channel, req = null) {
   const id = channel.id;
   const settings = getSettings(id);
   const tgInfo = telegram.linkInfo(id);
   const kickOk = !!channel.access_token;
-  const modOk = settings.bot_mod_status === 'verified';
+  const modOk = settings.bot_mod_status === 'verified' || modProof.has(req, id);
   const tgOk = !!tgInfo;
   const donofaOk = donofa.hasKey(id);
   const steps = [
@@ -941,7 +944,7 @@ function setupWizardFor(channel) {
 }
 
 api.get('/setup', (req, res) => {
-  res.json(setupWizardFor(req.channel));
+  res.json(setupWizardFor(req.channel, req));
 });
 
 const redeemSource = require('./redeem-source');
@@ -1422,7 +1425,7 @@ api.get('/dashboard', wrap(async (req, res) => {
   res.json({
     fetched_at: Date.now(),
     counters,
-    setup: setupWizardFor(req.channel),
+    setup: setupWizardFor(req.channel, req),
     leaderboard: db.prepare(`SELECT username, points, (SELECT count(*) FROM chat_messages m WHERE m.channel_id=users.channel_id AND m.sender_id=users.kick_user_id AND m.deleted=0) AS message_count, experience, CAST(experience / 100 AS INTEGER) + 1 AS level, streak_days, watch_tickets, MAX(watch_minutes,(SELECT COUNT(*) FROM watch_presence w WHERE w.channel_id=users.channel_id AND w.kick_user_id=users.kick_user_id)) AS watch_minutes FROM users WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1) AND ${knownBots.knownBotExclusionSql().sql} ORDER BY points DESC LIMIT 10`).all(id, ...knownBots.knownBotExclusionSql().params),
     returning: db.prepare('SELECT username, returned_at FROM users WHERE channel_id = ? AND returned_at >= ? ORDER BY returned_at DESC LIMIT 10').all(id, now - DAY),
     absent: db.prepare('SELECT username, last_seen FROM users WHERE channel_id = ? AND last_seen > 0 AND last_seen < ? ORDER BY last_seen ASC LIMIT 10').all(id, now - 3 * DAY),
@@ -1530,7 +1533,7 @@ api.get('/donations/top', (req, res) => {
   }));
 });
 
-async function buildCockpitPayload(channel, role, moderatorId = null) {
+async function buildCockpitPayload(channel, role, moderatorId = null, req = null) {
   const id = channel.id;
   // Moderators get the full cockpit incl. donations (batch-2 near-owner
   // policy, item G); only key management is owner-only.
@@ -1577,8 +1580,8 @@ async function buildCockpitPayload(channel, role, moderatorId = null) {
     },
     // Drives the cockpit warning bar: commands stay silent until
     // PATOGHbot is a moderator in this channel.
-    bot_mod_status: settings.bot_mod_status || 'unknown',
-    bot_connected: !!db.prepare('SELECT access_token FROM bot_account WHERE id = 1').get()?.access_token,
+    bot_mod_status: modProof.has(req, id) ? 'verified' : (settings.bot_mod_status || 'unknown'),
+    bot_connected: botAccount.connected(db),
     // A moderator who also has their own channel can jump back to it.
     own_channel: role === 'moderator' && moderatorId ? channelIdentity(getChannel(moderatorId)) : null,
     view_as: role === 'admin' ? { slug: channel.slug } : null,
@@ -1586,7 +1589,7 @@ async function buildCockpitPayload(channel, role, moderatorId = null) {
 }
 
 api.get('/cockpit', wrap(async (req, res) => {
-  res.json(await buildCockpitPayload(req.channel, req.role, req.moderatorId));
+  res.json(await buildCockpitPayload(req.channel, req.role, req.moderatorId, req));
 }));
 
 const CHAT_FILTERS = {
@@ -2276,7 +2279,13 @@ api.put('/donations/settings', (req, res) => {
 // exactly, and the moderator list is read from Kick's own site data when it is reachable.
 // An inconclusive moderator check returns 'unknown' — never a false yes.
 api.post('/connection/verify', wrap(async (req, res) => {
-  res.json(await modVerify.verifyModerator(req.channel.id, { force: req.body?.force === true }));
+  const browserModerators = Array.isArray(req.body?.browser_moderators)
+    ? req.body.browser_moderators.slice(0, 500).map((m) => typeof m === 'string' ? m.slice(0, 64)
+      : { username: String(m?.username || '').slice(0, 64), user_id: Number(m?.user_id) || null })
+    : null;
+  const result = await modVerify.verifyModerator(req.channel.id, { force: req.body?.force === true, browserModerators, proofVerified: modProof.has(req, req.channel.id) });
+  if (result.mod_status === 'verified') modProof.issue(res, req, req.channel.id);
+  res.json(result);
 }));
 
 // §1 v2 — pairing code: the connections page shows a one-time 6-digit code;
@@ -2296,7 +2305,7 @@ api.post('/mod-code', requireOwner, modCodeLimit, (req, res) => {
 api.get('/chat/status', (req, res) => {
   const s = kickChat.status();
   const settings = getSettings(req.channel.id);
-  const botRow = db.prepare('SELECT access_token FROM bot_account WHERE id = 1').get();
+  const botRow = botAccount.getRow(db);
   res.json({
     channel_id: req.channel.id,
     subscribed: kickChat.isSubscribed(req.channel.id, req.channel.chatroom_id),
@@ -2306,7 +2315,7 @@ api.get('/chat/status', (req, res) => {
     followers_count: req.channel.followers_updated_at ? Number(req.channel.followers_count) || 0 : null,
     followers_updated_at: req.channel.followers_updated_at || null,
     unresolved_channels: s.unresolved_channels,
-    mod_status: settings.bot_mod_status || 'unknown',
+    mod_status: modProof.has(req, req.channel.id) ? 'verified' : (settings.bot_mod_status || 'unknown'),
     mod_method: settings.bot_mod_method || null,
     // Owner connects the bot account once in the admin panel; streamers
     // only see whether it is connected, nothing more.
@@ -2372,8 +2381,12 @@ api.post('/chat/followers', wrap(async (req, res) => {
 // badge, so the status is re-checked right after sending.
 api.post('/chat/test', wrap(async (req, res) => {
   const id = await bot.say(req.channel.id, 'درود! PatoghBot به چت وصل شد — اگر این پیام را می‌بینید، اتصال ربات به چت کار می‌کند.', { as: 'bot' });
-  const v = await modVerify.verifyModerator(req.channel.id, { force: true }).catch(() => null);
-  res.json({ ok: true, id, mod_status: v?.mod_status || getSettings(req.channel.id).bot_mod_status || 'unknown' });
+  // A successful send as the bot through Kick's official API is itself
+  // proof of moderator access (Kick answers 403 otherwise) — record it
+  // directly instead of re-checking via the datacenter-blocked website API.
+  updateSettings(req.channel.id, { bot_mod_status: 'verified', bot_verified_at: Date.now() });
+  modProof.issue(res, req, req.channel.id);
+  res.json({ ok: true, id, mod_status: 'verified' });
 }));
 
 // ---------- change history (item D) + points management + admin view-as exit ----------
@@ -2601,7 +2614,7 @@ tg.post('/quick-settings', (req, res) => {
 });
 
 tg.get('/cockpit', wrap(async (req, res) => {
-  const payload = await buildCockpitPayload(req.channel, req.role, req.moderatorId);
+  const payload = await buildCockpitPayload(req.channel, req.role, req.moderatorId, req);
   const owner = req.role === 'owner';
   res.json({
     ...payload,

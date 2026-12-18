@@ -14,6 +14,7 @@ const telegram = require('./telegram');
 const kickChat = require('./kick-chat');
 const donofa = require('./donofa');
 const botConnect = require('./bot-connect');
+const botAccount = require('./bot-account');
 const session = require('./session');
 const audit = require('./audit');
 const bugReports = require('./bug-reports');
@@ -583,7 +584,7 @@ router.get('/api/health', (req, res) => {
   } catch {
     dbOk = false;
   }
-  const botAcc = db.prepare('SELECT kick_user_id, username, updated_at, access_token FROM bot_account WHERE id = 1').get() || null;
+  const botAcc = botAccount.getRow(db);
   const donofaTotal = db.prepare('SELECT COUNT(*) AS n FROM donofa_keys').get().n;
   const donofaLiveCount = db.prepare('SELECT channel_id FROM donofa_keys').all().filter((r) => donofa.statusOf(r.channel_id).status === 'connected').length;
 
@@ -607,7 +608,9 @@ router.get('/api/health', (req, res) => {
         username: botAcc.username,
         kick_user_id: botAcc.kick_user_id,
         updated_at: botAcc.updated_at,
-      } : { configured: false },
+        durable_env: Boolean(botAccount.envBot()),
+        env_name: botAccount.ENV_NAME,
+      } : { configured: false, durable_env: Boolean(botAccount.envBot()), env_name: botAccount.ENV_NAME },
       chat_ws: kickChat.status(),
     },
     telegram: telegram.botStatus(),
@@ -624,6 +627,24 @@ router.get('/api/health', (req, res) => {
 // panel token lives only in page memory, so this returns a one-time
 // ticket URL for the OAuth redirect (see bot-connect.js). Identity
 // validation in the callback still stores only the genuine PATOGHbot.
+// Sealed durable copy of the central bot account for the host env
+// (PATOGH_BOT_ACCOUNT_SEALED). Admin-authenticated only; the blob is
+// AES-GCM sealed and useless without ENCRYPTION_KEY. Paste it into
+// Vercel/VPS env once after connecting PATOGHbot and every instance
+// keeps the connection across logins and redeploys.
+router.get('/api/bot-connect/sealed', (req, res) => {
+  const row = botAccount.getRow(db);
+  const sealed = botAccount.sealBotRow(row);
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    ok: Boolean(sealed),
+    connected: Boolean(row?.access_token),
+    durable_env: Boolean(botAccount.envBot()),
+    env_name: botAccount.ENV_NAME,
+    sealed,
+  });
+});
+
 router.post('/api/bot-connect/start', (req, res) => {
   const scope = req.body?.scope === 'moderation' ? 'moderation' : 'default';
   const ticket = botConnect.createTicket(scope);

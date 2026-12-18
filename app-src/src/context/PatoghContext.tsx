@@ -1,5 +1,5 @@
 import {miniRoute,miniSession,signedLaunch} from '../api/miniSession';
-import { discoverRoom, saveRoom } from '../api/chatroom';
+import { discoverRoom, saveRoom, fetchBrowserModerators } from '../api/chatroom';
 import { useStudioCommands } from './useStudioCommands';
 import { spaStepsToServer, serverStepsToSpa } from '../api/rewardSteps';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -1197,7 +1197,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const verifyBotModOnboarding = useCallback(async () => {
     if (!session.isDemo) {
-      const result = await channelPost('/connection/verify', { force: true });
+      const browser_moderators = session.channel ? await fetchBrowserModerators(session.channel).catch(() => []) : [];
+      const result = await channelPost('/connection/verify', { force: true, browser_moderators });
       if (!result.ok || result.data?.mod_status !== 'verified') {
         if (result.data?.mod_status === 'not_mod') {
           setConnections(prev => ({ ...prev, botIsMod: false }));
@@ -1210,7 +1211,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     setOnboarding((prev) => ({ ...prev, modVerified: true }));
     setConnections((prev) => ({ ...prev, botIsMod: true }));
     showToast('دسترسی مدیر PATOGHbot در چت کانال تایید شد.', 'success');
-  }, [session.isDemo, showToast]);
+  }, [session.isDemo, session.channel, showToast]);
 
   const dismissOnboarding = useCallback(() => {
     setOnboarding((prev) => ({ ...prev, dismissed: true }));

@@ -3,6 +3,7 @@ const kick = require('./kick');
 const realtime = require('./realtime');
 const { log } = require('./log');
 const knownBots = require('./known-bots');
+const botAccount = require('./bot-account');
 const { getChannel, getSettings, updateSettings, setChatroomId } = require('./channels');
 
 const KICK_HEADERS = {
@@ -115,7 +116,7 @@ async function resolveChatroomId(channelId, slugHint = null) {
   return null;
 }
 
-async function verifyModerator(channelId, { force = false } = {}) {
+async function verifyModerator(channelId, { force = false, browserModerators = null, proofVerified = false } = {}) {
   const channel = getChannel(channelId);
   if (!channel) {
     return {
@@ -132,7 +133,7 @@ async function verifyModerator(channelId, { force = false } = {}) {
     };
   }
 
-  const botRow = db.prepare('SELECT kick_user_id, username, access_token FROM bot_account WHERE id = 1').get();
+  const botRow = botAccount.getRow(db);
   const botConnected = !!(botRow?.access_token);
   const botProblem = knownBots.botIdentityProblem(botRow, channelId);
   const botIdentityOk = botProblem === null;
@@ -156,12 +157,19 @@ async function verifyModerator(channelId, { force = false } = {}) {
   let modStatus = 'unknown';
   let chatroomId = channel.chatroom_id ? Number(channel.chatroom_id) : null;
 
+  // Kick's website API 403s datacenter IPs (Vercel/Fly), so the streamer's
+  // own browser reads the moderator list and sends only names/ids here.
+  if (Array.isArray(browserModerators) && browserModerators.length) {
+    const detected = inspectModeratorsPayload({ moderators: browserModerators.slice(0, 500) }, candidates, botKickId);
+    if (detected) modStatus = detected;
+  }
+
   try {
     const v2 = await fetchKickJson(`https://kick.com/api/v2/channels/${encodeURIComponent(channel.slug)}`);
     if (v2) {
       chatroomId = persistChatroomId(channelId, v2?.chatroom?.id ?? v2?.chatroom_id) || chatroomId;
       const detected = inspectModeratorsPayload(v2, candidates, botKickId);
-      if (detected) modStatus = detected;
+      if (detected && modStatus === 'unknown') modStatus = detected;
     }
   } catch (e) {
     log('warn', 'connection', `بررسی ماد از Kick (channels): ${e.message}`, channelId);
@@ -194,7 +202,7 @@ async function verifyModerator(channelId, { force = false } = {}) {
   }
 
   const prev = getSettings(channelId);
-  if (modStatus === 'unknown' && prev.bot_mod_status === 'verified') {
+  if (modStatus === 'unknown' && (prev.bot_mod_status === 'verified' || proofVerified)) {
     modStatus = 'verified';
   }
 

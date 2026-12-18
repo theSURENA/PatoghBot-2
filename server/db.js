@@ -836,4 +836,9 @@ CREATE TABLE IF NOT EXISTS donation_aliases (
 );
 `);
 
+// Durable central bot account: seed this instance's bot_account row from
+// the sealed env blob so ephemeral hosts (Vercel) never lose PATOGHbot
+// between instances/logins. No-op when the env var is absent (VPS).
+try { require('./bot-account').materialize(db); } catch { /* never block startup */ }
+
 module.exports = db;
