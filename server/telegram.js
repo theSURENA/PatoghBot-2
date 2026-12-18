@@ -148,12 +148,9 @@ db.exec('CREATE TABLE IF NOT EXISTS telegram_banner_sent(chat_id TEXT PRIMARY KE
 async function sendBannerOnce(chatId) {
   if (db.prepare('SELECT 1 FROM telegram_banner_sent WHERE chat_id=?').get(String(chatId))) return false;
   try {
-    const fs = require('fs');
-    const path = require('path');
-    const file = path.join(__dirname, '..', 'public', 'telegram-banner.png');
     const form = new FormData();
     form.append('chat_id', String(chatId));
-    form.append('photo', new Blob([fs.readFileSync(file)], { type: 'image/png' }), 'telegram-banner.png');
+    form.append('photo', new Blob([require('./telegram-banner').banner], { type: 'image/png' }), 'telegram-banner.png');
     const res = await fetch(`${API()}/sendPhoto`, { method: 'POST', body: form, signal: AbortSignal.timeout(15000) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) return false;
@@ -165,12 +162,9 @@ async function setProfilePhoto() {
   // Bot API setMyProfilePhoto (newer Bot API); older servers reject it and
   // the photo then stays a one-time @BotFather /setuserpic step.
   try {
-    const fs = require('fs');
-    const path = require('path');
-    const file = path.join(__dirname, '..', 'public', 'telegram-profile.png');
     const form = new FormData();
     form.append('photo', JSON.stringify({ type: 'static', photo: 'attach://profile' }));
-    form.append('profile', new Blob([fs.readFileSync(file)], { type: 'image/png' }), 'telegram-profile.png');
+    form.append('profile', new Blob([require('./telegram-banner').profile], { type: 'image/png' }), 'telegram-profile.png');
     const res = await fetch(`${API()}/setMyProfilePhoto`, { method: 'POST', body: form, signal: AbortSignal.timeout(15000) });
     const data = await res.json().catch(() => ({}));
     if (!data.ok) log('warn', 'telegram', 'setMyProfilePhoto پشتیبانی نشد؛ عکس پروفایل از BotFather تنظیم شود');
