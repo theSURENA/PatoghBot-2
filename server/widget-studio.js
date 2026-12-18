@@ -94,6 +94,12 @@ function refreshScene(row) {
 }
 function interaction(row) {
   const { kind, channel_id: id } = row;
+  if (kind === 'W06') {
+    const source = read(id, kind);
+    return source && !source.deleted_at
+      ? require('./widget-labels').labels(id, settings(kind, JSON.parse(source.config)).options)
+      : null;
+  }
   if (kind === 'W19') {
     const poll = require('./raffles-polls').listPolls(id, 1)[0];
     return poll
@@ -118,7 +124,7 @@ function interaction(row) {
   if (kind === 'scene') {
     const states = {};
     for (const l of JSON.parse(row.config).layers)
-      if (!l.hidden && ['W19', 'W20'].includes(l.kind))
+      if (!l.hidden && ['W06', 'W19', 'W20'].includes(l.kind))
         states[l.kind] = interaction({ kind: l.kind, channel_id: id });
     return states;
   }
@@ -193,13 +199,22 @@ bus.on('event', (channel, event) => {
       if ((windows.get(id) || 0) > now) continue;
       windows.set(id, now + c.options.cooldown * 1000);
     }
-    const safe = filtered(c, event);
+    let safe = filtered(c, event);
+    if (kind === 'scene')
+      for (const layer of c.layers)
+        if (!layer.hidden && accepts(layer.kind, layer.config, event)) safe = filtered(layer.config, safe);
     if (kind === 'W04' && c.options.cooldown) {
       const key = hash(id + event.actor.displayName),
         now = Date.now();
       if (lastVoices.get(key) > now) continue;
       for (const [k, until] of lastVoices) if (until <= now) lastVoices.delete(k);
       lastVoices.set(key, now + c.options.cooldown * 1000);
+    }
+    if (kind === 'W06' && c.options.label !== 'رویدادهای اخیر') {
+      for (const item of [row, read(channel, 'scene')])
+        if (item && !item.deleted_at && listeners.has(item.id))
+          publish(item.id, { type: 'interaction', value: interaction(item) });
+      continue;
     }
     if (feeds.has(kind) && !remember(id, safe)) continue;
     const group = familyOf(kind);
@@ -214,7 +229,10 @@ bus.on('event', (channel, event) => {
                 ? c.options.addCurrency
                 : c.options.addSub * (event.kind === 'giftsub_bulk' ? event.count : 1)
           : ['W05', 'W22', 'W35'].includes(group)
-            ? (event.amount?.value ?? 1)
+            ? (event.amount?.value ??
+              (group === 'W05' && ['platform_currency', 'points_redeem'].includes(event.kind)
+                ? event.count
+                : 1))
             : 1;
       const result = db
         .prepare('INSERT OR IGNORE INTO widget_totals VALUES (?,?,?)')
@@ -509,6 +527,7 @@ studio.post('/:kind/save', (req, res) => {
     });
   } else {
     publish(row.id, { type: 'patch', revision, patch });
+    if (row.kind === 'W06') publish(row.id, { type: 'interaction', value: interaction(row) });
     refreshScene(row);
   }
   if (row.kind !== 'W45' && previous.theme !== config.theme && config.theme === 'inherit')
@@ -724,13 +743,26 @@ source.get('/events', (req, res) => {
     revision: row.revision,
     config: liveConfig(row),
     inherited: inheritedTheme(row.channel_id),
-    recent: feeds.has(row.kind) ? historyFor(id) : [],
+    recent:
+      feeds.has(row.kind) &&
+      !(row.kind === 'W06' && settings('W06', JSON.parse(row.config)).options.label !== 'رویدادهای اخیر')
+        ? historyFor(id)
+        : [],
     totals: sceneTotals(row),
     interaction: interaction(row),
     stream: liveState(row.channel_id),
     total: row.kind === 'W03' ? alertCount(row.channel_id) : total(row.id),
   });
   pump(id, res);
+  function reportPeriod() {
+    if (!['scene', 'W06'].includes(row.kind)) return;
+    const target = read(row.channel_id, 'W06');
+    if (!target || target.deleted_at) return;
+    const o = JSON.parse(target.config).options;
+    if (o.label && o.label !== 'رویدادهای اخیر')
+      return require('./widget-labels').boundary(row.channel_id, o.period);
+  }
+  let period = reportPeriod();
   const heartbeat = setInterval(() => {
     try {
       const latest = read(row.channel_id, row.kind);
@@ -742,6 +774,11 @@ source.get('/events', (req, res) => {
       if (!latest || activeHash !== req.widgetHash || latest.deleted_at) {
         send(res, { type: 'revoked' });
         return res.end();
+      }
+      const current = reportPeriod();
+      if (current !== period) {
+        period = current;
+        send(res, { type: 'interaction', value: interaction(latest) });
       }
       seen.run(Date.now(), id);
       send(res, { type: 'heartbeat', revision: latest.revision, stream: liveState(row.channel_id) });

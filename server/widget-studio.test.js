@@ -589,3 +589,63 @@ test('drawing tickets expire, cannot read the stream, and only relay validated s
   }
   assert.ok((await api('/link', {})).url === url);
 });
+test('goal restarts keep all donations and restore the correction including later contributions', async (t) => {
+  const { goal, resetGoal, restoreGoal, thresholds } = require('../public/widget-engine/goals.mjs');
+  const { client } = await fixture(t);
+  const id = channel('DemoCorrections'),
+    owner = client(id, 'owner', 'W05');
+  const { config } = await owner('/open', {});
+  const emit = (key, amount) => require('./flows/triggers').emit(id, 'donation', key, { amount });
+  emit('first', 300000);
+  assert.equal(goal(config.options, (await owner()).total).pct, 30);
+  assert.deepEqual(thresholds(config.options), [30, 60, 100]);
+  config.options.count = -50000;
+  await owner('/save', { config, revision: 1 });
+  const corrected = await owner();
+  assert.equal(goal(corrected.config.options, corrected.total).pct, 25);
+  Object.assign(config.options, resetGoal(config.options, corrected.total));
+  await owner('/save', { config, revision: 2 });
+  assert.equal(goal((await owner()).config.options, corrected.total).pct, 0);
+  emit('second', 50000);
+  assert.equal(goal(config.options, (await owner()).total).pct, 5);
+  assert.equal(restoreGoal(config.options, Date.now() + 31 * 86400000), null);
+  Object.assign(config.options, restoreGoal((await owner()).config.options));
+  await owner('/save', { config, revision: 3 });
+  const restored = await owner();
+  assert.equal(restored.total, 350000);
+  assert.equal(goal(restored.config.options, restored.total).pct, 30);
+});
+test('labels use the Saturday Tehran boundary and only return public aggregates for the current account', async (t) => {
+  const { labels, boundary } = require('./widget-labels');
+  const { client, events } = await fixture(t);
+  const id = channel('DemoPeriods'),
+    owner = client(id, 'owner', 'W06');
+  const { config, revision } = await owner('/open', {});
+  const o = config.options;
+  o.label = 'برترین حامیان';
+  o.period = 'هفته';
+  const midnight = Date.parse('2026-04-04T00:00:00+03:30');
+  assert.equal(boundary(id, 'هفته', midnight), midnight);
+  const add = (name, amount, at, channel = id) =>
+    db
+      .prepare(
+        'INSERT INTO donations(channel_id,external_id,donor,amount,message,created_at,time_known) VALUES (?,?,?,?,?,?,1)',
+      )
+      .run(channel, randomUUID(), name, amount, 'خصوصی', at);
+  add('الف', 1000, midnight - 1);
+  add('الف', 50, midnight);
+  add('ب', 40, midnight);
+  add('ب', 20, midnight + 1);
+  add('پ', 9999, midnight, channel('DemoOtherPeriod'));
+  assert.deepEqual(labels(id, o, midnight + 2), [
+    { name: 'ب', amount: 60, count: 2 },
+    { name: 'الف', amount: 50, count: 1 },
+  ]);
+  assert.deepEqual(labels(id, { ...o, period: 'امروز' }, midnight + 86400000), []);
+  o.period = 'همهٔ زمان‌ها';
+  await owner('/save', { config, revision });
+  const read = await events((await owner('/link', {})).url);
+  const state = (await read('snapshot')).interaction;
+  assert.equal(state[0].amount, 1050);
+  assert.ok(!JSON.stringify(state).includes('خصوصی'));
+});

@@ -129,14 +129,36 @@ export const types = {
     maxChars: ['سقف نویسه', 120, 10, 320],
   },
   W05: {
-    source: ['منبع', ['حمایت', 'فالو', 'ساب', 'دستی']],
+    source: ['منبع', ['حمایت', 'فالو', 'ساب', 'دستی', 'ارز پلتفرم', 'امتیاز']],
+    baseline: ['مبنای هدف', 0, 0, 1e15],
+    priorBaseline: ['مبنای قبلی', 0, 0, 1e15],
+    priorCount: ['اصلاح قبلی', 0, -1e12, 1e12],
+    resetAt: ['زمان شروع دوباره', 0, 0, 1e15],
+    reached: ['پس از رسیدن به هدف', ['حفظ نتیجه', 'رشد پنجاه‌درصدی', 'دور تازه']],
+    milestones: ['تا پنج درصد مهم با ویرگول', '۳۰،۶۰،۱۰۰', 60],
+    markSound: ['صدای عبور از مرحله', sounds],
+    markColor: ['رنگ مرحله', '#f5b544', 7],
     target,
     count: ['اصلاح دستی', 0, -1e12, 1e12],
-    shape: ['نمودار', ['نوار', 'حلقه', 'قلب', 'ستاره', 'جان', 'دماسنج']],
+    shape: ['نمودار', ['نوار', 'حلقه', 'قلب', 'ستاره', 'جان', 'دماسنج', 'ساعت شنی']],
     percent: ['درصد', true],
     remaining: ['مانده', true],
   },
-  W06: { event, order: ['ترتیب', ['تازه‌ترین', 'بیشترین']], limit },
+  W06: {
+    label: [
+      'نوع گزارش',
+      ['رویدادهای اخیر', 'برترین حامیان', 'آخرین حمایت', 'بزرگ‌ترین حمایت', 'مجموع حمایت', 'تعداد رویدادها'],
+    ],
+    period: ['بازه به وقت تهران', ['جلسه', 'امروز', 'هفته', 'ماه', 'همهٔ زمان‌ها']],
+    medal: ['مدال سه نفر اول', true],
+    template: ['قالب گزارش', '{name} · {amount}', 120],
+    hideZero: ['پنهان کردن صفر', true],
+    display: ['نمایش', ['فهرست', 'نوار روان', 'چرخش']],
+    speed,
+    event,
+    order: ['ترتیب', ['تازه‌ترین', 'بیشترین']],
+    limit,
+  },
   W07: { minimum: ['حداقل مبلغ', 0, 0, 1e12], event, display: ['نمایش', ['فهرست', 'نوار روان']], limit },
   W08: {
     command: ['فرمان مدیر', '!death', 30],
@@ -455,13 +477,31 @@ export function accepts(id, c, e) {
     return r.enabled && (e.amount?.value || 0) >= r.minAmount && (e.months || 0) >= r.minMonths;
   }
   const opt = c.options;
+  if (id === 'W06' && opt.label !== 'رویدادهای اخیر')
+    return e.kind === 'donation' || opt.label === 'تعداد رویدادها';
   if (opt?.event && opt.event !== 'همه' && alerts[e.kind][0] !== opt.event) return false;
-  if (id === 'W02')
-    return (opt.event !== 'همه' || opt.matchBy !== 'مبلغ' || e.kind === 'donation') && !!variation(opt, e);
+  if (id === 'W02') {
+    const relevant = {
+      مبلغ: e.kind === 'donation',
+      ماه: ['sub', 'resub'].includes(e.kind),
+      سطح: e.actor?.tier > 0,
+      تعداد: ['giftsub', 'giftsub_bulk', 'raid', 'host', 'platform_currency'].includes(e.kind),
+    };
+    return (opt.event !== 'همه' || relevant[opt.matchBy]) && !!variation(opt, e);
+  }
   if (id === 'W04') return e.kind === 'donation' && !!e.message && (e.amount?.value || 0) >= opt.minimum;
   if (id === 'W07' && (e.amount?.value || 0) < opt.minimum) return false;
   if (id === 'W27') return false;
-  if (id === 'W05') return { حمایت: 'donation', ساب: 'sub', فالو: 'follow' }[opt.source] === e.kind;
+  if (id === 'W05')
+    return (
+      {
+        حمایت: 'donation',
+        ساب: 'sub',
+        فالو: 'follow',
+        'ارز پلتفرم': 'platform_currency',
+        امتیاز: 'points_redeem',
+      }[opt.source] === e.kind
+    );
   if (id === 'W17')
     return (
       opt.timer === 'دوناتون' &&

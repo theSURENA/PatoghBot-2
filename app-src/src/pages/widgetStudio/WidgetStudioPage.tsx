@@ -373,12 +373,20 @@ function Preview({ studio: s }: { studio: Studio }) {
   const [full, setFull] = useState(false);
   const send = (test = false) =>
     frame.current?.contentWindow?.postMessage(
-      { kind: s.widget.id, config: s.draft, test, inherited: s.document?.inherited, eventType: s.eventType },
+      {
+        kind: s.widget.id,
+        config: s.draft,
+        total: s.status?.total,
+        actualGoal: !test && s.widget.id.startsWith('W05'),
+        test,
+        inherited: s.document?.inherited,
+        eventType: s.eventType,
+      },
       location.origin,
     );
   useEffect(() => {
     send();
-  }, [s.draft, s.eventType]);
+  }, [s.draft, s.eventType, s.status?.total]);
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setFull(false);

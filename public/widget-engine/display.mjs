@@ -1,3 +1,4 @@
+import { goal, thresholds } from './goals.mjs';
 import { inkSurface } from './ink.mjs';
 import { familyOf, playbackRule, keyframes } from './catalog.mjs';
 import { timerText } from './timers.mjs';
@@ -88,12 +89,15 @@ export function createDisplay(stage, card, copy) {
     delay,
     muted = false,
     preview = false;
+  let lastGoal = '',
+    highest = 0;
   const row = (text, cls = 'entry') => extra.append(node('div', cls, text));
   const meter = (pct, shape = '') => {
     const el = node('div', 'meter');
     el.style.setProperty('--pct', Math.min(100, Math.max(0, pct)) + '%');
     if (['حلقه', 'قلب', 'ستاره'].includes(shape)) el.classList.add('ring');
     if (shape === 'دماسنج') el.classList.add('vertical');
+    if (shape === 'ساعت شنی') el.classList.add('vertical', 'hourglass');
     if (shape === 'جان') el.classList.add('hp');
     el.append(node('div', 'fill', { قلب: '♥', ستاره: '★' }[shape] || ''));
     extra.append(el);
@@ -380,7 +384,41 @@ export function createDisplay(stage, card, copy) {
         icon('☷');
         model.subtitle = num(total);
         break;
-      case 'W05':
+      case 'W05': {
+        const { amount, target, pct } = goal(o, demo ? Math.round(o.target * 0.43) : total);
+        model.subtitle =
+          (pct >= 100 ? 'هدف رد شد! ' : '') +
+          num(amount) +
+          ' / ' +
+          num(target) +
+          (o.percent ? ' · ' + num(pct) + '٪' : '') +
+          (o.remaining ? ' · ' + num(Math.max(0, target - amount)) + ' تا هدف' : '');
+        meter(pct, o.shape);
+        const bar = extra.lastElementChild;
+        const marks = thresholds(o);
+        for (const n of marks) {
+          const mark = node('i', 'milestone');
+          mark.style.right = n + '%';
+          mark.style.background = o.markColor || 'var(--accent)';
+          bar.append(mark);
+        }
+        if (preview || demo) break;
+        const id = [o.source, o.baseline, o.resetAt, target].join('/');
+        if (lastGoal !== id) {
+          highest = pct;
+          lastGoal = id;
+        }
+        if (marks.some((n) => highest < n && n <= pct)) {
+          if (!reduced)
+            bar.animate(
+              [{ transform: 'scale(1)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }],
+              600,
+            );
+          if (!muted) chime(o.markSound, o.volume);
+        }
+        highest = Math.max(highest, pct);
+        break;
+      }
       case 'W22':
       case 'W35': {
         const amount = o.shape === 'باس' ? Math.max(0, o.target - value) : value;
@@ -400,6 +438,34 @@ export function createDisplay(stage, card, copy) {
       case 'W07':
       case 'W25':
       case 'W24': {
+        if (kind === 'W06' && o.label !== 'رویدادهای اخیر') {
+          const entries = demo
+            ? [{ name: 'حامی نمونه', count: 3, amount: 120000 }]
+            : Array.isArray(state)
+              ? state
+              : [];
+          const text = entries
+            .filter((r) => !o.hideZero || (r.amount ?? r.count) > 0)
+            .map((r, i) => {
+              const medal = o.medal && o.label === 'برترین حامیان' ? ['🥇 ', '🥈 ', '🥉 '][i] || '' : '';
+              const values = {
+                name: r.name,
+                count: num(r.count),
+                amount: r.amount == null ? num(r.count) : num(r.amount) + ' تومان',
+              };
+              return medal + o.template.replace(/\{(name|count|amount)\}/g, (_, k) => values[k]);
+            });
+          if (!text.length) empty('هنوز موردی در این بازه نیست');
+          if (o.display === 'چرخش' && text.length && !reduced) {
+            let i = 0;
+            loop(() => {
+              extra.replaceChildren();
+              row(fmt(text[i++ % text.length]));
+            }, o.speed * 1000);
+          } else linesOf(text);
+          if (o.display === 'نوار روان') moving();
+          break;
+        }
         if (o.order === 'بیشترین') events.sort((a, b) => (b.amount?.value || 0) - (a.amount?.value || 0));
         const text = events.map((v) => lines(v, c).join(' · '));
         if (!text.length && !rows.length) empty();

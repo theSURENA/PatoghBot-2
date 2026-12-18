@@ -40,6 +40,7 @@ export type Config = {
 };
 export type Version = { revision: number; config: Config; at: number };
 export type Status = {
+  total?: number;
   waiting?: { seq: number; name: string; kind: string; message: string }[];
   connected: boolean;
   lastSeen: number;

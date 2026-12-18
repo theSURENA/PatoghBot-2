@@ -188,11 +188,13 @@ test(
     await studio.locator('[data-widget=W05]').click();
     const target = studio.getByLabel('هدف', { exact: true });
     await target.fill('2500000');
+    await studio.getByLabel('اصلاح دستی').fill('625000');
     await button('ذخیرهٔ تغییرات').click();
     await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
     await page.reload();
     await target.waitFor();
     assert.equal(await target.inputValue(), '2500000');
+    await studio.frameLocator('.ws-stage iframe').locator('#sub').filter({ hasText: '۲۵٪' }).waitFor();
     await shot('goal');
     await button('ویرایش صحنه').click();
     await button('افزودن لایه از تنظیمات ذخیره‌شده').click();

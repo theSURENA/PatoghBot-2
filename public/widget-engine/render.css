@@ -468,3 +468,20 @@ main:not(.static) #card[data-gold] {
   left: 50%;
   right: 0;
 }
+.meter {
+  position: relative;
+}
+.milestone {
+  position: absolute;
+  width: 2px;
+  top: 0;
+  bottom: 0;
+}
+.vertical .milestone,
+.ring .milestone {
+  display: none;
+}
+.hourglass {
+  width: 1.6em;
+  clip-path: polygon(0 0, 100% 0, 59% 50%, 100% 100%, 0 100%, 41% 50%);
+}

@@ -1,3 +1,4 @@
+import { goal, resetGoal, restoreGoal } from '../../../../public/widget-engine/goals.mjs';
 import { Draw } from './Draw';
 import {
   frameFields,
@@ -429,6 +430,14 @@ export function Special({ studio: s }: { studio: Studio }) {
   const type = s.eventType,
     rule = c.rules?.[type];
   const { sound, volume, filter, ...specific } = options(k);
+  for (const key of ['baseline', 'priorBaseline', 'priorCount', 'resetAt']) delete specific[key];
+  if (k === 'W06') {
+    const hidden =
+      o.label === 'رویدادهای اخیر'
+        ? ['medal', 'template', 'hideZero', 'period', 'speed']
+        : ['event', 'order'];
+    for (const key of hidden) delete specific[key];
+  }
   delete specific.frames;
   delete specific.variants;
   if (o.variants?.length)
@@ -497,6 +506,33 @@ export function Special({ studio: s }: { studio: Studio }) {
       <Fields schema={specific} values={o} patch={patch} />
       {k === 'W33' && <MotionFrames o={o} patch={patch} />}
       {k === 'W02' && <Conditions o={o} patch={patch} />}
+      {k.startsWith('W05') && (
+        <>
+          <strong>
+            مقدار فعلی · {digits(String(goal(o, s.status?.total || 0).amount))} ·{' '}
+            {digits(String(goal(o, s.status?.total || 0).pct))}٪
+          </strong>
+          <small>
+            برای آغاز دور تازه، مبنای هدف تغییر می‌کند. پس از ذخیره، تا ۳۰ روز می‌توانید آخرین شروع دوباره را
+            برگردانید.
+          </small>
+          <button
+            className="ws-link"
+            disabled={s.offline || s.busy}
+            onClick={() => {
+              if (confirm('مقدار هدف از صفر شروع شود؟') && confirm('مبنای جدید جای شروع قبلی را بگیرد؟'))
+                patch(resetGoal(o, s.status?.total || 0));
+            }}
+          >
+            شروع دوبارهٔ هدف
+          </button>
+          {restoreGoal(o) && (
+            <button className="ws-button" onClick={() => patch(restoreGoal(o))}>
+              برگرداندن مبنای قبلی
+            </button>
+          )}
+        </>
+      )}
       {o.count != null && (
         <div className="ws-pair">
           <button className="ws-button" onClick={() => step(1)}>
