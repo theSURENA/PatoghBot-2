@@ -21,9 +21,9 @@ export function ToastViewport() {
               : Info;
           const iconTone =
             toast.kind === 'success'
-              ? 'text-emerald-600 dark:text-emerald-400'
+              ? 'text-[var(--success)] dark:text-[var(--success)]'
               : toast.kind === 'error'
-              ? 'text-rose-500'
+              ? 'text-[var(--danger)]'
               : 'text-[var(--accent-ink)]';
 
           return (

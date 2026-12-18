@@ -132,7 +132,7 @@ export function LivePulse({ active = true, label = 'زنده' }: LivePulseProps)
           aria-hidden="true"
         />
       ) : (
-        <span className="w-2.5 h-2.5 rounded-full bg-neutral-500 inline-block mx-1" aria-hidden="true" />
+        <span className="w-2.5 h-2.5 rounded-full bg-[var(--text-muted)] inline-block mx-1" aria-hidden="true" />
       )}
       <span>{label}</span>
     </span>

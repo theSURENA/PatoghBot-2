@@ -21,10 +21,10 @@ export function StatusCard({
     state === 'connected' ? CheckCircle2 : state === 'pending' ? AlertTriangle : XCircle;
   const toneClass =
     state === 'connected'
-      ? 'text-emerald-600 dark:text-emerald-400'
+      ? 'text-[var(--success)] dark:text-[var(--success)]'
       : state === 'pending'
       ? 'text-[var(--accent-ink)]'
-      : 'text-rose-600 dark:text-rose-400';
+      : 'text-[var(--danger)] dark:text-[var(--danger)]';
 
   return (
     <div className="glass-card p-4 flex items-center justify-between gap-3">

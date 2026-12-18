@@ -324,7 +324,7 @@ export function WidgetsPage() {
                   className="glass-input flex-1 rounded-xl px-3 py-2 text-xs font-mono text-left"
                 />
                 <GlassButton onClick={handleCopyUrl} className="text-xs">
-                  {copiedUrl ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedUrl ? <Check className="w-3.5 h-3.5 text-[var(--success)]" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedUrl ? 'کپی شد' : 'کپی لینک'}
                 </GlassButton>
               </div>
@@ -339,8 +339,8 @@ export function WidgetsPage() {
                   تولید توکن جدید (در صورت لو رفتن لینک)
                 </button>
               ) : (
-                <div className="rounded-xl p-3 bg-rose-500/10 border border-rose-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="text-rose-300">
+                <div className="rounded-xl p-3 bg-[var(--danger-soft)] border border-[var(--danger-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-[var(--danger)]">
                     با ساخت توکن جدید، لینک فعلی درون OBS از کار می‌افتد. مطمئن هستید؟
                   </span>
                   <div className="flex items-center gap-2">
@@ -349,7 +349,7 @@ export function WidgetsPage() {
                         regenerateWidgetToken(selected.id);
                         setConfirmRegen(false);
                       }}
-                      className="min-h-[32px] px-3 py-1 text-[11px] text-rose-300"
+                      className="min-h-[32px] px-3 py-1 text-[11px] text-[var(--danger)]"
                     >
                       بله، بازتولید شود
                     </GlassButton>

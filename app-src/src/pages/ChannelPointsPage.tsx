@@ -234,7 +234,7 @@ export function ChannelPointsPage() {
               <GlassButton
                 type="button" disabled={isModerator || selectedReward.canManage === false || saving}
                 onClick={() => { if (confirm("این پاداش و زنجیرهٔ آن حذف شود؟")) deleteChannelReward(selectedReward.id); }}
-                className="min-h-[30px] px-3 py-1 text-[11px] text-rose-400"
+                className="min-h-[30px] px-3 py-1 text-[11px] text-[var(--danger)]"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 حذف این پاداش
@@ -290,7 +290,7 @@ export function ChannelPointsPage() {
             </div>
 
             {selectedReward.canManage === false && (
-              <p className="rounded-xl px-3 py-2 bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px] font-semibold">
+              <p className="rounded-xl px-3 py-2 bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[11px] font-semibold">
                 این پاداش را در پنل اصلی کانال ساخته‌اید. نام و هزینه را همان‌جا تغییر دهید. زنجیره‌ی اکشن پاتوق همچنان قابل ویرایش است.
               </p>
             )}

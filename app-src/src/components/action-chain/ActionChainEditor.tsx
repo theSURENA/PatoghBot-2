@@ -248,7 +248,7 @@ export function ActionChainEditor({
                       e.stopPropagation();
                       removeStep(step.id);
                     }}
-                    className="p-1 rounded-lg hover:bg-rose-500/15 text-[var(--text-muted)] hover:text-rose-400"
+                    className="p-1 rounded-lg hover:bg-[var(--danger-soft)] text-[var(--text-muted)] hover:text-[var(--danger)]"
                     title="حذف مرحله"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

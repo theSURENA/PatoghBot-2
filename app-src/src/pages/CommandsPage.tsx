@@ -340,7 +340,7 @@ export function CommandsPage() {
                           <button
                             type="button"
                             onClick={() => void deleteCustomCommand(cmd.id)}
-                            className="p-2 rounded-xl hover:bg-rose-500/15 text-[var(--text-muted)] hover:text-rose-400"
+                            className="p-2 rounded-xl hover:bg-[var(--danger-soft)] text-[var(--text-muted)] hover:text-[var(--danger)]"
                             title="حذف دستور"
                           >
                             <Trash2 className="w-4 h-4" />

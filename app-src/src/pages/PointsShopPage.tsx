@@ -44,14 +44,14 @@ const SHOP_ICONS: Array<{
   Icon: React.ComponentType<{ className?: string }>;
   gradient: string;
 }> = [
-  { key: 'music', label: 'آهنگ', Icon: Music2, gradient: 'from-[#8B7CF6]/40 to-[#F5B544]/25' },
+  { key: 'music', label: 'آهنگ', Icon: Music2, gradient: 'from-[#F5B544]/40 to-[#FFC966]/20' },
   { key: 'pin', label: 'پین چت', Icon: Pin, gradient: 'from-[#F5B544]/40 to-[#F97316]/25' },
-  { key: 'swords', label: 'چالش بازی', Icon: Swords, gradient: 'from-rose-500/35 to-[#F5B544]/25' },
-  { key: 'map', label: 'نقشه / مود', Icon: MapIcon, gradient: 'from-emerald-500/35 to-[#8B7CF6]/25' },
-  { key: 'mic', label: 'صدا / TTS', Icon: Mic, gradient: 'from-sky-500/35 to-[#8B7CF6]/25' },
+  { key: 'swords', label: 'چالش بازی', Icon: Swords, gradient: 'from-[var(--danger-soft)] to-[#F5B544]/25' },
+  { key: 'map', label: 'نقشه / مود', Icon: MapIcon, gradient: 'from-[var(--success-soft)] to-[#8B7CF6]/25' },
+  { key: 'mic', label: 'صدا / TTS', Icon: Mic, gradient: 'from-[#FFC966]/30 to-[#211C2E]/60' },
   { key: 'crown', label: 'VIP', Icon: Crown, gradient: 'from-[#FFC966]/45 to-[#F5B544]/25' },
   { key: 'sparkles', label: 'افکت', Icon: Sparkles, gradient: 'from-[#C084FC]/40 to-[#F5B544]/25' },
-  { key: 'gift', label: 'جایزه', Icon: Gift, gradient: 'from-[#F5B544]/35 to-[#8B7CF6]/30' },
+  { key: 'gift', label: 'جایزه', Icon: Gift, gradient: 'from-[#F5B544]/35 to-[#211C2E]/60' },
 ];
 
 function getShopIconMeta(key: ShopIconKey) {
@@ -578,7 +578,7 @@ export function PointsShopPage() {
                         </AmberButton>
                         <GlassButton
                           onClick={() => deleteShopItem(item.id)}
-                          className="min-h-[30px] px-3 py-1 text-[11px] text-rose-400"
+                          className="min-h-[30px] px-3 py-1 text-[11px] text-[var(--danger)]"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           حذف

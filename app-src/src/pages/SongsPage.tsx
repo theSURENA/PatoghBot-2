@@ -126,7 +126,7 @@ export function SongsPage(){
         {source && <div className="space-y-3">
           <div dir="ltr" className="flex gap-3 items-center tabular-nums">
             <span>{stamp(time)}</span>
-            <input className="min-w-0 flex-1 accent-amber-400" aria-label="زمان پخش" type="range" min={0} max={duration||1} step={0.1} value={Math.min(time,duration)} disabled={!duration} onChange={e=>{if(audio.current)audio.current.currentTime=+e.target.value}}/>
+            <input className="min-w-0 flex-1 accent-[#f5b544]" aria-label="زمان پخش" type="range" min={0} max={duration||1} step={0.1} value={Math.min(time,duration)} disabled={!duration} onChange={e=>{if(audio.current)audio.current.currentTime=+e.target.value}}/>
             <span>{stamp(duration)}</span>
           </div>
           {!paused && <div className="flex flex-wrap gap-2">

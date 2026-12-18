@@ -129,7 +129,7 @@ export function GifDonationsPage() {
                 <span
                   className={
                     donationGoal.hasApiKeyConfigured
-                      ? 'text-emerald-400 font-semibold'
+                      ? 'text-[var(--success)] font-semibold'
                       : 'text-[var(--text-muted)]'
                   }
                 >
@@ -167,7 +167,7 @@ export function GifDonationsPage() {
                 <span
                   className={
                     donationGoal.hasReymitTokenConfigured
-                      ? 'text-emerald-400 font-semibold'
+                      ? 'text-[var(--success)] font-semibold'
                       : 'text-[var(--accent-ink)]'
                   }
                 >
@@ -259,11 +259,11 @@ export function GifDonationsPage() {
             <div className="text-[11px] text-[var(--text-secondary)]">
               برای مبلغ <strong>{formatToman(simAmount)}</strong>:{' '}
               {matchedSimTier ? (
-                <span className="text-emerald-400 font-bold">
+                <span className="text-[var(--success)] font-bold">
                   قانون «{matchedSimTier.title}» اجرا می‌شود
                 </span>
               ) : (
-                <span className="text-rose-400 font-bold">هیچ قانون فعالی در این بازه نیست</span>
+                <span className="text-[var(--danger)] font-bold">هیچ قانون فعالی در این بازه نیست</span>
               )}
             </div>
           </div>
@@ -327,7 +327,7 @@ export function GifDonationsPage() {
               </div>
               <GlassButton
                 onClick={() => deleteGifTier(selectedTier.id)}
-                className="min-h-[30px] px-3 py-1 text-[11px] text-rose-400"
+                className="min-h-[30px] px-3 py-1 text-[11px] text-[var(--danger)]"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 حذف قانون

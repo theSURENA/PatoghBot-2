@@ -59,7 +59,7 @@ export function ConnectionsPage() {
             <span className="text-sm font-extrabold text-[var(--text-primary)]">
               ۱. اتصال حساب استریمر
             </span>
-            <span className="text-xs font-semibold text-emerald-400 inline-flex items-center gap-1">
+            <span className="text-xs font-semibold text-[var(--success)] inline-flex items-center gap-1">
               <CheckCircle2 className="w-4 h-4" />
               {connections.kickConnected ? 'متصل' : 'نیاز به ورود'}
             </span>
@@ -84,7 +84,7 @@ export function ConnectionsPage() {
             <span className="text-sm font-extrabold text-[var(--text-primary)]">
               ۲. این دستور را در چت کانال خودتان بفرستید تا ربات بتواند پاسخ بدهد
             </span>
-            <span className="text-xs font-semibold text-emerald-400">
+            <span className="text-xs font-semibold text-[var(--success)]">
               {connections.botIsMod ? 'ربات مدیر است' : 'در انتظار /mod'}
             </span>
           </div>
@@ -97,7 +97,7 @@ export function ConnectionsPage() {
               /mod PATOGHbot
             </Bdi>
             <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-              {copiedMod ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              {copiedMod ? <Check className="w-3.5 h-3.5 text-[var(--success)]" /> : <Copy className="w-3.5 h-3.5" />}
               {copiedMod ? 'کپی شد' : 'کپی دستور'}
             </span>
           </button>
@@ -130,7 +130,7 @@ export function ConnectionsPage() {
             <span className="text-sm font-extrabold text-[var(--text-primary)]">
               ۳. اتصال ربات تلگرام پاتوق‌بات
             </span>
-            <span className="text-xs font-semibold text-emerald-400">
+            <span className="text-xs font-semibold text-[var(--success)]">
               {connections.telegramConnected ? 'متصل' : 'ثبت‌نشده'}
             </span>
           </div>
@@ -161,7 +161,7 @@ export function ConnectionsPage() {
             <span className="text-sm font-extrabold text-[var(--text-primary)]">
               ۴. اتصال دونوفا و ریمیت
             </span>
-            <span className="text-xs font-semibold text-emerald-400">
+            <span className="text-xs font-semibold text-[var(--success)]">
               {connections.donofaConnected ? 'دونوفا فعال' : 'دونوفا ثبت نشده'} · {connections.reymitConnected ? 'ریمیت فعال' : 'ریمیت ثبت نشده'}
             </span>
           </div>

@@ -90,7 +90,7 @@ export function DashboardPage() {
           <div className="text-2xl font-black text-[var(--text-primary)]">
             <AnimatedCounter value={reports.today.messages} />
           </div>
-          <div className="text-[11px] text-emerald-400 font-semibold inline-flex items-center gap-1">
+          <div className="text-[11px] text-[var(--success)] font-semibold inline-flex items-center gap-1">
             <TrendingUp className="w-3 h-3" />
             {reports.today.messagesDelta}
           </div>
@@ -104,7 +104,7 @@ export function DashboardPage() {
           <div className="text-2xl font-black text-[var(--text-primary)]">
             <AnimatedCounter value={reports.today.commandsRun} />
           </div>
-          <div className="text-[11px] text-emerald-400 font-semibold inline-flex items-center gap-1">
+          <div className="text-[11px] text-[var(--success)] font-semibold inline-flex items-center gap-1">
             <TrendingUp className="w-3 h-3" />
             {reports.today.commandsDelta}
           </div>
@@ -132,7 +132,7 @@ export function DashboardPage() {
           <div className="text-2xl font-black text-[var(--text-primary)]">
             {reports.today.followers == null ? '—' : <AnimatedCounter value={reports.today.followers} />}
           </div>
-          <div className="text-[11px] text-emerald-400 font-semibold">
+          <div className="text-[11px] text-[var(--success)] font-semibold">
             {reports.today.followersDelta}
           </div>
         </GlassCard>
@@ -351,7 +351,7 @@ export function DashboardPage() {
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                     item.status === 'synced'
-                      ? 'bg-emerald-500/15 text-emerald-400'
+                      ? 'bg-[var(--success-soft)] text-[var(--success)]'
                       : item.status === 'unavailable'
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                       : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'

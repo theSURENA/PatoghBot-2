@@ -344,7 +344,7 @@ export function RafflePollPage() {
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                     raffle.active
-                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/35'
+                      ? 'bg-[var(--success-soft)] text-[var(--success)] border border-[var(--success-border)]'
                       : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
                   }`}
                 >
@@ -675,7 +675,7 @@ export function RafflePollPage() {
               >
                 {copiedOverlayUrl ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    <Check className="w-3.5 h-3.5 text-[var(--success)]" />
                     کپی شد
                   </>
                 ) : (
@@ -711,7 +711,7 @@ export function RafflePollPage() {
                 <button
                   type="button"
                   onClick={clearRaffleHistory}
-                  className="text-[11px] text-rose-400 hover:underline inline-flex items-center gap-1"
+                  className="text-[11px] text-[var(--danger)] hover:underline inline-flex items-center gap-1"
                 >
                   <Trash2 className="w-3 h-3" />
                   پاک‌سازی تاریخچه
@@ -767,7 +767,7 @@ export function RafflePollPage() {
                   <button
                     type="button"
                     onClick={closePoll}
-                    className="text-[11px] text-rose-400 hover:underline shrink-0"
+                    className="text-[11px] text-[var(--danger)] hover:underline shrink-0"
                   >
                     پایان نظرسنجی
                   </button>

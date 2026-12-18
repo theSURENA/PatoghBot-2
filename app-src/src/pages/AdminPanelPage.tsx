@@ -287,13 +287,13 @@ export function AdminPanelPage() {
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 ${
                     adminDataSource === 'live'
-                      ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-300'
+                      ? 'bg-[var(--success-soft)] border border-[var(--success-border)] text-[var(--success)]'
                       : 'bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)]'
                   }`}
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      adminDataSource === 'live' ? 'bg-emerald-400' : 'bg-[#F5B544]'
+                      adminDataSource === 'live' ? 'bg-[var(--success)]' : 'bg-[#F5B544]'
                     }`}
                   />
                   {adminDataSource === 'live' ? 'متصل به سرور ادمین' : 'سرور ادمین پاسخ نداد'}
@@ -309,7 +309,7 @@ export function AdminPanelPage() {
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {/* Yalda Seasonal Theme Toggle */}
-              <div className="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 border border-rose-500/25">
+              <div className="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 border border-[var(--danger-border)]">
                 <div className="text-xs">
                   <div className="font-extrabold text-[var(--text-primary)] inline-flex items-center gap-1.5">
                     <span>🍉</span>
@@ -348,7 +348,7 @@ export function AdminPanelPage() {
 
               <GlassButton
                 onClick={() => void logoutAdmin()}
-                className="text-xs text-rose-400"
+                className="text-xs text-[var(--danger)]"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 قفل و خروج
@@ -376,7 +376,7 @@ export function AdminPanelPage() {
                   <Icon className="w-3.5 h-3.5" />
                   <span>{tab.label}</span>
                   {tab.id === 'support' && (adminOverview.openTickets || 0) + (adminOverview.newBugs || 0) > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-300 text-[10px]">
+                    <span className="px-1.5 py-0.2 rounded-full bg-[var(--danger-soft)] text-[var(--danger)] text-[10px]">
                       {formatFaNumber((adminOverview.openTickets || 0) + (adminOverview.newBugs || 0))}
                     </span>
                   )}
@@ -411,9 +411,9 @@ export function AdminPanelPage() {
               <GlassCard className="space-y-1.5">
                 <div className="text-xs text-[var(--text-muted)] flex items-center justify-between">
                   <span>کانال‌های آنلاین اکنون</span>
-                  <Radio className="w-4 h-4 text-emerald-400" />
+                  <Radio className="w-4 h-4 text-[var(--success)]" />
                 </div>
-                <div className="text-2xl font-black text-emerald-400 tabular-nums">
+                <div className="text-2xl font-black text-[var(--success)] tabular-nums">
                   {adminOverview.liveChannels !== null
                     ? formatFaNumber(adminOverview.liveChannels)
                     : 'در دسترس نیست'}
@@ -461,9 +461,9 @@ export function AdminPanelPage() {
               <GlassCard className="space-y-1.5">
                 <div className="text-xs text-[var(--text-muted)] flex items-center justify-between">
                   <span>پشتیبانی و باگ باز</span>
-                  <Bug className="w-4 h-4 text-rose-400" />
+                  <Bug className="w-4 h-4 text-[var(--danger)]" />
                 </div>
-                <div className="text-2xl font-black text-rose-400 tabular-nums">
+                <div className="text-2xl font-black text-[var(--danger)] tabular-nums">
                   {formatFaNumber((adminOverview.openTickets ?? 0) + (adminOverview.newBugs ?? 0))}
                 </div>
                 <div className="text-[11px] text-[var(--text-secondary)]">
@@ -501,10 +501,10 @@ export function AdminPanelPage() {
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             srv.status === 'operational'
-                              ? 'bg-emerald-500/15 text-emerald-400'
+                              ? 'bg-[var(--success-soft)] text-[var(--success)]'
                               : srv.status === 'degraded'
                               ? 'bg-[#F5B544]/20 text-[#F5B544]'
-                              : 'bg-rose-500/20 text-rose-400'
+                              : 'bg-[var(--danger-soft)] text-[var(--danger)]'
                           }`}
                         >
                           {srv.status === 'operational'
@@ -544,12 +544,12 @@ export function AdminPanelPage() {
                         <div className="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                           <span className="truncate">{st.displayName}</span>
                           {st.isBot && (
-                            <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[9px] font-bold">
+                            <span className="px-1.5 py-0.2 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[9px] font-bold">
                               بات
                             </span>
                           )}
                           {st.isLive && !st.isBot && (
-                            <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-bold">
+                            <span className="px-1.5 py-0.2 rounded-full bg-[var(--success-soft)] text-[var(--success)] text-[9px] font-bold">
                               زنده
                             </span>
                           )}
@@ -588,7 +588,7 @@ export function AdminPanelPage() {
                 {adminBroadcast.active && (
                   <GlassButton
                     onClick={() => void deactivateAdminBroadcast()}
-                    className="min-h-[30px] px-3 py-1 text-[11px] text-rose-400"
+                    className="min-h-[30px] px-3 py-1 text-[11px] text-[var(--danger)]"
                   >
                     غیرفعال‌سازی اعلان فعلی
                   </GlassButton>
@@ -689,9 +689,9 @@ export function AdminPanelPage() {
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                           tk.status === 'open'
-                            ? 'bg-rose-500/20 text-rose-300'
+                            ? 'bg-[var(--danger-soft)] text-[var(--danger)]'
                             : tk.status === 'answered'
-                            ? 'bg-emerald-500/15 text-emerald-400'
+                            ? 'bg-[var(--success-soft)] text-[var(--success)]'
                             : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
                         }`}
                       >
@@ -763,7 +763,7 @@ export function AdminPanelPage() {
                           علامت بررسی‌شده
                         </GlassButton>
                       ) : (
-                        <span className="text-[10px] text-emerald-400 font-semibold inline-flex items-center gap-1">
+                        <span className="text-[10px] text-[var(--success)] font-semibold inline-flex items-center gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           بررسی‌شده
                         </span>
@@ -827,7 +827,7 @@ export function AdminPanelPage() {
                         <span className="font-bold text-[var(--text-primary)]">{d.displayName}</span>
                         <Bdi className="text-[11px] text-[var(--text-muted)]">{d.handle}</Bdi>
                         {d.isLive && (
-                          <span className="px-2 py-0.2 rounded-full bg-emerald-500/15 text-emerald-400 text-[10px] font-bold">
+                          <span className="px-2 py-0.2 rounded-full bg-[var(--success-soft)] text-[var(--success)] text-[10px] font-bold">
                             زنده
                           </span>
                         )}

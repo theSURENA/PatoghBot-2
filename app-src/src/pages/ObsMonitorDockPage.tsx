@@ -737,7 +737,7 @@ export function ObsMonitorDockPreview({
                 <button
                   type="button"
                   onClick={() => deleteChatMessage(msg.id)}
-                  className="p-1 rounded-lg hover:bg-rose-500/20 text-rose-400"
+                  className="p-1 rounded-lg hover:bg-[var(--danger-soft)] text-[var(--danger)]"
                   title="حذف سریع پیام"
                   aria-label="حذف سریع پیام"
                 >
@@ -799,7 +799,7 @@ export function ObsMonitorDockPreview({
         style={{borderColor:effective.accentColor}}>
         <strong className="block text-2xl" style={{color:effective.accentColor}}>{alert.title}</strong>
         <span className="text-lg">{alert.detail}</span><small className="block mt-3">بستن ×</small></button>}
-      {isMonitor && dockData?.obsWarning && <div role="alert" className="rounded-xl bg-black p-2 text-amber-300">{dockData.obsWarning}</div>}
+      {isMonitor && dockData?.obsWarning && <div role="alert" className="rounded-xl bg-black p-2 text-[var(--accent-ink)]">{dockData.obsWarning}</div>}
       {isMonitor && dockError && dockData &&
         <SurfaceState compact kind="error" title="ارتباط قطع شده؛ داده‌ها مربوط به آخرین دریافت است." onAction={loadDockData}/>}
       {/* Header with Live Stream Title, Editable Category, Peak Viewers & Refresh */}
@@ -840,7 +840,7 @@ export function ObsMonitorDockPreview({
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 tabular-nums border ${
                   isAtPeak
-                    ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.3)]'
+                    ? 'bg-[var(--success-soft)] border-[var(--success-border)] text-[var(--success)] shadow-[0_0_12px_rgba(52,211,153,0.3)]'
                     : 'bg-black/20 border-transparent'
                 }`}
                 title={`اوج بیننده ثبت‌شده: ${formatFaNumber(effectivePeakViewers)}`}
@@ -848,7 +848,7 @@ export function ObsMonitorDockPreview({
                 <Users className="w-3 h-3" style={{ color: isAtPeak ? '#34D399' : effective.accentColor }} />
                 {formatFaNumber(headerViewers)}
                 {isAtPeak && (
-                  <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-emerald-300 mr-0.5">
+                  <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-[var(--success)] mr-0.5">
                     <TrendingUp className="w-2.5 h-2.5" />
                     اوج ویو
                   </span>
@@ -898,7 +898,7 @@ export function ObsMonitorDockPreview({
               </div>
               <button type="button" className="text-xs underline" onClick={() => {setEditingHeader(false); setHeaderError(null);}}>لغو و بازگشت</button>
               {headerError && (
-                <div className="rounded-xl px-2.5 py-1.5 bg-rose-500/15 border border-rose-500/35 text-rose-300 text-[10px] font-semibold">
+                <div className="rounded-xl px-2.5 py-1.5 bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[var(--danger)] text-[10px] font-semibold">
                   {headerError}
                 </div>
               )}
@@ -978,7 +978,7 @@ export function ObsMonitorDockPreview({
               <button
                 type="button"
                 onClick={() => setReplyingTo(null)}
-                className="text-rose-400 px-1 font-bold"
+                className="text-[var(--danger)] px-1 font-bold"
               >
                 لغو
               </button>

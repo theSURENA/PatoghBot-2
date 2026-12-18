@@ -457,10 +457,10 @@ export function PublicPages() {
                     <span
                       className={`w-2.5 h-2.5 rounded-full ${
                         svc.status === 'operational'
-                          ? 'bg-emerald-400'
+                          ? 'bg-[var(--success)]'
                           : svc.status === 'degraded'
                           ? 'bg-[#F5B544]'
-                          : 'bg-rose-400'
+                          : 'bg-[var(--danger)]'
                       }`}
                     />
                     <span className="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
@@ -476,10 +476,10 @@ export function PublicPages() {
                     <span
                       className={`font-semibold ${
                         svc.status === 'operational'
-                          ? 'text-emerald-400'
+                          ? 'text-[var(--success)]'
                           : svc.status === 'degraded'
                           ? 'text-[var(--accent-ink)]'
-                          : 'text-rose-400'
+                          : 'text-[var(--danger)]'
                       }`}
                     >
                       {svc.status === 'operational'

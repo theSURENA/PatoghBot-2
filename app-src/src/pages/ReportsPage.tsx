@@ -29,7 +29,7 @@ const METRIC_META: Record<
   { label: string; color: string; isCurrency?: boolean }
 > = {
   messages: { label: 'پیام‌ها', color: 'linear-gradient(180deg, #FFC966, #F5B544)' },
-  commands: { label: 'اجرای دستورها', color: 'linear-gradient(180deg, #A78BFA, #8B7CF6)' },
+  commands: { label: 'اجرای دستورها', color: 'linear-gradient(180deg, #FFC966, #F5B544)' },
   donationsTotal: {
     label: 'مجموع دونیت‌ها',
     color: 'linear-gradient(180deg, #34D399, #10B981)',
@@ -211,20 +211,20 @@ export function ReportsPage() {
         <GlassCard className="space-y-1">
           <div className="text-xs text-[var(--text-muted)]">جمع پیام‌ها</div>
           <div className="text-xl font-black tabular-nums">{formatFaNumber(totals.messages)}</div>
-          <div className="text-[11px] text-emerald-400 font-semibold">
+          <div className="text-[11px] text-[var(--success)] font-semibold">
             {reports.today.messagesDelta}
           </div>
         </GlassCard>
         <GlassCard className="space-y-1">
           <div className="text-xs text-[var(--text-muted)]">اجرای دستورها</div>
           <div className="text-xl font-black tabular-nums">{formatFaNumber(totals.commands)}</div>
-          <div className="text-[11px] text-emerald-400 font-semibold">
+          <div className="text-[11px] text-[var(--success)] font-semibold">
             {reports.today.commandsDelta}
           </div>
         </GlassCard>
         <GlassCard className="space-y-1">
           <div className="text-xs text-[var(--text-muted)]">دنبال‌کننده‌ی جدید</div>
-          <div className="text-xl font-black text-emerald-400 tabular-nums">
+          <div className="text-xl font-black text-[var(--success)] tabular-nums">
             +{formatFaNumber(totals.followers)}
           </div>
           <div className="text-[11px] text-[var(--text-muted)]">
@@ -236,7 +236,7 @@ export function ReportsPage() {
           <div className="text-xl font-black text-[var(--accent-ink)] tabular-nums">
             {formatToman(totals.donations)}
           </div>
-          <div className="text-[11px] text-emerald-400 font-semibold">
+          <div className="text-[11px] text-[var(--success)] font-semibold">
             {reports.today.donationsDelta} نسبت به دوره‌ی قبل
           </div>
         </GlassCard>
@@ -352,7 +352,7 @@ export function ReportsPage() {
               <span className="text-base font-black text-[var(--text-primary)] tabular-nums">
                 امروز: {formatFaNumber(reports.today.messages)}
               </span>
-              <span className="text-[11px] text-emerald-400 font-bold">
+              <span className="text-[11px] text-[var(--success)] font-bold">
                 {reports.today.messagesDelta}
               </span>
             </div>
@@ -368,7 +368,7 @@ export function ReportsPage() {
               <span className="text-base font-black text-[var(--text-primary)] tabular-nums">
                 امروز: {formatFaNumber(reports.today.commandsRun)}
               </span>
-              <span className="text-[11px] text-emerald-400 font-bold">
+              <span className="text-[11px] text-[var(--success)] font-bold">
                 {reports.today.commandsDelta}
               </span>
             </div>
@@ -384,7 +384,7 @@ export function ReportsPage() {
               <span className="text-base font-black text-[var(--accent-ink)] tabular-nums">
                 امروز: {formatToman(reports.today.donationsTotal)}
               </span>
-              <span className="text-[11px] text-emerald-400 font-bold">
+              <span className="text-[11px] text-[var(--success)] font-bold">
                 {reports.today.donationsDelta}
               </span>
             </div>
@@ -472,7 +472,7 @@ export function ReportsPage() {
                     {formatFaNumber(idx + 1)}. {d.name}
                   </span>
                 </div>
-                <span className="text-[11px] font-black text-emerald-400 tabular-nums shrink-0">
+                <span className="text-[11px] font-black text-[var(--success)] tabular-nums shrink-0">
                   {formatToman(d.total)}
                 </span>
               </div>
@@ -501,7 +501,7 @@ export function ReportsPage() {
                 <td className="py-3 px-2">{d.label}</td>
                 <td className="py-3 px-2 tabular-nums">{formatFaNumber(d.messages)}</td>
                 <td className="py-3 px-2 tabular-nums">{formatFaNumber(d.commands)}</td>
-                <td className="py-3 px-2 text-emerald-400 tabular-nums">
+                <td className="py-3 px-2 text-[var(--success)] tabular-nums">
                   +{formatFaNumber(d.newFollowers)}
                 </td>
                 <td className="py-3 px-2 font-bold text-[var(--accent-ink)] tabular-nums">

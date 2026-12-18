@@ -59,7 +59,7 @@ export default function Panel() {
       <span className="text-[var(--accent-ink)]">{!state?'در انتظار وضعیت':!state.connected?'OBS متصل نیست':!state.browser?'فقط رابط اتوماسیون':!m?'دادهٔ سلامت نرسیده':m.reconnecting?'اتصال مجدد':m.live?'متصل · در حال پخش':'متصل · پخش خاموش'}</span>
       <button className={btn} onClick={()=>expand(!open)}>{open?'بستن کنترل‌ها':'کنترل و اتصال'}</button>
     </div>
-    {state?.warning && <p role="alert" className="text-amber-300">{state.warning}</p>}
+    {state?.warning && <p role="alert" className="text-[var(--accent-ink)]">{state.warning}</p>}
     {error && <p role="alert">{error}</p>}
     {open && <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">{metrics.map(([name,value])=><div key={name} className="rounded-xl bg-black/25 p-3">

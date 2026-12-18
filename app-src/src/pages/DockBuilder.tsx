@@ -102,7 +102,7 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
                 <li>۲. {guide==='OBS'?'از منوی Docks گزینهٔ Custom Browser Docks را بزنید.':'در چیدمان محیط کار، یک پنل مرورگر وب اضافه کنید. اگر نسخهٔ شما پنل وب ندارد، داک را در پنجرهٔ مرورگر کنار برنامه بگذارید.'}
                   <div aria-hidden dir="ltr" className="mt-2 rounded-xl overflow-hidden border border-white/20 text-xs">
                     <div className="p-2 bg-white/10">{guide}　›　{guide==='OBS'?'Docks　›　Custom Browser Docks':'Layout　›　Web'}</div>
-                    <div className="flex gap-2 p-3"><span>Patogh</span><span className="flex-1 bg-black/50 text-amber-300 px-2 rounded">URL　••••••</span><span>✓</span></div>
+                    <div className="flex gap-2 p-3"><span>Patogh</span><span className="flex-1 bg-black/50 text-[var(--accent-ink)] px-2 rounded">URL　••••••</span><span>✓</span></div>
                   </div>
                 </li>
                 <li>۳. نام و لینک را وارد کنید، ذخیره کنید و داک را کنار پیش‌نمایش بگذارید. آن را به صحنهٔ پخش اضافه نکنید.</li>

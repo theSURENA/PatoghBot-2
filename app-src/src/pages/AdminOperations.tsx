@@ -199,7 +199,7 @@ export function ChannelOperations(){
     {data?.items.map(c=><div className="glass-panel p-4 space-y-3" key={c.id}>
       <div className="flex flex-wrap gap-3 items-center"><strong className="text-[var(--accent-ink)]"><bdi>{c.slug}</bdi></strong>
         <span>{c.plan==='free'?'رایگان':c.plan} {c.plan_expires_at?' تا '+time(c.plan_expires_at):''}</span>
-        {c.is_live&&<span className="text-emerald-400">زنده · {n(c.viewers)} بیننده · {c.title}</span>}</div>
+        {c.is_live&&<span className="text-[var(--success)]">زنده · {n(c.viewers)} بیننده · {c.title}</span>}</div>
       <p>{n(c.messages_today)} پیام امروز · {n(c.commands_count)} دستور · {n(c.timers_count)} تایمر</p>
       <p className="text-[var(--text-secondary)]">{c.kick_connected?'حساب متصل':'حساب قطع'} · {c.moderator_verified?'ماد تأیید شده':'ماد تأیید نشده'} · تلگرام {c.telegram_linked?'متصل':'قطع'} · دونوفا {c.donofa_configured?'تنظیم شده':'تنظیم نشده'}</p>
       <div className="flex flex-wrap gap-2">

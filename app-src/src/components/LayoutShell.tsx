@@ -197,7 +197,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('patogh:yalda-fal'))}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#2a0a16]/70 border border-rose-500/35 text-rose-100 hover:bg-[#360d1c]/85 transition-colors"
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold bg-[#2a0a16]/70 border border-[var(--danger-border)] text-[var(--danger)] hover:bg-[#360d1c]/85 transition-colors"
               title="فال حافظ شب یلدا"
             >
               <span className="text-sm leading-none">🍎</span>
@@ -286,7 +286,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 </span>
               )}
               {session.role === 'moderator' && (
-                <span className="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-[#8B7CF6]/15 border border-[#8B7CF6]/40 text-[#C4B5FD] text-[11px] font-semibold shrink-0">
+                <span className="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[11px] font-semibold shrink-0">
                   حالت مادریتور · <Bdi className="mr-1">{session.channel}</Bdi>
                 </span>
               )}
@@ -298,7 +298,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setPage('connections')}
-                  className="px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-400 text-[11px] font-semibold inline-flex items-center gap-1.5"
+                  className="px-2.5 py-1 rounded-full bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[var(--danger)] text-[11px] font-semibold inline-flex items-center gap-1.5"
                 >
                   <AlertTriangle className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">خطای اتصال ربات</span>
@@ -431,7 +431,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                     <button
                       type="button"
                       onClick={logout}
-                      className="w-full px-3 py-2 rounded-xl text-right hover:bg-rose-500/15 flex items-center gap-2 text-rose-400 mt-1 border-t border-[var(--border-subtle)] pt-2"
+                      className="w-full px-3 py-2 rounded-xl text-right hover:bg-[var(--danger-soft)] flex items-center gap-2 text-[var(--danger)] mt-1 border-t border-[var(--border-subtle)] pt-2"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                       خروج از حساب
@@ -492,7 +492,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                       setMobileMenuOpen(false);
                       window.dispatchEvent(new CustomEvent('patogh:yalda-fal'));
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-[#2a0a16]/70 border border-rose-500/35 text-rose-100"
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-[#2a0a16]/70 border border-[var(--danger-border)] text-[var(--danger)]"
                   >
                     <span className="text-sm leading-none">🍎</span>
                     <span>شب یلدای پاتوق</span>

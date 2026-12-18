@@ -80,7 +80,7 @@ export function FloatingNowPlayingWidget() {
             <button
               type="button"
               onClick={stopPlayback}
-              className="w-7 h-7 rounded-full hover:bg-rose-500/15 text-[var(--text-muted)] hover:text-rose-400 flex items-center justify-center shrink-0"
+              className="w-7 h-7 rounded-full hover:bg-[var(--danger-soft)] text-[var(--text-muted)] hover:text-[var(--danger)] flex items-center justify-center shrink-0"
               title="بستن و توقف پخش"
               aria-label="توقف کامل پخش"
             >
@@ -127,7 +127,7 @@ export function FloatingNowPlayingWidget() {
             <button
               type="button"
               onClick={stopPlayback}
-              className="glass-btn py-1.5 px-2 rounded-xl text-[11px] text-rose-400 hover:bg-rose-500/15"
+              className="glass-btn py-1.5 px-2 rounded-xl text-[11px] text-[var(--danger)] hover:bg-[var(--danger-soft)]"
               title="توقف کامل"
               aria-label="توقف کامل"
             >

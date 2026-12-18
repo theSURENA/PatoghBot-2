@@ -42,7 +42,7 @@ export default function StreamStatus() {
     <section className="glass-panel rounded-3xl p-4 text-sm space-y-3" aria-label="وضعیت استریم">
       <div className="flex flex-wrap justify-between items-center gap-3">
         <h3 className="font-bold">وضعیت استریم</h3>
-        <span className={s.live ? 'text-emerald-400' : 'text-[var(--text-muted)]'}>
+        <span className={s.live ? 'text-[var(--success)]' : 'text-[var(--text-muted)]'}>
           {!s.known ? 'در انتظار وضعیت' : s.live ? '● در حال پخش' : 'آفلاین'}
           {s.obsConnected ? ' · OBS متصل' : ' · OBS متصل نیست'}
         </span>
@@ -57,8 +57,8 @@ export default function StreamStatus() {
           </div>
         ))}
       </div>
-      {s.mismatch && <p role="alert" className="text-amber-300">{s.mismatch}</p>}
-      {s.warning && <p role="alert" className="text-amber-300">{s.warning}</p>}
+      {s.mismatch && <p role="alert" className="text-[var(--accent-ink)]">{s.mismatch}</p>}
+      {s.warning && <p role="alert" className="text-[var(--accent-ink)]">{s.warning}</p>}
     </section>
   );
 }

@@ -25,8 +25,8 @@ import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 
 const DONOFA_STATUS_INFO = {
-  connected: { label: 'متصل و همگام با دونوفا', tone: 'text-emerald-400' },
-  invalid_key: { label: 'کلید API دونوفا نامعتبر است (بدون پیشوند Api وارد کنید)', tone: 'text-rose-400' },
+  connected: { label: 'متصل و همگام با دونوفا', tone: 'text-[var(--success)]' },
+  invalid_key: { label: 'کلید API دونوفا نامعتبر است (بدون پیشوند Api وارد کنید)', tone: 'text-[var(--danger)]' },
   rate_limited: { label: 'تعداد درخواست‌ها موقتاً محدود شده؛ چند لحظه بعد تلاش کنید', tone: 'text-[#F5B544]' },
   goal_not_found: { label: 'هدف دونیت در حساب دونوفای شما پیدا نشد', tone: 'text-[#F5B544]' },
   pending: { label: 'در انتظار همگام‌سازی', tone: 'text-[var(--text-muted)]' },
@@ -251,7 +251,7 @@ export function DonationsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-              <Radio className="w-4 h-4 text-emerald-400" />
+              <Radio className="w-4 h-4 text-[var(--success)]" />
               دونیت‌های این استریم
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">

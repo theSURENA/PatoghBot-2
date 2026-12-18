@@ -350,7 +350,7 @@ export function TelegramMiniAppPage() {
             <div className="text-xs font-extrabold text-[var(--text-primary)] truncate flex items-center gap-1.5">
               <Bdi>@{session.channel}</Bdi>
               <span aria-hidden="true" className="text-[var(--text-muted)]">·</span>
-              <span className={streamMeta.isLive ? 'text-emerald-400' : 'text-[var(--text-muted)]'}>
+              <span className={streamMeta.isLive ? 'text-[var(--success)]' : 'text-[var(--text-muted)]'}>
                 {streamMeta.isLive ? 'زنده' : 'آفلاین'}
               </span>
             </div>
@@ -406,7 +406,7 @@ export function TelegramMiniAppPage() {
 
         {miniSyncing && <SurfaceState compact kind="loading" title="در حال همگام‌سازی…"/>}
         {miniSyncError && (
-          <div role="alert" className="glass-panel rounded-xl px-3.5 py-2.5 text-xs text-amber-200 border border-[#F5B544]/30 flex items-center justify-between gap-2">
+          <div role="alert" className="glass-panel rounded-xl px-3.5 py-2.5 text-xs text-[var(--accent-ink)] border border-[#F5B544]/30 flex items-center justify-between gap-2">
             <span>{miniSyncError}</span><button className="glass-btn px-3 rounded-full shrink-0" onClick={refreshMiniAppBootstrap}>تلاش دوباره</button>
             <button
               type="button"
@@ -436,7 +436,7 @@ export function TelegramMiniAppPage() {
                 <div className="flex items-center gap-2 text-xs text-[var(--text-secondary)] tabular-nums">
                   <span>{formatFaNumber(streamMeta.viewers)} بیننده</span>
                   <span aria-hidden="true">·</span>
-                  <span className={miniDataSource === 'live' ? 'text-emerald-400' : 'text-[var(--accent-ink)]'}>
+                  <span className={miniDataSource === 'live' ? 'text-[var(--success)]' : 'text-[var(--accent-ink)]'}>
                     {session.isDemo ? 'نمایشی' : miniSyncError ? 'قطع ارتباط' : miniDataSource === 'live' ? 'متصل' : 'پنل'}
                   </span>
                 </div>
@@ -523,18 +523,18 @@ export function TelegramMiniAppPage() {
                             {m.displayName}
                           </span>
                           {m.badges.includes('level') && m.level>0 &&
-                            <span className="text-[10px] font-bold text-amber-300">لول {m.level.toLocaleString('fa-IR')}</span>}
+                            <span className="text-[10px] font-bold text-[var(--accent-ink)]">لول {m.level.toLocaleString('fa-IR')}</span>}
                           {m.badges.includes('guest') && (
-                            <span className="text-[10px] font-bold text-[#C4B5FD]">· استریمر مهمان</span>
+                            <span className="text-[10px] font-bold text-[var(--accent-ink)]">· استریمر مهمان</span>
                           )}
                           {m.badges.includes('streamer') && (
                             <span className="text-[10px] font-bold text-[var(--accent-ink)]">· استریمر</span>
                           )}
                           {m.badges.includes('mod') && (
-                            <span className="text-[10px] font-bold text-emerald-400">· ماد</span>
+                            <span className="text-[10px] font-bold text-[var(--success)]">· ماد</span>
                           )}
                           {m.badges.includes('bot') && (
-                            <span className="text-[10px] font-bold text-amber-300">· بات</span>
+                            <span className="text-[10px] font-bold text-[var(--accent-ink)]">· بات</span>
                           )}
                         </div>
                         <span className="text-[10.5px] text-[var(--text-muted)] shrink-0 tabular-nums">
@@ -653,7 +653,7 @@ export function TelegramMiniAppPage() {
                   <div className="text-lg font-black text-[var(--accent-ink)] tabular-nums">
                     {formatFaNumber(streamMeta.viewers)}
                   </div>
-                  <div className="text-[10.5px] text-emerald-400 font-semibold">{streamMeta.viewersDelta}</div>
+                  <div className="text-[10.5px] text-[var(--success)] font-semibold">{streamMeta.viewersDelta}</div>
                 </div>
 
                 <div className="glass-panel rounded-2xl p-3 space-y-0.5">
@@ -867,7 +867,7 @@ export function TelegramMiniAppPage() {
                 </div>
                 <span
                   className={`text-xs font-bold shrink-0 ${
-                    raffle.active ? 'text-emerald-400' : 'text-[var(--text-muted)]'
+                    raffle.active ? 'text-[var(--success)]' : 'text-[var(--text-muted)]'
                   }`}
                 >
                   {raffle.active ? 'باز در چت' : 'پایان‌یافته'}
@@ -1123,7 +1123,7 @@ export function TelegramMiniAppPage() {
                   <span className="text-[var(--text-secondary)]">وضعیت دسترسی مدیریت در کانال</span>
                   <span
                     className={`font-bold inline-flex items-center gap-1 ${
-                      connections.botIsMod ? 'text-emerald-400' : 'text-amber-300'
+                      connections.botIsMod ? 'text-[var(--success)]' : 'text-[var(--accent-ink)]'
                     }`}
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
@@ -1141,7 +1141,7 @@ export function TelegramMiniAppPage() {
                   <span className="font-bold inline-flex items-center gap-1 text-[var(--text-primary)]">
                     {miniDataSource === 'live' ? (
                       <>
-                        <Wifi className="w-3.5 h-3.5 text-emerald-400" />
+                        <Wifi className="w-3.5 h-3.5 text-[var(--success)]" />
                         متصل به سرور زنده
                       </>
                     ) : (
@@ -1237,7 +1237,7 @@ export function TelegramMiniAppPage() {
                     timeoutChatUser(selectedMsg.username, 5);
                     setSelectedMsg(null);
                   }}
-                  className="glass-btn min-h-[48px] rounded-2xl text-xs font-bold text-amber-300 inline-flex items-center justify-center gap-2"
+                  className="glass-btn min-h-[48px] rounded-2xl text-xs font-bold text-[var(--accent-ink)] inline-flex items-center justify-center gap-2"
                 >
                   <ShieldAlert className="w-4 h-4" />
                   تایم‌اوت ۵ دقیقه
@@ -1249,7 +1249,7 @@ export function TelegramMiniAppPage() {
                     deleteChatMessage(selectedMsg.id);
                     setSelectedMsg(null);
                   }}
-                  className="glass-btn min-h-[48px] rounded-2xl text-xs font-bold text-rose-400 inline-flex items-center justify-center gap-2"
+                  className="glass-btn min-h-[48px] rounded-2xl text-xs font-bold text-[var(--danger)] inline-flex items-center justify-center gap-2"
                 >
                   <Trash2 className="w-4 h-4" />
                   حذف پیام

@@ -180,7 +180,7 @@ export function SupportGuidePage({readOnly = false}: {readOnly?: boolean}) {
                     className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                       tk.status === 'open'
                         ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                        : 'bg-emerald-500/15 text-emerald-400'
+                        : 'bg-[var(--success-soft)] text-[var(--success)]'
                     }`}
                   >
                     {tk.status === 'open' ? 'باز' : tk.status === 'closed' ? 'بسته' : 'پاسخ‌داده‌شده'}

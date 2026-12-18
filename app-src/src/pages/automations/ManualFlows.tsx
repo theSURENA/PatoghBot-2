@@ -88,7 +88,7 @@ export function ManualFlows(access: Access) {
             </button>
           </div>
           {error && (
-            <p role="alert" className="text-rose-300">
+            <p role="alert" className="text-[var(--danger)]">
               {error}
             </p>
           )}

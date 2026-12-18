@@ -47,7 +47,7 @@ export function TelegramPage() {
             اتصال به ربات تلگرام
           </h2>
           {telegramConfig.connected && (
-            <span className="text-xs font-semibold text-emerald-400 inline-flex items-center gap-1">
+            <span className="text-xs font-semibold text-[var(--success)] inline-flex items-center gap-1">
               <CheckCircle2 className="w-4 h-4" />
               متصل
             </span>

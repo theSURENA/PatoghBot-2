@@ -138,7 +138,7 @@ export function SupportChatWidget() {
 
           {/* Honest error surface if GEMINI_API_KEY missing or unreachable */}
           {errorMsg && (
-            <div className="rounded-xl p-2.5 bg-rose-500/12 border border-rose-500/35 text-[11px] text-rose-300 flex items-start gap-2 leading-5">
+            <div className="rounded-xl p-2.5 bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[11px] text-[var(--danger)] flex items-start gap-2 leading-5">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>

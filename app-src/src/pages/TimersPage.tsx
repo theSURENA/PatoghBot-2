@@ -146,7 +146,7 @@ export function TimersPage() {
                 </div>
 
                 {exists ? (
-                  <div className="text-[11px] text-emerald-400 font-semibold inline-flex items-center gap-1">
+                  <div className="text-[11px] text-[var(--success)] font-semibold inline-flex items-center gap-1">
                     <Check className="w-3.5 h-3.5" />
                     در فهرست تایمرهای شماست
                   </div>
@@ -287,7 +287,7 @@ export function TimersPage() {
                       <button
                         type="button"
                         onClick={() => void deleteTimer(tm.id)}
-                        className="p-2 rounded-xl hover:bg-rose-500/15 text-[var(--text-muted)] hover:text-rose-400"
+                        className="p-2 rounded-xl hover:bg-[var(--danger-soft)] text-[var(--text-muted)] hover:text-[var(--danger)]"
                         title="حذف تایمر"
                       >
                         <Trash2 className="w-4 h-4" />
