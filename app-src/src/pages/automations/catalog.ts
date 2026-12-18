@@ -21,57 +21,7 @@ export const statusText: Record<string, string> = {
   duplicate: 'تکراری',
 };
 export const root = '/api/automations/flows';
-// Preview/test mode: every automation screen stays open with local fictional
-// data. Nothing here touches a real channel or the server.
-const demoMode = () => { try { return localStorage.getItem('patogh_demo_session') === '1'; } catch { return false; } };
-const demoFlow = (id: number, name: string, type: string, text: string): Flow => ({
-  id, name, enabled: true, on: true, count: id * 3, size: 0, hasKey: false,
-  trigger: { type, text }, actions: [{ type: 'chat', text: 'درود {user}، خوش آمدی به پاتوق!' }],
-});
-let demoItems: Flow[] = [
-  demoFlow(1, 'خوش‌آمد دونیت نمایشی', 'donation', ''),
-  demoFlow(2, 'پاسخ فرمان نمایشی', 'command', '!درود'),
-  demoFlow(3, 'شروع پخش نمایشی', 'live', ''),
-];
-const demoRecipes: Recipe[] = [
-  ['welcome-donation','تشکر خودکار از حمایت',demoFlow(0,'تشکر از حمایت','donation','')],
-  ['first-message','خوش‌آمد اولین پیام',demoFlow(0,'خوش‌آمد تازه‌وارد','first','')],
-  ['live-start','اعلان شروع پخش',demoFlow(0,'شروع پخش','live','')],
-  ['follow-thanks','تشکر از فالو',demoFlow(0,'تشکر از فالو','follow','')],
-  ['raid-welcome','خوش‌آمد رید',demoFlow(0,'خوش‌آمد رید','raid','')],
-  ['song-change','اعلان تغییر آهنگ',demoFlow(0,'تغییر آهنگ','song','')],
-].map(([key,description,flow]:any)=>({key,description,flow:{...flow,id:undefined}}));
-let demoNextId = 100, demoRun = 0;
-const clone = (v:any)=>JSON.parse(JSON.stringify(v));
-async function demoApi<T>(path: string, body: any, method: string): Promise<T> {
-  const id = Number(path.match(/\/flows\/(\d+)/)?.[1] || 0);
-  if (path === root && method === 'GET')
-    return clone({ items: demoItems, recipes: demoRecipes, obs: true, telegram: true, donofa: true, reymit: true }) as T;
-  if (path === root && method === 'POST') {
-    const saved = { ...clone(body), id: body.id || demoNextId++, on: true, count: 0, size: 0, hasKey: false };
-    demoItems = [...demoItems.filter((x) => x.id !== saved.id), saved];
-    return { id: saved.id } as T;
-  }
-  if (path.startsWith(root + '/recipes/')) {
-    const recipe = demoRecipes.find((r) => r.key === path.split('/').pop());
-    const saved = { ...clone(recipe?.flow || demoFlow(0,'قالب نمایشی','manual','')), id: demoNextId++, recipe: recipe?.key, on: true, count: 0, size: 0 };
-    demoItems = [...demoItems, saved];
-    return { id: saved.id } as T;
-  }
-  if (path === root + '/import') return { draft: { ...clone(body), id: undefined, enabled: false } } as T;
-  if (path === root + '/preview')
-    return { trace: (body?.draft?.actions || []).map((a:any)=>({ label: a.type, ok: true, note: 'پیش‌نمایش نمایشی' })) } as T;
-  if (path === '/api/automations/buttons' || path.endsWith('/test')) return { run: ++demoRun } as T;
-  if (path.endsWith('/log'))
-    return { items: [{ id: Math.max(demoRun,1), status: 'done', created: Date.now(), trace: [{ label: 'chat', ok: true, note: 'اجرای نمایشی' }] }] } as T;
-  if (path.endsWith('/export')) return clone(demoItems.find((x)=>x.id===id) || {}) as T;
-  if (path.endsWith('/key')) { demoItems = demoItems.map((x)=>x.id===id?{...x,hasKey:true}:x); return { key: 'demo-preview-key' } as T; }
-  if (path.endsWith('/reset')) { demoItems = demoItems.map((x)=>x.id===id?{...x,count:0,size:0,on:true}:x); return {} as T; }
-  if (method === 'DELETE') { demoItems = demoItems.filter((x)=>x.id!==id); return {} as T; }
-  return {} as T;
-}
 export async function api<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') {
-  if (demoMode()) return demoApi<T>(path, body, method);
   const r = await requestApi<T>(path, {
     method,
     body: body === undefined ? undefined : JSON.stringify(body),

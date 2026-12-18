@@ -115,8 +115,9 @@ function Slider({
 
 function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
   const { draft: c, edit, status, widget } = s;
-  const palette = (families.find((f) => f.slug === c.theme) || theme)[c.mode],
-    accent = c.accent === 'inherit' ? palette.accent : c.accent;
+  const paletteFamily = families.find((f) => f.slug === c.theme) || theme;
+  const palette = paletteFamily[c.mode === 'light' ? 'light' : 'dark'] || theme.dark,
+    accent = c.accent === 'inherit' || !c.accent ? palette.accent : c.accent;
   const select = (label: string, key: keyof Config, options: Record<string, string>) => (
     <label>
       {label}

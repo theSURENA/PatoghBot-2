@@ -95,7 +95,7 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-12 flex gap-3 flex-wrap">
             {['OBS','Meld Studio'].map(app=><GlassButton key={app} onClick={()=>openGuide(app)}>راهنمای تصویری {app}</GlassButton>)}
-            {guide && <dialog ref={d=>{if(d&&!d.open)d.showModal()}} onClose={()=>openGuide('')} dir="rtl" className="m-auto max-w-[94vw] w-[460px] rounded-3xl p-6 bg-[#191422] text-white backdrop:bg-black/70">
+            {guide && <dialog ref={d=>{if(d&&!d.open)d.showModal()}} onClose={()=>openGuide('')} dir="rtl" className="m-auto max-w-[94vw] w-[460px] rounded-3xl p-6 border border-[var(--glass-border-strong)] bg-[var(--bg-canvas)] text-[var(--text-primary)] backdrop:bg-black/70">
               <h2>نصب داک در {guide}</h2>
               <ol className="space-y-4 my-5 text-sm leading-7">
                 <li>۱. لینک خصوصی داک را از همین صفحه کپی کنید.</li>

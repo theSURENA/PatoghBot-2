@@ -58,7 +58,7 @@ export function BillingPage() {
           </GlassButton>
         </GlassCard>
 
-        <div className="glass-card p-5 flex flex-col justify-between gap-6 border-[#F5B544]/55 shadow-[0_24px_60px_-24px_rgba(245,181,68,0.45)]">
+        <div className="glass-card p-5 flex flex-col justify-between gap-5 border-[var(--accent-border)] shadow-[0_20px_50px_-24px_rgba(245,181,68,0.4)]">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-extrabold inline-flex items-center gap-2">

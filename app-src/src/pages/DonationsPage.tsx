@@ -27,8 +27,8 @@ import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimi
 const DONOFA_STATUS_INFO = {
   connected: { label: 'متصل و همگام با دونوفا', tone: 'text-[var(--success)]' },
   invalid_key: { label: 'کلید API دونوفا نامعتبر است (بدون پیشوند Api وارد کنید)', tone: 'text-[var(--danger)]' },
-  rate_limited: { label: 'تعداد درخواست‌ها موقتاً محدود شده؛ چند لحظه بعد تلاش کنید', tone: 'text-[#F5B544]' },
-  goal_not_found: { label: 'هدف دونیت در حساب دونوفای شما پیدا نشد', tone: 'text-[#F5B544]' },
+  rate_limited: { label: 'تعداد درخواست‌ها موقتاً محدود شده؛ چند لحظه بعد تلاش کنید', tone: 'text-[var(--accent-ink)]' },
+  goal_not_found: { label: 'هدف دونیت در حساب دونوفای شما پیدا نشد', tone: 'text-[var(--accent-ink)]' },
   pending: { label: 'در انتظار همگام‌سازی', tone: 'text-[var(--text-muted)]' },
 };
 

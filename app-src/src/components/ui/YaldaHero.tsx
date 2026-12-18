@@ -1,15 +1,12 @@
 import React from 'react';
 import { ArrowLeft, BookOpen } from 'lucide-react';
 import { usePatogh } from '../../context/PatoghContext';
-import fruitArtwork from '../../assets/yalda-still-life.webp';
 import './YaldaHero.css';
 
 const YALDA_NIGHT = Date.parse('2026-12-21T00:00:00+03:30');
 
 export function YaldaHero() {
   const { yaldaEnabled } = usePatogh();
-  // The existing, server-owned Yalda flag stays authoritative, including its
-  // Tehran cutoff and the administrator's choice. Only the greeting is local.
   const [now, setNow] = React.useState(Date.now);
   React.useEffect(() => {
     if (!yaldaEnabled) return;
@@ -39,9 +36,11 @@ export function YaldaHero() {
         <svg className="yalda-hero-arch" viewBox="0 0 360 280" fill="none" focusable="false">
           <path d="M48 272V144C48 70 130 45 180 8C230 45 312 70 312 144V272" stroke="currentColor" />
           <path d="M65 272V146C65 84 135 63 180 28C225 63 295 84 295 146V272" stroke="currentColor" opacity=".44" />
+          <circle cx="180" cy="152" r="46" stroke="currentColor" strokeOpacity="0.4" strokeDasharray="3 5" />
+          <circle cx="180" cy="152" r="24" stroke="currentColor" strokeOpacity="0.72" />
+          <path d="M180 120v64M148 152h64" stroke="currentColor" strokeOpacity="0.28" />
           <path d="M180 56v16m-8-8h16M91 118v12m-6-6h12M269 118v12m-6-6h12" stroke="currentColor" strokeLinecap="round" />
         </svg>
-        <img src={fruitArtwork} alt="" width={900} height={660} draggable={false} />
       </div>
     </section>
   );

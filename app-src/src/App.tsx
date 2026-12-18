@@ -83,7 +83,7 @@ function AppRouter() {
   }
 
   if(page==='miniapp'){
-    if(!session.isDemo && (!miniSession.channel || !hasActiveSession || !session.authenticated))
+    if(!miniSession.channel || !hasActiveSession || !session.authenticated || session.isDemo)
       return <div className="studio-mini studio-wait" dir="rtl"><SurfaceState kind={miniSession.error?'error':'empty'}
         title={miniSession.error || 'اتصال تلگرام لازم است'} onAction={()=>location.reload()}>
         در سایت از بخش اتصال‌ها، تلگرام را به کانال وصل کنید. سپس «اتاق کنترل» را از داخل ربات باز کنید.

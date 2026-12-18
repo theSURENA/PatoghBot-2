@@ -1,10 +1,12 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import { Inbox } from 'lucide-react';
+import { formatFaNumber } from '../../utils/formatters';
 
 export function GlassCard({
   children,
   className = '',
-  padding = 'p-5',
+  padding = 'p-4 sm:p-5',
 }: {
   children: React.ReactNode;
   className?: string;
@@ -22,7 +24,7 @@ export function AmberButton({
   return (
     <button
       type={type}
-      className={`amber-cta min-h-[42px] px-5 py-2.5 rounded-full font-bold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-45 disabled:pointer-events-none ${className}`.trim()}
+      className={`amber-cta min-h-[38px] px-4 py-2 rounded-full font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-45 disabled:pointer-events-none ${className}`.trim()}
       {...rest}
     >
       {children}
@@ -39,11 +41,82 @@ export function GlassButton({
   return (
     <button
       type={type}
-      className={`glass-btn min-h-[42px] px-4 py-2 rounded-full font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-45 disabled:pointer-events-none ${className}`.trim()}
+      className={`glass-btn min-h-[38px] px-3.5 py-2 rounded-full font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-45 disabled:pointer-events-none ${className}`.trim()}
       {...rest}
     >
       {children}
     </button>
+  );
+}
+
+export interface SegmentedTabItem<T extends string> {
+  id: T;
+  label: string;
+  count?: number;
+  icon?: React.ComponentType<{ className?: string }>;
+}
+
+export function SegmentedTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  layoutId,
+  ariaLabel = 'تب‌ها',
+  className = '',
+}: {
+  items: ReadonlyArray<SegmentedTabItem<T>>;
+  value: T;
+  onChange: (id: NoInfer<T>) => void;
+  layoutId: string;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  return (
+    <div role="tablist" aria-label={ariaLabel} className={`studio-tabs ${className}`.trim()}>
+      {items.map((item) => {
+        const Icon = item.icon;
+        const active = value === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(item.id)}
+          >
+            {active && (
+              <motion.span
+                layoutId={layoutId}
+                transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                className="studio-tab-pill"
+                aria-hidden="true"
+              />
+            )}
+            {Icon && <Icon className="w-3.5 h-3.5 relative z-10 shrink-0" />}
+            <span className="relative z-10">{item.label}</span>
+            {typeof item.count === 'number' && (
+              <span className="studio-tab-count relative z-10">{formatFaNumber(item.count)}</span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function StatusBadge({
+  tone = 'muted',
+  children,
+  className = '',
+}: {
+  tone?: 'accent' | 'success' | 'danger' | 'muted';
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <span data-tone={tone} className={`studio-badge ${className}`.trim()}>
+      {children}
+    </span>
   );
 }
 
@@ -61,8 +134,8 @@ export function EmptyState({
   onAction?: () => void;
 }) {
   return (
-    <div className="py-10 px-4 text-center flex flex-col items-center justify-center gap-3">
-      <div className="w-12 h-12 rounded-2xl glass-panel flex items-center justify-center text-[var(--accent-ink)]">
+    <div className="py-8 px-4 text-center flex flex-col items-center justify-center gap-3">
+      <div className="w-11 h-11 rounded-2xl glass-panel flex items-center justify-center text-[var(--accent-ink)]">
         <Icon className="w-5 h-5" />
       </div>
       <div className="space-y-1 max-w-sm">

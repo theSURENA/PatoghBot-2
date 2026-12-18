@@ -74,7 +74,7 @@ export function ManualFlows(access: Access) {
         dir="rtl"
         aria-label="فلوهای دستی"
         ref={dialog}
-        className="m-auto w-[90vw] max-w-sm max-h-[85vh] rounded-3xl border border-white/15 p-4 bg-[#191522] text-white shadow-2xl backdrop:bg-black/60"
+        className="m-auto w-[90vw] max-w-sm max-h-[85vh] rounded-3xl border border-[var(--glass-border-strong)] p-4 bg-[var(--bg-canvas)] text-[var(--text-primary)] shadow-2xl backdrop:bg-black/60"
       >
         <div className="flex flex-col gap-3 text-sm break-words">
           <div className="flex justify-between items-center gap-3">
@@ -82,7 +82,7 @@ export function ManualFlows(access: Access) {
             <button
               type="button"
               onClick={() => dialog.current?.close()}
-              className="min-h-[44px] text-[#ffc966] px-2"
+              className="min-h-[40px] text-[var(--accent-ink)] px-2"
             >
               {dock ? 'بازگشت به داک' : 'بازگشت به اتاق کنترل'}
             </button>
@@ -98,7 +98,7 @@ export function ManualFlows(access: Access) {
               <p>«{selection.name}» روی کانال اجرا شود؟</p>
               <button
                 type="button"
-                className="min-h-[44px] rounded-xl bg-[#F5B544] font-bold text-black"
+                className="min-h-[40px] rounded-xl bg-[var(--accent)] font-bold text-[var(--accent-on)]"
                 disabled={busy}
                 onClick={() => submit(selection)}
               >
@@ -136,7 +136,7 @@ export function ManualFlows(access: Access) {
           {!selection && (
             <button
               type="button"
-              className="min-h-[44px] text-[#ffc966]"
+              className="min-h-[40px] text-[var(--accent-ink)]"
               disabled={busy}
               onClick={() => submit()}
             >

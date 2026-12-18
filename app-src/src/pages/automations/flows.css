@@ -9,9 +9,9 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
-  --line: #ffffff1c;
-  --gold: #ffc966;
-  --frost: #ffffff08;
+  --line: var(--border-subtle);
+  --gold: var(--accent-ink);
+  --frost: var(--bg-glass);
 }
 .fl * {
   box-sizing: border-box;

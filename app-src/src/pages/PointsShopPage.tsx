@@ -608,7 +608,7 @@ export function PointsShopPage() {
       {/* Enlarged Fullscreen Leaderboard Modal */}
       {leaderboardModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-[#0c0a12]/70 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 studio-backdrop flex items-center justify-center p-4"
           onClick={() => setLeaderboardModalOpen(false)}
         >
           <div

@@ -10,7 +10,7 @@ import {
 import { KICK_OAUTH_START_URL } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
 import { Bdi } from '../components/ui/Bdi';
-import { GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { GlassButton, GlassCard, SegmentedTabs } from '../components/ui/GlassPrimitives';
 import { PatoghLogo } from '../components/ui/PatoghLogo';
 import { QrLogin } from '../components/QrLogin';
 
@@ -60,25 +60,17 @@ export function LoginPage() {
 
         {params.get('auth') === 'failed' && <p role="alert" className="glass-panel p-4 rounded-2xl text-sm">ورود کامل نشد. اتصال و دسترسی‌های حساب را بررسی کنید و دوباره تلاش کنید.</p>}
         {phone ? <GlassCard><QrLogin code={code} /></GlassCard> : <>
-        <div role="group" aria-label="روش ورود" className="glass-panel rounded-full p-1.5 grid grid-cols-2 gap-1">
-          <button
-            type="button"
-            onClick={() => setTab('streamer')}
-            className={`py-2 px-3 rounded-full text-xs font-semibold transition-colors ${
-              tab === 'streamer' ? 'amber-cta' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            استریمر و مادریتور
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('qr')}
-            className={`py-2 px-3 rounded-full text-xs font-semibold transition-colors ${
-              tab === 'qr' ? 'amber-cta' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            ورود با <Bdi>QR</Bdi> دسکتاپ
-          </button>
+        <div className="flex justify-center">
+          <SegmentedTabs
+            layoutId="login-method-tabs"
+            ariaLabel="روش ورود"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { id: 'streamer', label: 'استریمر و مادریتور' },
+              { id: 'qr', label: 'ورود با QR دسکتاپ' },
+            ]}
+          />
         </div>
 
         <GlassCard padding="p-6" className="space-y-5">

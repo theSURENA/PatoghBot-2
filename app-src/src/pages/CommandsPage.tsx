@@ -1,19 +1,20 @@
 import { CommandRoles, roleText } from '../components/CommandRoles';
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Check, Pencil, Plus, Search, Sparkles, Terminal, Trash2, X } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
 import type { BuiltinCommand, BuiltinGroup, CustomCommand } from '../types/patogh';
 import { formatFaNumber } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
-import { AmberButton, EmptyState, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, EmptyState, GlassButton, GlassCard, SegmentedTabs } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 const GROUP_LABELS: Record<BuiltinGroup, string> = {
-  market: 'بازار، ارز و ساعت',
-  stream: 'اطلاعات و مدیریت استریم',
+  market: 'بازار و ساعت',
+  stream: 'استریم',
   social: 'شبکه‌های اجتماعی',
-  points: 'سکه و رتبه‌بندی',
-  fun: 'سرگرمی و چت',
+  points: 'سکه و رتبه',
+  fun: 'سرگرمی',
 };
 
 const VARIABLE_CHIPS = [
@@ -36,7 +37,8 @@ export function CommandsPage() {
     updateBuiltinCommand,
   } = usePatogh();
 
-  const [tab, setTab] = useState<'custom' | 'builtin'>('custom');
+  const [tab, setTab] = useState<'builtin' | 'custom'>('builtin');
+  const [builtinGroup, setBuiltinGroup] = useState<'all' | BuiltinGroup>('all');
   const [search, setSearch] = useState('');
   const [trigger, setTrigger] = useState('');
   const [response, setResponse] = useState('');
@@ -141,44 +143,42 @@ export function CommandsPage() {
   }, [filteredBuiltin]);
 
   return (
-    <div className="space-y-6">
-      {/* Top tab & search bar */}
+    <div className="space-y-4">
+      {/* Unified segmented tab bar & compact search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="glass-panel rounded-full p-1 inline-flex items-center gap-1 self-start">
-          <button
-            type="button"
-            onClick={() => setTab('custom')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
-              tab === 'custom' ? 'amber-cta' : 'text-[var(--text-secondary)]'
-            }`}
-          >
-            دستورهای سفارشی ({formatFaNumber(customCommands.length)})
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('builtin')}
-            className={`px-4 py-2 rounded-full text-xs font-semibold transition-colors ${
-              tab === 'builtin' ? 'amber-cta' : 'text-[var(--text-secondary)]'
-            }`}
-          >
-            دستورهای بومی فارسی ({formatFaNumber(builtinCommands.length)})
-          </button>
-        </div>
+        <SegmentedTabs
+          layoutId="commands-main-tabs"
+          ariaLabel="دسته‌بندی دستورها"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { id: 'builtin', label: 'دستورهای بومی', count: builtinCommands.length },
+            { id: 'custom', label: 'دستورهای سفارشی', count: customCommands.length },
+          ]}
+        />
 
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-[var(--text-muted)] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="relative w-full sm:w-64">
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="جستجو بر اساس نام یا متن..."
-            className="glass-input w-full rounded-full pr-10 pl-4 py-2 text-xs"
+            className="glass-input w-full rounded-full pr-9 pl-4 py-1.5 text-xs"
           />
         </div>
       </div>
 
+      <AnimatePresence mode="wait" initial={false}>
       {tab === 'custom' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <motion.div
+          key="custom"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start"
+        >
           {/* Create form */}
           <GlassCard className="lg:col-span-5 space-y-4">
             <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]">
@@ -425,14 +425,37 @@ export function CommandsPage() {
               </div>
             )}
           </GlassCard>
-        </div>
+        </motion.div>
       ) : (
-        <div className="space-y-5">
-          {(Object.keys(GROUP_LABELS) as BuiltinGroup[]).map((groupKey) => {
-            const list = groupedBuiltin[groupKey];
-            if (list.length === 0) return null;
-            return (
-              <GlassCard key={groupKey} className="space-y-3.5">
+        <motion.div
+          key="builtin"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          className="space-y-4"
+        >
+          <SegmentedTabs
+            layoutId="commands-builtin-groups"
+            ariaLabel="گروه دستورهای بومی"
+            value={builtinGroup}
+            onChange={setBuiltinGroup}
+            items={[
+              { id: 'all', label: 'همه', count: filteredBuiltin.length },
+              ...(Object.keys(GROUP_LABELS) as BuiltinGroup[]).map((g) => ({
+                id: g,
+                label: GROUP_LABELS[g],
+                count: groupedBuiltin[g].length,
+              })),
+            ]}
+          />
+          {(Object.keys(GROUP_LABELS) as BuiltinGroup[])
+            .filter((g) => builtinGroup === 'all' || builtinGroup === g)
+            .map((groupKey) => {
+              const list = groupedBuiltin[groupKey];
+              if (list.length === 0) return null;
+              return (
+                <GlassCard key={groupKey} className="space-y-3">
                 <h2 className="text-sm font-extrabold text-[var(--accent-ink)]">
                   {GROUP_LABELS[groupKey]}
                 </h2>
@@ -571,8 +594,9 @@ export function CommandsPage() {
               </GlassCard>
             );
           })}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </div>
   );
 }

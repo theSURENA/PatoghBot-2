@@ -40,7 +40,7 @@ function TrackInfo({track}:{track:Track}){
 
 export function SongsPage(){
   const {session,showToast}=usePatogh();
-  const [board,set]=useState<Board|undefined>(()=>session.isDemo?{enabled:true,settings:{mode:'site',queue_cap:50,per_user_limit:3,user_cooldown_sec:0,max_duration_sec:600,skip_votes_needed:3},current:{id:1,audio_id:null,channel_title:'خوانندهٔ نمایشی',title:'آهنگ نمایشی پاتوق',requested_by:'pb_demo_01',duration_sec:214,status:'playing'},queue:[{id:2,audio_id:null,channel_title:'خوانندهٔ نمایشی',title:'قطعهٔ دوم نمایشی',requested_by:'pb_demo_02',duration_sec:187,status:'queued'},{id:3,audio_id:null,channel_title:'خوانندهٔ نمایشی',title:'قطعهٔ سوم نمایشی',requested_by:'pb_demo_03',duration_sec:201,status:'queued'}],history:[{id:4,audio_id:null,channel_title:'خوانندهٔ نمایشی',title:'قطعهٔ پخش‌شدهٔ نمایشی',requested_by:'pb_demo_04',duration_sec:176,status:'played'}],volume:80,paused:false,skip_votes:1,player:{active:true,kind:'demo'}}:undefined);
+  const [board,set]=useState<Board>();
   const [query,search]=useState('');
   const [error,fail]=useState('');
   const [busy,wait]=useState(false);
@@ -96,20 +96,7 @@ export function SongsPage(){
     const timer=setInterval(()=>{void read()},3500);
     return ()=>{clearInterval(timer);seq.current++};
   },[channel,playerId,revision,session.isDemo]);
-  async function write(path:string,body:any){
-    if(session.isDemo){ // preview: full page, local fictional queue only
-      set((b)=>{ if(!b)return b; const next={...b,settings:{...b.settings},queue:[...b.queue],history:[...b.history]};
-        if(path===''&&body?.query)next.queue.push({id:Date.now(),audio_id:null,channel_title:'درخواست نمایشی',title:String(body.query),requested_by:'pb_demo_01',duration_sec:180,status:'queued'});
-        else if(path==='/settings')next.settings={...next.settings,...Object.fromEntries(Object.entries(body).map(([k,v])=>[k,k==='mode'?v:Number(v)]))};
-        else if(path==='/reorder')next.queue=body.ids.map((id:number)=>next.queue.find(t=>t.id===id)).filter(Boolean);
-        else if(path.endsWith('/remove'))next.queue=next.queue.filter(t=>t.id!==Number(path.split('/')[1]));
-        else if(path==='/control'&&body.action==='pause')next.paused=true;
-        else if(path==='/control'&&body.action==='resume')next.paused=false;
-        else if(path==='/control'&&body.action==='volume')next.volume=Number(body.value);
-        else if(path==='/control'&&body.action==='skip'){if(next.current)next.history=[next.current,...next.history];next.current=next.queue.shift()||null;next.paused=false;}
-        return next; });
-      return true;
-    }
+  async function write(path:string,body:unknown){
     if(busy)return false;
     wait(true);
     const r=await requestApi<{url?:string;view?:Board}>('/api/songs'+path,{method:path==='/settings'?'PUT':'POST',body:JSON.stringify(body)});
@@ -118,6 +105,7 @@ export function SongsPage(){
     const view=normalizeBoard(r.data.view); if(view){seq.current++;set(view);}
     return true;
   }
+  if(session.isDemo)return <GlassCard>برای جست‌وجو و پخش Audius وارد حساب کانال شوید. بیننده‌ها با «!آهنگ نام آهنگ» درخواست می‌دهند.</GlassCard>;
   if(!board)return <SurfaceState kind={error?'error':'loading'} title={error||'در حال دریافت صف آهنگ…'} onAction={error?()=>reload(n=>n+1):undefined}/>;
   if(!board.enabled)return <SurfaceState title="صف آهنگ برای این کانال غیرفعال است."/>;
   const {settings,current,queue,paused}=board;
@@ -128,7 +116,7 @@ export function SongsPage(){
     [ids[index],ids[index+d]]=[ids[index+d],ids[index]];
     void write('/reorder',{ids});
   };
-  return <div className="studio-music space-y-4 text-sm leading-7">{session.isDemo&&<p className="glass-panel rounded-xl p-3">حالت پیش‌نمایش: صف و کنترل‌ها با دادهٔ نمایشی بازند و چیزی پخش یا ثبت نمی‌شود.</p>}
+  return <div className="studio-music space-y-4 text-sm leading-7">
     {error && <SurfaceState kind="error" title={error} onAction={()=>reload(n=>n+1)}/>}
     <GlassCard className="music-search space-y-4">
       <h2 className="flex items-center gap-2 font-bold"><span className="music-icon"><Music2 size={20}/></span> درخواست آهنگ</h2>

@@ -1,0 +1,6 @@
+{
+  "name": "PatoghBot",
+  "description": "پاتوق‌بات — اتاق کنترل استریم",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

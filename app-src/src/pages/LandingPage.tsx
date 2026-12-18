@@ -1,251 +1,616 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, ArrowUp, AudioLines, ChevronDown,
-  Coins, Heart, Menu, MessageSquare, Pin, Play, Radio, RotateCcw,
-  Send, Smartphone, Sparkles, X, Gamepad2, Ghost, Mic, Volume2,
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+} from 'motion/react';
+import {
+  Activity,
+  ArrowLeft,
+  ArrowUp,
+  ChevronDown,
+  Coins,
+  HeartHandshake,
+  Menu,
+  MessageSquare,
+  Radio,
+  Sparkles,
+  Terminal,
+  X,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
-import { YaldaHero } from '../components/ui/YaldaHero';
 import { PatoghLogo } from '../components/ui/PatoghLogo';
+import { YaldaHero } from '../components/ui/YaldaHero';
+import { PreviewWorkbench } from '../components/landing/PreviewWorkbench';
+import { CapabilitiesBento } from '../components/landing/CapabilitiesBento';
 import './landing.css';
-import { StreamIntro } from './StreamIntro';
 
-const questions = [
-  ['قبل از ورود چطور امتحانش کنم؟', 'همین‌جا یه پیام رو پین کن یا پاداش رو اجرا کن. این پیش‌نمایش به کانال واقعی وصل نیست.'],
-  ['چطور ربات رو به کانالم وصل کنم؟', 'با حساب استریم خودت وارد شو و دسترسی‌ها رو تأیید کن. بعد دستور مدیریت ربات رو از راهنمای اتصال کپی کن و توی چت کانالت بفرست تا ربات بتونه جواب بده.'],
-  ['برای دونیت باید سرویس جدیدی بسازم؟', 'اگه دونوفا یا ریمیت داری، کافیه از بخش اتصالات همون حساب رو به پاتوق‌بات وصل کنی.'],
+const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
+const ONBOARDING_STEPS = [
+  {
+    num: '۰۱',
+    title: 'اتصال حساب استریم',
+    copy: 'با یک‌بار تأیید دسترسی، حسابت بدون نیاز به ورود دوباره متصل می‌ماند.',
+  },
+  {
+    num: '۰۲',
+    title: 'فعال‌سازی ربات',
+    copy: 'دستور مدیریت را در چت کانال بفرست تا پاتوق‌بات پاسخ بدهد.',
+  },
+  {
+    num: '۰۳',
+    title: 'اتصال دونیت و تلگرام',
+    copy: 'کلید دونوفا یا ریمیت را وارد کن و اتاق کنترل را باز کن.',
+  },
 ];
 
-function jump(id: string) {
-  const target = document.getElementById(id);
-  target?.focus({ preventScroll: true });
-  target?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-}
+const FAQ_ITEMS = [
+  {
+    q: 'قبل از ورود چطور پاتوق‌بات را امتحان کنم؟',
+    a: 'در بخش پیش‌نمایش می‌توانی پیام پین کنی، دونیت آزمایشی ثبت کنی یا پاداش چنل‌پوینت را اجرا کنی. برای دیدن محیط کامل پنل هم نسخهٔ نمایشی آماده است.',
+  },
+  {
+    q: 'آیا راه‌اندازی اتاق کنترل و داک زمان‌بر است؟',
+    a: 'خیر. پس از ورود و فعال‌سازی ربات، لینک خصوصی داک و ابزارهای چت بلافاصله آمادهٔ استفاده هستند.',
+  },
+  {
+    q: 'برای اتصال دونیت باید سرویس جدیدی بسازم؟',
+    a: 'اگر دونوفا یا ریمیت داری، کافی است از بخش اتصالات کلید همان حساب را وارد کنی تا حمایت‌ها کنار چت نمایش داده شوند.',
+  },
+  {
+    q: 'مادریتورها هم به ربات دسترسی دارند؟',
+    a: 'بله. پس از معرفی مادریتور در پنل، آن‌ها می‌توانند از ابزارهای مدیریت ربات و همراه تلگرام استفاده کنند.',
+  },
+];
 
-function Chat() {
-  const [pinned, setPinned] = useState(false);
-  const messages = ['درود بچه‌ها!', 'بازی بعدی چیه؟', 'یه دست دیگه بریم؟'];
-  const faces = [Gamepad2, Ghost, Sparkles];
-  return <div className="lp-chat">
-    <div className="lp-row"><b><MessageSquare size={18}/>چت زنده</b><AudioLines size={18} aria-hidden="true"/></div>
-    {(pinned ? [1,0,2] : [0,1,2]).map(i => {
-      const Face = faces[i];
-      return <div key={i} className={i === 1 && pinned ? 'lp-message is-pinned' : 'lp-message'}>
-        <i data-face={i} aria-hidden="true"><Face size={16}/></i>{messages[i]}
-        {i === 1 && <button className="lp-pin" aria-pressed={pinned} onClick={() => setPinned(!pinned)}>
-          <Pin size={15} fill={pinned ? 'currentColor' : 'none'}/>{pinned ? 'برداشتن پین' : 'پین کن'}
-        </button>}
-      </div>;
-    })}
-  </div>;
-}
+const CONSOLE_CMDS = [
+  { cmd: '!دلار', reply: 'نرخ لحظه‌ای در چت ثبت می‌شود.' },
+  { cmd: '!فال', reply: 'یک بیت حافظ برای بیننده ارسال می‌شود.' },
+  { cmd: '!سکه', reply: 'موجودی سکهٔ بیننده نمایش داده می‌شود.' },
+  { cmd: '!قرعه', reply: 'ثبت‌نام قرعه‌کشی زنده فعال می‌شود.' },
+];
 
-function Goal() {
-  const [raised, setRaised] = useState(false);
-  return <div className="lp-goal">
-    <div className="lp-row"><b><Heart size={18}/>هدف دونیت</b><strong aria-live="polite">{raised ? '۸۰٪' : '۶۵٪'}</strong></div>
-    <div className="lp-track" aria-hidden="true"><i style={{transform: raised ? 'scaleX(.8)' : 'scaleX(.65)'}}/></div>
-    <div className="lp-row"><span>{raised ? 'حمایت آزمایشی' : 'میکروفون جدید'}</span>
-      <button onClick={() => setRaised(!raised)}>{raised ? <RotateCcw size={16}/> : <Heart size={16}/>}{raised ? 'از نو' : 'دونیت آزمایشی'}</button>
-    </div>
-  </div>;
-}
-
-// Only called by the play button. The visual reward also works without audio.
-function playChime() {
-  if (!window.AudioContext) return;
-  const audio = new AudioContext();
-  [523, 659, 784].forEach((frequency, i) => {
-    const tone = audio.createOscillator();
-    const gain = audio.createGain();
-    const start = audio.currentTime + i * .12;
-    tone.frequency.value = frequency;
-    gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(.055, start + .02);
-    gain.gain.exponentialRampToValueAtTime(.0001, start + .42);
-    tone.connect(gain).connect(audio.destination);
-    tone.start(start);
-    tone.stop(start + .45);
+function scrollToSection(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
   });
-  return audio;
 }
 
-function Reward() {
-  const [step, setStep] = useState(0);
-  const sound = useRef<AudioContext | undefined>(undefined);
-  useEffect(() => {
-    if (step === 0 || step === 3) return;
-    const timer = window.setTimeout(() => setStep(step + 1), 850);
-    return () => {
-      clearTimeout(timer);
-      // The chime finishes within the first step. Stop it on early navigation too.
-      void sound.current?.close();
-      sound.current = undefined;
-    };
-  }, [step]);
-  const labels = ['۵۰۰ سکه', 'سکه خرج شد', 'نمایش افکت', 'تشویق شدی!'];
-  function redeem() {
-    setStep(1);
-    try { sound.current = playChime(); } catch { /* Audio may be unavailable in embedded browsers. */ }
-  }
-  return <div className="lp-reward" data-step={step}>
-    <div className="lp-row"><b><Coins size={19}/>چنل‌پوینت</b><span aria-live="polite">{labels[step]}</span></div>
-    <div className="lp-row">
-      <div className="lp-bars" aria-hidden="true">
-        {[8,14,9,22,16,25,13,7,20,14,23,10,17,8,13].map((height,i) =>
-          <i key={i} style={{height, animationDelay: -i*.085+'s'}}/>)}
-        {step >= 2 && <Sparkles size={18}/>}
-      </div>
-      <button aria-label={step === 3 ? 'تکرار پاداش با صدا' : 'اجرای پاداش با صدا'} disabled={step === 1 || step === 2} onClick={redeem}>
-        {step === 3 ? <RotateCcw size={15}/> : <Play size={15}/>}{step === 3 ? 'تکرار' : 'اجرای پاداش'}<Volume2 size={15}/>
-      </button>
-    </div>
-  </div>;
-}
+function HeroConsole({ onExplore }: { onExplore: () => void }) {
+  const shouldReduceMotion = useReducedMotion();
+  const [selectedCmd, setSelectedCmd] = useState(0);
 
-const chapters = [
-  { label: 'چت', title: 'پیام مهم گم نمی‌شه.', copy: 'سؤال «بازی بعدی چیه؟» رو پین کن تا بالای چت بمونه.' },
-  { label: 'دونیت', title: 'دونوفا و ریمیت، کنار هم.', copy: 'یه دونیت آزمایشی بزن و ببین چقدر به میکروفون جدید نزدیک می‌شی.' },
-  { label: 'چنل‌پوینت', title: 'حالا نوبت بیننده‌هاست.', copy: 'با ۵۰۰ سکه، صدا و افکت تشویق رو امتحان کن.' },
-];
+  return (
+    <div className="lp-console" aria-label="نمای گرافیکی اتاق کنترل استریم">
+      <div className="lp-console-grid-bg" aria-hidden="true" />
+      <div className="lp-console-glow" aria-hidden="true" />
 
-function ControlRoom() {
-  const [active, select] = useState(0);
-
-  return <section className="lp-tour" id="lp-preview" aria-label="پیش‌نمایش اتاق کنترل" tabIndex={-1}>
-    <div className="lp-stage" data-active={active}>
-      <div className="lp-orbit" aria-hidden="true"/>
-      <div className="lp-roll">
-        <div className="lp-room">
-          <div className="lp-room-head lp-row">
-            <b><i aria-hidden="true"/>اتاق کنترل</b>
-            <span>پیش‌نمایش تعاملی</span>
-          </div>
-          <div className="lp-grid"><Chat/><Goal/><Reward/></div>
+      {/* Top console chrome */}
+      <div className="lp-console-top">
+        <div className="lp-console-status">
+          <span className="lp-console-dot" aria-hidden="true" />
+          <span>اتاق کنترل · نمونه</span>
+        </div>
+        <div className="lp-console-signal" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
         </div>
       </div>
-      <div className="lp-chapters" role="group" aria-label="معرفی امکانات">
-        {chapters.map(({label}, index) => <button key={label} aria-pressed={active === index}
-          aria-controls="lp-caption" onClick={() => select(index)}>{label}</button>)}
+
+      {/* Main schematic row: mini chat + donation arc ring */}
+      <div className="lp-console-body">
+        <div className="lp-console-pane lp-console-chat">
+          <div className="lp-console-pane-head">
+            <MessageSquare size={13} aria-hidden="true" />
+            <span>جریان چت زنده</span>
+          </div>
+          <div className="lp-console-feed">
+            <div className="lp-console-msg">
+              <strong>بینندهٔ اول</strong>
+              <span>درود! صدای بازی عالیه</span>
+            </div>
+            <div className="lp-console-msg is-highlighted">
+              <strong>همراه کانال</strong>
+              <span>امشب قرعه‌کشی داریم؟</span>
+            </div>
+            <div className="lp-console-msg">
+              <strong>عضو پاتوق</strong>
+              <span dir="ltr" className="lp-console-cmd-tag">{CONSOLE_CMDS[selectedCmd].cmd}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="lp-console-side">
+          <div className="lp-console-pane lp-console-gauge">
+            <svg viewBox="0 0 88 88" className="lp-console-ring" aria-hidden="true">
+              <defs>
+                <linearGradient id="lpRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#ffe2a6" />
+                  <stop offset="100%" stopColor="#f5b544" />
+                </linearGradient>
+              </defs>
+              <circle cx="44" cy="44" r="35" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
+              <motion.circle
+                cx="44"
+                cy="44"
+                r="35"
+                fill="none"
+                stroke="url(#lpRingGrad)"
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray="220"
+                initial={shouldReduceMotion ? { strokeDashoffset: 77 } : { strokeDashoffset: 220 }}
+                animate={{ strokeDashoffset: 77 }}
+                transition={{ duration: 0.9, delay: 0.25, ease: EASE }}
+                transform="rotate(-90 44 44)"
+              />
+            </svg>
+            <div className="lp-console-ring-label">
+              <strong className="tabular-nums">۶۵٪</strong>
+              <span>هدف دونیت</span>
+            </div>
+          </div>
+
+          <div className="lp-console-pane lp-console-meter">
+            <div className="lp-console-pane-head">
+              <Activity size={13} aria-hidden="true" />
+              <span>نبض تعامل</span>
+            </div>
+            <div className="lp-console-bars" aria-hidden="true">
+              {[42, 68, 52, 86, 62, 92, 58, 76].map((h, i) => (
+                <motion.span
+                  key={i}
+                  style={{ height: `${h}%` }}
+                  animate={
+                    shouldReduceMotion
+                      ? undefined
+                      : { scaleY: [0.6, 1, 0.72, 0.94, 0.6] }
+                  }
+                  transition={{
+                    duration: 2.2 + (i % 3) * 0.4,
+                    repeat: Infinity,
+                    delay: i * 0.12,
+                    ease: 'easeInOut',
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
-      <div id="lp-caption" aria-live="polite" aria-atomic="true">
-        <h2 key={active}>{chapters[active].title}</h2>
-        <p>{chapters[active].copy}</p>
+
+      {/* Interactive quick-command rail */}
+      <div className="lp-console-cmd-bar">
+        <div className="lp-console-chips" role="group" aria-label="پیش‌نمایش دستورها">
+          {CONSOLE_CMDS.map((item, idx) => (
+            <button
+              key={item.cmd}
+              type="button"
+              aria-pressed={selectedCmd === idx}
+              onClick={() => setSelectedCmd(idx)}
+            >
+              <Terminal size={11} aria-hidden="true" />
+              <span>{item.cmd}</span>
+            </button>
+          ))}
+        </div>
+        <div className="lp-console-reply">
+          <Sparkles size={12} aria-hidden="true" />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={CONSOLE_CMDS[selectedCmd].cmd}
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 3 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -3 }}
+              transition={{ duration: 0.16, ease: EASE }}
+            >
+              {CONSOLE_CMDS[selectedCmd].reply}
+            </motion.span>
+          </AnimatePresence>
+        </div>
+      </div>
+
+      {/* Bottom micro metrics & jump action */}
+      <div className="lp-console-foot">
+        <div className="lp-console-pills">
+          <span>
+            <HeartHandshake size={12} aria-hidden="true" />
+            دونوفا و ریمیت
+          </span>
+          <span>
+            <Coins size={12} aria-hidden="true" />
+            چنل‌پوینت
+          </span>
+          <span>
+            <Radio size={12} aria-hidden="true" />
+            داک OBS
+          </span>
+        </div>
+        <button type="button" onClick={onExplore} className="lp-console-jump">
+          امتحان کن
+          <ChevronDown size={13} aria-hidden="true" />
+        </button>
       </div>
     </div>
-  </section>;
+  );
 }
 
-const slides = [
-  { icon: Smartphone, name: 'همراه تلگرام', title: 'از گوشی هم کنترل کن.', lines: ['شروع پخش زنده', 'دریافت اعلان دونیت', 'پاسخ از مینی‌اپ'] },
-  { icon: MessageSquare, name: 'اتاق کنترل', title: 'گفت‌وگو را دنبال کن.', lines: ['پیام تازه در چت', 'پین پرسش مهم', 'پاسخ از اتاق کنترل'] },
-  { icon: Heart, name: 'حمایت مالی', title: 'حمایت‌ها را یک‌جا ببین.', lines: ['اتصال دونوفا و ریمیت', 'رسیدن به ۸۰٪ هدف', 'تشکر خودکار در چت'] },
-  { icon: Coins, name: 'چنل‌پوینت', title: 'به چت نقش بده.', lines: ['انتخاب پاداش', 'خرج سکه بیننده', 'اجرای زنجیرهٔ واکنش‌ها'] },
-  { icon: Radio, name: 'داک خصوصی', title: 'کنار تصویر بمان.', lines: ['چیدمان دلخواه', 'چت و اتفاقات استریم', 'نمایش در OBS و Meld Studio'] },
-];
-function Companion() {
-  const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(() => typeof matchMedia === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const ref = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (paused) return;
-    let timer: number;
-    const observer = new IntersectionObserver(([entry]) => {
-      clearInterval(timer);
-      if (entry.isIntersecting) timer = window.setInterval(() => {
-        if (!document.hidden) setIndex(i => (i+1) % slides.length);
-      }, 4600);
-    });
-    observer.observe(ref.current!);
-    return () => { observer.disconnect(); clearInterval(timer); };
-  }, [paused]);
-  const slide = slides[index];
-  return <section ref={ref} className="lp-companion" aria-label="تور امکانات">
-    <div>
-      <b><slide.icon size={19}/>{slide.name}</b>
-      <h2>{slide.title}</h2>
-      <div className="lp-steps">
-        {slides.map((s,i) => <button key={s.name} aria-label={s.name} aria-pressed={index===i}
-          onClick={() => {setPaused(true); setIndex(i);}}><s.icon size={18}/></button>)}
-        <button aria-label={paused ? 'پخش تور' : 'توقف تور'} onClick={() => setPaused(!paused)}>{paused ? <Play size={16}/> : 'Ⅱ'}</button>
+function FaqAccordion() {
+  const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const shouldReduceMotion = useReducedMotion();
+
+  return (
+    <section className="lp-section lp-faq-section" id="lp-faq" aria-labelledby="lp-faq-title" tabIndex={-1}>
+      <motion.div
+        className="lp-section-head lp-section-head-compact"
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.3 }}
+        transition={{ duration: 0.44, ease: EASE }}
+      >
+        <p className="lp-eyebrow">پاسخ‌های کوتاه</p>
+        <h2 id="lp-faq-title">پرسش‌های متداول</h2>
+      </motion.div>
+
+      <div className="lp-faq-list">
+        {FAQ_ITEMS.map((item, i) => {
+          const isOpen = openIndex === i;
+          return (
+            <div key={item.q} className="lp-faq-item">
+              <button
+                type="button"
+                className="lp-faq-trigger"
+                aria-expanded={isOpen}
+                onClick={() => setOpenIndex(isOpen ? null : i)}
+              >
+                <span>{item.q}</span>
+                <motion.span
+                  className="lp-faq-chevron"
+                  animate={{ rotate: isOpen ? 180 : 0 }}
+                  transition={{ duration: 0.22, ease: EASE }}
+                >
+                  <ChevronDown size={17} aria-hidden="true" />
+                </motion.span>
+              </button>
+
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.div
+                    initial={shouldReduceMotion ? false : { height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={shouldReduceMotion ? undefined : { height: 0, opacity: 0 }}
+                    transition={{ duration: 0.24, ease: EASE }}
+                    style={{ overflow: 'hidden' }}
+                  >
+                    <p className="lp-faq-answer">{item.a}</p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          );
+        })}
       </div>
-    </div>
-    <div className="lp-phone" aria-label="پیش‌نمایش امکانات">
-      <div className="lp-row"><b><slide.icon size={18}/>{slide.name}</b><span>پیش‌نمایش</span></div>
-      {slide.lines.map((line,i) => <p key={line}><span>{(i+1).toLocaleString('fa-IR')}</span>{line}</p>)}
-    </div>
-  </section>;
+    </section>
+  );
 }
 
 export function LandingPage() {
   const { setPage, setPublicTab, hasActiveSession, enterDemoMode, setSupportChatOpen } = usePatogh();
-  const [menu, setMenu] = useState(false);
-  const header = useRef<HTMLElement>(null);
+  const shouldReduceMotion = useReducedMotion();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+
+  const { scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, { stiffness: 260, damping: 34, restDelta: 0.001 });
+
   useEffect(() => {
-    if (!menu) return;
-    const dismiss = (event: Event) => {
-      if (!header.current?.contains(event.target as Node)) setMenu(false);
+    if (!menuOpen) return;
+    const onOutside = (e: Event) => {
+      if (!headerRef.current?.contains(e.target as Node)) setMenuOpen(false);
     };
-    document.addEventListener('pointerdown', dismiss);
-    document.addEventListener('focusin', dismiss);
+    document.addEventListener('pointerdown', onOutside);
+    document.addEventListener('focusin', onOutside);
     return () => {
-      document.removeEventListener('pointerdown', dismiss);
-      document.removeEventListener('focusin', dismiss);
+      document.removeEventListener('pointerdown', onOutside);
+      document.removeEventListener('focusin', onOutside);
     };
-  }, [menu]);
-  const menuButton = useRef<HTMLButtonElement>(null);
-  const login = () => setPage(hasActiveSession ? 'dashboard' : 'login');
-  const cta = <button className="lp-cta" onClick={login}>
-    <span>{hasActiveSession ? 'داشبورد من' : 'ورود به پاتوق‌بات'}</span><ArrowLeft size={20}/>
-  </button>;
-  function visit(tab: Parameters<typeof setPublicTab>[0]) {
+  }, [menuOpen]);
+
+  const handleLogin = () => setPage(hasActiveSession ? 'dashboard' : 'login');
+
+  const visitPublic = (tab: Parameters<typeof setPublicTab>[0]) => {
+    setMenuOpen(false);
     setPublicTab(tab);
     setPage('public');
-  }
-  function go(id: string) { setMenu(false); jump(id); }
-  return <div className="lp" dir="rtl" id="lp-top" tabIndex={-1}>
-    <header ref={header} className="lp-header" onKeyDown={e => {
-      if (e.key === 'Escape' && menu) { setMenu(false); menuButton.current?.focus(); }
-    }}>
-      <button className="lp-brand" onClick={() => go('lp-top')}><PatoghLogo showBeta={false}/></button>
-      <button className="lp-menu" ref={menuButton} aria-controls="lp-nav" aria-expanded={menu} aria-label="منو"
-        onClick={() => setMenu(!menu)}>{menu ? <X/> : <Menu/>}</button>
-      <nav id="lp-nav" data-open={menu} aria-label="منوی اصلی">
-        <button onClick={() => go('lp-preview')}>پیش‌نمایش</button>
-        <button onClick={() => visit('guide')}>راهنما</button>
-        <button onClick={() => go('lp-faq')}>پرسش‌های متداول</button>
-        <button className="lp-mobile" onClick={() => { setMenu(false); setSupportChatOpen(true); }}>پشتیبانی</button>
-      </nav>
-      <button className="lp-login" onClick={login}>{hasActiveSession ? 'داشبورد' : 'ورود'}<ArrowLeft size={17}/></button>
-    </header>
-    <main>
-      <StreamIntro cta={cta} preview={() => go('lp-preview')}/>
-      <ControlRoom/>
-      <div className="lp-wrap">
-        <Companion/>
-        <YaldaHero/>
-        <section className="lp-faq" id="lp-faq" tabIndex={-1}>
-          <h2>پرسش‌های متداول</h2>
-          {questions.map(([q,a]) => <details key={q}>
-            <summary>{q}<ChevronDown size={19}/></summary><p>{a}</p>
-          </details>)}
+  };
+
+  const go = (id: string) => {
+    setMenuOpen(false);
+    scrollToSection(id);
+  };
+
+  return (
+    <div className="lp" dir="rtl" id="lp-top" tabIndex={-1}>
+      <div className="lp-ambient" aria-hidden="true" />
+
+      {/* Minimal 3-zone sticky top bar */}
+      <header
+        ref={headerRef}
+        className="lp-header"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && menuOpen) {
+            setMenuOpen(false);
+            menuBtnRef.current?.focus();
+          }
+        }}
+      >
+        <div className="lp-header-inner">
+          <button
+            type="button"
+            className="lp-brand"
+            onClick={() => go('lp-top')}
+            aria-label="پاتوق‌بات، بازگشت به بالا"
+          >
+            <PatoghLogo showBeta={false} size="sm" />
+          </button>
+
+          <nav className="lp-nav-desktop" aria-label="منوی اصلی">
+            <button type="button" onClick={() => go('lp-preview')}>پیش‌نمایش</button>
+            <button type="button" onClick={() => go('lp-features')}>امکانات</button>
+            <button type="button" onClick={() => visitPublic('guide')}>راهنما</button>
+            <button type="button" onClick={() => go('lp-faq')}>پرسش‌ها</button>
+          </nav>
+
+          <div className="lp-header-actions">
+            <button type="button" className="lp-header-cta" onClick={handleLogin}>
+              <span>{hasActiveSession ? 'داشبورد من' : 'ورود'}</span>
+              <ArrowLeft size={14} aria-hidden="true" />
+            </button>
+
+            <button
+              ref={menuBtnRef}
+              type="button"
+              className="lp-menu-toggle"
+              aria-expanded={menuOpen}
+              aria-controls="lp-mobile-nav"
+              aria-label={menuOpen ? 'بستن منو' : 'باز کردن منو'}
+              onClick={() => setMenuOpen((v) => !v)}
+            >
+              {menuOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
+          </div>
+        </div>
+
+        {!shouldReduceMotion && (
+          <motion.div className="lp-scroll-line" style={{ scaleX: smoothProgress }} aria-hidden="true" />
+        )}
+
+        <AnimatePresence>
+          {menuOpen && (
+            <motion.nav
+              id="lp-mobile-nav"
+              className="lp-nav-mobile"
+              aria-label="منوی موبایل"
+              initial={shouldReduceMotion ? false : { opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.18, ease: EASE }}
+            >
+              <button type="button" onClick={() => go('lp-preview')}>پیش‌نمایش</button>
+              <button type="button" onClick={() => go('lp-features')}>امکانات</button>
+              <button type="button" onClick={() => visitPublic('guide')}>راهنما</button>
+              <button type="button" onClick={() => go('lp-faq')}>پرسش‌ها</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setSupportChatOpen(true);
+                }}
+              >
+                پشتیبانی
+              </button>
+            </motion.nav>
+          )}
+        </AnimatePresence>
+      </header>
+
+      <main className="lp-main">
+        {/* Split Hero — Photo-free crafted liquid-glass console */}
+        <section className="lp-hero" aria-label="معرفی پاتوق‌بات">
+          <div className="lp-hero-grid">
+            <div className="lp-hero-copy">
+              <motion.p
+                className="lp-eyebrow lp-hero-eyebrow"
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.4, ease: EASE }}
+              >
+                پاتوق‌بات · ابزار یکپارچهٔ استریم
+              </motion.p>
+
+              <motion.h1
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: 0.05, ease: EASE }}
+              >
+                اتاق کنترل <span className="lp-hero-accent">استریم</span>
+              </motion.h1>
+
+              <motion.p
+                className="lp-hero-sub"
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.48, delay: 0.1, ease: EASE }}
+              >
+                درود! چت زنده، دونوفا و ریمیت، چنل‌پوینت و همراه تلگرام را در یک فضای آرام، سریع و کاملاً فارسی مدیریت کن.
+              </motion.p>
+
+              <motion.div
+                className="lp-hero-actions"
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.44, delay: 0.16, ease: EASE }}
+              >
+                <button type="button" className="lp-cta" onClick={handleLogin}>
+                  <span>{hasActiveSession ? 'رفتن به داشبورد' : 'ورود به پاتوق‌بات'}</span>
+                  <ArrowLeft size={16} aria-hidden="true" />
+                </button>
+
+                {!hasActiveSession ? (
+                  <button
+                    type="button"
+                    className="lp-text-action"
+                    onClick={() => enterDemoMode('cockpit')}
+                  >
+                    <span>نسخهٔ نمایشی</span>
+                    <ArrowLeft size={15} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="lp-text-action"
+                    onClick={() => go('lp-preview')}
+                  >
+                    <span>پیش‌نمایش تعاملی</span>
+                    <ChevronDown size={15} aria-hidden="true" />
+                  </button>
+                )}
+              </motion.div>
+
+              <motion.div
+                className="lp-hero-meta"
+                initial={shouldReduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.5, delay: 0.24, ease: EASE }}
+              >
+                <span>چت زنده</span>
+                <span aria-hidden="true">·</span>
+                <span>دونوفا و ریمیت</span>
+                <span aria-hidden="true">·</span>
+                <span>داک OBS و Meld</span>
+              </motion.div>
+            </div>
+
+            <motion.div
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 18, scale: 0.988 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.58, delay: 0.12, ease: EASE }}
+            >
+              <HeroConsole onExplore={() => go('lp-preview')} />
+            </motion.div>
+          </div>
         </section>
-      </div>
-      <section className="lp-end">
-        <h2>{hasActiveSession ? 'برگرد به داشبورد.' : 'اتاق کنترلت رو بساز.'}</h2>{cta}
-      </section>
-    </main>
-    <footer className="lp-wrap">
-      <button onClick={() => go('lp-top')}><ArrowUp size={18}/>پاتوق‌بات</button>
-      {!hasActiveSession && <button onClick={() => enterDemoMode('cockpit')}>نسخهٔ نمایشی</button>}
-      <button onClick={() => visit('docs')}>مستندات</button>
-      <button onClick={() => visit('status')}>وضعیت سرویس</button>
-      <button onClick={() => visit('leaderboard')}>لیدربورد</button>
-      <button onClick={() => visit('privacy')}>حریم خصوصی</button>
-      <button onClick={() => visit('terms')}>شرایط استفاده</button>
-      <button onClick={() => setSupportChatOpen(true)}>گفت‌وگو با پشتیبانی</button>
-      <button onClick={() => setPage('support')}>تماس و ثبت درخواست</button>
-      <small>© {new Date().getFullYear().toLocaleString('fa-IR',{useGrouping:false})} تیم پاتوق‌بات (PatoghBot Team) · همهٔ حقوق محفوظ است.</small>
-    </footer>
-  </div>;
+
+        <div className="lp-band-alt">
+          <PreviewWorkbench />
+        </div>
+
+        <CapabilitiesBento />
+
+        {/* Minimal 3-Step Onboarding Strip */}
+        <div className="lp-band-alt">
+          <section className="lp-section lp-steps-section" aria-labelledby="lp-steps-title">
+            <motion.div
+              className="lp-section-head lp-section-head-compact"
+              initial={shouldReduceMotion ? false : { opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.3 }}
+              transition={{ duration: 0.44, ease: EASE }}
+            >
+              <p className="lp-eyebrow">شروع سریع</p>
+              <h2 id="lp-steps-title">در سه گام آماده است.</h2>
+            </motion.div>
+
+            <ol className="lp-onboard-grid">
+              {ONBOARDING_STEPS.map((step, i) => (
+                <motion.li
+                  key={step.num}
+                  className="lp-onboard-item"
+                  initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.25 }}
+                  transition={{ duration: 0.44, delay: i * 0.06, ease: EASE }}
+                >
+                  <span className="lp-onboard-num tabular-nums">{step.num}</span>
+                  <h3>{step.title}</h3>
+                  <p>{step.copy}</p>
+                </motion.li>
+              ))}
+            </ol>
+          </section>
+        </div>
+
+        <div className="lp-yalda-wrap">
+          <YaldaHero />
+        </div>
+
+        <FaqAccordion />
+
+        {/* Compact Closing CTA */}
+        <section className="lp-closing" aria-label="شروع کار با پاتوق‌بات">
+          <motion.div
+            className="lp-closing-inner"
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{ duration: 0.48, ease: EASE }}
+          >
+            <h2>{hasActiveSession ? 'برگرد به اتاق کنترل.' : 'اتاق کنترلت را بساز.'}</h2>
+            <p>فضایی آرام و فارسی برای مدیریت چت، حمایت‌ها و پاداش‌های کانال تو.</p>
+            <div className="lp-hero-actions lp-closing-actions">
+              <button type="button" className="lp-cta" onClick={handleLogin}>
+                <span>{hasActiveSession ? 'رفتن به داشبورد' : 'ورود به پاتوق‌بات'}</span>
+                <ArrowLeft size={16} aria-hidden="true" />
+              </button>
+              {!hasActiveSession && (
+                <button
+                  type="button"
+                  className="lp-text-action"
+                  onClick={() => enterDemoMode('cockpit')}
+                >
+                  <span>مشاهدهٔ نسخهٔ نمایشی</span>
+                  <ArrowLeft size={15} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </motion.div>
+        </section>
+      </main>
+
+      <footer className="lp-footer">
+        <div className="lp-footer-inner">
+          <button type="button" className="lp-footer-top" onClick={() => go('lp-top')}>
+            <ArrowUp size={15} aria-hidden="true" />
+            <span>پاتوق‌بات</span>
+          </button>
+
+          <div className="lp-footer-links">
+            {!hasActiveSession && (
+              <button type="button" onClick={() => enterDemoMode('cockpit')}>نسخهٔ نمایشی</button>
+            )}
+            <button type="button" onClick={() => visitPublic('docs')}>مستندات</button>
+            <button type="button" onClick={() => visitPublic('status')}>وضعیت سرویس</button>
+            <button type="button" onClick={() => visitPublic('leaderboard')}>لیدربورد</button>
+            <button type="button" onClick={() => visitPublic('privacy')}>حریم خصوصی</button>
+            <button type="button" onClick={() => visitPublic('terms')}>شرایط استفاده</button>
+            <button type="button" onClick={() => setSupportChatOpen(true)}>پشتیبانی</button>
+            <button type="button" onClick={() => setPage('support')}>تماس و ثبت درخواست</button>
+          </div>
+
+          <small className="lp-footer-copy">
+            © {new Date().getFullYear().toLocaleString('fa-IR', { useGrouping: false })} تیم پاتوق‌بات (PatoghBot Team) · همهٔ حقوق محفوظ است.
+          </small>
+        </div>
+      </footer>
+    </div>
+  );
 }

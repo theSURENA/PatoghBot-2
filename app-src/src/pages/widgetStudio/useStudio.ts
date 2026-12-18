@@ -16,7 +16,14 @@ const same = (a: Config, b: Config) => JSON.stringify(a) === JSON.stringify(b);
 const message = (reason: string, fallback: string) => (/[آ-ی]/.test(reason || '') ? reason : fallback);
 
 export function useStudio(kind: string) {
-  const widget = registry.get(kind);
+  const widget = registry.get(kind) ?? registry.get('W00') ?? {
+    id: kind || 'W00',
+    title: 'ویجت',
+    category: 'عمومی',
+    width: 640,
+    height: 360,
+    portrait: [420, 640],
+  };
   const defaults: Config = settings(kind);
   const api = apiFor(kind);
   const [eventType, setEventType] = useState('follow');

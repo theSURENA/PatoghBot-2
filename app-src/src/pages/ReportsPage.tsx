@@ -19,7 +19,7 @@ import {
   formatToman,
 } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
-import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, SegmentedTabs } from '../components/ui/GlassPrimitives';
 
 type RangePreset = '7d' | '3d' | '1d';
 type ChartMetric = 'messages' | 'commands' | 'donationsTotal' | 'newFollowers';
@@ -28,14 +28,14 @@ const METRIC_META: Record<
   ChartMetric,
   { label: string; color: string; isCurrency?: boolean }
 > = {
-  messages: { label: 'پیام‌ها', color: 'linear-gradient(180deg, #FFC966, #F5B544)' },
-  commands: { label: 'اجرای دستورها', color: 'linear-gradient(180deg, #FFC966, #F5B544)' },
+  messages: { label: 'پیام‌ها', color: 'linear-gradient(180deg, #FFD382, #F5B544)' },
+  commands: { label: 'اجرای دستورها', color: 'linear-gradient(180deg, #B5AAFF, #7C6BF0)' },
   donationsTotal: {
     label: 'مجموع دونیت‌ها',
-    color: 'linear-gradient(180deg, #34D399, #10B981)',
+    color: 'linear-gradient(180deg, #5EEAD4, #10B981)',
     isCurrency: true,
   },
-  newFollowers: { label: 'فالوور جدید', color: 'linear-gradient(180deg, #60A5FA, #3B82F6)' },
+  newFollowers: { label: 'فالوور جدید', color: 'linear-gradient(180deg, #7DD3FC, #38BDF8)' },
 };
 
 export function ReportsPage() {
@@ -172,27 +172,17 @@ export function ReportsPage() {
     <div className="space-y-6">
       {/* Jalali Range Filter & CSV/JSON Export */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="glass-panel rounded-full p-1 inline-flex items-center gap-1 self-start">
-          <Calendar className="w-3.5 h-3.5 text-[var(--accent-ink)] mr-2.5" />
-          {(
-            [
-              { id: '7d', label: '۷ روز اخیر' },
-              { id: '3d', label: '۳ روز اخیر' },
-              { id: '1d', label: 'امروز' },
-            ] as const
-          ).map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              onClick={() => setRange(r.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold ${
-                range === r.id ? 'amber-cta' : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedTabs
+          layoutId="reports-range-tabs"
+          ariaLabel="بازه گزارش"
+          value={range}
+          onChange={setRange}
+          items={[
+            { id: '7d', label: '۷ روز اخیر', icon: Calendar },
+            { id: '3d', label: '۳ روز اخیر' },
+            { id: '1d', label: 'امروز' },
+          ]}
+        />
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
           <GlassButton onClick={handleDownloadJson} className="text-xs">
@@ -327,8 +317,8 @@ export function ReportsPage() {
                       style={{
                         width: `${pct}%`,
                         background: isPeak
-                          ? 'linear-gradient(90deg, #FFC966, #F5B544)'
-                          : 'linear-gradient(90deg, rgba(139,124,246,0.75), rgba(245,181,68,0.6))',
+                          ? 'linear-gradient(90deg, #FFD382, #F5B544)'
+                          : 'linear-gradient(90deg, rgba(124, 107, 240, 0.72), rgba(245, 181, 68, 0.48))',
                       }}
                     />
                   </div>

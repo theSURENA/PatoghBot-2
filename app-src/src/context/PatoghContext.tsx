@@ -647,7 +647,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     } else {
       root.classList.remove('dark');
     }
-    document.documentElement.dataset.palette = localStorage.getItem('patogh_palette') || 'studio';
+    document.documentElement.dataset.palette = 'studio';
+    window.localStorage.removeItem('patogh_palette');
     window.localStorage.setItem('patogh_theme', theme);
   }, [theme]);
 

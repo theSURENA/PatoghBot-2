@@ -324,7 +324,7 @@ export function TelegramMiniAppPage() {
   return (
     <div
       dir="rtl"
-      className="studio-mini dark w-full flex flex-col relative text-[var(--text-primary)] bg-[var(--bg-canvas)] selection:bg-[#F5B544] selection:text-[#1A1206]"
+      className="studio-mini dark w-full flex flex-col relative text-[var(--text-primary)] bg-[var(--bg-canvas)] selection:bg-[var(--accent)] selection:text-[var(--accent-on)]"
       style={miniAppThemeVars}
     >
       {/* Ambient Plum-Amber Backdrop inside Mini App */}
@@ -1186,7 +1186,7 @@ export function TelegramMiniAppPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-[#0c0a12]/70 backdrop-blur-md flex items-end justify-center"
+            className="fixed inset-0 z-50 studio-backdrop flex items-end justify-center"
             onClick={() => setSelectedMsg(null)}
           >
             <motion.div
@@ -1284,7 +1284,7 @@ export function TelegramMiniAppPage() {
                 {active && (
                   <span
                     aria-hidden="true"
-                    className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-[#F5B544]"
+                    className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-[var(--accent)]"
                   />
                 )}
                 <Icon className="w-5 h-5 shrink-0" />

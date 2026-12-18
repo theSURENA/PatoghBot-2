@@ -37,7 +37,7 @@ import type { AdminBroadcast } from '../types/patogh';
 import { formatFaNumber, formatToman } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
 import { PatoghLogo } from '../components/ui/PatoghLogo';
-import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, SegmentedTabs, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 type AdminTab =
@@ -290,20 +290,14 @@ export function AdminPanelPage() {
                 <h1 className="text-base sm:text-xl font-black text-[var(--text-primary)]">
                   مدیریت پاتوق‌بات
                 </h1>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold inline-flex items-center gap-1.5 ${
-                    adminDataSource === 'live'
-                      ? 'bg-[var(--success-soft)] border border-[var(--success-border)] text-[var(--success)]'
-                      : 'bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)]'
-                  }`}
-                >
+                <StatusBadge tone={adminDataSource === 'live' ? 'success' : 'accent'}>
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${
-                      adminDataSource === 'live' ? 'bg-[var(--success)]' : 'bg-[#F5B544]'
+                      adminDataSource === 'live' ? 'bg-[var(--success)]' : 'bg-[var(--accent)]'
                     }`}
                   />
                   {adminDataSource === 'live' ? 'متصل به سرور ادمین' : 'سرور ادمین پاسخ نداد'}
-                </span>
+                </StatusBadge>
               </div>
               <p className="text-xs text-[var(--text-secondary)]">
                 وضعیت کانال‌ها، سرویس‌ها و درخواست‌های پشتیبانی
@@ -362,33 +356,23 @@ export function AdminPanelPage() {
             </div>
           </div>
 
-          {/* Sub-navigation Tabs */}
-          <div className="admin-sections overflow-x-auto mt-4 pt-3 border-t border-[var(--border-subtle)] flex gap-1.5">
-            {ADMIN_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all ${
-                    active
-                      ? 'amber-cta'
-                      : 'glass-panel text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{tab.label}</span>
-                  {tab.id === 'support' && (adminOverview.openTickets || 0) + (adminOverview.newBugs || 0) > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-[var(--danger-soft)] text-[var(--danger)] text-[10px]">
-                      {formatFaNumber((adminOverview.openTickets || 0) + (adminOverview.newBugs || 0))}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+          {/* Unified Sub-navigation Tabs */}
+          <div className="mt-4 pt-3 border-t border-[var(--border-subtle)] overflow-x-auto">
+            <SegmentedTabs
+              layoutId="admin-main-tabs"
+              ariaLabel="بخش‌های مدیریت"
+              value={activeTab}
+              onChange={setActiveTab}
+              items={ADMIN_TABS.map((t) => ({
+                id: t.id,
+                label: t.label,
+                icon: t.icon,
+                count:
+                  t.id === 'support' && (adminOverview.openTickets || 0) + (adminOverview.newBugs || 0) > 0
+                    ? (adminOverview.openTickets || 0) + (adminOverview.newBugs || 0)
+                    : undefined,
+              }))}
+            />
           </div>
         </GlassCard>
 
@@ -504,21 +488,21 @@ export function AdminPanelPage() {
                             {formatFaNumber(srv.latencyMs)}ms
                           </Bdi>
                         )}
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        <StatusBadge
+                          tone={
                             srv.status === 'operational'
-                              ? 'bg-[var(--success-soft)] text-[var(--success)]'
+                              ? 'success'
                               : srv.status === 'degraded'
-                              ? 'bg-[#F5B544]/20 text-[#F5B544]'
-                              : 'bg-[var(--danger-soft)] text-[var(--danger)]'
-                          }`}
+                              ? 'accent'
+                              : 'danger'
+                          }
                         >
                           {srv.status === 'operational'
                             ? 'سالم'
                             : srv.status === 'degraded'
                             ? 'کندی جزئی'
                             : 'آفلاین'}
-                        </span>
+                        </StatusBadge>
                       </div>
                     </div>
                   ))}
@@ -808,8 +792,8 @@ export function AdminPanelPage() {
                 {!approvals ? <p>در حال بررسی…</p> : <>
                   <p>تأییدشده: {Number(approvals.verified||0).toLocaleString('fa-IR')} · در انتظار بررسی: {Number(approvals.pending_unknown||0).toLocaleString('fa-IR')} · تیک طلایی: {Number(approvals.manual_badges||0).toLocaleString('fa-IR')} · زنده الان: {Number(approvals.live_now||0).toLocaleString('fa-IR')}</p>
                   {approvals.ok
-                    ? <p className="text-emerald-400">ناسازگاری در تأییدها پیدا نشد.</p>
-                    : <p className="text-red-400">{approvals.issues?.length?.toLocaleString('fa-IR')} ناسازگاری: {approvals.issues?.map((i:any)=>i.slug).join('، ')}</p>}
+                    ? <p className="text-[var(--success)]">ناسازگاری در تأییدها پیدا نشد.</p>
+                    : <p className="text-[var(--danger)]">{approvals.issues?.length?.toLocaleString('fa-IR')} ناسازگاری: {approvals.issues?.map((i:any)=>i.slug).join('، ')}</p>}
                 </>}
               </div>
               {checking && <SurfaceState compact kind="loading" title="در حال بررسی کانال…"/>}

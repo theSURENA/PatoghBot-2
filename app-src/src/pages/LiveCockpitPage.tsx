@@ -463,7 +463,7 @@ export function LiveCockpitPage() {
                     <button
                       type="button"
                       onClick={() => timeoutChatUser(msg.username, 5)}
-                      className="p-1.5 rounded-lg hover:bg-[var(--bg-glass-strong)] text-[var(--text-muted)] hover:text-[#F5B544]"
+                      className="p-1.5 rounded-lg hover:bg-[var(--bg-glass-strong)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
                       title="تایم‌اوت ۵ دقیقه‌ای"
                     >
                       <Clock className="w-3.5 h-3.5" />

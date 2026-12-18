@@ -86,7 +86,7 @@ export function DashboardPage() {
           {connections.card.map((c) => <button key={c.id} type="button" onClick={() => setPage(c.id === 'telegram' ? 'telegram' : 'connections')}
             className="glass-panel rounded-2xl p-3 text-right space-y-1">
             <span className="flex items-center gap-2 text-xs font-bold">
-              <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full ${c.state === 'ok' ? 'bg-emerald-400' : c.state === 'warn' ? 'bg-amber-400' : c.state === 'down' ? 'bg-red-400' : 'bg-zinc-500'}`} />
+              <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full ${c.state === 'ok' ? 'bg-[var(--success)]' : c.state === 'warn' ? 'bg-[var(--accent)]' : c.state === 'down' ? 'bg-[var(--danger)]' : 'bg-[var(--text-muted)]'}`} />
               <Bdi>{c.title}</Bdi>
             </span>
             <span className="block text-[11px] text-[var(--text-secondary)] leading-5">{c.detail}</span>
@@ -222,7 +222,7 @@ export function DashboardPage() {
                   </div>
                   <div className="h-2.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#F5B544]"
+                      className="h-full rounded-full bg-[var(--accent)]"
                       style={{ width: `${pct}%` }}
                     />
                   </div>

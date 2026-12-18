@@ -557,7 +557,7 @@ export function RafflePollPage() {
                       onClick={() => updateRaffleConfig({ winnerCount: count })}
                       className={`w-7 h-7 rounded-lg text-xs font-extrabold transition-colors tabular-nums ${
                         raffle.winnerCount === count
-                          ? 'bg-[#F5B544] text-[#1A1206]'
+                          ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                           : 'glass-btn text-[var(--text-secondary)]'
                       }`}
                     >
