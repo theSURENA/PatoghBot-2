@@ -11,6 +11,8 @@ import { families } from './themes.mjs';
 import { welcome } from './welcome.mjs';
 
 export const registry = new Map([welcome, ...catalog].map((widget) => [widget.id, widget]));
+const countdown = registry.get('W17a');
+registry.set('W17e', { ...countdown, id: 'W17e', width: 900, legacy: true });
 export const theme = {
   slug: 'patogh-amber',
   name: 'شیشهٔ کهربایی',

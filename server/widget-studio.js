@@ -5,6 +5,7 @@ const db = require('./db');
 const { httpError } = require('./errors');
 const { rateLimit } = require('./ratelimit');
 const { seal, open, sealingActive } = require('./secrets');
+const { upgrade } = require('./widget-upgrade');
 const { migrate } = require('./widget-migration');
 const { createQueue, testEvent } = require('./widget-queue');
 const { registry, settings } = require('../public/widget-engine/registry.mjs');
@@ -322,6 +323,13 @@ function view(row) {
     updatedAt: row.updated_at,
     hasLink: !!row.token_hash,
     copyable: !!row.sealed_link && sealingActive(),
+    replacedKinds: db
+      .prepare(
+        `SELECT s.kind FROM widget_config_v1 a JOIN widget_sources s
+      ON s.id=a.source_id WHERE s.channel_id=? AND a.replaced=1 AND s.deleted_at IS NULL`,
+      )
+      .all(row.channel_id)
+      .map((item) => item.kind),
     feature_flags,
     inherited: inheritedTheme(row.channel_id),
     ...status(row.id),
@@ -339,6 +347,7 @@ studio.use((req, res, next) => {
 // Profile copies include only validated configuration. Tokens, media handles,
 // audience data, private snippets and service state never leave their account.
 function portable(kind, config) {
+  upgrade(kind, config);
   const clean = settings(kind, config, true);
   clean.customJs = '';
   clean.customCss = '';
@@ -388,6 +397,17 @@ studio.post('/profiles/import', ready, (req, res) => {
   if (added.includes('W45')) refreshProfile(req.channel.id);
   res.json({ added, kept });
 });
+// Rank by installed sources. Return only IDs, never channel data or counts.
+studio.get('/catalog/popular', ready, (req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT kind FROM widget_sources
+    WHERE deleted_at IS NULL AND token_hash IS NOT NULL AND last_seen IS NOT NULL
+    GROUP BY kind HAVING COUNT(*) >= 3 ORDER BY COUNT(*) DESC, kind LIMIT 12`,
+    )
+    .all();
+  res.json({ kinds: rows.map((r) => r.kind).filter((id) => registry.has(id) && !registry.get(id).legacy) });
+});
 studio.get('/diagnostics/health', ready, (req, res) => {
   const rows = db
     .prepare(
@@ -415,7 +435,7 @@ studio.use(
   (req, res, next) => {
     const { kind } = req.params;
     const channel = req.channel.id;
-    if (req.method === 'POST' && req.path === '/open') {
+    if (!registry.get(kind).legacy && req.method === 'POST' && req.path === '/open') {
       db.prepare(
         `INSERT INTO widget_sources(id,channel_id,kind,revision,config,updated_at)
       VALUES (?,?,?,1,?,?) ON CONFLICT(channel_id,kind) DO NOTHING`,
@@ -442,11 +462,16 @@ studio.get('/:kind/history', (req, res) => {
     versions: versions.map((v) => ({
       revision: v.revision,
       at: v.at,
-      config: settings(req.widget.kind, JSON.parse(v.config)),
+      config: restoredSettings(req.widget.kind, v.config),
     })),
   });
 });
 
+function restoredSettings(kind, raw) {
+  const config = JSON.parse(raw);
+  upgrade(kind, config);
+  return settings(kind, config);
+}
 function checkRevision(req) {
   if (req.body.revision !== req.widget.revision)
     throw httpError(409, 'نسخهٔ دیگری ذخیره شده است. تغییرات را بررسی کنید.');
@@ -625,11 +650,7 @@ studio.post(
     const { id } = req.widget;
     const sample = testEvent(req.body.id);
     if (req.widget.kind !== 'W00') {
-      sample.actor.displayName = 'بینندهٔ نمونه';
       sample.kind = Object.hasOwn(alerts, req.body.event) ? req.body.event : 'follow';
-      sample.amount = { value: 120000, currency: 'IRT' };
-      sample.months = 3;
-      sample.count = 4;
     }
     const item = queue.enqueue(id, sample);
     pump(id);

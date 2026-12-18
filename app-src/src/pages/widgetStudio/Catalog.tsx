@@ -453,14 +453,12 @@ export function Special({ studio: s }: { studio: Studio }) {
     if (k !== 'W17') delete specific.timer;
     if (o.timer !== 'دوناتون')
       for (const key of ['extra', 'maxSeconds', 'addFollow', 'addSub', 'addCurrency']) delete specific[key];
-    if (o.timer !== 'افطار و سحر') for (const key of ['method', 'city', 'both']) delete specific[key];
     if (o.timer !== 'تمرکز و استراحت') for (const key of ['work', 'rest']) delete specific[key];
     if (o.timer !== 'کارها') delete specific.list;
     if (!['شمارش معکوس', 'دوناتون'].includes(o.timer))
       for (const key of ['seconds', 'finish', 'zeroSound']) delete specific[key];
     if (!['شمارش معکوس', 'دوناتون', 'کرنومتر', 'تمرکز و استراحت'].includes(o.timer)) delete specific.trigger;
-    if (o.trigger !== 'ساعت هدف' && !(o.timer === 'افطار و سحر' && o.method === 'دستی'))
-      delete specific.clock;
+    if (o.trigger !== 'ساعت هدف') delete specific.clock;
   }
   const step = (n: number) =>
     patch({ count: Math.max(k.startsWith('W05') ? -1e12 : 0, Math.min(1e12, o.count + n * (o.step || 1))) });
@@ -552,11 +550,6 @@ export function Special({ studio: s }: { studio: Studio }) {
         <button className="ws-button" onClick={() => patch({ draw: Math.floor(Math.random() * 1e9) })}>
           قرعهٔ تازه
         </button>
-      )}
-      {o.timer === 'افطار و سحر' && o.method !== 'دستی' && (
-        <small>
-          اوقات تقریبی با مختصات مرکز شهر محاسبه می‌شوند. برای کاربرد شرعی با تقویم محلی تطبیق دهید.
-        </small>
       )}
       {o.timer === 'کارها' &&
         o.list.split('\n').map(

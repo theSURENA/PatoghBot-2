@@ -1,6 +1,7 @@
 'use strict';
 const { chmodSync } = require('node:fs');
 const { randomUUID } = require('node:crypto');
+const { upgradeSources } = require('./widget-upgrade');
 const { installQueue } = require('./widget-queue');
 
 // Never change widget_instances or its credentials. A rollback normally
@@ -32,13 +33,15 @@ function installStats(db) {
 }
 function migrate(db) {
   if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='widget_schema'").get()) {
-    if (db.prepare('SELECT schema_version FROM widget_schema').get()?.schema_version !== 1)
-      throw Error('نسخهٔ پایگاه دادهٔ ویجت‌ها پشتیبانی نمی‌شود.');
-    if (!db.prepare("SELECT 1 FROM sqlite_master WHERE name='widget_alert_links'").get()) {
-      backup(db, 'statistics');
+    const version = db.prepare('SELECT schema_version FROM widget_schema').get()?.schema_version;
+    if (version === 2) return;
+    if (version !== 1) throw Error('نسخهٔ پایگاه دادهٔ ویجت‌ها پشتیبانی نمی‌شود.');
+    const snapshot = backup(db, 'upgrade');
+    db.transaction(() => {
       installStats(db);
-    }
-    return;
+      upgradeSources(db);
+    }).immediate();
+    return snapshot;
   }
   const snapshot = backup(db, 'before');
   db.transaction(() => {
@@ -58,13 +61,14 @@ function migrate(db) {
       );`);
     installQueue(db);
     installStats(db);
+    upgradeSources(db);
   }).immediate();
   return snapshot;
 }
 
 // Offline maintenance only. Preserve the latest data in a second snapshot.
 function rollback(db) {
-  if (db.prepare('SELECT schema_version FROM widget_schema').get().schema_version !== 1)
+  if (db.prepare('SELECT schema_version FROM widget_schema').get().schema_version !== 2)
     throw Error('نسخهٔ نادرست برای بازگشت.');
   const snapshot = backup(db, 'rollback');
   db.transaction(() =>
@@ -75,6 +79,7 @@ function rollback(db) {
     DROP TABLE IF EXISTS widget_history;
     DROP TABLE IF EXISTS widget_alert_links;
     DROP TABLE IF EXISTS widget_totals;
+    DROP TABLE widget_config_v1;
     DROP TABLE widget_sources;
     DROP TABLE widget_schema;
   `),

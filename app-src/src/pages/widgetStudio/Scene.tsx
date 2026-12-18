@@ -5,7 +5,7 @@ import { registry, settings, digits, type Layer } from './registry';
 import type { useStudio } from './useStudio';
 
 type Studio = ReturnType<typeof useStudio>;
-const sources = Array.from(registry.values()).filter((w: any) => w.id !== 'scene') as any[];
+const sources = Array.from(registry.values()).filter((w: any) => w.id !== 'scene' && !w.legacy) as any[];
 export function Scene({ studio: s }: { studio: Studio }) {
   const { draft: c, edit } = s,
     items = c.layers;

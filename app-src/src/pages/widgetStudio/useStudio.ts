@@ -60,7 +60,7 @@ export function useStudio(kind: string) {
       try {
         const stored = JSON.parse(localStorage.getItem('widget-draft:' + data.id) || 'null');
         if (stored?.config && !same(stored.config, data.config)) {
-          setDraft(stored.config);
+          setDraft(settings(kind, stored.config));
           if (stored.revision !== data.revision) setConflict(data);
           else setSaveError('پیش‌نویس ذخیره‌نشده را برگرداندیم.');
         }

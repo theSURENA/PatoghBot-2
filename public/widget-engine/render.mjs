@@ -102,7 +102,7 @@ function paint() {
   );
   if (model.empty && (config.autoHideWhenEmpty || !config.showEmptyState)) stage.hidden = true;
   $('strong').textContent = model.empty ? model.emptyLabel : model.title;
-  $('b').hidden = event?.source !== 'test';
+  if (demo) $('b').hidden = event?.source !== 'test';
   if (!(
     (kind.startsWith('W17') && config.options.timer !== 'کارها') ||
     (kind === 'W11' && config.options.start) ||
@@ -273,6 +273,16 @@ if (demo) {
     if (data.test) play(sample(data.eventType));
   });
 } else {
+  // A live connection check must never populate chat, goals, scene layers
+  // or custom code with preview data, including tests queued before upgrade.
+  const indicator = $('b');
+  document.body.append(indicator);
+  let checkTimeout;
+  function checkConnection() {
+    clearTimeout(checkTimeout);
+    indicator.hidden = !config.enabled;
+    checkTimeout = setTimeout(() => { indicator.hidden = true; }, 3000);
+  }
   // OBS can replace only the fragment without navigating away. Discard all
   // previous stream state before authenticating a different source.
   addEventListener('hashchange', () => location.reload());
@@ -285,6 +295,7 @@ if (demo) {
     attempt = 0,
     lastSeq = 0;
   function revoke() {
+    indicator.hidden = true;
     revoked = true;
     clearTimeout(schedule);
     clearTimeout(timer);
@@ -335,12 +346,14 @@ if (demo) {
     } else if (data.type === 'mute') {
       display.setMute(data.muted);
     } else if (data.type === 'skip') {
+      indicator.hidden = true;
       display.forward(null);
       stop();
     } else if (data.type === 'event') {
       if (!played.has(data.seq)) {
         display.setMute(data.muted);
-        play(data.event);
+        if (data.event.source === 'test') checkConnection();
+        else play(data.event);
         lastSeq = data.seq;
         played.add(lastSeq);
         if (played.size > 100) played.delete(played.values().next().value);
