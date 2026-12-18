@@ -46,6 +46,10 @@ export function SettingsPage() {
             <Settings className="w-4 h-4 text-[var(--accent-ink)]" />
             تنظیمات رفتار ربات در چت
           </div>
+          <p className="text-[11px] text-[var(--text-secondary)]">
+            خوش‌آمد و تشکر دونیت ساده اینجاست؛ برای واکنش‌های پیشرفته (صدا، اورلی، تلگرام) فقط از بخش
+            «اتوماسیون‌ها» استفاده کنید تا پیام تکراری ارسال نشود — قوانین قبلی هم خودکار به فلو تبدیل شده‌اند.
+          </p>
 
           <div className="space-y-3 text-xs">
             <div className="glass-panel rounded-xl px-3.5 py-2.5 flex items-center justify-between">

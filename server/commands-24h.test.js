@@ -73,7 +73,7 @@ async function replyOf(content, channelId = CHAN) {
 }
 
 test('دستورها با استریم خاموش جواب می‌دهند (سرگرمی دور سوم، وفاداری، ساعت و تاریخ)', async () => {
-  for (const cmd of ['!شعر', '!لطیفه', '!فال', '!شانس', '!ساعت', '!تاریخ', '!امتیاز', '!سطح', '!استریک']) {
+  for (const cmd of ['!شعر', '!لطیفه', '!فال', '!شانس', '!تاریخ', '!امتیاز', '!سطح', '!استریک']) {
     const replies = await replyOf(cmd);
     assert.equal(replies.length, 1, `${cmd} باید آفلاین هم جواب بدهد`);
     assert.ok(replies[0].length > 0);
@@ -115,10 +115,10 @@ test('دستور داخلی خاموش ساکت است و کلید live_rates و
 
   updateSettings(CHAN, { features: { live_rates: false } });
   assert.equal(getSettings(CHAN).features.live_rates, false);
-  assert.deepEqual(await replyOf('!ساعت'), []);
+  assert.deepEqual(await replyOf('!تاریخ'), []);
   assert.equal((await replyOf('!شعر')).length, 1, 'خاموش‌کردن نرخ‌ها نباید بقیه دستورها را ببندد');
   updateSettings(CHAN, { features: { live_rates: true } });
-  assert.equal((await replyOf('!ساعت')).length, 1);
+  assert.equal((await replyOf('!تاریخ')).length, 1);
 });
 
 test('خطای داخلی دستور سکوت نمی‌سازد: «در دسترس نیست» گفته می‌شود', async () => {

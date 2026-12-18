@@ -1,5 +1,5 @@
 // Live market rates for chat commands (!دلار !یورو !تتر !بیت‌کوین
-// !اتریوم !سکه !طلا !ارز). No API key needed, no self-HTTP: the bot
+// !اتریوم !نرخ‌سکه !طلا). No API key needed, no self-HTTP: the bot
 // process fetches the public sources directly, so commands keep working
 // while the PatoghBot website itself is down.
 //
@@ -128,7 +128,7 @@ function lineFor(items, id) {
   return line;
 }
 
-// kind: 'usd' | 'eur' | 'usdt' | 'btc' | 'eth' | 'coin' | 'gold' | 'fx'
+// kind: 'usd' | 'eur' | 'usdt' | 'btc' | 'eth' | 'coin'
 async function replyRate(kind) {
   try {
     const fetched = await fetchRateItems();
@@ -138,17 +138,11 @@ async function replyRate(kind) {
       const line = lineFor(items, kind);
       return line || `نرخ ${RATE_LABELS[kind]} فعلاً در دسترس نیست`;
     }
-    if (kind === 'gold') {
-      const line = lineFor(items, 'gold-18k');
-      return line || 'نرخ طلا فعلاً در دسترس نیست';
-    }
     if (kind === 'coin') {
       const parts = [lineFor(items, 'coin-emami'), lineFor(items, 'gold-18k')].filter(Boolean);
       return parts.length ? parts.join(' | ') : 'نرخ سکه و طلا فعلاً در دسترس نیست';
     }
-    // fx: compact summary of dollar, euro and emami coin.
-    const parts = [lineFor(items, 'usd'), lineFor(items, 'eur'), lineFor(items, 'coin-emami')].filter(Boolean);
-    return parts.length ? `نرخ بازار (تومان) — ${parts.join(' | ')}` : 'دریافت نرخ لحظه‌ای فعلاً ممکن نشد';
+    return 'دریافت نرخ لحظه‌ای فعلاً ممکن نشد';
   } catch {
     return 'دریافت نرخ لحظه‌ای فعلاً ممکن نشد؛ کمی بعد دوباره تلاش کنید.';
   }

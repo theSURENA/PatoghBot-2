@@ -68,11 +68,11 @@ const NOT_MOD_EXPLAIN_TEXT = 'هنوز مادریتورم نکرده‌ای — 
 const notModExplainedAt = new Map();
 
 const LOYALTY_COMMANDS = new Set([
-  'points', 'level', 'xp', 'streak', 'tickets', 'watchtime',
+  'points', 'level', 'streak', 'tickets', 'watchtime',
   'top', 'topxp', 'topstreak', 'topwatchtime', 'give', 'shop', 'buy', 'rank', 'gamble',
 ]);
 const RAFFLE_POLL_COMMANDS = new Set(['enter', 'vote', 'rafflecmd', 'pollcmd']);
-const LIVE_RATE_COMMANDS = new Set(['usd', 'eur', 'fx', 'coin', 'gold', 'usdt', 'btc', 'eth', 'weather', 'time', 'date']);
+const LIVE_RATE_COMMANDS = new Set(['usd', 'eur', 'coin', 'usdt', 'btc', 'eth', 'weather', 'date']);
 const SONG_COMMANDS = new Set(['songrequest', 'currentsong', 'songqueue', 'songskip', 'wrongsong', 'songpause', 'songresume', 'songvol', 'songstop']);
 const DROP_COMMANDS = new Set(['pdrops']);
 const PREDICTION_COMMANDS = new Set(['bet']);
@@ -86,18 +86,14 @@ const BUILTIN_CATALOG = [
   { key: 'weather', name: 'هوا', aliases: ['آب‌وهوا', 'ابوهوا', 'weather'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'وضعیت آب‌وهوای شهر دلخواه (پیش‌فرض تهران)', example: '!هوا تهران' },
   { key: 'usd', name: 'دلار', aliases: ['usd', 'dollar'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای دلار (تومان) از منبع بازار', example: '!دلار' },
   { key: 'eur', name: 'یورو', aliases: ['eur', 'euro'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای یورو (تومان) از منبع بازار', example: '!یورو' },
-  { key: 'fx', name: 'ارز', aliases: ['fx'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'خلاصه نرخ لحظه‌ای دلار، یورو و سکه', example: '!ارز' },
-  { key: 'coin', name: 'نرخ‌سکه', aliases: ['coin'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای سکه امامی و طلای ۱۸ عیار', example: '!نرخ‌سکه' },
-  { key: 'gold', name: 'طلا', aliases: ['gold'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای گرم طلای ۱۸ عیار (تومان)', example: '!طلا' },
+  { key: 'coin', name: 'نرخ‌سکه', aliases: ['coin', 'طلا', 'gold'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای سکه امامی و گرم طلای ۱۸ عیار', example: '!نرخ‌سکه' },
   { key: 'usdt', name: 'تتر', aliases: ['usdt', 'tether'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'نرخ لحظه‌ای تتر (تومان)', example: '!تتر' },
   { key: 'btc', name: 'بیت‌کوین', aliases: ['btc', 'bitcoin', 'بیتکوین'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'قیمت لحظه‌ای بیت‌کوین (تومان و دلار)', example: '!بیت‌کوین' },
   { key: 'eth', name: 'اتریوم', aliases: ['eth', 'ethereum'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'قیمت لحظه‌ای اتریوم (تومان و دلار)', example: '!اتریوم' },
-  { key: 'time', name: 'ساعت', aliases: ['time'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'ساعت فعلی ایران به وقت تهران', example: '!ساعت' },
   { key: 'date', name: 'تاریخ', aliases: ['date'], role: 'all', category: 'نرخ و آب‌وهوا', description: 'تاریخ شمسی امروز به وقت تهران', example: '!تاریخ' },
   { key: 'points', name: 'سکه', aliases: ['points'], role: 'all', category: 'وفاداری', description: 'سکه و استریک خودتان یا کاربر منشن‌شده', example: '!سکه @user' },
   { key: 'rank', name: 'رتبه', aliases: ['رنک', 'rank'], role: 'all', category: 'وفاداری', description: 'جایگاه فعلی شما در لیدربورد کانال', example: '!رتبه' },
-  { key: 'level', name: 'سطح', aliases: ['level'], role: 'all', category: 'وفاداری', description: 'سطح فعلی و XP مورد نیاز تا سطح بعد', example: '!سطح' },
-  { key: 'xp', name: 'تجربه', aliases: ['xp'], role: 'all', category: 'وفاداری', description: 'میزان XP و سطح کاربر', example: '!xp' },
+  { key: 'level', name: 'سطح', aliases: ['level', 'تجربه', 'xp'], role: 'all', category: 'وفاداری', description: 'سطح و تجربهٔ فعلی و XP مورد نیاز تا سطح بعد', example: '!سطح' },
   { key: 'streak', name: 'استریک', aliases: ['streak'], role: 'all', category: 'وفاداری', description: 'تعداد شب‌های پیاپی حضور در استریم', example: '!استریک' },
   { key: 'tickets', name: 'بلیت', aliases: ['tickets'], role: 'all', category: 'وفاداری', description: 'تعداد بلیت تماشای فعال در چت', example: '!بلیت' },
   { key: 'watchtime', name: 'تماشا', aliases: ['watchtime'], role: 'all', category: 'وفاداری', description: 'تخمین حضور فعال در چت استریم', example: '!تماشا' },
@@ -130,12 +126,12 @@ const BUILTIN_CATALOG = [
   { key: '8ball', name: '8ball', aliases: ['magicball','گوی','گوی‌جادویی'], role: 'all', category: 'تعامل و سرگرمی', description: 'پاسخ تصادفی به سؤال بله/خیر', example: '!8ball امشب می‌بریم؟' },
   { key: 'joke', name: 'لطیفه', aliases: ['جوک', 'joke'], role: 'all', category: 'تعامل و سرگرمی', description: 'جوک و لطیفه تصادفی استریم', example: '!لطیفه' },
   { key: 'riddle', name: 'معما', aliases: ['riddle'], role: 'all', category: 'تعامل و سرگرمی', description: 'طرح معما و پاسخ با !معما جواب', example: '!معما' },
-  { key: 'riddleAnswer', name: 'جواب', aliases: ['جواب', 'answer', 'پاسخ'], role: 'all', category: 'تعامل و سرگرمی', description: 'نمایش جواب معمای فعال کانال', example: '!جواب' },
+  { key: 'riddleAnswer', name: 'جواب', aliases: ['answer', 'پاسخ'], role: 'all', category: 'تعامل و سرگرمی', description: 'نمایش جواب معمای فعال کانال', example: '!جواب' },
   { key: 'trivia', name: 'تریویا', aliases: ['trivia'], role: 'all', category: 'تعامل و سرگرمی', description: 'سؤال اطلاعات عمومی؛ اولین جواب درست ۱۰ سکه می‌گیرد', example: '!تریویا' },
   { key: 'duel', name: 'دوئل', aliases: ['duel'], role: 'all', category: 'تعامل و سرگرمی', description: 'دوئل تصادفی با یک چتر دیگر', example: '!دوئل @user' },
   { key: 'rps', name: 'سنگ', aliases: ['rps'], role: 'all', category: 'تعامل و سرگرمی', description: 'سنگ، کاغذ، قیچی با ربات', example: '!سنگ سنگ' },
-  { key: 'roll', name: 'تاس', aliases: ['roll', 'تاس'], role: 'all', category: 'تعامل و سرگرمی', description: 'تاس تصادفی بین ۱ تا عدد دلخواه (پیش‌فرض ۱۰۰)', example: '!تاس 100' },
-  { key: 'gamble', name: 'شرط', aliases: ['gamble', 'شرط'], role: 'all', category: 'تعامل و سرگرمی', description: 'شرط سکه‌ای با تاس ۱ تا ۱۰۰ (حداکثر ۱۰۰۰)', example: '!شرط 10' },
+  { key: 'roll', name: 'تاس', aliases: ['roll'], role: 'all', category: 'تعامل و سرگرمی', description: 'تاس تصادفی بین ۱ تا عدد دلخواه (پیش‌فرض ۱۰۰)', example: '!تاس 100' },
+  { key: 'gamble', name: 'شرط', aliases: ['gamble'], role: 'all', category: 'تعامل و سرگرمی', description: 'شرط سکه‌ای با تاس ۱ تا ۱۰۰ (حداکثر ۱۰۰۰)', example: '!شرط 10' },
   { key: 'bug', name: 'باگ', aliases: ['bug', 'گزارش'], role: 'all', category: 'عمومی', description: 'گزارش باگ به تیم پاتوق‌بات با زمینه‌ی چت (برای هر بیننده)', example: '!باگ دستور دلار جواب نمی‌ده' },
   { key: 'user', name: 'کاربر', aliases: ['user', 'profile', 'پروفایل'], role: 'all', category: 'وفاداری', description: 'کارت پروفایل: سکه، رتبه، سطح و استریک', example: '!کاربر @user' },
   { key: 'songrequest', name: 'آهنگ', aliases: ['play', 'sr', 'درخواست‌آهنگ', 'درخواست'], role: 'all', category: 'صف آهنگ', description: 'درخواست صوتی از Audius با نام آهنگ', example: '!آهنگ نام خواننده نام آهنگ' },
@@ -821,14 +817,11 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
   if (['addcom', 'editcom', 'delcom'].includes(command)) {
     return handleCustomComCommand(channelId, sender, settings, command, args);
   }
-  if (['usd', 'eur', 'fx', 'coin', 'gold', 'usdt', 'btc', 'eth'].includes(command)) {
+  if (['usd', 'eur', 'coin', 'usdt', 'btc', 'eth'].includes(command)) {
     return rates.replyRate(command);
   }
   if (command === 'weather') {
     return weather.replyWeather(args.join(' '));
-  }
-  if (command === 'time') {
-    return `ساعت به وقت تهران: ${liveData.tehranTimeText()}`;
   }
   if (command === 'date') {
     return `تاریخ امروز (تهران): ${liveData.tehranDateText()}`;
@@ -861,12 +854,10 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
   if (command === 'quote') {
     return QUOTES[crypto.randomInt(QUOTES.length)];
   }
-  if (command === 'level' || command === 'xp') {
+  if (command === 'level') {
     const experience = user?.experience || 0;
     const level = points.levelOf(experience);
-    return command === 'level'
-      ? `@${sender.username} سطح ${level} | تجربه ${experience}/${level * 100} XP`
-      : `@${sender.username} تجربه: ${experience} XP | سطح ${level} | تا سطح بعد ${level * 100 - experience} XP`;
+    return `@${sender.username} سطح ${level} | تجربه ${experience} XP | تا سطح بعد ${level * 100 - experience} XP`;
   }
   if (command === 'points') {
     const target = String(args[0] || '').replace(/^@/, '').replace(/[^a-z0-9_]/gi, '').slice(0, 30);

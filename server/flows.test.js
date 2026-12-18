@@ -190,7 +190,7 @@ test('structured webhook, random actions, portable templates and local destinati
 });
 test('all Persian recipes save on a second channel and preview without effects', () => {
   const recipes = require('./flows/recipes');
-  assert.equal(recipes.length, 11);
+  assert.equal(recipes.length, 17);
   for (const { flow } of recipes) {
     const id = f.save(c + 1, flow);
     assert.ok(f.preview(c + 1, id, { amount: 200000, viewers: 12, uid: c + 1 }, actions).length);
@@ -222,7 +222,7 @@ test('owner API save, reopen, dry run, execution, history, export and second acc
   };
   const request = client(c);
   const catalog = await request();
-  assert.equal(new Set(catalog.recipes.map((recipe) => recipe.key)).size, 11);
+  assert.equal(new Set(catalog.recipes.map((recipe) => recipe.key)).size, 17);
   assert.equal((await request('/recipes/missing', {})).status, 400);
   const activate = (api) => api('/recipes/hype', { enabled: false, actions: [{ type: 'reset' }] });
   const first = await activate(request);

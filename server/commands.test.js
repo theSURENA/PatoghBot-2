@@ -135,8 +135,8 @@ test('XP levels and separate leaderboards report channel-scoped data', async () 
   await bot.runCommand(501, viewer, '!topstreak');
   await bot.runCommand(501, viewer, '!topwatchtime');
   const replies = calls.map((call) => call.body.content);
-  assert.equal(replies[0], '@viewer سطح 3 | تجربه 250/300 XP');
-  assert.equal(replies[1], '@viewer تجربه: 250 XP | سطح 3 | تا سطح بعد 50 XP');
+  assert.equal(replies[0], '@viewer سطح 3 | تجربه 250 XP | تا سطح بعد 50 XP');
+  assert.equal(replies[1], replies[0], '!xp نام مستعار !سطح است');
   assert.match(replies[2], /Top XP: 1\. @champion - 400 XP/);
   assert.match(replies[3], /Top XP: 1\. @champion - 400 XP/);
   assert.match(replies[4], /Top Streaks: 1\. @champion - 8 days/);

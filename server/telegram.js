@@ -15,6 +15,46 @@ const { httpError } = require('./errors');
 const API = () => `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN || config.telegram.token}`;
 const LINK_TTL_MS = 10 * 60e3;
 let offset = 0;
+let pollerStarted = false;
+let conflictCount = 0;
+// Persisted dedupe: offset/processed update_ids survive restarts, and a
+// second process polling the same token cannot re-answer /start because
+// each update_id is claimed in the DB before it is handled.
+db.exec(`CREATE TABLE IF NOT EXISTS telegram_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS telegram_processed_updates(update_id INTEGER PRIMARY KEY, processed_at INTEGER NOT NULL);`);
+function persistedOffset() {
+  const row = db.prepare("SELECT value FROM telegram_state WHERE key='offset'").get();
+  return row ? Number(row.value) || 0 : 0;
+}
+function claimUpdate(updateId) {
+  if (!Number.isSafeInteger(updateId)) return false;
+  const claimed = db.prepare('INSERT OR IGNORE INTO telegram_processed_updates(update_id, processed_at) VALUES(?,?)')
+    .run(updateId, Date.now()).changes > 0;
+  offset = Math.max(offset, updateId + 1);
+  db.prepare("INSERT INTO telegram_state(key,value) VALUES('offset',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+    .run(String(offset));
+  // Keep the dedupe table bounded; offset alone covers older ids.
+  db.prepare('DELETE FROM telegram_processed_updates WHERE update_id < ?').run(offset - 10000);
+  return claimed;
+}
+async function processUpdate(u) {
+  if (!claimUpdate(u?.update_id)) return false;
+  if (u.callback_query) { await handleCallback(u.callback_query); return true; }
+  if (u.inline_query) { await handleInline(u.inline_query); return true; }
+  const m = u.message;
+  const type = m?.chat?.type;
+  if (!m?.text || !m.text.trim().startsWith('/')) return true;
+  if (!['private', 'group', 'supergroup'].includes(type)) return true;
+  await handle(m.chat.id, m.text, { fromUserId: m.from?.id ?? null, chatType: type });
+  return true;
+}
+async function webhookInfo() {
+  try {
+    const res = await fetch(`${API()}/getWebhookInfo`, { signal: AbortSignal.timeout(10000) });
+    const data = await res.json().catch(() => ({}));
+    return data?.result || null;
+  } catch { return null; }
+}
 let cachedUsername = null;
 let cachedToken = null;
 let lastPollOkAt = 0;
@@ -104,6 +144,40 @@ async function api(method, payload = {}) {
   return {};
 }
 
+db.exec('CREATE TABLE IF NOT EXISTS telegram_banner_sent(chat_id TEXT PRIMARY KEY, sent_at INTEGER NOT NULL)');
+async function sendBannerOnce(chatId) {
+  if (db.prepare('SELECT 1 FROM telegram_banner_sent WHERE chat_id=?').get(String(chatId))) return false;
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const file = path.join(__dirname, '..', 'public', 'telegram-banner.png');
+    const form = new FormData();
+    form.append('chat_id', String(chatId));
+    form.append('photo', new Blob([fs.readFileSync(file)], { type: 'image/png' }), 'telegram-banner.png');
+    const res = await fetch(`${API()}/sendPhoto`, { method: 'POST', body: form, signal: AbortSignal.timeout(15000) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) return false;
+  } catch { return false; }
+  db.prepare('INSERT OR IGNORE INTO telegram_banner_sent(chat_id, sent_at) VALUES(?,?)').run(String(chatId), Date.now());
+  return true;
+}
+async function setProfilePhoto() {
+  // Bot API setMyProfilePhoto (newer Bot API); older servers reject it and
+  // the photo then stays a one-time @BotFather /setuserpic step.
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const file = path.join(__dirname, '..', 'public', 'telegram-profile.png');
+    const form = new FormData();
+    form.append('photo', JSON.stringify({ type: 'static', photo: 'attach://profile' }));
+    form.append('profile', new Blob([fs.readFileSync(file)], { type: 'image/png' }), 'telegram-profile.png');
+    const res = await fetch(`${API()}/setMyProfilePhoto`, { method: 'POST', body: form, signal: AbortSignal.timeout(15000) });
+    const data = await res.json().catch(() => ({}));
+    if (!data.ok) log('warn', 'telegram', 'setMyProfilePhoto پشتیبانی نشد؛ عکس پروفایل از BotFather تنظیم شود');
+    return !!data.ok;
+  } catch { return false; }
+}
+
 async function send(chatId, text, extra = {}) {
   const data = await api('sendMessage', { chat_id: chatId, text, link_preview_options: { is_disabled: true }, ...extra });
   return data.result || null;
@@ -153,6 +227,8 @@ async function configureBot() {
       callback_query_mode: 'auto',
     }),
     configureMenuButton(),
+    api('setMyName', { name: 'پاتوق‌بات', language_code: 'fa' }),
+    setProfilePhoto(),
   ]);
   return results.some((r) => r.status === 'fulfilled');
 }
@@ -357,6 +433,7 @@ async function handle(chatId, text, meta = {}) {
     : {});
 
   if (name === '/start') {
+    if (isPrivate) await sendBannerOnce(chatId);
     if (!arg.trim()) {
       return send(
         chatId,
@@ -545,32 +622,35 @@ async function deleteWebhook() {
 
 // Long polling. Accepts private chats and groups bound via one-time /start <code> deep link.
 async function loop() {
-  await deleteWebhook();
+  offset = Math.max(offset, persistedOffset());
+  const info = await webhookInfo();
+  if (info?.url) {
+    log('warn', 'telegram', 'webhook فعال بود و با polling تداخل داشت؛ حذف شد');
+    await deleteWebhook();
+  }
   for (;;) {
     try {
       const allowed = encodeURIComponent(JSON.stringify(['message', 'callback_query', 'inline_query']));
       const res = await fetch(`${API()}/getUpdates?timeout=25&offset=${offset}&allowed_updates=${allowed}`, { signal: AbortSignal.timeout(35e3) });
       const data = await res.json().catch(() => ({}));
       if (res.status === 409 || data?.error_code === 409) {
-        log('warn', 'telegram', 'getUpdates 409 Conflict — clearing stale webhook');
-        await deleteWebhook();
-        await new Promise((r) => setTimeout(r, 2000));
+        // 409 = webhook still set OR another poller with the same token.
+        // Clear a webhook once, then back off instead of fighting the
+        // other poller (which is what produced duplicate /start replies).
+        conflictCount += 1;
+        const current = await webhookInfo();
+        if (current?.url) await deleteWebhook();
+        lastPollError = '409: نمونهٔ دیگری با همین توکن در حال polling است یا webhook فعال است';
+        log('warn', 'telegram', `getUpdates 409 Conflict (#${conflictCount}) — backoff`);
+        await new Promise((r) => setTimeout(r, Math.min(60000, 2000 * 2 ** Math.min(conflictCount, 5))));
         continue;
       }
       if (res.ok && data?.ok) {
         lastPollOkAt = Date.now();
         lastPollError = null;
+        conflictCount = 0;
       }
-      for (const u of data.result || []) {
-        offset = u.update_id + 1;
-        if (u.callback_query) { await handleCallback(u.callback_query); continue; }
-        if (u.inline_query) { await handleInline(u.inline_query); continue; }
-        const m = u.message;
-        const type = m?.chat?.type;
-        if (!m?.text || !m.text.trim().startsWith('/')) continue;
-        if (!['private', 'group', 'supergroup'].includes(type)) continue;
-        await handle(m.chat.id, m.text, { fromUserId: m.from?.id ?? null, chatType: type });
-      }
+      for (const u of data.result || []) await processUpdate(u);
     } catch (e) {
       lastPollError = String(e.message || 'خطا').slice(0, 160);
       log('warn', 'telegram', e.message);
@@ -613,16 +693,21 @@ function botStatus() {
     linked_channels: linkedCount,
     last_poll_ok_at: lastPollOkAt || null,
     last_poll_error: lastPollError,
+    poller_started: pollerStarted,
+    conflict_count: conflictCount,
+    offset,
   };
 }
 
 function start() {
+  if (pollerStarted) return; // single poller per process, always
   if (!activeToken()) {
     log('warn', 'telegram', 'TELEGRAM_BOT_TOKEN تنظیم نشده است؛ ربات تلگرام غیرفعال است');
     return;
   }
+  pollerStarted = true;
   configureBot().catch(() => {});
   loop();
 }
 
-module.exports = { COMMANDS, menuKeyboard, parsePoll, configureBot, handleCallback, handleInline, sendFlow, notifyChannel, start, handle, createLinkCode, linkedChannel, linkInfo, chatOf, unlink, sendTest, sendBroadcast, botStatus, botUsername, nightReport, sendNightReport, configureMenuButton, miniAppUrl };
+module.exports = { sendBannerOnce, setProfilePhoto, processUpdate, claimUpdate, persistedOffset, webhookInfo, COMMANDS, menuKeyboard, parsePoll, configureBot, handleCallback, handleInline, sendFlow, notifyChannel, start, handle, createLinkCode, linkedChannel, linkInfo, chatOf, unlink, sendTest, sendBroadcast, botStatus, botUsername, nightReport, sendNightReport, configureMenuButton, miniAppUrl };

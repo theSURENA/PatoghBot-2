@@ -73,6 +73,35 @@ async function fire(channel,trigger,data={},send = require('./bot').say) {
   }
 }
 
+// Dedupe: legacy simple rules and flows were two automation systems for the
+// same events. Migrate each legacy rule into an equivalent flow exactly once
+// (createOnce origin), then remove the legacy row so it cannot fire twice.
+const TRIGGER_FA = {follow:'فالو',sub:'ساب',renew:'تمدید ساب',gift:'ساب هدیه',raid:'رید',kicks:'کیکس',donation:'دونیت',live:'شروع پخش',offline:'پایان پخش',redeem:'ریدیم'};
+function migrateLegacy(channel) {
+  const rows = rules(channel);
+  if (!rows.length) return 0;
+  const engine = require('./flows/engine');
+  let migrated = 0;
+  for (const row of rows) {
+    const text = String(row.message).replace(/\{user\}/g, '{name}').slice(0, 400);
+    const actions = [];
+    if (row.action === 'chat' || row.action === 'both') actions.push({type:'chat', text});
+    if (row.action === 'text' || row.action === 'both') actions.push({type:'text', text});
+    if (row.action === 'tts') actions.push({type:'tts', minimum:0, text});
+    engine.createOnce(channel, 'legacy:' + row.id, {
+      name: ('قانون قبلی · ' + (TRIGGER_FA[row.trigger] || row.trigger)).slice(0, 80),
+      enabled: !!row.enabled,
+      trigger: {type: row.trigger, minimum: row.minimum || 0},
+      actions,
+      cooldown: Math.min(86400, Math.max(0, row.cooldown || 0)),
+      live: !!row.live_only,
+    });
+    db.prepare('DELETE FROM automations WHERE channel_id=? AND id=?').run(channel, row.id);
+    migrated += 1;
+  }
+  return migrated;
+}
+
 function destinations(channel) {
   const rows = db.prepare(`SELECT d.slug,d.last_category AS category,d.last_viewers AS viewers,d.last_thumbnail AS thumbnail,d.last_title AS title,d.avatar_url AS avatar,
     c.plan,c.plan_expires_at FROM directory_streamers d LEFT JOIN channels c ON lower(c.slug)=d.slug
@@ -117,7 +146,7 @@ const spend = db.transaction(channel=>{
 });
 
 function routes(api,owner,audit) {
-  api.get('/automations',(req,res)=>res.json({items:rules(req.channel.id)}));
+  api.get('/automations',(req,res)=>res.json({items:[],migrated:migrateLegacy(req.channel.id)}));
   api.post('/automations',(req,res)=>{
     const items = save(req.channel.id,req.body || {});
     audit(req,'automation','ذخیره قانون خودکار');
@@ -145,4 +174,4 @@ function routes(api,owner,audit) {
   api.post('/raids',owner,(req,res)=>{requestRaid(req.channel,req.body?.target);res.json({ok:true})});
   api.post('/raids/spend',owner,(req,res)=>{spend(req.channel);res.json({ok:true})});
 }
-module.exports={routes,save,rules,fire,review,spend,balance,requestRaid,destinations};
+module.exports={routes,save,rules,fire,review,spend,balance,requestRaid,destinations,migrateLegacy};

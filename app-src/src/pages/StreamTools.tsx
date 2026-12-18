@@ -5,14 +5,6 @@ import {usePatogh} from '../context/PatoghContext';
 import {AmberButton, GlassButton, GlassCard} from '../components/ui/GlassPrimitives';
 import {SurfaceState} from '../components/ui/SurfaceState';
 
-const actions = {chat:'پیام در چت',text:'متن روی استریم',tts:'خواندن متن و نمایش آن',both:'چت و متن روی استریم'};
-const outcomes:Record<string,string> = {
-  sent:'پیام ارسال شد', queued:'در صف پخش', failed:'اجرا نشد', queued_sent:'پیام ارسال شد و متن در صف پخش است',
-  queued_failed:'متن در صف پخش است، ارسال پیام ناموفق بود',failed_sent:'پیام ارسال شد، پخش ثبت نشد',failed_failed:'هر دو کار ناموفق بود'
-};
-const triggers = {follow:'فالو',sub:'اشتراک',renew:'تمدید',gift:'اشتراک هدیه',kicks:'هدیهٔ پلتفرم',donation:'دونیت',live:'شروع پخش',offline:'پایان پخش',redeem:'ریدیم'};
-type Rule = {id?:number;action:keyof typeof actions;trigger:keyof typeof triggers;minimum:number;cooldown:number;live_only:boolean;message:string;enabled:boolean;outcome?:string;last_run?:number};
-const blank: Rule = {action:'chat',trigger:'follow',minimum:0,cooldown:60,live_only:false,message:'درود {user}، به پاتوق خوش اومدی!',enabled:true};
 type Destination = {slug:string;category:string|null;title:string|null;thumbnail:string|null;avatar:string|null;viewers:number;pro:boolean};
 type Review = {id:number;slug:string;target:string;created_at:number;state:string;credit:number;viewers:number};
 type Board = {items:Destination[];history:Review[];days:number;stale:boolean;checked_at:number|null};
@@ -53,43 +45,6 @@ function useData<T>(url:string,admin=false) {
   }
   const state = error ? <SurfaceState kind="error" title={error} onAction={read}/> : !data ? <SurfaceState kind="loading" title="در حال دریافت…"/> : null;
   return {data,busy,write,state,read,refreshing};
-}
-
-export function Automations(){
-  const {session}=usePatogh();
-  const {data,busy,write,state}=useData<{items:Rule[]}>('/api/automations');
-  const [draft,set]=useState<Rule>(blank);
-  const patch=(p:Partial<Rule>)=>set(old=>({...old,...p}));
-  if(session.isDemo) return <GlassCard>برای اجرای خودکار روی رویداد واقعی وارد کانال شوید.</GlassCard>;
-  return <div className="grid lg:grid-cols-2 gap-5 items-start">
-    <GlassCard><form className="space-y-4 text-sm leading-8" onSubmit={async e=>{e.preventDefault();if(await write('',draft))set(blank)}}>
-      <h2>{draft.id?'ویرایش قانون':'قانون خودکار تازه'}</h2>
-      <label className="block">وقتی این اتفاق افتاد<select className={field} value={draft.trigger} onChange={e=>patch({trigger:e.target.value as Rule['trigger'],minimum:0,live_only:false})}>
-        {Object.entries(triggers).map(([key,name])=><option key={key} value={key}>{name}</option>)}
-      </select></label>
-      {['donation','gift','kicks'].includes(draft.trigger) && <label className="block">حداقل {draft.trigger==='donation'?'مبلغ به تومان':'تعداد'}<input type="number" required min={0} className={field} value={draft.minimum} onChange={e=>patch({minimum:+e.target.value})}/></label>}
-      <label className="block">چه اتفاقی بیفتد؟<select className={field} value={draft.action} onChange={e=>patch({action:e.target.value as Rule['action']})}>
-        {Object.entries(actions).map(([key,name])=><option key={key} value={key}>{name}</option>)}
-      </select></label>
-      {draft.action!=='chat' && <p>لینک پخش ریدیم را از چنل‌پوینت یک بار به OBS اضافه کنید و منبع را روشن نگه دارید. خواندن متن به صدای نصب‌شده در مرورگر وابسته است.</p>}
-      <label className="block">متن پیام<textarea className={field} required maxLength={400} value={draft.message} onChange={e=>patch({message:e.target.value})}/></label>
-      <p>نام بیننده <bdi>{'{user}'}</bdi> و مبلغ یا تعداد <bdi>{'{amount}'}</bdi> جایگزین می‌شوند. برای جلوگیری از تکرار، پیام تشکر مشابه را خاموش کنید.</p>
-      <div className="rounded-xl p-3 bg-[var(--accent-soft)] break-words">نمونهٔ خروجی · {draft.message.replaceAll('{user}','بیننده').replaceAll('{amount}',fa(draft.minimum || 1))}</div>
-      <label className="block">کمترین فاصلهٔ اجرا به ثانیه<input className={field} required type="number" min={10} max={86400} value={draft.cooldown} onChange={e=>patch({cooldown:+e.target.value})}/></label>
-      {draft.trigger!=='offline' && <label><input type="checkbox" checked={!!draft.live_only} onChange={e=>patch({live_only:e.target.checked})}/> فقط هنگام پخش زنده</label>}
-      <div className="flex gap-2"><AmberButton disabled={busy} type="submit">ذخیره قانون</AmberButton><GlassButton type="button" onClick={()=>set(blank)}>از نو</GlassButton></div>
-    </form></GlassCard>
-    <div className="space-y-3">{state || (!data?.items.length?'هنوز قانونی نساخته‌اید.':data.items.map(r=><GlassCard key={r.id} className="space-y-3 text-sm">
-      <h2>{triggers[r.trigger]} ← {actions[r.action]} · {r.enabled?'فعال':'متوقف'} · هر {fa(r.cooldown)} ثانیه</h2>
-      <p className="break-words">{r.message}</p>
-      <p>{r.last_run ? date(r.last_run)+' · '+(outcomes[r.outcome || ''] || 'در انتظار تأیید'):'هنوز اجرا نشده'}</p>
-      <div className="flex flex-wrap gap-2">
-        <GlassButton onClick={()=>set({...r,enabled:!!r.enabled,live_only:!!r.live_only})}>ویرایش</GlassButton>
-        <GlassButton disabled={busy} onClick={()=>write('',{...r,enabled:!r.enabled,live_only:!!r.live_only})}>{r.enabled?'توقف':'فعال‌سازی'}</GlassButton>
-        <GlassButton disabled={busy} onClick={async()=>{if(confirm('قانون حذف شود؟') && await write('/'+r.id,{},'DELETE'))set(blank)}}>حذف</GlassButton>
-      </div>
-    </GlassCard>))}</div>
-  </div>
 }
 
 function RaidPreview({stream}:{stream:Destination}){

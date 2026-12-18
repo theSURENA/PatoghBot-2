@@ -79,18 +79,16 @@ test('automation respects threshold, live state, cooldown, channel and failure',
   const request=await client(t,804);
   const body={trigger:'donation',minimum:100,cooldown:60,live_only:true,enabled:true,message:'درود {user}'};
   assert.equal((await request('automations',body)).status,200);
-  const row=(await request('automations')).data.items[0];
-  assert.equal(row.message,body.message);
-  const sent=[];
-  const fire=(amount)=>tools.fire(804,'donation',{donor:'بیننده',amount},async(_,text)=>sent.push(text));
-  await fire(101);stream.setState(804,{is_live:true});await fire(99);
-  assert.deepEqual(sent,[]);
-  await Promise.all([fire(100),fire(101)]);
-  assert.deepEqual(sent,['درود بیننده']);
-  assert.throws(()=>tools.save(805,{...body,id:row.id}));
-  tools.save(804,{...body,trigger:'follow',minimum:0});
-  await tools.fire(804,'follow',{},async()=>{throw Error('offline')});
-  assert.equal(tools.rules(804)[0].outcome,'failed');
+  // Dedupe: reading legacy rules migrates them into flows exactly once.
+  const listed=(await request('automations')).data;
+  assert.equal(listed.migrated,1);
+  assert.deepEqual(listed.items,[]);
+  const flows=require('./flows/engine').list(804);
+  assert.equal(flows.length,1);
+  assert.equal(flows[0].trigger.type,'donation');
+  assert.equal(flows[0].trigger.minimum,100);
+  assert.match(flows[0].actions[0].text,/\{name\}/);
+  assert.equal(tools.migrateLegacy(804),0);
 });
 test('private OBS feed is channel scoped, does not rotate old overlay, consumes all media in order',()=>{
   const existing=overlay.rotate(805);

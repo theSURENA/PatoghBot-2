@@ -92,9 +92,8 @@ test('rates: NerkhAra primary answers fiat, tether and crypto in Toman', async (
   assert.equal(await rates.replyRate('usdt'), 'تتر: 298,634 تومان (▲0.55٪)');
   assert.equal(await rates.replyRate('btc'), 'بیت‌کوین: 14,214,921,191 تومان (▼6.3٪) (47,604.55 دلار)');
   assert.equal(await rates.replyRate('eth'), 'اتریوم: 439,212,380 تومان (▼2.19٪) (1,472.49 دلار)');
-  assert.equal(await rates.replyRate('gold'), 'طلای ۱۸ عیار: 26,241,533 تومان/گرم (▼0.32٪)');
   assert.match(await rates.replyRate('coin'), /سکه امامی: 262,660,000 تومان/);
-  assert.match(await rates.replyRate('fx'), /دلار: 292,100 تومان.*یورو: 317,811 تومان.*سکه امامی: 262,660,000 تومان/);
+  assert.match(await rates.replyRate('coin'), /طلای ۱۸ عیار: 26,241,533 تومان\/گرم/);
 });
 
 test('rates: tgju fallback answers fiat when NerkhAra is down, crypto fails honestly', async () => {
@@ -134,13 +133,13 @@ test('chat dispatch: !دلار !تتر !بیت‌کوین !هوا answer from li
   await bot.runCommand(501, viewer, '!تتر');
   await bot.runCommand(501, viewer, '!بیت‌کوین');
   await bot.runCommand(501, viewer, '!هوا تهران');
-  await bot.runCommand(501, viewer, '!ارز');
+  await bot.runCommand(501, viewer, '!طلا');
   const replies = calls.map((call) => call.body.content);
   assert.equal(replies[0], 'دلار: 292,100 تومان (▲0.02٪)');
   assert.equal(replies[1], 'تتر: 298,634 تومان (▲0.55٪)');
   assert.match(replies[2], /^بیت‌کوین: 14,214,921,191 تومان/);
   assert.match(replies[3], /^آب‌وهوای تهران: مه‌آلود · دما 4°C/);
-  assert.match(replies[4], /دلار: 292,100 تومان/);
+  assert.match(replies[4], /طلای ۱۸ عیار|سکه امامی/);
   assert.ok(calls.every((call) => call.auth === 'Bearer bot-token'));
 });
 

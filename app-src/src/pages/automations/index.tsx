@@ -11,7 +11,6 @@ import {
   Upload,
 } from 'lucide-react';
 import { usePatogh } from '../../context/PatoghContext';
-import { Automations as LegacyRules } from '../StreamTools';
 import { FlowEditor, Flow, action, events, fa, steps } from './FlowEditor';
 import { FlowList, Guide, ListAction, Notices, Recipes } from './FlowLibrary';
 import { RunHistory, TestPanel } from './FlowRun';
@@ -19,7 +18,7 @@ import { Library, Recipe, api, config, download, getLibrary, needsHook, root, ve
 import { ManualFlows } from './ManualFlows';
 import './flows.css';
 
-type Screen = 'items' | 'recipes' | 'legacy' | 'guide' | 'editor' | 'history';
+type Screen = 'items' | 'recipes' | 'guide' | 'editor' | 'history';
 function fresh(): Flow {
   return { name: '', enabled: false, trigger: { type: 'manual' }, actions: [action('chat')] };
 }
@@ -321,9 +320,6 @@ function Workspace() {
                   <LayoutGrid />
                   قالب‌های آماده
                 </button>
-                <button className="fl-plain" onClick={() => navigate('legacy')}>
-                  قوانین قبلی
-                </button>
                 <label className="fl-search">
                   <Search />
                   <input
@@ -367,12 +363,6 @@ function Workspace() {
           )}
           {screen === 'guide' && (
             <Guide lib={lib} back={() => navigate('items')} obsKey={() => rotate('/obs-key')} />
-          )}
-          {screen === 'legacy' && (
-            <button onClick={() => navigate('items')}>
-              <ArrowRight />
-              بازگشت به فلوها
-            </button>
           )}
           {screen === 'history' && (
             <RunHistory
@@ -508,7 +498,6 @@ function Workspace() {
           )}
         </fieldset>
       )}
-      {screen === 'legacy' && <LegacyRules />}
     </div>
   );
 }
@@ -520,7 +509,6 @@ export default function Automations() {
       <>
         <p className="mb-4">ویرایش فلوها و کلیدها در اختیار صاحب کانال است.</p>
         <ManualFlows dashboard />
-        <LegacyRules />
       </>
     );
   return <Workspace key={session.channel} />;

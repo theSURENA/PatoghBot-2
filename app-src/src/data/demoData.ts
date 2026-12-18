@@ -276,15 +276,6 @@ export const DEMO_BUILTIN_COMMANDS: BuiltinCommand[] = [
     enabled: true,
   },
   {
-    id: 'bi-time',
-    trigger: '!وقت',
-    description: 'نمایش ساعت دقیق تهران و تاریخ جلالی امروز',
-    example: '!وقت',
-    sampleReply: 'ساعت تهران: ۲۱:۱۴ — یکشنبه ۲۵ اسفند ۱۴۰۳',
-    group: 'market',
-    enabled: true,
-  },
-  {
     id: 'bi-uptime',
     trigger: '!تایم',
     description: 'نمایش مدت‌زمان آنلاین بودن استریم جاری',

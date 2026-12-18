@@ -10,7 +10,8 @@ function routes(api, owner, audit) {
     res.set('Cache-Control', 'private, no-store');
     next();
   });
-  r.get('/', (req, res) =>
+  r.get('/', (req, res) => {
+    try { require('../stream-tools').migrateLegacy(req.channel.id); } catch { /* legacy rules stay until next load */ }
     res.json({
       recipes,
       telegram:
@@ -19,8 +20,8 @@ function routes(api, owner, audit) {
       reymit: !!require('../reymit').hasToken(req.channel.id),
       items: engine.list(req.channel.id),
       obs: require('./obs').connected(req.channel.id),
-    }),
-  );
+    });
+  });
   r.post('/recipes/:key', (req, res) => {
     const recipe = recipes.find((item) => item.key === req.params.key);
     check(recipe, 'قالب پیدا نشد.');

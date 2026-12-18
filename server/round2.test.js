@@ -165,7 +165,7 @@ test('دستورهای زنده بازار و آب‌وهوا با fetch شبی�
     await bot.runCommand(C, { id: 601, username: 'RealViewer', badges: [] }, '!دلار');
     await bot.runCommand(C, { id: 601, username: 'RealViewer', badges: [] }, '!نرخ‌سکه');
     await bot.runCommand(C, { id: 601, username: 'RealViewer', badges: [] }, '!هوا تهران');
-    await bot.runCommand(C, { id: 601, username: 'RealViewer', badges: [] }, '!ساعت');
+    await bot.runCommand(C, { id: 601, username: 'RealViewer', badges: [] }, '!تاریخ');
 
     assert.equal(marketCalls, 1, 'market rates must be cached between !دلار and !نرخ‌سکه');
     assert.ok(sentMessages[0].includes('82,000 تومان'));
