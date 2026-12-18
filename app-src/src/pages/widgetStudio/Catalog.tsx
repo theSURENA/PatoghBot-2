@@ -1,3 +1,4 @@
+import { SeasonDates, SoundLibrary, Screens } from './Library';
 import { goal, resetGoal, restoreGoal } from '../../../../public/widget-engine/goals.mjs';
 import { Draw } from './Draw';
 import {
@@ -439,6 +440,7 @@ export function Special({ studio: s }: { studio: Studio }) {
     for (const key of hidden) delete specific[key];
   }
   delete specific.frames;
+  delete specific.favorites;
   delete specific.variants;
   if (o.variants?.length)
     for (const key of ['threshold', 'premium', 'special', 'headline']) delete specific[key];
@@ -504,6 +506,9 @@ export function Special({ studio: s }: { studio: Studio }) {
       )}
       {o.qr != null && <Artwork config={c} patch={patch} />}
       <Fields schema={specific} values={o} patch={patch} />
+      {k === 'W37' && <SeasonDates o={o} patch={patch} />}
+      {k === 'W42' && <SoundLibrary o={o} patch={patch} />}
+      {['W11', 'W41'].includes(k) && <Screens o={o} patch={patch} />}
       {k === 'W33' && <MotionFrames o={o} patch={patch} />}
       {k === 'W02' && <Conditions o={o} patch={patch} />}
       {k.startsWith('W05') && (

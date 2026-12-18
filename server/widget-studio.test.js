@@ -649,3 +649,23 @@ test('labels use the Saturday Tehran boundary and only return public aggregates 
   assert.equal(state[0].amount, 1050);
   assert.ok(!JSON.stringify(state).includes('خصوصی'));
 });
+test('season schedules accept Jalali leap days and respect both midnight boundaries in Tehran', async (t) => {
+  const { validDay, inSeason } = require('../public/widget-engine/timers.mjs');
+  assert.ok(validDay('۱۴۰۳/۱۲/۳۰'));
+  assert.ok(!validDay('۱۴۰۴/۱۲/۳۰'));
+  const { client } = await fixture(t);
+  const api = client(channel('DemoDates'), 'owner', 'W37');
+  const { config, revision } = await api('/open', {});
+  const o = config.options;
+  o.firstDay = '۱۴۰۵/۰۱/۰۱';
+  o.lastDay = '1404/12/29';
+  await api('/save', { config, revision }, 400);
+  o.lastDay = '1405/01/02';
+  await api('/save', { config, revision });
+  const saved = (await api()).config.options;
+  const start = Date.parse('2026-03-21T00:00:00+03:30');
+  assert.ok(!inSeason(saved, start - 1));
+  assert.ok(inSeason(saved, start));
+  assert.ok(inSeason(saved, start + 2 * 86400000 - 1));
+  assert.ok(!inSeason(saved, start + 2 * 86400000));
+});

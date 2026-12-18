@@ -259,6 +259,7 @@ export function createDisplay(stage, card, copy) {
     if (kind !== 'W31') disposeCanvas();
     stage.dataset.kind = kind;
     kind = familyOf(kind);
+    card.style.borderWidth = '';
     card.dataset.layout = '';
     if (kind === 'scene') {
       compose(c);
@@ -498,11 +499,22 @@ export function createDisplay(stage, card, copy) {
       case 'W11':
       case 'W41':
       case 'W37':
-        model.title = kind === 'W37' ? o.season + ' مبارک' : screen || o.screen;
+        model.title =
+          kind === 'W37'
+            ? { برف: 'شب برفی', 'جام جهانی': 'جام جهانی' }[o.season] || o.season + ' مبارک'
+            : screen || o.screen;
         if (kind === 'W37') {
-          const glyph = { یلدا: '🍉', نوروز: '✿', رمضان: '☾', هالووین: '🎃', کریسمس: '❄', ولنتاین: '♥' }[
-            o.season
-          ];
+          const glyph = {
+            برف: '❄',
+            'عید پاک': '🥚',
+            'جام جهانی': '⚽',
+            یلدا: '🍉',
+            نوروز: '✿',
+            رمضان: '☾',
+            هالووین: '🎃',
+            کریسمس: '❄',
+            ولنتاین: '♥',
+          }[o.season];
           card.style.borderWidth = o.border ? '10px' : '0';
           if (!reduced)
             for (let i = 0; i < o.particles; i++) {
@@ -510,6 +522,7 @@ export function createDisplay(stage, card, copy) {
               particle.style.left = ((i * 37) % 97) + '%';
               particle.style.top = ((i * 11) % 100) + '%';
               particle.style.animationDelay = -i * 0.35 + 's';
+              particle.style.animationDuration = 5 / o.intensity + 's';
               extra.append(particle);
             }
         }

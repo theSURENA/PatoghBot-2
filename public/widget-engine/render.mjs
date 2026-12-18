@@ -1,3 +1,4 @@
+import { inSeason } from './timers.mjs';
 import { playbackRule } from './catalog.mjs';
 import { createDisplay, sample } from './display.mjs';
 import { families } from './themes.mjs';
@@ -76,7 +77,20 @@ function animate(enter) {
   });
 }
 
+let schedule;
 function paint() {
+  clearTimeout(schedule);
+  if (kind === 'W37' && (config.options.firstDay || config.options.lastDay)) {
+    const now = Date.now(),
+      day = 86400000;
+    schedule = setTimeout(paint, day - ((now + 12600000) % day) + 50);
+    if (!event && !inSeason(config.options, now)) {
+      stage.hidden = true;
+      updatePulse();
+      showStatus();
+      return;
+    }
+  }
   const model = registry.get(kind).render(config, event, (text) => digits(text, config.numerals));
   stage.hidden = !config.enabled || (model.empty && (config.autoHideWhenEmpty || !config.showEmptyState));
   display.paint(
@@ -272,6 +286,7 @@ if (demo) {
     lastSeq = 0;
   function revoke() {
     revoked = true;
+    clearTimeout(schedule);
     clearTimeout(timer);
     box?.destroy();
     display.clear();

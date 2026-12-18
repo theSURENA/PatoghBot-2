@@ -74,6 +74,7 @@ test(
     const button = (name) => studio.getByRole('button', { name, exact: true });
     const shot = async (name) => {
       if (!process.env.WIDGET_SHOTS) return;
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       await page.waitForTimeout(600);
       await page.screenshot({ path: process.env.WIDGET_SHOTS + '/' + name + '.png', fullPage: true });
     };
@@ -320,6 +321,18 @@ test(
     await guest.getByText(/زمان آن تمام شده/).waitFor();
     await guest.close();
     await shot('draw');
+    await button('کاتالوگ ویجت‌ها').click();
+    await studio.locator('[data-widget=W42]').click();
+    await button('فالو').click();
+    await button('علاقه به قطره آرام').click();
+    await button('قطره آرام').click();
+    await button('ذخیرهٔ تغییرات').click();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+    await page.reload();
+    assert.equal(await button('علاقه به قطره آرام').getAttribute('aria-pressed'), 'true');
+    assert.equal(await button('قطره آرام').getAttribute('aria-pressed'), 'true');
+    await frame.locator('#sub').filter({ hasText: 'قطره آرام' }).waitFor();
+    await shot('sounds');
 
     if (process.env.WIDGET_CHECK_CATALOG) {
       await source.close();

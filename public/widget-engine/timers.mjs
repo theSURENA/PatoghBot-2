@@ -132,3 +132,23 @@ export function timerText(c, now, total = 0, opened = now) {
   if (remain == null) return 'زمان را بررسی کنید';
   return remain > 0 ? clock(remain) : o.finish || 'زمان تمام شد';
 }
+
+// Tehran civil dates, inclusive at both ends. The on-air source and dashboard
+// can be in different device time zones.
+export const jalaliDay = (ms) => formatDateTime(ms, 'en').slice(0, 10);
+export function validDay(value) {
+  if (typeof value !== 'string') return false;
+  if (!value) return true;
+  const date = digits(value, 'en');
+  if (!/^1[34]\d{2}\/\d\d\/\d\d$/.test(date)) return false;
+  const [year, month, day] = date.split('/').map(Number);
+  if (month < 1 || month > 12 || day < 1 || day > (month < 7 ? 31 : 30)) return false;
+  if (month === 12 && day === 30) {
+    return [19, 20, 21].some((d) => jalaliDay(Date.UTC(year + 622, 2, d, 9)) === date);
+  }
+  return true;
+}
+export function inSeason(o, now = Date.now()) {
+  const day = jalaliDay(now);
+  return (!o.firstDay || day >= digits(o.firstDay, 'en')) && (!o.lastDay || day <= digits(o.lastDay, 'en'));
+}

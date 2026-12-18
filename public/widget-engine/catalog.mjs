@@ -1,5 +1,6 @@
 import { brushes } from './ink.mjs';
-import { cities } from './timers.mjs';
+import { digits } from './format.mjs';
+import { cities, validDay } from './timers.mjs';
 export const alerts = {
   donation: ['حمایت', '{name} حمایت کرد', '{amount}'],
   follow: ['فالو', '{name} دنبال کرد', 'ممنون که هستی'],
@@ -260,13 +261,19 @@ export const types = {
   W37: {
     particles: ['تعداد ذرات', 20, 0, 30],
     border: ['قاب رنگی', true],
-    season: ['مناسبت', ['یلدا', 'نوروز', 'رمضان', 'هالووین', 'کریسمس', 'ولنتاین']],
+    season: [
+      'مناسبت',
+      ['یلدا', 'نوروز', 'رمضان', 'هالووین', 'کریسمس', 'ولنتاین', 'برف', 'عید پاک', 'جام جهانی'],
+    ],
+    intensity: ['شدت حرکت', 1, 0.25, 3],
+    firstDay: ['آغاز شمسی (سال/ماه/روز)', '', 10],
+    lastDay: ['پایان شمسی (سال/ماه/روز)', '', 10],
   },
   W38: { prefix: ['پیشوند', 'پخش', 20], limit, hideCommands: ['پنهان کردن فرمان‌ها', true] },
   W39: {},
   W40: { prompt: ['توضیح', 'یک شمارنده سکه با انیمیشن ساده', 160], count },
   W41: { screen: ['نوع صفحه', templates] },
-  W42: {},
+  W42: { favorites: ['صداهای دلخواه', '', 600] },
   W43: { platform: ['نرم‌افزار', ['OBS', 'Meld']] },
   W44: {},
   W45: {},
@@ -415,8 +422,16 @@ export function validFields(data, schema) {
     Object.keys(data).length !== Object.keys(schema).length
   )
     return false;
+  if (data.firstDay && data.lastDay && digits(data.firstDay, 'en') > digits(data.lastDay, 'en')) return false;
   return Object.entries(schema).every(([key, [, value, min, max]]) => {
     const item = data[key];
+    if (key === 'firstDay' || key === 'lastDay') return validDay(item);
+    if (key === 'favorites')
+      return (
+        typeof item === 'string' &&
+        item.length <= 600 &&
+        (!item || item.split('|').every((v) => v !== 'خاموش' && sounds.includes(v)))
+      );
     if (key === 'frames')
       return (
         Array.isArray(item) &&
