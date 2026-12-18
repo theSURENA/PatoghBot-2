@@ -84,8 +84,7 @@ function testEvent(id = randomUUID()) {
     kind: 'custom',
     source: 'test',
     at: new Date().toISOString(),
-    actor: { displayName: 'ViewerOne' },
-    message: 'این یک پیام آزمایشی است',
+    actor: { displayName: '' },
   });
 }
 

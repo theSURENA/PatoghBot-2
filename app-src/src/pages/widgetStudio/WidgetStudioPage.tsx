@@ -304,7 +304,8 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
   return (
     <>
       <p>
-        تست روی استریم با نشان <bdi>TEST</bdi> سه ثانیه نمایش داده می‌شود و در آمار کانال نمی‌آید.
+        روی استریم فقط نشان <bdi>TEST</bdi> سه ثانیه نمایش داده می‌شود. برای دیدن رویداد نمونه از پیش‌نمایش
+        استفاده کنید.
       </p>
       <button className="ws-button ws-test" disabled={s.demo || !s.document?.config.enabled} onClick={s.test}>
         <Radio />
@@ -530,6 +531,19 @@ function Editor({ kind, select }: { kind: string; select: (id: string) => void }
   return (
     <div dir="rtl" className="widget-studio">
       <Gallery studio={s} select={select} />
+      {!!s.document?.replacedKinds?.length && (
+        <div className="ws-panel" role="status">
+          سبک قبلی برداشته شد و نمای جایگزین روی همان لینک فعال است.
+          {s.document.replacedKinds.map(
+            (id) =>
+              registry.has(id) && (
+                <button key={id} className="ws-link" disabled={s.busy || s.dirty} onClick={() => select(id)}>
+                  {registry.get(id).title}
+                </button>
+              ),
+          )}
+        </div>
+      )}
       {title}
       <div className="ws-layout">
         <Preview studio={s} />
@@ -676,7 +690,7 @@ function Editor({ kind, select }: { kind: string; select: (id: string) => void }
             دهید تا نوشته‌ها تار نشوند.
           </p>
           <p>
-            «تست روی استریم» را بزنید. اگر پیام را ندیدید، فعال بودن ویجت، اتصال و تازه بودن لینک را بررسی
+            «تست روی استریم» را بزنید. اگر نشان تست را ندیدید، فعال بودن ویجت، اتصال و تازه بودن لینک را بررسی
             کنید. برای پخش صدا، صدای مرورگر را در میکسر فعال کنید.
           </p>
           <details>

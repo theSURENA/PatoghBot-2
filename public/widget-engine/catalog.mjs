@@ -1,6 +1,6 @@
 import { brushes } from './ink.mjs';
 import { digits } from './format.mjs';
-import { cities, validDay } from './timers.mjs';
+import { validDay } from './timers.mjs';
 export const alerts = {
   donation: ['حمایت', '{name} حمایت کرد', '{amount}'],
   follow: ['فالو', '{name} دنبال کرد', 'ممنون که هستی'],
@@ -34,7 +34,6 @@ export const templates = [
   'لحظات برتر',
   'شب یلدا مبارک',
   'نوروز مبارک',
-  'وقت افطار',
   'وقفهٔ کوتاه',
   'پایان مسابقه',
 ];
@@ -185,9 +184,6 @@ export const types = {
     trigger: ['آغاز', ['دستی', 'باز شدن منبع', 'ساعت هدف']],
     elapsed: ['زمان سپری‌شده', 0, 0, 1e10],
     finish: ['متن پایان', 'زمان تمام شد', 90],
-    method: ['روش محاسبه', ['مؤسسهٔ ژئوفیزیک تهران', 'جعفری', 'دستی']],
-    city: ['شهر', Object.keys(cities)],
-    both: ['نمایش هر دو زمان', true],
     work: ['دقیقهٔ تمرکز', 25, 1, 240],
     rest: ['دقیقهٔ استراحت', 5, 1, 60],
     maxSeconds: ['سقف زمان به ثانیه', 86400, 1, 604800],
@@ -195,7 +191,7 @@ export const types = {
     addSub: ['ساب، ثانیه', 60, 0, 3600],
     addCurrency: ['ارز، ثانیه', 300, 0, 3600],
     zeroSound: ['صدای پایان', sounds],
-    timer: ['نوع', ['شمارش معکوس', 'دوناتون', 'کرنومتر', 'ساعت', 'افطار و سحر', 'تمرکز و استراحت', 'کارها']],
+    timer: ['نوع', ['شمارش معکوس', 'دوناتون', 'کرنومتر', 'ساعت', 'تمرکز و استراحت', 'کارها']],
     seconds,
     start: ['زمان آغاز', 0, 0, 9e12],
     extra: ['ثانیه برای هر تومان', 1, 0, 3600],
@@ -263,7 +259,7 @@ export const types = {
     border: ['قاب رنگی', true],
     season: [
       'مناسبت',
-      ['یلدا', 'نوروز', 'رمضان', 'هالووین', 'کریسمس', 'ولنتاین', 'برف', 'عید پاک', 'جام جهانی'],
+      ['یلدا', 'نوروز', 'ساده', 'هالووین', 'کریسمس', 'ولنتاین', 'برف', 'عید پاک', 'جام جهانی'],
     ],
     intensity: ['شدت حرکت', 1, 0.25, 3],
     firstDay: ['آغاز شمسی (سال/ماه/روز)', '', 10],
@@ -282,7 +278,7 @@ export const types = {
 // Stable independent source keys keep the existing W05 and W17 credentials usable.
 export const familyOf = (id) => (/^W17[a-g]$/.test(id) ? 'W17' : /^W05[b-e]$/.test(id) ? 'W05' : id);
 for (const [i, type] of types.W17.timer[1].entries()) {
-  const id = 'W17' + 'abcdefg'[i],
+  const id = 'W17' + 'abcdfg'[i],
     base = catalog[16];
   catalog.push({
     ...base,
@@ -290,11 +286,13 @@ for (const [i, type] of types.W17.timer[1].entries()) {
     category: 'زمان‌سنج‌ها',
     title: type,
     fields: { ...base.fields, title: [type, 64] },
-    width: i === 4 ? 900 : 600,
-    height: i === 6 ? 500 : 180,
+    width: 600,
+    height: i === 5 ? 500 : 180,
   });
   types[id] = { ...types.W17, timer: ['نوع', [type]] };
 }
+// Keep the retired credential slot independently addressable by existing links.
+types.W17e = types.W17a;
 for (const [i, label] of ['دوم', 'سوم', 'چهارم', 'پنجم'].entries()) {
   const id = 'W05' + 'bcde'[i],
     base = catalog[4],

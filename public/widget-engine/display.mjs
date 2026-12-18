@@ -501,7 +501,7 @@ export function createDisplay(stage, card, copy) {
       case 'W37':
         model.title =
           kind === 'W37'
-            ? { برف: 'شب برفی', 'جام جهانی': 'جام جهانی' }[o.season] || o.season + ' مبارک'
+            ? { ساده: c.title || 'پخش زنده', برف: 'شب برفی', 'جام جهانی': 'جام جهانی' }[o.season] || o.season + ' مبارک'
             : screen || o.screen;
         if (kind === 'W37') {
           const glyph = {
@@ -510,7 +510,7 @@ export function createDisplay(stage, card, copy) {
             'جام جهانی': '⚽',
             یلدا: '🍉',
             نوروز: '✿',
-            رمضان: '☾',
+            ساده: '✦',
             هالووین: '🎃',
             کریسمس: '❄',
             ولنتاین: '♥',

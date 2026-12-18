@@ -174,7 +174,7 @@ test(
     await source.locator('strong').filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     await button('کاتالوگ ویجت‌ها').click();
-    assert.equal(await studio.locator('[data-widget]').count(), 58);
+    assert.equal(await studio.locator('[data-widget]').count(), 57);
     await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('الات');
     assert(await studio.locator('[data-widget=W01]').isVisible());
     await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('');
@@ -225,7 +225,8 @@ test(
     await source.goto(await link());
     await source.frameLocator('iframe').first().locator('.meter').waitFor();
     await button('تست روی استریم').click();
-    await source.frameLocator('iframe').nth(1).locator('b').waitFor();
+    await source.locator('b').waitFor();
+    assert.equal(await source.frameLocator('iframe').nth(1).locator('b').isVisible(), false);
     assert.equal(await source.locator('iframe').count(), 2);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.setViewportSize({ width: 1440, height: 940 });

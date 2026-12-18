@@ -52,13 +52,12 @@ import {
   Activity,
   ArrowRightLeft,
   ClipboardCheck,
-  Sunset,
   Hourglass,
 } from 'lucide-react';
 import { digits, registry, settings, families, theme } from './registry';
 import type { useStudio } from './useStudio';
 type Studio = ReturnType<typeof useStudio>;
-const widgets = Array.from(registry.values()) as any[];
+const widgets = Array.from(registry.values()).filter((w: any) => !w.legacy) as any[];
 const icons = [
   Heart,
   Gift,
@@ -112,7 +111,6 @@ const variants = {
   W17b: Coins,
   W17c: Timer,
   W17d: Clock3,
-  W17e: Sunset,
   W17f: CalendarDays,
   W17g: ClipboardCheck,
   scene: Layers,

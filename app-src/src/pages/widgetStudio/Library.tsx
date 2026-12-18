@@ -109,9 +109,11 @@ export function Screens({ o, patch }) {
       </div>
       <div className="ws-pair">
         {templates.map(
-          (screen, i) =>
+          (screen) =>
             screen.includes(query.trim()) &&
-            (category === 'همه' || category === groups[Math.floor(i / 4)]) && (
+            (category === 'همه' ||
+              category ===
+                (screen.includes('مبارک') ? 'مناسبت' : /مسابقه|لحظات/.test(screen) ? 'برنامه' : 'پخش')) && (
               <button
                 key={screen}
                 className="ws-button"

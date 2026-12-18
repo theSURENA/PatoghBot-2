@@ -218,7 +218,8 @@ test('catalog and scene retain settings and separate links across fresh owner se
   const { client } = await fixture(t);
   const id = channel('CatalogFixture');
   const links = new Set();
-  for (const [kind] of registry) {
+  for (const [kind, widget] of registry) {
+    if (widget.legacy) continue;
     const api = client(id, 'owner', kind);
     const { config, revision } = await api('/open', {});
     config.title = 'تغییر آزمایشی ' + kind;
@@ -245,7 +246,7 @@ test('catalog and scene retain settings and separate links across fresh owner se
     assert(!links.has(url));
     links.add(url);
   }
-  assert.equal(links.size, 58);
+  assert.equal(links.size, 57);
 });
 test('provider delivery feeds the unified source, totals never double count tests or retries', async (t) => {
   const { client, events } = await fixture(t);
@@ -408,24 +409,11 @@ test('profile transfer exports no credentials or custom scripts and cannot overw
   assert.deepEqual((await copy('/import', out)).added, []);
 });
 
-test('all seven timer links, five goal links and simulated donation adjustments remain independent', async (t) => {
+test('all six timer links, five goal links and simulated donation adjustments remain independent', async (t) => {
   const { client } = await fixture(t),
     id = channel('TimeFixture');
-  const { timerText, prayerTimes, cities } = require('../public/widget-engine/timers.mjs');
-  const slots = [
-    'W05',
-    'W05b',
-    'W05c',
-    'W05d',
-    'W05e',
-    'W17a',
-    'W17b',
-    'W17c',
-    'W17d',
-    'W17e',
-    'W17f',
-    'W17g',
-  ];
+  const { timerText } = require('../public/widget-engine/timers.mjs');
+  const slots = ['W05', 'W05b', 'W05c', 'W05d', 'W05e', 'W17a', 'W17b', 'W17c', 'W17d', 'W17f', 'W17g'];
   for (const slot of slots) await client(id, 'owner', slot)('/open', {});
   const extra = client(id, 'owner', 'W05e');
   const { config, revision } = await extra();
@@ -450,13 +438,6 @@ test('all seven timer links, five goal links and simulated donation adjustments 
   const work = settings('W17f');
   work.options.start = now;
   assert.equal(timerText(work, now + 25 * 60000), 'استراحت 00:05:00');
-  for (const city of Object.keys(cities)) {
-    const [dawn, dusk] = prayerTimes(now, city, 'مؤسسهٔ ژئوفیزیک تهران');
-    assert(dawn < dusk && dawn > now && dusk < now + 86400000);
-  }
-  const west = prayerTimes(now, 'تبریز', 'جعفری'),
-    east = prayerTimes(now, 'مشهد', 'جعفری');
-  assert(west.every((v, i) => v > east[i]));
 });
 
 test('switching orientation preserves edits, selection alignment respects locks and scene input is bounded', () => {
@@ -668,4 +649,41 @@ test('season schedules accept Jalali leap days and respect both midnight boundar
   assert.ok(inSeason(saved, start));
   assert.ok(inSeason(saved, start + 2 * 86400000 - 1));
   assert.ok(!inSeason(saved, start + 2 * 86400000));
+});
+
+test('retired timer credential remains independent, editable and live without exposing it to another owner', async (t) => {
+  const { client, events } = await fixture(t);
+  const id = channel('SampleMigration');
+  const timer = client(id, 'owner', 'W17e');
+  await timer('/open', {}, 404);
+  const old = settings('W17e');
+  old.title = 'افطار و سحر';
+  Object.assign(old.options, { timer: old.title, method: 'دستی', city: 'تهران', both: true });
+  const key = randomBytes(32).toString('base64url');
+  const source = randomUUID();
+  db.prepare(
+    'INSERT INTO widget_sources(id,channel_id,kind,revision,config,updated_at,token_hash) VALUES(?,?,?,1,?,0,?)',
+  ).run(
+    source,
+    id,
+    'W17e',
+    JSON.stringify(old),
+    require('node:crypto').createHash('sha256').update(key).digest('hex'),
+  );
+  db.transaction(() => require('./widget-upgrade').upgradeRows(db)).immediate();
+  const next = await events('/widget-engine/#' + key);
+  const snap = await next('snapshot');
+  assert.equal(snap.config.options.timer, 'شمارش معکوس');
+  assert.equal(snap.config.options.trigger, 'ساعت هدف');
+  const opened = await timer('/open', {});
+  assert.deepEqual(opened.replacedKinds, ['W17e']);
+  assert.deepEqual((await client(existing)()).replacedKinds, []);
+  opened.config.title = 'زمان نمونه';
+  await timer('/save', opened);
+  assert.equal((await next('patch')).patch.title, opened.config.title);
+  assert.equal((await client(id, 'owner', 'W17e')()).config.title, opened.config.title);
+  assert.equal(
+    db.prepare('SELECT config FROM widget_config_v1 WHERE source_id=?').get(source).config,
+    JSON.stringify(old),
+  );
 });

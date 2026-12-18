@@ -58,6 +58,7 @@ export type Status = {
 export type Snapshot = Status & {
   id: string;
   inherited?: string;
+  replacedKinds?: string[];
   kind: string;
   revision: number;
   config: Config;
