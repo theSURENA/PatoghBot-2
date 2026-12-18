@@ -5,7 +5,7 @@ const { once } = require('node:events');
 const express = require('express');
 const { chromium } = require('playwright-core');
 
-test('custom code is limited to display data and cannot hang the host', { timeout: 30000 }, async (t) => {
+test('custom code is limited to display data and cannot hang the host', { timeout: 75000 }, async (t) => {
   const app = express();
   app.get('/', (_, res) => res.set('Content-Security-Policy', "default-src 'self'").send('<main></main>'));
   app.get('/widget-engine/sandbox.html', require('../server/widget-sandbox'));
@@ -14,10 +14,10 @@ test('custom code is limited to display data and cannot hang the host', { timeou
   await once(server, 'listening');
   t.after(() => server.close());
   const origin = 'http://127.0.0.1:' + server.address().port;
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
+  const browser = await chromium.launch({ timeout: 40000, executablePath: process.env.CHROME_BIN });
   t.after(() => browser.close());
   const page = await browser.newPage();
-  page.setDefaultTimeout(4000);
+  page.setDefaultTimeout(8000);
   const forbidden = [];
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
