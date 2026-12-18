@@ -408,14 +408,26 @@ async function say(channelId, content, { as = 'bot', moderatorId = null, replyTo
     flagged: 0,
     pinned: 0,
     deleted: 0,
-    is_command: 0,
+    is_command: as !== 'bot' && text.startsWith(settings.prefix) ? 1 : 0,
     created_at: Date.now(),
   };
-  db.prepare(`INSERT OR IGNORE INTO chat_messages (id, channel_id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, flagged, pinned, deleted, is_command, created_at)
+  const inserted = db.prepare(`INSERT OR IGNORE INTO chat_messages (id, channel_id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, flagged, pinned, deleted, is_command, created_at)
     VALUES (@id, @channel_id, @sender_id, @username, @color, @badges, @content, @reply_to_id, @reply_to_username, @reply_to_content, @flagged, @pinned, @deleted, @is_command, @created_at)`).run(row);
   db.prepare(`INSERT INTO usage (channel_id, day, bot_messages) VALUES (?, ?, 1)
     ON CONFLICT(channel_id, day) DO UPDATE SET bot_messages = bot_messages + 1`).run(channelId, dayKey());
   realtime.publish(channelId, 'chat', toChatView(row));
+  // A command sent from the control room is stored here before Kick's
+  // webhook/Pusher echo arrives. That echo is then correctly ignored as a
+  // duplicate row, so it must not be the only path that runs the command.
+  // The insert result is the atomic claim: if the echo won the race and
+  // inserted first, onChat runs it; otherwise run it here, exactly once.
+  if (inserted.changes && row.is_command) {
+    await runCommand(channelId, {
+      id: sender.id,
+      username: sender.username,
+      badges: JSON.parse(row.badges),
+    }, text).catch((e) => log('warn', 'bot', e.message, channelId));
+  }
   return row.id;
 }
 

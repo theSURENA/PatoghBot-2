@@ -13,12 +13,13 @@ process.env.DB_PATH = path.join(dir, 'test.db');
 
 const realFetch = globalThis.fetch;
 const chatCalls = [];
+let chatSeq = 0;
 const json = (obj) => ({ ok: true, status: 200, json: async () => obj });
 globalThis.fetch = async (url, opts = {}) => {
   const u = String(url);
   if (u.includes('/public/v1/chat') && opts.method === 'POST') {
     chatCalls.push(JSON.parse(opts.body));
-    return json({ data: { message_id: 'sent-1' } });
+    return json({ data: { message_id: `sent-${++chatSeq}` } });
   }
   return json({});
 };
@@ -122,6 +123,27 @@ test('پاسخ با reply_to_message_id واقعی فرستاده و ذخیره 
   const row = db.prepare('SELECT reply_to_username, reply_to_content FROM chat_messages WHERE id = ?').get('sent-1');
   assert.equal(row.reply_to_username, 'carol');
   assert.equal(row.reply_to_content, 'سلام استریمر');
+});
+
+test('دستور ارسالی از اتاق کنترل جواب می‌گیرد و اکوی Kick دوباره اجراش نمی‌کند', async () => {
+  chatCalls.length = 0;
+  const id = await bot.say(C, '!راهنما', { as: 'channel' });
+  assert.equal(chatCalls.length, 2);
+  assert.equal(chatCalls[0].content, '!راهنما');
+  assert.match(chatCalls[1].content, /^دستورات:/);
+  assert.equal(db.prepare('SELECT is_command FROM chat_messages WHERE id = ?').get(id).is_command, 1);
+
+  await webhooks.onChat(CH, {
+    message_id: id,
+    content: '!راهنما',
+    created_at: new Date().toISOString(),
+    sender: {
+      user_id: C,
+      username: 'cock',
+      identity: { badges: [{ type: 'broadcaster' }], username_color: '#fff' },
+    },
+  });
+  assert.equal(chatCalls.length, 2);
 });
 
 // HTTP-level: timer PATCH edits name/message/interval.
