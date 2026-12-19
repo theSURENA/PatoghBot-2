@@ -1,30 +1,51 @@
-import { ObsSummaryCard } from './obs/Panel';
 import {Receipt} from '../components/ForeignSupport';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useMemo, useState } from 'react';
 import {
-  Activity,
-  ArrowLeft,
-  HeartHandshake,
-  MessageSquare,
-  RefreshCw,
-  Share2,
-  Terminal,
-  TrendingUp,
-  Users,
-  X,
+  Activity, ArrowLeft, BarChart3, Clock3, Eye, HeartHandshake,
+  LayoutDashboard, MessageSquare, RefreshCw, Share2, Target,
+  Terminal, TrendingUp, Trophy, Users,
 } from 'lucide-react';
 import { PrivateInput } from '../components/PrivateInput';
 import { usePatogh } from '../context/PatoghContext';
 import { formatFaNumber, formatJalaliMonth, formatToman } from '../utils/formatters';
 import { AnimatedCounter } from '../components/ui/AnimatedCounter';
 import { Bdi } from '../components/ui/Bdi';
-import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, SegmentedTabs } from '../components/ui/GlassPrimitives';
+
+type DashTab = 'overview' | 'stats' | 'social';
+
+function StatCard({ label, value, hint, icon: Icon }: {
+  label: string; value: React.ReactNode; hint?: string;
+  icon: React.ComponentType<{ className?: string }>;
+}) {
+  return (
+    <GlassCard className="space-y-1.5" padding="p-3.5">
+      <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+        <span>{label}</span>
+        <Icon className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />
+      </div>
+      <div className="text-xl font-black text-[var(--text-primary)] tabular-nums">{value}</div>
+      {hint && <div className="text-[11px] text-[var(--text-muted)] leading-5">{hint}</div>}
+    </GlassCard>
+  );
+}
+
+function CategoryTitle({ children, hint }: { children: React.ReactNode; hint?: string }) {
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+      <h3 className="text-sm font-extrabold text-[var(--text-primary)]">{children}</h3>
+      {hint && <span className="text-[11px] text-[var(--text-muted)]">{hint}</span>}
+    </div>
+  );
+}
 
 export function DashboardPage() {
   const {
     reports,
     streamMeta,
+    peakViewers,
+    donationGoal,
     backendReachable,
     events,
     donations,
@@ -39,7 +60,19 @@ export function DashboardPage() {
   } = usePatogh();
 
   const donationMissing = !reports.today.donationsTotal && ['unconfigured', 'public'].includes(reports.donationSource || '');
+  const [tab, setTab] = useState<DashTab>('overview');
   const [topDonorCount, setTopDonorCount] = useState<3 | 5 | 10>(3);
+  // Honest split: sums over the recent-donations list actually held,
+  // labelled as such — not dressed up as a daily total.
+  const platformSums = useMemo(() => ({
+    donofa: donations.filter((d) => d.platform === 'donofa' && !d.currency).reduce((a, d) => a + d.amount, 0),
+    reymit: donations.filter((d) => d.platform === 'reymit' && !d.currency).reduce((a, d) => a + d.amount, 0),
+    foreign: donations.filter((d) => !!d.currency).length,
+  }), [donations]);
+  const goalPct = donationGoal.targetAmount > 0
+    ? Math.min(100, Math.round((donationGoal.currentAmount / donationGoal.targetAmount) * 100)) : null;
+  const knownSocialFollowers = socialStats.reduce((a, i) => a + (i.followersCount ?? 0), 0);
+  const syncedSocial = socialStats.filter((i) => i.status === 'synced').length;
 
   const maxChatVal = useMemo(
     () => Math.max(...reports.dailySeries.map((d) => d.messages), 1),
@@ -72,7 +105,18 @@ export function DashboardPage() {
         </div>
         <AmberButton onClick={() => setPage('cockpit')}>اتاق کنترل <ArrowLeft size={18}/></AmberButton>
       </div>
-      {!session.isDemo && session.role==='streamer' && <ObsSummaryCard/>}
+      <SegmentedTabs
+        layoutId="dashboard-main-tabs"
+        ariaLabel="بخش‌های داشبورد"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { id: 'overview', label: 'نمای کلی', icon: LayoutDashboard },
+          { id: 'stats', label: 'آمار و نمودارها', icon: BarChart3 },
+          { id: 'social', label: 'شبکه‌ها و دنبال‌کننده‌ها', icon: Share2, count: syncedSocial },
+        ]}
+      />
+      {tab === 'overview' && (<div className="space-y-6">
       {donations.some(d=>d.currency) && <section className="glass-panel rounded-2xl p-4">
         <h3>آخرین حمایت ارزی · مجموع‌ها با تبدیل تقریبی</h3>
         <Receipt item={donations.find(d=>d.currency)}/>
@@ -94,187 +138,79 @@ export function DashboardPage() {
           </button>)}
         </div>
       </GlassCard>}
-      {/* KPIs with period-over-period deltas */}
-      <div className="studio-metrics grid grid-cols-2 xl:grid-cols-4 gap-3">
-        <GlassCard className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>پیام‌های چت امروز</span>
-            <MessageSquare className="w-4 h-4 text-[var(--accent-ink)]" />
-          </div>
-          <div className="text-2xl font-black text-[var(--text-primary)]">
-            <AnimatedCounter value={reports.today.messages} />
-          </div>
-          <div className="text-[11px] text-[var(--success)] font-semibold inline-flex items-center gap-1">
-            <TrendingUp className="w-3 h-3" />
-            {reports.today.messagesDelta}
-          </div>
-        </GlassCard>
 
-        <GlassCard className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>اجرای دستورهای ربات</span>
-            <Terminal className="w-4 h-4 text-[var(--accent-ink)]" />
-          </div>
-          <div className="text-2xl font-black text-[var(--text-primary)]">
-            <AnimatedCounter value={reports.today.commandsRun} />
-          </div>
-          <div className="text-[11px] text-[var(--success)] font-semibold inline-flex items-center gap-1">
-            <TrendingUp className="w-3 h-3" />
-            {reports.today.commandsDelta}
-          </div>
-        </GlassCard>
-
-        <GlassCard className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>مجموع دونیت امروز</span>
-            <HeartHandshake className="w-4 h-4 text-[var(--accent-ink)]" />
-          </div>
-          <div className="text-2xl font-black text-[var(--text-primary)]">
-            {donationMissing ? '—' : <AnimatedCounter value={reports.today.donationsTotal} suffix="تومان" />}
-          </div>
-          <div className="text-[11px] text-[var(--accent-ink)] font-semibold inline-flex items-center gap-1">
-            <TrendingUp className="w-3 h-3" />
-            {donationMissing ? 'برای مجموع روزانه، سرویس حمایت را وصل کنید.' : reports.today.donationsDelta}
-          </div>
-        </GlassCard>
-
-        <GlassCard className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>دنبال‌کننده‌های کانال</span>
-            <Users className="w-4 h-4 text-[var(--accent-ink)]" />
-          </div>
-          <div className="text-2xl font-black text-[var(--text-primary)]">
-            {reports.today.followers == null ? '—' : <AnimatedCounter value={reports.today.followers} />}
-          </div>
-          <div className="text-[11px] text-[var(--success)] font-semibold">
-            {reports.today.followersDelta}
-          </div>
-        </GlassCard>
-      </div>
-
-      {/* Charts Row: 7-day Chat + Jalali Month Donations */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <GlassCard className="lg:col-span-7 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
-                نمودار فعالیت ۷ روز اخیر چت
-              </h3>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                تعداد پیام‌های ارسالی و دستورهای پردازش‌شده در هر روز
-              </p>
+          <section className="space-y-3" aria-label="پخش و مخاطب">
+            <CategoryTitle hint="مهم‌ترین عددهای همین پخش">پخش و مخاطب</CategoryTitle>
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              <StatCard icon={Eye} label="بینندهٔ فعلی"
+                value={streamMeta.isLive ? <AnimatedCounter value={streamMeta.viewers} /> : 'آفلاین'}
+                hint={streamMeta.isLive ? streamMeta.viewersDelta : 'با شروع پخش زنده می‌شود'} />
+              <StatCard icon={TrendingUp} label="اوج بینندهٔ این جلسه"
+                value={<AnimatedCounter value={peakViewers} />} hint="بیشترین بیننده از وقتی داشبورد باز است" />
+              <StatCard icon={Users} label="دنبال‌کننده‌های کانال"
+                value={reports.today.followers == null ? '—' : <AnimatedCounter value={reports.today.followers} />}
+                hint={reports.today.followersDelta} />
+              <StatCard icon={Clock3} label="ساعت تماشای امروز"
+                value={<AnimatedCounter value={reports.today.watchHours} />} hint={reports.today.watchDelta} />
             </div>
-            <Activity className="w-4 h-4 text-[var(--accent-ink)]" />
-          </div>
-
-          {!reports.dailySeries.length && <SurfaceState title="هنوز داده‌ای از چت نداریم"/>}
-          <div className="grid grid-cols-7 gap-2 items-end h-44 pt-4 empty:hidden">
-            {reports.dailySeries.map((day) => {
-              const heightPct = Math.max(0, Math.round((day.messages / maxChatVal) * 100));
-              return (
-                <div key={day.jalaliDate} className="flex flex-col items-center gap-2 h-full justify-end">
-                  <span className="text-[10px] font-bold text-[var(--text-secondary)] tabular-nums">
-                    {formatFaNumber(day.messages)}
-                  </span>
-                  <div className="w-full max-w-[38px] flex-1 flex items-end">
-                    <div
-                      className="w-full rounded-t-xl transition-all"
-                      style={{
-                        height: `${heightPct}%`,
-                        background: 'linear-gradient(180deg, #FFC966 0%, #F5B544 100%)',
-                      }}
-                      title={`${day.label}: ${formatFaNumber(day.messages)} پیام`}
-                    />
-                  </div>
-                  <span title={day.label} className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">
-                    <span className="sm:hidden">{day.label.slice(0, 1)}</span>
-                    <span className="hidden sm:inline">{day.label}</span>
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </GlassCard>
-
-        <GlassCard className="lg:col-span-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
-                حمایت‌های ماه ({formatJalaliMonth()})
-              </h3>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                جمع کل ماه جاری: {formatToman(reports.month.donationsTotal)}
-              </p>
+          </section>
+          <section className="space-y-3" aria-label="تعامل چت">
+            <CategoryTitle hint="پیام، چتر فعال و اجرای دستور ربات">تعامل چت</CategoryTitle>
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              <StatCard icon={MessageSquare} label="پیام‌های چت امروز"
+                value={<AnimatedCounter value={reports.today.messages} />} hint={reports.today.messagesDelta} />
+              <StatCard icon={Users} label="چتر فعال امروز"
+                value={<AnimatedCounter value={reports.today.activeChatters} />} hint="بیننده‌هایی که امروز پیام داده‌اند" />
+              <StatCard icon={Terminal} label="اجرای دستورهای ربات"
+                value={<AnimatedCounter value={reports.today.commandsRun} />} hint={reports.today.commandsDelta} />
+              <StatCard icon={Activity} label="پیام‌های این هفته"
+                value={<AnimatedCounter value={reports.week.messages} />}
+                hint={`این ماه: ${formatFaNumber(reports.month.messages)} پیام`} />
             </div>
-          </div>
-
-          <div className="space-y-3 pt-1">
-            {!reports.monthlyDonations.length && <SurfaceState title="هنوز دونیتی ثبت نشده"/>}
-            {reports.monthlyDonations.map((w) => {
-              const pct = Math.max(0, Math.round((w.amount / maxMonthDon) * 100));
-              return (
-                <div key={w.label} className="space-y-1">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-[var(--text-primary)] font-semibold">{w.label}</span>
-                    <span className="text-[var(--accent-ink)] font-bold tabular-nums">
-                      {formatToman(w.amount)}
-                    </span>
-                  </div>
-                  <div className="h-2.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[var(--accent)]"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </GlassCard>
-      </div>
-
+          </section>
+          <section className="space-y-3" aria-label="حمایت دونفا و ریمیت">
+            <CategoryTitle hint="دونفا و ریمیت جدا، تا معلوم باشد حمایت از کجا آمده">حمایت · دونفا و ریمیت</CategoryTitle>
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              <StatCard icon={HeartHandshake} label="مجموع حمایت امروز"
+                value={donationMissing ? '—' : <AnimatedCounter value={reports.today.donationsTotal} suffix="تومان" />}
+                hint={donationMissing ? 'برای مجموع روزانه، دونفا یا ریمیت را وصل کنید.' : reports.today.donationsDelta} />
+              <StatCard icon={HeartHandshake} label={`حمایت این ماه (${formatJalaliMonth()})`}
+                value={formatToman(reports.month.donationsTotal)}
+                hint={`این هفته: ${formatToman(reports.week.donationsTotal)}`} />
+              <StatCard icon={HeartHandshake} label="دونفا · در فهرست اخیر"
+                value={formatToman(platformSums.donofa)}
+                hint={donationGoal.hasApiKeyConfigured ? 'دونفا متصل است' : 'دونفا هنوز وصل نیست'} />
+              <StatCard icon={HeartHandshake} label="ریمیت · در فهرست اخیر"
+                value={formatToman(platformSums.reymit)}
+                hint={donationGoal.hasReymitTokenConfigured ? 'ریمیت متصل است' : 'ریمیت هنوز وصل نیست'} />
+              <StatCard icon={Target} label="پیشرفت هدف حمایت"
+                value={goalPct == null ? '—' : `${formatFaNumber(goalPct)}٪`}
+                hint={goalPct == null ? 'هدفی ثبت نشده است'
+                  : `${formatToman(donationGoal.currentAmount)} از ${formatToman(donationGoal.targetAmount)}`} />
+              <StatCard icon={Trophy} label="حمایت‌های فهرست اخیر"
+                value={<AnimatedCounter value={donations.length} />}
+                hint={platformSums.foreign ? `${formatFaNumber(platformSums.foreign)} حمایت ارزی هم در فهرست است` : 'همهٔ حمایت‌های اخیر تومانی‌اند'} />
+            </div>
+          </section>
       {/* Bottom Row: Top Donors 3/5/10 + Recent Events + Connection Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <GlassCard className="lg:col-span-6 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-extrabold text-[var(--text-primary)] whitespace-nowrap">برترین حامیان</h3>
-            <div className="flex flex-wrap items-center gap-1 whitespace-nowrap" role="group" aria-label="بازهٔ حمایت">
-
-              {([['today', 'امروز'], ['week', 'این هفته'], ['month', 'این ماه'], ['all', 'همه']] as const).map(([per, label]) => (
-                <button
-                  key={per}
-                  type="button"
-                  aria-pressed={topDonorPeriod === per} onClick={() => setTopDonorPeriod(per)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                    topDonorPeriod === per ? 'amber-cta' : 'glass-btn text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1 whitespace-nowrap" role="group" aria-label="تعداد حامیان">
-              {([3, 5, 10] as const).map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={topDonorCount === n} onClick={() => setTopDonorCount(n)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                    topDonorCount === n
-                      ? 'amber-cta'
-                      : 'glass-btn text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {formatFaNumber(n)} برتر
-                </button>
-              ))}
-            </div>
+            <SegmentedTabs layoutId="dashboard-donor-period" ariaLabel="بازهٔ حمایت"
+              value={topDonorPeriod} onChange={setTopDonorPeriod}
+              items={[{ id: 'today', label: 'امروز' }, { id: 'week', label: 'این هفته' },
+                { id: 'month', label: 'این ماه' }, { id: 'all', label: 'همه' }]} />
+            <SegmentedTabs layoutId="dashboard-donor-count" ariaLabel="تعداد حامیان"
+              value={String(topDonorCount)}
+              onChange={(v) => setTopDonorCount(Number(v) as 3 | 5 | 10)}
+              items={[{ id: '3', label: '۳ برتر' }, { id: '5', label: '۵ برتر' }, { id: '10', label: '۱۰ برتر' }]} />
           </div>
 
           <div className="space-y-2">
             {!session.isDemo && donorState!=='ready' && <SurfaceState compact kind={donorState} title={donorState==='loading'?'دریافت حمایت‌ها…':'دریافت حمایت‌ها انجام نشد.'}/>}
             {(session.isDemo || donorState==='ready') && topDonors.length === 0 && (
-              <SurfaceState title="هنوز حمایتی ثبت نشده">بازهٔ دیگری را انتخاب کن یا اتصال دونیت را بررسی کن.</SurfaceState>
+              <SurfaceState title="هنوز حمایتی ثبت نشده">بازهٔ دیگری را انتخاب کن یا اتصال دونفا و ریمیت را بررسی کن.</SurfaceState>
             )}
             {(session.isDemo || donorState==='ready') && topDonors.map((d, idx) => (
               <div
@@ -331,6 +267,115 @@ export function DashboardPage() {
         </GlassCard>
       </div>
 
+      </div>)}
+      {tab === 'stats' && (<div className="space-y-6">
+      {/* Charts Row: 7-day Chat + Jalali Month Donations */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <GlassCard className="lg:col-span-7 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                نمودار فعالیت ۷ روز اخیر چت
+              </h3>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                تعداد پیام‌های ارسالی و دستورهای پردازش‌شده در هر روز
+              </p>
+            </div>
+            <Activity className="w-4 h-4 text-[var(--accent-ink)]" />
+          </div>
+
+          {!reports.dailySeries.length && <SurfaceState title="هنوز داده‌ای از چت نداریم"/>}
+          <div className="grid grid-cols-7 gap-2 items-end h-44 pt-4 empty:hidden">
+            {reports.dailySeries.map((day) => {
+              const heightPct = Math.max(0, Math.round((day.messages / maxChatVal) * 100));
+              return (
+                <div key={day.jalaliDate} className="flex flex-col items-center gap-2 h-full justify-end">
+                  <span className="text-[10px] font-bold text-[var(--text-secondary)] tabular-nums">
+                    {formatFaNumber(day.messages)}
+                  </span>
+                  <div className="w-full max-w-[38px] flex-1 flex items-end">
+                    <div
+                      className="w-full rounded-t-xl transition-all"
+                      style={{
+                        height: `${heightPct}%`,
+                        background: 'linear-gradient(180deg, #FFC966 0%, #F5B544 100%)',
+                      }}
+                      title={`${day.label}: ${formatFaNumber(day.messages)} پیام`}
+                    />
+                  </div>
+                  <span title={day.label} className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">
+                    <span className="sm:hidden">{day.label.slice(0, 1)}</span>
+                    <span className="hidden sm:inline">{day.label}</span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </GlassCard>
+
+        <GlassCard className="lg:col-span-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
+                حمایت‌های ماه ({formatJalaliMonth()})
+              </h3>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                جمع کل ماه جاری: {formatToman(reports.month.donationsTotal)} · دونفا و ریمیت با هم
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-1">
+            {!reports.monthlyDonations.length && <SurfaceState title="هنوز حمایتی ثبت نشده"/>}
+            {reports.monthlyDonations.map((w) => {
+              const pct = Math.max(0, Math.round((w.amount / maxMonthDon) * 100));
+              return (
+                <div key={w.label} className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-[var(--text-primary)] font-semibold">{w.label}</span>
+                    <span className="text-[var(--accent-ink)] font-bold tabular-nums">
+                      {formatToman(w.amount)}
+                    </span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[var(--accent)]"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </GlassCard>
+      </div>
+
+
+          {([['این هفته', reports.week], ['این ماه', reports.month]] as const).map(([label, r]) => (
+            <section key={label} className="space-y-3" aria-label={`آمار ${label}`}>
+              <CategoryTitle>{label}</CategoryTitle>
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+                <StatCard icon={MessageSquare} label="پیام چت" value={<AnimatedCounter value={r.messages} />} />
+                <StatCard icon={Users} label="چتر فعال" value={<AnimatedCounter value={r.activeChatters} />} />
+                <StatCard icon={Terminal} label="اجرای دستور ربات" value={<AnimatedCounter value={r.commandsRun} />} />
+                <StatCard icon={HeartHandshake} label="حمایت دونفا و ریمیت" value={formatToman(r.donationsTotal)} />
+              </div>
+            </section>
+          ))}
+      </div>)}
+      {tab === 'social' && (<div className="space-y-5">
+
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+            <StatCard icon={Users} label="دنبال‌کننده‌های کانال"
+              value={reports.today.followers == null ? '—' : <AnimatedCounter value={reports.today.followers} />}
+              hint={reports.today.followersDelta} />
+            <StatCard icon={Share2} label="حساب اجتماعی همگام"
+              value={`${formatFaNumber(syncedSocial)} از ${formatFaNumber(socialStats.length)}`}
+              hint="حساب‌هایی که آمارشان تازه دریافت شده" />
+            <StatCard icon={Users} label="مجموع فالوور شناخته‌شده"
+              value={knownSocialFollowers ? <AnimatedCounter value={knownSocialFollowers} /> : 'در دسترس نیست'}
+              hint="فقط حساب‌هایی که عدد واقعی‌شان رسیده؛ حدسی نیست" />
+          </div>
       {/* Social Media Follower Stats (Honest availability; never fabricated) */}
       <GlassCard className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -340,7 +385,7 @@ export function DashboardPage() {
               شبکه‌های اجتماعی و آمار دنبال‌کننده‌ها
             </h3>
             <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
-              وضعیت هر حساب متصل با تعداد فالوور و تغییر اخیر — در صورت نبود اتصال مستقیم API، مقدار «در دسترس نیست» نمایش داده می‌شود.
+              وضعیت هر حساب متصل با تعداد فالوور و تغییر اخیر — در صورت نبود اتصال مستقیم، مقدار «در دسترس نیست» نمایش داده می‌شود.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -413,6 +458,7 @@ export function DashboardPage() {
           ))}
         </div>
       </GlassCard>
+      </div>)}
     </div>
   );
 }

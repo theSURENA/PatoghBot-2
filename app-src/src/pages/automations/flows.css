@@ -601,3 +601,39 @@
 .fl .fl-pane :is(input, select, textarea, button) {
   scroll-margin-block: 94px 114px;
 }
+
+/* Glass sliding tabs (same SegmentedTabs as Commands) inside automation */
+.fl .studio-tabs { backdrop-filter: blur(16px); box-shadow: inset 0 1px #ffffff10; }
+.fl .studio-tabs > button {
+  border: 0; background: transparent; min-height: 34px; padding: 0 14px;
+  border-radius: 999px; font-size: 12.5px;
+}
+.fl .studio-tabs > button:hover { background: transparent; }
+.fl .studio-tabs > button[aria-selected='true'] { color: var(--accent-on); background: transparent; }
+.fl .fl-tabs .studio-tabs { flex: none; }
+
+/* If/condition editor */
+.fl .fl-ifthen {
+  padding: 12px 14px; border-radius: 16px; line-height: 2;
+  border: 1px solid #f5b54440; background: #f5b5440d; color: #f4f1ea;
+}
+.fl .fl-ifthen strong { font-size: 14px; color: var(--gold); margin: 0; }
+.fl .fl-cond { border-color: #f5b54433; background: linear-gradient(145deg, #f5b5440a, #ffffff03); }
+.fl .fl-cond-group { border-style: dashed; }
+.fl .fl-cond-head { display: flex; align-items: flex-start; gap: 10px; }
+.fl .fl-if-badge {
+  flex: none; padding: 2px 12px; border-radius: 999px; font-weight: 800;
+  background: #f5b544; color: #160f07; font-size: 13px;
+}
+.fl .fl-cond-summary { color: #f4f1ea; font-weight: 700; }
+.fl .fl-cond-hint { font-size: 13px; color: #a79f92; }
+.fl .fl-cond-child { display: grid; gap: 6px; }
+.fl .fl-cond-tools button, .fl .fl-presets button {
+  min-height: 36px; padding: 5px 12px; font-size: 13px; border-radius: 999px;
+}
+.fl .fl-cond-add select { width: auto; flex: 1 1 180px; margin: 0; }
+.fl .fl-cond input[type='range'] { accent-color: #f5b544; width: 100%; }
+.fl .fl-connector {
+  width: min(90%, 470px); margin: 4px auto -14px; text-align: center;
+  font-size: 12px; font-weight: 800; color: var(--gold); position: relative; z-index: 1;
+}

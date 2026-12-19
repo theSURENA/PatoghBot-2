@@ -55,6 +55,7 @@ export function mapTimers(items: TimerRow[] = []): ChatTimer[] {
 
 export function mapDonations(items: any[] = [], streamStartedAt?: number | null): DonationRecord[] {
   const ids = new Set<string>();
+  const seenComposite = new Map<string, number>();
   return items.filter(d => {
     if (d.id == null && !d.external_id) return true;
     const key = [d.source, d.id ?? d.external_id].join(':');
@@ -63,8 +64,11 @@ export function mapDonations(items: any[] = [], streamStartedAt?: number | null)
     return true;
   }).map((d, i) => {
     const ms = Number(d.created_at) || 0;
+    const composite = [d.source || 'donofa', d.donor || '', d.amount || 0, ms, d.message || ''].join(':');
+    const occurrence = seenComposite.get(composite) || 0;
+    seenComposite.set(composite, occurrence + 1);
     return {
-      id: String(d.id ?? i), donorName: d.donor || d.donorName || 'ناشناس',
+      id: String(d.id ?? `${composite}#${occurrence}`), donorName: d.donor || d.donorName || 'ناشناس',
       amount: Number(d.amount) || 0, message: d.message || '',
       timestamp: ms ? faTime(ms) : '—', createdAtMs: ms,
       currency:d.currency, original_amount:d.original_amount, rate_toman:d.rate_toman, rate_at:d.rate_at, rate_source:d.rate_source,
@@ -75,10 +79,20 @@ export function mapDonations(items: any[] = [], streamStartedAt?: number | null)
 }
 
 export function mapLeaderboard(items: any[] = []): LeaderboardUser[] {
-  return items.map((u, i) => ({
-    rank: i + 1, username: u.username || '', points: u.points || 0,
-    watchMinutes: u.watch_minutes || 0, messagesCount: u.message_count || 0, streakDays: u.streak_days || 0,
-  }));
+  const seen = new Set<string>();
+  return items
+    .filter((u) => {
+      const key = String(u.username || '').toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((u) => ({
+      rank: 0, username: u.username || '', points: Number(u.points) || 0,
+      watchMinutes: u.watch_minutes || 0, messagesCount: u.message_count || 0, streakDays: u.streak_days || 0,
+    }))
+    .sort((a, b) => b.points - a.points || b.watchMinutes - a.watchMinutes || a.username.localeCompare(b.username))
+    .map((u, i) => ({ ...u, rank: i + 1 }));
 }
 
 export function mapEvents(items: any[] = []): StreamEvent[] {

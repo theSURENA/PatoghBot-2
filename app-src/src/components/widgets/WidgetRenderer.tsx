@@ -69,7 +69,7 @@ export function WidgetRenderer({ widget, compact = false }: WidgetRendererProps)
             <strong className="text-[#C4B5FD]">نیما:</strong> کیفیت تصویر امشب عالیه.
           </div>
           <div>
-            <strong className="text-emerald-400">demo_mod:</strong> !شرکت یادتون نره
+            <strong className="text-emerald-400">demo_mod:</strong> شرکت یادتون نره
           </div>
         </div>
       )}
@@ -256,7 +256,7 @@ export function WidgetRenderer({ widget, compact = false }: WidgetRendererProps)
           <span className="font-bold" style={{ color: accent }}>
             اطلاعیه
           </span>
-          <span className="truncate">برای شرکت در قرعه‌کشی در چت !شرکت بنویسید</span>
+          <span className="truncate">برای شرکت در قرعه‌کشی در چت «شرکت» بنویسید</span>
         </div>
       )}
 

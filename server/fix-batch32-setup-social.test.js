@@ -137,7 +137,7 @@ test('SPA primary edit retains secondary accounts and loads the active donation 
   const reply = social.socialCommandReplies(getSettings(A)).get('تلگرام');
   assert.match(reply, /fixture_pb_02/);
   assert.match(reply, /fixture_pb_03/);
-  assert.equal((await post({ pointsPer5Min: 5, donationThanksTemplate: '' })).status, 400);
+  assert.equal((await post({ presenceCoins: 7, donationThanksTemplate: '' })).status, 400);
   assert.equal((await post({ welcomeMessage: 'x'.repeat(301) })).status, 400);
   assert.equal(require('./donofa').getSettings(A).thanks_text, donationThanksTemplate);
 });

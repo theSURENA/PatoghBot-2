@@ -81,6 +81,7 @@ export function RafflePollPage() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [stageCelebrationOpen, setStageCelebrationOpen] = useState(false);
   const [copiedOverlayUrl, setCopiedOverlayUrl] = useState(false);
+  const [spinLeft, setSpinLeft] = useState(0);
 
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptsRaw, setPollOptsRaw] = useState('Counter-Strike 2\nValorant\nگپ‌وگفت');
@@ -182,18 +183,17 @@ export function RafflePollPage() {
     const filtered = raffle.excludePreviousWinners
       ? raffle.entries.filter((entry) => !previouslyWonSet.has(entry))
       : [...raffle.entries];
-    return filtered.length > 0 ? filtered : [...raffle.entries];
+    return filtered;
   }, [previouslyWonSet, raffle.entries, raffle.excludePreviousWinners]);
 
   const entryStats = useMemo(() => {
     const weights = raffle.entries.map((user) => {
-      const excluded = raffle.excludePreviousWinners && previouslyWonSet.has(user) && eligiblePool.length > 0;
-      if (excluded && raffle.entries.some((e) => !previouslyWonSet.has(e))) {
+      const excluded = raffle.excludePreviousWinners && previouslyWonSet.has(user);
+      if (excluded) {
         return { user, weight: 0, excluded: true };
       }
       if (raffle.weightingMode === 'sub-2x') {
-        const boost = user.includes('sara') || user.includes('mod') || user.includes('parsa') ? 2 : 1;
-        return { user, weight: boost, excluded: false };
+        return { user, weight: raffle.entryWeights?.[user] || 1, excluded: false };
       }
       if (raffle.weightingMode === 'points') {
         const found = leaderboard.find((l) => l.username === user);
@@ -211,7 +211,7 @@ export function RafflePollPage() {
       ...item,
       chancePercent: totalWeight > 0 ? Math.round((item.weight / totalWeight) * 100) : 0,
     }));
-  }, [eligiblePool.length, leaderboard, previouslyWonSet, raffle.entries, raffle.excludePreviousWinners, raffle.weightingMode]);
+  }, [eligiblePool.length, leaderboard, previouslyWonSet, raffle.entries, raffle.entryWeights, raffle.excludePreviousWinners, raffle.weightingMode]);
 
   const obsOverlayUrl = useMemo(() => {
     const origin =
@@ -232,15 +232,15 @@ export function RafflePollPage() {
     }
   };
 
-  const scheduleSpinTicks = () => {
+  const scheduleSpinTicks = (durationMs: number) => {
     spinTimersRef.current.forEach((id) => window.clearTimeout(id));
     spinTimersRef.current = [];
     if (!soundEnabled) return;
 
     let elapsed = 80;
     let step = 0;
-    while (elapsed < 4150) {
-      const progress = elapsed / 4150;
+    while (elapsed < durationMs - 120) {
+      const progress = elapsed / durationMs;
       const interval = Math.round(68 + progress * progress * 310);
       const t = elapsed;
       const timerId = window.setTimeout(() => {
@@ -249,12 +249,16 @@ export function RafflePollPage() {
       spinTimersRef.current.push(timerId);
       elapsed += interval;
       step += 1;
-      if (step > 45) break;
+      if (step > 90) break;
     }
   };
 
   const handleSpinDraw = async () => {
     if (raffle.entries.length === 0 || spinning) return;
+    if (eligiblePool.length === 0) {
+      showToast('همهٔ شرکت‌کننده‌ها قبلاً برنده شده‌اند.', 'error');
+      return;
+    }
 
     // Select weighted winners beforehand so the wheel lands accurately on the primary winner
     const pool = [...eligiblePool];
@@ -271,7 +275,7 @@ export function RafflePollPage() {
     for (let i = 0; session.isDemo && i < targetCount && remaining.length > 0; i += 1) {
       const weights = remaining.map((user) => {
         if (raffle.weightingMode === 'sub-2x') {
-          return user.includes('sara') || user.includes('mod') || user.includes('parsa') ? 2 : 1;
+          return raffle.entryWeights?.[user] || 1;
         }
         if (raffle.weightingMode === 'points') {
           const found = leaderboard.find((l) => l.username === user);
@@ -301,19 +305,25 @@ export function RafflePollPage() {
     const currentMod = ((wheelAngle % 360) + 360) % 360;
     const deltaMod = (desiredMod - currentMod + 360) % 360;
     const jitter = (Math.random() - 0.5) * Math.min(10, sliceDeg * 0.35);
-    const nextAngle = wheelAngle + 6 * 360 + deltaMod + jitter;
+    const durationSec = Math.min(15, Math.max(2, raffle.spinDurationSec || 5));
+    const nextAngle = wheelAngle + Math.max(3, durationSec) * 360 + deltaMod + jitter;
 
     setStageCelebrationOpen(false);
     setSpinning(true);
+    setSpinLeft(durationSec);
+    const countdown = window.setInterval(() => setSpinLeft((v) => Math.max(0, v - 1)), 1000);
+    spinTimersRef.current.push(countdown);
     setWheelAngle(nextAngle);
-    scheduleSpinTicks();
+    scheduleSpinTicks(durationSec * 1000);
 
     const finishTimer = window.setTimeout(() => {
+      window.clearInterval(countdown);
+      setSpinLeft(0);
       if (session.isDemo) void drawRaffleWinner(picked);
       setSpinning(false);
       setStageCelebrationOpen(true);
       playWinnerFanfare();
-    }, 4450);
+    }, durationSec * 1000 + 80);
 
     spinTimersRef.current.push(finishTimer);
   };
@@ -330,7 +340,7 @@ export function RafflePollPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap gap-3 items-center"><GlassButton onClick={() => window.open('/app/#/raffle-overlay','_blank','noopener')}>گردونه در تب جدا ↗</GlassButton>
-      <span className="text-sm">برای ورود، کلیدواژه را با یا بدون ! در چت بفرستید.</span></div>
+      <span className="text-sm">برای ورود، فقط خود کلیدواژه را بدون ! در چت بفرستید؛ مثلاً «{raffle.keyword}».</span></div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Roulette Raffle Stage & Controls */}
         <div className="lg:col-span-7 space-y-6">
@@ -380,7 +390,19 @@ export function RafflePollPage() {
                 sizePx={272}
                 winner={spinning ? null : raffle.winner}
                 prize={raffle.prize}
+                durationSec={raffle.spinDurationSec}
               />
+              {spinning && (
+                <div className="w-full max-w-sm space-y-1.5" role="status" aria-label="پیشرفت چرخش گردونه">
+                  <div className="flex justify-between text-[11px] font-bold text-[var(--accent-ink)]">
+                    <span>گردونه در حال چرخش…</span><span className="tabular-nums">{formatFaNumber(spinLeft)} ثانیه</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                    <div className="h-full rounded-full bg-gradient-to-l from-[#FFC966] via-[#F5B544] to-[#8B7CF6] transition-all duration-1000 ease-linear"
+                      style={{ width: `${Math.max(0, Math.min(100, (1 - spinLeft / Math.max(1, raffle.spinDurationSec)) * 100))}%` }} />
+                  </div>
+                </div>
+              )}
 
               {/* Multi-winner & On-stage celebration reveal */}
               <AnimatePresence>
@@ -458,11 +480,32 @@ export function RafflePollPage() {
                     type="text"
                     value={keywordInput}
                     onChange={(e) => setKeywordInput(e.target.value)}
-                    onBlur={() => updateRaffleConfig({ keyword: keywordInput || '!شرکت' })}
-                    placeholder="!شرکت"
+                    onBlur={() => { const clean = keywordInput.trim().replace(/^[!؟?]/, '').trim() || 'شرکت'; setKeywordInput(clean); updateRaffleConfig({ keyword: clean }); }}
+                    placeholder="شرکت (بدون !)"
                     className="glass-input w-full rounded-xl px-3 py-2 text-xs"
                   />
                 </label>
+              </div>
+
+              <div className="glass-panel rounded-2xl p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold">مدت چرخش گردونه</span>
+                  <span className="text-xs font-black text-[var(--accent-ink)] tabular-nums">{formatFaNumber(raffle.spinDurationSec)} ثانیه</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[{v:3,l:'سریع'},{v:5,l:'هیجانی'},{v:8,l:'سینمایی'},{v:12,l:'تعلیقی'}].map((o) => (
+                    <button key={o.v} type="button" disabled={spinning}
+                      onClick={() => updateRaffleConfig({ spinDurationSec: o.v })}
+                      className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold ${raffle.spinDurationSec === o.v ? 'amber-cta' : 'glass-btn'}`}>
+                      {o.l} · {formatFaNumber(o.v)} ثانیه
+                    </button>
+                  ))}
+                </div>
+                <input type="range" min={2} max={15} step={1} value={raffle.spinDurationSec} disabled={spinning}
+                  aria-label="مدت چرخش گردونه به ثانیه"
+                  onChange={(e) => updateRaffleConfig({ spinDurationSec: Number(e.target.value) })}
+                  className="w-full accent-[#F5B544]" />
+                <p className="text-[11px] text-[var(--text-muted)]">در دور بعدی و در نمای جدا/OBS همین مدت اعمال می‌شود؛ چرخش طولانی‌تر تعلیق را بیشتر می‌کند.</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -501,11 +544,11 @@ export function RafflePollPage() {
               </div>
 
               <p className="text-[11px] text-[var(--text-muted)]">
-                بینندگان زمانی که قرعه‌کشی باز باشد، با نوشتن{' '}
+                بینندگان زمانی که قرعه‌کشی باز باشد، فقط با نوشتن{' '}
                 <Bdi mono className="text-[var(--accent-ink)] font-bold">
                   {raffle.keyword}
                 </Bdi>{' '}
-                در چت خودکار وارد گردونه می‌شوند.
+                (بدون !) در چت خودکار وارد گردونه می‌شوند.
               </p>
             </div>
           </GlassCard>
@@ -760,6 +803,18 @@ export function RafflePollPage() {
               </span>
             </div>
 
+            <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3.5 space-y-2 text-xs leading-6">
+              <p><strong>این نظرسنجی پاتوق است، نه نظرسنجی بومی Kick.</strong> API رسمی Kick برای ساخت یا خواندن نظرسنجی بومی endpoint ندارد؛ پس پاتوق نمی‌تواند آن را از اینجا بسازد و ادعای دیگری هم نمی‌کند. رأی در نظرسنجی پاتوق <strong>هزینهٔ سکه ندارد</strong> و با <Bdi>!رای شماره</Bdi> ثبت می‌شود.</p>
+              <p>برای نظرسنجی بومی، استریمر یا مادریتور باید در چت خود Kick بنویسد <Bdi mono className="font-black">/poll</Bdi> تا پنجرهٔ ساخت Kick باز شود؛ حذف زودهنگام آن هم با <Bdi mono className="font-black">/polldelete</Bdi> در همان چت است.</p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <GlassButton className="text-[11px]" onClick={async () => { try { await navigator.clipboard.writeText('/poll'); showToast('دستور /poll کپی شد؛ در چت Kick بچسبانید.', 'success'); } catch { showToast('کپی خودکار نشد؛ /poll را دستی در چت Kick بنویسید.', 'info'); } }}>کپی /poll</GlassButton>
+                {session.channel && !session.isDemo && (
+                  <a className="glass-btn px-3.5 py-2 rounded-full text-[11px] font-bold inline-flex items-center" target="_blank" rel="noreferrer"
+                    href={`https://kick.com/${encodeURIComponent(session.channel)}`}>باز کردن چت کانال در Kick ↗</a>
+                )}
+              </div>
+            </div>
+
             <div className="glass-panel rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-bold text-[var(--text-primary)]">{poll.question}</span>
@@ -819,7 +874,7 @@ export function RafflePollPage() {
               </div>)}
               {pollOptsRaw.split('\n').length<6 && <button type="button" onClick={()=>setPollOptsRaw(pollOptsRaw+'\n')}>＋ افزودن گزینه</button>}
               <AmberButton type="submit" className="w-full text-xs">
-                شروع نظرسنجی در چت
+                شروع نظرسنجی پاتوق در چت
               </AmberButton>
             </form>
           </GlassCard>

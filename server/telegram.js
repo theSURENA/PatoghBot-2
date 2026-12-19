@@ -305,6 +305,15 @@ async function notifyChannel(id, donation) {
     : `پخش زندهٔ ${slug} شروع شد.`);
 }
 
+// !باگ reports reach the linked Telegram chat unless turned off.
+async function notifyBugReport(id, sender, note) {
+  const prefs = getSettings(id).telegram_preferences || {};
+  if (prefs.notifyBugReports === false) return;
+  const chatId = chatOf(id);
+  if (!chatId || !adminStore.isFlagEnabled('telegram_bot')) return;
+  await send(chatId, `گزارش باگ تازه در کانال ${getChannel(id).slug} از ${sender}:\n${String(note || '').slice(0, 300) || 'بدون توضیح'}`);
+}
+
 async function sendNightReport(id) {
   const chatId = chatOf(id);
   if (!chatId) return;
@@ -704,4 +713,4 @@ function start() {
   loop();
 }
 
-module.exports = { sendBannerOnce, setProfilePhoto, processUpdate, claimUpdate, persistedOffset, webhookInfo, COMMANDS, menuKeyboard, parsePoll, configureBot, handleCallback, handleInline, sendFlow, notifyChannel, start, handle, createLinkCode, linkedChannel, linkInfo, chatOf, unlink, sendTest, sendBroadcast, botStatus, botUsername, nightReport, sendNightReport, configureMenuButton, miniAppUrl };
+module.exports = { sendBannerOnce, setProfilePhoto, processUpdate, claimUpdate, persistedOffset, webhookInfo, COMMANDS, menuKeyboard, parsePoll, configureBot, handleCallback, handleInline, sendFlow, notifyChannel, notifyBugReport, start, handle, createLinkCode, linkedChannel, linkInfo, chatOf, unlink, sendTest, sendBroadcast, botStatus, botUsername, nightReport, sendNightReport, configureMenuButton, miniAppUrl };

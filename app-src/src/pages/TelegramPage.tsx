@@ -9,8 +9,6 @@ import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
-const WEEKDAYS = ['شنبه', 'یک‌شنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
-
 export function TelegramPage() {
   const {
     telegramConfig,
@@ -211,7 +209,6 @@ export function TelegramPage() {
             )}
           </div>
 
-          {session.isDemo && <>
           <div className="glass-panel rounded-xl px-4 py-3 flex items-center justify-between">
             <div>
               <div className="font-bold text-[var(--text-primary)]">هشدار گزارش باگ (!باگ)</div>
@@ -220,49 +217,14 @@ export function TelegramPage() {
               </div>
             </div>
             <SwitchToggle
-              checked={Boolean(telegramConfig.notifyBugReports)}
+              checked={telegramConfig.notifyBugReports !== false}
               onChange={() =>
-                updateTelegramConfig({ notifyBugReports: !telegramConfig.notifyBugReports })
+                updateTelegramConfig({ notifyBugReports: telegramConfig.notifyBugReports === false })
               }
               label="اعلان گزارش باگ"
             />
           </div>
 
-          <div className="glass-panel rounded-xl px-4 py-3 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="font-bold text-[var(--text-primary)]">جمع‌بندی هفتگی عملکرد</div>
-                <div className="text-[11px] text-[var(--text-muted)]">
-                  آمار پیام‌ها، فالوورهای جدید و دونیت‌های هفته
-                </div>
-              </div>
-              <SwitchToggle
-                checked={telegramConfig.notifyWeeklyReport}
-                onChange={() =>
-                  updateTelegramConfig({ notifyWeeklyReport: !telegramConfig.notifyWeeklyReport })
-                }
-                label="گزارش هفتگی"
-              />
-            </div>
-
-            {telegramConfig.notifyWeeklyReport && (
-              <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
-                <span className="text-[11px] text-[var(--text-secondary)]">روز ارسال گزارش هفتگی:</span>
-                <select
-                  value={telegramConfig.weeklyReportDay || 'جمعه'}
-                  onChange={(e) => updateTelegramConfig({ weeklyReportDay: e.target.value })}
-                  className="glass-input rounded-xl px-3 py-1.5 text-xs"
-                >
-                  {WEEKDAYS.map((day) => (
-                    <option key={day} value={day}>
-                      هر {day} شب
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-          </>}
         </div>
       </GlassCard>
     </div>

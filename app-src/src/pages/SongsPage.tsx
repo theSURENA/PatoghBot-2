@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Music2,ArrowUp,ArrowDown,Trash2,Radio} from 'lucide-react';
+import {Music2,ArrowUp,ArrowDown,Plus,Search,Trash2,Radio} from 'lucide-react';
 import {usePatogh} from '../context/PatoghContext';
 import {requestApi} from '../api/client';
 import {AmberButton,GlassButton,GlassCard} from '../components/ui/GlassPrimitives';
@@ -42,6 +42,8 @@ export function SongsPage(){
   const {session,showToast}=usePatogh();
   const [board,set]=useState<Board>();
   const [query,search]=useState('');
+  const [results,setResults]=useState<Array<{audio_id:string;title:string;channel_title:string;duration_sec:number}>>([]);
+  const [searching,setSearching]=useState(false);
   const [error,fail]=useState('');
   const [busy,wait]=useState(false);
   const [playerId]=useState(sharedPlayerId);
@@ -105,7 +107,15 @@ export function SongsPage(){
     const view=normalizeBoard(r.data.view); if(view){seq.current++;set(view);}
     return true;
   }
-  if(session.isDemo)return <GlassCard>برای جست‌وجو و پخش Audius وارد حساب کانال شوید. بیننده‌ها با «!آهنگ نام آهنگ» درخواست می‌دهند.</GlassCard>;
+  async function find(){
+    if(searching||!query.trim())return;
+    setSearching(true);setResults([]);
+    const r=await requestApi<{items:typeof results}>('/api/songs/search',{method:'POST',body:JSON.stringify({query})});
+    setSearching(false);
+    if(!r.ok||!r.data?.items?.length){showToast(r.error||'نتیجهٔ مطمئنی پیدا نشد؛ نام خواننده را هم بنویسید.','error');return}
+    setResults(r.data.items.slice(0,8));
+  }
+  if(session.isDemo)return <GlassCard>برای جست‌وجو و پخش آهنگ وارد حساب کانال شوید. بیننده‌ها با «!آهنگ نام آهنگ» درخواست می‌دهند.</GlassCard>;
   if(!board)return <SurfaceState kind={error?'error':'loading'} title={error||'در حال دریافت صف آهنگ…'} onAction={error?()=>reload(n=>n+1):undefined}/>;
   if(!board.enabled)return <SurfaceState title="صف آهنگ برای این کانال غیرفعال است."/>;
   const {settings,current,queue,paused}=board;
@@ -120,11 +130,25 @@ export function SongsPage(){
     {error && <SurfaceState kind="error" title={error} onAction={()=>reload(n=>n+1)}/>}
     <GlassCard className="music-search space-y-4">
       <h2 className="flex items-center gap-2 font-bold"><span className="music-icon"><Music2 size={20}/></span> درخواست آهنگ</h2>
-      <details><summary>درخواست از چت و محدودیت زمان</summary><p>در چت بنویسید <bdi>!آهنگ نام آهنگ</bdi> یا نام خواننده را پس از فرمان بگذارید. اولین نسخهٔ قابل پخش در Audius تا {fa(settings.max_duration_sec/60)} دقیقه وارد صف می‌شود. برای دیدن نوبت‌ها <bdi>!صف‌آهنگ</bdi> را بفرستید.</p></details>
-      <form className="flex flex-wrap gap-2" onSubmit={async e=>{e.preventDefault();if(await write('',{query}))search('')}}>
-        <input className="glass-input min-w-0 flex-1 rounded-xl p-3" aria-label="نام آهنگ یا نام خواننده" placeholder="نام آهنگ یا نام خواننده" dir="auto" maxLength={150} required value={query} onChange={e=>search(e.target.value)}/>
-        <AmberButton disabled={busy||!query.trim()} type="submit">{busy?'در حال بررسی…':'افزودن به صف'}</AmberButton>
+      <details><summary>درخواست از چت و محدودیت زمان</summary><p>در چت بنویسید <bdi>!آهنگ نام آهنگ</bdi> یا نام خواننده را پس از فرمان بگذارید. اولین نسخهٔ مرتبط و قابل پخش تا {fa(settings.max_duration_sec/60)} دقیقه وارد صف می‌شود. برای دیدن نوبت‌ها <bdi>!صف‌آهنگ</bdi> را بفرستید.</p></details>
+      <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void find()}}>
+        <input className="glass-input min-w-0 flex-1 rounded-xl p-3" aria-label="نام آهنگ یا نام خواننده" placeholder="نام آهنگ یا نام خواننده" dir="auto" maxLength={150} required value={query} onChange={e=>{search(e.target.value);setResults([])}}/>
+        <AmberButton disabled={searching||!query.trim()} type="submit"><Search size={16}/>{searching?'در حال جست‌وجو…':'جست‌وجو'}</AmberButton>
+        <GlassButton disabled={busy||!query.trim()} onClick={async()=>{if(await write('',{query})){search('');setResults([])}}}>افزودن اولین نتیجهٔ درست</GlassButton>
       </form>
+      {!!results.length && <div className="space-y-2" aria-label="نتیجه‌های جست‌وجو">
+        <p className="text-xs text-[var(--text-secondary)]">نتیجه‌ها از مرتبط‌ترین چیده شده‌اند؛ همان نسخه‌ای را که می‌خواهید به صف اضافه کنید تا آهنگ اشتباه نیاید.</p>
+        {results.map(item=><div key={item.audio_id} className="glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1 basis-48">
+            <strong dir="auto" className="block truncate">{item.title}</strong>
+            <span className="text-xs text-[var(--text-secondary)]"><bdi>{item.channel_title}</bdi>
+              {!!item.duration_sec && ' · '+fa(Math.floor(item.duration_sec/60))+':'+String(item.duration_sec%60).padStart(2,'0')}</span>
+          </div>
+          <AmberButton disabled={busy} className="min-h-[34px] px-3 py-1 text-xs"
+            onClick={async()=>{if(await write('',{audio_id:item.audio_id})){setResults([]);search('')}}}>
+            <Plus size={15}/> افزودن همین نسخه</AmberButton>
+        </div>)}
+      </div>}
     </GlassCard>
     <div className="grid xl:grid-cols-2 gap-4 items-start">
       <GlassCard className="space-y-4 min-w-0">
@@ -143,7 +167,7 @@ export function SongsPage(){
             const view=normalizeBoard(r.data?.view); if(r.ok && view)set(view);
             else fail(r.error||'پایان آهنگ ثبت نشد.');
           }}/>
-        {site && current && !audioId && <GlassButton disabled={busy} onClick={()=>write('/'+current.id+'/audio',{})}>یافتن نسخهٔ صوتی با همین نام در Audius</GlassButton>}
+        {site && current && !audioId && <GlassButton disabled={busy} onClick={()=>write('/'+current.id+'/audio',{})}>یافتن نسخهٔ صوتی با همین نام</GlassButton>}
         {source && <div className="space-y-3">
           <div dir="ltr" className="flex gap-3 items-center tabular-nums">
             <span>{stamp(time)}</span>
@@ -154,7 +178,7 @@ export function SongsPage(){
             <GlassButton onClick={()=>{if(audio.current?.error)audio.current.load(); play()}}>شروع پخش</GlassButton>
             <GlassButton onClick={()=>{if(audio.current)audio.current.currentTime=0}}>از ابتدا</GlassButton>
           </div>}
-          <p className="text-xs">برای ادامهٔ پخش، این صفحه را باز نگه دارید. منبع صدا Audius است.</p>
+          <p className="text-xs">برای ادامهٔ پخش، این صفحه را باز نگه دارید. پخش صوتی در همین سایت انجام می‌شود.</p>
         </div>}
         {current && <div className="flex flex-wrap items-center gap-3">
           <AmberButton disabled={busy} onClick={()=>write('/control',{action:paused?'resume':'pause'})}>{paused?'ادامه':'مکث'}</AmberButton>

@@ -47,7 +47,7 @@ test('saved bonus is paid once per live day, bare raffle keyword enters only its
   await chat(801,1,'گردونه');
   await chat(801,2,'گردونه');
   assert.equal(draws.activeRaffle(801).entries.length,1);
-  assert.equal(db.prepare('SELECT points FROM users WHERE channel_id=801').get().points,20);
+  assert.equal(db.prepare('SELECT points FROM users WHERE channel_id=801').get().points,24) // daily 19 + presence 5;
   assert.equal(draws.activeRaffle(802),null);
 });
 test('moderator grants apply independently to writes after reload',async t=>{
@@ -115,22 +115,16 @@ test('multi-winner draw without replacement and exclusion on next round',()=>{
   for(const id of [1,2,3]) draws.enterRaffle(806,id,'fixture_pb_'+id);
   assert.equal(draws.drawRaffle(806,next.id).winner_id,3);
 });
-test('raid cannot self-credit, threshold and single approval and atomic plan redemption',()=>{
-  const now=Date.now();
-  const channel=channels.getChannel(807);
-  stream.setState(807,{is_live:true});
-  db.prepare("INSERT INTO directory_streamers(slug,kick_url,first_seen,updated_at,is_live,live_checked_at) VALUES('fixture_pb_806','https://example.org',?,?,1,?)").run(now,now,now);
-  tools.requestRaid(channel,'fixture_pb_806');
-  const {id}=db.prepare('SELECT id FROM raid_requests WHERE channel_id=807').get();
-  assert.equal(tools.balance(807),0);
-  assert.throws(()=>tools.review(id,5,1));
-  tools.review(id,6,1);
-  assert.throws(()=>tools.review(id,6,1));
-  assert.equal(tools.balance(807),1);
-  tools.spend(channel);
-  assert.equal(channels.getChannel(807).plan,'pro');
-  assert.throws(()=>tools.spend(channel));
-  assert.equal(tools.balance(807),0);
+test('raid-for-Pro-credit is gone: no credit functions or routes remain',async t=>{
+  assert.equal(tools.balance,undefined);
+  assert.equal(tools.review,undefined);
+  assert.equal(tools.spend,undefined);
+  assert.equal(tools.requestRaid,undefined);
+  const req=await client(t,807);
+  // Removed routes fall through to the HTML 404, never a credit write.
+  await assert.rejects(req('raids',{target:'fixture_pb_806'}));
+  await assert.rejects(req('raids/spend',{}));
+  assert.equal(db.prepare('SELECT count(*) n FROM raid_requests WHERE channel_id=807').get().n,0);
 });
 
 test('shop speech goes to the OBS source once and only after approval',()=>{
@@ -186,10 +180,11 @@ test('live raids follow every cursor, preserve metadata, skip self and keep the 
   assert.equal(calls,12);
   assert.equal(data.stale,false);
   assert.equal(data.items.length,12);
-  assert.equal(data.items[0].slug,pro);
-  assert.equal(data.items[0].pro,true);
-  assert.equal(data.items[0].title,'عنوان 12');
-  assert.equal(data.items[0].viewers,38);
+  // Sorted by viewers, not plan: the Pro channel keeps its badge only.
+  assert.equal(data.items[0].slug,prefix+'-1');
+  assert.equal(data.items[0].viewers,49);
+  assert.equal(data.items.find(d=>d.slug===pro).pro,true);
+  assert.equal(data.items.find(d=>d.slug===pro).title,'عنوان 12');
   assert.equal(data.items[0].category,'بازی');
   assert.equal(data.items[0].thumbnail,'https://example.invalid/frame.jpg');
   dir._setFetchForTest(async()=>({ok:true,text:async()=>JSON.stringify({data:{livestreams:[],pagination:{next_cursor:'same'}}})}));

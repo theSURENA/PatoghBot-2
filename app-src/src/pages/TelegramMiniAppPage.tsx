@@ -290,13 +290,13 @@ export function TelegramMiniAppPage() {
     const desiredMod = (360 - (centerClockwise % 360)) % 360;
     const currentMod = ((wheelAngle % 360) + 360) % 360;
     const deltaMod = (desiredMod - currentMod + 360) % 360;
-    setWheelAngle((prev) => prev + 5 * 360 + deltaMod);
+    setWheelAngle((prev) => prev + Math.max(3, raffle.spinDurationSec) * 360 + deltaMod);
 
     spinTimerRef.current = window.setTimeout(async () => {
       if (session.isDemo) void drawRaffleWinner(chosen);
       setWheelSpinning(false);
       triggerTelegramHaptic('success');
-    }, 4350);
+    }, raffle.spinDurationSec * 1000 + 80);
   };
 
   const miniAppThemeVars = {
@@ -859,7 +859,7 @@ export function TelegramMiniAppPage() {
                     {raffle.prize}
                   </h2>
                   <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                    دستور ورود چت:{' '}
+                    کلیدواژه ورود (بدون !):{' '}
                     <Bdi mono className="text-[var(--accent-ink)] font-bold">
                       {raffle.keyword}
                     </Bdi>
@@ -882,6 +882,7 @@ export function TelegramMiniAppPage() {
                   sizePx={196}
                   winner={wheelSpinning ? null : raffle.winner}
                   prize={raffle.prize}
+                  durationSec={raffle.spinDurationSec}
                 />
               </div>
 

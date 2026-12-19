@@ -37,7 +37,7 @@ function useObs(open: boolean) {
     let timer: number; let stopped = false;
     const run = async () => {
       if (!document.hidden) await refresh(open);
-      if (!stopped) timer = window.setTimeout(run, open ? 6000 : 12000);
+      if (!stopped) timer = window.setTimeout(run, open ? 3000 : 12000);
     };
     run();
     return () => { stopped = true; clearTimeout(timer); };
@@ -51,6 +51,23 @@ const statusText = (state: any) => !state ? 'در انتظار وضعیت'
   : !state.metrics ? 'متصل · دادهٔ سلامت نرسیده'
   : state.metrics.reconnecting ? 'اتصال پخش در حال بازیابی'
   : state.metrics.live ? 'متصل · در حال پخش' : 'متصل · آمادهٔ پخش';
+
+// Plain-language verdict from the real metrics: what is wrong and
+// what to do, instead of leaving the streamer to read raw numbers.
+function healthVerdict(m: any, connected: boolean): { tone: 'ok' | 'warn' | 'bad'; text: string } | null {
+  if (!connected) return null;
+  if (!m) return { tone: 'warn', text: 'OBS وصل است ولی دادهٔ سلامت هنوز نرسیده؛ چند ثانیه صبر کنید.' };
+  if (m.reconnecting) return { tone: 'bad', text: 'اتصال پخش قطع شده و OBS در حال وصل‌شدن دوباره است؛ اینترنت و سرور پخش را بررسی کنید.' };
+  const problems: string[] = [];
+  if (m.live && m.dropped != null && m.duration > 60000 && m.dropped > 100)
+    problems.push(`فریم افتاده زیاد است (${fmt(m.dropped)})؛ بیت‌ریت را کمتر یا اتصال را سیمی کنید`);
+  if (m.cpu != null && m.cpu > 85) problems.push(`CPU روی ${fmt(m.cpu)}٪ است؛ انکودر سخت‌افزاری یا وضوح کمتر کمک می‌کند`);
+  if (m.fps != null && m.target && m.fps < m.target * 0.85)
+    problems.push(`FPS به ${fmt(m.fps)} از ${fmt(m.target)} افتاده؛ صحنه یا فیلتر سنگین را سبک کنید`);
+  if (m.disk != null && m.disk / 1024 < 5) problems.push('فضای دیسک برای ضبط کم است');
+  if (problems.length) return { tone: 'warn', text: problems.join('؛ ') + '.' };
+  return { tone: 'ok', text: m.live ? 'پخش سالم است؛ بیت‌ریت، FPS و CPU در محدودهٔ خوب‌اند.' : 'OBS آمادهٔ پخش است و مشکلی دیده نمی‌شود.' };
+}
 
 /** Compact summary card on the dashboard; full control lives on the OBS page. */
 export function ObsSummaryCard() {
@@ -82,6 +99,8 @@ export default function Panel() {
   const [widgetScene, setWidgetScene] = useState('');
   const [shot, setShot] = useState('');
   const [shotOn, setShotOn] = useState(true);
+  const [prevScene, setPrevScene] = useState('');
+  const lastScene = useRef('');
   const m = state?.metrics, p = state?.platform;
   const connected = !!state?.connected && !!state?.browser;
 
@@ -91,6 +110,11 @@ export default function Panel() {
       .then((r) => { if (r.ok) setWidgets(r.data?.widgets || []); });
   }, [demo]);
   useEffect(() => { if (i?.scene && !widgetScene) setWidgetScene(i.scene); }, [i?.scene, widgetScene]);
+  useEffect(() => {
+    if (i?.scene && lastScene.current && i.scene !== lastScene.current) setPrevScene(lastScene.current);
+    if (i?.scene) lastScene.current = i.scene;
+  }, [i?.scene]);
+  useEffect(() => { if (!connected) setShot(''); }, [connected]);
 
   const grabShot = useCallback(async () => {
     if (!connected || document.hidden) return;
@@ -181,6 +205,11 @@ export default function Panel() {
               </div>
             ))}
           </div>
+          {(() => { const v = healthVerdict(m, connected); return v && (
+            <p role="status" className={`rounded-2xl px-3.5 py-2.5 text-xs leading-6 border ${
+              v.tone === 'ok' ? 'border-[var(--success)]/40 text-[var(--success)]'
+              : v.tone === 'bad' ? 'border-[var(--danger)]/50 text-[var(--danger)]'
+              : 'border-[var(--accent-border)] text-[var(--accent-ink)]'}`}>{v.text}</p>); })()}
           <small className="block text-[var(--text-muted)] leading-6">
             بیت‌ریت از خروجی خود OBS اندازه‌گیری می‌شود و تأخیر چت تخمینی است.
             {p?.updated_at ? ` آخرین وضعیت کانال: ${new Date(p.updated_at).toLocaleString('fa-IR')}` : ''}
@@ -255,6 +284,11 @@ export default function Panel() {
                 );
               })}
             </div>
+            {prevScene && prevScene !== i.scene && (
+              <GlassButton disabled={busy} onClick={() => send({ type: i.studio ? 'preview' : 'scene', scene: prevScene })}>
+                برگشت به صحنهٔ قبلی: {prevScene}
+              </GlassButton>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <select className={input} aria-label="ترنزیشن" value={i.transition} onChange={(e) => send({ type: 'transition', name: e.target.value })}>
                 {i.transitions.map((t: string) => <option key={t}>{t}</option>)}

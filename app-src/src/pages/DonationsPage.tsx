@@ -22,7 +22,7 @@ import {
   formatToman,
 } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
-import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, SegmentedTabs } from '../components/ui/GlassPrimitives';
 
 const DONOFA_STATUS_INFO = {
   connected: { label: 'متصل و همگام با دونوفا', tone: 'text-[var(--success)]' },
@@ -82,6 +82,10 @@ export function DonationsPage() {
   const [reymitKey, setReymitKey] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [tab, setTab] = useState<'overview' | 'connect' | 'links' | 'foreign'>('overview');
+  const [listFilter, setListFilter] = useState<'all' | 'current' | 'donofa' | 'reymit' | 'foreign'>('all');
+  const [editDonofaKey, setEditDonofaKey] = useState(false);
+  const [editReymitKey, setEditReymitKey] = useState(false);
 
   const [testDonor, setTestDonor] = useState('حامی_امشب');
   const [testAmount, setTestAmount] = useState(120000);
@@ -109,7 +113,7 @@ export function DonationsPage() {
 
   const handleKeySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (await submitDonofaApiKey(apiKey)) setApiKey('');
+    if (await submitDonofaApiKey(apiKey)) { setApiKey(''); setEditDonofaKey(false); }
   };
 
   const handleSync = async () => {
@@ -119,13 +123,33 @@ export function DonationsPage() {
   };
 
   const statusMeta = DONOFA_STATUS_INFO[donationGoal.donofaStatus];
+  const donofaDone = donationGoal.hasApiKeyConfigured || donationGoal.donofaStatus === 'connected';
+  const reymitDone = donationGoal.hasReymitTokenConfigured;
+  const filteredDonations = donations.filter((d) =>
+    listFilter === 'all' ? true
+    : listFilter === 'current' ? d.isCurrentStream
+    : listFilter === 'foreign' ? !!d.currency
+    : d.platform === listFilter && !d.currency);
+  const filterCount = (key: typeof listFilter) => donations.filter((d) =>
+    key === 'all' ? true : key === 'current' ? d.isCurrentStream
+    : key === 'foreign' ? !!d.currency : d.platform === key && !d.currency).length;
 
   return (
-    <div className="space-y-6">
-      {!session.isDemo && session.role === 'streamer' && <><ForeignSupport/><SupportLinks/></>}
+    <div className="space-y-5">
+      <SegmentedTabs layoutId="donations-tabs" ariaLabel="دسته‌های دونیت" value={tab} onChange={setTab}
+        items={[
+          { id: 'overview', label: 'هدف و فهرست' },
+          ...(session.role !== 'moderator' ? [{ id: 'connect' as const, label: 'اتصال و کلید امن' }] : []),
+          ...(!session.isDemo && session.role === 'streamer'
+            ? [{ id: 'links' as const, label: 'لینک حمایت' }, { id: 'foreign' as const, label: 'حمایت ارزی' }]
+            : []),
+        ]} />
+      {tab === 'links' && !session.isDemo && session.role === 'streamer' && <SupportLinks />}
+      {tab === 'foreign' && !session.isDemo && session.role === 'streamer' && <ForeignSupport />}
+      {(tab === 'overview' || tab === 'connect') && <>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Goal Editor & Live Progress */}
-        <GlassCard className="lg:col-span-6 space-y-4">
+        {tab === 'overview' && <GlassCard className="lg:col-span-12 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
               <HeartHandshake className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -137,31 +161,41 @@ export function DonationsPage() {
             </GlassButton>
           </div>
 
-          <div className="glass-panel rounded-2xl p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-bold">
-              <span>{donationGoal.title}</span>
-              <span className="text-[var(--accent-ink)] tabular-nums">{formatFaNumber(pct)}٪</span>
+          <div className="relative overflow-hidden rounded-3xl border border-[var(--accent-border)] bg-gradient-to-br from-[#F5B544]/25 via-[#1A1206]/80 to-[#8B7CF6]/20 p-4 sm:p-5">
+            <div className="flex items-center gap-4">
+              <div className="relative shrink-0 w-24 h-24 rounded-full grid place-items-center"
+                style={{ background: `conic-gradient(#F5B544 ${pct * 3.6}deg, rgba(255,255,255,0.10) 0deg)` }}
+                role="progressbar" aria-label="پیشرفت هدف" aria-valuenow={pct}>
+                <div className="w-[76px] h-[76px] rounded-full bg-[#14101d] grid place-items-center text-center">
+                  <span className="text-lg font-black text-[#FFC966] tabular-nums">{formatFaNumber(pct)}٪</span>
+                </div>
+              </div>
+              <div className="min-w-0 space-y-1">
+                <div className="text-sm font-extrabold truncate">{donationGoal.title}</div>
+                <div className="text-xl font-black text-[var(--accent-ink)] tabular-nums">
+                  {donations.some(d=>d.currency) && 'حدود '}{formatToman(donationGoal.currentAmount)}
+                </div>
+                <div className="text-xs text-[var(--text-secondary)] tabular-nums">از هدف {formatToman(donationGoal.targetAmount)}</div>
+                <strong className="block text-sm text-[#FFC966]">
+                  {!donationGoal.targetAmount ? 'یک هدف مشخص کن' : donationGoal.currentAmount >= donationGoal.targetAmount ? 'به هدف رسیدی! 🎉' : formatToman(donationGoal.targetAmount - donationGoal.currentAmount) + ' تا هدف'}
+                </strong>
+              </div>
             </div>
-            <div role="progressbar" aria-label="پیشرفت هدف" aria-valuenow={pct} className="h-5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-              <div
-                className="h-full rounded-full transition-all"
-                style={{
-                  width: `${pct}%`,
-                  background: 'linear-gradient(90deg, var(--accent-bright), var(--accent), #d87c42)',
-                }}
-              />
-            </div>
-            <div className="flex justify-between text-xs text-[var(--text-secondary)] tabular-nums">
-              <span>{donations.some(d=>d.currency) && 'حدود '}{formatToman(donationGoal.currentAmount)}</span>
-              <span>هدف: {formatToman(donationGoal.targetAmount)}</span>
-            </div>
-            <div className="text-[11px] text-[var(--text-muted)]">
-              <strong className="block text-lg text-[var(--accent-ink)]">{!donationGoal.targetAmount ? 'یک هدف مشخص کن' : donationGoal.currentAmount >= donationGoal.targetAmount ? 'به هدف رسیدی!' : formatToman(donationGoal.targetAmount - donationGoal.currentAmount) + ' تا هدف'}</strong>
-              آخرین همگام‌سازی: {donationGoal.lastSyncedAt || 'هنوز انجام نشده'}
+            <div className="mt-4 space-y-1.5">
+              <div className="h-3.5 rounded-full bg-black/35 overflow-hidden">
+                <div className="h-full rounded-full transition-all duration-700"
+                  style={{ width: `${pct}%`, background: 'linear-gradient(90deg, #FFC966, #F5B544, #d87c42, #8B7CF6)' }} />
+              </div>
+              <div className="flex justify-between text-[10px] font-bold text-[var(--text-muted)] tabular-nums">
+                {[0, 25, 50, 75, 100].map((m) => (
+                  <span key={m} className={pct >= m ? 'text-[var(--accent-ink)]' : ''}>{formatFaNumber(m)}٪</span>
+                ))}
+              </div>
+              <div className="text-[11px] text-[var(--text-muted)]">آخرین همگام‌سازی: {donationGoal.lastSyncedAt || 'هنوز انجام نشده'}</div>
             </div>
           </div>
 
-          <form onSubmit={handleSaveGoal} className="space-y-3">
+          <form onSubmit={handleSaveGoal} className="grid sm:grid-cols-[1fr_220px_auto] gap-3 items-end">
             <div>
               <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
                 عنوان هدف نمایش‌داده‌شده روی استریم
@@ -190,10 +224,10 @@ export function DonationsPage() {
               به‌روزرسانی هدف دونیت
             </AmberButton>
           </form>
-        </GlassCard>
+        </GlassCard>}
 
-        {session.role !== 'moderator' && <>
-        <GlassCard className="lg:col-span-6 space-y-4">
+        {tab === 'connect' && session.role !== 'moderator' && <>
+        <GlassCard className="lg:col-span-12 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
               <Shield className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -209,35 +243,48 @@ export function DonationsPage() {
             </span>
           </div>
 
+          {donofaDone && !editDonofaKey ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--success-border)] bg-[var(--success-soft)] px-3.5 py-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-bold text-[var(--success)]"><CheckCircle2 className="w-4 h-4" /> کلید دونوفا امن روی سرور ثبت شده است.</span>
+              <GlassButton className="text-[11px] min-h-[30px] py-1" onClick={() => setEditDonofaKey(true)}>تغییر کلید</GlassButton>
+            </div>
+          ) : (<>
           <p className="text-xs text-[var(--text-secondary)] leading-6">
             فقط <strong>کلید خام دونوفا</strong> را وارد کنید؛ سرور پاتوق‌بات پیشوند{' '}
-            <Bdi mono className="text-[var(--accent-ink)]">
-              Api{' '}
-            </Bdi>
-            را به‌صورت خودکار اضافه می‌کند. این کلید مستقیماً به سرور ارسال می‌شود و هرگز در مرورگر ذخیره نمی‌گردد.
+            <Bdi mono className="text-[var(--accent-ink)]">Api </Bdi>
+            را خودکار اضافه می‌کند. کلید مستقیم به سرور می‌رود و هرگز در مرورگر ذخیره نمی‌شود.
           </p>
-
-          <form onSubmit={handleKeySubmit} className="space-y-3">
+          <form onSubmit={handleKeySubmit} className="flex flex-wrap gap-2">
             <PrivateInput
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder="کلید خام دونوفا (بدون پیشوند Api)"
               dir="ltr"
-              className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-left"
+              className="glass-input flex-1 min-w-[220px] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-left"
             />
-            <AmberButton type="submit" className="w-full text-xs">
-              ارسال امن کلید به سرور
-            </AmberButton>
+            <AmberButton type="submit" className="text-xs">ارسال امن کلید به سرور</AmberButton>
+            {donofaDone && <GlassButton className="text-xs" onClick={() => { setEditDonofaKey(false); setApiKey(''); }}>لغو</GlassButton>}
           </form>
-          <form className="border-t border-white/10 pt-4 space-y-3" onSubmit={async e => {
-            e.preventDefault();
-            if (await submitReymitToken(reymitKey)) setReymitKey('');
-          }}>
-            <h2>کلید API ریمیت · {donationGoal.hasReymitTokenConfigured ? 'ثبت شده' : 'ثبت نشده'}</h2>
-            <PrivateInput dir="ltr" required placeholder="کلید API ریمیت" className="glass-input p-3 rounded-xl w-full" value={reymitKey} onChange={e => setReymitKey(e.target.value)} />
-            <AmberButton type="submit" className="w-full text-xs">بررسی و ثبت ریمیت</AmberButton>
-          </form>
+          </>)}
+          <div className="border-t border-white/10 pt-4 space-y-3">
+            <h2 className="text-sm font-extrabold">کلید API ریمیت · {reymitDone ? 'ثبت شده' : 'ثبت نشده'}</h2>
+            {reymitDone && !editReymitKey ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--success-border)] bg-[var(--success-soft)] px-3.5 py-2.5 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[var(--success)]"><CheckCircle2 className="w-4 h-4" /> کلید ریمیت امن روی سرور ثبت شده است.</span>
+                <GlassButton className="text-[11px] min-h-[30px] py-1" onClick={() => setEditReymitKey(true)}>تغییر کلید</GlassButton>
+              </div>
+            ) : (
+              <form className="flex flex-wrap gap-2" onSubmit={async e => {
+                e.preventDefault();
+                if (await submitReymitToken(reymitKey)) { setReymitKey(''); setEditReymitKey(false); }
+              }}>
+                <PrivateInput dir="ltr" required placeholder="کلید API ریمیت" className="glass-input px-3.5 py-2.5 rounded-xl flex-1 min-w-[220px] text-left" value={reymitKey} onChange={e => setReymitKey(e.target.value)} />
+                <AmberButton type="submit" className="text-xs">بررسی و ثبت ریمیت</AmberButton>
+                {reymitDone && <GlassButton className="text-xs" onClick={() => { setEditReymitKey(false); setReymitKey(''); }}>لغو</GlassButton>}
+              </form>
+            )}
+          </div>
           <label className="flex items-center justify-between gap-2">منبع دونیت
             <select className="glass-input p-2 rounded-xl" value={donationGoal.platform} onChange={e=>setDonationPlatform(e.target.value as typeof donationGoal.platform)}>
               <option value="donofa">دونوفا</option><option value="reymit">ریمیت</option><option value="both">هر دو</option>
@@ -246,7 +293,8 @@ export function DonationsPage() {
         </GlassCard></>}
       </div>
 
-      {/* NEW SECTION: Current Stream Donations (دونیت‌های این استریم) */}
+      {tab === 'overview' && <>
+      {/* Current Stream Donations */}
       <GlassCard className="space-y-4 border-[var(--accent-border)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
@@ -338,20 +386,31 @@ export function DonationsPage() {
 
       {/* Overall Recent Donations History */}
       <GlassCard className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-sm font-extrabold text-[var(--text-primary)]">
-            همه‌ی دونیت‌های اخیر ({formatFaNumber(donations.length)})
+            دونیت‌ها ({formatFaNumber(filteredDonations.length)})
           </div>
-          <span className="text-[11px] text-[var(--text-muted)]">
-            شامل زمان نسبی، تاریخ شمسی و ساعت دقیق
-          </span>
+          <span className="text-[11px] text-[var(--text-muted)]">زمان نسبی، تاریخ شمسی و ساعت دقیق</span>
         </div>
+        <SegmentedTabs layoutId="donation-list-filter" ariaLabel="دسته‌بندی دونیت‌ها" value={listFilter} onChange={setListFilter}
+          items={[
+            { id: 'all', label: 'همه', count: filterCount('all') },
+            { id: 'current', label: 'این استریم', count: filterCount('current') },
+            { id: 'donofa', label: 'دونوفا', count: filterCount('donofa') },
+            { id: 'reymit', label: 'ریمیت', count: filterCount('reymit') },
+            { id: 'foreign', label: 'ارزی', count: filterCount('foreign') },
+          ]} />
+        {filteredDonations.length === 0 ? (
+          <div className="glass-panel rounded-2xl p-5 text-center text-xs text-[var(--text-muted)]">در این دسته دونیتی ثبت نشده است.</div>
+        ) : (
         <div className="space-y-2.5">
-          {donations.map((don) => (
+          {filteredDonations.map((don) => (
             <DonationRow key={don.id} don={don} />
           ))}
-        </div>
+        </div>)}
       </GlassCard>
+      </>}
+      </>}
     </div>
   );
 }

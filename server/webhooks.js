@@ -15,7 +15,9 @@ const { moderationReasons } = require('./moderation-filter');
 const { DAY, dayKey, dayStart, parseKickTime, getChannel, getSettings, updateSettings, isFeatureEnabled, recordKnownStreamer, isKnownStreamer } = require('./channels');
 
 const WEEK = 7 * DAY;
-const POINT_GAP_MS = 20e3;
+// Presence coins are streamer-configurable: 5/10 coins every 5/10 minutes
+// of live-chat presence (see settings.presence_*); gated by the last
+// 'presence' transaction so changing the interval never double-pays.
 
 
 // Throttle for the misconfigured-bot-account error in onChat (per
@@ -324,7 +326,14 @@ async function onChat(channel, p) {
     const u = upsertUser(channel.id, s.user_id, s.username, color, now);
     const next = { points: u.points, streak_days: u.streak_days, streak_day: u.streak_day, watch_tickets: u.watch_tickets, watch_minutes: u.watch_minutes || 0, returned_at: u.returned_at };
     if (u.last_seen > 0 && now - u.last_seen > WEEK) next.returned_at = now;
-    if (session && (u.last_seen === 0 || now - u.last_seen >= POINT_GAP_MS)) next.points += 1;
+    let presenceAward = 0;
+    if (session) {
+      const coins = [5, 10].includes(Number(settings.presence_coins)) ? Number(settings.presence_coins) : 5;
+      const gapMs = ([5, 10].includes(Number(settings.presence_interval_min)) ? Number(settings.presence_interval_min) : 5) * 60e3;
+      const lastPresence = db.prepare("SELECT MAX(created_at) AS at FROM point_transactions WHERE channel_id = ? AND kick_user_id = ? AND type = 'presence'").get(channel.id, s.user_id)?.at || 0;
+      if (!lastPresence || now - lastPresence >= gapMs) { presenceAward = coins; next.points += coins; }
+    }
+    let dailyAward = 0;
     const today = dayKey(now);
     if (session && u.streak_day !== today) {
       let missedLiveSession = false;
@@ -340,7 +349,7 @@ async function onChat(channel, p) {
       next.streak_days = missedLiveSession ? 1 : (u.streak_day ? u.streak_days + 1 : 1);
       next.streak_day = today;
       const bonus = settings.daily_bonus;
-      if (Number.isInteger(bonus) && bonus > 0 && bonus <= 10000) next.points += bonus;
+      if (Number.isInteger(bonus) && bonus > 0 && bonus <= 10000) { dailyAward = bonus; next.points += bonus; }
     }
     let watchProgress = Number(u.watch_progress_ms) || 0;
     if (session) {
@@ -363,10 +372,11 @@ async function onChat(channel, p) {
         WHERE channel_id = ? AND kick_user_id = ?`).run(
         s.username, color, next.points, earned, next.streak_days, next.streak_day, next.watch_tickets, next.watch_minutes, watchProgress, next.returned_at, now, channel.id, s.user_id,
       );
-      if (earned > 0) {
-        db.prepare('INSERT INTO point_transactions (channel_id, kick_user_id, delta, type, note, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-          .run(channel.id, s.user_id, earned, 'earn', 'فعالیت چت', now);
-      }
+      const journal = db.prepare('INSERT INTO point_transactions (channel_id, kick_user_id, delta, type, note, created_at) VALUES (?, ?, ?, ?, ?, ?)');
+      if (presenceAward > 0) journal.run(channel.id, s.user_id, presenceAward, 'presence', 'سکه حضور در استریم', now);
+      if (dailyAward > 0) journal.run(channel.id, s.user_id, dailyAward, 'daily', 'جایزه اولین پیام روزانه', now);
+      const otherEarned = earned - presenceAward - dailyAward;
+      if (otherEarned > 0) journal.run(channel.id, s.user_id, otherEarned, 'earn', 'فعالیت چت', now);
     });
     saveUserActivity();
   }

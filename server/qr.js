@@ -15,6 +15,10 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 
 const TTL_MS = 2 * 60e3;
+// Opening the QR page on the phone extends the code by one TTL so the Kick
+// OAuth round-trip cannot outlive it — capped at 10 minutes from creation,
+// after which the desktop's rotating code has long replaced it anyway.
+const MAX_LIFETIME_MS = 10 * 60e3;
 // 8 chars, URL-safe, no look-alikes (no 0/O, 1/I/L) so the plain-text code is easy to type.
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_RE = /^[A-HJ-NP-Z2-9]{8}$/;
@@ -80,6 +84,18 @@ function approveCode(code, channelId) {
   return r.changes === 1;
 }
 
+// Extend a still-pending code (phone opened the QR page). Returns the new
+// expiry, or null when the code is dead / already at the lifetime cap.
+function extendCode(code, now = Date.now()) {
+  const row = findCode(code);
+  if (!row || row.status !== 'pending' || row.expires_at <= now) return null;
+  const expiresAt = Math.min(now + TTL_MS, row.created_at + MAX_LIFETIME_MS);
+  if (expiresAt <= row.expires_at) return row.expires_at;
+  const r = db.prepare("UPDATE qr_codes SET expires_at = ? WHERE code = ? AND status = 'pending' AND expires_at > ?")
+    .run(expiresAt, code, now);
+  return r.changes === 1 ? expiresAt : null;
+}
+
 function cancelCode(code) {
   const r = db.prepare("UPDATE qr_codes SET status = 'expired' WHERE code = ? AND status = 'pending'").run(code);
   return r.changes === 1;
@@ -141,8 +157,10 @@ router.get('/info', infoLimit, (req, res) => {
   const code = str(req.query.code, 8).toUpperCase();
   const row = CODE_RE.test(code) ? findCode(code) : null;
   if (!row || row.status !== 'pending' || row.expires_at < Date.now()) return res.json({ valid: false });
+  // The phone is here: keep the code alive through its Kick OAuth round-trip.
+  const expiresAt = extendCode(code) ?? row.expires_at;
   // No channel info leaks before approval.
-  res.json({ valid: true, created_at: row.created_at, expires_at: row.expires_at });
+  res.json({ valid: true, created_at: row.created_at, expires_at: expiresAt });
 });
 
 router.post('/approve', actionLimit, requireOwner, (req, res) => {
@@ -159,4 +177,4 @@ router.post('/cancel', actionLimit, requireOwner, (req, res) => {
   res.json({ ok: true });
 });
 
-module.exports = { router, QR_RETURN_COOKIE, qrReturnPath, clearReturnCookie, createCode, approveCode, cancelCode, pollStatus, CODE_RE };
+module.exports = { router, QR_RETURN_COOKIE, qrReturnPath, clearReturnCookie, createCode, approveCode, cancelCode, extendCode, pollStatus, CODE_RE, TTL_MS, MAX_LIFETIME_MS };

@@ -34,6 +34,7 @@ const oauthState = require('./oauth-state');
 const rafflesPolls = require('./raffles-polls');
 const telegramWebApp = require('./telegram-webapp');
 const modVerify = require('./mod-verify');
+const onboardingTour = require('./onboarding-tour');
 const modPairCode = require('./mod-pair-code');
 const kickChat = require('./kick-chat');
 const adminStore = require('./admin-store');
@@ -460,7 +461,7 @@ function donationCounters(id, donView) {
     const rows = donofa.collapseDonations(db.prepare('SELECT donor, amount, message, created_at, time_known, source FROM donations WHERE channel_id = ?').all(id));
     const today = dayStart();
     return {
-      donations_today: rows.filter(r => r.created_at >= today).reduce((sum, r) => sum + Number(r.amount || 0), 0),
+      donations_today: rows.filter(r => r.time_known !== 0 && r.created_at >= today).reduce((sum, r) => sum + Number(r.amount || 0), 0),
       donations_count: rows.length,
       donations_total: rows.reduce((sum, r) => sum + (Number(r.amount) || 0), 0),
       donations_source: donView?.donations_source || 'donofa',
@@ -486,10 +487,12 @@ function publicTop(donView) {
   const byDonor = new Map();
   for (const d of slice) {
     const name = String(d.donor || 'ناشناس');
-    byDonor.set(name, (byDonor.get(name) || 0) + (Number(d.amount) || 0));
+    const key = donofa.donorKey(name) || name;
+    const cur = byDonor.get(key) || { name, amount: 0 };
+    cur.amount += Number(d.amount) || 0;
+    byDonor.set(key, cur);
   }
-  return [...byDonor.entries()]
-    .map(([name, amount]) => ({ name, amount }))
+  return [...byDonor.values()]
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 10);
 }
@@ -668,6 +671,15 @@ api.get('/me', (req, res) => {
   });
 });
 
+// First-login onboarding tour: the client claims its one showing here.
+// Server-persistent per channel, so it never replays on a new device or
+// after clearing browser storage. Only the owner claims — a moderator or an
+// admin view-as session must not burn the streamer's first-login tour.
+api.post('/onboarding-tour/seen', (req, res) => {
+  if (req.role !== 'owner') return res.json({ seen: true, claimed: false });
+  res.json(onboardingTour.claimTour(req.channel.id));
+});
+
 // ---------- plan: verified-streamer free Pro month (batch 7 item 5) ----------
 // Owner-only (billing): moderators cannot claim. Eligibility is decided
 // server-side in plans.claimPro; the dashboard button is only a shortcut.
@@ -711,7 +723,7 @@ api.post('/moderators', requireOwner, wrap(async (req, res) => {
   const username = str(req.body.username, 30);
   if (!username) throw httpError(400, 'نام کاربری مادریتور لازم است');
   const found = await kickUserIdOf(username);
-  db.prepare('INSERT INTO moderators (channel_id, kick_user_id, username, added_at) VALUES (?, ?, ?, ?) ON CONFLICT(channel_id, kick_user_id) DO NOTHING')
+  db.prepare('INSERT INTO moderators (channel_id, kick_user_id, username, added_at) VALUES (?, ?, ?, ?) ON CONFLICT(channel_id, kick_user_id) DO UPDATE SET username = excluded.username')
     .run(req.channel.id, found.id, found.slug, Date.now());
   if(req.body.permissions)moderatorAccess.save(req.channel.id,found.id,req.body.permissions);
   else if (typeof req.body.canEditCommands === 'boolean' && typeof req.body.canManageRaffle === 'boolean') {
@@ -729,11 +741,12 @@ api.post('/moderators/:kick_user_id/telegram-link', requireOwner, wrap(async (re
   const username = await telegram.botUsername();
   if (!username) throw httpError(503, 'ربات تلگرام در دسترس نیست');
   const code = telegram.createLinkCode(req.channel.id, { role: 'moderator', kickUserId: kid });
-  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code });
+  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code, expires_at: Date.now() + 10 * 60e3 });
 }));
 
 api.delete('/moderators/:kick_user_id', requireOwner, (req, res) => {
   const kid = Number(req.params.kick_user_id);
+  if (!Number.isSafeInteger(kid) || kid <= 0) throw httpError(400, 'شناسه مادریتور معتبر نیست');
   db.prepare("DELETE FROM telegram_link_codes WHERE channel_id=? AND role='moderator' AND kick_user_id=?").run(req.channel.id,kid);
   db.prepare('DELETE FROM moderators WHERE channel_id = ? AND kick_user_id = ?').run(req.channel.id, kid);
   db.prepare('DELETE FROM sessions WHERE channel_id = ? AND role = ? AND kick_user_id = ?').run(req.channel.id, 'moderator', kid);
@@ -834,7 +847,7 @@ api.post('/moderator/telegram-link', wrap(async (req, res) => {
   const username = await telegram.botUsername();
   if (!username) throw httpError(503, 'ربات تلگرام در دسترس نیست');
   const code = telegram.createLinkCode(row.channel_id, { role: 'moderator', kickUserId });
-  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code });
+  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code, expires_at: Date.now() + 10 * 60e3 });
 }));
 
 api.post('/logout', (req, res) => {
@@ -861,7 +874,7 @@ api.get('/telegram', (req, res) => {
 
 function saveTelegramPreferences(req, res) {
   const patch = req.body;
-  const flags = ['notifyStreamStart', 'notifyStreamOffline', 'notifyDonations', 'allowBotQuickCommands'];
+  const flags = ['notifyStreamStart', 'notifyStreamOffline', 'notifyDonations', 'allowBotQuickCommands', 'notifyBugReports'];
   if (!patch || !Object.keys(patch).length || !Object.entries(patch).every(([key, value]) =>
     key === 'minDonationAlert' ? Number.isSafeInteger(value) && value >= 0 && value <= 1e12
       : flags.includes(key) && typeof value === 'boolean')) {
@@ -1273,7 +1286,7 @@ api.post('/telegram/link', requireOwner, wrap(async (req, res) => {
   const username = await telegram.botUsername();
   if (!username) throw httpError(503, 'ربات تلگرام در دسترس نیست');
   const code = telegram.createLinkCode(req.channel.id);
-  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code });
+  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code, expires_at: Date.now() + 10 * 60e3 });
 }));
 
 // Batch 32: the Studio SPA saves through POST /api/setup (postSetup in
@@ -1322,8 +1335,6 @@ api.post('/setup', wrap(async (req, res) => {
   if (b.settings && typeof b.settings === 'object' && !Array.isArray(b.settings)) {
     const s = b.settings;
     if (b.channel_id !== undefined && b.channel_id !== id) throw httpError(409, 'کانال فعال تغییر کرده است.');
-    if (s.pointsPer5Min)
-      throw httpError(400, 'تغییر نرخ تماشا هنوز فعال نیست.');
     for (const field of ['welcomeMessage', 'donationThanksTemplate']) {
       if (s[field] !== undefined && (typeof s[field] !== 'string' || s[field].length > 300))
         throw httpError(400, 'متن خوش‌آمد یا تشکر باید حداکثر ۳۰۰ نویسه باشد.');
@@ -1334,6 +1345,13 @@ api.post('/setup', wrap(async (req, res) => {
       if (!Number.isInteger(s.dailyBonusPoints) || s.dailyBonusPoints < 0 || s.dailyBonusPoints > 10000)
         throw httpError(400, 'جایزه باید عدد صحیح بین صفر و ۱۰ هزار باشد.');
       patch.daily_bonus = s.dailyBonusPoints;
+    }
+    for (const [field, key] of [['presenceCoins', 'presence_coins'], ['presenceIntervalMin', 'presence_interval_min']]) {
+      if (s[field] !== undefined && s[field] !== (getSettings(id)[key] ?? 5)) {
+        if (req.role === 'moderator') throw httpError(403, 'نرخ سکه حضور را صاحب کانال تعیین می‌کند.');
+        if (![5, 10].includes(s[field])) throw httpError(400, 'سکه و فاصلهٔ حضور فقط ۵ یا ۱۰ می‌تواند باشد.');
+        patch[key] = s[field];
+      }
     }
     if (s.botEnabled !== undefined) patch.bot_enabled = s.botEnabled === true;
     if (s.bot_enabled !== undefined) patch.bot_enabled = s.bot_enabled === true;
@@ -1432,7 +1450,7 @@ api.get('/dashboard', wrap(async (req, res) => {
     fetched_at: Date.now(),
     counters,
     setup: setupWizardFor(req.channel, req),
-    leaderboard: db.prepare(`SELECT username, points, (SELECT count(*) FROM chat_messages m WHERE m.channel_id=users.channel_id AND m.sender_id=users.kick_user_id AND m.deleted=0) AS message_count, experience, CAST(experience / 100 AS INTEGER) + 1 AS level, streak_days, watch_tickets, MAX(watch_minutes,(SELECT COUNT(*) FROM watch_presence w WHERE w.channel_id=users.channel_id AND w.kick_user_id=users.kick_user_id)) AS watch_minutes FROM users WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1) AND ${knownBots.knownBotExclusionSql().sql} ORDER BY points DESC LIMIT 10`).all(id, ...knownBots.knownBotExclusionSql().params),
+    leaderboard: db.prepare(`SELECT username, points, (SELECT count(*) FROM chat_messages m WHERE m.channel_id=users.channel_id AND m.sender_id=users.kick_user_id AND m.deleted=0) AS message_count, experience, CAST(experience / 100 AS INTEGER) + 1 AS level, streak_days, watch_tickets, MAX(watch_minutes,(SELECT COUNT(*) FROM watch_presence w WHERE w.channel_id=users.channel_id AND w.kick_user_id=users.kick_user_id)) AS watch_minutes FROM users WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1) AND ${knownBots.knownBotExclusionSql().sql} AND points > 0 ORDER BY points DESC, experience DESC, last_seen ASC, LOWER(username) ASC LIMIT 10`).all(id, ...knownBots.knownBotExclusionSql().params),
     returning: db.prepare('SELECT username, returned_at FROM users WHERE channel_id = ? AND returned_at >= ? ORDER BY returned_at DESC LIMIT 10').all(id, now - DAY),
     absent: db.prepare('SELECT username, last_seen FROM users WHERE channel_id = ? AND last_seen > 0 AND last_seen < ? ORDER BY last_seen ASC LIMIT 10').all(id, now - 3 * DAY),
     songs: songQueue(id),
@@ -1996,7 +2014,7 @@ api.post('/polls/:id/close', (req, res) => {
   const id = req.channel.id;
   const item = rafflesPolls.closePoll(id, req.params.id);
   const winner = [...(item.options || [])].sort((a, b) => b.votes - a.votes)[0];
-  if (winner && item.total_votes > 0 && isFeatureEnabled(getSettings(id), 'raffles_polls')) {
+  if (!item.already_closed && winner && item.total_votes > 0 && isFeatureEnabled(getSettings(id), 'raffles_polls')) {
     bot.say(id, `نظرسنجی «${item.question}» بسته شد — بیشترین رأی: ${winner.label} (${winner.percent}٪ از ${item.total_votes} رأی).`).catch(() => {});
   }
   res.json({ ok: true, item });
@@ -2143,8 +2161,10 @@ api.post('/songs', songSearchLimit, wrap(async (req, res) => {
   requireSongs(req);
   // Who added the song comes from the real actor (owner/moderator), never client input.
   const requestedBy = actorOf(req).actor;
-  const result = await songs.requestSong(req.channel.id,str(req.body.query || req.body.video?.title || req.body.title,200),requestedBy,
-    { source: 'dashboard', bypassLimits: true });
+  const result = req.body.audio_id
+    ? await songs.addByAudioId(req.channel.id, str(req.body.audio_id, 40), requestedBy)
+    : await songs.requestSong(req.channel.id,str(req.body.query || req.body.video?.title || req.body.title,200),requestedBy,
+      { source: 'dashboard', bypassLimits: true });
   if (!result.ok) throw httpError(422, result.message);
   publishSongs(req.channel.id);
   res.json({ ok: true, song: result.song, position: result.position, now_playing: result.now_playing, view: songs.view(req.channel.id) });
@@ -2462,7 +2482,7 @@ api.post('/points/transfer', requireOwner, (req,res)=>{
   auditReq(req,'points_transfer',move.sender+' → '+move.recipient+' · '+move.amount);
   res.json({ok:true,...move});
 });
-api.post('/points/adjust', (req, res) => {
+api.post('/points/adjust', requireOwner, (req, res) => {
   const result = points.adjustPoints(req.channel.id, req.body?.username, Number(req.body?.delta),
     `تغییر سکه از داشبورد توسط ${actorOf(req).actor}`);
   auditReq(req, 'points_adjust',

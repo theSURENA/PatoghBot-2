@@ -31,6 +31,9 @@ const DEFAULT_SETTINGS = {
   admin_disabled_features: [],
   stream_safe: false,
   streamer_usernames: [],
+  presence_coins: 5,
+  presence_interval_min: 5,
+  daily_bonus: 0,
   // Social accounts: a list of { label, handle } per platform (first =
   // primary); empty list means unset. Legacy single strings migrate via
   // social.normalizeSocial (see server/social.js).
@@ -39,6 +42,8 @@ const DEFAULT_SETTINGS = {
   moderation_filters: DEFAULT_FILTERS,
   builtin_overrides: {},
   bot_proof_sent_at: 0,
+  // First-login onboarding tour: epoch ms of its one showing (0 = never).
+  onboarding_tour_seen_at: 0,
   // Batch 12: YouTube song queue. mode: where audio plays —
   // 'browser' (OBS Browser Source), 'site' (dashboard/cockpit player),
   // 'both' (either may claim; still one active player), 'off'.
@@ -178,6 +183,8 @@ function readSettings(id) {
       moderation_filters: parseFilters(stored.moderation_filters),
       social: normalizeSocial(stored.social),
       song: normalizeSongSettings(stored.song),
+      presence_coins: [5, 10].includes(Number(stored.presence_coins)) ? Number(stored.presence_coins) : 5,
+      presence_interval_min: [5, 10].includes(Number(stored.presence_interval_min)) ? Number(stored.presence_interval_min) : 5,
     };
     if (stored.bot_enabled !== undefined && stored.muted === undefined) {
       merged.muted = stored.bot_enabled === false;

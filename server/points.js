@@ -91,7 +91,7 @@ const LEADERBOARD_KINDS = {
   points: { column: 'points', title: 'Top Points', unit: 'points', empty: 'No points recorded yet' },
   experience: { column: 'experience', title: 'Top XP', unit: 'XP', empty: 'No XP recorded yet' },
   streak: { column: 'streak_days', title: 'Top Streaks', unit: 'days', empty: 'No streaks recorded yet' },
-  watchtime: { column: '(watch_tickets * 10 + CAST(watch_progress_ms / 60000 AS INTEGER))', title: 'Top Watch Time', unit: 'min', empty: 'No watch time recorded yet' },
+  watchtime: { column: 'MAX(watch_minutes, watch_tickets * 10 + CAST(watch_progress_ms / 60000 AS INTEGER))', title: 'Top Watch Time', unit: 'min', empty: 'No watch time recorded yet' },
 };
 
 const fmtNum = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -102,8 +102,8 @@ function topUsers(channelId, kind = 'points', limit = 10) {
   const n = Math.max(1, Math.min(50, Number(limit) || 10));
   return db.prepare(`SELECT username, ${spec.column} AS score FROM users
     WHERE channel_id = ? AND kick_user_id != COALESCE((SELECT kick_user_id FROM bot_account WHERE id = 1), -1)
-      AND ${knownBots.knownBotExclusionSql().sql}
-    ORDER BY score DESC, last_seen ASC LIMIT ?`).all(channelId, ...knownBots.knownBotExclusionSql().params, n);
+      AND ${knownBots.knownBotExclusionSql().sql} AND (${spec.column}) > 0
+    ORDER BY score DESC, last_seen ASC, LOWER(username) ASC LIMIT ?`).all(channelId, ...knownBots.knownBotExclusionSql().params, n);
 }
 
 function leaderboard(channelId, kind = 'points', limit = 5) {

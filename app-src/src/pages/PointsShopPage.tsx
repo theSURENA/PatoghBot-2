@@ -197,7 +197,7 @@ export function PointsShopPage() {
     <div className="space-y-6">
       <GlassCard className="space-y-2 text-sm leading-8">
         <h2>از چت تا فروشگاه</h2>
-        <p>بیننده با <bdi>!سکه</bdi> موجودی و با <bdi>!فروشگاه</bdi> فهرست را می‌بیند. با <bdi>!خرید ۱</bdi> آیتم شمارهٔ ۱ را می‌خرد و سکه کم می‌شود. برای انتقال، <bdi>!انتقال @نام ۵۰</bdi> را می‌فرستد.</p>
+        <p>بیننده با <bdi>!سکه</bdi> موجودی و با <bdi>!فروشگاه</bdi> فهرست را می‌بیند. با <bdi>!خرید ۱</bdi> آیتم شمارهٔ ۱ را می‌خرد و سکه کم می‌شود. انتقال سکه فقط کار استریمر است؛ بیننده و مادریتور نمی‌توانند سکه جابه‌جا کنند.</p>
         <p>برای خواندن متن، آیتم با نشان میکروفن بسازید. بیننده بعد از شمارهٔ خرید متن می‌نویسد، مثلاً <bdi>!خرید ۱ درود</bdi>. پس از تأیید شما، صدا از منبع مرورگر ریدیم OBS پخش می‌شود. خواندن فارسی به صدای نصب‌شده در مرورگر بستگی دارد.</p>
         <p>برای بازی فوری در چت، <bdi>!حدس ۴۲</bdi> را امتحان کنید یا با <bdi>!تریویا</bdi> یک مسابقهٔ ۱۰ سکه‌ای شروع کنید.</p>
       </GlassCard>
@@ -209,18 +209,43 @@ export function PointsShopPage() {
             <Coins className="w-4 h-4 text-[var(--accent-ink)]" />
             دریافت سکه و دراپ سکه
           </div>
-          <div className="grid grid-cols-2 gap-2.5 text-xs">
-            <div className="glass-panel rounded-xl p-3">
-              <div className="text-[var(--text-muted)]">فعالیت در چت زنده</div>
-              <div className="text-base font-black text-[var(--accent-ink)] mt-1 tabular-nums">
-                ۱ سکه با فاصلهٔ ۵ دقیقه
+          <div className="space-y-2.5 text-xs">
+            <div className="glass-panel rounded-xl p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)]">سکهٔ حضور در چت زنده</span>
+                <strong className="text-[var(--accent-ink)] tabular-nums">
+                  {formatFaNumber(settings.presenceCoins)} سکه هر {formatFaNumber(settings.presenceIntervalMin)} دقیقه
+                </strong>
               </div>
+              {session.role === 'streamer' ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {([5, 10] as const).map((v) => (
+                    <button key={'c'+v} type="button"
+                      onClick={() => void updateSettings({ ...settings, presenceCoins: v })}
+                      className={`px-2.5 py-1 rounded-full font-extrabold ${settings.presenceCoins === v ? 'amber-cta' : 'glass-btn'}`}>{formatFaNumber(v)} سکه</button>
+                  ))}
+                  <span className="text-[var(--text-muted)]">هر</span>
+                  {([5, 10] as const).map((v) => (
+                    <button key={'m'+v} type="button"
+                      onClick={() => void updateSettings({ ...settings, presenceIntervalMin: v })}
+                      className={`px-2.5 py-1 rounded-full font-extrabold ${settings.presenceIntervalMin === v ? 'amber-cta' : 'glass-btn'}`}>{formatFaNumber(v)} دقیقه</button>
+                  ))}
+                </div>
+              ) : <p className="text-[11px] text-[var(--text-muted)]">نرخ حضور را فقط استریمر تغییر می‌دهد.</p>}
+              <p className="text-[11px] leading-5 text-[var(--text-muted)]">
+                هر بینندهٔ فعال در چت، وقتی استریم زنده است، حداکثر یک‌بار در هر بازه این مقدار را می‌گیرد؛
+                پیام بیشتر در همان بازه سکهٔ اضافه نمی‌سازد. همین سکه‌ها لیدربورد را می‌سازند.
+              </p>
             </div>
-            <div className="glass-panel rounded-xl p-3">
-              <div className="text-[var(--text-muted)]">جایزه‌ی روزانه</div>
-              <div className="text-base font-black text-[var(--text-primary)] mt-1 tabular-nums">
-                {formatFaNumber(settings.dailyBonusPoints)} سکه
+            <div className="glass-panel rounded-xl p-3 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--text-muted)]">جایزه‌ی روزانه</span>
+                <strong className="tabular-nums">{settings.dailyBonusPoints > 0 ? formatFaNumber(settings.dailyBonusPoints) + ' سکه' : 'خاموش'}</strong>
               </div>
+              <p className="text-[11px] leading-5 text-[var(--text-muted)]">
+                با اولین پیام هر بیننده در هر روزِ استریم زنده، یک‌بار داده می‌شود و از سکهٔ حضور جداست.
+                مقدارش در تنظیمات ← رفتار ربات قابل تغییر است؛ صفر یعنی خاموش.
+              </p>
             </div>
           </div>
 
@@ -238,7 +263,13 @@ export function PointsShopPage() {
             </AmberButton>
           </div>
 
-          <p className="text-xs leading-6">بیننده تا ۵ دقیقه با <bdi>!دریافت</bdi> سکه می‌گیرد. جایزهٔ اولین پیام روز را در تنظیمات تغییر دهید.</p>
+          <div className="text-xs leading-6 space-y-1">
+            <p><strong>دراپ همگانی یعنی چه؟</strong> مبلغ بالا برای <strong>هر نفر</strong> است، بین همه تقسیم نمی‌شود.</p>
+            <p className="text-[var(--text-secondary)]">
+              با شروع دراپ، ربات در چت اعلام می‌کند و هر بیننده تا ۵ دقیقه فقط یک‌بار با <bdi>!دریافت</bdi> همان مبلغ را می‌گیرد؛
+              کسی که دیر برسد یا دوبار بزند چیزی نمی‌گیرد. دراپ سکهٔ حضور و جایزهٔ روزانه را تغییر نمی‌دهد.
+            </p>
+          </div>
         </GlassCard>
 
         {/* Leaderboard (Bot never included) */}
@@ -288,7 +319,8 @@ export function PointsShopPage() {
           </div>
         </GlassCard>
 
-        {/* Point Transfer */}
+        {/* Point Transfer — streamer only */}
+        {session.role === 'streamer' ? (
         <GlassCard className="lg:col-span-3 space-y-3">
           <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-1.5">
             <ArrowLeftRight className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -324,8 +356,19 @@ export function PointsShopPage() {
             >
               {fromUser.trim() ? 'انتقال سکه' : 'هدیه به مقصد'}
             </GlassButton>
+            <p className="text-[11px] leading-5 text-[var(--text-muted)]">
+              انتقال و هدیهٔ سکه فقط برای استریمر باز است؛ مادریتور و بیننده (ازجمله با دستور چت) نمی‌توانند سکه جابه‌جا کنند.
+            </p>
           </div>
         </GlassCard>
+        ) : (
+        <GlassCard className="lg:col-span-3 space-y-2 text-xs leading-6">
+          <div className="text-sm font-extrabold inline-flex items-center gap-1.5">
+            <ArrowLeftRight className="w-4 h-4 text-[var(--accent-ink)]" /> انتقال سکه
+          </div>
+          <p className="text-[var(--text-secondary)]">انتقال و هدیهٔ سکه فقط کار استریمر است و برای نقش شما بسته است.</p>
+        </GlassCard>
+        )}
       </div>
 
       {/* Shop Section */}

@@ -6,41 +6,67 @@ import { formatFaNumber } from '../utils/formatters';
 import { AmberButton, EmptyState, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
-const SUGGESTED_TIMERS: Array<Omit<ChatTimer, 'id' | 'lastSent'>> = [
+type SuggestedTimer = Omit<ChatTimer, 'id' | 'lastSent'> & { hint: string };
+const SUGGESTED_TIMERS: SuggestedTimer[] = [
   {
-    name: 'حمایت و دونیت',
+    name: 'حمایت دونفا و ریمیت',
     message: '{حمایت}',
-    intervalMinutes: 18,
-    minMessages: 8,
-    enabled: true,
+    intervalMinutes: 18, minMessages: 8, enabled: true,
+    hint: 'لینک‌های ثبت‌شدهٔ دونفا و ریمیت را می‌فرستد؛ هرکدام ثبت نشده باشد در پیام نمی‌آید و اگر هیچ‌کدام نباشد پیامی فرستاده نمی‌شود.',
+  },
+  {
+    name: 'شبکه‌های اجتماعی (چرخشی)',
+    message: '{شبکه‌ها}',
+    intervalMinutes: 20, minMessages: 10, enabled: true,
+    hint: 'هر نوبت فقط یکی از شبکه‌های ثبت‌شده فرستاده می‌شود و نوبت بعد سراغ شبکهٔ بعدی می‌رود؛ همهٔ لینک‌ها با هم اسپم نمی‌شوند.',
   },
   {
     name: 'یادآور فالو کانال',
     message: 'اگر تازه وارد پاتوق شدید، کانال رو دنبال کنید تا استریم‌های بعدی رو از دست ندید!',
-    intervalMinutes: 14,
-    minMessages: 6,
-    enabled: true,
+    intervalMinutes: 14, minMessages: 6, enabled: true,
+    hint: 'برای بیننده‌های تازه‌وارد؛ با حداقل پیام کم، در چت خلوت هم دیده می‌شود.',
   },
   {
-    name: 'شبکه‌های اجتماعی',
-    message: '{شبکه‌ها}',
-    intervalMinutes: 20,
-    minMessages: 10,
-    enabled: true,
+    name: 'خوشامد به تازه‌واردها',
+    message: 'درود و خوش آمدید به پاتوق! خودتون رو معرفی کنید و بگید از کجا اومدید.',
+    intervalMinutes: 16, minMessages: 8, enabled: true,
+    hint: 'چت را برای تازه‌واردها باز می‌کند و سکوت اول پخش را می‌شکند.',
   },
   {
     name: 'قوانین و احترام چت',
     message: 'به همدیگه احترام بذارید و از اسپم و تبلیغ لینک خودداری کنید. خوش بگذره!',
-    intervalMinutes: 25,
-    minMessages: 12,
-    enabled: true,
+    intervalMinutes: 25, minMessages: 12, enabled: true,
+    hint: 'یادآور آرام قوانین، بدون اینکه مادها مدام تذکر بدهند.',
   },
   {
     name: 'اطلاع‌رسانی قرعه‌کشی و سکه',
     message: 'با بودن در چت سکه جمع کنید و با دستور !فروشگاه یا !قرعه‌کشی جوایز استریم رو ببرید.',
-    intervalMinutes: 22,
-    minMessages: 9,
-    enabled: true,
+    intervalMinutes: 22, minMessages: 9, enabled: true,
+    hint: 'بیننده را به ماندن و شرکت در قرعه‌کشی تشویق می‌کند.',
+  },
+  {
+    name: 'درخواست آهنگ',
+    message: 'آهنگ دلخواهتون رو با دستور صف آهنگ درخواست بدید تا توی پخش شنیده بشه.',
+    intervalMinutes: 21, minMessages: 9, enabled: true,
+    hint: 'وقتی صف آهنگ باز است کاربرد دارد؛ در پخش‌های بدون موسیقی خاموشش کنید.',
+  },
+  {
+    name: 'چنل‌پوینت و جایزه‌ها',
+    message: 'با چنل‌پوینت می‌تونید جایزه‌های کانال رو فعال کنید؛ موجودی و جایزه‌ها رو از بخش پوینت ببینید.',
+    intervalMinutes: 24, minMessages: 10, enabled: true,
+    hint: 'جایزه‌های چنل‌پوینت را به بیننده یادآوری می‌کند تا پوینت‌ها خاک نخورند.',
+  },
+  {
+    name: 'یادآور اشتراک کانال',
+    message: 'اگر از پخش لذت می‌برید، اشتراک کانال بهترین راه حمایت از ادامهٔ استریم‌هاست.',
+    intervalMinutes: 30, minMessages: 14, enabled: true,
+    hint: 'فاصلهٔ زیاد دارد تا تبلیغاتی و خسته‌کننده نشود.',
+  },
+  {
+    name: 'برنامهٔ پخش بعدی',
+    message: 'برنامهٔ استریم بعدی رو از شبکه‌های اجتماعی کانال دنبال کنید تا از دستش ندید.',
+    intervalMinutes: 28, minMessages: 12, enabled: true,
+    hint: 'برای پایان پخش و نگه داشتن بیننده برای جلسهٔ بعد.',
   },
 ];
 
@@ -110,141 +136,32 @@ export function TimersPage() {
 
   return (
     <div className="space-y-5">
-      <p className="text-sm leading-7">در متن تایمر از «{'{حمایت}'}» برای لینک‌های بخش دونیت و «{'{شبکه‌ها}'}» برای شبکه‌های ثبت‌شده استفاده کنید. در هر نوبتِ تایمر فقط یک شبکه به ترتیب فرستاده می‌شود. اگر لینکی ثبت نشده باشد پیامی فرستاده نمی‌شود.</p>
-      {/* Suggested 1-click preset timers */}
-      <GlassCard className="space-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm leading-7">
+        <div className="glass-panel rounded-2xl p-3.5">
+          <strong className="text-[var(--text-primary)]">«{'{شبکه‌ها}'}» چطور کار می‌کند؟</strong>
+          <p className="text-[var(--text-secondary)]">هر نوبت فقط <b>یکی</b> از شبکه‌های ثبت‌شده فرستاده می‌شود و نوبت بعد شبکهٔ بعدی می‌آید؛ یعنی لینک‌ها به نوبت می‌چرخند و همه با هم در چت نمی‌ریزند. اگر شبکه‌ای ثبت نشده باشد، آن نوبت پیامی فرستاده نمی‌شود.</p>
+        </div>
+        <div className="glass-panel rounded-2xl p-3.5">
+          <strong className="text-[var(--text-primary)]">«{'{حمایت}'}» چطور کار می‌کند؟</strong>
+          <p className="text-[var(--text-secondary)]">لینک‌های ثبت‌شدهٔ <b>دونفا و ریمیت</b> را می‌فرستد؛ هرکدام ثبت نشده باشد حذف می‌شود و اگر هیچ‌کدام نباشد پیامی فرستاده نمی‌شود. متن تایمر را می‌توانید دور این دو نشانه به سلیقهٔ خودتان بنویسید.</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <GlassCard className="lg:col-span-7 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
-            تایمرهای پیشنهادی آماده (فعال‌سازی با یک کلیک)
+          <div className="text-sm font-extrabold text-[var(--text-primary)]">
+            تایمرهای شما ({formatFaNumber(timers.length)})
           </div>
           <span className="text-[11px] text-[var(--text-muted)]">
-            پس از افزودن می‌توانید متن و زمان هرکدام را ویرایش کنید
+            {formatFaNumber(timers.filter((t) => t.enabled).length)} فعال · {formatFaNumber(timers.filter((t) => !t.enabled).length)} خاموش
           </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-          {SUGGESTED_TIMERS.map((preset) => {
-            const exists = timers.some(
-              (t) => t.name.trim() === preset.name.trim() || t.message.trim() === preset.message.trim()
-            );
-            return (
-              <div
-                key={preset.name}
-                className="glass-panel rounded-2xl p-3 flex flex-col justify-between gap-2.5"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-[var(--text-primary)]">{preset.name}</span>
-                    <span className="text-[10px] text-[var(--text-muted)] tabular-nums">
-                      هر {formatFaNumber(preset.intervalMinutes)} دقیقه · {formatFaNumber(preset.minMessages)} پیام
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[var(--text-secondary)] leading-5 line-clamp-2">
-                    {preset.message}
-                  </p>
-                </div>
-
-                {exists ? (
-                  <div className="text-[11px] text-[var(--success)] font-semibold inline-flex items-center gap-1">
-                    <Check className="w-3.5 h-3.5" />
-                    در فهرست تایمرهای شماست
-                  </div>
-                ) : (
-                  <GlassButton
-                    onClick={() => void handleEnableSuggested(preset)}
-                    className="w-full min-h-[32px] py-1 text-[11px]"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                    افزودن و فعال‌سازی با یک کلیک
-                  </GlassButton>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </GlassCard>
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <GlassCard className="lg:col-span-5 space-y-4">
-        <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]">
-          <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
-          افزودن تایمر خودکار چت
-        </div>
-
-        <form onSubmit={handleCreate} className="space-y-3.5">
-          <div>
-            <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
-              عنوان تایمر
-            </label>
-            <input
-              type="text" maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="مثلاً یادآور دیسکورد"
-              className="glass-input w-full rounded-xl px-3.5 py-2.5 text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
-              متن پیام دوره‌ای · از «{'{حمایت}'}» و «{'{شبکه‌ها}'}» برای لینک‌های ثبت‌شده استفاده کنید.
-            </label>
-            <textarea maxLength={500}
-              rows={3}
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="درود! برای هم‌بازی شدن به سرور دیسکورد ما سر بزنید..."
-              className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
-                فاصله‌ی زمانی (دقیقه)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={1440}
-                value={intervalMinutes}
-                onChange={(e) => setIntervalMinutes(Number(e.target.value) || 15)}
-                className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
-                حداقل پیام بین هر ارسال
-              </label>
-              <input
-                type="number"
-                min={0}
-                max={10000}
-                value={minMessages}
-                onChange={(e) => setMinMessages(Math.max(0, Number(e.target.value) || 0))}
-                className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
-              />
-            </div>
-          </div>
-
-          <AmberButton type="submit" disabled={saving} aria-busy={saving} className="w-full">
-            ایجاد تایمر جدید
-          </AmberButton>
-        </form>
-      </GlassCard>
-
-      <GlassCard className="lg:col-span-7 space-y-3">
-        <div className="text-sm font-extrabold text-[var(--text-primary)]">
-          تایمرهای فعال چت ({formatFaNumber(timers.length)})
         </div>
 
         {timers.length === 0 ? (
           <EmptyState
             icon={Clock}
             title="تایمری ثبت نشده است"
-            description="برای ارسال خودکار یادآور دونیت، قوانین یا دیسکورد در چت یک تایمر بسازید."
+            description="از فرم کنار صفحه تایمر بسازید یا از پیشنهادهای پایین صفحه یکی را با یک کلیک فعال کنید."
           />
         ) : (
           <div className="space-y-2.5">
@@ -373,7 +290,141 @@ export function TimersPage() {
           </div>
         )}
       </GlassCard>
+      <GlassCard className="lg:col-span-5 space-y-4">
+        <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]">
+          <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
+          افزودن تایمر خودکار چت
+        </div>
+
+        <form onSubmit={handleCreate} className="space-y-3.5">
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+              عنوان تایمر
+            </label>
+            <input
+              type="text" maxLength={80}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="مثلاً یادآور دیسکورد"
+              className="glass-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+              متن پیام دوره‌ای · از «{'{حمایت}'}» و «{'{شبکه‌ها}'}» برای لینک‌های ثبت‌شده استفاده کنید.
+            </label>
+            <textarea maxLength={500}
+              rows={3}
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              placeholder="درود! برای هم‌بازی شدن به سرور دیسکورد ما سر بزنید..."
+              className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm"
+            />
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              <button type="button" className="glass-btn px-2.5 py-1 rounded-full text-[11px]"
+                onClick={() => setMessage((m) => `${m}${m && !m.endsWith(' ') ? ' ' : ''}{شبکه‌ها}`)}>
+                درج {'{شبکه‌ها}'} · هر بار یکی به نوبت
+              </button>
+              <button type="button" className="glass-btn px-2.5 py-1 rounded-full text-[11px]"
+                onClick={() => setMessage((m) => `${m}${m && !m.endsWith(' ') ? ' ' : ''}{حمایت}`)}>
+                درج {'{حمایت}'} · دونفا و ریمیت
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                فاصله‌ی زمانی (دقیقه)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={1440}
+                value={intervalMinutes}
+                onChange={(e) => setIntervalMinutes(Number(e.target.value) || 15)}
+                className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                حداقل پیام بین هر ارسال
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={10000}
+                value={minMessages}
+                onChange={(e) => setMinMessages(Math.max(0, Number(e.target.value) || 0))}
+                className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
+              />
+            </div>
+          </div>
+
+          <AmberButton type="submit" disabled={saving} aria-busy={saving} className="w-full">
+            ایجاد تایمر جدید
+          </AmberButton>
+        </form>
+      </GlassCard>
+
       </div>
+      {/* Suggested 1-click preset timers */}
+      <GlassCard className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
+            تایمرهای پیشنهادی آماده (فعال‌سازی با یک کلیک) — پایین صفحه، بعد از تایمرهای خودتان
+          </div>
+          <span className="text-[11px] text-[var(--text-muted)]">
+            پس از افزودن می‌توانید متن و زمان هرکدام را ویرایش کنید
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {SUGGESTED_TIMERS.map((preset) => {
+            const exists = timers.some(
+              (t) => t.name.trim() === preset.name.trim() || t.message.trim() === preset.message.trim()
+            );
+            return (
+              <div
+                key={preset.name}
+                className="glass-panel rounded-2xl p-3 flex flex-col justify-between gap-2.5"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[var(--text-primary)]">{preset.name}</span>
+                    <span className="text-[10px] text-[var(--text-muted)] tabular-nums">
+                      هر {formatFaNumber(preset.intervalMinutes)} دقیقه · {formatFaNumber(preset.minMessages)} پیام
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-secondary)] leading-5 line-clamp-2">
+                    {preset.message}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)] leading-5">{preset.hint}</p>
+                </div>
+
+                {exists ? (
+                  <div className="text-[11px] text-[var(--success)] font-semibold inline-flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" />
+                    در فهرست تایمرهای شماست
+                  </div>
+                ) : (
+                  <GlassButton
+                    onClick={() => void handleEnableSuggested(preset)}
+                    className="w-full min-h-[32px] py-1 text-[11px]"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                    افزودن و فعال‌سازی با یک کلیک
+                  </GlassButton>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </GlassCard>
+
     </div>
   );
 }

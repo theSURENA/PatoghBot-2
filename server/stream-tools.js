@@ -1,6 +1,6 @@
 const db = require('./db');
 const {httpError} = require('./errors');
-const {effectivePlanId, grantPro} = require('./plans');
+const {effectivePlanId} = require('./plans');
 const directory = require('./streamer-directory');
 const knownBots = require('./known-bots');
 const {getSettings,isBotEnabled} = require('./channels');
@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS automations (
  outcome TEXT DEFAULT '', action TEXT NOT NULL DEFAULT 'chat'
 );
 CREATE INDEX IF NOT EXISTS automation_events ON automations(channel_id,trigger,enabled);
+-- Raid-for-Pro-credit was cancelled by the owner: tables stay (no data wipe),
+-- but no route reads or writes them any more.
 CREATE TABLE IF NOT EXISTS raid_requests (
  id INTEGER PRIMARY KEY, channel_id INTEGER NOT NULL, target TEXT NOT NULL, created_at INTEGER NOT NULL,
  state TEXT NOT NULL DEFAULT 'pending', viewers INTEGER, credit INTEGER DEFAULT 0, reviewed_at INTEGER
@@ -108,43 +110,8 @@ function destinations(channel) {
     WHERE d.is_live=1 AND d.live_checked_at>? AND d.kick_url IS NOT NULL
     AND d.slug<>lower(?) ORDER BY d.last_viewers DESC`).all(Date.now()-90000,channel.slug);
   return rows.filter(d=>/^[a-z0-9_-]+$/i.test(d.slug) && !directory.isExcluded(d.slug) && !knownBots.isKnownBotUsername(d.slug))
-    .map(d=>({slug:d.slug,category:d.category,viewers:d.viewers,title:d.title,thumbnail:d.thumbnail,avatar:d.avatar,pro:effectivePlanId(d)==='pro'}))
-    .sort((a,b)=>Number(b.pro)-Number(a.pro));
+    .map(d=>({slug:d.slug,category:d.category,viewers:d.viewers,title:d.title,thumbnail:d.thumbnail,avatar:d.avatar,pro:effectivePlanId(d)==='pro'}));
 }
-function balance(id) {
-  return db.prepare(`SELECT COALESCE((SELECT sum(credit) FROM raid_requests WHERE channel_id=?),0)
-    -COALESCE((SELECT sum(days) FROM raid_spending WHERE channel_id=?),0) AS days`).get(id,id).days;
-}
-function requestRaid(channel,target) {
-  if (!destinations(channel).some(d=>d.slug===target)) throw httpError(409,'مقصد دیگر در فهرست زنده نیست.');
-  if (!db.prepare('SELECT is_live FROM live_state WHERE channel_id=?').get(channel.id)?.is_live)
-    throw httpError(409,'در زمان پخش زنده درخواست ثبت کنید.');
-  if (db.prepare('SELECT 1 FROM raid_requests WHERE channel_id=? AND created_at>?').get(channel.id,Date.now()-60000))
-    throw httpError(409,'یک دقیقه تا ثبت درخواست بعدی صبر کنید.');
-  db.prepare('INSERT INTO raid_requests(channel_id,target,created_at) VALUES(?,?,?)').run(channel.id,target,Date.now());
-}
-const review = db.transaction((id,viewers,days)=>{
-  if (!Number.isSafeInteger(viewers) || viewers<0 || !Number.isInteger(days) || days<0 || days>30 ||
-    (viewers>5 ? days===0 : days!==0)) throw httpError(400,'برای رید بالای پنج نفر ۱ تا ۳۰ روز و برای سایر موارد صفر وارد کنید.');
-  const row = db.prepare("SELECT r.*,c.slug FROM raid_requests r JOIN channels c ON c.id=r.channel_id WHERE r.id=? AND r.state='pending'").get(id);
-  if (!row) throw httpError(409,'درخواست قبلاً بررسی شده یا وجود ندارد.');
-  db.prepare('UPDATE raid_requests SET state=?,viewers=?,credit=?,reviewed_at=? WHERE id=?')
-    .run(viewers ? 'verified':'rejected',viewers,days,Date.now(),id);
-  // A delayed manual confirmation is history, never replay it as a live alert.
-  if (viewers) {
-    const target = db.prepare('SELECT id FROM channels WHERE lower(slug)=?').get(row.target);
-    if (target) db.prepare("INSERT INTO events(channel_id,type,username,amount,created_at) VALUES(?,'raid',?,?,?)")
-      .run(target.id,row.slug,viewers,row.created_at);
-  }
-});
-const spend = db.transaction(channel=>{
-  const days = balance(channel.id);
-  if (days<=0 || days>3650) throw httpError(409,'اعتبار قابل استفاده نیست.');
-  if (channel.plan==='pro' && !channel.plan_expires_at) throw httpError(409,'پلن فعلی دائمی است.');
-  grantPro(channel.id,days);
-  db.prepare('INSERT INTO raid_spending(channel_id,days,created_at) VALUES(?,?,?)').run(channel.id,days,Date.now());
-});
-
 function routes(api,owner,audit) {
   api.get('/automations',(req,res)=>res.json({items:[],migrated:migrateLegacy(req.channel.id)}));
   api.post('/automations',(req,res)=>{
@@ -167,11 +134,8 @@ function routes(api,owner,audit) {
       const state=directory.syncState('kick');
       const stale=!!state.last_error || !state.last_success_at || Date.now()-state.last_success_at>90000;
       res.set('Cache-Control','private, no-store');
-      res.json({items:destinations(req.channel),checked_at:state.last_success_at,stale,days:balance(req.channel.id),
-    history:db.prepare('SELECT target,state,viewers,credit,created_at FROM raid_requests WHERE channel_id=? ORDER BY id DESC LIMIT 25').all(req.channel.id)});
+      res.json({items:destinations(req.channel),checked_at:state.last_success_at,stale});
     } catch(error){next(error)}
   });
-  api.post('/raids',owner,(req,res)=>{requestRaid(req.channel,req.body?.target);res.json({ok:true})});
-  api.post('/raids/spend',owner,(req,res)=>{spend(req.channel);res.json({ok:true})});
 }
-module.exports={routes,save,rules,fire,review,spend,balance,requestRaid,destinations,migrateLegacy};
+module.exports={routes,save,rules,fire,destinations,migrateLegacy};

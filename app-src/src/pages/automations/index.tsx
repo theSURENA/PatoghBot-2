@@ -16,6 +16,7 @@ import { FlowList, Guide, ListAction, Notices, Recipes } from './FlowLibrary';
 import { RunHistory, TestPanel } from './FlowRun';
 import { Library, Recipe, api, config, download, getLibrary, needsHook, root, verify } from './catalog';
 import { ManualFlows } from './ManualFlows';
+import { SegmentedTabs } from '../../components/ui/GlassPrimitives';
 import './flows.css';
 
 type Screen = 'items' | 'recipes' | 'guide' | 'editor' | 'history';
@@ -312,14 +313,16 @@ function Workspace() {
                 </button>
               </div>
               <div className="fl-row fl-tabs">
-                <button aria-pressed={screen === 'items'} onClick={() => navigate('items')}>
-                  <FolderOpen />
-                  فلوهای من ({fa(lib.items.length)})
-                </button>
-                <button aria-pressed={screen === 'recipes'} onClick={() => navigate('recipes')}>
-                  <LayoutGrid />
-                  قالب‌های آماده
-                </button>
+                <SegmentedTabs
+                  layoutId="automation-main-tabs"
+                  ariaLabel="بخش‌های اتوماسیون"
+                  value={screen === 'recipes' ? 'recipes' : 'items'}
+                  onChange={(v) => navigate(v)}
+                  items={[
+                    { id: 'items', label: 'فلوهای من', icon: FolderOpen, count: lib.items.length },
+                    { id: 'recipes', label: 'قالب‌های آماده', icon: LayoutGrid, count: lib.recipes.length },
+                  ]}
+                />
                 <label className="fl-search">
                   <Search />
                   <input

@@ -148,13 +148,35 @@ test('requestSong: honest failure when audio service unreachable, nothing queued
 });
 
 test('requestSong: ignores restricted, unlisted and overlong tracks', async () => {
-  const sample={id:'offlineTrack',duration:204,title:'آهنگ نمونه',is_streamable:true};
+  const sample={id:'offlineTrack',duration:204,title:'Golden Hour',is_streamable:true,user:{name:'Fictional Artist'}};
   const payload={data:[{...sample,id:'locked',is_stream_gated:true},{...sample,id:'private',is_unlisted:true},{...sample,id:'long',duration:5000},sample]};
   const okFetch = async () => ({ ok: true, status: 200, json: async () => payload, text: async () => '' });
   const r = await songs.requestSong(C, 'fictional artist golden hour', 'viewer5', { fetchImpl: okFetch });
   assert.equal(r.ok, true);
   assert.equal(r.song.audio_id, 'offlineTrack');
   assert.equal(r.song.duration_sec, 204);
+});
+
+test('requestSong: unrelated first result is never queued as the wrong song', async () => {
+  const before = songs.view(C).queue.length;
+  const wrongFetch = async (url) => String(url).includes('audius')
+    ? { ok: true, status: 200, json: async () => ({ data: [
+        { id: 'unrelated1', duration: 200, title: 'Totally Different Track', is_streamable: true, user: { name: 'Someone Else' } },
+        { id: 'goldenHour1', duration: 210, title: 'Golden Hour', is_streamable: true, user: { name: 'Fictional Artist' } },
+      ] }), text: async () => '' }
+    : { ok: false, status: 503, json: async () => ({}), text: async () => '' };
+  const r = await songs.requestSong(C, 'fictional artist golden hour', 'viewer6', { fetchImpl: wrongFetch });
+  assert.equal(r.ok, true);
+  assert.equal(r.song.audio_id, 'goldenHour1');
+  const noneFetch = async (url) => String(url).includes('audius')
+    ? { ok: true, status: 200, json: async () => ({ data: [
+        { id: 'unrelated2', duration: 200, title: 'Totally Different Track', is_streamable: true, user: { name: 'Someone Else' } },
+      ] }), text: async () => '' }
+    : { ok: false, status: 503, json: async () => ({}), text: async () => '' };
+  const miss = await songs.requestSong(C, 'fictional artist golden hour', 'viewer7', { fetchImpl: noneFetch });
+  assert.equal(miss.ok, false);
+  assert.match(miss.message, /آهنگ اشتباه وارد صف نشد/);
+  assert.equal(songs.view(C).queue.length, before + 1);
 });
 
 test('catalog: song commands exist with Persian aliases, no alias collisions', () => {

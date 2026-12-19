@@ -101,7 +101,7 @@ const BUILTIN_CATALOG = [
   { key: 'topxp', name: 'topxp', aliases: ['toplevel','برترتجربه','برترین‌سطح'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر تجربه و سطح', example: '!topxp' },
   { key: 'topstreak', name: 'topstreak', aliases: ['برتراستریک'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر استریک روزانه', example: '!topstreak' },
   { key: 'topwatchtime', name: 'topwatchtime', aliases: ['برترتماشا'], role: 'all', category: 'وفاداری', description: '۳ نفر برتر حضور فعال', example: '!topwatchtime' },
-  { key: 'give', name: 'انتقال', aliases: ['give'], role: 'all', category: 'وفاداری', description: 'انتقال سکه به بیننده دیگر کانال (حداکثر ۱۰۰۰)', example: '!give @user 50' },
+  { key: 'give', name: 'انتقال', aliases: ['give'], role: 'broadcaster', category: 'وفاداری', description: 'انتقال سکه فقط توسط استریمر (حداکثر ۱۰۰۰)', example: '!give @user 50' },
   { key: 'shop', name: 'فروشگاه', aliases: ['shop'], role: 'all', category: 'وفاداری', description: 'مشاهده جایزه‌های سکه‌ای کانال', example: '!فروشگاه' },
   { key: 'buy', name: 'خرید', aliases: ['buy'], role: 'all', category: 'وفاداری', description: 'درخواست خرید جایزه با شماره ردیف', example: '!buy 1' },
   { key: 'status', name: 'وضعیت', aliases: ['status'], role: 'all', category: 'استریم', description: 'خلاصه وضعیت آنلاین/آفلاین، عنوان، کتگوری و بینندگان', example: '!وضعیت' },
@@ -114,7 +114,7 @@ const BUILTIN_CATALOG = [
   { key: 'uptime', name: 'uptime', aliases: ['مدت','آپتایم','زمان‌پخش'], role: 'all', category: 'استریم', description: 'مدت زمان سپری‌شده از شروع استریم', example: '!uptime' },
   { key: 'timer', name: 'تایمر', aliases: ['timer', 'یادآور'], role: 'moderator', category: 'ابزار', description: 'یادآور خودکار در چت پس از N دقیقه (برای ماد و استریمر)', example: '!تایمر 5 استراحت کوتاه' },
   { key: 'shoutout', name: 'so', aliases: ['شات‌اوت', 'شاتاوت', 'shoutout'], role: 'moderator', category: 'استریم', description: 'معرفی یک استریمر دیگر در چت با پیوند کانالش (فقط ماد و استریمر)', example: '!so @username' },
-  { key: 'enter', name: 'شرکت', aliases: ['enter'], role: 'all', category: 'تعامل و سرگرمی', description: 'ثبت‌نام در قرعه‌کشی فعال کانال', example: '!شرکت' },
+  { key: 'enter', name: 'شرکت', aliases: ['enter'], role: 'all', category: 'تعامل و سرگرمی', description: 'ثبت‌نام در قرعه‌کشی فعال کانال', example: 'شرکت' },
   { key: 'vote', name: 'رای', aliases: ['رأی', 'vote'], role: 'all', category: 'تعامل و سرگرمی', description: 'ثبت رأی در نظرسنجی زنده با شماره گزینه', example: '!رای 1' },
   { key: 'rafflecmd', name: 'قرعه‌کشی', aliases: ['قرعه', 'raffle'], role: 'all', category: 'تعامل و سرگرمی', description: 'وضعیت قرعه‌کشی یا مدیریت شروع/برنده‌کشی توسط مادریتور', example: '!قرعه‌کشی جایزه' },
   { key: 'pollcmd', name: 'نظرسنجی', aliases: ['poll'], role: 'all', category: 'تعامل و سرگرمی', description: 'وضعیت نظرسنجی یا ساخت نظرسنجی سریع با | توسط مادریتور', example: '!نظرسنجی بازی؟ | GTA | CS2' },
@@ -134,7 +134,7 @@ const BUILTIN_CATALOG = [
   { key: 'gamble', name: 'شرط', aliases: ['gamble'], role: 'all', category: 'تعامل و سرگرمی', description: 'شرط سکه‌ای با تاس ۱ تا ۱۰۰ (حداکثر ۱۰۰۰)', example: '!شرط 10' },
   { key: 'bug', name: 'باگ', aliases: ['bug', 'گزارش'], role: 'all', category: 'عمومی', description: 'گزارش باگ به تیم پاتوق‌بات با زمینه‌ی چت (برای هر بیننده)', example: '!باگ دستور دلار جواب نمی‌ده' },
   { key: 'user', name: 'کاربر', aliases: ['user', 'profile', 'پروفایل'], role: 'all', category: 'وفاداری', description: 'کارت پروفایل: سکه، رتبه، سطح و استریک', example: '!کاربر @user' },
-  { key: 'songrequest', name: 'آهنگ', aliases: ['play', 'sr', 'درخواست‌آهنگ', 'درخواست'], role: 'all', category: 'صف آهنگ', description: 'درخواست صوتی از Audius با نام آهنگ', example: '!آهنگ نام خواننده نام آهنگ' },
+  { key: 'songrequest', name: 'آهنگ', aliases: ['play', 'sr', 'درخواست‌آهنگ', 'درخواست'], role: 'all', category: 'صف آهنگ', description: 'درخواست آهنگ با نام آهنگ و خواننده', example: '!آهنگ نام خواننده نام آهنگ' },
   { key: 'currentsong', name: 'آهنگ‌فعلی', aliases: ['song', 'currentsong', 'الان‌چی‌پخش‌میشه'], role: 'all', category: 'صف آهنگ', description: 'آهنگ در حال پخش و درخواست‌دهنده‌اش', example: '!آهنگ‌فعلی' },
   { key: 'songqueue', name: 'صف‌آهنگ', aliases: ['queue', 'صف', 'songs'], role: 'all', category: 'صف آهنگ', description: 'فهرست صف آهنگ', example: '!صف‌آهنگ' },
   { key: 'songskip', name: 'ردکن', aliases: ['skip', 'اسکیپ'], role: 'all', category: 'صف آهنگ', description: 'رد کردن آهنگ فعلی (درخواست‌دهنده و ماد فوری، بقیه با رأی)', example: '!ردکن' },
@@ -1105,6 +1105,7 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
   if (command === 'bug') {
     const r = bugReports.createReport(channelId, sender, args.join(' '));
     if (!r.ok) return `@${sender.username} گزارش قبلی‌ات ثبت شده؛ برای گزارش بعدی ${r.retryAfterSec} ثانیه صبر کن 🙏`;
+    require('./telegram').notifyBugReport(channelId, sender.username, args.join(' ')).catch(() => {});
     return `@${sender.username} ثبت شد، ممنون 🙏 گزارش باگت با زمینه‌ی چت برای تیم پاتوق‌بات فرستاده شد.`;
   }
   if (SONG_COMMANDS.has(command)) {
@@ -1280,6 +1281,10 @@ async function runCommandInner(channelId, sender, content) {
     if (await maybeExplainNotMod(channelId, settings)) return;
 
     if (builtin === 'give') {
+      if (!canUseCommand(channelId, sender, 'broadcaster')) {
+        await sendReply(channelId, 'انتقال سکه فقط توسط استریمر انجام می‌شود.', name);
+        return;
+      }
       const targetName = String(parts[0] || '').replace(/^@/, '').replace(/[^a-z0-9_]/gi, '').slice(0, 30);
       const amount = Number(parts[1]);
       if (!targetName || !Number.isSafeInteger(amount) || amount < 1 || amount > points.MAX_GIFT) {

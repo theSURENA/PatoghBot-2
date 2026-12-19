@@ -70,7 +70,7 @@ export function deriveStreamStatus(input: StreamStatusInput | null | undefined, 
   const kbps = finite(metrics?.kbps);
   const bitrateKbps = obsConnected && metrics?.live && kbps != null && kbps > 0 ? Math.round(kbps) : null;
   const bitrateReason = bitrateKbps != null ? null
-    : !obsConnected ? 'OBS متصل نیست؛ کیک بیت‌ریت نمی‌دهد'
+    : !obsConnected ? 'OBS متصل نیست؛ Kick بیت‌ریت نمی‌دهد'
     : !metrics ? 'دادهٔ سلامت OBS هنوز نرسیده'
     : !metrics.live ? 'پخش OBS خاموش است'
     : 'در حال اندازه‌گیری از OBS…';
@@ -79,8 +79,8 @@ export function deriveStreamStatus(input: StreamStatusInput | null | undefined, 
   const obsLive = obsConnected && metrics ? !!metrics.live : null;
 
   let mismatch: string | null = null;
-  if (known && obsLive === true && !live) mismatch = 'OBS در حال پخش است ولی کیک هنوز آفلاین نشان می‌دهد؛ ممکن است تازه شروع شده باشد یا کلید پخش اشتباه باشد.';
-  else if (known && obsLive === false && live) mismatch = 'کیک زنده نشان می‌دهد ولی خروجی OBS خاموش است؛ ممکن است پخش از جای دیگری باشد یا وضعیت کیک قدیمی باشد.';
+  if (known && obsLive === true && !live) mismatch = 'OBS در حال پخش است ولی Kick هنوز آفلاین نشان می‌دهد؛ ممکن است تازه شروع شده باشد یا کلید پخش اشتباه باشد.';
+  else if (known && obsLive === false && live) mismatch = 'Kick زنده نشان می‌دهد ولی خروجی OBS خاموش است؛ ممکن است پخش از جای دیگری باشد یا وضعیت Kick قدیمی باشد.';
 
   return {
     known,

@@ -34,7 +34,6 @@ import {
   Sun,
   Terminal,
   Trophy,
-  Users,
   X,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -73,7 +72,6 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
       { id: 'automations', label: 'اتوماسیون', icon: Sparkles },
       { id: 'timers', label: 'تایمرها', icon: Clock },
       { id: 'raffle', label: 'قرعه‌کشی و نظرسنجی', icon: Gift },
-      { id: 'moderators', label: 'مدیران چت', icon: Users },
     ],
   },
   {
@@ -84,7 +82,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
       { id: 'gif-donations', label: 'گیف دونیت', icon: Sparkles },
       { id: 'points', label: 'سکه و فروشگاه', icon: Trophy },
       { id: 'channel-points', label: 'چنل‌پوینت', icon: Flame },
-      { id: 'raids', label: 'رید و کیف پول', icon: Radio },
+      { id: 'raids', label: 'رید و استریمرها', icon: Radio },
     ],
   },
   {

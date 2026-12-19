@@ -1,4 +1,3 @@
-import { RaidReviews } from './StreamTools';
 import {AdminHealth, ChannelOperations, DonationLedger, GlobalCommands, FeatureControls, OperationsLog} from './AdminOperations';
 import { adminApi, requestAdmin } from '../api/admin';
 import { SurfaceState } from '../components/ui/SurfaceState';
@@ -778,9 +777,9 @@ export function AdminPanelPage() {
                 <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
                 افزودن استریمر
               </h3>
-              <p className="text-xs leading-6">پس از تأیید کانال در کیک، نشان بنفش استریمر مهمان در کانال‌های دیگر خودکار ظاهر می‌شود. تیک طلایی اختیاری است.</p>
+              <p className="text-xs leading-6">پس از تأیید کانال در Kick، نشان بنفش استریمر مهمان در کانال‌های دیگر خودکار ظاهر می‌شود. تیک طلایی اختیاری است.</p>
               <form className="space-y-3" onSubmit={e=>{e.preventDefault();void addChannel()}}>
-                <input className="glass-input w-full rounded-xl p-2" dir="ltr" placeholder="شناسهٔ کانال کیک" required disabled={checking}
+                <input className="glass-input w-full rounded-xl p-2" dir="ltr" placeholder="شناسهٔ کانال Kick" required disabled={checking}
                   value={dirHandle} onChange={e=>setDirHandle(e.target.value)}/>
                 <AmberButton disabled={checking || !dirHandle.trim()} type="submit">بررسی و افزودن</AmberButton>
               </form>
@@ -798,7 +797,6 @@ export function AdminPanelPage() {
               </div>
               {checking && <SurfaceState compact kind="loading" title="در حال بررسی کانال…"/>}
               {dirError && <SurfaceState compact kind="error" title={dirError}/>}
-              <RaidReviews/>
             </GlassCard>
 
             <GlassCard className="lg:col-span-8 space-y-3.5">

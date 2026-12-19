@@ -143,3 +143,29 @@ test('owner session can approve a QR login', async () => {
   assert.equal(approved.status, 200);
   assert.equal(qr.pollStatus(c.pollToken).status, 'approved');
 });
+
+test('باز شدن صفحهٔ QR روی گوشی کد را تمدید می‌کند تا ورود Kick منقضی نشود', async () => {
+  const c = qr.createCode();
+  // Almost expired: the phone has just scanned it.
+  db.prepare('UPDATE qr_codes SET expires_at = ? WHERE code = ?').run(Date.now() + 5000, c.code);
+  const info = await get(`/qr/info?code=${c.code}`);
+  assert.equal(info.data.valid, true);
+  assert.ok(info.data.expires_at > Date.now() + 60000, 'expiry extended by a TTL');
+  // Desktop poll adopts the extended expiry and stays pending.
+  const s = await post('/qr/status', { poll_token: c.pollToken });
+  assert.equal(s.data.status, 'pending');
+  assert.equal(s.data.expires_at, info.data.expires_at);
+  // Still approvable after the original expiry would have passed.
+  assert.equal(qr.approveCode(c.code, CHANNEL), true);
+});
+
+test('تمدید کد سقف عمر دارد و کد مرده را زنده نمی‌کند', () => {
+  const c = qr.createCode();
+  const created = db.prepare('SELECT created_at FROM qr_codes WHERE code = ?').get(c.code).created_at;
+  const nearCap = created + qr.MAX_LIFETIME_MS - 1000;
+  db.prepare('UPDATE qr_codes SET expires_at = ? WHERE code = ?').run(nearCap + 500, c.code);
+  assert.equal(qr.extendCode(c.code, nearCap), created + qr.MAX_LIFETIME_MS);
+  const dead = qr.createCode();
+  qr.cancelCode(dead.code);
+  assert.equal(qr.extendCode(dead.code), null);
+});

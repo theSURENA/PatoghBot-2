@@ -481,15 +481,6 @@ router.post('/api/bug-reports/:id/resolve', (req, res) => {
 // ---------- 2c. Persian streamer directory (استریمرهای کیک) ----------
 
 // Public directory (Kick fa live list + twitchfarsi), admin-only view.
-router.get('/api/raids',(req,res)=>{
-  require('./stream-tools');
-  res.json({items:db.prepare("SELECT r.*, c.slug FROM raid_requests r JOIN channels c ON c.id=r.channel_id WHERE r.state='pending' ORDER BY r.id LIMIT 100").all()});
-});
-router.post('/api/raids/:id',(req,res)=>{
-  require('./stream-tools').review(req.params.id,req.body?.viewers,req.body?.days);
-  adminStore.recordAudit(req.adminActor,'raid_review',req.params.id,'بررسی رید و اعتبار '+req.body.days,clientIp(req));
-  res.json({ok:true});
-});
 router.post('/api/directory', wrap(async (req, res) => {
   const item = await directory.addVerifiedChannel(req.body?.slug);
   adminStore.recordAudit(req.adminActor, 'directory_add', item.slug, 'اعتبارسنجی کانال و نشان مهمان', clientIp(req));

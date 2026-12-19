@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import { SegmentedTabs } from '../../components/ui/GlassPrimitives';
 export const events: Record<string, string> = {
   manual: 'دکمهٔ دستی',
   command: 'فرمان چت',
@@ -93,7 +94,7 @@ const roles = {
   subscriber: 'مشترک و بالاتر',
   og: 'قدیمی',
 };
-const providers = { all: 'همهٔ منابع', donofa: 'دونوفا', reymit: 'ریمیت', foreign: 'ارزی با وب‌هوک' };
+const providers = { all: 'همهٔ منابع', donofa: 'دونفا', reymit: 'ریمیت', foreign: 'ارزی با وب‌هوک' };
 export const fa = (n: number) => n.toLocaleString('fa-IR');
 type NodeData = { type?: string; op?: string; [key: string]: any };
 export type Flow = {
@@ -160,83 +161,149 @@ function inputs({ v, set }: Edit) {
 }
 const Destinations = React.createContext<Flow[]>([]);
 const role = () => ({ op: 'role', role: 'moderator' });
+
+export function defaultCondition(op: string): NodeData {
+  return { op, ...(op === 'number' ? { compare: '>=', field: 'amount', value: 1000 }
+    : op === 'time' ? { from: '18:00', to: '23:00' }
+    : op === 'role' ? role()
+    : op === 'grant' ? { grant: 'edit_commands' }
+    : op === 'chance' ? { value: 50 }
+    : op === 'member' ? {} : { items: [role()] }) };
+}
+// Plain-Persian one-liner for a condition tree: node + panel summary.
+export function describeCondition(v: NodeData | null | undefined): string {
+  if (!v) return 'بدون شرط؛ همیشه اجرا می‌شود';
+  switch (v.op) {
+    case 'and': return (v.items || []).map(describeCondition).join(' و ');
+    case 'or': return (v.items || []).map(describeCondition).join(' یا ');
+    case 'not': return 'نقیضِ (' + describeCondition(v.items?.[0]) + ')';
+    case 'role': return 'نقش کاربر «' + (roles[v.role] || v.role || '—') + '» باشد';
+    case 'grant': return 'کاربر مجوز «' + (v.grant === 'manage_raffle' ? 'مدیریت قرعه' : 'ویرایش فرمان‌ها') + '» داشته باشد';
+    case 'time': return 'ساعت تهران بین ' + (v.from || '—') + ' تا ' + (v.to || '—') + ' باشد';
+    case 'chance': return 'با احتمال ' + fa(v.value ?? 50) + '٪';
+    case 'member': return 'کاربر عضو فهرست این فلو باشد';
+    case 'number': {
+      const cmp = { '>=': 'حداقل', '<=': 'حداکثر', '=': 'برابر', '!=': 'نابرابر با', '>': 'بیشتر از', '<': 'کمتر از' }[v.compare] || v.compare;
+      return (fields[v.field] || v.field) + ' ' + cmp + ' ' + fa(v.value ?? 0) + ' باشد';
+    }
+    default: return ops[v.op] || 'شرط';
+  }
+}
+const CONDITION_PRESETS: Array<[string, string]> = [
+  ['role', 'فقط ماد و استریمر'], ['number', 'مبلغ یا عدد حداقل'],
+  ['chance', 'احتمال درصدی'], ['time', 'بازهٔ ساعت تهران'],
+  ['member', 'عضو فهرست'], ['grant', 'مجوز ماد'],
+];
 function Condition({ v, set, depth = 0 }: Edit & { depth?: number }) {
   const { patch, select, field } = inputs({ v, set });
+  const [addOp, setAddOp] = useState('role');
+  const tabsId = useId();
   const group = ['and', 'or', 'not'].includes(v.op);
+  const items: NodeData[] = v.items || [];
+  const setItems = (next: NodeData[]) => patch('items', next);
+  const moveChild = (i: number, j: number) => {
+    const next = items.slice();
+    next.splice(j, 0, next.splice(i, 1)[0]);
+    setItems(next);
+  };
   return (
-    <div className="fl-set">
-      {select('شرط', 'op', depth < 5 ? ops : Object.fromEntries(Object.entries(ops).slice(3)), (op) =>
-        set({
-          op,
-          ...(op === 'number'
-            ? { compare: '>=', field: 'amount', value: 1000 }
-            : op === 'time'
-              ? { from: '18:00', to: '23:00' }
-              : op === 'role'
-                ? role()
-                : op === 'grant'
-                  ? { grant: 'edit_commands' }
-                  : op === 'chance'
-                    ? { value: 50 }
-                    : op === 'member'
-                      ? {}
-                      : { items: [role()] }),
-        }),
+    <div className={'fl-set fl-cond' + (group ? ' fl-cond-group' : '')}>
+      <div className="fl-cond-head">
+        <span className="fl-if-badge">{depth === 0 ? 'اگر' : 'زیرشرط'}</span>
+        <p className="fl-cond-summary">{describeCondition(v)}</p>
+      </div>
+      {depth < 5 && (
+        <SegmentedTabs
+          layoutId={'flow-cond-kind-' + tabsId}
+          ariaLabel="نوع شرط"
+          value={group ? v.op : 'leaf'}
+          onChange={(kind) => {
+            if (kind === 'leaf') return;
+            // Wrapping keeps the current condition as first child.
+            set({ op: kind, items: group ? items : [v] });
+          }}
+          items={[
+            { id: 'leaf', label: 'یک شرط' },
+            { id: 'and', label: 'همه با هم (و)' },
+            { id: 'or', label: 'یکی کافی است (یا)' },
+            { id: 'not', label: 'نقیض (نه)' },
+          ]}
+        />
       )}
-      {group &&
-        v.items.map((child, i) => (
-          <div key={i}>
-            <Condition
-              v={child}
-              depth={depth + 1}
-              set={(child) =>
-                patch(
-                  'items',
-                  v.items.map((x, j) => (i === j ? child : x)),
-                )
-              }
-            />
-            {v.items.length > 1 && (
-              <button
-                onClick={() =>
-                  patch(
-                    'items',
-                    v.items.filter((_, j) => j !== i),
-                  )
-                }
-              >
-                حذف زیرشرط
-              </button>
-            )}
-          </div>
-        ))}
-      {group && v.op !== 'not' && depth < 5 && v.items.length < 16 && (
-        <button onClick={() => patch('items', [...v.items, role()])}>＋ زیرشرط</button>
+      {!group && select('شرط', 'op', Object.fromEntries(Object.entries(ops).slice(3)),
+        (op) => set(defaultCondition(op)))}
+      {group && (
+        <>
+          <p className="fl-cond-hint">
+            {v.op === 'and' ? 'همهٔ زیرشرط‌ها باید درست باشند تا مراحل اجرا شوند.'
+              : v.op === 'or' ? 'درست بودن یکی از زیرشرط‌ها برای اجرا کافی است.'
+              : 'مراحل فقط وقتی اجرا می‌شوند که زیرشرط نادرست باشد.'}
+          </p>
+          {items.map((child, i) => (
+            <div key={i} className="fl-cond-child">
+              <Condition v={child} depth={depth + 1}
+                set={(next) => setItems(items.map((x, j) => (i === j ? next : x)))} />
+              <div className="fl-row fl-cond-tools">
+                {i > 0 && <button type="button" onClick={() => moveChild(i, i - 1)}>↑ بالاتر</button>}
+                {i < items.length - 1 && <button type="button" onClick={() => moveChild(i, i + 1)}>↓ پایین‌تر</button>}
+                {v.op !== 'not' && items.length < 16 && (
+                  <button type="button" onClick={() => setItems([...items.slice(0, i + 1), structuredClone(child), ...items.slice(i + 1)])}>تکثیر زیرشرط</button>
+                )}
+                {items.length > 1 && (
+                  <button type="button" className="fl-danger" onClick={() => setItems(items.filter((_, j) => j !== i))}>حذف زیرشرط</button>
+                )}
+              </div>
+            </div>
+          ))}
+          {v.op !== 'not' && depth < 5 && items.length < 16 && (
+            <div className="fl-row fl-cond-add">
+              <select aria-label="نوع زیرشرط تازه" value={addOp} onChange={(e) => setAddOp(e.target.value)}>
+                {Object.entries(ops).slice(3).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+              </select>
+              <button type="button" onClick={() => setItems([...items, defaultCondition(addOp)])}>＋ افزودن زیرشرط</button>
+            </div>
+          )}
+        </>
       )}
       {v.op === 'number' && (
         <>
           {select('فیلد', 'field', fields)}
           {select('مقایسه', 'compare', {
-            '>=': 'حداقل',
-            '<=': 'حداکثر',
-            '=': 'برابر',
-            '!=': 'نابرابر',
-            '>': 'بیشتر',
-            '<': 'کمتر',
+            '>=': 'حداقل (≥)', '<=': 'حداکثر (≤)', '=': 'برابر (=)',
+            '!=': 'نابرابر (≠)', '>': 'بیشتر (>)', '<': 'کمتر (<)',
           })}
           {field('مقدار', 'value', 'number')}
+          <p className="fl-cond-hint">مبلغ برای حمایت، بیننده برای رید، شمارنده برای تعداد اجرای همین فلو و طول پیام برای فرمان و کلمهٔ کلیدی کاربرد دارد.</p>
         </>
       )}
-      {v.op === 'role' && select('نقش', 'role', roles)}
+      {v.op === 'role' && (
+        <>
+          {select('نقش', 'role', roles)}
+          <p className="fl-cond-hint">نقش بالاتر هم قبول است؛ مثلاً «مشترک و بالاتر» ماد و استریمر را هم شامل می‌شود.</p>
+        </>
+      )}
       {v.op === 'time' && (
         <>
           {field('از', 'from', 'time')}
           {field('تا', 'to', 'time')}
+          <p className="fl-cond-hint">به وقت تهران سنجیده می‌شود؛ بازه‌ای که از نیمه‌شب رد شود هم درست کار می‌کند.</p>
         </>
       )}
-      {v.op === 'grant' &&
-        select('مجوز لازم', 'grant', { edit_commands: 'ویرایش فرمان‌ها', manage_raffle: 'مدیریت قرعه' })}
-      {v.op === 'chance' && field('درصد احتمال', 'value', 'number')}
+      {v.op === 'grant' && select('مجوز لازم', 'grant', { edit_commands: 'ویرایش فرمان‌ها', manage_raffle: 'مدیریت قرعه' })}
+      {v.op === 'chance' && (
+        <>
+          <label>
+            درصد احتمال اجرا · {fa(v.value ?? 50)}٪
+            <input type="range" min={1} max={100} value={v.value ?? 50}
+              onChange={(e) => patch('value', Number(e.target.value))} />
+          </label>
+          {field('درصد دقیق', 'value', 'number')}
+          <p className="fl-cond-hint">هر بار که رویداد رخ دهد قرعهٔ تازه‌ای کشیده می‌شود؛ ۱۰۰ یعنی همیشه و ۱ یعنی تقریباً هیچ‌وقت.</p>
+        </>
+      )}
+      {v.op === 'member' && (
+        <p className="fl-cond-hint">فهرست همین فلو با مرحله‌های «افزودن به فهرست» و «حذف از فهرست» پر و خالی می‌شود؛ این شرط عضویت کاربرِ رویداد را در همان فهرست می‌سنجد.</p>
+      )}
     </div>
   );
 }
@@ -276,7 +343,7 @@ function Trigger(props: Edit) {
         </>
       )}
       {t === 'redeem' && field('عنوان یا شناسهٔ جایزه (خالی برای همه)', 'reward')}
-      {t === 'kicks' && field('حداقل تعداد کیکس','minimum','number')}
+      {t === 'kicks' && field('حداقل تعداد Kicks','minimum','number')}
       {t === 'gift' && field('حداقل تعداد اشتراک هدیه','minimum','number')}
       {['sub','renew'].includes(t) && field('حداقل مدت اشتراک به ماه','minimum','number')}
       {t === 'redeem' && field('حداقل هزینهٔ چنل‌پوینت','minimum','number')}
@@ -304,7 +371,7 @@ function Trigger(props: Edit) {
           sub: 'بیننده عضو کانال شد.',
           renew: 'بیننده عضویت خود را تمدید کرد.',
           gift: 'بیننده یک اشتراک هدیه داد.',
-          kicks: fa(v.minimum || 1) + ' کیکس دریافت شد.',
+          kicks: fa(v.minimum || 1) + ' Kicks دریافت شد.',
           live: 'پخش زندهٔ تازه شروع شد.',
           offline: 'پخش زنده تمام شد.',
           first: 'بیننده برای اولین بار پیام فرستاد.',
@@ -572,10 +639,10 @@ export function FlowEditor({ value: f, set, flows }: { value: Flow; set: (v: Flo
     f.target
       ? 'هر ' + fa(f.target) + ' بار'
       : f.condition
-        ? ops[f.condition.op]
+        ? describeCondition(f.condition)
         : f.live
           ? 'فقط هنگام پخش زنده'
-          : 'تنظیم شرط‌ها',
+          : 'بدون شرط؛ همیشه اجرا می‌شود',
     ...f.actions.map((a) => steps[a.type]),
   ];
   function focusNode(n: number) {
@@ -611,6 +678,13 @@ export function FlowEditor({ value: f, set, flows }: { value: Flow; set: (v: Flo
               ↓
             </button>
           )}
+          <button aria-label="تکثیر مرحله" title="تکثیر مرحله" disabled={f.actions.length >= 24}
+            onClick={() => {
+              const list = f.actions.slice();
+              list.splice(n - 1, 0, structuredClone(f.actions[n - 2]));
+              patch({ actions: list });
+              focusNode(n + 1);
+            }}>⧉</button>
         </div>
       )
     );
@@ -622,14 +696,33 @@ export function FlowEditor({ value: f, set, flows }: { value: Flow; set: (v: Flo
         <Trigger v={f.trigger} set={(trigger) => patch({ trigger })} />
       ) : n === 1 ? (
         <>
+          <p className="fl-ifthen">
+            <strong>اگر</strong> {describeCondition(f.condition)}
+            {f.live ? ' و پخش زنده باشد' : ''}، <strong>آنگاه</strong> مرحله‌های بعدی به ترتیب اجرا می‌شوند؛
+            وگرنه هیچ مرحله‌ای اجرا نمی‌شود.
+          </p>
           {toggle('فقط هنگام پخش زنده', 'live')}
           {f.condition ? (
             <>
               <Condition v={f.condition} set={(condition) => patch({ condition })} />
-              <button onClick={() => patch({ condition: null })}>حذف شرط</button>
+              <div className="fl-row">
+                <button onClick={() => patch({
+                  condition: f.condition.op === 'and'
+                    ? { ...f.condition, items: [...(f.condition.items || []), role()] }
+                    : { op: 'and', items: [f.condition, role()] },
+                })}>＋ شرط دوم با «و»</button>
+                <button className="fl-danger" onClick={() => patch({ condition: null })}>حذف همهٔ شرط‌ها</button>
+              </div>
             </>
           ) : (
-            <button onClick={() => patch({ condition: role() })}>＋ شرط</button>
+            <>
+              <p>شرط آماده انتخاب کنید یا بدون شرط بگذارید تا فلو همیشه اجرا شود:</p>
+              <div className="fl-row fl-presets">
+                {CONDITION_PRESETS.map(([op, label]) => (
+                  <button key={op} type="button" onClick={() => patch({ condition: defaultCondition(op) })}>{label}</button>
+                ))}
+              </div>
+            </>
           )}
           <p>صفر یعنی محدودیت غیرفعال است.</p>
           <div className="fl-limits">
@@ -663,13 +756,10 @@ export function FlowEditor({ value: f, set, flows }: { value: Flow; set: (v: Flo
   return (
     <Destinations.Provider value={flows.filter((x) => x.id !== f.id)}>
       <div className="fl-row">
-        <button aria-pressed={graph} onClick={() => mode(true)}>
-          نمای گره‌ای
-        </button>
-        <button aria-pressed={!graph} onClick={() => mode(false)}>
-          فرم ساده
-        </button>
-        <span>اتاق کنترل استریم　 /　 اتوماسیون</span>
+        <SegmentedTabs layoutId="flow-editor-view" ariaLabel="نمای ویرایشگر فلو"
+          value={graph ? 'graph' : 'form'} onChange={(v) => mode(v === 'graph')}
+          items={[{ id: 'graph', label: 'نمای گره‌ای' }, { id: 'form', label: 'فرم ساده' }]} />
+        <span>رویداد ← اگر ← آنگاه مرحله‌ها</span>
       </div>
       <div className={graph ? 'fl-layout' : 'fl-simple'}>
         {graph ? (
@@ -703,6 +793,11 @@ export function FlowEditor({ value: f, set, flows }: { value: Flow; set: (v: Flo
                     )}
                     {controls(n)}
                   </div>
+                  {n < nodes.length - 1 && (
+                    <div className="fl-connector" aria-hidden="true">
+                      {n === 0 ? 'اگر ↓' : n === 1 ? 'آنگاه ↓' : 'سپس ↓'}
+                    </div>
+                  )}
                   {n === i && <div className="fl-phone">{panel(n)}</div>}
                 </React.Fragment>
               ))}

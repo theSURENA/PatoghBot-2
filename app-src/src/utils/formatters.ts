@@ -119,10 +119,12 @@ export function calculatePollPercentages(
   if (total === 0) {
     return options.map((opt) => ({ ...opt, percent: 0 }));
   }
-  return options.map((opt) => ({
-    ...opt,
-    percent: Math.round((Math.max(0, opt.votes) / total) * 100),
-  }));
+  const raw = options.map((opt) => (Math.max(0, opt.votes) / total) * 100);
+  const pct = raw.map(Math.floor);
+  let rest = 100 - pct.reduce((a, b) => a + b, 0);
+  const order = raw.map((v, idx) => [v - pct[idx], idx] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (const [, idx] of order) { if (rest <= 0) break; pct[idx] += 1; rest -= 1; }
+  return options.map((opt, idx) => ({ ...opt, percent: pct[idx] }));
 }
 
 export function buildObsOverlayUrl(

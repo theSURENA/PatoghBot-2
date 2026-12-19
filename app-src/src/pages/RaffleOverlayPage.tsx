@@ -23,6 +23,7 @@ export interface RouletteWheelVisualProps {
   sizePx?: number;
   winner?: string | null;
   prize?: string;
+  durationSec?: number;
 }
 
 export function RouletteWheelVisual({
@@ -32,6 +33,7 @@ export function RouletteWheelVisual({
   sizePx = 280,
   winner,
   prize,
+  durationSec = 5,
 }: RouletteWheelVisualProps) {
   const safeEntries = entries.length > 0 ? entries : ['در انتظار شرکت‌کننده'];
   const sliceCount = safeEntries.length;
@@ -87,7 +89,7 @@ export function RouletteWheelVisual({
 
       {/* Outer Ambient Ring */}
       <div
-        className="relative rounded-full p-2.5 aspect-square bg-gradient-to-br from-[#F5B544]/35 via-[#1A1206]/90 to-[#8B7CF6]/35 border border-[#F5B544]/45 shadow-[0_0_55px_rgba(245,181,68,0.22)]"
+        className={`relative rounded-full p-2.5 aspect-square bg-gradient-to-br from-[#F5B544]/35 via-[#1A1206]/90 to-[#8B7CF6]/35 border border-[#F5B544]/45 shadow-[0_0_55px_rgba(245,181,68,0.22)] ${spinning ? 'animate-pulse shadow-[0_0_85px_rgba(245,181,68,0.45)]' : ''}`}
         style={{ width: `min(100%, ${sizePx + 20}px)` }}
       >
         <svg
@@ -96,7 +98,7 @@ export function RouletteWheelVisual({
           style={{
             transform: `rotate(${rotationDeg}deg)`,
             transition: spinning
-              ? 'transform 4.4s cubic-bezier(0.12, 0.88, 0.18, 1)'
+              ? `transform ${Math.min(15, Math.max(2, durationSec))}s cubic-bezier(0.08, 0.82, 0.08, 1)`
               : 'transform 0.4s ease-out',
           }}
         >
@@ -193,7 +195,7 @@ export function RaffleOverlayPage() {
     return () => { alive = false; clearInterval(id); };
   }, [token]);
   const raffle = live?.active
-    ? { ...ctxRaffle, prize: live.active.title, keyword: live.active.keyword ? `!${live.active.keyword}` : ctxRaffle.keyword,
+    ? { ...ctxRaffle, prize: live.active.title, keyword: live.active.keyword ? String(live.active.keyword).replace(/^!/, '') : ctxRaffle.keyword, spinDurationSec: live.active.spinDurationSec || ctxRaffle.spinDurationSec,
         entries: live.active.entries || [], winner: live.active.winner || live.latest_winner || null, lastWinners: [] }
     : live
       ? { ...ctxRaffle, entries: [], winner: live.latest_winner || null,
@@ -224,12 +226,12 @@ export function RaffleOverlayPage() {
           if (last === active) {
             const names = await fetch('/api/raffles/'+last+'/entries',{cache:'no-store'}).then(r=>r.json());
             if (!alive || active !== last || !names.entries) return;
-            setLive({active:{...latest,entries:names.entries}});
+            setLive({active:{...latest,entries:names.entries,spinDurationSec:latest.spinDurationSec}});
             const pos = names.entries.indexOf(latest.winner_username);
             setTurn(2160-(pos+.5)*360/names.entries.length);
             spin(true);
           }
-          timer = window.setTimeout(()=>{spin(false);announce(latest.winners?.map((w:any)=>w.username).join('، ') || latest.winner_username)}, last===active ? 5200 : 0);
+          timer = window.setTimeout(()=>{spin(false);announce(latest.winners?.map((w:any)=>w.username).join('، ') || latest.winner_username)}, last===active ? (latest.spinDurationSec || 5) * 1000 + 120 : 0);
         } else if (!items.length || items[0].status==='closed') {setLive({}); announce('')}
       } catch { if(alive) notice('دریافت گردونه انجام نشد.') }
     }
@@ -267,7 +269,7 @@ export function RaffleOverlayPage() {
           {raffle.prize}
         </h1>
         <p className="text-xs text-[var(--text-secondary)] mb-5">
-          برای شرکت در چت بنویسید: <Bdi mono className="text-[var(--accent-ink)] font-bold">{raffle.keyword}</Bdi>
+          برای شرکت، بدون ! در چت بنویسید: <Bdi mono className="text-[var(--accent-ink)] font-bold">{raffle.keyword}</Bdi>
         </p>
 
         {message && <p role="alert">{message}</p>}
@@ -278,6 +280,7 @@ export function RaffleOverlayPage() {
           sizePx={260}
           winner={result || raffle.winner}
           prize={raffle.prize}
+          durationSec={raffle.spinDurationSec}
         />
 
         {raffle.lastWinners.length > 1 && (

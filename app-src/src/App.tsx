@@ -29,7 +29,6 @@ const GifDonationsPage = React.lazy(() => import('./pages/GifDonationsPage').the
 const RafflePollPage = React.lazy(() => import('./pages/RafflePollPage').then(m => ({ default: m.RafflePollPage })));
 const DonationsPage = React.lazy(() => import('./pages/DonationsPage').then(m => ({ default: m.DonationsPage })));
 const WidgetStudioPage = React.lazy(() => import('./pages/widgetStudio/WidgetStudioPage'));
-const ModeratorsPage = React.lazy(() => import('./pages/ModeratorsPage').then(m => ({ default: m.ModeratorsPage })));
 const DockBuilder = React.lazy(() => import('./pages/DockBuilder').then(m => ({ default: m.DockBuilder })));
 const ConnectionsPage = React.lazy(() => import('./pages/ConnectionsPage').then(m => ({ default: m.ConnectionsPage })));
 const ReportsPage = React.lazy(() => import('./pages/ReportsPage').then(m => ({ default: m.ReportsPage })));
@@ -135,7 +134,7 @@ function AppRouter() {
       case 'widgets':
         return <WidgetStudioPage />;
       case 'moderators':
-        return <ModeratorsPage />;
+        return <SettingsPage initialTab="moderators" />;
       case 'dock': return <DockBuilder/>;
       case 'connections':
         return <ConnectionsPage />;

@@ -1,20 +1,22 @@
 import { PrivateInput } from '../components/PrivateInput';
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Archive, Download, Save, Settings, Share2, Upload } from 'lucide-react';
+import { Archive, Download, Save, Settings, Share2, Upload, Users } from 'lucide-react';
+import { ModeratorsPage } from './ModeratorsPage';
 import { usePatogh } from '../context/PatoghContext';
 import type { BotSettings } from '../types/patogh';
 import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard, SegmentedTabs } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
-type SettingsTab = 'bot' | 'socials' | 'backup';
+type SettingsTab = 'bot' | 'socials' | 'moderators' | 'backup';
 
-export function SettingsPage() {
+export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab } = {}) {
   const { session, settings, updateSettings, restoreSettingsJson, showToast } = usePatogh();
   const [draft, setDraft] = useState<BotSettings>(settings);
   React.useEffect(() => setDraft(settings), [settings]);
-  const [activeTab, setActiveTab] = useState<SettingsTab>('bot');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  React.useEffect(() => setActiveTab(initialTab), [initialTab]);
   const [jsonModal, setJsonModal] = useState(false);
   const [importText, setImportText] = useState('');
 
@@ -36,7 +38,7 @@ export function SettingsPage() {
   };
 
   return (
-    <form onSubmit={handleSave} className="space-y-4">
+    <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <SegmentedTabs
           layoutId="settings-tabs"
@@ -46,14 +48,17 @@ export function SettingsPage() {
           items={[
             { id: 'bot', label: 'رفتار ربات', icon: Settings },
             { id: 'socials', label: 'شبکه‌های اجتماعی', icon: Share2 },
+            { id: 'moderators', label: 'مدیران چت', icon: Users },
             { id: 'backup', label: 'پشتیبان‌گیری', icon: Archive },
           ]}
         />
-        <AmberButton type="submit" className="self-start sm:self-auto px-5">
+        {activeTab !== 'moderators' && <AmberButton type="submit" form="patogh-settings-form" className="self-start sm:self-auto px-5">
           <Save className="w-4 h-4" />
           ذخیره‌ی تنظیمات
-        </AmberButton>
+        </AmberButton>}
       </div>
+      {activeTab === 'moderators' ? <ModeratorsPage /> : (
+      <form id="patogh-settings-form" onSubmit={handleSave}>
 
       <AnimatePresence mode="wait" initial={false}>
         {activeTab === 'bot' && (
@@ -133,25 +138,26 @@ export function SettingsPage() {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-[var(--text-secondary)] mb-1">
-                    سکهٔ فعالیت چت (فاصلهٔ ۵ دقیقه)
-                  </label>
-                  <input
-                    type="number"
-                    disabled={!session.isDemo}
-                    title={session.isDemo ? undefined : 'تغییر این مقدار هنوز فعال نیست'}
-                    min={5}
-                    value={session.isDemo ? draft.pointsPer5Min : 1}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, pointsPer5Min: Number(e.target.value) || 25 }))
-                    }
-                    className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
-                  />
+                <div className="space-y-2">
+                  <span className="block text-[var(--text-secondary)]">سکهٔ حضور در استریم زنده</span>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="مقدار سکه حضور">
+                    {([5, 10] as const).map((v) => (
+                      <button key={v} type="button" disabled={session.role === 'moderator'}
+                        onClick={() => setDraft((p) => ({ ...p, presenceCoins: v }))}
+                        className={`px-3 py-1.5 rounded-full font-extrabold ${draft.presenceCoins === v ? 'amber-cta' : 'glass-btn'}`}>{v} سکه</button>
+                    ))}
+                    <span className="self-center text-[var(--text-muted)]">هر</span>
+                    {([5, 10] as const).map((v) => (
+                      <button key={v} type="button" disabled={session.role === 'moderator'}
+                        onClick={() => setDraft((p) => ({ ...p, presenceIntervalMin: v }))}
+                        className={`px-3 py-1.5 rounded-full font-extrabold ${draft.presenceIntervalMin === v ? 'amber-cta' : 'glass-btn'}`}>{v} دقیقه</button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] leading-5 text-[var(--text-muted)]">بینندهٔ فعال در چت زنده، حداکثر یک‌بار در هر بازه این سکه را می‌گیرد. فقط استریمر می‌تواند نرخ را عوض کند.</p>
                 </div>
                 <div>
                   <label className="block text-[var(--text-secondary)] mb-1">
-                    سکهٔ اولین پیام روزانه (۰ برای خاموشی)
+                    جایزهٔ روزانهٔ اولین پیام در استریم زنده (۰ = خاموش)
                   </label>
                   <input
                     type="number"
@@ -275,6 +281,7 @@ export function SettingsPage() {
           </motion.div>
         )}
       </AnimatePresence>
-    </form>
+    </form>)}
+    </div>
   );
 }

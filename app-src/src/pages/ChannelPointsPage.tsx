@@ -1,6 +1,6 @@
 import { RedeemSource } from '../components/RedeemSource';
 import React, { useEffect, useState } from 'react';
-import { Check, Flame, Mic, Music2, Pencil, Plus, Sparkles, Trash2, Zap } from 'lucide-react';
+import { Check, Flame, Mic, Music2, Pencil, Plus, Sparkles, Trash2, X, Zap } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
 import type { ChannelPointReward } from '../types/patogh';
 import { formatFaNumber } from '../utils/formatters';
@@ -15,6 +15,34 @@ const REWARD_ICONS = {
   mic: Mic,
   zap: Zap,
 };
+// The icon is only a quick-recognition badge inside Patogh: it does
+// not change the cost, the stream overlay, or what the reward does.
+const ICON_LABELS: Record<ChannelPointReward['iconKey'], string> = {
+  sparkles: 'ستاره‌های درخشان',
+  flame: 'آتش',
+  music: 'موسیقی',
+  mic: 'میکروفون',
+  zap: 'رعد',
+};
+function IconPicker({ value, onChange, disabled }: {
+  value: ChannelPointReward['iconKey'];
+  onChange: (key: ChannelPointReward['iconKey']) => void;
+  disabled?: boolean;
+}) {
+  return <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="نشان کارت در پاتوق">
+    {(Object.keys(REWARD_ICONS) as Array<ChannelPointReward['iconKey']>).map((key) => {
+      const Icon = REWARD_ICONS[key];
+      const active = value === key;
+      return <button key={key} type="button" role="radio" aria-checked={active} disabled={disabled}
+        title={ICON_LABELS[key]} onClick={() => onChange(key)}
+        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-bold border disabled:opacity-40 ${
+          active ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-ink)]'
+                 : 'glass-panel border-[var(--border-subtle)] text-[var(--text-secondary)]'}`}>
+        <Icon className="w-3.5 h-3.5" />{ICON_LABELS[key]}
+      </button>;
+    })}
+  </div>;
+}
 
 export function ChannelPointsPage() {
   const {
@@ -60,6 +88,13 @@ export function ChannelPointsPage() {
   }, [selectedIdRef]);
 
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setEditing(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing]);
   const [saving, setSaving] = useState(false);
   const [drafts, setDrafts] = useState<Record<string,ChannelPointReward['steps']>>({});
   const handleCreate = async (e: React.FormEvent) => {
@@ -111,7 +146,15 @@ export function ChannelPointsPage() {
     <div className="space-y-6">
       <RedeemSource reward={selectedReward?.id}/>
       {!session.isDemo && rewardError && <p role="alert" className="glass-panel p-4 text-sm rounded-xl">{rewardError}</p>}
-      <p className="text-sm leading-7">هزینه از چنل‌پوینت بیننده در پلتفرم کم می‌شود. نشان کارت فقط برای شناسایی سریع جایزه در پاتوق است. برای نمایش روی استریم، مرحله‌های پخش را در زنجیره اضافه کنید.</p>
+      <div className="glass-panel rounded-2xl p-4 space-y-2 text-sm leading-7">
+        <p>هزینه از چنل‌پوینت بیننده کم می‌شود. نشان روی هر ردیف (ستاره‌های درخشان، آتش، موسیقی، میکروفون، رعد) فقط برای پیدا کردن سریع پاداش در پاتوق است و روی هزینه یا پخش اثری ندارد؛ چیزی که روی استریم دیده می‌شود را زنجیرهٔ اکشن تعیین می‌کند. روی «ویرایش» هر ردیف بزنید تا مشخصات و زنجیره‌اش در پنجره باز شود.</p>
+        <div className="flex flex-wrap gap-3 text-[11px] text-[var(--text-secondary)]">
+          {(Object.keys(REWARD_ICONS) as Array<ChannelPointReward['iconKey']>).map((key) => {
+            const Icon = REWARD_ICONS[key];
+            return <span key={key} className="inline-flex items-center gap-1"><Icon className="w-3.5 h-3.5 text-[var(--accent-ink)]" />{ICON_LABELS[key]}</span>;
+          })}
+        </div>
+      </div>
       {/* Top Rewards Selector + Quick Add */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <GlassCard className="lg:col-span-4 space-y-3.5">
@@ -147,17 +190,10 @@ export function ChannelPointsPage() {
                 placeholder="هزینه"
                 className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
               />
-              <select
-                disabled={isModerator} aria-label="نشان کارت در پاتوق" value={iconKey}
-                onChange={(e) => setIconKey(e.target.value as ChannelPointReward['iconKey'])}
-                className="glass-input w-full rounded-xl px-2 py-2"
-              >
-                <option value="sparkles">ستاره‌های درخشان ✨</option>
-                <option value="flame">آتش</option>
-                <option value="music">موسیقی</option>
-                <option value="mic">میکروفون</option>
-                <option value="zap">رعد</option>
-              </select>
+              <div className="col-span-2 space-y-1.5">
+                <span className="block text-[10px] text-[var(--text-muted)]">نشان کارت در پاتوق (فقط برای شناسایی سریع)</span>
+                <IconPicker value={iconKey} onChange={setIconKey} disabled={isModerator} />
+              </div>
             </div>
             <AmberButton type="submit" disabled={isModerator || creating} className="w-full text-xs disabled:opacity-40">
               افزودن پاداش جدید
@@ -170,57 +206,52 @@ export function ChannelPointsPage() {
 
         <GlassCard className="lg:col-span-8 space-y-3">
           <div className="text-sm font-extrabold text-[var(--text-primary)]">
-            پاداش‌های چنل‌پوینت کانال (برای ویرایش اطلاعات و زنجیره روی هر کارت کلیک کنید)
+            پاداش‌های چنل‌پوینت کانال
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="space-y-2">
             {channelRewards.map((rw) => {
               const Icon = REWARD_ICONS[rw.iconKey] ?? Flame;
               const isSelected = rw.id === selectedReward?.id;
               return (
-                <div
-                  key={rw.id}
-                  onClick={() => setSelectedId(rw.id)}
-                  className={`cursor-pointer rounded-2xl p-3.5 space-y-2.5 border transition-colors ${
-                    isSelected
-                      ? 'bg-[var(--accent-soft)] border-[var(--accent-border)]'
-                      : 'glass-panel border-[var(--border-subtle)]'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Icon className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />
-                      <span className="text-xs font-bold text-[var(--text-primary)] truncate">
-                        {rw.title}
-                      </span>
-                    </div>
-                    <div onClick={(e) => e.stopPropagation()}>
-                      <SwitchToggle
-                        checked={rw.enabled} disabled={rw.canManage === false}
-                        onChange={() => { if (rw.canManage !== false) toggleChannelReward(rw.id); }}
-                        label={`وضعیت ${rw.title}`}
-                      />
-                    </div>
+                <div key={rw.id}
+                  className={`rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-3 border transition-colors ${
+                    isSelected ? 'bg-[var(--accent-soft)] border-[var(--accent-border)]'
+                               : 'glass-panel border-[var(--border-subtle)]'}`}>
+                  <span className="w-9 h-9 rounded-xl bg-[var(--bg-elevated)] grid place-items-center shrink-0" title={ICON_LABELS[rw.iconKey]}>
+                    <Icon className="w-4.5 h-4.5 text-[var(--accent-ink)]" />
+                  </span>
+                  <div className="min-w-0 flex-1 basis-40">
+                    <div className="text-xs font-bold text-[var(--text-primary)] truncate">{rw.title}</div>
+                    <p className="text-[11px] text-[var(--text-secondary)] truncate">{rw.description}</p>
                   </div>
-                  <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
-                    {rw.description}
-                  </p>
-                  <div className="flex items-center justify-between text-[11px] pt-1 border-t border-[var(--border-subtle)]">
-                    <span className="font-bold text-[var(--accent-ink)] tabular-nums">
-                      {formatFaNumber(rw.cost)} سکه
-                    </span>
-                    <span className="text-[var(--text-muted)]">
-                      {formatFaNumber(rw.steps.length)} اکشن{rw.canManage === false ? ' · ساخته‌شده در پنل کانال' : ''}
-                    </span>
-                  </div>
+                  <span className="text-[11px] font-bold text-[var(--accent-ink)] tabular-nums whitespace-nowrap">
+                    {formatFaNumber(rw.cost)} پوینت
+                  </span>
+                  <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">
+                    {formatFaNumber(rw.steps.length)} اکشن{rw.canManage === false ? ' · ساخته‌شده در پنل کانال' : ''}
+                  </span>
+                  <SwitchToggle checked={rw.enabled} disabled={rw.canManage === false}
+                    onChange={() => { if (rw.canManage !== false) toggleChannelReward(rw.id); }}
+                    label={`وضعیت ${rw.title}`} />
+                  <GlassButton type="button" className="min-h-[32px] px-3 py-1 text-[11px]"
+                    onClick={() => { setSelectedId(rw.id); setEditing(true); }}>
+                    <Pencil className="w-3.5 h-3.5" /> ویرایش
+                  </GlassButton>
                 </div>
               );
             })}
+            {!channelRewards.length && <p className="text-xs text-[var(--text-secondary)]">هنوز پاداشی نیست؛ از فرم کنار، اولین پاداش را بسازید.</p>}
           </div>
         </GlassCard>
       </div>
 
-      {/* Selected Reward Metadata Editor + Action Chain Editor */}
-      {selectedReward && (
+      {/* Reward editor popup: metadata + action chain */}
+      {selectedReward && editing && (
+        <div className="fixed inset-0 z-50 grid place-items-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm"
+          role="dialog" aria-modal="true" aria-label={`ویرایش پاداش ${selectedReward.title}`}
+          onClick={() => setEditing(false)}>
+        <div className="w-full max-w-5xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl"
+          onClick={(e) => e.stopPropagation()}>
         <GlassCard className="space-y-5">
           <form
             onSubmit={handleSaveSelectedDetails}
@@ -231,6 +262,10 @@ export function ChannelPointsPage() {
                 <Pencil className="w-4 h-4 text-[var(--accent-ink)]" />
                 ویرایش مشخصات پاداش «{selectedReward.title}»
               </div>
+              <span className="inline-flex gap-2">
+              <GlassButton type="button" onClick={() => setEditing(false)} className="min-h-[30px] px-3 py-1 text-[11px]">
+                <X className="w-3.5 h-3.5" /> بستن
+              </GlassButton>
               <GlassButton
                 type="button" disabled={isModerator || selectedReward.canManage === false || saving}
                 onClick={() => { if (confirm("این پاداش و زنجیرهٔ آن حذف شود؟")) deleteChannelReward(selectedReward.id); }}
@@ -239,6 +274,7 @@ export function ChannelPointsPage() {
                 <Trash2 className="w-3.5 h-3.5" />
                 حذف این پاداش
               </GlassButton>
+              </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
@@ -271,21 +307,10 @@ export function ChannelPointsPage() {
               </div>
               <div>
                 <label className="block text-[10px] text-[var(--text-muted)] mb-1">نشان کارت در پاتوق (روی پخش اثری ندارد)</label>
-                <select
-                  value={editIconKey}
-                  onChange={e => {
-                    const iconKey=e.target.value as ChannelPointReward['iconKey'];
-                    setEditIconKey(iconKey);
-                    if (isModerator || selectedReward.canManage===false) updateChannelReward(selectedReward.id,{iconKey});
-                  }}
-                  className="glass-input w-full rounded-xl px-3 py-2"
-                >
-                  <option value="flame">آتش</option>
-                  <option value="sparkles">ستاره‌های درخشان ✨</option>
-                  <option value="music">موسیقی</option>
-                  <option value="mic">میکروفون</option>
-                  <option value="zap">رعد</option>
-                </select>
+                <IconPicker value={editIconKey} onChange={(key) => {
+                  setEditIconKey(key);
+                  if (isModerator || selectedReward.canManage === false) updateChannelReward(selectedReward.id, { iconKey: key });
+                }} />
               </div>
             </div>
 
@@ -343,7 +368,12 @@ export function ChannelPointsPage() {
               </div>}
             </fieldset>
           </div>
+          <div className="flex justify-end">
+            <GlassButton type="button" onClick={() => setEditing(false)}>بستن پنجره</GlassButton>
+          </div>
         </GlassCard>
+        </div>
+        </div>
       )}
     </div>
   );

@@ -769,7 +769,8 @@ export const DEMO_GIF_DONATIONS: GifDonationTier[] = [
 
 export const DEMO_RAFFLE: RaffleState = {
   active: true,
-  keyword: '!شرکت',
+  keyword: 'شرکت',
+  spinDurationSec: 5,
   prize: 'گیفت کارت ۵ دلاری استیم',
   entries: ['pb_demo_01', 'pb_demo_02', 'pb_demo_03', 'pb_demo_05', 'pb_demo_06', 'helia_99', 'soheil_v'],
   winner: null,
@@ -1533,7 +1534,8 @@ export const DEMO_SETTINGS: BotSettings = {
   welcomeMessage: 'درود {user}! به پاتوق خوش اومدی، راحت باش.',
   donationThanksEnabled: true,
   donationThanksTemplate: 'درود و هزار تا تشکر از {donor} بابت {amount} تومان حمایت!',
-  pointsPer5Min: 25,
+  presenceCoins: 5,
+  presenceIntervalMin: 5,
   dailyBonusPoints: 150,
   socials: {
     instagram: 'https://instagram.com/demo_streamer',

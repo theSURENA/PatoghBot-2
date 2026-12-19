@@ -727,10 +727,11 @@ function collapseDonations(rows) {
       if (b.source === 'foreign' || b.currency) continue;
       if ((a.source || 'donofa') !== (b.source || 'donofa')) continue;
       if (exactSignature(a.donor, a.amount, a.message, a.time_known === 0 ? 0 : a.created_at,
-        b.donor, b.amount, b.message, b.time_known === 0 ? 0 : b.created_at)) {
+        b.donor, b.amount, b.message, b.time_known === 0 ? 0 : b.created_at)
+        || (keep !== a && exactSignature(keep.donor, keep.amount, keep.message, keep.time_known === 0 ? 0 : keep.created_at,
+        b.donor, b.amount, b.message, b.time_known === 0 ? 0 : b.created_at))) {
         consumed.add(j);
-        keep = msgKey(a.message) ? a : b;
-        break;
+        if (!msgKey(keep.message) && msgKey(b.message)) keep = b;
       }
     }
     out.push(keep);

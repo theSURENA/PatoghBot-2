@@ -41,7 +41,7 @@ export function BadgePicker() {
       {(Object.keys(badges) as ChatBadge[]).map(key => <label className="flex gap-1" key={key}>
         <input type="checkbox" checked={!hidden.includes(key)} onChange={e => updateObsDockConfig({
           hiddenBadges: e.target.checked ? hidden.filter(b => b!==key) : [...hidden,key],
-        })}/>{key==='level' ? 'لول کیک' : <Badges items={[key]}/>}
+        })}/>{key==='level' ? 'لول Kick' : <Badges items={[key]}/>}
       </label>)}
     </div>
   </details>;

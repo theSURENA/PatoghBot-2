@@ -6,7 +6,13 @@ const { httpError } = require('./errors');
 function activeRaffle(channelId) {
   const row = db.prepare("SELECT * FROM raffles WHERE channel_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1").get(channelId);
   if (!row) return null;
-  const entries = db.prepare('SELECT kick_user_id, username, created_at FROM raffle_entries WHERE raffle_id = ? ORDER BY created_at ASC').all(row.id);
+  const entries = db.prepare(`SELECT e.kick_user_id, e.username, e.created_at,
+    COALESCE((SELECT points FROM users u WHERE u.channel_id = ? AND u.kick_user_id = e.kick_user_id), 0) AS points,
+    CASE WHEN COALESCE((SELECT m.badges FROM chat_messages m WHERE m.channel_id = ? AND m.sender_id = e.kick_user_id
+      ORDER BY m.created_at DESC LIMIT 1), '') LIKE '%"subscriber"%'
+      OR COALESCE((SELECT m.badges FROM chat_messages m WHERE m.channel_id = ? AND m.sender_id = e.kick_user_id
+      ORDER BY m.created_at DESC LIMIT 1), '') LIKE '%"moderator"%' THEN 1 ELSE 0 END AS boosted
+    FROM raffle_entries e WHERE e.raffle_id = ? ORDER BY e.created_at ASC`).all(channelId, channelId, channelId, row.id);
   return { ...row, ...JSON.parse(row.rules || "{}"), entries_count: entries.length, entries };
 }
 
@@ -18,13 +24,15 @@ function listRaffles(channelId, limit = 10) {
   }));
 }
 
-function createRaffle(channelId, { title, keyword, winnerCount = 1, weightingMode = 'equal', excludePreviousWinners = false } = {}) {
+function createRaffle(channelId, { title, keyword, winnerCount = 1, weightingMode = 'equal', excludePreviousWinners = false, spinDurationSec = 5 } = {}) {
   if (!Number.isInteger(winnerCount) || winnerCount < 1 || winnerCount > 10 || !['equal','points','sub-2x'].includes(weightingMode))
     throw httpError(400, 'قوانین قرعه‌کشی نامعتبر است.');
-  const rules = JSON.stringify({winnerCount, weightingMode, excludePreviousWinners: !!excludePreviousWinners});
+  const cleanSpin = [2,3,4,5,6,8,10,12,15].includes(Number(spinDurationSec)) ? Number(spinDurationSec) : Math.min(15, Math.max(2, Math.round(Number(spinDurationSec) || 5)));
+  const rules = JSON.stringify({winnerCount, weightingMode, excludePreviousWinners: !!excludePreviousWinners, spinDurationSec: cleanSpin});
   const cleanTitle = String(title || '').trim().slice(0, 100);
   if (!cleanTitle) throw httpError(400, 'عنوان قرعه‌کشی لازم است');
-  const cleanKeyword = String(keyword || 'شرکت').trim().replace(/^[!؟?]/, '').slice(0, 30) || 'شرکت';
+  const cleanKeyword = String(keyword || 'شرکت').trim().replace(/^[!؟?]/, '').trim().slice(0, 30) || 'شرکت';
+  if (/\s/u.test(cleanKeyword)) throw httpError(400, 'کلیدواژه قرعه‌کشی باید یک کلمهٔ بدون فاصله باشد.');
   const now = Date.now();
   const id = db.transaction(() => {
     db.prepare("UPDATE raffles SET status = 'closed', ended_at = ? WHERE channel_id = ? AND status = 'open'").run(now, channelId);
@@ -46,6 +54,7 @@ function enterRaffle(channelId, userId, username) {
     .run(r.id, uid, String(username || ''), Date.now());
   const count = db.prepare('SELECT COUNT(*) AS n FROM raffle_entries WHERE raffle_id = ?').get(r.id).n;
   if (!res.changes) {
+    if (username) db.prepare('UPDATE raffle_entries SET username = ? WHERE raffle_id = ? AND kick_user_id = ?').run(String(username), r.id, uid);
     return { ok: true, duplicate: true, message: `@${username} شما قبلاً در قرعه‌کشی «${r.title}» ثبت شده‌اید (${count} شرکت‌کننده).` };
   }
   realtime.publish(channelId, 'raffle', activeRaffle(channelId));
@@ -55,9 +64,9 @@ function enterRaffle(channelId, userId, username) {
 function drawRaffle(channelId, raffleId) {
   const r = db.prepare('SELECT * FROM raffles WHERE id = ? AND channel_id = ?').get(Number(raffleId) || 0, channelId);
   if (!r) throw httpError(404, 'قرعه‌کشی پیدا نشد');
+  if (r.status !== 'open') throw httpError(409, 'این دور به پایان رسیده است.');
   const entries = db.prepare('SELECT kick_user_id, username FROM raffle_entries WHERE raffle_id = ? ORDER BY created_at ASC').all(r.id);
   if (!entries.length) throw httpError(409, 'هنوز کسی در قرعه‌کشی شرکت نکرده است');
-  if (r.status !== 'open') throw httpError(409, 'این دور به پایان رسیده است.');
   const rules = JSON.parse(r.rules || '{}');
   const excluded = new Set();
   if (rules.excludePreviousWinners) {
@@ -83,8 +92,9 @@ function drawRaffle(channelId, raffleId) {
   }
   const pick = winners[0];
   const now = Date.now();
-  db.prepare("UPDATE raffles SET status = 'drawn', winner_id = ?, winner_username = ?, ended_at = ?, winners=? WHERE id = ?")
+  const claimed = db.prepare("UPDATE raffles SET status = 'drawn', winner_id = ?, winner_username = ?, ended_at = ?, winners=? WHERE id = ? AND status = 'open'")
     .run(pick.kick_user_id, pick.username, now, JSON.stringify(winners), r.id);
+  if (!claimed.changes) throw httpError(409, 'این دور به پایان رسیده است.');
   realtime.publish(channelId, 'raffle', null);
   return { ...r, winners, status: 'drawn', winner_id: pick.kick_user_id, winner_username: pick.username, ended_at: now, entries_count: entries.length };
 }
@@ -92,7 +102,9 @@ function drawRaffle(channelId, raffleId) {
 function closeRaffle(channelId, raffleId) {
   const r = db.prepare('SELECT * FROM raffles WHERE id = ? AND channel_id = ?').get(Number(raffleId) || 0, channelId);
   if (!r) throw httpError(404, 'قرعه‌کشی پیدا نشد');
-  db.prepare("UPDATE raffles SET status = 'closed', ended_at = ? WHERE id = ?").run(Date.now(), r.id);
+  if (r.status === 'drawn') throw httpError(409, 'این دور قبلاً قرعه‌کشی شده و نتیجه‌اش ثبت است.');
+  if (r.status === 'closed') return { ok: true, already_closed: true };
+  db.prepare("UPDATE raffles SET status = 'closed', ended_at = ? WHERE id = ? AND status = 'open'").run(Date.now(), r.id);
   realtime.publish(channelId, 'raffle', null);
   return { ok: true };
 }
@@ -118,10 +130,14 @@ function hydratePoll(row) {
     created_at: row.created_at,
     ended_at: row.ended_at,
     total_votes: total,
-    options: options.map((label, idx) => {
-      const count = counts.get(idx) || 0;
-      return { index: idx + 1, label, votes: count, percent: total > 0 ? Math.round((count / total) * 100) : 0 };
-    }),
+    options: (() => {
+      const raw = options.map((_, idx) => total > 0 ? ((counts.get(idx) || 0) / total) * 100 : 0);
+      const pct = raw.map(Math.floor);
+      let rest = total > 0 ? 100 - pct.reduce((a, b) => a + b, 0) : 0;
+      const order = raw.map((v, idx) => [v - pct[idx], idx]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+      for (const [, idx] of order) { if (rest <= 0) break; pct[idx] += 1; rest -= 1; }
+      return options.map((label, idx) => ({ index: idx + 1, label, votes: counts.get(idx) || 0, percent: pct[idx] }));
+    })(),
   };
 }
 
@@ -138,11 +154,12 @@ function listPolls(channelId, limit = 10) {
 function createPoll(channelId, { question, options } = {}) {
   const cleanQ = String(question || '').trim().slice(0, 160);
   if (!cleanQ) throw httpError(400, 'پرسش نظرسنجی لازم است');
+  const seenOpts = new Set();
   const cleanOpts = (Array.isArray(options) ? options : [])
     .map((o) => String(o || '').trim().slice(0, 80))
-    .filter(Boolean)
-    .slice(0, 6);
-  if (cleanOpts.length < 2) throw httpError(400, 'حداقل ۲ گزینه برای نظرسنجی وارد کنید');
+    .filter((o) => o && !seenOpts.has(o.toLowerCase()) && seenOpts.add(o.toLowerCase()));
+  if (cleanOpts.length < 2) throw httpError(400, 'حداقل ۲ گزینهٔ متفاوت برای نظرسنجی وارد کنید');
+  if (cleanOpts.length > 6) throw httpError(400, 'نظرسنجی حداکثر ۶ گزینه می‌تواند داشته باشد');
   const now = Date.now();
   const id = db.transaction(() => {
     db.prepare("UPDATE polls SET status = 'closed', ended_at = ? WHERE channel_id = ? AND status = 'open'").run(now, channelId);
@@ -167,7 +184,7 @@ function votePoll(channelId, userId, username, choiceNumber) {
   if (!Number.isSafeInteger(uid) || uid <= 0) return { ok: false, message: 'شناسه کاربری معتبر نیست.' };
   db.prepare(`INSERT INTO poll_votes (poll_id, kick_user_id, username, option_index, created_at)
     VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(poll_id, kick_user_id) DO UPDATE SET option_index = excluded.option_index, created_at = excluded.created_at`)
+    ON CONFLICT(poll_id, kick_user_id) DO UPDATE SET option_index = excluded.option_index, username = excluded.username, created_at = excluded.created_at`)
     .run(row.id, uid, String(username || ''), idx, Date.now());
   const poll = hydratePoll(row);
   realtime.publish(channelId, 'poll', poll);
@@ -177,7 +194,8 @@ function votePoll(channelId, userId, username, choiceNumber) {
 function closePoll(channelId, pollId) {
   const row = db.prepare('SELECT * FROM polls WHERE id = ? AND channel_id = ?').get(Number(pollId) || 0, channelId);
   if (!row) throw httpError(404, 'نظرسنجی پیدا نشد');
-  db.prepare("UPDATE polls SET status = 'closed', ended_at = ? WHERE id = ?").run(Date.now(), row.id);
+  if (row.status !== 'open') return { ...hydratePoll(row), already_closed: true };
+  db.prepare("UPDATE polls SET status = 'closed', ended_at = ? WHERE id = ? AND status = 'open'").run(Date.now(), row.id);
   const closed = hydratePoll(db.prepare('SELECT * FROM polls WHERE id = ?').get(row.id));
   realtime.publish(channelId, 'poll', null);
   return closed;

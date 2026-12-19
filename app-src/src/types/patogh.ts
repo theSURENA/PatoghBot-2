@@ -231,6 +231,8 @@ export interface RaffleState {
   keyword: string;
   prize: string;
   entries: string[];
+  spinDurationSec: number;
+  entryWeights?: Record<string, number>;
   winner: string | null;
   lastWinners: string[];
   excludePreviousWinners: boolean;
@@ -467,7 +469,8 @@ export interface BotSettings {
   welcomeMessage: string;
   donationThanksEnabled: boolean;
   donationThanksTemplate: string;
-  pointsPer5Min: number;
+  presenceCoins: 5 | 10;
+  presenceIntervalMin: 5 | 10;
   dailyBonusPoints: number;
   socials: SocialLinks;
 }

@@ -179,7 +179,7 @@ export function TestPanel({
           <input value={sample.reward} onChange={(e) => update('reward', e.target.value)} />
         </label>
         <label>
-          {t.type==='donation'?'مبلغ به تومان':t.type==='redeem'?'هزینهٔ چنل‌پوینت':t.type==='kicks'?'تعداد کیکس':['sub','renew'].includes(t.type)?'مدت اشتراک به ماه':'تعداد'}
+          {t.type==='donation'?'مبلغ به تومان':t.type==='redeem'?'هزینهٔ چنل‌پوینت':t.type==='kicks'?'تعداد Kicks':['sub','renew'].includes(t.type)?'مدت اشتراک به ماه':'تعداد'}
           <input
             type="number"
             min={0}

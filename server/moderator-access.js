@@ -7,7 +7,7 @@ const sections={
   chat:'chat',moderation:'chat',stream:'stream',categories:'stream',
   songs:'music',points:'points',rewards:'points','channel-points':'points',
   donations:'donations',donofa:'donations',reymit:'donations','donation-gif':'donations',
-  connection:'settings',setup:'settings',bot:'settings',settings:'settings','quick-settings':'settings',obs:'obs',overlay:'obs',widgets:'obs',
+  connection:'settings',setup:'settings',bot:'settings',settings:'settings','quick-settings':'settings',obs:'obs',overlay:'obs',widgets:'obs','widget-studio':'obs',
 };
 function grants(row){
   const result=Object.fromEntries(keys.map(k=>[k,true]));
@@ -46,7 +46,7 @@ function guard(req,res,next){
   const path=req.path.toLowerCase();
   const group=path.split('/')[1];
   const key=sections[group];
-  if(!key && !['tickets','view-as','plan','monitor','moderators','telegram'].includes(group))return reject();
+  if(!key && !['tickets','view-as','plan','monitor','moderators','moderator','telegram'].includes(group))return reject();
   if(key && !access[key])return reject();
   if(group==='setup' && !access.donations && (req.body?.action==='sync_donofa' || req.body?.settings?.donationThanksTemplate!==undefined || req.body?.settings?.donationThanksEnabled!==undefined))return reject();
   if(group==='settings'){

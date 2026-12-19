@@ -101,7 +101,7 @@ export interface ToastItem {
 
 const telegramDefaults: TelegramConfig = {
   connected: false, handle: '', notifyStreamStart: false, notifyStreamOffline: true,
-  notifyDonations: false, notifyWeeklyReport: false, allowBotQuickCommands: true, minDonationAlert: 20000,
+  notifyDonations: false, notifyWeeklyReport: false, notifyBugReports: true, allowBotQuickCommands: true, minDonationAlert: 20000,
 };
 
 interface PatoghContextValue {
@@ -221,7 +221,7 @@ interface PatoghContextValue {
 
   raffle: RaffleState;
   startRaffle: (prize: string, keyword: string) => void;
-  updateRaffleConfig: (patch: Partial<Pick<RaffleState, 'prize' | 'keyword' | 'excludePreviousWinners' | 'winnerCount' | 'weightingMode'>>) => void;
+  updateRaffleConfig: (patch: Partial<Pick<RaffleState, 'prize' | 'keyword' | 'excludePreviousWinners' | 'winnerCount' | 'weightingMode' | 'spinDurationSec'>>) => void;
   addDemoRaffleEntry: (username: string) => void;
   drawRaffleWinner: (chosenWinner?: string | string[]) => Promise<string | undefined>;
   closeRaffle: () => void;
@@ -385,7 +385,9 @@ function settingsFromServer(data: any): BotSettings {
     botEnabled: srv.bot_enabled !== false, welcomeEnabled: srv.features?.greeting !== false,
     donationThanksEnabled: srv.features?.donofa_thanks !== false,
     welcomeMessage: srv.greeting || '', donationThanksTemplate: data.donation_thanks_text || '',
-    pointsPer5Min: 0, dailyBonusPoints: srv.daily_bonus ?? 0, socials,
+    presenceCoins: srv.presence_coins === 10 ? 10 : 5,
+    presenceIntervalMin: srv.presence_interval_min === 10 ? 10 : 5,
+    dailyBonusPoints: srv.daily_bonus ?? 0, socials,
   };
 }
 
@@ -477,7 +479,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [streamMeta, setStreamMeta] = useState<StreamMeta>(DEMO_STREAM_META);
   const [peakViewers, setPeakViewers] = useState<number>(DEMO_STREAM_META.viewers);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(DEMO_CHAT_MESSAGES);
-  const [quickCommands, setQuickCommands] = useState<string[]>(['!دلار', '!تایم', '!شرکت', '!رای', '!دیسکورد']);
+  const [quickCommands, setQuickCommands] = useState<string[]>(['!دلار', '!تایم', 'شرکت', '!رای', '!دیسکورد']);
   const [events, setEvents] = useState<StreamEvent[]>(DEMO_EVENTS);
 
 
@@ -744,7 +746,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       setPoll({ active: false, question: '', options: [], command: '!رای' });
       setPrediction({ id: '', title: '', status: 'resolved', winnerOptionId: null, options: [] });
       setSettings(prev => ({ ...prev, socials: { instagram: '', x: '', telegram: '', youtube: '', discord: '', twitch: '' },
-        welcomeMessage: '', donationThanksTemplate: '', pointsPer5Min: 0, dailyBonusPoints: 0 }));
+        welcomeMessage: '', donationThanksTemplate: '', presenceCoins: 5, presenceIntervalMin: 5, dailyBonusPoints: 0 }));
       setCustomCommands([]); setTimers([]); setBuiltinCommands([]); setModerators([]); setWidgets([]);
       setViewerQueue([]); setPeakViewers(0); setLeaderboard([]); setTopDonors([]); setReports(EMPTY_REPORTS);
       setNowPlaying(null); setSongQueue([]); setSongPlaying(false); setNotifications([]); setAuditLog([]);
@@ -975,7 +977,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
             prize: a.title, drawnAt: faTime(a.ended_at), weightMode: a.weightingMode || 'equal' }))) }));
         if (rafRes.data?.active) { const a = rafRes.data.active;
           setRaffle((prev) => ({ ...prev, active: true, serverId: String(a.id),
-            winnerCount: a.winnerCount || 1, weightingMode: a.weightingMode || 'equal', excludePreviousWinners: !!a.excludePreviousWinners, prize: a.title || prev.prize, keyword: a.keyword ? `!${a.keyword}` : prev.keyword,
+            winnerCount: a.winnerCount || 1, weightingMode: a.weightingMode || 'equal', excludePreviousWinners: !!a.excludePreviousWinners, spinDurationSec: a.spinDurationSec || prev.spinDurationSec || 5, prize: a.title || prev.prize, keyword: a.keyword ? String(a.keyword).replace(/^!/, '') : prev.keyword,
             entries: (a.entries || []).map((e: any) => e.username || e), winner: a.winner_username || null })); }
 
         setConnections((prev) => ({ ...prev,
@@ -1002,8 +1004,18 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const applyMiniAppStatus = useCallback((data: any) => {
     if ('active_raffle' in data) {
       const a = data.active_raffle;
-      setRaffle(prev => a ? { ...prev, active: true, serverId: String(a.id), winner: null, lastWinners: [],
-        prize: a.title, keyword: '!' + a.keyword, entries: (a.entries || []).map((e: any) => e.username) }
+      setRaffle(prev => a ? { ...prev, active: true, serverId: String(a.id),
+        winner: prev.serverId === String(a.id) ? prev.winner : null,
+        lastWinners: prev.serverId === String(a.id) ? prev.lastWinners : [],
+        prize: a.title, keyword: String(a.keyword || '').replace(/^!/, ''),
+        spinDurationSec: a.spinDurationSec || prev.spinDurationSec || 5,
+        winnerCount: a.winnerCount || prev.winnerCount,
+        weightingMode: a.weightingMode || prev.weightingMode,
+        excludePreviousWinners: typeof a.excludePreviousWinners === 'boolean' ? a.excludePreviousWinners : prev.excludePreviousWinners,
+        entries: (a.entries || []).map((e: any) => e.username),
+        entryWeights: Object.fromEntries((a.entries || []).map((e: any) => [e.username,
+          a.weightingMode === 'sub-2x' ? (e.boosted ? 2 : 1)
+          : a.weightingMode === 'points' ? Math.max(1, Math.round((Number(e.points) || 0) / 3000)) : 1])) }
         : prev.active ? { ...prev, active: false, serverId: undefined } : prev);
     }
     if ('active_poll' in data) {
@@ -1105,7 +1117,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     };
     // Batch 30: live push over the existing /ws channel — chat, viewers,
     // donations and events land instantly instead of waiting for the poll.
-    // Poll remains as a 10s safety net; focus/visibility refreshes at once.
+    // Poll remains as a 5s safety net; focus/visibility refreshes at once.
     let ws: WebSocket | null = null;
     let wsRetry: number | undefined;
     const connectWs = () => {
@@ -1133,7 +1145,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       ws.onerror = () => { try { ws?.close(); } catch { /* noop */ } };
     };
     if (!tgInit) connectWs();
-    const id = setInterval(() => { if (!document.hidden) void refresh(); }, 10000);
+    const id = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
     const onVis = () => { if (!document.hidden) void refresh(); };
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('focus', onVis);
@@ -1318,7 +1330,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           replyText = customMatch.response;
         } else if (
           raffle.active &&
-          (cmdWord === raffle.keyword || cmdWord === '!شرکت')
+          (cmdWord.replace(/^!/, '') === raffle.keyword.replace(/^!/, '') || cmdWord === '!شرکت' || cmdWord === 'شرکت')
         ) {
           setRaffle((prev) =>
             prev.entries.includes(msg.username)
@@ -1811,10 +1823,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const startRaffle = useCallback(
     async (prize: string, keyword: string) => {
       const cleanPrize = prize.trim() || 'جایزه‌ی ویژه‌ی استریم';
-      const cleanKeyword = normalizeCommandTrigger(keyword || '!شرکت');
+      const cleanKeyword = String(keyword || 'شرکت').trim().replace(/^[!؟?]/, '').trim() || 'شرکت';
       let serverId;
       if (!session.isDemo) {
-        const res = await channelPost('/raffles', { title: cleanPrize, winnerCount: raffle.winnerCount, weightingMode: raffle.weightingMode, excludePreviousWinners: raffle.excludePreviousWinners, keyword: cleanKeyword.replace(/^!/, '') });
+        const res = await channelPost('/raffles', { title: cleanPrize, winnerCount: raffle.winnerCount, weightingMode: raffle.weightingMode, excludePreviousWinners: raffle.excludePreviousWinners, spinDurationSec: raffle.spinDurationSec, keyword: cleanKeyword });
         if (!res.ok || !res.data?.item?.id) return showToast(res.error || 'قرعه‌کشی شروع نشد.', 'error');
         serverId = String(res.data.item.id);
       }
@@ -1832,26 +1844,27 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           id: `ev-${Date.now()}`,
           type: 'raffle',
           title: `قرعه‌کشی جدید: ${cleanPrize}`,
-          detail: `با دستور ${cleanKeyword} در چت شرکت کنید`,
+          detail: `با نوشتن «${cleanKeyword}» در چت شرکت کنید`,
           timestamp: 'هم‌اکنون',
         },
         ...prev,
       ]);
       showToast(`قرعه‌کشی «${cleanPrize}» باز شد.`, 'success');
     },
-    [showToast, session.isDemo, raffle.winnerCount, raffle.weightingMode, raffle.excludePreviousWinners]
+    [showToast, session.isDemo, raffle.winnerCount, raffle.weightingMode, raffle.excludePreviousWinners, raffle.spinDurationSec]
   );
 
   const updateRaffleConfig = useCallback(
     (
       patch: Partial<
-        Pick<RaffleState, 'prize' | 'keyword' | 'excludePreviousWinners' | 'winnerCount' | 'weightingMode'>
+        Pick<RaffleState, 'prize' | 'keyword' | 'excludePreviousWinners' | 'winnerCount' | 'weightingMode' | 'spinDurationSec'>
       >
     ) => {
       setRaffle((prev) => ({
         ...prev,
         ...patch,
-        ...(patch.keyword ? { keyword: normalizeCommandTrigger(patch.keyword) } : {}),
+        ...(patch.keyword ? { keyword: patch.keyword.trim().replace(/^[!؟?]/, '').trim() || 'شرکت' } : {}),
+        ...(patch.spinDurationSec ? { spinDurationSec: Math.min(15, Math.max(2, Math.round(patch.spinDurationSec))) } : {}),
       }));
     },
     []
@@ -1892,16 +1905,16 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         ? raffle.entries.filter((entry) => !previouslyWonSet.has(entry))
         : [...raffle.entries];
 
-      if (pool.length === 0) {
-        pool = [...raffle.entries];
-      }
-
       const explicitList = Array.isArray(chosenWinner)
         ? chosenWinner.filter(Boolean)
         : chosenWinner
           ? [chosenWinner]
           : [];
 
+      if (pool.length === 0 && explicitList.length === 0) {
+        showToast('همهٔ شرکت‌کننده‌ها قبلاً برنده شده‌اند.', 'error');
+        return;
+      }
       const targetCount =
         explicitList.length > 0
           ? explicitList.length
@@ -1915,7 +1928,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         for (let i = 0; i < targetCount && remaining.length > 0; i += 1) {
           const weights = remaining.map((user) => {
             if (raffle.weightingMode === 'sub-2x') {
-              return user.includes('sara') || user.includes('mod') || user.includes('parsa') ? 2 : 1;
+              return raffle.entryWeights?.[user] || 1;
             }
             if (raffle.weightingMode === 'points') {
               const found = leaderboard.find((l) => l.username === user);

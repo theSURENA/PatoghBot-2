@@ -6,6 +6,11 @@ import {
   CheckCircle2,
   Clock,
   Eye,
+  Clock3,
+  MonitorPlay,
+  Music,
+  Sparkles,
+  Terminal,
   Flame,
   Gamepad2,
   Gift,
@@ -127,6 +132,7 @@ export function LiveCockpitPage() {
     donations,
     raffle,
     drawRaffleWinner,
+    setPage,
 
 
   } = usePatogh();
@@ -318,7 +324,7 @@ export function LiveCockpitPage() {
         </div>
       )}
       {/* BIGGEST PANEL: LIVE CHAT (8 cols on xl) */}
-      <GlassCard padding="p-0" className="studio-chat xl:col-span-8 flex flex-col h-[calc(100dvh-180px)] lg:h-[calc(100dvh-128px)] min-h-[420px] overflow-hidden">
+      <GlassCard padding="p-0" className="studio-chat xl:col-span-8 flex flex-col h-[calc(100dvh-150px)] lg:h-[calc(100dvh-104px)] min-h-[540px] overflow-hidden xl:sticky xl:top-4">
         {/* Chat Toolbar */}
         <div className="studio-chat-tools p-4 border-b border-[var(--border-subtle)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -618,30 +624,29 @@ export function LiveCockpitPage() {
 
       {/* SIDE CONTROL RAIL (4 cols on xl) */}
       <div className="studio-tools xl:col-span-4 space-y-4">
-        {!session.isDemo && session.role === 'streamer' && <StreamStatus />}
+        {!session.isDemo && session.role === 'streamer' && (
+          <StreamStatus fallback={{ isLive: streamMeta.isLive, viewers: streamMeta.viewers, uptimeMinutes: streamMeta.uptimeMinutes }} />
+        )}
         {/* Stream Live Controls */}
         <GlassCard className="space-y-3.5">
+          {/* Viewers/live/uptime live ONLY in the status card above for a
+              real streamer; demo/moderator have no such card, so they get
+              this one compact line instead of a second copy. */}
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Eye className="w-4 h-4 text-[var(--accent-ink)]" />
-              <span className="text-sm font-extrabold text-[var(--text-primary)] tabular-nums">
-                {formatFaNumber(streamMeta.viewers)} بیننده
+            <span className="text-sm font-extrabold text-[var(--text-primary)]">عنوان و دسته‌ی استریم</span>
+            {(session.isDemo || session.role !== 'streamer') && (
+              <span className="inline-flex items-center gap-2 text-[11px] text-[var(--text-muted)] tabular-nums">
+                <Eye className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                {streamMeta.isLive
+                  ? `${formatFaNumber(streamMeta.viewers)} بیننده · ${formatDurationMinutes(streamMeta.uptimeMinutes)}`
+                  : 'آفلاین'}
+                {session.isDemo && (
+                  <button type="button" onClick={toggleStreamLive} className="glass-btn px-2.5 py-0.5 rounded-full font-bold">
+                    {streamMeta.isLive ? 'پایان پیش‌نمایش پخش' : 'شروع پیش‌نمایش پخش'}
+                  </button>
+                )}
               </span>
-              <span className="text-[11px] text-[var(--text-muted)]">
-                ({formatDurationMinutes(streamMeta.uptimeMinutes)})
-              </span>
-            </div>
-            <button
-              type="button"
-              disabled={!session.isDemo} onClick={toggleStreamLive}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold ${
-                streamMeta.isLive
-                  ? 'bg-[var(--success-soft)] text-[var(--success)] border border-[var(--success-border)]'
-                  : 'glass-btn text-[var(--text-muted)]'
-              }`}
-            >
-              {streamMeta.isLive ? 'در حال پخش' : 'آفلاین'}
-            </button>
+            )}
           </div>
 
           {session.role === 'streamer' && <DockDialog/>}
@@ -808,7 +813,7 @@ export function LiveCockpitPage() {
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
               <HeartHandshake className="w-4 h-4 text-[var(--accent-ink)]" />
-              هدف دونوفا
+              هدف حمایت · {donationGoal.platform === 'reymit' ? 'ریمیت' : donationGoal.platform === 'both' ? 'دونفا و ریمیت' : 'دونفا'}
             </span>
             <span className="text-xs font-black text-[var(--accent-ink)] tabular-nums">
               {formatFaNumber(goalPct)}٪
@@ -831,7 +836,7 @@ export function LiveCockpitPage() {
           {donations[0] && (
             <div className="glass-panel rounded-xl px-3 py-2 text-[11px] flex items-center justify-between gap-2">
               <span className="truncate text-[var(--text-primary)]">
-                آخرین: <strong>{donations[0].donorName}</strong> ({formatToman(donations[0].amount)})
+                آخرین حمایت ({donations[0].currency ? 'ارزی' : donations[0].platform === 'reymit' ? 'ریمیت' : 'دونفا'}): <strong>{donations[0].donorName}</strong> ({formatToman(donations[0].amount)})
               </span>
             </div>
           )}
@@ -862,7 +867,28 @@ export function LiveCockpitPage() {
             </AmberButton>
           </div>
 
-          <a className="glass-btn block text-center p-3" href="#/songs">مدیریت صف آهنگ</a>
+          <div className="grid grid-cols-2 gap-2">
+            {([
+              ['songs', Music, 'صف آهنگ', 'مدیریت درخواست‌ها'],
+              ['obs', MonitorPlay, 'کنترل OBS', 'صحنه و سلامت پخش'],
+              ['automations', Sparkles, 'اتوماسیون', 'فلوها و شرط‌ها'],
+              ['timers', Clock3, 'تایمرها', 'پیام‌های دوره‌ای چت'],
+              ['commands', Terminal, 'دستورها', 'فرمان‌های ربات'],
+              ['donations', HeartHandshake, 'حمایت‌ها', 'دونفا و ریمیت'],
+            ] as const).map(([page, Icon, label, hint]) => (
+              <button
+                key={page}
+                type="button"
+                onClick={() => setPage(page)}
+                className="glass-panel rounded-2xl p-3 text-right space-y-0.5 hover:border-[var(--accent-border)] transition-colors"
+              >
+                <span className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--text-primary)]">
+                  <Icon className="w-4 h-4 text-[var(--accent-ink)]" />{label}
+                </span>
+                <span className="block text-[10px] text-[var(--text-muted)]">{hint}</span>
+              </button>
+            ))}
+          </div>
 
           <GlassButton onClick={() => triggerTestAlert()} className="w-full text-xs">
             <Flame className="w-3.5 h-3.5 text-[var(--accent-ink)]" />

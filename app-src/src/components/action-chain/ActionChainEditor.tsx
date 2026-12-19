@@ -6,6 +6,7 @@ import {
   Image as ImageIcon,
   MessageSquare,
   Mic,
+  Copy,
   Play,
   Plus,
   Square,
@@ -20,16 +21,24 @@ import { AmberButton, GlassButton } from '../ui/GlassPrimitives';
 
 const KIND_META: Record<
   ActionStepKind,
-  { label: string; icon: React.ComponentType<{ className?: string }> }
+  { label: string; hint: string; icon: React.ComponentType<{ className?: string }> }
 > = {
-  audio: { label: 'پخش صدا', icon: Volume2 },
-  video: { label: 'پخش ویدیو', icon: Film },
-  image: { label: 'تصویر / گیف', icon: ImageIcon },
-  text: { label: 'متن روی صحنه', icon: Type },
-  tts: { label: 'خوانش صوتی (TTS)', icon: Mic },
-  chat: { label: 'پیام در چت', icon: MessageSquare },
-  webhook: { label: 'ارسال وب‌هوک', icon: Webhook },
+  audio: { label: 'پخش صدا', hint: 'صدای کوتاه روی استریم', icon: Volume2 },
+  video: { label: 'پخش ویدیو', hint: 'ویدیو روی صحنه', icon: Film },
+  image: { label: 'تصویر / گیف', hint: 'عکس یا گیف روی صحنه', icon: ImageIcon },
+  text: { label: 'متن روی صحنه', hint: 'نوشتهٔ بزرگ روی پخش', icon: Type },
+  tts: { label: 'خوانش صوتی (TTS)', hint: 'متن با صدا خوانده می‌شود', icon: Mic },
+  chat: { label: 'پیام در چت', hint: 'ربات در چت می‌نویسد', icon: MessageSquare },
+  webhook: { label: 'ارسال وب‌هوک', hint: 'خبر به سرویس بیرونی', icon: Webhook },
 };
+// Ready mixes: one click appends a sensible combination, then each
+// step stays fully editable/reorderable like a hand-built chain.
+const PRESETS: Array<{ label: string; kinds: ActionStepKind[] }> = [
+  { label: 'متن + صدا', kinds: ['text', 'audio'] },
+  { label: 'تصویر + متن', kinds: ['image', 'text'] },
+  { label: 'خوانش + پیام چت', kinds: ['tts', 'chat'] },
+  { label: 'ویدیو + متن + چت', kinds: ['video', 'text', 'chat'] },
+];
 
 const POSITIONS: Array<{ id: StagePosition; label: string; cls: string }> = [
   { id: 'top-right', label: 'بالا راست', cls: 'top-4 right-4' },
@@ -87,9 +96,8 @@ export function ActionChainEditor({
     onChange(steps.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   };
 
-  const addStep = (kind: ActionStepKind) => {
-    const newStep: ActionStep = {
-      id: `st-${Date.now()}`,
+  const makeStep = (kind: ActionStepKind, offset = 0): ActionStep => ({
+      id: `st-${Date.now()}-${offset}`,
       kind,
       title: KIND_META[kind].label,
       content:
@@ -103,9 +111,22 @@ export function ActionChainEditor({
       position: 'center',
       scalePercent: 100,
       animation: 'glass-bloom',
-    };
+  });
+  const addStep = (kind: ActionStepKind) => {
+    const newStep = makeStep(kind);
     onChange([...steps, newStep]);
     setSelectedId(newStep.id);
+  };
+  const addPreset = (kinds: ActionStepKind[]) => {
+    const added = kinds.map((kind, i) => makeStep(kind, i));
+    onChange([...steps, ...added]);
+    setSelectedId(added[0].id);
+  };
+  const duplicateStep = (step: ActionStep) => {
+    const copy = { ...step, id: `st-${Date.now()}`, title: step.title + ' (کپی)' };
+    const at = steps.findIndex((s) => s.id === step.id);
+    onChange([...steps.slice(0, at + 1), copy, ...steps.slice(at + 1)]);
+    setSelectedId(copy.id);
   };
 
   const removeStep = (id: string) => {
@@ -156,6 +177,17 @@ export function ActionChainEditor({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left: Step Sequence + Inspector */}
       <div className="lg:col-span-6 space-y-4">
+        <div className="space-y-2">
+          <p className="text-[11px] text-[var(--text-secondary)]">ترکیب آماده را با یک کلیک اضافه کنید، یا اکشن‌ها را یکی‌یکی بچینید؛ ترتیب اجرا از بالا به پایین است و با کشیدن یا فلش‌ها عوض می‌شود.</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {PRESETS.map((preset) => (
+              <button key={preset.label} type="button" onClick={() => addPreset(preset.kinds)}
+                className="px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] inline-flex items-center gap-1">
+                <Plus className="w-3 h-3" />{preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {(Object.keys(KIND_META) as ActionStepKind[]).map((kind) => {
             const Icon = KIND_META[kind].icon;
@@ -164,6 +196,7 @@ export function ActionChainEditor({
                 key={kind}
                 type="button"
                 onClick={() => addStep(kind)}
+                title={KIND_META[kind].hint}
                 className="glass-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1"
               >
                 <Plus className="w-3 h-3 text-[var(--accent-ink)]" />
@@ -241,6 +274,17 @@ export function ActionChainEditor({
                     title="انتقال به پایین"
                   >
                     <ArrowDown className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      duplicateStep(step);
+                    }}
+                    className="p-1 rounded-lg hover:bg-[var(--bg-elevated)]"
+                    title="تکثیر مرحله"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
