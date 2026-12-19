@@ -12,11 +12,11 @@
 //   POST   /public/v1/channels/rewards/redemptions/accept  body { ids: [...] }
 //   POST   /public/v1/channels/rewards/redemptions/reject  body { ids: [...] }
 // Accept/reject return ONLY the failures: { data: [{ id, reason }] } with
-// reason UNKNOWN|NOT_PENDING|NOT_FOUND|NOT_OWNED. Only the app that
-// created a reward can update/delete it or accept/reject its redemptions
-// (can_manage on the minimal reward says so) — rewards made in Kick's own
-// dashboard are visible but may refuse edits; that error is surfaced
-// honestly, never hidden.
+// reason UNKNOWN|NOT_PENDING|NOT_FOUND|NOT_OWNED. Kick reports per-reward
+// manageability as can_manage on the minimal reward inside redemption
+// groups (the reward list itself omits it): some rewards are editable by
+// Patogh and some are not, even with full rewards scopes. We surface
+// exactly that, without claiming who created the reward.
 // ChannelReward: id, title (<=50), description (<=200), cost (>=1),
 // background_color (#rrggbb), is_enabled, is_paused,
 // is_user_input_required, should_redemptions_skip_request_queue.
@@ -49,7 +49,7 @@ function scopeState(channelId) {
 }
 
 const SCOPE_GUIDANCE = 'برای مدیریت چنل‌پوینت‌ها، دسترسی channel:rewards:read و channel:rewards:write باید در پنل توسعه‌دهنده‌ی Kick (Developer Portal) برای اپ فعال شود و بعد استریمر یک‌بار دوباره با حساب Kick وارد شود تا دسترسی تازه گرفته شود.';
-const NOT_OWNED_GUIDANCE = 'این جایزه ساخته‌ی پاتوق نیست؛ در داشبورد Kick یا با اپ دیگری ساخته شده است. Kick فقط به همان اپ سازنده اجازه‌ی ویرایش، روشن/خاموش‌کردن و حذف می‌دهد، پس ورود دوباره و اسکوپ این مورد را حل نمی‌کند. مشخصاتش را در داشبورد Kick تغییر دهید، یا در پاتوق یک نسخه‌ی تازه بسازید و نسخه‌ی قدیمی را در داشبورد Kick خاموش/حذف کنید. زنجیره‌ی اکشن و نشان کارت در پاتوق همچنان قابل ویرایش است.';
+const NOT_OWNED_GUIDANCE = 'Kick اجازه‌ی ویرایش، روشن/خاموش‌کردن و حذف این جایزه را به پاتوق نمی‌دهد؛ ورود دوباره و اسکوپ این مورد را حل نمی‌کند. نام و هزینه را در داشبورد Kick تغییر دهید، یا در پاتوق یک نسخه‌ی تازه با همین مشخصات بسازید و نسخه‌ی قدیمی را در داشبورد Kick خاموش/حذف کنید. زنجیره‌ی اکشن و نشان کارت در پاتوق همچنان قابل ویرایش است.';
 
 function manageabilityOf(channelId) {
   const out = {};
@@ -457,12 +457,12 @@ async function migrateReward(channelId, rewardId, { force = false } = {}) {
   const source = rewards.find((r) => r.id === id);
   if (!source) throw httpError(404, 'این جایزه در Kick پیدا نشد؛ فهرست را تازه‌سازی کنید.');
   if (source.can_manage === true) {
-    const e = httpError(409, 'این جایزه همین حالا ساخته‌ی پاتوق و قابل ویرایش است؛ مهاجرت لازم ندارد.');
+    const e = httpError(409, 'Kick اجازه‌ی ویرایش این جایزه را به پاتوق می‌دهد و همین حالا قابل ویرایش است؛ مهاجرت لازم ندارد.');
     e.code = 'reward_already_manageable';
     throw e;
   }
   if (source.can_manage !== false && !force) {
-    const e = httpError(409, 'سازنده‌ی این جایزه هنوز معلوم نیست. اگر آن را خمسه، داشبورد Kick یا اپ دیگری ساخته است، مهاجرت را با تأیید صریح انجام دهید.');
+    const e = httpError(409, 'هنوز معلوم نیست Kick اجازه‌ی ویرایش این جایزه را به پاتوق می‌دهد یا نه. مهاجرت را با تأیید صریح انجام دهید.');
     e.code = 'reward_ownership_unknown';
     throw e;
   }
@@ -534,7 +534,7 @@ async function fetchKickRedemptions(channelId, status = 'pending') {
 const FAIL_REASONS = {
   NOT_PENDING: 'این درخواست دیگر در صف انتظار نیست؛ شاید قبلاً تعیین تکلیف شده باشد.',
   NOT_FOUND: 'این درخواست در Kick پیدا نشد.',
-  NOT_OWNED: 'این جایزه ساخته‌ی پاتوق نیست و PatoghBot نمی‌تواند درخواستش را تعیین تکلیف کند؛ از داشبورد Kick اقدام کنید.',
+  NOT_OWNED: 'Kick اجازه‌ی تعیین تکلیف این درخواست را به پاتوق نمی‌دهد؛ از داشبورد Kick اقدام کنید.',
   UNKNOWN: 'Kick دلیل مشخصی برای ناموفق‌بودن نداد.',
 };
 
@@ -631,6 +631,20 @@ async function overview(channelId) {
       .sort((a, b) => (a.redeemed_at || 0) - (b.redeemed_at || 0));
     base.recent = storedRedemptions(channelId, { limit: 20 });
     base.stats = statsOf(channelId);
+    // The reward list omits can_manage; redemption groups carry it.
+    // Pending alone misses rewards whose requests were all decided, so
+    // learn from accepted/rejected too — best effort, never fails overview.
+    for (const status of ['accepted', 'rejected']) {
+      try {
+        for (const r of await fetchKickRedemptions(channelId, status)) {
+          if (r.reward_id && typeof r.can_manage === 'boolean') {
+            setManageability(channelId, r.reward_id, r.can_manage, 'kick_redemptions');
+            const reward = base.rewards.find((row) => row.id === r.reward_id);
+            if (reward) reward.can_manage = r.can_manage;
+          }
+        }
+      } catch { /* manageability stays as previously learned */ }
+    }
   } catch (err) {
     if (err.code === 'scope_missing') {
       return { ...base, scope_ok: false, scope_read: false, guidance: SCOPE_GUIDANCE, error: err.message };

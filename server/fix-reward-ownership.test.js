@@ -1,6 +1,6 @@
 // Regression: on one channel some rewards edited and others returned a
-// misleading scope error. Kick only lets the creating app manage a
-// reward; dashboard/other-app rewards 403 even with rewards:write.
+// misleading scope error. Kick reports can_manage=false for some rewards
+// even with full rewards scopes; wording must not claim who created them.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -66,7 +66,8 @@ test('403 جایزه بیرونی خطای مالکیت است، نه اسکوپ
     channelPoints.updateReward(C, 'DASH1', { cost: 250, icon_key: 'flame' }),
     (err) => {
       assert.equal(err.code, 'reward_not_owned');
-      assert.match(err.message, /ساخته‌ی پاتوق نیست/);
+      assert.match(err.message, /Kick اجازه‌ی ویرایش/);
+      assert.doesNotMatch(err.message, /ساخته‌ی پاتوق نیست/);
       assert.match(err.message, /ورود دوباره/);
       assert.doesNotMatch(err.message, /Developer Portal/);
       return true;
@@ -101,7 +102,8 @@ test('بدون اسکوپ نوشتن، همان 403 همچنان خطای اسک
 
 test('رابط جایزه بیرونی را قفل و راه ساخت نسخه پاتوقی را نشان می‌دهد', () => {
   const page = fs.readFileSync(path.join(__dirname, '..', 'app-src/src/pages/ChannelPointsPage.tsx'), 'utf8');
-  assert.match(page, /ساخته‌شده بیرون پاتوق/);
+  assert.match(page, /قفل‌شده از طرف Kick/);
+  assert.doesNotMatch(page, /ساخته‌ی پاتوق نیست/);
   assert.match(page, /ساخت نسخه‌ی پاتوقی/);
   assert.match(page, /canManage === false/);
   const context = fs.readFileSync(path.join(__dirname, '..', 'app-src/src/context/PatoghContext.tsx'), 'utf8');
@@ -109,7 +111,7 @@ test('رابط جایزه بیرونی را قفل و راه ساخت نسخه �
 });
 
 
-test('مهاجرت جایزه خمسه/داشبورد: نسخه پاتوقی با همه تنظیمات و بدون تکرار', async () => {
+test('مهاجرت جایزه قفل‌شده از طرف Kick: نسخه پاتوقی با همه تنظیمات و بدون تکرار', async () => {
   db.prepare('UPDATE channels SET scopes = ? WHERE id = ?')
     .run('user:read channel:read channel:rewards:read channel:rewards:write', C);
   const fake = fakeKick();
@@ -144,4 +146,22 @@ test('مهاجرت جایزه خمسه/داشبورد: نسخه پاتوقی ب�
   const overview = await channelPoints.overview(C);
   assert.equal(overview.rewards.find((r) => r.id === 'DASH1').migrated_to_id, 'CLONE1');
   assert.equal(overview.rewards.find((r) => r.id === 'CLONE1').can_manage, true);
+});
+
+test('can_manage از درخواست‌های تعیین‌تکلیف‌شده هم یاد گرفته می‌شود تا جایزه از اول قفل دیده شود', async () => {
+  channelPoints._setApiForTest(async (pathName, opts = {}) => {
+    if (pathName === '/public/v1/channels/rewards') {
+      return { data: [{ id: 'LOCKED1', title: 'قفل‌شده', description: '', cost: 300, is_enabled: true }] };
+    }
+    if (pathName.endsWith('/redemptions')) {
+      if (opts.query?.status === 'accepted') {
+        return { data: [{ reward: { id: 'LOCKED1', title: 'قفل‌شده', can_manage: false },
+          redemptions: [{ id: 'red-locked-1', status: 'accepted', redeemer: { user_id: 42 } }] }] };
+      }
+      return { data: [] };
+    }
+    throw new Error(`unexpected fake Kick call ${pathName}`);
+  });
+  const overview = await channelPoints.overview(C);
+  assert.equal(overview.rewards.find((r) => r.id === 'LOCKED1').can_manage, false);
 });

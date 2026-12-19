@@ -203,7 +203,7 @@ test('صف: مادریتور تأیید می‌کند؛ خطاهای Kick صاد
 
   const notOwned = await request('POST', '/api/channel-points/redemptions/NOTOWNED1/reject', moderator);
   assert.equal(notOwned.status, 409);
-  assert.match(notOwned.body.message, /ساخته‌ی پاتوق نیست/);
+  assert.match(notOwned.body.message, /Kick اجازه‌ی تعیین تکلیف/);
   const gone = await request('POST', '/api/channel-points/redemptions/GONE1/accept', owner);
   assert.equal(gone.status, 404);
   const forbidden = await request('POST', '/api/channel-points/redemptions/FORBIDDEN1/accept', owner);

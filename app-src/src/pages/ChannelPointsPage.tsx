@@ -153,7 +153,7 @@ export function ChannelPointsPage() {
     }
     const unknown = selectedReward.canManage !== false;
     if (!confirm(unknown
-      ? 'اگر این جایزه را خمسه، داشبورد Kick یا اپ دیگری ساخته است، یک نسخه‌ی تازه با همان مشخصات و اکشن‌ها در پاتوق ساخته شود؟ نسخه‌ی قدیمی تا وقتی در داشبورد Kick خاموش یا حذفش نکنید، کنار نسخه‌ی تازه می‌ماند.'
+      ? 'هنوز معلوم نیست Kick اجازه‌ی ویرایش این جایزه را به پاتوق می‌دهد یا نه. یک نسخه‌ی تازه با همان مشخصات و اکشن‌ها در پاتوق ساخته شود؟ نسخه‌ی قدیمی تا وقتی در داشبورد Kick خاموش یا حذفش نکنید، کنار نسخه‌ی تازه می‌ماند.'
       : 'یک نسخه‌ی تازه از همین جایزه در پاتوق ساخته شود؟ نسخه‌ی قدیمی تا وقتی در داشبورد Kick خاموش یا حذفش نکنید، کنار نسخه‌ی تازه می‌ماند.')) return;
     setCloning(true);
     const id = await migrateChannelReward(selectedReward.id, unknown);
@@ -166,7 +166,7 @@ export function ChannelPointsPage() {
       <RedeemSource reward={selectedReward?.id}/>
       {!session.isDemo && rewardError && <p role="alert" className="glass-panel p-4 text-sm rounded-xl">{rewardError}</p>}
       <div className="glass-panel rounded-2xl p-4 space-y-2 text-sm leading-7">
-        <p>هزینه از چنل‌پوینت بیننده کم می‌شود. نشان روی هر ردیف (ستاره‌های درخشان، آتش، موسیقی، میکروفون، رعد) فقط برای پیدا کردن سریع پاداش در پاتوق است و روی هزینه یا پخش اثری ندارد؛ چیزی که روی استریم دیده می‌شود را زنجیرهٔ اکشن تعیین می‌کند. روی «ویرایش» هر ردیف بزنید تا مشخصات و زنجیره‌اش در پنجره باز شود. جایزه‌هایی که در داشبورد Kick یا اپ دیگری ساخته شده‌اند برچسب «ساخته‌شده بیرون پاتوق» دارند؛ Kick اجازه‌ی تغییر مشخصاتشان را به پاتوق نمی‌دهد، ولی زنجیره‌ی اکشنشان اینجا قابل ویرایش است.</p>
+        <p>هزینه از چنل‌پوینت بیننده کم می‌شود. نشان روی هر ردیف (ستاره‌های درخشان، آتش، موسیقی، میکروفون، رعد) فقط برای پیدا کردن سریع پاداش در پاتوق است و روی هزینه یا پخش اثری ندارد؛ چیزی که روی استریم دیده می‌شود را زنجیرهٔ اکشن تعیین می‌کند. روی «ویرایش» هر ردیف بزنید تا مشخصات و زنجیره‌اش در پنجره باز شود. جایزه‌هایی که Kick اجازه‌ی تغییر مشخصاتشان را به پاتوق نمی‌دهد برچسب «قفل‌شده از طرف Kick» دارند؛ زنجیره‌ی اکشنشان اینجا قابل ویرایش است و می‌توانید نسخه‌ی پاتوقی‌شان را بسازید.</p>
         <div className="flex flex-wrap gap-3 text-[11px] text-[var(--text-secondary)]">
           {(Object.keys(REWARD_ICONS) as Array<ChannelPointReward['iconKey']>).map((key) => {
             const Icon = REWARD_ICONS[key];
@@ -247,7 +247,7 @@ export function ChannelPointsPage() {
                     {formatFaNumber(rw.cost)} پوینت
                   </span>
                   <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">
-                    {formatFaNumber(rw.steps.length)} اکشن{rw.canManage === false ? (rw.migratedToId ? ' · نسخه پاتوقی ساخته شده' : ' · ساخته‌شده بیرون پاتوق') : ''}
+                    {formatFaNumber(rw.steps.length)} اکشن{rw.canManage === false ? (rw.migratedToId ? ' · نسخه پاتوقی ساخته شده' : ' · قفل‌شده از طرف Kick') : ''}
                   </span>
                   <SwitchToggle checked={rw.enabled} disabled={rw.canManage === false}
                     onChange={() => { if (rw.canManage !== false) toggleChannelReward(rw.id); }}
@@ -336,7 +336,7 @@ export function ChannelPointsPage() {
 
             {selectedReward.canManage == null && !isModerator && (
               <div className="rounded-xl px-3 py-2.5 glass-panel border border-[var(--border-subtle)] text-[11px] space-y-2">
-                <p>اگر این جایزه را خمسه، داشبورد Kick یا اپ دیگری ساخته باشد، Kick اجازه‌ی ویرایش مشخصاتش را به پاتوق نمی‌دهد. می‌توانید با همان مشخصات و اکشن‌ها نسخه‌ی پاتوقی بسازید.</p>
+                <p>هنوز معلوم نیست Kick اجازه‌ی ویرایش مشخصات این جایزه را به پاتوق می‌دهد یا نه. می‌توانید با همان مشخصات و اکشن‌ها نسخه‌ی پاتوقی بسازید.</p>
                 <GlassButton type="button" disabled={cloning} onClick={handleCloneExternal} className="min-h-[32px] px-3 py-1 text-[11px]">
                   <CopyPlus className="w-3.5 h-3.5" />
                   {cloning ? 'در حال مهاجرت…' : 'مهاجرت این جایزه به پاتوق'}
@@ -345,7 +345,7 @@ export function ChannelPointsPage() {
             )}
             {selectedReward.canManage === false && (
               <div className="rounded-xl px-3 py-2.5 bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[11px] font-semibold space-y-2">
-                <p>این جایزه ساخته‌ی پاتوق نیست؛ در داشبورد Kick یا با اپ دیگری ساخته شده است. Kick فقط به اپ سازنده اجازه‌ی ویرایش، روشن/خاموش‌کردن و حذف می‌دهد؛ ورود دوباره این را حل نمی‌کند. نام و هزینه را در داشبورد Kick تغییر دهید. زنجیره‌ی اکشن و نشان کارت در پاتوق همچنان قابل ویرایش است.</p>
+                <p>Kick اجازه‌ی ویرایش، روشن/خاموش‌کردن و حذف این جایزه را به پاتوق نمی‌دهد؛ ورود دوباره این را حل نمی‌کند. نام و هزینه را در داشبورد Kick تغییر دهید، یا نسخه‌ی پاتوقی‌اش را با همین مشخصات و اکشن‌ها بسازید. زنجیره‌ی اکشن و نشان کارت در پاتوق همچنان قابل ویرایش است.</p>
                 {!isModerator && (
                   <GlassButton type="button" disabled={cloning} onClick={handleCloneExternal} className="min-h-[32px] px-3 py-1 text-[11px]">
                     <CopyPlus className="w-3.5 h-3.5" />
