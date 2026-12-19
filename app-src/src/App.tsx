@@ -20,6 +20,7 @@ const Raids = React.lazy(() => import('./pages/StreamTools').then(m => ({default
 const PublicPages = React.lazy(() => import('./pages/PublicPages').then(m => ({ default: m.PublicPages })));
 const LiveCockpitPage = React.lazy(() => import('./pages/LiveCockpitPage').then(m => ({ default: m.LiveCockpitPage })));
 const DashboardPage = React.lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
+const ObsPage = React.lazy(() => import('./pages/obs/Panel'));
 const CommandsPage = React.lazy(() => import('./pages/CommandsPage').then(m => ({ default: m.CommandsPage })));
 const TimersPage = React.lazy(() => import('./pages/TimersPage').then(m => ({ default: m.TimersPage })));
 const PointsShopPage = React.lazy(() => import('./pages/PointsShopPage').then(m => ({ default: m.PointsShopPage })));
@@ -111,6 +112,8 @@ function AppRouter() {
         return <LiveCockpitPage />;
       case 'dashboard':
         return <DashboardPage />;
+      case 'obs':
+        return <ObsPage />;
       case 'commands':
         return <CommandsPage />;
       case 'automations': return <Automations/>;

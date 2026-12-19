@@ -21,3 +21,18 @@ test('remote OBS commands accept typed controls only',()=>{
   for(const a of [{type:'scene',scene:'آغاز'},{type:'hotkey',name:'fixture'},{type:'record',on:true},{type:'filter',filter:'fixture',source:'fixture',on:false}])
     assert.deepEqual(control(a),a);
 });
+test('OBS page: nav under dashboard, widget add and screenshot wired',()=>{
+  const fs=require('fs'),path=require('path');
+  const read=(...p)=>fs.readFileSync(path.join(__dirname,'..',...p),'utf8');
+  const shell=read('app-src','src','components','LayoutShell.tsx');
+  assert.ok(shell.indexOf("id: 'dashboard'")<shell.indexOf("id: 'obs'"),'OBS nav sits under dashboard');
+  assert.match(shell,/label: 'کنترل OBS'/);
+  const panel=read('app-src','src','pages','obs','Panel.tsx');
+  for(const s of ['سلامت استریم','پیش‌نمایش صحنه','افزودن ویجت پاتوق به OBS','/api/obs/widget','/api/obs/screenshot','اتصال در همین مرورگر'])
+    assert.ok(panel.includes(s),s);
+  const bridge=read('app-src','src','pages','obs','bridge.ts');
+  for(const s of ['CreateInput','browser_source','GetSourceScreenshot','SetCurrentProfile','SetCurrentSceneCollection'])
+    assert.ok(bridge.includes(s),s);
+  assert.deepEqual(control({type:'profile',name:'fixture'}),{type:'profile',name:'fixture'});
+  assert.throws(()=>control({type:'addWidget',scene:'x'}),{httpStatus:400},'widget add stays server-minted only');
+});

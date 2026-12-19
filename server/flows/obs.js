@@ -71,7 +71,7 @@ function request(channel, action) {
     function done(ok,data) {
       client.pending.delete(id);
       clearTimeout(timer);
-      if (ok) resolve(action.type==='inventory' ? data : 'تأیید OBS');
+      if (ok) resolve(['inventory','screenshot'].includes(action.type) ? data : 'تأیید OBS');
       else
         reject(
           ok === false ? httpError(409, 'OBS فرمان را نپذیرفت. نام صحنه یا منبع را بررسی کنید.') : offline(),

@@ -10,11 +10,17 @@ export default function Link({token}:{token:string}) {
   const [active,set]=useState(false);
   const [types,list]=useState<string[]>([]);
   const [output,result]=useState('');
+  const [port,setPort]=useState(()=>{try{return localStorage.getItem('patogh_obs_port')||'4455'}catch{return '4455'}});
   useEffect(()=>()=>stop.current?.(),[]);
   return <main dir="rtl" className="max-w-xl mx-auto p-5 space-y-5">
     <section className="glass-panel p-5 rounded-3xl space-y-4">
       <h1 className="text-xl font-bold text-[var(--accent-ink)]">اتصال محلی OBS</h1>
-      <p>روی رایانهٔ پخش، از منوی ابزارهای OBS، سرور WebSocket نسخهٔ ۵ را فعال کنید. در همین مرورگر وارد حساب صاحب کانال شوید. رمز فقط در حافظهٔ همین برگه استفاده می‌شود.</p>
+      <ol className="text-sm leading-7 text-[var(--text-secondary)] space-y-1">
+        <li>۱. در OBS از منوی Tools گزینهٔ WebSocket Server Settings را باز و Enable را بزنید.</li>
+        <li>۲. رمز همان صفحه را اینجا وارد کنید؛ رمز فقط در حافظهٔ همین برگه می‌ماند و روی سرور ذخیره نمی‌شود.</li>
+        <li>۳. این برگه را باز نگه دارید و از بخش «کنترل OBS» سایت یا گوشی فرمان بدهید.</li>
+      </ol>
+      <p className="text-xs text-[var(--text-muted)]">در همین مرورگر باید وارد حساب صاحب کانال باشید.</p>
       {active?<button className="glass-btn p-3 rounded-xl" onClick={()=>stop.current?.()}>قطع اتصال</button>:<form className="space-y-3" onSubmit={async e=>{
         e.preventDefault();
         const fields=new FormData(e.currentTarget);
@@ -32,13 +38,14 @@ export default function Link({token}:{token:string}) {
           });
         } catch {set(false);show('اتصال محلی در این مرورگر مجاز نیست.')}
       }}>
-        <label>درگاه محلی <input name="port" className="glass-input rounded-xl p-2" type="number" defaultValue={4455} min="1" max="65535" required/></label>
-        <PrivateInput name="password" placeholder="رمز وب‌سوکت OBS" className="glass-input rounded-xl p-3 min-w-0 flex-1"/>
+        <details><summary className="cursor-pointer text-xs text-[var(--text-muted)]">درگاه پیشرفته (پیش‌فرض 4455)</summary>
+        <label className="block mt-2">درگاه محلی <input name="port" className="glass-input rounded-xl p-2" type="number" value={port} onChange={e=>{setPort(e.target.value);try{localStorage.setItem('patogh_obs_port',e.target.value)}catch{}}} min="1" max="65535" required/></label></details>
+        <PrivateInput name="password" placeholder="رمز وب‌سوکت OBS (اگر رمز گذاشته‌اید)" className="glass-input rounded-xl p-3 min-w-0 flex-1"/>
         <button className="glass-btn p-3 rounded-xl">اتصال به OBS</button>
       </form>}
       <p role="status">{status}</p>
-      <a className="block text-[var(--accent-ink)]" href="/#/dashboard" target="_blank" rel="noreferrer">داشبورد در برگهٔ دیگر</a>
-      <button onClick={()=>{stop.current?.();location.replace('/app/#/dashboard');location.reload()}}>خروج از رابط و بازگشت</button>
+      <a className="block text-[var(--accent-ink)]" href="/#/obs" target="_blank" rel="noreferrer">کنترل OBS در برگهٔ دیگر</a>
+      <button onClick={()=>{stop.current?.();location.replace('/app/#/obs');location.reload()}}>خروج از رابط و بازگشت</button>
     </section>
     {types.length>0 && <details className="glass-panel p-5 rounded-3xl space-y-3" onToggle={e=>{if(!e.currentTarget.open)result('')}}>
       <summary>کنسول پیشرفتهٔ محلی · {types.length} درخواست</summary>

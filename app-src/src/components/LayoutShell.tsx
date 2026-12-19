@@ -21,6 +21,7 @@ import {
   Menu,
   MessageSquare,
   Moon,
+  MonitorPlay,
   Music2,
   PanelRightClose,
   PanelRightOpen,
@@ -61,6 +62,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'cockpit', label: 'اتاق کنترل', icon: Radio },
       { id: 'dashboard', label: 'داشبورد', icon: LayoutDashboard },
+      { id: 'obs', label: 'کنترل OBS', icon: MonitorPlay },
     ],
   },
   {

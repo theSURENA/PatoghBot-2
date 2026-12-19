@@ -340,6 +340,7 @@ const VALID_PAGES: AppPage[] = [
   'public',
   'cockpit',
   'dashboard',
+  'obs',
   'commands',
   'timers',
   'automations',

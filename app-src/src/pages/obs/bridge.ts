@@ -7,9 +7,10 @@ async function digest(text:string) {
 
 // Only display names and controls are sent upstream, never raw settings.
 async function inventory(call:Call) {
-  const [sc,tr,studio,replay,cam,keys]=await Promise.all([
+  const [sc,tr,studio,replay,cam,keys,profiles,collections]=await Promise.all([
     call('GetSceneList'),call('GetSceneTransitionList'),call('GetStudioModeEnabled'),
-    call('GetReplayBufferStatus').catch(()=>null),call('GetVirtualCamStatus').catch(()=>null),call('GetHotkeyList')]);
+    call('GetReplayBufferStatus').catch(()=>null),call('GetVirtualCamStatus').catch(()=>null),call('GetHotkeyList'),
+    call('GetProfileList').catch(()=>null),call('GetSceneCollectionList').catch(()=>null)]);
   const scene=sc.currentProgramSceneName;
   const {sceneItems}=await call('GetSceneItemList',{sceneName:scene});
   const items=await Promise.all(sceneItems.map(async s=>{
@@ -31,7 +32,9 @@ async function inventory(call:Call) {
   }));
   return {scene,scenes:sc.scenes.map(s=>s.sceneName),preview:sc.currentPreviewSceneName,items,mixer,
     transition:tr.currentSceneTransitionName,transitions:tr.transitions.map(t=>t.transitionName),
-    studio:studio.studioModeEnabled,replay:replay?.outputActive,camera:cam?.outputActive,hotkeys:keys.hotkeys};
+    studio:studio.studioModeEnabled,replay:replay?.outputActive,camera:cam?.outputActive,hotkeys:keys.hotkeys,
+    profile:profiles?.currentProfileName,profiles:profiles?.profiles||[],
+    collection:collections?.currentSceneCollectionName,collections:collections?.sceneCollections||[]};
 }
 async function action(call:Call,a:any) {
   const inputName=a.source,sceneName=a.scene,sceneItemId=a.item;
@@ -62,6 +65,26 @@ async function action(call:Call,a:any) {
     case 'split':return call('SplitRecordFile');
     case 'pauseRecord':return call(a.on?'PauseRecord':'ResumeRecord');
     case 'stream':return call(a.on?'StartStream':'StopStream');
+    case 'profile':return call('SetCurrentProfile',{profileName:a.name});
+    case 'collection':return call('SetCurrentSceneCollection',{sceneCollectionName:a.name});
+    case 'screenshot':{
+      const {currentProgramSceneName}=await call('GetSceneList');
+      const shot=await call('GetSourceScreenshot',{sourceName:currentProgramSceneName,
+        imageFormat:'jpg',imageWidth:640,imageCompressionQuality:55});
+      return {image:shot.imageData,scene:currentProgramSceneName};
+    }
+    case 'addWidget':{
+      // Browser Source for a Patogh widget; retry with a suffix when the
+      // name already exists in OBS so adding twice never hard-fails.
+      const settings={url:a.url,width:a.width,height:a.height,reroute_audio:false,shutdown:true,restart_when_active:true};
+      for(const suffix of ['',' · پاتوق',' · پاتوق ۲',' · پاتوق ۳']){
+        try{
+          return await call('CreateInput',{sceneName:a.scene,inputName:(a.name+suffix).slice(0,120),
+            inputKind:'browser_source',inputSettings:settings,sceneItemEnabled:true});
+        }catch(e){ if(!suffix.endsWith('۳') && /already|exists/i.test(String(e))) continue; throw e; }
+      }
+      throw Error('افزودن منبع انجام نشد');
+    }
     default:throw Error('فرمان ناشناخته');
   }
 }
@@ -137,7 +160,7 @@ export function connect(key:string,port:number,password:string,report:(status:st
             let ok=false,data;
             try{
               const result=await action(call,a);
-              if(a.type==='inventory')data=result;
+              if(a.type==='inventory'||a.type==='screenshot')data=result;
               ok=true;
             }catch{ /* Reject unsupported commands without forwarding local error details. */ }
             if(!closed && cloud.readyState===1)cloud.send(JSON.stringify({reply:id,ok,data}));

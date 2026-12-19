@@ -6,6 +6,7 @@ export type AppPage =
   | 'public'
   | 'cockpit'
   | 'dashboard'
+  | 'obs'
   | 'commands'
   | 'automations'
   | 'raids'
