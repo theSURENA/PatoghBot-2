@@ -200,11 +200,6 @@ export function CapabilitiesBento() {
         </motion.article>
       </div>
 
-      <p className="lp-closed-note">
-        ویجت‌های روی تصویر و صف پخش موسیقی
-        <span aria-hidden="true"> · </span>
-        <span>درحال ساخت</span>
-      </p>
     </section>
   );
 }

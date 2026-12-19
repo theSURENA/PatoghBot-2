@@ -46,7 +46,6 @@ interface NavEntry {
   id: AppPage;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
-  comingSoon?: boolean;
 }
 
 interface NavGroup {
@@ -91,8 +90,8 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     label: 'ابزار پخش',
     items: [
       { id: 'dock', label: 'داک OBS و Meld Studio', icon: Layers },
-      { id: 'widgets', label: 'ویجت‌ها', icon: Layers, comingSoon: true },
-      { id: 'songs', label: 'صف آهنگ', icon: Music2, comingSoon: true },
+      { id: 'widgets', label: 'ویجت‌ها', icon: Layers },
+      { id: 'songs', label: 'صف آهنگ', icon: Music2 },
       { id: 'telegram', label: 'تلگرام', icon: Send },
     ],
   },
@@ -232,17 +231,6 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                   {!isCompact && (
                     <>
                       <span className="truncate relative z-10">{item.label}</span>
-                      {item.comingSoon && (
-                        <span
-                          className={`relative z-10 mr-auto px-1.5 py-0.5 rounded-full text-[9px] font-extrabold shrink-0 border ${
-                            active
-                              ? 'bg-[var(--accent-on)]/12 border-[var(--accent-on)]/25 text-[var(--accent-on)]'
-                              : 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-ink)]'
-                          }`}
-                        >
-                          درحال ساخت
-                        </span>
-                      )}
                     </>
                   )}
                 </button>

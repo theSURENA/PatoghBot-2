@@ -10,6 +10,7 @@ import {
   Activity,
   ArrowLeft,
   ArrowUp,
+  ArrowUpLeft,
   ChevronDown,
   Coins,
   HeartHandshake,
@@ -243,6 +244,150 @@ function HeroConsole({ onExplore }: { onExplore: () => void }) {
   );
 }
 
+
+const ONE_AWARDS_URL = 'https://theoneawards.com';
+const ONE_AWARDS_LOGO = '/app/theoneawards-logo.svg';
+const FINAL_VOTE_START = Date.parse('2026-12-31T21:00:00+03:30');
+const FINAL_VOTE_END = Date.parse('2027-01-14T21:00:00+03:30');
+const ONE_AWARDS_PHOTOS = [
+  'https://theoneawards.com/media/toa1/toa1-09-960.webp',
+  'https://theoneawards.com/media/toa1/toa1-22-960.webp',
+  'https://theoneawards.com/media/toa1/toa1-04-960.webp',
+  'https://theoneawards.com/media/toa1/toa1-21-960.webp',
+  'https://theoneawards.com/media/toa1/toa1-14-c45-720.webp',
+];
+
+function OneAwardsHeaderLink({ mobile = false }: { mobile?: boolean }) {
+  return (
+    <a
+      className={`lp-oneawards-link${mobile ? ' is-mobile' : ''}`}
+      href={ONE_AWARDS_URL}
+      target="_blank"
+      rel="noreferrer"
+      aria-label="The One Awards، د وان آواردز، باز شدن در برگهٔ تازه"
+      title="The One Awards"
+    >
+      <span className="lp-oneawards-wordmark" dir="ltr" aria-hidden="true">
+        <span>THE ONE</span>
+        <small>AWARDS</small>
+      </span>
+      <img src={ONE_AWARDS_LOGO} alt="" width="34" height="34" decoding="async" />
+      <ArrowUpLeft size={13} aria-hidden="true" className="lp-oneawards-arrow" />
+    </a>
+  );
+}
+
+function OneAwardsCountdown() {
+  const shouldReduceMotion = useReducedMotion();
+  const [now, setNow] = useState(() => Date.now());
+  const [photo, setPhoto] = useState(0);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (paused || shouldReduceMotion) return;
+    const t = window.setInterval(
+      () => setPhoto((v) => (v + 1) % ONE_AWARDS_PHOTOS.length),
+      4500,
+    );
+    return () => window.clearInterval(t);
+  }, [paused, shouldReduceMotion]);
+
+  const votingOpen = now >= FINAL_VOTE_START && now < FINAL_VOTE_END;
+  const votingDone = now >= FINAL_VOTE_END;
+  const target = votingOpen ? FINAL_VOTE_END : FINAL_VOTE_START;
+  const diff = Math.max(0, target - now);
+  const units = [
+    { value: Math.floor(diff / 86400000), label: 'روز' },
+    { value: Math.floor(diff / 3600000) % 24, label: 'ساعت' },
+    { value: Math.floor(diff / 60000) % 60, label: 'دقیقه' },
+    { value: Math.floor(diff / 1000) % 60, label: 'ثانیه' },
+  ];
+
+  return (
+    <section className="lp-oneawards" id="lp-oneawards" aria-labelledby="lp-oneawards-title">
+      <div className="lp-oneawards-inner">
+        <div className="lp-oneawards-copy">
+          <div className="lp-oneawards-brandline">
+            <img src={ONE_AWARDS_LOGO} alt="نشان رسمی The One Awards" width="58" height="58" loading="lazy" decoding="async" />
+            <span dir="ltr" aria-hidden="true">
+              <strong>THE ONE</strong>
+              <small>AWARDS</small>
+            </span>
+          </div>
+          <p className="lp-oneawards-eyebrow">دورهٔ دوم · بهترین‌های یوتیوب و استریم فارسی</p>
+          <h2 id="lp-oneawards-title">
+            {votingDone ? 'رای‌گیری نهایی به پایان رسید.' : votingOpen ? 'رای‌گیری نهایی در حال انجام است.' : 'تا شروع رای‌گیری نهایی'}
+          </h2>
+          {!votingDone && (
+            <div className="lp-oneawards-timer" role="timer" aria-label={votingOpen ? 'زمان باقی‌مانده تا پایان رای‌گیری نهایی' : 'زمان باقی‌مانده تا شروع رای‌گیری نهایی'}>
+              {units.map((u) => (
+                <span key={u.label} className="lp-oneawards-unit">
+                  <strong className="tabular-nums">{u.value.toLocaleString('fa-IR', { minimumIntegerDigits: 2, useGrouping: false })}</strong>
+                  <small>{u.label}</small>
+                </span>
+              ))}
+            </div>
+          )}
+          <p className="lp-oneawards-dates">
+            رای نهایی از <strong>۱۰ دی، ساعت ۲۱:۰۰</strong> تا <strong>۲۴ دی، ساعت ۲۱:۰۰</strong> به وقت تهران.
+          </p>
+          <a className="lp-oneawards-cta" href={ONE_AWARDS_URL} target="_blank" rel="noreferrer">
+            <span>رفتن به سایت د وان آواردز</span>
+            <ArrowUpLeft size={15} aria-hidden="true" />
+          </a>
+          <small className="lp-oneawards-source">
+            نشان و زمان‌بندی از{' '}
+            <a href="https://theoneawards.com/kit" target="_blank" rel="noreferrer">کیت رسانهٔ رسمی جشنواره</a>
+            {' '}برداشته شده است.
+          </small>
+        </div>
+
+        <figure
+          className="lp-oneawards-gallery"
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
+        >
+          <div className="lp-oneawards-photos">
+            {ONE_AWARDS_PHOTOS.map((src, i) => (
+              <img
+                key={src}
+                src={src}
+                alt={i === photo ? 'عکسی از مراسم دورهٔ اول The One Awards' : ''}
+                aria-hidden={i !== photo}
+                className={i === photo ? 'is-active' : ''}
+                loading="lazy"
+                decoding="async"
+                referrerPolicy="no-referrer"
+              />
+            ))}
+            <span className="lp-oneawards-gallery-shade" aria-hidden="true" />
+            <figcaption>از مراسم دورهٔ اول · عکس‌ها از سایت رسمی جشنواره</figcaption>
+          </div>
+          <div className="lp-oneawards-dots" role="group" aria-label="انتخاب عکس مراسم">
+            {ONE_AWARDS_PHOTOS.map((src, i) => (
+              <button
+                key={src}
+                type="button"
+                aria-label={`عکس ${(i + 1).toLocaleString('fa-IR')} از مراسم دورهٔ اول`}
+                aria-pressed={i === photo}
+                className={i === photo ? 'is-active' : ''}
+                onClick={() => setPhoto(i)}
+              />
+            ))}
+          </div>
+        </figure>
+      </div>
+    </section>
+  );
+}
+
 function FaqAccordion() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const shouldReduceMotion = useReducedMotion();
@@ -371,6 +516,7 @@ export function LandingPage() {
           </nav>
 
           <div className="lp-header-actions">
+            <OneAwardsHeaderLink />
             <button type="button" className="lp-header-cta" onClick={handleLogin}>
               <span>{hasActiveSession ? 'داشبورد من' : 'ورود'}</span>
               <ArrowLeft size={14} aria-hidden="true" />
@@ -409,6 +555,7 @@ export function LandingPage() {
               <button type="button" onClick={() => go('lp-features')}>امکانات</button>
               <button type="button" onClick={() => visitPublic('guide')}>راهنما</button>
               <button type="button" onClick={() => go('lp-faq')}>پرسش‌ها</button>
+              <OneAwardsHeaderLink mobile />
               <button
                 type="button"
                 onClick={() => {
@@ -554,6 +701,8 @@ export function LandingPage() {
         </div>
 
         <FaqAccordion />
+
+        <OneAwardsCountdown />
 
         {/* Compact Closing CTA */}
         <section className="lp-closing" aria-label="شروع کار با پاتوق‌بات">

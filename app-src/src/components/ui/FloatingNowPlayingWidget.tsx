@@ -18,7 +18,7 @@ export function FloatingNowPlayingWidget() {
   } = usePatogh();
 
   // Song queue is temporarily closed (batch 28): never show the floating
-  // now-playing widget while the section is درحال ساخت.
+  // now-playing widget for the song queue.
   const SONGS_CLOSED = true;
   if (
     SONGS_CLOSED ||

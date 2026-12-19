@@ -42,7 +42,7 @@ test('songs and widget studio open; yalda pill in sidebar', () => {
   const shell = read('app-src/src/components/LayoutShell.tsx');
   assert.doesNotMatch(shell, /id: 'widgets'.*comingSoon: true/);
   assert.doesNotMatch(shell, /id: 'songs'.*comingSoon: true/);
-  assert.ok(shell.includes('درحال ساخت'));
+  assert.ok(!shell.includes('درحال ساخت'));
   assert.ok(shell.includes('شب یلدای پاتوق'));
   const app = read('app-src/src/App.tsx');
   assert.match(app, /case 'widgets':\s*\n\s*return <WidgetStudioPage/);
