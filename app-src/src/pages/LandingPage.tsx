@@ -271,7 +271,8 @@ function OneAwardsHeaderLink({ mobile = false }: { mobile?: boolean }) {
         <span>THE ONE</span>
         <small>AWARDS</small>
       </span>
-      <img src={ONE_AWARDS_LOGO} alt="" width="34" height="34" decoding="async" />
+      <span className="lp-oneawards-divider" aria-hidden="true" />
+      <img src={ONE_AWARDS_LOGO} alt="" width="30" height="30" decoding="async" />
       <ArrowUpLeft size={13} aria-hidden="true" className="lp-oneawards-arrow" />
     </a>
   );
@@ -324,10 +325,12 @@ function OneAwardsCountdown() {
             {votingDone ? 'رای‌گیری نهایی به پایان رسید.' : votingOpen ? 'رای‌گیری نهایی در حال انجام است.' : 'تا شروع رای‌گیری نهایی'}
           </h2>
           {!votingDone && (
-            <div className="lp-oneawards-timer" role="timer" aria-label={votingOpen ? 'زمان باقی‌مانده تا پایان رای‌گیری نهایی' : 'زمان باقی‌مانده تا شروع رای‌گیری نهایی'}>
+            <div className="lp-oneawards-timer" dir="ltr" role="timer" aria-label={votingOpen ? 'زمان باقی‌مانده تا پایان رای‌گیری نهایی' : 'زمان باقی‌مانده تا شروع رای‌گیری نهایی'}>
               {units.map((u) => (
-                <span key={u.label} className="lp-oneawards-unit">
-                  <strong className="tabular-nums">{u.value.toLocaleString('fa-IR', { minimumIntegerDigits: 2, useGrouping: false })}</strong>
+                <span key={u.label} className={`lp-oneawards-unit${u.label === 'ثانیه' ? ' is-seconds' : ''}`}>
+                  <span className="lp-oneawards-digits" aria-hidden="true">
+                    <strong key={u.value} className="tabular-nums">{u.value.toLocaleString('fa-IR', { minimumIntegerDigits: 2, useGrouping: false })}</strong>
+                  </span>
                   <small>{u.label}</small>
                 </span>
               ))}
