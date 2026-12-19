@@ -1,6 +1,6 @@
 import { RedeemSource } from '../components/RedeemSource';
 import React, { useEffect, useState } from 'react';
-import { Check, Flame, Mic, Music2, Pencil, Plus, Sparkles, Trash2, X, Zap } from 'lucide-react';
+import { Check, CopyPlus, Flame, Lock, Mic, Music2, Pencil, Plus, Sparkles, Trash2, X, Zap } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
 import type { ChannelPointReward } from '../types/patogh';
 import { formatFaNumber } from '../utils/formatters';
@@ -50,6 +50,7 @@ export function ChannelPointsPage() {
     addChannelReward,
     updateChannelReward,
     deleteChannelReward,
+    migrateChannelReward,
     toggleChannelReward,
     updateChannelRewardSteps,
   } = usePatogh();
@@ -142,12 +143,30 @@ export function ChannelPointsPage() {
     });
   };
 
+  const [cloning, setCloning] = useState(false);
+  const handleCloneExternal = async () => {
+    if (!selectedReward || cloning || isModerator) return;
+    if (selectedReward.migratedToId) {
+      setSelectedId(selectedReward.migratedToId);
+      setEditing(true);
+      return;
+    }
+    const unknown = selectedReward.canManage !== false;
+    if (!confirm(unknown
+      ? 'اگر این جایزه را خمسه، داشبورد Kick یا اپ دیگری ساخته است، یک نسخه‌ی تازه با همان مشخصات و اکشن‌ها در پاتوق ساخته شود؟ نسخه‌ی قدیمی تا وقتی در داشبورد Kick خاموش یا حذفش نکنید، کنار نسخه‌ی تازه می‌ماند.'
+      : 'یک نسخه‌ی تازه از همین جایزه در پاتوق ساخته شود؟ نسخه‌ی قدیمی تا وقتی در داشبورد Kick خاموش یا حذفش نکنید، کنار نسخه‌ی تازه می‌ماند.')) return;
+    setCloning(true);
+    const id = await migrateChannelReward(selectedReward.id, unknown);
+    setCloning(false);
+    if (id) { setSelectedId(id); setEditing(true); }
+  };
+
   return (
     <div className="space-y-6">
       <RedeemSource reward={selectedReward?.id}/>
       {!session.isDemo && rewardError && <p role="alert" className="glass-panel p-4 text-sm rounded-xl">{rewardError}</p>}
       <div className="glass-panel rounded-2xl p-4 space-y-2 text-sm leading-7">
-        <p>هزینه از چنل‌پوینت بیننده کم می‌شود. نشان روی هر ردیف (ستاره‌های درخشان، آتش، موسیقی، میکروفون، رعد) فقط برای پیدا کردن سریع پاداش در پاتوق است و روی هزینه یا پخش اثری ندارد؛ چیزی که روی استریم دیده می‌شود را زنجیرهٔ اکشن تعیین می‌کند. روی «ویرایش» هر ردیف بزنید تا مشخصات و زنجیره‌اش در پنجره باز شود.</p>
+        <p>هزینه از چنل‌پوینت بیننده کم می‌شود. نشان روی هر ردیف (ستاره‌های درخشان، آتش، موسیقی، میکروفون، رعد) فقط برای پیدا کردن سریع پاداش در پاتوق است و روی هزینه یا پخش اثری ندارد؛ چیزی که روی استریم دیده می‌شود را زنجیرهٔ اکشن تعیین می‌کند. روی «ویرایش» هر ردیف بزنید تا مشخصات و زنجیره‌اش در پنجره باز شود. جایزه‌هایی که در داشبورد Kick یا اپ دیگری ساخته شده‌اند برچسب «ساخته‌شده بیرون پاتوق» دارند؛ Kick اجازه‌ی تغییر مشخصاتشان را به پاتوق نمی‌دهد، ولی زنجیره‌ی اکشنشان اینجا قابل ویرایش است.</p>
         <div className="flex flex-wrap gap-3 text-[11px] text-[var(--text-secondary)]">
           {(Object.keys(REWARD_ICONS) as Array<ChannelPointReward['iconKey']>).map((key) => {
             const Icon = REWARD_ICONS[key];
@@ -228,14 +247,15 @@ export function ChannelPointsPage() {
                     {formatFaNumber(rw.cost)} پوینت
                   </span>
                   <span className="text-[11px] text-[var(--text-muted)] whitespace-nowrap">
-                    {formatFaNumber(rw.steps.length)} اکشن{rw.canManage === false ? ' · ساخته‌شده در پنل کانال' : ''}
+                    {formatFaNumber(rw.steps.length)} اکشن{rw.canManage === false ? (rw.migratedToId ? ' · نسخه پاتوقی ساخته شده' : ' · ساخته‌شده بیرون پاتوق') : ''}
                   </span>
                   <SwitchToggle checked={rw.enabled} disabled={rw.canManage === false}
                     onChange={() => { if (rw.canManage !== false) toggleChannelReward(rw.id); }}
                     label={`وضعیت ${rw.title}`} />
                   <GlassButton type="button" className="min-h-[32px] px-3 py-1 text-[11px]"
                     onClick={() => { setSelectedId(rw.id); setEditing(true); }}>
-                    <Pencil className="w-3.5 h-3.5" /> ویرایش
+                    {rw.canManage === false ? <Lock className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
+                    {rw.canManage === false ? 'اکشن‌ها' : 'ویرایش'}
                   </GlassButton>
                 </div>
               );
@@ -314,10 +334,26 @@ export function ChannelPointsPage() {
               </div>
             </div>
 
+            {selectedReward.canManage == null && !isModerator && (
+              <div className="rounded-xl px-3 py-2.5 glass-panel border border-[var(--border-subtle)] text-[11px] space-y-2">
+                <p>اگر این جایزه را خمسه، داشبورد Kick یا اپ دیگری ساخته باشد، Kick اجازه‌ی ویرایش مشخصاتش را به پاتوق نمی‌دهد. می‌توانید با همان مشخصات و اکشن‌ها نسخه‌ی پاتوقی بسازید.</p>
+                <GlassButton type="button" disabled={cloning} onClick={handleCloneExternal} className="min-h-[32px] px-3 py-1 text-[11px]">
+                  <CopyPlus className="w-3.5 h-3.5" />
+                  {cloning ? 'در حال مهاجرت…' : 'مهاجرت این جایزه به پاتوق'}
+                </GlassButton>
+              </div>
+            )}
             {selectedReward.canManage === false && (
-              <p className="rounded-xl px-3 py-2 bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[11px] font-semibold">
-                این پاداش را در پنل اصلی کانال ساخته‌اید. نام و هزینه را همان‌جا تغییر دهید. زنجیره‌ی اکشن پاتوق همچنان قابل ویرایش است.
-              </p>
+              <div className="rounded-xl px-3 py-2.5 bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[11px] font-semibold space-y-2">
+                <p>این جایزه ساخته‌ی پاتوق نیست؛ در داشبورد Kick یا با اپ دیگری ساخته شده است. Kick فقط به اپ سازنده اجازه‌ی ویرایش، روشن/خاموش‌کردن و حذف می‌دهد؛ ورود دوباره این را حل نمی‌کند. نام و هزینه را در داشبورد Kick تغییر دهید. زنجیره‌ی اکشن و نشان کارت در پاتوق همچنان قابل ویرایش است.</p>
+                {!isModerator && (
+                  <GlassButton type="button" disabled={cloning} onClick={handleCloneExternal} className="min-h-[32px] px-3 py-1 text-[11px]">
+                    <CopyPlus className="w-3.5 h-3.5" />
+                    {selectedReward.migratedToId ? 'بازکردن نسخه‌ی پاتوقی' : cloning ? 'در حال ساخت نسخه‌ی پاتوقی…' : 'ساخت نسخه‌ی پاتوقی با همین مشخصات و اکشن‌ها'}
+                  </GlassButton>
+                )}
+                <p className="font-normal">بعد از ساخت نسخه‌ی تازه، نسخه‌ی قدیمی را در داشبورد Kick خاموش یا حذف کنید تا دو جایزه‌ی تکراری نماند.</p>
+              </div>
             )}
             <div className="flex flex-col sm:flex-row gap-2">
               <input

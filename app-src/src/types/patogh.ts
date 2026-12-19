@@ -203,6 +203,7 @@ export interface ChannelPointReward {
   steps: ActionStep[];
   // false = created in Kick's own dashboard; Kick refuses edits via API.
   canManage?: boolean | null;
+  migratedToId?: string | null;
 }
 
 export type DonationPlatform = 'donofa' | 'reymit' | 'both';

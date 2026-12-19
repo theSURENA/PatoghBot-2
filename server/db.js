@@ -731,6 +731,22 @@ CREATE TABLE IF NOT EXISTS channel_points_icons (
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (channel_id, reward_id)
 );
+CREATE TABLE IF NOT EXISTS channel_points_migrations (
+  channel_id INTEGER NOT NULL,
+  source_reward_id TEXT NOT NULL,
+  cloned_reward_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (channel_id, source_reward_id)
+);
+CREATE TABLE IF NOT EXISTS channel_points_manageability (
+  channel_id INTEGER NOT NULL,
+  reward_id TEXT NOT NULL,
+  can_manage INTEGER NOT NULL CHECK (can_manage IN (0, 1)),
+  source TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (channel_id, reward_id)
+);
 `);
 
 // Batch 14: Reymit token (sealed at rest like the Donofa key) + BotRix-style

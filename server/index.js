@@ -535,5 +535,6 @@ app.use((err, req, res, next) => {
   const status = err.httpStatus || err.status || 500;
   if (res.headersSent) return;
   const safe = status >= 500 ? 'خطای داخلی سرور' : (err.httpStatus ? err.message : 'درخواست نامعتبر است');
-  res.status(status).json({ error: status >= 500 ? 'server' : 'bad_request', message: safe });
+  const code = typeof err.code === 'string' && /^[a-z0-9_]+$/.test(err.code) ? err.code : null;
+  res.status(status).json({ error: status >= 500 ? 'server' : 'bad_request', message: safe, ...(code ? { code } : {}) });
 });

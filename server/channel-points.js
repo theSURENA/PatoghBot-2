@@ -48,13 +48,50 @@ function scopeState(channelId) {
   return { read, write, ok: read && write, scopes };
 }
 
-const SCOPE_GUIDANCE = 'برای مدیریت چنل‌پوینت‌ها، دسترسی channel:rewards:read و channel:rewards:write باید در پنل توسعه‌دهنده‌ی سرویس پخش (Developer Portal) برای اپ فعال شود و بعد استریمر یک‌بار دوباره با حساب استریم وارد شود تا دسترسی تازه گرفته شود.';
+const SCOPE_GUIDANCE = 'برای مدیریت چنل‌پوینت‌ها، دسترسی channel:rewards:read و channel:rewards:write باید در پنل توسعه‌دهنده‌ی Kick (Developer Portal) برای اپ فعال شود و بعد استریمر یک‌بار دوباره با حساب Kick وارد شود تا دسترسی تازه گرفته شود.';
+const NOT_OWNED_GUIDANCE = 'این جایزه ساخته‌ی پاتوق نیست؛ در داشبورد Kick یا با اپ دیگری ساخته شده است. Kick فقط به همان اپ سازنده اجازه‌ی ویرایش، روشن/خاموش‌کردن و حذف می‌دهد، پس ورود دوباره و اسکوپ این مورد را حل نمی‌کند. مشخصاتش را در داشبورد Kick تغییر دهید، یا در پاتوق یک نسخه‌ی تازه بسازید و نسخه‌ی قدیمی را در داشبورد Kick خاموش/حذف کنید. زنجیره‌ی اکشن و نشان کارت در پاتوق همچنان قابل ویرایش است.';
+
+function manageabilityOf(channelId) {
+  const out = {};
+  for (const row of db.prepare('SELECT reward_id, can_manage FROM channel_points_manageability WHERE channel_id = ?').all(channelId)) {
+    out[row.reward_id] = row.can_manage === 1;
+  }
+  return out;
+}
+function setManageability(channelId, rewardId, canManage, source = '') {
+  const rid = String(rewardId || '').trim().slice(0, 80);
+  if (!rid || typeof canManage !== 'boolean') return null;
+  db.prepare(`INSERT INTO channel_points_manageability (channel_id, reward_id, can_manage, source, updated_at)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(channel_id, reward_id) DO UPDATE SET
+      can_manage = excluded.can_manage, source = excluded.source, updated_at = excluded.updated_at`)
+    .run(channelId, rid, canManage ? 1 : 0, String(source).slice(0, 40), Date.now());
+  return canManage;
+}
+function knownManageability(channelId, rewardId) {
+  const row = db.prepare('SELECT can_manage FROM channel_points_manageability WHERE channel_id = ? AND reward_id = ?')
+    .get(channelId, String(rewardId || ''));
+  return row ? row.can_manage === 1 : null;
+}
+function migrationsOf(channelId) {
+  const out = {};
+  for (const row of db.prepare('SELECT source_reward_id, cloned_reward_id FROM channel_points_migrations WHERE channel_id = ?').all(channelId)) {
+    out[row.source_reward_id] = row.cloned_reward_id;
+  }
+  return out;
+}
+function notOwnedError(action) {
+  const e = httpError(403, `${NOT_OWNED_GUIDANCE}${action ? ` (${action})` : ''}`);
+  e.code = 'reward_not_owned';
+  e.upstreamStatus = 403;
+  return e;
+}
 
 function boolOr(v, fallback) { return typeof v === 'boolean' ? v : fallback; }
 
 const ICON_KEYS = ['flame', 'music', 'sparkles', 'mic', 'zap'];
 
-function normalizeReward(raw, sounds = {}, icons = {}) {
+function normalizeReward(raw, sounds = {}, icons = {}, manageability = {}, migrations = {}) {
   if (!raw || typeof raw !== 'object') return null;
   const id = String(raw.id ?? '').trim();
   if (!id) return null;
@@ -71,7 +108,8 @@ function normalizeReward(raw, sounds = {}, icons = {}) {
     is_user_input_required: boolOr(raw.is_user_input_required, false),
     should_redemptions_skip_request_queue: boolOr(raw.should_redemptions_skip_request_queue, false),
     // Present on the minimal reward inside redemption groups; null = unknown.
-    can_manage: typeof raw.can_manage === 'boolean' ? raw.can_manage : null,
+    can_manage: typeof raw.can_manage === 'boolean' ? raw.can_manage
+      : (typeof manageability[id] === 'boolean' ? manageability[id] : null),
     // Defensive: cooldown/limits are not in the current OpenAPI reward,
     // but pass them through if Kick ever sends them.
     cooldown_sec: Number.isFinite(Number(raw.cooldown_sec ?? raw.cooldown)) && (raw.cooldown_sec ?? raw.cooldown) != null
@@ -83,6 +121,7 @@ function normalizeReward(raw, sounds = {}, icons = {}) {
     // channel_points_icons so an icon change survives refresh instead of
     // silently resetting — one of the «اعمال نمیشه» reports (batch 34).
     icon_key: ICON_KEYS.includes(icons[id]) ? icons[id] : (ICON_KEYS.includes(raw.icon_key) ? raw.icon_key : 'sparkles'),
+    migrated_to_id: migrations[id] || null,
   };
 }
 
@@ -123,27 +162,37 @@ function rewardInput(body, { partial = false } = {}) {
 
 // Map an upstream Kick failure to an honest, actionable Persian error.
 // kick.request wraps failures as httpError(502) with upstreamStatus set.
-function mapKickError(err, action) {
+function mapKickError(err, action, context = {}) {
   const status = err?.upstreamStatus || err?.status || null;
   if (status === 401 || status === 403) {
-    const e = httpError(403, `سرویس پخش دسترسی چنل‌پوینت را نداد (${action}). ${SCOPE_GUIDANCE}`);
+    // A reward-specific 403 while the channel token already carries the
+    // write scope is Kick's creator-app rule, not a missing scope: some
+    // rewards on the same channel edit fine and dashboard/other-app
+    // rewards refuse. Reporting scope guidance here sent streamers to
+    // re-login forever without changing anything.
+    if (status === 403 && context.rewardId && context.channelId
+        && scopeState(context.channelId).write) {
+      setManageability(context.channelId, context.rewardId, false, 'kick_403');
+      return notOwnedError(action);
+    }
+    const e = httpError(403, `Kick دسترسی چنل‌پوینت را نداد (${action}). ${SCOPE_GUIDANCE}`);
     e.code = 'scope_missing';
     e.upstreamStatus = status;
     return e;
   }
-  if (status === 404) return httpError(404, 'این جایزه یا درخواست در سرویس پخش پیدا نشد؛ شاید حذف شده باشد. فهرست را تازه‌سازی کنید.');
-  if (status === 429) return httpError(429, 'سرویس پخش موقتاً درخواست‌ها را محدود کرده است؛ کمی بعد دوباره تلاش کنید.');
-  if (status === 400) return httpError(400, `سرویس پخش این درخواست را نپذیرفت (${action}): ${err.message || 'ورودی نامعتبر'}`);
-  const e = httpError(502, `ارتباط با سرویس پخش برای ${action} ناموفق بود${err?.message ? `: ${err.message}` : ''}`);
+  if (status === 404) return httpError(404, 'این جایزه یا درخواست در Kick پیدا نشد؛ شاید حذف شده باشد. فهرست را تازه‌سازی کنید.');
+  if (status === 429) return httpError(429, 'Kick موقتاً درخواست‌ها را محدود کرده است؛ کمی بعد دوباره تلاش کنید.');
+  if (status === 400) return httpError(400, `Kick این درخواست را نپذیرفت (${action}): ${err.message || 'ورودی نامعتبر'}`);
+  const e = httpError(502, `ارتباط با Kick برای ${action} ناموفق بود${err?.message ? `: ${err.message}` : ''}`);
   e.upstreamStatus = status;
   return e;
 }
 
-async function call(channelId, path, opts, action) {
+async function call(channelId, path, opts, action, context = {}) {
   try {
     return await apiImpl(path, { channelId, ...opts });
   } catch (err) {
-    throw mapKickError(err, action);
+    throw mapKickError(err, action, { channelId, ...context });
   }
 }
 
@@ -339,10 +388,16 @@ function statsOf(channelId, now = Date.now()) {
 async function listRewards(channelId) {
   const data = await call(channelId, BASE, {}, 'گرفتن فهرست جایزه‌ها');
   const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : null);
-  if (!list || list.some(row => !String(row?.id ?? "").trim())) throw httpError(502, "فهرست پاداش‌های کیک ناقص است.");
+  if (!list || list.some(row => !String(row?.id ?? "").trim())) throw httpError(502, "فهرست پاداش‌های Kick ناقص است.");
   const sounds = soundsOf(channelId);
   const icons = iconsOf(channelId);
-  return list.map((r) => normalizeReward(r, sounds, icons)).filter(Boolean);
+  const manageability = manageabilityOf(channelId);
+  for (const raw of list) {
+    if (typeof raw?.can_manage === 'boolean') {
+      manageability[String(raw.id)] = setManageability(channelId, raw.id, raw.can_manage, 'kick_list');
+    }
+  }
+  return list.map((r) => normalizeReward(r, sounds, icons, manageability, migrationsOf(channelId))).filter(Boolean);
 }
 
 async function confirmedReward(channelId, id, input) {
@@ -350,7 +405,7 @@ async function confirmedReward(channelId, id, input) {
   if (!row || Object.entries(input).some(([key, value]) => {
     const actual = row[key === 'is_enabled' ? 'enabled' : key];
     return key === 'background_color' ? actual?.toLowerCase() !== value.toLowerCase() : actual !== value;
-  })) throw httpError(502, 'تغییر پاداش در کیک تأیید نشد. قبل از تکرار، فهرست را تازه کنید.');
+  })) throw httpError(502, 'تغییر پاداش در Kick تأیید نشد. قبل از تکرار، فهرست را تازه کنید.');
   return row;
 }
 function validateIcon(body) {
@@ -363,6 +418,7 @@ async function createReward(channelId, body) {
   const id = normalizeReward(data?.data || data)?.id;
   if (!id) throw httpError(502, 'شناسه پاداش دریافت نشد. فهرست را تازه کنید.');
   const reward = await confirmedReward(channelId, id, input);
+  reward.can_manage = setManageability(channelId, id, true, 'patogh_create');
   if (body.icon_key !== undefined) reward.icon_key = setIcon(channelId, id, body.icon_key);
   return reward;
 }
@@ -375,22 +431,96 @@ async function updateReward(channelId, rewardId, body) {
   let reward = null;
   if (Object.keys(b).some(k => k !== 'icon_key')) {
     const input = rewardInput(b, { partial: true });
-    await call(channelId, `${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }, 'ویرایش جایزه');
+    if (knownManageability(channelId, id) === false) {
+      // The Patogh-local icon can still be saved; Kick fields cannot.
+      if (b.icon_key !== undefined) setIcon(channelId, id, b.icon_key);
+      throw notOwnedError('ویرایش جایزه');
+    }
+    try {
+      await call(channelId, `${BASE}/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }, 'ویرایش جایزه', { rewardId: id });
+    } catch (err) {
+      if (err.code === 'reward_not_owned' && b.icon_key !== undefined) setIcon(channelId, id, b.icon_key);
+      throw err;
+    }
     reward = await confirmedReward(channelId, id, input);
+    reward.can_manage = setManageability(channelId, id, true, 'kick_patch');
   }
   if (b.icon_key !== undefined) reward = { ...(reward || { id }), icon_key: setIcon(channelId, id, b.icon_key) };
   if (!reward) throw httpError(400, 'چیزی برای ویرایش فرستاده نشده است');
   return reward;
 }
 
+async function migrateReward(channelId, rewardId, { force = false } = {}) {
+  const id = String(rewardId || '').trim();
+  if (!id) throw httpError(400, 'شناسه‌ی جایزه لازم است');
+  const rewards = await listRewards(channelId);
+  const source = rewards.find((r) => r.id === id);
+  if (!source) throw httpError(404, 'این جایزه در Kick پیدا نشد؛ فهرست را تازه‌سازی کنید.');
+  if (source.can_manage === true) {
+    const e = httpError(409, 'این جایزه همین حالا ساخته‌ی پاتوق و قابل ویرایش است؛ مهاجرت لازم ندارد.');
+    e.code = 'reward_already_manageable';
+    throw e;
+  }
+  if (source.can_manage !== false && !force) {
+    const e = httpError(409, 'سازنده‌ی این جایزه هنوز معلوم نیست. اگر آن را خمسه، داشبورد Kick یا اپ دیگری ساخته است، مهاجرت را با تأیید صریح انجام دهید.');
+    e.code = 'reward_ownership_unknown';
+    throw e;
+  }
+
+  const copyLocal = (cloneId) => {
+    if (source.icon_key) setIcon(channelId, cloneId, source.icon_key);
+    const action = redeemActions.getAction(channelId, id);
+    if (action?.steps?.length) redeemActions.setAction(channelId, cloneId, action);
+    // After the chain: setAction maintains the legacy sound mirror and
+    // would otherwise erase a separately stored sound mapping.
+    if (source.sound) setSound(channelId, cloneId, source.sound);
+  };
+
+  const existingId = migrationsOf(channelId)[id];
+  const existing = existingId ? rewards.find((r) => r.id === existingId) : null;
+  if (existing) {
+    copyLocal(existing.id);
+    return { reward: { ...existing, can_manage: true }, source_id: id, already_migrated: true };
+  }
+
+  // Recreate through Patogh's own Kick app, preserving every Kick field
+  // the list API exposes. is_paused is applied after creation because
+  // some create schemas omit it; the clone is ours, so PATCH is allowed.
+  const clone = await createReward(channelId, {
+    title: source.title,
+    description: source.description || '',
+    cost: source.cost,
+    background_color: source.background_color || undefined,
+    is_enabled: source.enabled,
+    is_user_input_required: source.is_user_input_required,
+    should_redemptions_skip_request_queue: source.should_redemptions_skip_request_queue,
+    icon_key: source.icon_key,
+  });
+  const now = Date.now();
+  db.prepare(`INSERT INTO channel_points_migrations
+      (channel_id, source_reward_id, cloned_reward_id, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(channel_id, source_reward_id) DO UPDATE SET
+      cloned_reward_id = excluded.cloned_reward_id, updated_at = excluded.updated_at`)
+    .run(channelId, id, clone.id, now, now);
+  setManageability(channelId, id, false, 'migrated_external');
+  copyLocal(clone.id);
+  let reward = clone;
+  if (source.is_paused) reward = await updateReward(channelId, clone.id, { is_paused: true });
+  return { reward: { ...reward, can_manage: true }, source_id: id, already_migrated: false };
+}
+
 async function deleteReward(channelId, rewardId) {
   const id = String(rewardId || '').trim();
   if (!id) throw httpError(400, 'شناسه‌ی جایزه لازم است');
-  await call(channelId, `${BASE}/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'حذف جایزه');
-  if ((await listRewards(channelId)).some(r => r.id === id)) throw httpError(502, 'حذف در کیک تأیید نشد.');
+  if (knownManageability(channelId, id) === false) throw notOwnedError('حذف جایزه');
+  await call(channelId, `${BASE}/${encodeURIComponent(id)}`, { method: 'DELETE' }, 'حذف جایزه', { rewardId: id });
+  if ((await listRewards(channelId)).some(r => r.id === id)) throw httpError(502, 'حذف در Kick تأیید نشد.');
   db.transaction(() => {
     db.prepare('DELETE FROM channel_points_sounds WHERE channel_id = ? AND reward_id = ?').run(channelId, id);
     db.prepare('DELETE FROM channel_points_icons WHERE channel_id = ? AND reward_id = ?').run(channelId, id);
+    db.prepare('DELETE FROM channel_points_manageability WHERE channel_id = ? AND reward_id = ?').run(channelId, id);
+    db.prepare('DELETE FROM channel_points_migrations WHERE channel_id = ? AND cloned_reward_id = ?').run(channelId, id);
     redeemActions.deleteAction(channelId, id);
   })();
   return { ok: true, id };
@@ -403,25 +533,28 @@ async function fetchKickRedemptions(channelId, status = 'pending') {
 
 const FAIL_REASONS = {
   NOT_PENDING: 'این درخواست دیگر در صف انتظار نیست؛ شاید قبلاً تعیین تکلیف شده باشد.',
-  NOT_FOUND: 'این درخواست در سرویس پخش پیدا نشد.',
-  NOT_OWNED: 'این جایزه را اپ دیگری ساخته است و PatoghBot نمی‌تواند درخواستش را تعیین تکلیف کند؛ از داشبورد خود سرویس پخش اقدام کنید.',
-  UNKNOWN: 'سرویس پخش دلیل مشخصی برای ناموفق‌بودن نداد.',
+  NOT_FOUND: 'این درخواست در Kick پیدا نشد.',
+  NOT_OWNED: 'این جایزه ساخته‌ی پاتوق نیست و PatoghBot نمی‌تواند درخواستش را تعیین تکلیف کند؛ از داشبورد Kick اقدام کنید.',
+  UNKNOWN: 'Kick دلیل مشخصی برای ناموفق‌بودن نداد.',
 };
 
 async function decideRedemption(channelId, redemptionId, decision) {
   const id = String(redemptionId || '').trim();
   if (!id) throw httpError(400, 'شناسه‌ی درخواست لازم است');
   if (!['accept', 'reject'].includes(decision)) throw httpError(400, 'تصمیم معتبر نیست');
+  const stored = db.prepare('SELECT reward_id FROM channel_point_redemptions WHERE channel_id = ? AND kick_redemption_id = ?').get(channelId, id);
   const data = await call(
     channelId,
     `${BASE}/redemptions/${decision}`,
     { method: 'POST', body: { ids: [id] } },
     decision === 'accept' ? 'تأیید درخواست' : 'رد درخواست',
+    stored?.reward_id ? { rewardId: stored.reward_id } : {},
   );
   const failures = Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : []);
   const failed = failures.find((f) => String(f?.id) === id) || failures[0];
   if (failed) {
     const reason = String(failed.reason || 'UNKNOWN').toUpperCase();
+    if (reason === 'NOT_OWNED' && stored?.reward_id) setManageability(channelId, stored.reward_id, false, 'redemption_not_owned');
     const e = httpError(reason === 'NOT_FOUND' ? 404 : 409, FAIL_REASONS[reason] || FAIL_REASONS.UNKNOWN);
     e.code = `redemption_${reason.toLowerCase()}`;
     throw e;
@@ -482,7 +615,14 @@ async function overview(channelId) {
   }
   try {
     const kickPending = await fetchKickRedemptions(channelId, 'pending');
-    for (const r of kickPending) storeRedemption(channelId, { ...r, kick_redemption_id: r.id });
+    for (const r of kickPending) {
+      storeRedemption(channelId, { ...r, kick_redemption_id: r.id });
+      if (r.reward_id && typeof r.can_manage === 'boolean') {
+        setManageability(channelId, r.reward_id, r.can_manage, 'kick_redemptions');
+        const reward = base.rewards.find((row) => row.id === r.reward_id);
+        if (reward) reward.can_manage = r.can_manage;
+      }
+    }
     // Kick's pending list is the queue of record; merge stored rows Kick
     // did not return (e.g. older than its page) without duplicates.
     const seen = new Set(kickPending.map((r) => r.id));
@@ -546,6 +686,9 @@ module.exports = {
   READ_SCOPE,
   WRITE_SCOPE,
   SCOPE_GUIDANCE,
+  NOT_OWNED_GUIDANCE,
+  manageabilityOf,
+  setManageability,
   scopeState,
   normalizeReward,
   rewardInput,
@@ -554,6 +697,7 @@ module.exports = {
   listRewards,
   createReward,
   updateReward,
+  migrateReward,
   deleteReward,
   decideRedemption,
   fetchKickRedemptions,

@@ -1115,6 +1115,16 @@ api.patch('/channel-points/rewards/:id', wrap(async (req, res) => {
     throw err;
   }
 }));
+api.post('/channel-points/rewards/:id/migrate', requireOwner, wrap(async (req, res) => {
+  try {
+    const out = await channelPoints.migrateReward(req.channel.id, req.params.id, { force: req.body?.force === true });
+    auditReq(req, 'channel_reward_migrate', `مهاجرت جایزه چنل‌پوینت ${str(req.params.id, 40)} به نسخه پاتوقی ${out.reward.id}`);
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    log('error', 'channel-points', `مهاجرت جایزه چنل‌پوینت ${str(req.params.id, 40)} ناموفق: ${err.message}`, req.channel.id);
+    throw err;
+  }
+}));
 api.delete('/channel-points/rewards/:id', requireOwner, wrap(async (req, res) => {
   try {
     await channelPoints.deleteReward(req.channel.id, req.params.id);

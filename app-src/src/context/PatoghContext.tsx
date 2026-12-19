@@ -209,6 +209,7 @@ interface PatoghContextValue {
   addChannelReward: (reward: Omit<ChannelPointReward, 'id'>) => Promise<string>;
   updateChannelReward: (id: string, patch: Partial<Omit<ChannelPointReward, 'id'>>) => void;
   deleteChannelReward: (id: string) => void;
+  migrateChannelReward: (id: string, force?: boolean) => Promise<string>;
   toggleChannelReward: (id: string) => void;
   updateChannelRewardSteps: (id: string, steps: ActionStep[]) => Promise<boolean>;
 
@@ -575,7 +576,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }, 3600);
   }, []);
 
-  const realCall = useCallback((fn: () => Promise<{ ok: boolean; data?: any; error?: string; status?: number }>, onOk?: (data: any) => void, onFail?: (error?: string) => void, opts?: { retry?: boolean }) => {
+  const realCall = useCallback((fn: () => Promise<{ ok: boolean; data?: any; error?: string; status?: number; code?: string }>, onOk?: (data: any) => void, onFail?: (error?: string, code?: string) => void, opts?: { retry?: boolean }) => {
     if (session.isDemo) return; // demo mode is local-only by design
     if (!hasActiveSession) {
       // Was a silent return: the UI kept the optimistic change, showed no
@@ -595,7 +596,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           window.setTimeout(() => attempt(triesLeft - 1), 3000);
         } else {
           showToast(res.error ? `ذخیره انجام نشد: ${res.error}` : 'ذخیره روی سرور انجام نشد؛ صفحه را تازه‌سازی کنید.', 'error');
-          if (onFail) onFail(res.error);
+          if (onFail) onFail(res.error, res.code);
         }
       }).catch(() => {
         if (opts?.retry && triesLeft > 0) {
@@ -956,7 +957,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(rewards)) setChannelRewards(rewards.map((r: any) => ({
           id: String(r.id), title: r.title || '', iconKey: (['flame', 'music', 'sparkles', 'mic', 'zap'].includes(r.icon_key) ? r.icon_key : 'sparkles'), cost: r.cost || 0,
           cooldownSec: r.cooldown_sec || 0, enabled: r.enabled !== false,
-          description: r.description || '', canManage: r.can_manage ?? null,
+          description: r.description || '', canManage: r.can_manage ?? null, migratedToId: r.migrated_to_id ?? null,
           steps: serverStepsToSpa(cpRes.data?.actions?.[String(r.id)]) })));
         const rules = gifRes.data?.rules || gifRes.data?.items || [];
         if (Array.isArray(rules)) setGifTiers(rules.map(gifFromServer));
@@ -1688,11 +1689,14 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
               ? { ...r, title: real.title ?? r.title, cost: real.cost ?? r.cost,
                   description: real.description ?? r.description,
                   enabled: typeof real.enabled === 'boolean' ? real.enabled : r.enabled,
-                  iconKey: real.icon_key ?? r.iconKey } : r)));
+                  iconKey: real.icon_key ?? r.iconKey,
+                  canManage: typeof real.can_manage === 'boolean' ? real.can_manage : r.canManage } : r)));
           }
           showToast('مشخصات پاداش چنل‌پوینت ذخیره شد.', 'success');
         },
-        () => { if (before) setChannelRewards((prev) => prev.map((r) => (r.id === id ? before! : r))); },
+        (_error, code) => { if (before) setChannelRewards((prev) => prev.map((r) => (r.id === id
+          ? { ...before!, ...(code === 'reward_not_owned' ? { canManage: false, iconKey: patch.iconKey ?? before!.iconKey } : {}) }
+          : r))); },
         { retry: true }
       );
     },
@@ -1708,12 +1712,49 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       realCall(
         () => patoghApi.deleteChannelReward(id),
         () => showToast('پاداش چنل‌پوینت حذف شد.', 'info'),
-        () => { if (removed) setChannelRewards((prev) => [removed!, ...prev]); },
+        (_error, code) => { if (removed) setChannelRewards((prev) => [{ ...removed!, ...(code === 'reward_not_owned' ? { canManage: false } : {}) }, ...prev.filter((r) => r.id !== id)]); },
         { retry: true }
       );
     },
     [channelRewards, showToast, realCall]
   );
+
+  const migrateChannelReward = useCallback(async (id: string, force = false) => {
+    const source = channelRewards.find((r) => r.id === id);
+    if (!source) return '';
+    if (session.isDemo) return id;
+    const result = await patoghApi.migrateChannelReward(id, force);
+    if (activeRevision.current !== revision) return '';
+    const real = result.data?.reward;
+    if (!result.ok || !real?.id) {
+      showToast(result.error || 'مهاجرت جایزه تأیید نشد.', 'error');
+      if (result.code === 'reward_not_owned' || result.code === 'reward_ownership_unknown') {
+        setChannelRewards((prev) => prev.map((r) => (r.id === id && result.code === 'reward_not_owned' ? { ...r, canManage: false } : r)));
+      }
+      return '';
+    }
+    const cloneId = String(real.id);
+    setChannelRewards((prev) => {
+      const clone: ChannelPointReward = {
+        ...source,
+        id: cloneId,
+        title: real.title ?? source.title,
+        cost: real.cost ?? source.cost,
+        description: real.description ?? source.description,
+        enabled: typeof real.enabled === 'boolean' ? real.enabled : source.enabled,
+        iconKey: real.icon_key ?? source.iconKey,
+        canManage: true,
+        migratedToId: null,
+      };
+      return [clone, ...prev
+        .filter((r) => r.id !== cloneId)
+        .map((r) => (r.id === id ? { ...r, canManage: false, migratedToId: cloneId } : r))];
+    });
+    showToast(result.data?.already_migrated
+      ? 'نسخه‌ی پاتوقی این جایزه قبلاً ساخته شده بود؛ همان را باز کردم.'
+      : 'نسخه‌ی پاتوقی ساخته شد. نسخه‌ی قدیمی را در داشبورد Kick خاموش یا حذف کنید.', 'success');
+    return cloneId;
+  }, [channelRewards, revision, session.isDemo, showToast]);
 
   const toggleChannelReward = useCallback((id: string) => {
     const target = channelRewards.find(r => r.id === id);
@@ -1732,10 +1773,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         (data) => {
           const real = data?.reward;
           if (real && typeof real.enabled === 'boolean') {
-            setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, enabled: real.enabled } : r)));
+            setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, enabled: real.enabled, canManage: typeof real.can_manage === 'boolean' ? real.can_manage : r.canManage } : r)));
           }
         },
-        () => setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, enabled: !nextEnabled } : r))),
+        (_error, code) => setChannelRewards((prev) => prev.map((r) => (r.id === id ? { ...r, enabled: !nextEnabled, ...(code === 'reward_not_owned' ? { canManage: false } : {}) } : r))),
         { retry: true }
       );
     }
@@ -3206,6 +3247,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       addChannelReward,
       updateChannelReward,
       deleteChannelReward,
+      migrateChannelReward,
       toggleChannelReward,
       updateChannelRewardSteps,
       gifTiers,
@@ -3379,6 +3421,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       logoutAdmin,
       markAllNotificationsRead,
       markBugReviewed,
+      migrateChannelReward,
       moderators,
       moveSongInQueue,
       notifications,

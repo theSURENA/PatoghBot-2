@@ -25,6 +25,7 @@ export interface ApiResult<T> {
   data: T | null;
   status: number;
   error?: string;
+  code?: string;
 }
 
 export function channelPost(path: string, body: object = {}) {
@@ -93,12 +94,14 @@ async function performRequest<T>(
       // real save failures (e.g. Kick refusing a reward edit) behind a
       // generic toast while the UI claimed success.
       let message = `HTTP ${res.status}`;
+      let code: string | undefined;
       try {
         const body = (await res.json()) as any;
         if (body?.message) message = String(body.message);
         else if (body?.error) message = String(body.error);
+        if (body?.code) code = String(body.code);
       } catch { /* non-JSON error body */ }
-      return { ok: false, data: null, status: res.status, error: message };
+      return { ok: false, data: null, status: res.status, error: message, code };
     }
 
     const contentType = res.headers.get('content-type') || '';
@@ -154,6 +157,7 @@ export const patoghApi = {
   createChannelReward: (payload: Record<string, unknown>) => requestApi<any>('/api/channel-points/rewards', { method: 'POST', body: JSON.stringify(payload) }),
   updateChannelReward: (id: string, payload: Record<string, unknown>) => requestApi<any>(`/api/channel-points/rewards/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   deleteChannelReward: (id: string) => requestApi<any>(`/api/channel-points/rewards/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  migrateChannelReward: (id: string, force = false) => requestApi<any>(`/api/channel-points/rewards/${encodeURIComponent(id)}/migrate`, { method: 'POST', body: JSON.stringify({ force }) }),
   putChannelRewardActions: (id: string, steps: unknown[]) => requestApi<any>(`/api/channel-points/rewards/${encodeURIComponent(id)}/actions`, { method: 'PUT', body: JSON.stringify({ steps }) }),
   createGifRule: (payload: Record<string, unknown>) => requestApi<any>('/api/donation-gif/rules', { method: 'POST', body: JSON.stringify(payload) }),
   updateGifRule: (id: string, payload: Record<string, unknown>) => requestApi<any>(`/api/donation-gif/rules/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
