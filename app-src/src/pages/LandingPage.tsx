@@ -313,7 +313,7 @@ function OneAwardsCountdown() {
       <div className="lp-oneawards-inner">
         <div className="lp-oneawards-copy">
           <div className="lp-oneawards-brandline">
-            <img src={ONE_AWARDS_LOGO} alt="نشان رسمی The One Awards" width="58" height="58" loading="lazy" decoding="async" />
+            <img src={ONE_AWARDS_LOGO} alt="نشان رسمی The One Awards" width="44" height="44" loading="lazy" decoding="async" />
             <span dir="ltr" aria-hidden="true">
               <strong>THE ONE</strong>
               <small>AWARDS</small>
@@ -384,6 +384,11 @@ function OneAwardsCountdown() {
           </div>
         </figure>
       </div>
+      <p className="lp-oneawards-credit">
+        تایمر، عکس‌ها و نشان این بخش از{' '}
+        <a href={ONE_AWARDS_URL} target="_blank" rel="noreferrer">سایت رسمی The One Awards</a>
+        {' '}برداشته شده و فقط برای ارجاع است.
+      </p>
     </section>
   );
 }
