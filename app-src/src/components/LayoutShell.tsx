@@ -432,7 +432,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               >
                 <Menu className="w-4 h-4" />
               </button>
-              <div className="min-w-0 flex items-center gap-1.5">
+              <div className="pb-heading min-w-0 flex items-center gap-1.5">
                 {currentGroup && (
                   <span className="hidden md:inline text-[11px] font-semibold text-[var(--text-muted)] shrink-0">
                     {currentGroup.label} /
@@ -441,17 +441,17 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 <h1 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate">
                   {pageTitle}
                 </h1>
+                {session.isDemo && (
+                  <span className="studio-badge" data-tone="accent">
+                    نمایشی
+                  </span>
+                )}
+                {session.role === 'moderator' && (
+                  <span className="studio-badge" data-tone="accent">
+                    مادریتور · <Bdi>{session.channel}</Bdi>
+                  </span>
+                )}
               </div>
-              {session.isDemo && (
-                <span className="hidden sm:inline-flex studio-badge" data-tone="accent">
-                  نمایشی
-                </span>
-              )}
-              {session.role === 'moderator' && (
-                <span className="hidden sm:inline-flex studio-badge" data-tone="accent">
-                  مادریتور · <Bdi>{session.channel}</Bdi>
-                </span>
-              )}
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -459,7 +459,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setPage('connections')}
-                  className="studio-badge cursor-pointer"
+                  className="studio-badge cursor-pointer" aria-label="خطای اتصال"
                   data-tone="danger"
                 >
                   <AlertTriangle className="w-3.5 h-3.5" />
@@ -553,7 +553,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="glass-btn w-9 h-9 rounded-full flex items-center justify-center"
+                className="pb-theme-shortcut glass-btn w-9 h-9 rounded-full flex items-center justify-center"
                 aria-label="تغییر تم"
               >
                 {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -610,6 +610,10 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                         </div>
                       </div>
 
+                      <button type="button" onClick={toggleTheme} className="pb-theme-in-menu items-center gap-2 w-full rounded-xl px-3 py-3">
+                        {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                        {theme === 'dark' ? 'تم روشن' : 'تم تیره'}
+                      </button>
                       <ChannelPicker />
 
                       <button

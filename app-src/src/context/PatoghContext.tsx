@@ -661,11 +661,16 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setPage = useCallback((p: AppPage) => {
-    if(p==='miniapp'){
-      window.location.assign(session.isDemo ? '/app/#/miniapp?preview=1' : '/miniapp');
-      return;
+    if (miniRoute()) return;
+    if (p === 'miniapp') {
+      if (session.isDemo) {
+        window.location.assign('/app/#/miniapp?preview=1');
+        return;
+      }
+      // A browser session has no Telegram launch signature. The Telegram
+      // page offers the bot's deep link for the signed, native entry.
+      p = 'telegram';
     }
-    if(miniRoute())return;
     if (document.documentElement.dataset.management === 'true' && p !== 'admin') {
       window.location.assign(p === 'landing' ? '/' : '/app/#/' + p);
       return;

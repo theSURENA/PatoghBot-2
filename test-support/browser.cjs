@@ -1154,6 +1154,40 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   assert.equal(await page.getByText('دوم',{exact:true}).count(),0);
 });
 
+test('mobile demo opens and leaves the mini app without contacting linked Telegram accounts', {timeout:30000}, async t=>{
+  const app=express();
+  app.use('/app',express.static('public/app'));
+  app.use('/api',(req,res)=>res.json({authenticated:false,items:[]}));
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:720},hasTouch:true});
+  page.setDefaultTimeout(6500);
+  await page.addInitScript(()=>localStorage.setItem('patogh_demo_session','1'));
+  let telegramRequests=0;
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(url.pathname.startsWith('/api/tg/')||url.pathname==='/api/telegram/launch')telegramRequests++;
+    return url.origin===origin?route.continue():route.abort();
+  });
+  await page.goto(origin+'/app/#/telegram');
+  const enter=page.getByRole('button',{name:'پیش‌نمایش مینی‌اپ'});
+  await enter.waitFor();
+  await page.evaluate(()=>document.fonts.ready);
+  const header=await page.locator('.studio-bar h1').evaluate(h=>[h.scrollWidth-h.clientWidth,h.scrollHeight-h.clientHeight]);
+  assert.ok(header.every(delta=>delta<=1), 'Title overflows by '+header.join(' × ')+'px');
+  await enter.click();
+  await page.locator('.studio-mini header').waitFor();
+  assert.equal(await page.getByText(/ارتباط قطع است/).count(),0);
+  assert.equal(await page.getByRole('button',{name:/همگام‌سازی داده/}).count(),0);
+  await page.getByRole('button',{name:'بازگشت به پنل'}).click();
+  await enter.waitFor();
+  assert.equal(telegramRequests,0);
+});
+
 test('signed mobile Telegram launches isolate two linked users, unlinked sessions and stale cookies', {timeout:45000},async t=>{
   const {createHmac,randomBytes}=require('node:crypto');
   const before=process.env.TELEGRAM_BOT_TOKEN;

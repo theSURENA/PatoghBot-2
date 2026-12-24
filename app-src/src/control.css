@@ -205,3 +205,21 @@
  .studio-mini .pb-mini-back{font-size:12px}
  .studio-mini .studio-mini-title>span{font-size:11px;padding:4px 8px}
 }
+
+/* Keep the active channel and page legible on narrow screens. */
+.studio-bar .pb-theme-in-menu{display:none}
+.pb-heading .studio-badge{max-width:18vw;overflow:hidden}
+.pb-heading bdi{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:639px){
+  .studio-bar .pb-theme-shortcut{display:none}
+  .studio-bar .pb-theme-in-menu{display:flex}
+  .studio-shell .studio-bar{padding-inline:4px;gap:4px}
+  .studio-bar .pb-heading{align-items:flex-start;flex-direction:column;gap:0}
+  .studio-shell .studio-bar h1{font-size:15px;max-width:100%;white-space:normal;line-height:1.35}
+  .pb-heading .studio-badge{max-width:100%;order:-1;background:none;border:none;padding:0;line-height:1.35}
+}
+@media(max-width:360px){
+  .studio-bar>div:first-child{gap:3px}
+  .studio-bar>div:last-child{gap:1px}
+  .studio-shell .studio-bar h1{font-size:14px}
+}
