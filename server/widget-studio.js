@@ -7,6 +7,7 @@ const { rateLimit } = require('./ratelimit');
 const { seal, open, sealingActive } = require('./secrets');
 const { migrate } = require('./widget-migration');
 const { createQueue, testEvent } = require('./widget-queue');
+const { isDeepStrictEqual } = require('node:util');
 const { registry, settings, resolveLayer } = require('../public/widget-engine/registry.mjs');
 
 const feature_flags = Object.freeze({ enforcePlans: false });
@@ -480,7 +481,7 @@ studio.post('/:kind/save', (req, res) => {
   checkMedia(config);
   for (const layer of config.layers || []) checkMedia(layer.config);
   const previous = JSON.parse(row.config);
-  const patch = Object.fromEntries(Object.entries(config).filter(([k, v]) => previous[k] !== v));
+  const patch = Object.fromEntries(Object.entries(config).filter(([k, v]) => !isDeepStrictEqual(previous[k], v)));
   db.transaction(() => {
     if (row.kind === 'scene') {
       const create = db.prepare(

@@ -148,24 +148,30 @@ test('سکه فقط به کاربر همان کانال منتقل می‌شود
   db.prepare(`INSERT INTO users (channel_id, kick_user_id, username, points, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)`)
     .run(501, 506, 'recipient', 5, now, now);
   calls.length = 0;
-  const viewer = { id: 502, username: 'viewer' };
-  await bot.runCommand(501, viewer, '!give @viewer 5');
+  // Changing a balance is restricted to the broadcaster, even with an override.
+  const owner = { id: 501, username: 'demo', badges: [{ type: 'broadcaster' }] };
+  db.prepare('INSERT INTO users (channel_id, kick_user_id, username, points, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(501, 501, 'demo', 27, now, now);
+  await bot.runCommand(501, {id:502,username:'viewer'}, '!give @champion 1');
+  assert.equal(calls.length,0);
+  assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(501, 502).points, 27);
+  await bot.runCommand(501, owner, '!give @demo 5');
   assert.match(calls.at(-1).body.content, /به خودتان/);
-  await bot.runCommand(501, viewer, '!give @secret 5');
+  await bot.runCommand(501, owner, '!give @secret 5');
   assert.match(calls.at(-1).body.content, /کاربر مقصد در این کانال پیدا نشد/);
-  await bot.runCommand(501, viewer, '!give @champion 28');
+  await bot.runCommand(501, owner, '!give @champion 28');
   assert.match(calls.at(-1).body.content, /سکه کافی/);
-  await bot.runCommand(501, viewer, '!give @champion 1001');
+  await bot.runCommand(501, owner, '!give @champion 1001');
   assert.match(calls.at(-1).body.content, /حداکثر 1000/);
-  await bot.runCommand(501, viewer, '!give @champion 10');
+  await bot.runCommand(501, owner, '!give @champion 10');
   assert.match(calls.at(-1).body.content, /10 سکه به @champion منتقل شد/);
-  await bot.runCommand(501, viewer, '!give @recipient 1');
+  await bot.runCommand(501, owner, '!give @recipient 1');
   assert.match(calls.at(-1).body.content, /صبر کنید/);
-  assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(501, 502).points, 17);
+  assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(501, 501).points, 17);
   assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(501, 505).points, 50);
   assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(501, 506).points, 5);
   assert.deepEqual(db.prepare("SELECT kick_user_id, delta, type FROM point_transactions WHERE channel_id = ? ORDER BY id").all(501), [
-    { kick_user_id: 502, delta: -10, type: 'transfer_out' },
+    { kick_user_id: 501, delta: -10, type: 'transfer_out' },
     { kick_user_id: 505, delta: 10, type: 'transfer_in' },
   ]);
 });
@@ -211,7 +217,7 @@ test('دستورهای سرگرمی: معما/جواب، تریویا، دوئل
   assert.match(replies[9], /آوردم/);
   assert.match(replies[10], /^viewer: \d+ \(از 100\)$/);
   assert.match(replies[11], /^viewer: \d+ \(از 6\)$/);
-  assert.match(replies[12], /@viewer \| سکه: 65 \(رتبه #1 از 3\) \| سطح 3 \| استریک: 4 روز/);
+  assert.match(replies[12], /@viewer \| سکه: 65 \(رتبه #1 از 4\) \| سطح 3 \| استریک: 4 روز/);
   assert.match(replies[13], /@champion \| سکه: 50/);
   assert.equal(replies[14], 'برای این کاربر هنوز سکه‌ای ثبت نشده است');
   assert.match(replies[15], /چقدر شرط می‌بندی؟/);
