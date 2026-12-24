@@ -58,14 +58,17 @@ import {
   registry,
   settings,
   families,
+  ALL_THEMES,
   theme,
   applyThemeToConfig,
   modelsFor,
 } from './registry';
+import { packDraft } from './QuickSetup';
 import { SCENE_PACKS, type ScenePack } from './scenePacks';
 import type { useStudio } from './useStudio';
 type Studio = ReturnType<typeof useStudio>;
-const widgets = Array.from(registry.values()) as any[];
+// Legacy source URLs remain valid, but retired templates stay out of the gallery.
+const widgets = (Array.from(registry.values()) as any[]).filter(w=>w.id!=='W17e');
 const icons = [
   Heart, Gift, Sparkles, ListOrdered, AudioLines, Target, Users, ChartColumn, Coins, MessageCircle,
   MessageSquareQuote, MonitorPlay, CameraIconFallback, Frame, PanelsTopLeft, Star, Sparkles, Clock3,
@@ -94,7 +97,8 @@ const norm = (s: string) =>
     .replace(/\s|‌/g, '')
     .replace('الات', 'الرت')
     .toLowerCase();
-const palettes = [theme, ...families];
+const palettes = [...ALL_THEMES.map((t:any)=>({slug:t.id,nameFa:t.nameFa})),
+  ...families.filter((f:any)=>!ALL_THEMES.some((t:any)=>t.id===f.slug))];
 
 function QuickView({ widget: w, open, close }: { widget: any; open: () => void; close: () => void }) {
   const [palette, setPalette] = useState('amber');
@@ -104,10 +108,10 @@ function QuickView({ widget: w, open, close }: { widget: any; open: () => void; 
   const ref = useRef<HTMLIFrameElement>(null);
   const send = () => {
     let config = settings(w.id);
-    config = applyThemeToConfig(config, palette);
+    config = ALL_THEMES.some((t:any)=>t.id===palette) ? applyThemeToConfig(config, palette) : {...config,theme:palette};
     config.style = style;
     config.layout = { ...(config.layout || { density: 'normal', flip: false, mediaPosition: 'start', mediaSize: 1 }), model };
-    if (config.options) config.options.sound = 'خاموش';
+    if (config.options?.sound) config.options.sound = 'خاموش';
     if (w.id === 'scene')
       config.layers = ['W05', 'W17c', 'W00'].map((kind, i) => ({
         kind,
@@ -197,7 +201,7 @@ function QuickView({ widget: w, open, close }: { widget: any; open: () => void; 
   );
 }
 
-export function Gallery({ studio: s, select }: { studio: Studio; select: (id: string) => void }) {
+export function Gallery({ studio: s, select }: { studio: Studio; select: (id: string, pack?:ScenePack) => void }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [query, find] = useState('');
   const [group, filter] = useState('');
@@ -217,19 +221,26 @@ export function Gallery({ studio: s, select }: { studio: Studio; select: (id: st
     }
   }
   function applyPack(pack: ScenePack) {
-    s.applyScenePackToStorage(pack);
-    s.edit(applyThemeToConfig(s.draft, pack.theme));
+    if (s.busy || (s.dirty && !confirm('تغییرهای ذخیره‌نشده را کنار بگذاریم؟'))) return;
     modal.current?.close();
-    select('scene');
+    if (s.widget.id==='scene') {
+      if (!s.draft.layers?.length || confirm('چیدمان فعلی در پیش‌نمایش جایگزین شود؟ تا زمان ذخیره، پخش تغییر نمی‌کند.'))
+        s.edit(packDraft(pack));
+    } else select('scene',pack);
   }
   return (
     <div className="ws-gallery">
+      <div className="quick-start">
+        <strong>چی روی استریم نمایش بدیم؟</strong>
+        {([['W00','خوشامد',Heart],['W01','هشدار زنده',Gift],['W05','هدف حمایت',Target],['W09','چت زنده',MessagesSquare],['W17a','شمارش معکوس',Timer]] as const).map(([id,title,Icon])=>
+          <button type="button" key={id} aria-pressed={id===s.widget.id} disabled={s.busy} onClick={()=>id!==s.widget.id&&go(id)}><Icon/>{title}</button>)}
+      </div>
       <div className="ws-actions">
         <button
           disabled={s.busy}
           className="ws-button"
           onClick={() => {
-            setMode('widgets');
+            find(''); filter(''); setMode('widgets');
             modal.current?.showModal();
           }}
         >
@@ -240,7 +251,7 @@ export function Gallery({ studio: s, select }: { studio: Studio; select: (id: st
           disabled={s.busy}
           className="ws-button"
           onClick={() => {
-            setMode('packs');
+            find(''); filter(''); setMode('packs');
             modal.current?.showModal();
           }}
         >
@@ -319,7 +330,7 @@ export function Gallery({ studio: s, select }: { studio: Studio; select: (id: st
                     <small>{pack.descriptionFa}</small>
                     <button type="button" className="ws-button ws-primary" onClick={() => applyPack(pack)}>
                       <Sparkles size={14} />
-                      اعمال و ساخت پک
+                      پیش‌نمایش روی بوم
                     </button>
                   </article>
                 ))}

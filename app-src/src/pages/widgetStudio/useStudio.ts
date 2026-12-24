@@ -26,7 +26,11 @@ function apiFor(kind: string) {
     });
   };
 }
-const same = (a: Config, b: Config) => JSON.stringify(a) === JSON.stringify(b);
+// Server normalization can change property order, especially inside saved layers.
+const canonical = (config:Config) => JSON.stringify(config,(_key,value)=>
+  value && typeof value==='object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(k=>[k,value[k]])) : value);
+const same = (a:Config,b:Config) => canonical(a)===canonical(b);
 const message = (reason: string, fallback: string) => (/[آ-ی]/.test(reason || '') ? reason : fallback);
 
 function readDemoStore(): Record<string, Config> {
@@ -88,8 +92,12 @@ export function saveFavoriteSkins(list: string[]) {
 }
 
 export function stripGeometry(cfg: Config): Partial<Config> {
-  const { width, height, anchor, offsetX, offsetY, layers, title, subtitle, ...styleOnly } = cfg;
-  return styleOnly;
+  // Never transport credentials, scripts, channel data or event rules as styling.
+  const {theme,skin,colors,style,mode,font,accent,textColor,bgColor,bgOpacity,radius,padding,
+    shadow,textSize,frame,texture,decor,backgroundGradient,progressGradient,typography,shape}=cfg;
+  return {theme,skin,colors,style,mode,font,accent,textColor,bgColor,bgOpacity,radius,padding,
+    shadow,textSize,frame,texture,decor,backgroundGradient,progressGradient,typography,shape};
+
 }
 
 export function useStudio(kind: string) {
@@ -129,6 +137,12 @@ export function useStudio(kind: string) {
   const [customThemes, setCustomThemes] = useState<CustomTheme[]>(() => loadCustomThemes());
   const [favoriteSkins, setFavoriteSkins] = useState<string[]>(() => loadFavoriteSkins());
   const dirty = !!document && !same(draft, document.config);
+  useEffect(()=>{
+    if (!dirty) return;
+    const leave=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};
+    window.addEventListener('beforeunload',leave);
+    return ()=>window.removeEventListener('beforeunload',leave);
+  },[dirty]);
   const key = 'widget-draft:' + document?.id;
   const writing = useRef(false);
 
@@ -208,6 +222,7 @@ export function useStudio(kind: string) {
   }
 
   function applyStyleToAll(sameCategoryOnly = false) {
+    if (!demo) return;
     const store = readDemoStore();
     const style = stripGeometry(draft);
     let count = 0;
@@ -222,7 +237,14 @@ export function useStudio(kind: string) {
     showToast(`استایل روی ${count} ویجت اعمال شد (اندازه و جایگاه دست نخورد).`, 'success');
   }
 
-  function copyStyleFrom(sourceKind: string) {
+  async function copyStyleFrom(sourceKind: string) {
+    if (!demo) {
+      const response=await apiFor(sourceKind)<Snapshot>();
+      if (!response.data?.config || response.data.deletedAt)
+        return showToast('این ویجت هنوز تنظیمات ذخیره‌شده ندارد.', 'error');
+      edit(stripGeometry(settings(sourceKind,response.data.config)));
+      return;
+    }
     const store = readDemoStore();
     const sourceCfg = store[sourceKind] ? settings(sourceKind, store[sourceKind]) : settings(sourceKind);
     edit(stripGeometry(sourceCfg));
@@ -312,34 +334,6 @@ export function useStudio(kind: string) {
     saveFavoriteSkins(next);
   }
 
-  function applyScenePackToStorage(pack: { theme: string; items: { kind: string; nameFa: string; model: string; x: number; y: number; w: number; h: number }[] }) {
-    const store = readDemoStore();
-    for (const item of pack.items) {
-      const base = settings(item.kind);
-      base.theme = pack.theme;
-      base.layout = { ...(base.layout || { density: 'normal', flip: false, mediaPosition: 'start', mediaSize: 1 }), model: item.model };
-      store[item.kind] = base;
-    }
-    store['scene'] = {
-      ...settings('scene'),
-      theme: pack.theme,
-      layers: pack.items.map((item) => ({
-        kind: item.kind,
-        name: item.nameFa,
-        config: store[item.kind],
-        x: item.x,
-        y: item.y,
-        w: item.w,
-        h: item.h,
-        locked: false,
-        hidden: false,
-        group: 0,
-      })),
-    };
-    writeDemoStore(store);
-    showToast(`پک صحنه روی ${pack.items.length} ویجت اعمال شد.`, 'success');
-  }
-
   function undo(redo = false) {
     const list = redo ? future : past;
     if (!list.length || busy) return;
@@ -379,7 +373,7 @@ export function useStudio(kind: string) {
     try {
       const write = await api<{ revision: number }>('/save', { revision: document.revision, config: draft });
       const read = await api<Snapshot>();
-      if (!read.data?.config || (!write.ok && !same(read.data.config, draft))) {
+      if (!read.data?.config || (!write.ok && !same(settings(kind,read.data.config), settings(kind,draft)))) {
         cache();
         if (read.data?.revision > document.revision) setConflict(read.data);
         setSaveError(
@@ -390,7 +384,11 @@ export function useStudio(kind: string) {
         return;
       }
       const changed =
-        !same(read.data.config, draft) || (write.ok && read.data.revision !== write.data.revision);
+        !same(settings(kind,read.data.config), settings(kind,draft)) || (write.ok && read.data.revision !== write.data.revision);
+      if(changed){
+        cache();setConflict(read.data);setSaveError('نسخهٔ سرور با پیش‌نویس فرق دارد.');
+        return;
+      }
       accept(read.data);
       try {
         localStorage.removeItem(key);
@@ -519,6 +517,6 @@ export function useStudio(kind: string) {
     toggleFavoriteSkin,
     applyStyleToAll,
     copyStyleFrom,
-    applyScenePackToStorage,
+
   };
 }

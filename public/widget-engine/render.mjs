@@ -1,3 +1,5 @@
+import { cssFontStack } from './fonts.mjs';
+import { isHexColor } from './format.mjs';
 import { inSeason } from './timers.mjs';
 import { playbackRule } from './catalog.mjs';
 import { createDisplay, sample } from './display.mjs';
@@ -41,7 +43,7 @@ function updatePulse() {
     highlight.style.opacity = String(0.96 + Math.abs(2 - step) / 50);
   }, theme.motion.hold / 4);
 }
-document.addEventListener('visibilitychange', updatePulse);
+document.addEventListener('visibilitychange', () => { if(config) updatePulse(); });
 
 function notice(text = '') {
   $('aside').textContent = text;
@@ -68,7 +70,13 @@ function animate(enter) {
   if (reduced || effect === 'none') return;
   const from = {
     opacity: 0,
-    transform: effect === 'scale' ? 'scale(.96)' : effect === 'slide' ? 'translateY(-12px)' : 'none',
+    transform: ({
+      scale:'scale(.94)',slide:'translateY(-12px)','slide-up':'translateY(25px)','slide-down':'translateY(-25px)',
+      'slide-left':'translateX(44px)','slide-right':'translateX(-44px)',pop:'scale(.78)', zoom:'scale(1.14)',
+      tilt:'rotate(5deg)',flip:'perspective(600px) rotateX(55deg)',drop:'translateY(-55px)',bounce:'translateY(34px)',
+      elastic:'scale(.82)',swing:'rotate(-12deg)',unfold:'scaleY(.4)'
+    })[effect] || 'none',
+    filter:effect.startsWith('blur')?'blur(12px)':'none',
   };
   const to = { opacity: 1, transform: 'none' };
   return card.animate(enter ? [from, to] : [to, from], {
@@ -134,7 +142,7 @@ function apply(input, enter) {
   stage.className = [c.style, c.shadow, reduced ? 'static' : ''].join(' ');
   stage.style.width = c.width + 'px';
   stage.style.height = c.height + 'px';
-  stage.style.fontFamily = c.font === 'inherit' ? '' : 'Vazirmatn,sans-serif';
+  stage.style.fontFamily = cssFontStack(c.font);
   stage.style.color = resolve(c.textColor, palette.text);
   stage.style.justifyContent = { left: 'flex-end', right: 'flex-start' }[c.anchor] || 'center';
   stage.style.alignItems = { top: 'flex-start', bottom: 'flex-end' }[c.anchor] || 'center';
@@ -163,6 +171,30 @@ function apply(input, enter) {
     pad: c.padding + 'px',
   }))
     stage.style.setProperty('--' + key, value);
+  // Preview and live links use exactly the same document and style values.
+  const grad = (v) => v?.enabled && isHexColor(v.from) && isHexColor(v.to)
+    ? 'linear-gradient('+(Number(v.angle)||0)+'deg,'+v.from+','+v.to+')' : '';
+  const f = c.frame, t=c.typography, layout=c.layout;
+  const outline = f.style !== 'none' && c.style!=='bare';
+  stage.dataset.frame = f.style;
+  stage.dataset.texture = c.texture.style;
+  stage.dataset.model = layout.model;
+  stage.dataset.idle = reduced ? 'none' : c.animation.idle;
+  stage.style.setProperty('--progress',grad(c.progressGradient)||accent);
+  stage.style.setProperty('--texture-opacity',String(c.texture.opacity));
+  stage.style.setProperty('--texture-scale',Math.max(3,Number(c.texture.scale)*9||9)+'px');
+  card.style.backgroundImage = c.style==='bare'?'':grad(c.backgroundGradient);
+  card.style.borderWidth = c.style==='bare'?'':(outline ? f.thickness : c.shape.borderWidth)+'px';
+  card.style.borderColor = outline && isHexColor(f.color) ? f.color : '';
+  card.style.borderStyle = c.style==='bare'?'':(['solid','dashed','dotted','double','none'].includes(c.shape.borderStyle)?c.shape.borderStyle:'solid');
+  card.style.flexDirection = layout.flip ? 'row-reverse' : '';
+  card.style.gap = layout.density==='compact'?'.25em':layout.density==='roomy'?'1em':'';
+  const copy=$('#copy');
+  copy.style.textAlign = ['center','end','start'].includes(t.align)?t.align:'';
+  copy.style.lineHeight = String(Math.max(1, Math.min(2.5,Number(t.lineHeight)||1.5)));
+  copy.style.letterSpacing = (Number(t.letterSpacing)||0)+'px';
+  copy.style.webkitTextStroke = t.outline?'1px currentColor':'';
+  $('strong').style.fontWeight=String(Number(t.weight)||700);
   box?.destroy();
   box = null;
   custom.hidden = !(c.enabled && (c.customCss || c.customJs));

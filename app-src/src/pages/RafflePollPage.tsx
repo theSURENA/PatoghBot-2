@@ -55,6 +55,20 @@ function getAudioContext(): AudioContext | null {
 }
 
 export function RafflePollPage() {
+  useEffect(()=>{
+    const frame=requestAnimationFrame(()=>{
+      try {
+        const poll=sessionStorage.getItem('pb-raffle-target')==='poll';
+        sessionStorage.removeItem('pb-raffle-target');
+        if(poll){
+          const title=document.getElementById('pb-poll-title');
+          title?.focus({preventScroll:true});
+          title?.scrollIntoView({block:'start'});
+        }
+      } catch { /* storage may be disabled */ }
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[]);
   const {
     session, raffle,
     leaderboard,
@@ -794,7 +808,7 @@ export function RafflePollPage() {
           {/* Poll Section (Preserved intact) */}
           <GlassCard className="space-y-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
+              <h2 id="pb-poll-title" tabIndex={-1} className="scroll-mt-28 text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
                 <BarChart2 className="w-4 h-4 text-[var(--accent-ink)]" />
                 نظرسنجی زنده‌ی چت (<Bdi>{poll.command}</Bdi>)
               </h2>

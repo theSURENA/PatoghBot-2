@@ -1,23 +1,40 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PatoghBot Widget Sandbox</title>
-  <link rel="stylesheet" href="./widget.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>پیام پاتوق‌بات | اتاق کنترل استریم</title>
+  <link rel="preload" href="/fonts/Dastkhat-widget.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="./registry.mjs">
+  <link rel="modulepreload" href="./welcome.mjs">
+  <link rel="modulepreload" href="./format.mjs">
+  <link rel="modulepreload" href="./sandbox.js">
+  <link rel="stylesheet" href="./render.css">
+  <script type="module" src="./render.mjs"></script>
 </head>
 <body>
-  <div id="output"></div>
-  <script type="module">
-    import { renderWidget } from './renderer.mjs';
-    const out = document.getElementById('output');
-    renderWidget(out, { kind: 'W00', config: { title: 'پیش‌نمایش زنده ویجت', subtitle: 'یک تم یا مدل چیدمان انتخاب کنید' } });
-    window.addEventListener('message', (event) => {
-      if (event.origin && event.origin !== location.origin) return;
-      if (!event.data || typeof event.data !== 'object') return;
-      if (event.data.seek != null) return;
-      renderWidget(out, event.data);
-    });
-  </script>
+  <main hidden>
+    <section id="card">
+      <i id="highlight" aria-hidden="true"></i>
+      <svg viewBox="0 0 96 96" aria-hidden="true">
+        <defs>
+          <linearGradient id="glow" x2=".3" y2="1">
+            <stop stop-color="#fff" stop-opacity=".75"/><stop offset=".38" stop-color="#fff" stop-opacity=".12"/>
+            <stop offset=".7" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#4a0805" stop-opacity=".4"/>
+          </linearGradient>
+        </defs>
+        <g fill="currentColor" transform="rotate(-10,48,48)">
+          <path id="heart" d="M48 80C40 76 12 59 12 37c0-20 24-27 36-10C60 10 84 17 84 37c0 22-28 39-36 43Z" />
+          <use href="#heart" fill="url(#glow)"/>
+          <path d="M20 36Q22 25 33 25" fill="none" stroke="white" stroke-opacity=".75" stroke-width="4" stroke-linecap="round"/>
+        </g>
+        <path fill="currentColor" d="M69 0q1 10 10 11-9 1-10 11Q68 12 59 11 68 10 69 0M12 60q1 10 10 11-9 1-10 11Q11 72 2 71 11 70 12 60M85 49q1 7 7 8-6 1-7 8-1-7-7-8 6-1 7-8"/>
+      </svg>
+      <div id="copy"><strong dir="auto"></strong><span id="sub" dir="auto"></span><div id="custom" hidden></div></div>
+      <b hidden dir="ltr">TEST</b>
+    </section>
+  </main>
+  <aside role="status">در حال اتصال…</aside>
 </body>
 </html>

@@ -255,7 +255,7 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
           </div>
 
           {/* Live Narrow OBS Dock Preview */}
-          <div className="lg:col-span-5 flex flex-col items-center gap-3">
+          <div className="pb-dock-demo lg:col-span-5 flex flex-col items-center gap-3">
             <div className="flex items-center justify-between w-full text-xs">
               <span className="font-bold text-[var(--text-primary)]">
                 پیش‌نمایش زنده (مناسب داک OBS):
@@ -265,7 +265,8 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
                   <button
                     key={w}
                     type="button"
-                    onClick={() => setPreviewWidth(w as never)}
+                    aria-pressed={effectivePreviewWidth === w}
+                    onClick={() => setPreviewWidth(w)}
                     className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
                       effectivePreviewWidth === w
                         ? 'amber-cta'

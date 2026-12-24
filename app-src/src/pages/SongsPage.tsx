@@ -38,6 +38,25 @@ function TrackInfo({track}:{track:Track}){
     {!!track.duration_sec && track.duration_sec>0 && ' · '+fa(Math.floor(track.duration_sec/60))+' دقیقه و '+fa(track.duration_sec%60)+' ثانیه'}</p></div>
 }
 
+// A silent, local queue to explore ordering without claiming a live player.
+function DemoQueue(){
+  const [items,update]=useState(['آهنگ نمایشی پاتوق','درخواست دوم','درخواست سوم']);
+  const [title,change]=useState('');
+  return <GlassCard className="space-y-4">
+    <h2 className="text-lg font-bold">صف درخواست‌ها</h2>
+    <p>صف آزمایشی است. ترتیب درخواست‌ها را تغییر بده یا یک عنوان به صف اضافه کن. صدایی پخش نمی‌شود.</p>
+    <form className="flex gap-2" onSubmit={e=>{e.preventDefault();if(title.trim()){update(q=>[...q,title.trim()]);change('')}}}>
+      <input className="glass-input min-w-0 flex-1 p-3 rounded-xl" maxLength={90} aria-label="عنوان درخواست" placeholder="عنوان درخواست" value={title} onChange={e=>change(e.target.value)}/>
+      <AmberButton type="submit" disabled={!title.trim()}>افزودن</AmberButton>
+    </form>
+    <ol className="space-y-2">{items.map((item,i)=><li key={i} className="glass-panel rounded-xl p-3 flex gap-2 items-center">
+      <span className="flex-1 min-w-0 break-words">{fa(i+1)} · {item}</span>
+      <GlassButton aria-label={'بالا بردن '+item} disabled={!i} onClick={()=>update(q=>{const next=q.slice();[next[i-1],next[i]]=[next[i],next[i-1]];return next})}><ArrowUp size={18}/></GlassButton>
+      <GlassButton aria-label={'حذف '+item} onClick={()=>update(q=>q.filter((_,j)=>j!==i))}><Trash2 size={18}/></GlassButton>
+    </li>)}</ol>
+  </GlassCard>;
+}
+
 export function SongsPage(){
   const {session,showToast}=usePatogh();
   const [board,set]=useState<Board>();
@@ -115,7 +134,7 @@ export function SongsPage(){
     if(!r.ok||!r.data?.items?.length){showToast(r.error||'نتیجهٔ مطمئنی پیدا نشد؛ نام خواننده را هم بنویسید.','error');return}
     setResults(r.data.items.slice(0,8));
   }
-  if(session.isDemo)return <GlassCard>برای جست‌وجو و پخش آهنگ وارد حساب کانال شوید. بیننده‌ها با «!آهنگ نام آهنگ» درخواست می‌دهند.</GlassCard>;
+  if(session.isDemo){ return <DemoQueue/>; }
   if(!board)return <SurfaceState kind={error?'error':'loading'} title={error||'در حال دریافت صف آهنگ…'} onAction={error?()=>reload(n=>n+1):undefined}/>;
   if(!board.enabled)return <SurfaceState title="صف آهنگ برای این کانال غیرفعال است."/>;
   const {settings,current,queue,paused}=board;

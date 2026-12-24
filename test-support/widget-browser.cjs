@@ -174,7 +174,11 @@ test(
     await source.locator('strong').filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
     await button('کاتالوگ ویجت‌ها').click();
-    assert.equal(await studio.locator('[data-widget]').count(), 58);
+    const available = await studio.locator('[data-widget]').evaluateAll(nodes=>nodes.map(el=>el.dataset.widget));
+    assert.equal(available.length,57);
+    assert.equal(new Set(available).size,57);
+    assert.ok(!available.includes('W17e')); // Retired, existing URLs remain readable.
+    for (const id of ['W00','W01','W05','W09','W17a','scene']) assert.ok(available.includes(id));
     await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('الات');
     assert(await studio.locator('[data-widget=W01]').isVisible());
     await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('');

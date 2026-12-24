@@ -17,7 +17,21 @@ import { WidgetsPage } from '../src/pages/WidgetsPage';
 import { SongsPage } from '../src/pages/SongsPage';
 import { TelegramMiniAppPage } from '../src/pages/TelegramMiniAppPage';
 
+import { AdminPanelPage } from '../src/pages/AdminPanelPage';
+import { DockBuilder } from '../src/pages/DockBuilder';
+import { ModeratorsPage } from '../src/pages/ModeratorsPage';
+import { SettingsPage } from '../src/pages/SettingsPage';
+import { TelegramPage } from '../src/pages/TelegramPage';
+import { SupportGuidePage } from '../src/pages/SupportGuidePage';
+import { BillingPage } from '../src/pages/BillingPage';
+import { ReportsPage } from '../src/pages/ReportsPage';
+import { GifDonationsPage } from '../src/pages/GifDonationsPage';
+import { PointsShopPage } from '../src/pages/PointsShopPage';
+import { Raids } from '../src/pages/StreamTools';
+
 const pages = {
+  AdminPanelPage, DockBuilder, ModeratorsPage, SettingsPage, TelegramPage, SupportGuidePage,
+  BillingPage, ReportsPage, GifDonationsPage, PointsShopPage, Raids,
   LiveSongs, WidgetStudio,
   CommandsPage,
   TimersPage,

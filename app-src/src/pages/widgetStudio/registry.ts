@@ -23,17 +23,17 @@ export {
   EXIT_ANIMS,
   IDLE_ANIMS,
   PARTICLE_TEXTURES,
-} from '../../../../public/widget-engine/decor.mjs';
-export { modelsFor, defaultModelFor, normalizeModel } from '../../../../public/widget-engine/models.mjs';
+} from './design/decor.mjs';
+export { modelsFor, defaultModelFor, normalizeModel } from './design/models.mjs';
 export {
-  families,
   ALL_THEMES,
   ALL_SKINS,
   getTheme,
   getSkin,
   applyThemeToConfig,
   applySkinToConfig,
-} from '../../../../public/widget-engine/themes.mjs';
+} from './design/themes.mjs';
+export { families } from '../../../../public/widget-engine/themes.mjs';
 export { options, alerts, ruleFields } from '../../../../public/widget-engine/catalog.mjs';
 export { chime, playSound, SOUND_DEFS, SOUND_PACKS } from '../../../../public/widget-engine/audio.mjs';
 
@@ -238,6 +238,7 @@ export type Snapshot = Status & {
 };
 type Geometry = { x: number; y: number; w: number; h: number; angle: number; opacity: number };
 export type Layer = {
+  preset?: boolean;
   angle?: number;
   opacity?: number;
   other?: Geometry;

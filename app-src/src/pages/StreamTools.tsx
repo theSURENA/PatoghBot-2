@@ -16,6 +16,13 @@ function useBoard() {
   const [refreshing,setRefreshing]=useState(false);
   const seq=React.useRef(0);
   const read=React.useCallback(async()=>{
+    if (session.isDemo) {
+      set({stale:false,checked_at:null,items:[
+        {slug:'demo_streamer_1',title:'پخش آزمایشی اول',category:'گفت‌وگو',viewers:96,pro:false,avatar:null,thumbnail:null},
+        {slug:'demo_streamer_2',title:'پخش آزمایشی دوم',category:'بازی',viewers:48,pro:false,avatar:null,thumbnail:null},
+      ]});
+      return;
+    }
     setRefreshing(true);
     const count=++seq.current;
     const res=await requestApi<Board>('/api/raids',{cache:'no-store'});
@@ -23,10 +30,10 @@ function useBoard() {
     setRefreshing(false);
     if(res.ok && res.data){set(res.data);fail('')}
     else fail(res.error || 'دریافت اطلاعات انجام نشد.');
-  },[]);
+  },[session.isDemo]);
   useEffect(()=>{
-    if(session.isDemo) return;
     void read();
+    if(session.isDemo) return;
     const timer=setInterval(()=>{if(!document.hidden) void read()},15000);
     const onFocus=()=>{if(!document.hidden) void read()};
     window.addEventListener('focus',onFocus);
@@ -58,7 +65,6 @@ export function Raids(){
   const [selected,choose]=useState('');
   const [search,filter]=useState('');
   const [copied,copy]=useState(false);
-  if(session.isDemo) return <GlassCard>فهرست زندهٔ استریمرها برای صاحب کانال فعال است.</GlassCard>;
   if(state || !data) return state;
   const categories=[...new Set(data.items.map(d=>d.category).filter(Boolean) as string[])].sort();
   const visible=data.items
@@ -76,6 +82,7 @@ export function Raids(){
   return <div className="space-y-5 text-sm leading-8">
     <GlassCard className="space-y-2">
       <h2 className="font-bold">رید و استریمرها</h2>
+      {session.isDemo && <p role="status">کانال‌های این پیش‌نمایش ساختگی هستند و فرمان رید اجرا نمی‌شود.</p>}
       <p className="text-[var(--text-secondary)]">مقصد را از پخش‌های فارسی زنده انتخاب کنید؛ فهرست هر ۱۵ ثانیه خودش به‌روز می‌شود. اجرای رید فقط با فرمان چتِ صاحب کانال ممکن است و API رسمی برای آن نیست، پس دکمهٔ زیر فرمان را کپی و چت را باز می‌کند تا فقط پیست و Enter بزنید. حداقل ۵ بیننده لازم است.</p>
     </GlassCard>
     {selected && <GlassCard className="grid md:grid-cols-2 gap-4">
@@ -85,16 +92,16 @@ export function Raids(){
         {(!current || data.stale) && <SurfaceState compact kind="error" title="زنده بودن این مقصد دیگر تأیید نمی‌شود."/>}
         <code dir="ltr" className="block glass-panel p-3 text-left select-all">{command}</code>
         <div className="flex gap-2 flex-wrap">
-          <AmberButton disabled={!current || data.stale} onClick={async()=>{
+          <AmberButton disabled={session.isDemo || !current || data.stale} onClick={async()=>{
             if(await copyCommand()) window.open(chat,'_blank','noopener,noreferrer');
           }}>{copied?'کپی شد؛ در چت پیست کنید':'کپی فرمان و باز کردن چت'}</AmberButton>
-          <GlassButton disabled={!current || data.stale} onClick={copyCommand}>فقط کپی فرمان</GlassButton>
+          <GlassButton disabled={session.isDemo || !current || data.stale} onClick={copyCommand}>فقط کپی فرمان</GlassButton>
           <GlassButton onClick={()=>choose('')}>بازگشت به فهرست</GlassButton>
         </div>
         <p className="text-xs text-[var(--text-secondary)]">یا همین‌جا در چت رسمی کانال پیست کنید و تأیید رید را بزنید.</p>
       </div>
-      <iframe title="چت رسمی کانال برای رید" className="w-full rounded-2xl h-[48dvh] min-h-72 bg-black"
-        referrerPolicy="no-referrer" src={chat}/>
+      {!session.isDemo && <iframe title="چت رسمی کانال برای رید" className="w-full rounded-2xl h-[48dvh] min-h-72 bg-black"
+        referrerPolicy="no-referrer" src={chat}/>}
     </GlassCard>}
     <div className="flex gap-3 flex-wrap items-center">
       <h2 className="font-bold">پخش‌های فارسی زنده · {fa(visible.length)}</h2>

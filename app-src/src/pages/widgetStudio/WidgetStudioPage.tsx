@@ -46,6 +46,8 @@ import { Gallery, Special, Transfer } from './Catalog';
 import { AppearancePanel } from './AppearancePanel';
 import { Scene } from './Scene';
 import './studio.css';
+import { QuickSetup, packDraft } from './QuickSetup';
+import type { ScenePack } from './scenePacks';
 
 type Studio = ReturnType<typeof useStudio>;
 const tabs = [
@@ -199,7 +201,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
         <label>
           منطقهٔ زمانی
           <select dir="ltr" value={c.timeZone} onChange={(e) => edit({ timeZone: e.target.value })}>
-            {[...new Set([c.timeZone, 'Asia/Tehran', 'UTC', ...Intl.supportedValuesOf('timeZone')])].map(
+            {[...new Set([c.timeZone, 'Asia/Tehran', 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])].map(
               (zone) => (
                 <option key={zone}>{zone}</option>
               ),
@@ -286,7 +288,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
                   title={sd.feeling}
                   onClick={() => {
                     playSound(sd.id, soundCfg.volume ?? 0.6);
-                    edit({ options: { ...(c.options || {}), sound: sd.id } });
+                    edit({sound:{...soundCfg, pack:soundCfg.pack, cue:sd.id} as Config['sound']});
                   }}
                 >
                   <Volume2 size={12} /> {sd.nameFa}
@@ -363,7 +365,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
       <p>
         تست روی استریم با نشان <bdi>TEST</bdi> سه ثانیه نمایش داده می‌شود و در آمار کانال نمی‌آید.
       </p>
-      <button className="ws-button ws-test" disabled={s.demo || !s.document?.config.enabled} onClick={s.test}>
+      <button className="ws-button ws-test" disabled={s.demo || s.dirty || s.busy || !s.document?.config.enabled} onClick={s.test}>
         <Radio />
         تست روی استریم
       </button>
@@ -512,19 +514,32 @@ export default function WidgetStudioPage() {
     return registry.has(id) ? id : 'W00';
   };
   const [kind, choose] = useState(initial);
-  function select(id: string) {
+  const [pending, setPending] = useState<ScenePack>();
+  const {session} = usePatogh();
+  function select(id: string, pack?:ScenePack) {
+    setPending(pack);
     const u = new URL(location.href);
     u.hash = '/widgets?source=' + id;
     history.replaceState(history.state, '', u);
     choose(id);
   }
-  return <Editor key={kind} kind={kind} select={select} />;
+  return <Editor key={session.channel+':'+kind} kind={kind} select={select} pending={pending} clear={()=>setPending(undefined)} />;
 }
-function Editor({ kind, select }: { kind: string; select: (id: string) => void }) {
+function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,pack?:ScenePack)=>void; pending?:ScenePack; clear:()=>void}) {
   const s = useStudio(kind),
     { widget, defaults } = s,
     { showToast } = usePatogh();
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(['W00','W01','W05','W09','W17a'].includes(kind) ? -1 : 0);
+  const applied=useRef(false);
+  useEffect(()=>{
+    if(!pending || applied.current || (!s.demo&&!s.document) || s.document?.deletedAt) return;
+    applied.current=true;
+    if(!s.conflict && (!(s.dirty || s.draft.layers?.length) ||
+      confirm('پک را به جای چیدمان فعلی در پیش‌نمایش باز کنیم؟ تا پیش از ذخیره، پخش تغییری نمی‌کند.'))) {
+      s.edit(packDraft(pending));
+    }
+    clear();
+  },[pending,s.document,s.demo]);
   const [dialog, setDialog] = useState('');
   const close = () => setDialog('');
   const c = s.draft,
@@ -577,6 +592,7 @@ function Editor({ kind, select }: { kind: string; select: (id: string) => void }
   if (s.document?.deletedAt)
     return (
       <div className="widget-studio ws-panel">
+        <Gallery studio={s} select={select} />
         <h2>{widget.title} حذف شده است.</h2>
         <p>تا ۳۰ روز فرصت دارید تنظیمات و لینک قبلی را بازیابی کنید.</p>
         <button className="ws-button ws-primary" onClick={s.toggleDelete}>
@@ -587,15 +603,17 @@ function Editor({ kind, select }: { kind: string; select: (id: string) => void }
   return (
     <div dir="rtl" className="widget-studio">
       <Gallery studio={s} select={select} />
+      <div className="ws-journey" aria-live="polite">
+        <span>۱ · {widget.title}</span>
+        <span data-current={s.dirty||s.demo}>۲ · {s.demo?'تمرین در نسخهٔ نمایشی':s.dirty?'پیش‌نمایش و ذخیره':'بررسی ظاهر'}</span>
+        <span data-current={!s.dirty&&!s.demo}>۳ · {state?.connected?'متصل به پخش':'نصب در نرم‌افزار پخش'}</span>
+      </div>
       {title}
       <div className="ws-layout">
         <Preview studio={s} />
         <section className="ws-settings ws-panel">
           <div className="ws-line">
-            <h3>
-              <SlidersHorizontal />
-              تنظیمات ویجت
-            </h3>
+            <h3><SlidersHorizontal/> {tab===-1?'ساخت سریع':'تنظیمات ویجت'}</h3>
             <div className="ws-actions">
               <button title="واگرد" aria-label="واگرد" disabled={!s.canUndo} onClick={() => s.undo()}>
                 <Undo2 />
@@ -611,6 +629,7 @@ function Editor({ kind, select }: { kind: string; select: (id: string) => void }
             </div>
           </div>
           <nav aria-label="تنظیمات ویجت">
+            {kind!=='scene'&&<button aria-pressed={tab===-1} onClick={()=>setTab(-1)}>ساده</button>}
             {tabs.map(([name, Icon], i) => (
               <button key={name} aria-pressed={i === tab} onClick={() => setTab(i)}>
                 <Icon />
@@ -619,7 +638,7 @@ function Editor({ kind, select }: { kind: string; select: (id: string) => void }
             ))}
           </nav>
           <fieldset disabled={s.busy} className="ws-fields">
-            <Controls studio={s} tab={tab} />
+            {tab===-1?<QuickSetup studio={s} advanced={()=>setTab(0)}/>:<Controls studio={s} tab={tab} />}
           </fieldset>
           <div className="ws-bottom">
             <Toggle
@@ -698,15 +717,18 @@ function Editor({ kind, select }: { kind: string; select: (id: string) => void }
             </button>
           </div>
           <div className="ws-actions">
-            <button className="ws-button ws-primary" disabled={s.demo} onClick={() => s.copy()}>
+            <button className="ws-button ws-primary" disabled={s.demo || s.dirty || s.busy || !!s.conflict} onClick={() => s.copy()}>
               <Copy />
               کپی لینک خصوصی
             </button>
-            <button className="ws-button" disabled={s.demo || !active.enabled} onClick={s.test}>
+            <button className="ws-button" disabled={s.demo || s.dirty || s.busy || !active.enabled} onClick={s.test}>
               <Radio />
               تست روی استریم
             </button>
           </div>
+          <p>{s.demo?'در نسخهٔ نمایشی می‌تونی ظاهر رو امتحان کنی. لینک خصوصی بعد از ورود ساخته می‌شه.':
+            s.dirty?'اول تغییرات را ذخیره کن تا خروجی با پیش‌نمایش یکی باشد.':
+            'در OBS از بخش Sources روی + بزن، Browser را انتخاب کن و لینک را در URL بگذار. لینک را فقط در نرم‌افزار پخش استفاده کن.'}</p>
           {s.document?.hasLink && !s.document.copyable && (
             <p>کپی دوباره در این سرور ممکن نیست. لینک را در منبع مرورگر نگه دارید.</p>
           )}
