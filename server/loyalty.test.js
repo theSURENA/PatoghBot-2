@@ -35,23 +35,25 @@ test('watch tickets accrue every ten active-chat minutes, not immediately or whi
   }
   let user = db.prepare('SELECT watch_tickets, watch_progress_ms FROM users WHERE channel_id = ? AND kick_user_id = ?').get(101, 202);
   assert.deepEqual(user, { watch_tickets: 1, watch_progress_ms: 0 });
-  assert.deepEqual(db.prepare("SELECT COUNT(*) AS count, SUM(delta) AS earned FROM point_transactions WHERE channel_id = ? AND kick_user_id = ? AND type = 'earn'").get(101, 202), { count: 6, earned: 6 });
-  assert.equal(db.prepare('SELECT experience FROM users WHERE channel_id = ? AND kick_user_id = ?').get(101, 202).experience, 6);
+  assert.deepEqual(db.prepare("SELECT COUNT(*) AS count, SUM(delta) AS earned FROM point_transactions WHERE channel_id = ? AND kick_user_id = ? AND type = 'presence'").get(101, 202), { count: 2, earned: 10 });
+  // A burst of messages must not double-credit presence as per-message coins.
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM point_transactions WHERE channel_id=101 AND kick_user_id=202 AND type='earn'").get().n, 0);
+  assert.equal(db.prepare('SELECT experience FROM users WHERE channel_id = ? AND kick_user_id = ?').get(101, 202).experience, 10);
 
   stream.setState(101, { is_live: false });
   clock += 60 * 60e3;
   await send('watch-offline');
   user = db.prepare('SELECT watch_tickets, watch_progress_ms FROM users WHERE channel_id = ? AND kick_user_id = ?').get(101, 202);
   assert.deepEqual(user, { watch_tickets: 1, watch_progress_ms: 0 });
-  assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(101, 202).points, 6);
-  assert.equal(db.prepare('SELECT experience FROM users WHERE channel_id = ? AND kick_user_id = ?').get(101, 202).experience, 6);
+  assert.equal(db.prepare('SELECT points FROM users WHERE channel_id = ? AND kick_user_id = ?').get(101, 202).points, 10);
+  assert.equal(db.prepare('SELECT experience FROM users WHERE channel_id = ? AND kick_user_id = ?').get(101, 202).experience, 10);
   assert.equal(db.prepare('SELECT streak_days FROM users WHERE channel_id = ? AND kick_user_id = ?').get(101, 202).streak_days, 1);
 
   clock += 2 * 86400e3;
   stream.setState(101, { is_live: true, started_at: clock });
   await send('watch-next-stream');
   const resumed = db.prepare('SELECT points, experience, streak_days, streak_day FROM users WHERE channel_id = ? AND kick_user_id = ?').get(101, 202);
-  assert.deepEqual(resumed, { points: 7, experience: 7, streak_days: 2, streak_day: dayKey(clock) });
+  assert.deepEqual(resumed, { points: 15, experience: 15, streak_days: 2, streak_day: dayKey(clock) });
 
   stream.setState(101, { is_live: false });
   clock += 86400e3;

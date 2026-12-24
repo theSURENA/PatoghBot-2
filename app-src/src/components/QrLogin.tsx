@@ -114,7 +114,7 @@ export function QrLogin({code}: {code?: string}) {
           // 10 minutes: the OAuth round-trip must not outlive the return
           // cookie (the code itself is extended server-side on page open).
           document.cookie = 'pb_qr_return=' + encodeURIComponent('/qr.html?code=' + code) + '; Path=/; Max-Age=600; SameSite=Lax';
-        }}>ورود با حساب Kick و بررسی دسترسی‌ها</a>}
+        }}>ورود با حساب کانال و بررسی دسترسی‌ها</a>}
     </> : <>
       <p>با دوربین گوشی اسکن کنید و کد را پیش از تأیید تطبیق دهید. کد هر دو دقیقه خودکار تازه می‌شود.</p>
       {ticket && <><img alt="کد ورود با گوشی" className="p-2 bg-white rounded-xl" src={ticket.qr} width="216"/>

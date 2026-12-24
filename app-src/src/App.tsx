@@ -83,7 +83,12 @@ function AppRouter() {
   }
 
   if(page==='miniapp'){
-    if(!miniSession.channel || !hasActiveSession || !session.authenticated || session.isDemo)
+    // Only the in-site preview can use sample data. Native entry points must
+    // never fall back to a stale browser demo after Telegram rejects a launch.
+    const preview=location.pathname==='/app/' && location.hash==='#/miniapp?preview=1'
+      && !miniSession.init && !miniSession.error && !window.Telegram?.WebApp?.initData
+      && window.localStorage.getItem('patogh_demo_session')==='1';
+    if((session.isDemo && !preview) || (!session.isDemo && (!miniSession.channel || !hasActiveSession || !session.authenticated)))
       return <div className="studio-mini studio-wait" dir="rtl"><SurfaceState kind={miniSession.error?'error':'empty'}
         title={miniSession.error || 'اتصال تلگرام لازم است'} onAction={()=>location.reload()}>
         در سایت از بخش اتصال‌ها، تلگرام را به کانال وصل کنید. سپس «اتاق کنترل» را از داخل ربات باز کنید.

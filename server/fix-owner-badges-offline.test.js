@@ -87,7 +87,8 @@ test('Persian chat command resolves first eligible audio result and queues the n
     if(!String(url).includes('api.audius.co/v1/tracks/search'))return previous(url,options);
     const id=++count;
     return {ok:true,json:async()=>({data:[{id:'tooLong',title:'طولانی',duration:5000,is_streamable:true},
-      {id:'offline'+id,title:'قطعه '+id,duration:180,is_streamable:true}]})};
+      {id:'unrelated'+id,title:'نام نامرتبط',duration:180,is_streamable:true},
+      {id:'offline'+id,title:'موسیقی آزمایشی '+id,duration:180,is_streamable:true}]})};
   };
   updateSettings(C,{song:{mode:'site',user_cooldown_sec:0}});
   for(const id of [42,43])await bot.runCommand(C,{id,username:'fixture_pb_'+id,badges:[]},'!آهنگ موسیقی آزمایشی');

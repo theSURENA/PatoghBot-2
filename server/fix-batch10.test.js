@@ -31,7 +31,8 @@ const DAY = 86400e3;
 const don = db.prepare('INSERT INTO donations (channel_id, external_id, donor, amount, message, created_at) VALUES (?, ?, ?, ?, ?, ?)');
 don.run(C, 'd1', 'Alpha', 100000, 'hello', now - 1 * DAY);
 don.run(C, 'd2', 'alpha', 50000, '', now - 2 * DAY);
-don.run(C, 'd3', 'Beta', 300000, 'big', now - 3 * DAY);
+// Keep the highest current-month donation inside the Jalali month, including days 1–3.
+don.run(C, 'd3', 'Beta', 300000, 'big', now);
 don.run(C, 'd4', 'Gamma', 20000, '', now - 40 * DAY);
 don.run(C, 'd5', 'Delta', 900000, 'old', now - 90 * DAY);
 db.prepare('INSERT INTO events (channel_id, type, username, amount, created_at) VALUES (?, ?, ?, ?, ?)')

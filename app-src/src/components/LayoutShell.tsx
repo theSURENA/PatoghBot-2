@@ -101,6 +101,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'connections', label: 'اتصال‌ها', icon: Link2 },
       { id: 'reports', label: 'گزارش‌ها', icon: BarChart3 },
+      { id: 'moderators', label: 'مدیران کانال', icon: ShieldAlert },
       { id: 'settings', label: 'تنظیمات', icon: Settings },
       { id: 'billing', label: 'تعرفه‌ها و اشتراک', icon: CreditCard },
       { id: 'support', label: 'راهنما و پشتیبانی', icon: HelpCircle },
@@ -210,7 +211,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   title={isCompact ? item.label : undefined}
                   aria-label={isCompact ? item.label : undefined}
-                  onClick={() => setPage(item.id)}
+                  onClick={() => {setPage(item.id);setMobileMenuOpen(false)}}
                   className={`relative w-full flex items-center rounded-xl text-xs font-semibold transition-colors ${
                     isCompact ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2'
                   } ${
@@ -243,7 +244,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="studio-shell min-h-screen flex flex-col lg:flex-row">
+    <div className="studio-shell min-h-screen flex flex-col lg:flex-row" data-page={page}>
       {/* Right Collapsible Grouped RTL Sidebar */}
       <aside
         className={`studio-sidebar hidden lg:flex lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-screen border-l border-[var(--border-subtle)] bg-[var(--bg-glass)] z-30 ${
@@ -431,7 +432,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               >
                 <Menu className="w-4 h-4" />
               </button>
-              <div className="min-w-0 flex items-center gap-1.5">
+              <div className="pb-heading min-w-0 flex items-center gap-1.5">
                 {currentGroup && (
                   <span className="hidden md:inline text-[11px] font-semibold text-[var(--text-muted)] shrink-0">
                     {currentGroup.label} /
@@ -440,17 +441,17 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 <h1 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate">
                   {pageTitle}
                 </h1>
+                {session.isDemo && (
+                  <span className="studio-badge" data-tone="accent">
+                    نمایشی
+                  </span>
+                )}
+                {session.role === 'moderator' && (
+                  <span className="studio-badge" data-tone="accent">
+                    مادریتور · <Bdi>{session.channel}</Bdi>
+                  </span>
+                )}
               </div>
-              {session.isDemo && (
-                <span className="hidden sm:inline-flex studio-badge" data-tone="accent">
-                  نمایشی
-                </span>
-              )}
-              {session.role === 'moderator' && (
-                <span className="hidden sm:inline-flex studio-badge" data-tone="accent">
-                  مادریتور · <Bdi>{session.channel}</Bdi>
-                </span>
-              )}
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -458,7 +459,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setPage('connections')}
-                  className="studio-badge cursor-pointer"
+                  className="studio-badge cursor-pointer" aria-label="خطای اتصال"
                   data-tone="danger"
                 >
                   <AlertTriangle className="w-3.5 h-3.5" />
@@ -552,7 +553,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="glass-btn w-9 h-9 rounded-full flex items-center justify-center"
+                className="pb-theme-shortcut glass-btn w-9 h-9 rounded-full flex items-center justify-center"
                 aria-label="تغییر تم"
               >
                 {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -609,6 +610,10 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                         </div>
                       </div>
 
+                      <button type="button" onClick={toggleTheme} className="pb-theme-in-menu items-center gap-2 w-full rounded-xl px-3 py-3">
+                        {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                        {theme === 'dark' ? 'تم روشن' : 'تم تیره'}
+                      </button>
                       <ChannelPicker />
 
                       <button
@@ -720,7 +725,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
             {children}
           </motion.div>
           <footer className="max-w-7xl mx-auto mt-8 pt-4 border-t border-[var(--border-subtle)] text-center text-[11px] text-[var(--text-muted)]">
-            © {new Date().getFullYear().toLocaleString('fa-IR', { useGrouping: false })} تیم پاتوق‌بات
+            © {new Date().getFullYear().toLocaleString('fa-IR', { useGrouping: false })} تیم پاتوق‌بات (PatoghBot Team)
             (PatoghBot Team) · همهٔ حقوق محفوظ است.
           </footer>
         </main>
@@ -735,7 +740,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
         {[
           { id: 'cockpit' as AppPage, label: 'اتاق کنترل', icon: MessageSquare },
           { id: 'dashboard' as AppPage, label: 'داشبورد', icon: LayoutDashboard },
-          { id: 'commands' as AppPage, label: 'دستورها', icon: Terminal },
+          { id: 'widgets' as AppPage, label: 'ویجت‌ها', icon: Layers },
           { id: 'donations' as AppPage, label: 'دونیت', icon: HeartHandshake },
         ].map((item) => {
           const Icon = item.icon;
@@ -743,8 +748,9 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           return (
             <button
               key={item.id}
+              aria-current={active ? "page" : undefined}
               type="button"
-              onClick={() => setPage(item.id)}
+              onClick={() => {setPage(item.id);setMobileMenuOpen(false)}}
               className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold transition-colors ${
                 active
                   ? 'text-[var(--accent-ink)] bg-[var(--accent-soft)]'

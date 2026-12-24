@@ -506,13 +506,15 @@ function Workspace() {
 }
 export default function Automations() {
   const { session } = usePatogh();
-  if (session.isDemo) return <p>برای اجرای خودکار روی رویداد واقعی وارد کانال شوید.</p>;
-  if (session.role === 'moderator')
+  if (!session.isDemo && session.role === 'moderator')
     return (
       <>
         <p className="mb-4">ویرایش فلوها و کلیدها در اختیار صاحب کانال است.</p>
         <ManualFlows dashboard />
       </>
     );
-  return <Workspace key={session.channel} />;
+  return <>
+    {session.isDemo && <p className="mb-4">تغییرات آزمایشی هستند و رویدادی برای کانال ارسال نمی‌شود.</p>}
+    <Workspace key={session.isDemo?'demo':session.channel} />
+  </>;
 }

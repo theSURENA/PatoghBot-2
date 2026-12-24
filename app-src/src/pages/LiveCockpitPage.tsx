@@ -1,3 +1,5 @@
+import {LiveStrip, GoalDial} from '../components/StudioSignals';
+import {Activity, Focus, PanelsLeftRight, PanelsTopLeft, Vote, UserRoundPlus} from 'lucide-react';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -49,7 +51,7 @@ import { LivePulse } from '../components/ui/LivePulse';
 
 import { Badges, BadgePicker } from '../components/chat/Badges';
 import { DockDialog } from './DockBuilder';
-import StreamStatus from './obs/StreamStatus';
+import StreamStatus from './obs/StreamStatus.tsx';
 import { useCategories } from '../data/useCategories';
 
 function EventTime({at, timestamp}: {at?:number;timestamp:string}) {
@@ -311,18 +313,226 @@ export function LiveCockpitPage() {
     setNewQuickCmd('');
   };
 
-  const goalPct = Math.min(
-    100,
-    Math.round((donationGoal.currentAmount / Math.max(1, donationGoal.targetAmount)) * 100)
-  );
+  const [editingStream,showStream]=useState(false);
+  const [mobileView,view]=useState<'chat'|'tools'>('chat');
+  const [focus,focusChat]=useState(false);
+  const [swap,swapColumns]=useState(()=>{try{return localStorage.getItem('patogh:chat-left')==='1'}catch{return false}});
+  useEffect(()=>{
+    const back=(e:KeyboardEvent)=>{
+      if(e.key!=='Escape'||e.defaultPrevented||document.querySelector('dialog[open]'))return;
+      if(emotesOpen)setEmotesOpen(false);
+      else if(editingStream)showStream(false);
+      else focusChat(false);
+    };
+    window.addEventListener('keydown',back);
+    return ()=>window.removeEventListener('keydown',back);
+  },[editingStream,emotesOpen]);
 
   return (
-    <div className="studio-room grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+    <div className="studio-room pb-live" data-focus={focus} data-order={swap?'left':'right'} data-panel={mobileView}>
+      <div className="pb-room-bar">
+        <div className="pb-room-switch">
+          <button aria-pressed={mobileView==='chat'} onClick={()=>view('chat')}>چت زنده</button>
+          <button aria-pressed={mobileView==='tools'} onClick={()=>{view('tools');focusChat(false)}}>رویدادها و ابزارها</button>
+        </div>
+        {session.role==='streamer' && !focus && <div className="pb-build-dock"><DockDialog/></div>}
+        <button aria-pressed={swap} className="pb-swap" onClick={()=>{
+          swapColumns(!swap);try{localStorage.setItem('patogh:chat-left',swap?'0':'1')}catch{}
+        }}><PanelsLeftRight size={17}/>جابه‌جایی ستون‌ها</button>
+        <button aria-pressed={focus} onClick={()=>{focusChat(!focus);view('chat');showStream(false)}}>
+          <Focus size={17}/>{focus?'خروج از تمرکز':'تمرکز روی چت'}</button>
+      </div>
+      {!focus&&<LiveStrip open={editingStream} edit={()=>showStream(v=>!v)}/>}
       {!session.isDemo && !backendReachable && (
-        <div className="xl:col-span-12">
+        <div className="pb-full">
           <SurfaceState compact kind="error" title="ارتباط با چت قطع شد. دوباره تلاش می‌کنیم." />
         </div>
       )}
+        {/* Stream Live Controls */}
+        {editingStream&&<GlassCard className="pb-meta space-y-3.5">
+          {/* Viewers/live/uptime live ONLY in the status card above for a
+              real streamer; demo/moderator have no such card, so they get
+              this one compact line instead of a second copy. */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-extrabold text-[var(--text-primary)]">عنوان و دسته‌ی استریم</span>
+            {(session.isDemo || session.role !== 'streamer') && (
+              <span className="inline-flex items-center gap-2 text-[11px] text-[var(--text-muted)] tabular-nums">
+                <Eye className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                {streamMeta.isLive
+                  ? `${formatFaNumber(streamMeta.viewers)} بیننده · ${formatDurationMinutes(streamMeta.uptimeMinutes)}`
+                  : 'آفلاین'}
+                {session.isDemo && (
+                  <button type="button" onClick={toggleStreamLive} className="glass-btn px-2.5 py-0.5 rounded-full font-bold">
+                    {streamMeta.isLive ? 'پایان پیش‌نمایش پخش' : 'شروع پیش‌نمایش پخش'}
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
+
+          <div className="space-y-2.5">
+            <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
+              عنوان استریم
+            </label>
+            <input
+              type="text"
+              maxLength={140} value={streamTitleDraft}
+              onChange={(e) => {
+                setStreamTitleDraft(e.target.value);
+                setMetaFeedback(null);
+              }}
+              placeholder="عنوان استریم را بنویسید..."
+              className="glass-input w-full rounded-xl px-3 py-2 text-xs"
+            />
+
+            <div className="space-y-1.5 relative" ref={catPickerRef}>
+              <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
+                جست‌وجو و انتخاب دسته‌ی بازی (فارسی یا انگلیسی)
+              </label>
+              <div className="flex items-center gap-2">
+                {selectedCategoryObj ? (
+                  <CategoryCoverArt cat={selectedCategoryObj} />
+                ) : (
+                  <div className="w-10 h-12 rounded-lg glass-panel flex items-center justify-center shrink-0">
+                    <Gamepad2 className="w-4 h-4 text-[var(--accent-ink)]" />
+                  </div>
+                )}
+
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={streamCatDraft}
+                    onFocus={() => setCatDropdownOpen(true)}
+                    onKeyDown={e => {
+                      if (e.key === 'Escape' && catDropdownOpen) {
+                        e.preventDefault();
+                        setCatDropdownOpen(false);
+                      }
+                    }}
+                    onChange={(e) => {
+                      setStreamCatDraft(e.target.value);
+                      setCatDropdownOpen(true);
+                      setMetaFeedback(null);
+                    }}
+                    placeholder="مثلاً: کانتر، گپ‌وگفت، Valorant..."
+                    className="glass-input w-full rounded-xl pr-8 pl-3 py-2.5 text-xs"
+                  />
+                </div>
+              </div>
+
+              {catDropdownOpen && (
+                <div className="relative mt-1.5 glass-card p-2 max-h-64 overflow-y-auto space-y-1 shadow-2xl border border-[var(--accent-border)]">
+                  <button type="button" className="text-xs p-1" onClick={() => setCatDropdownOpen(false)}>بستن فهرست</button>
+                  {matchingCategories.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-xs text-[var(--text-muted)]">
+                      {hint}
+                    </div>
+                  ) : (
+                    matchingCategories.map((cat) => {
+                      const active = cat.name.toLowerCase() === streamCatDraft.trim().toLowerCase();
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => {
+                            setStreamCatDraft(cat.name);
+                            setCatDropdownOpen(false);
+                            setConfirmMetaOpen(true);
+                            setMetaFeedback(null);
+                          }}
+                          className={`w-full rounded-xl p-2 flex items-center justify-between gap-2.5 text-right transition-colors ${
+                            active
+                              ? 'bg-[var(--accent-soft)] border border-[var(--accent-border)]'
+                              : 'hover:bg-[var(--bg-elevated)]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <CategoryCoverArt cat={cat} />
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                                <Bdi>{cat.name}</Bdi>
+                              </div>
+                              <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                                {cat.faName} · {cat.tag}
+                              </div>
+                            </div>
+                          </div>
+                          {active && <Check className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />}
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+
+            {!confirmMetaOpen ? (
+              <AmberButton
+                onClick={() => {
+                  if (!streamTitleDraft.trim()) {
+                    setMetaFeedback({
+                      kind: 'error',
+                      text: 'عنوان استریم نمی‌تواند خالی باشد.',
+                    });
+                    return;
+                  }
+                  setCatDropdownOpen(false);
+                  setMetaFeedback(null);
+                  setConfirmMetaOpen(true);
+                }}
+                className="w-full min-h-[38px] text-xs"
+              >
+                بررسی و اعمال عنوان و دسته
+              </AmberButton>
+            ) : (
+              <div className="rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] p-3 space-y-2 text-xs">
+                <div className="font-bold text-[var(--accent-ink)]">
+                  تأیید اعمال تغییرات روی کانال زنده:
+                </div>
+                <div className="text-[11px] text-[var(--text-primary)] space-y-0.5">
+                  <div className="truncate">عنوان: {streamTitleDraft}</div>
+                  <div>
+                    دسته: <Bdi className="font-bold">{streamCatDraft}</Bdi>
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <AmberButton
+                    onClick={() => void applyStreamMeta()}
+                    className="flex-1 min-h-[32px] py-1 text-[11px]"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    تأیید و اعمال
+                  </AmberButton>
+                  <GlassButton
+                    onClick={() => setConfirmMetaOpen(false)}
+                    className="min-h-[32px] px-3 py-1 text-[11px]"
+                  >
+                    انصراف
+                  </GlassButton>
+                </div>
+              </div>
+            )}
+
+            {metaFeedback && (
+              <div
+                className={`rounded-xl px-3 py-2 text-[11px] font-semibold flex items-center gap-2 ${
+                  metaFeedback.kind === 'success'
+                    ? 'bg-[var(--success-soft)] border border-[var(--success-border)] text-[var(--success)]'
+                    : 'bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[var(--danger)]'
+                }`}
+              >
+                {metaFeedback.kind === 'success' ? (
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <XCircle className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{metaFeedback.text}</span>
+              </div>
+            )}
+          </div>
+        <GlassButton onClick={()=>showStream(false)}>بستن ویرایش</GlassButton></GlassCard>}
+
       {/* BIGGEST PANEL: LIVE CHAT (8 cols on xl) */}
       <GlassCard padding="p-0" className="studio-chat xl:col-span-8 flex flex-col h-[calc(100dvh-150px)] lg:h-[calc(100dvh-104px)] min-h-[540px] overflow-hidden xl:sticky xl:top-4">
         {/* Chat Toolbar */}
@@ -409,7 +619,7 @@ export function LiveCockpitPage() {
         <div
           ref={feedRef}
           onScroll={handleFeedScroll}
-          className="flex-1 overflow-y-auto p-4 space-y-2 relative"
+          className="pb-feed flex-1 overflow-y-auto p-4 space-y-2 relative"
         >
           {visibleMessages.length === 0 ? (
             <SurfaceState
@@ -428,6 +638,7 @@ export function LiveCockpitPage() {
                 }`}
               >
                 <div className="flex items-start gap-2.5 min-w-0">
+                  <span className="pb-avatar" aria-hidden="true">{(msg.avatarInitials||msg.displayName||msg.username||'').slice(0,2)}</span>
                   <div className="min-w-0 space-y-1">
                     {msg.replyTo && (
                       <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
@@ -623,226 +834,19 @@ export function LiveCockpitPage() {
       </GlassCard>
 
       {/* SIDE CONTROL RAIL (4 cols on xl) */}
-      <div className="studio-tools xl:col-span-4 space-y-4">
+      <div className="studio-tools">
         {!session.isDemo && session.role === 'streamer' && (
           <StreamStatus fallback={{ isLive: streamMeta.isLive, viewers: streamMeta.viewers, uptimeMinutes: streamMeta.uptimeMinutes }} />
         )}
-        {/* Stream Live Controls */}
-        <GlassCard className="space-y-3.5">
-          {/* Viewers/live/uptime live ONLY in the status card above for a
-              real streamer; demo/moderator have no such card, so they get
-              this one compact line instead of a second copy. */}
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-extrabold text-[var(--text-primary)]">عنوان و دسته‌ی استریم</span>
-            {(session.isDemo || session.role !== 'streamer') && (
-              <span className="inline-flex items-center gap-2 text-[11px] text-[var(--text-muted)] tabular-nums">
-                <Eye className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                {streamMeta.isLive
-                  ? `${formatFaNumber(streamMeta.viewers)} بیننده · ${formatDurationMinutes(streamMeta.uptimeMinutes)}`
-                  : 'آفلاین'}
-                {session.isDemo && (
-                  <button type="button" onClick={toggleStreamLive} className="glass-btn px-2.5 py-0.5 rounded-full font-bold">
-                    {streamMeta.isLive ? 'پایان پیش‌نمایش پخش' : 'شروع پیش‌نمایش پخش'}
-                  </button>
-                )}
-              </span>
-            )}
-          </div>
-
-          {session.role === 'streamer' && <DockDialog/>}
-          <div className="space-y-2.5">
-            <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-              عنوان استریم
-            </label>
-            <input
-              type="text"
-              maxLength={140} value={streamTitleDraft}
-              onChange={(e) => {
-                setStreamTitleDraft(e.target.value);
-                setMetaFeedback(null);
-              }}
-              placeholder="عنوان استریم را بنویسید..."
-              className="glass-input w-full rounded-xl px-3 py-2 text-xs"
-            />
-
-            <div className="space-y-1.5 relative" ref={catPickerRef}>
-              <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
-                جست‌وجو و انتخاب دسته‌ی بازی (فارسی یا انگلیسی)
-              </label>
-              <div className="flex items-center gap-2">
-                {selectedCategoryObj ? (
-                  <CategoryCoverArt cat={selectedCategoryObj} />
-                ) : (
-                  <div className="w-10 h-12 rounded-lg glass-panel flex items-center justify-center shrink-0">
-                    <Gamepad2 className="w-4 h-4 text-[var(--accent-ink)]" />
-                  </div>
-                )}
-
-                <div className="relative flex-1 min-w-0">
-                  <Search className="w-3.5 h-3.5 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={streamCatDraft}
-                    onFocus={() => setCatDropdownOpen(true)}
-                    onKeyDown={e => {if(e.key === 'Escape') setCatDropdownOpen(false);}}
-                    onChange={(e) => {
-                      setStreamCatDraft(e.target.value);
-                      setCatDropdownOpen(true);
-                      setMetaFeedback(null);
-                    }}
-                    placeholder="مثلاً: کانتر، گپ‌وگفت، Valorant..."
-                    className="glass-input w-full rounded-xl pr-8 pl-3 py-2.5 text-xs"
-                  />
-                </div>
-              </div>
-
-              {catDropdownOpen && (
-                <div className="relative mt-1.5 glass-card p-2 max-h-64 overflow-y-auto space-y-1 shadow-2xl border border-[var(--accent-border)]">
-                  <button type="button" className="text-xs p-1" onClick={() => setCatDropdownOpen(false)}>بستن فهرست</button>
-                  {matchingCategories.length === 0 ? (
-                    <div className="px-3 py-4 text-center text-xs text-[var(--text-muted)]">
-                      {hint}
-                    </div>
-                  ) : (
-                    matchingCategories.map((cat) => {
-                      const active = cat.name.toLowerCase() === streamCatDraft.trim().toLowerCase();
-                      return (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() => {
-                            setStreamCatDraft(cat.name);
-                            setCatDropdownOpen(false);
-                            setConfirmMetaOpen(true);
-                            setMetaFeedback(null);
-                          }}
-                          className={`w-full rounded-xl p-2 flex items-center justify-between gap-2.5 text-right transition-colors ${
-                            active
-                              ? 'bg-[var(--accent-soft)] border border-[var(--accent-border)]'
-                              : 'hover:bg-[var(--bg-elevated)]'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <CategoryCoverArt cat={cat} />
-                            <div className="min-w-0">
-                              <div className="text-xs font-bold text-[var(--text-primary)] truncate">
-                                <Bdi>{cat.name}</Bdi>
-                              </div>
-                              <div className="text-[11px] text-[var(--text-secondary)] truncate">
-                                {cat.faName} · {cat.tag}
-                              </div>
-                            </div>
-                          </div>
-                          {active && <Check className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-            </div>
-
-            {!confirmMetaOpen ? (
-              <AmberButton
-                onClick={() => {
-                  if (!streamTitleDraft.trim()) {
-                    setMetaFeedback({
-                      kind: 'error',
-                      text: 'عنوان استریم نمی‌تواند خالی باشد.',
-                    });
-                    return;
-                  }
-                  setCatDropdownOpen(false);
-                  setMetaFeedback(null);
-                  setConfirmMetaOpen(true);
-                }}
-                className="w-full min-h-[38px] text-xs"
-              >
-                بررسی و اعمال عنوان و دسته
-              </AmberButton>
-            ) : (
-              <div className="rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] p-3 space-y-2 text-xs">
-                <div className="font-bold text-[var(--accent-ink)]">
-                  تأیید اعمال تغییرات روی کانال زنده:
-                </div>
-                <div className="text-[11px] text-[var(--text-primary)] space-y-0.5">
-                  <div className="truncate">عنوان: {streamTitleDraft}</div>
-                  <div>
-                    دسته: <Bdi className="font-bold">{streamCatDraft}</Bdi>
-                  </div>
-                </div>
-                <div className="flex gap-2">
-                  <AmberButton
-                    onClick={() => void applyStreamMeta()}
-                    className="flex-1 min-h-[32px] py-1 text-[11px]"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    تأیید و اعمال
-                  </AmberButton>
-                  <GlassButton
-                    onClick={() => setConfirmMetaOpen(false)}
-                    className="min-h-[32px] px-3 py-1 text-[11px]"
-                  >
-                    انصراف
-                  </GlassButton>
-                </div>
-              </div>
-            )}
-
-            {metaFeedback && (
-              <div
-                className={`rounded-xl px-3 py-2 text-[11px] font-semibold flex items-center gap-2 ${
-                  metaFeedback.kind === 'success'
-                    ? 'bg-[var(--success-soft)] border border-[var(--success-border)] text-[var(--success)]'
-                    : 'bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[var(--danger)]'
-                }`}
-              >
-                {metaFeedback.kind === 'success' ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                ) : (
-                  <XCircle className="w-3.5 h-3.5 shrink-0" />
-                )}
-                <span>{metaFeedback.text}</span>
-              </div>
-            )}
-          </div>
-        </GlassCard>
-
-        {/* Donofa Goal & Latest Donations */}
-        <GlassCard className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
-              <HeartHandshake className="w-4 h-4 text-[var(--accent-ink)]" />
-              هدف حمایت · {donationGoal.platform === 'reymit' ? 'ریمیت' : donationGoal.platform === 'both' ? 'دونفا و ریمیت' : 'دونفا'}
-            </span>
-            <span className="text-xs font-black text-[var(--accent-ink)] tabular-nums">
-              {formatFaNumber(goalPct)}٪
-            </span>
-          </div>
-          <div className="text-xs text-[var(--text-secondary)] truncate">{donationGoal.title}</div>
-          <div className="h-2.5 rounded-full bg-[var(--bg-elevated)] overflow-hidden">
-            <div
-              className="h-full rounded-full"
-              style={{
-                width: `${goalPct}%`,
-                background: 'linear-gradient(90deg, #FFC966, #F5B544)',
-              }}
-            />
-          </div>
-          <div className="flex justify-between text-[11px] text-[var(--text-muted)] tabular-nums">
-            <span>{formatToman(donationGoal.currentAmount)}</span>
-            <span>{formatToman(donationGoal.targetAmount)}</span>
-          </div>
-          {donations[0] && (
-            <div className="glass-panel rounded-xl px-3 py-2 text-[11px] flex items-center justify-between gap-2">
-              <span className="truncate text-[var(--text-primary)]">
-                آخرین حمایت ({donations[0].currency ? 'ارزی' : donations[0].platform === 'reymit' ? 'ریمیت' : 'دونفا'}): <strong>{donations[0].donorName}</strong> ({formatToman(donations[0].amount)})
-              </span>
-            </div>
-          )}
-        </GlassCard>
-
-        {/* Quick Actions: Raffle, Song, Test Alert */}
+        <GoalDial/>
+        <div className="pb-pads glass-card">
+          {([['raffle','قرعه‌کشی',Gift],['raffle','نظرسنجی',Vote],['dock','داک پخش',PanelsTopLeft]] as const).map(([dest,t,Icon])=>
+            <button key={t} onClick={()=>{
+              if(dest==='raffle')try { sessionStorage.setItem('pb-raffle-target',Icon===Vote?'poll':'raffle'); } catch { /* opening both sections is still possible */ }
+              setPage(dest);
+            }}><i className="pb-key"><Icon size={21}/></i>{t}</button>)}
+        </div>
+        <details className="pb-extra"><summary>دسترسی سریع و تست اعلان</summary>
         <GlassCard className="space-y-3">
           <div className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
             <Zap className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -874,7 +878,7 @@ export function LiveCockpitPage() {
               ['automations', Sparkles, 'اتوماسیون', 'فلوها و شرط‌ها'],
               ['timers', Clock3, 'تایمرها', 'پیام‌های دوره‌ای چت'],
               ['commands', Terminal, 'دستورها', 'فرمان‌های ربات'],
-              ['donations', HeartHandshake, 'حمایت‌ها', 'دونفا و ریمیت'],
+              ['donations', HeartHandshake, 'حمایت‌ها', 'دونوفا و ریمیت'],
             ] as const).map(([page, Icon, label, hint]) => (
               <button
                 key={page}
@@ -896,13 +900,15 @@ export function LiveCockpitPage() {
           </GlassButton>
         </GlassCard>
 
+        </details>
         {/* Recent Events */}
-        <GlassCard className="space-y-3">
-          <div className="text-xs font-bold text-[var(--text-primary)]">اتفاقات استریم</div>
+        <GlassCard className="pb-events">
+          <h3><Activity size={20}/>رویدادها</h3>
           <div className="space-y-2 max-h-56 overflow-y-auto">
             {!events.length && <p className="text-xs">هنوز اتفاقی ثبت نشده است.</p>}
             {events.slice(0, 20).map((ev) => (
-              <div key={ev.id} className="glass-panel rounded-xl px-3 py-2 text-xs space-y-0.5">
+              <div key={ev.id} className="pb-event" data-kind={ev.type}>
+                <i>{ev.type==='follow'?<UserRoundPlus/>:ev.type==='donation'?<HeartHandshake/>:ev.type==='sub'?<Gift/>:<Activity/>}</i>
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-[var(--text-primary)] truncate">
                     {ev.title}

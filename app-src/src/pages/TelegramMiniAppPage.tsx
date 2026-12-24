@@ -136,6 +136,35 @@ export function TelegramMiniAppPage() {
     [followTgTheme, tgThemeTick]
   );
 
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    const back = getTelegramWebApp()?.BackButton;
+    if (!selectedMsg && !replyTarget && tab === 'cockpit') return;
+    const goBack = () => {
+      if (selectedMsg) setSelectedMsg(null);
+      else if (tab !== 'cockpit') setTab('cockpit');
+      else setReplyTarget(null);
+    };
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !e.defaultPrevented) {e.preventDefault(); goBack();}
+    }
+    document.addEventListener('keydown',escape);
+    try {back?.onClick(goBack);back?.show();} catch { /* Legacy webviews have no native back control */ }
+    return () => {
+      document.removeEventListener('keydown',escape);
+      try {back?.offClick(goBack);back?.hide();} catch { /* Unsupported on older clients */ }
+    };
+  },[selectedMsg,replyTarget,tab]);
+  useEffect(()=>{
+    const vv=window.visualViewport;
+    if(!vv)return;
+    function adjustForKeyboard(){
+      const keyboard = window.innerHeight - (vv?.height ?? window.innerHeight) > 135 && (vv?.scale ?? 1)===1;
+      document.querySelector('.studio-mini')?.toggleAttribute('data-keyboard',keyboard);
+    }
+    vv.addEventListener('resize',adjustForKeyboard);
+    return ()=>vv.removeEventListener('resize',adjustForKeyboard);
+  },[]);
   // Initialize Telegram WebApp SDK hooks when running inside Telegram
   useEffect(() => {
     const tg = getTelegramWebApp();
@@ -193,6 +222,7 @@ export function TelegramMiniAppPage() {
   }, [applyMiniAppStatus, backendReachable, showToast, tgPalette.initData]);
 
   useEffect(() => {
+    if (session.isDemo) return;
     let active = true;
     async function initialSync() {
       const res = await miniAppApi.getBootstrap(tgPalette.initData);
@@ -206,7 +236,7 @@ export function TelegramMiniAppPage() {
     return () => {
       active = false;
     };
-  }, [tgPalette.initData,nowPlaying?.id]);
+  }, [tgPalette.initData,nowPlaying?.id,session.isDemo]);
 
   const pinnedMessage = useMemo(
     () => chatMessages.find((m) => m.pinned && !m.deleted) ?? null,
@@ -252,13 +282,14 @@ export function TelegramMiniAppPage() {
 
   const handleSendChat = async (textToSend?: string) => {
     const raw = (textToSend ?? msgText).trim();
-    if (!raw) return;
-    const sent = await sendChatMessage(raw, replyTarget || undefined);
+    if (!raw || sending) return;
+    setSending(true);
+    const sent = await sendChatMessage(raw, replyTarget || undefined).finally(()=>setSending(false));
     triggerTelegramHaptic(sent ? 'success' : 'error');
     if (!sent) return;
     if (!textToSend) {
-      setMsgText('');
-      setReplyTarget(null);
+      setMsgText(current=>current===msgText ? '' : current);
+      setReplyTarget(current=>current===replyTarget ? null : current);
     }
   };
 
@@ -368,7 +399,7 @@ export function TelegramMiniAppPage() {
 
         <div className="flex items-center gap-1.5 shrink-0">
           {tgPalette.initData && <ManualFlows initData={tgPalette.initData} />}
-          <button
+          {!session.isDemo && <button
             type="button"
             onClick={() => void refreshMiniAppBootstrap()}
             disabled={miniSyncing}
@@ -376,25 +407,26 @@ export function TelegramMiniAppPage() {
             className="glass-btn min-h-[44px] min-w-[44px] rounded-xl inline-flex items-center justify-center text-[var(--accent-ink)]"
           >
             <RefreshCw className={`w-4 h-4 ${miniSyncing ? 'animate-spin' : ''}`} />
-          </button>
+          </button>}
 
           <button
             type="button"
             onClick={() => {
               triggerTelegramHaptic('tap');
-              handleTabSwitch('cockpit');
+              if (session.isDemo) window.location.assign('/app/#/telegram');
+              else handleTabSwitch('cockpit');
             }}
             className="glass-btn min-h-[44px] px-3 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap"
           >
             <ArrowRight className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-            اتاق کنترل
+            {session.isDemo ? 'بازگشت به پنل' : 'اتاق کنترل'}
           </button>
         </div>
       </header>
 
       {/* Main Responsive Full-Screen Content */}
-      <main className="relative z-10 flex-1 w-full max-w-2xl lg:max-w-4xl mx-auto px-3.5 sm:px-5 pt-3 pb-24 space-y-3.5">
-        {!backendReachable && <p role="alert">ارتباط قطع است. اطلاعات آخرین دریافت نمایش داده می‌شود.</p>}
+      <main key={tab} className="relative z-10 flex-1 w-full max-w-2xl lg:max-w-4xl mx-auto px-3.5 sm:px-5 pt-3 pb-24 space-y-3.5">
+        {!session.isDemo && !backendReachable && <p role="alert">ارتباط قطع است. اطلاعات آخرین دریافت نمایش داده می‌شود.</p>}
         {miniSession.links.length>1 && <label className="flex gap-2 items-center text-xs">کانال فعال
           <select className="glass-input p-2 rounded-xl" value={miniSession.channel} onChange={e=>{
             const target=miniSession.links.find(c=>c.channel_id===Number(e.target.value));
@@ -421,6 +453,7 @@ export function TelegramMiniAppPage() {
 
         <div className="studio-mini-title">
           <h1>{tabs.find(item => item.id === tab)?.label}</h1>
+          {tab !== 'cockpit' && <button className="pb-mini-back" onClick={()=>handleTabSwitch('cockpit')}>برگشت به چت</button>}
           <span>{session.isDemo ? 'پیش‌نمایش' : miniSyncError ? 'قطع ارتباط' : streamMeta.isLive ? 'در حال پخش' : 'آفلاین'}</span>
         </div>
         {/* TAB 1: COCKPIT & LIVE CHAT */}
@@ -620,7 +653,7 @@ export function TelegramMiniAppPage() {
                 />
                 <AmberButton
                   type="submit"
-                  aria-label="ارسال پیام به چت"
+                  aria-label="ارسال پیام به چت" disabled={sending || !msgText.trim()}
                   className="min-h-[46px] min-w-[48px] px-4 rounded-2xl shrink-0"
                 >
                   <Send className="w-4 h-4" />

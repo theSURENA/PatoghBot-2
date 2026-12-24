@@ -15,6 +15,7 @@ export function TelegramPage() {
     updateTelegramConfig,
     session,
     sendTelegramTest,
+    setPage,
 
     showToast,
   } = usePatogh();
@@ -87,12 +88,15 @@ export function TelegramPage() {
                 مدیریت سریع اتاق کنترل، چت زنده، دونیت‌ها و قرعه‌کشی از داخل گوشی
               </p>
             </div>
-            {miniAppUrl?<a className="glass-btn rounded-xl px-3 py-2" rel="noreferrer" href={miniAppUrl}>باز کردن مینی‌اپ در تلگرام</a>:<span>از منوی ربات، اتاق کنترل را باز کنید.</span>}
+            {session.isDemo ? (
+              <GlassButton onClick={() => setPage('miniapp')}>پیش‌نمایش مینی‌اپ</GlassButton>
+            ) : miniAppUrl?<a className="glass-btn rounded-xl px-3 py-2" rel="noreferrer" href={miniAppUrl}>باز کردن مینی‌اپ در تلگرام</a>:<span>از منوی ربات، اتاق کنترل را باز کنید.</span>}
           </div>
 
-          <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
+          {!session.isDemo && miniAppUrl && <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
             <input
               type="text"
+              aria-label="لینک مینی‌اپ"
               readOnly
               dir="ltr"
               value={miniAppUrl}
@@ -102,7 +106,7 @@ export function TelegramPage() {
               <Copy className="w-3.5 h-3.5" />
               کپی لینک
             </GlassButton>
-          </div>
+          </div>}
         </div>
 
         {/* Bot Quick Commands in Telegram */}

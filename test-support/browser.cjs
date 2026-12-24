@@ -40,6 +40,8 @@ test('Studio saves commands on desktop and timers on mobile across full page rel
   ]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto(origin + '/#/' + section);
+    const custom=page.getByRole('tab',{name:/دستورهای سفارشی/});
+    if(section==='commands')await custom.click();
     const form = page.locator('form').filter({ has: page.getByPlaceholder(placeholder) });
     await form.getByPlaceholder(placeholder).fill(name);
     await form.locator('textarea').fill(message);
@@ -48,6 +50,7 @@ test('Studio saves commands on desktop and timers on mobile across full page rel
     assert.equal((await saved).status(), 200);
     await page.getByText(message, { exact: true }).first().waitFor();
     await page.reload();
+    if(section==='commands')await custom.click();
     await page.getByText(message, { exact: true }).first().waitFor();
   }
   assert.deepEqual(errors, []);
@@ -102,7 +105,7 @@ test('owner onboarding and saved settings survive reload in two independent chan
     const template = 'درود {donor} ' + id;
     await field.fill(template);
     const read = page.waitForResponse(r => r.url() === origin + '/api/me');
-    await page.locator('form button[type=submit]').click();
+    await page.locator('button[form="patogh-settings-form"]').click();
     assert.equal((await (await read).json()).donation_thanks_text, template);
     await page.reload();
     await page.locator('form input[type=text]').nth(1).waitFor();
@@ -136,82 +139,85 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     await page.goto(origin);
-    await page.locator('.lp-room').waitFor();
-    await page.locator('.si-copy').waitFor();
-    assert.equal(await page.locator('.si-copy h1').textContent(), 'اتاق کنترل استریم');
-    assert.match(await page.locator('.si-copy').innerText(), /از اولین پیام تا آخرین رید/);
-    assert.equal(await page.locator('.si-actions .lp-cta').count(), 1);
-    const intro = page.locator('.si-stage');
-    await page.waitForFunction(() => document.querySelector('.si-art img')?.naturalWidth > 0);
-    assert.equal(await intro.evaluate(el => getComputedStyle(el).position), 'static');
-    for (const i of [1, 2, 3, 4, 5, 0]) {
-      const button = intro.locator('.si-steps button').nth(i);
-      const before = await page.evaluate(() => scrollY);
-      if (mobile) await button.tap();
-      else await button.click();
-      assert.equal(await page.evaluate(() => scrollY), before);
-      await page.locator(`.si-stage[data-scene="${i}"]`).waitFor();
-      assert.equal(await intro.locator('.si-steps button').nth(i).getAttribute('aria-pressed'), 'true');
-      assert.equal(await intro.locator('.si-display').count(), 1);
-      assert.equal(await intro.locator('.signal-line').count(), i ? 0 : 17);
-    }
+    const intro = page.locator('.pb-desk');
+    await intro.waitFor();
+    await page.waitForFunction(() => document.querySelector('.pb-illustration img')?.naturalWidth > 0);
+    assert.equal(await intro.locator('h1').textContent(), 'اتاق کنترل استریم');
+    assert.match(await intro.innerText(), /استریمر هستی/);
+    assert.equal(await intro.locator('.pb-cta .lp-cta').count(), 1);
+    assert.doesNotMatch(await intro.innerText(), /kick|بدون VPN|@/i);
+    assert.doesNotMatch(await page.locator('main').innerText(), /ویجت|صف آهنگ|کاکپیت/);
+    const writes = [];
+    page.on('request', req => { if (req.method() === 'POST') writes.push(req.url()); });
     if (process.env.PB_SCREEN_DIR) {
       await page.waitForTimeout(700);
       await page.screenshot({path:process.env.PB_SCREEN_DIR+'/intro-'+width+'.png'});
     }
-    assert.doesNotMatch(await intro.innerText(), /kick|بدون VPN|@/i);
-    assert.equal(await page.locator('.lp-room').count(), 1);
-    assert.doesNotMatch(await page.locator('main').innerText(), /ویجت|صف آهنگ|کاکپیت/);
+    const keys = intro.locator('.pb-keys button');
+    assert.equal(await keys.count(), 5);
+    const samples = new Set();
+    for (const i of [0, 1, 2, 3, 4]) {
+      const button = keys.nth(i);
+      await button.scrollIntoViewIfNeeded();
+      const before = await page.evaluate(() => scrollY);
+      const sample = intro.locator('.pb-example strong');
+      const previous = await sample.innerText();
+      if (mobile) await button.tap();
+      else await button.click();
+      await page.waitForFunction(text => {
+        const value = document.querySelector('.pb-example strong')?.textContent;
+        return value && value !== text;
+      },previous);
+      samples.add(await sample.innerText());
+      assert.equal(await page.evaluate(() => scrollY), before);
+      assert.equal(await button.getAttribute('aria-pressed'), 'true');
+      assert.equal(await keys.and(page.locator('[aria-pressed=true]')).count(), 1);
+    }
+    assert.equal(samples.size,5);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     if (mobile) {
       await page.locator('.yalda-hero').waitFor();
-      assert.equal(await page.locator('.lp-room').evaluate(el => el.getAnimations().length), 0);
-      await page.locator('.lp-menu').tap();
-      await page.locator('#lp-nav').waitFor();
+      assert.equal(await intro.locator('.pb-illustration').evaluate(el => el.getAnimations().length), 0);
+      await page.locator('.lp-menu-toggle').tap();
+      await page.locator('#lp-mobile-nav').waitFor();
       await page.keyboard.press('Escape');
-      assert.equal(await page.locator('#lp-nav').isVisible(), false);
-      assert.equal(await page.locator('.lp-stage').evaluate(el => getComputedStyle(el).position), 'relative');
+      await page.locator('#lp-mobile-nav').waitFor({ state:'hidden' });
       await page.locator('.yalda-hero-fal').tap();
       await page.locator('#yalda-fal-dialog').waitFor();
       await page.keyboard.press('Escape');
-      await page.locator('#yalda-fal-dialog').waitFor({ state: 'hidden' });
+      await page.locator('#yalda-fal-dialog').waitFor({ state:'hidden' });
     } else {
       assert.equal(await page.locator('.yalda-hero').count(), 0);
-    }
-    const writes = [];
-    page.on('request', req => { if (req.method() === 'POST') writes.push(req.url()); });
-    const room = page.locator('.lp-room');
-    await room.locator('.lp-pin').click();
-    assert.equal(await room.locator('.lp-pin').getAttribute('aria-pressed'), 'true');
-    assert.match(await room.locator('.lp-message').first().innerText(), /بازی بعدی چیه/);
-    // A wheel gesture moves the document and selecting a chapter never scrolls the viewport.
-    if (!mobile) {
       await page.mouse.wheel(0, 360);
       await page.waitForFunction(() => scrollY > 200);
-      assert.equal(await page.locator('.lp-stage').evaluate(el=>getComputedStyle(el).position), 'relative');
     }
-    const chapter = async (index, text) => {
-      await page.locator('.lp-chapters button').nth(index).click();
-      await page.locator('#lp-caption h2').filter({ hasText: text }).waitFor();
+    const room = page.locator('#lp-preview');
+    const pin = room.locator('.lp-wb-pin-btn[aria-pressed=false]').first();
+    await pin.click();
+    assert.equal(await room.locator('.lp-wb-msg.is-pinned').count(),1);
+    const chapter = async i => {
+      const tab = room.getByRole('tab').nth(i);
+      await tab.click();
+      assert.equal(await tab.getAttribute('aria-selected'),'true');
     };
-    await chapter(1, 'دونوفا و ریمیت');
-    await room.locator('.lp-goal button').click();
-    await room.getByText('۸۰٪').waitFor();
-    await chapter(2, 'نوبت بیننده‌هاست');
-    await room.locator('.lp-reward button').click();
-    await room.getByText('تشویق شدی!').waitFor();
-    await chapter(0, 'پیام مهم');
-    assert.equal(await room.locator('.lp-pin').getAttribute('aria-pressed'), 'true');
-    await room.locator('.lp-goal button').click();
-    await room.getByText('۶۵٪').waitFor();
+    await chapter(1);
+    await room.locator('.lp-wb-donate-actions .lp-wb-action-btn').click();
+    assert.equal(await room.getByRole('progressbar').getAttribute('aria-valuenow'),'75');
+    await room.locator('.lp-wb-ghost-btn').click();
+    assert.equal(await room.getByRole('progressbar').getAttribute('aria-valuenow'),'65');
+    await chapter(2);
+    await room.locator('.lp-wb-reward-footer .lp-wb-action-btn').click();
+    await room.getByText('تکرار',{exact:true}).waitFor();
+    await chapter(0);
+    await room.locator('.lp-wb-compose input').fill('سلام پاتوق');
+    await room.locator('.lp-wb-compose input').press('Enter');
+    await room.getByText('سلام پاتوق',{exact:true}).waitFor();
     assert.deepEqual(writes, []);
     assert.equal(await page.evaluate(() => localStorage.getItem('patogh_demo_session')), null);
-    await page.locator('.lp-steps button').nth(1).click();
-    await page.locator('.lp-phone').getByText('پیام تازه در چت').waitFor();
     if (process.env.PB_SCREEN_DIR) await page.screenshot({path:process.env.PB_SCREEN_DIR+'/home-'+width+'.png', fullPage:true});
-    await page.locator('.lp-faq summary').first().click();
-    await page.locator('.lp-faq details[open] p').waitFor();
-    await page.locator('.lp-end .lp-cta').click();
+    await page.locator('.lp-faq-trigger[aria-expanded=false]').first().click();
+    await page.locator('.lp-faq-answer').first().waitFor();
+    await page.locator('.lp-closing .lp-cta').click();
     await page.waitForURL('**/#/login');
     assert.deepEqual(errors, []);
     await page.close();
@@ -258,23 +264,32 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
     }, html);
     check(label, copy);
   }
-  const shells = ['index.html', 'index-fa.html', 'app-src/index.html', 'widgets-src/index.html',
+  const shells = ['index.html', 'app-src/index.html', 'widgets-src/index.html',
     'public/app/index.html', 'public/widgets/index.html', ...fs.readdirSync('public').filter(f => f.endsWith('.html')).map(f => 'public/' + f)];
   for (const path of shells) await snapshot(path, fs.readFileSync(path, 'utf8'));
   const catalog = JSON.parse(fs.readFileSync('public/features.json', 'utf8'));
   check('catalog', [...catalog.groups, ...catalog.features].flatMap(f => [f.name_fa, f.note_fa]).join('\n'));
   await page.goto(origin);
-  await page.locator('.lp-faq details').first().waitFor({ state: 'attached' });
-  assert.equal(await page.locator('.si-copy h1').textContent(), 'اتاق کنترل استریم');
+  await page.locator('.lp-faq-trigger').first().waitFor({ state: 'attached' });
+  assert.equal(await page.locator('.pb-copy h1').textContent(), 'اتاق کنترل استریم');
   await snapshot('landing + FAQ');
+  const questions=page.locator('.lp-faq-trigger');
+  for(let i=0;i<await questions.count();i++){
+    const question=questions.nth(i);
+    if(await question.getAttribute('aria-expanded')!=='true') await question.click();
+    await page.locator('.lp-faq-answer').first().waitFor();
+    await snapshot('FAQ answer '+i);
+  }
   for (const [route, group, count] of [['login', 'روش ورود', 2], ['public', 'بخش‌های عمومی', 7]]) {
     await page.goto(origin + '/#/' + route);
-    const buttons = page.getByRole('group', { name: group }).getByRole('button');
+    const login = route === 'login';
+    const buttons = page.getByRole(login?'tablist':'group', { name: group }).getByRole(login?'tab':'button');
     await buttons.first().waitFor();
     assert.equal(await buttons.count(), count);
     for (let i = 0; i < count; i++) {
       await buttons.nth(i).click();
-      await page.getByRole('group', { name: group }).locator('button.amber-cta').filter({ hasText: await buttons.nth(i).textContent() }).waitFor();
+      if(login) assert.equal(await buttons.nth(i).getAttribute('aria-selected'),'true');
+      else await page.getByRole('group', { name: group }).locator('button.amber-cta').filter({ hasText: await buttons.nth(i).textContent() }).waitFor();
       await snapshot(route + ' ' + i);
     }
   }
@@ -286,7 +301,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   await page.goto(origin + '/app/?auth=failed#/login');
   await page.getByRole('alert').filter({hasText:'ورود کامل نشد'}).waitFor();
   await page.goto(origin + '/#/dashboard');
-  await page.getByRole('group', {name:'روش ورود'}).waitFor();
+  await page.getByRole('tablist', {name:'روش ورود'}).waitFor();
   await page.goto(origin + '/#/support');
   await page.getByPlaceholder('جستجو در راهنما...').waitFor();
   await snapshot('support');
@@ -400,7 +415,7 @@ test('QR approval from a second device, moderator switch and return, dock and ba
   await phone.context().addCookies([{name:'pb_session',value:session.createSession(905),url:origin}]);
   await desktop.goto(origin+'/app/#/login');
   const created=desktop.waitForResponse(r=>r.url()===origin+'/qr/create');
-  await desktop.getByRole('button',{name:/QR/}).click();
+  await desktop.getByRole('tab',{name:/QR/}).click();
   const {code}=await (await created).json();
   await desktop.getByAltText('کد ورود با گوشی').waitFor();
   await phone.goto(origin+'/app/?code='+code+'#/login');
@@ -443,6 +458,7 @@ test('QR approval from a second device, moderator switch and return, dock and ba
   await dock.getByText('بازگشت به طراحی داک').click();
   await dock.getByText('بازگشت به اتاق کنترل').click();
   await desktop.getByRole('dialog').waitFor({state:'hidden'});
+  await desktop.getByRole('button',{name:'ویرایش عنوان و دستهٔ استریم'}).click();
   await desktop.getByPlaceholder(/کانتر/).fill('کانتر');
   await desktop.getByRole('button',{name:/Counter-Strike 2/}).locator('img').waitFor();
   await desktop.keyboard.press('Escape');
@@ -452,6 +468,7 @@ test('QR approval from a second device, moderator switch and return, dock and ba
   await desktop.getByRole('button',{name:/تأیید|تایید/}).first().click();
   await desktop.getByText('اطلاعات استریم ثبت شد.').waitFor();
   await desktop.reload();
+  await desktop.getByRole('button',{name:'ویرایش عنوان و دستهٔ استریم'}).click();
   await desktop.locator('input[value="عنوان تازه"]').waitFor();
   await desktop.getByRole('button',{name:'ساخت داک'}).click();
   await dock.locator('.studio-dock[data-theme=forest]').waitFor();
@@ -500,16 +517,16 @@ test('real control pages persist automations, mask inputs and open each dock gui
   await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   const visit=async name=>page.goto(origin+'/app/#/'+name);
   await visit('automations');
-  await page.getByRole('button',{name:'قوانین قبلی'}).click();
-  await page.locator('form textarea').fill('درود از قانون آزمایشی');
-  await page.getByRole('button',{name:'ذخیره قانون'}).click();
-  await page.getByText('هنوز اجرا نشده').waitFor();
+  const recipe=page.locator('.fl-recipe').filter({hasText:'صدای هایپ'});
+  await recipe.getByRole('button',{name:'فعال‌سازی',exact:true}).click();
+  const installed=page.locator('.fl-item').filter({hasText:'صدای هایپ'});
+  await installed.getByText('هنوز اجرا نشده').waitFor();
   await page.reload();
-  await page.getByRole('button',{name:'قوانین قبلی'}).click();
-  await page.getByText('درود از قانون آزمایشی',{exact:true}).waitFor();
+  await installed.getByText('صدای هایپ',{exact:true}).waitFor();
   await visit('raids');
-  await page.getByText('درخواست‌های من',{exact:true}).waitFor();
+  await page.getByRole('heading',{name:'رید و استریمرها',exact:true}).first().waitFor();
   await visit('donations');
+  await page.getByRole('tab',{name:'اتصال و کلید امن'}).click();
   const key=page.getByPlaceholder('کلید API ریمیت');
   await key.waitFor();
   assert.equal(await key.getAttribute('type'),'password');
@@ -595,7 +612,7 @@ test('song requests persist across reload, site player advances on audio end and
     return new URL(r.request().url()).origin===origin?r.continue():r.abort();
   });
   const fetchImpl=async()=>({ok:true,json:async()=>({data:[{id:'offlineA',title:'آهنگ اول',duration:15,is_streamable:true}]})});
-  assert.equal((await songs.requestSong(id,'قطعه','fixture_pb_987',{fetchImpl})).song.audio_id,'offlineA');
+  assert.equal((await songs.requestSong(id,'آهنگ اول','fixture_pb_987',{fetchImpl})).song.audio_id,'offlineA');
   songs.addResolved(id,{audio_id:'offlineB',title:'آهنگ دوم'},'fixture_pb_988');
   songs.addResolved(id,{audio_id:'offlineC',title:'آهنگ سوم'},'fixture_pb_989');
   await page.goto(origin+'/app/#/songs');
@@ -698,7 +715,12 @@ test('private management shell restores a verified session and reads back a new 
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
-    const tab=name=>page.locator('.admin-sections').getByRole('button',{name,exact:true}).click();
+    const tab=async name=>{
+      const nav=page.locator('.pb-admin-nav');
+      if(width<960) await nav.locator('select').selectOption({label:name});
+      else await nav.getByRole('tab',{name,exact:true}).click();
+      assert.equal((await nav.locator('select option:checked').innerText()).trim(),name);
+    };
     await page.goto(origin+'/app/#/admin');
     await page.getByText('ورود به داشبورد',{exact:true}).waitFor();
     assert.equal(await page.locator('.studio-gate').count(),0);
@@ -710,7 +732,7 @@ test('private management shell restores a verified session and reads back a new 
     if(process.env.PB_SCREEN_DIR)await page.screenshot({path:process.env.PB_SCREEN_DIR+'/management-'+width+'.png'});
     await tab('دایرکتوری فارسی');
     const slug='fixture-'+crypto.randomUUID().slice(0,10);
-    await page.getByPlaceholder('شناسهٔ کانال کیک').fill(slug);
+    await page.getByPlaceholder('شناسهٔ کانال Kick').fill(slug);
     await page.getByRole('button',{name:'بررسی و افزودن'}).click();
     await page.getByText(slug,{exact:true}).first().waitFor();
     await page.reload();
@@ -747,7 +769,9 @@ test('raid destination opens official owner chat inside the page without crediti
   app.use('/app',express.static('public/app'));
   const writes=[];
   app.use('/api',(req,res)=>{
-    if(req.method!=='GET')writes.push(req.path);
+    // Chat, raid and credit writes are forbidden during the preview. The
+    // signed shell also acknowledges the tour and renews its player lease.
+    if(req.method!=='GET' && !['/songs/player/claim','/songs/player/release','/onboarding-tour/seen'].includes(req.path))writes.push(req.path);
     if(req.path==='/me')return res.json({authenticated:true,channel:{slug:owner},account_connected:true,settings:{bot_mod_status:'verified'}});
     if(req.path==='/raids')return res.json({days:3,history:[],checked_at:Date.now(),stale:false,items:[
       {slug:target,title:'عنوان پخش آزمایشی',category:'بازی نمونه',thumbnail:'https://example.invalid/preview',viewers:23,pro:true}]});
@@ -769,7 +793,7 @@ test('raid destination opens official owner chat inside the page without crediti
     await page.goto(origin+'/app/#/raids');
     await page.getByText('عنوان پخش آزمایشی',{exact:true}).waitFor();
     await page.getByText('۲۳ بیننده',{exact:true}).waitFor();
-    await page.getByText('بازی نمونه',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'بازی نمونه',exact:true}).waitFor();
     if(process.env.PB_SCREEN_DIR)await page.screenshot({path:process.env.PB_SCREEN_DIR+'/raids-'+width+'.png'});
     await page.getByRole('button',{name:'انتخاب مقصد'}).click();
     await page.frameLocator('iframe[title="چت رسمی کانال برای رید"]').getByText('چت آزمایشی').waitFor();
@@ -838,7 +862,8 @@ test(
       await page.reload();
     };
     const panel = page.locator('.fl');
-    const btn = (name, scope = panel) => scope.getByRole('button', { name, exact: true });
+    const btn = (name, scope = panel) => ['قالب‌های آماده','فلوهای من','نمای گره‌ای','فرم ساده'].includes(name)
+      ? scope.getByRole('tab',{name}) : scope.getByRole('button', { name, exact: true });
     const recipe = (name) => panel.locator('.fl-recipe').filter({ hasText: name });
     const item = (name) => panel.locator('.fl-item').filter({ hasText: name });
     const widthOK = async () =>
@@ -853,7 +878,7 @@ test(
     try {
       await login(id);
       await recipe('صدای هایپ').waitFor();
-      assert.equal(await panel.locator('.fl-recipe').count(), 11);
+      assert.equal(await panel.locator('.fl-recipe').count(), 17);
       await shot('recipes');
       await btn('فعال‌سازی', recipe('صدای هایپ')).click();
       await item('صدای هایپ').waitFor();
@@ -1037,7 +1062,7 @@ test(
         await btn('بررسی بدون اجرا').click();
         await panel.locator('.fl-trace').waitFor();
         await btn('بازگشت به ویرایش').click();
-        assert.equal(await btn('فرم ساده').getAttribute('aria-pressed'), 'true');
+        assert.equal(await btn('فرم ساده').getAttribute('aria-selected'), 'true');
         page.once('dialog', (d) => d.accept());
         await btn('بازگشت').click();
       }
@@ -1096,14 +1121,21 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
     await button.click();
     assert.equal((await response).ok(),true);
   };
+  const edit=page.getByRole('button',{name:'ویرایش',exact:true});
+  const close=page.getByRole('button',{name:'بستن پنجره',exact:true});
+  await edit.click();
   await page.locator('input[value="قدیمی"]').fill('ویرایش');
   await wait('PATCH','/old',page.getByText('ذخیره مشخصات ریوارد'));
+  await close.click();
   await wait('PATCH','/old',page.getByRole('switch',{name:'وضعیت ویرایش'}));
+  await edit.click();
   await page.locator('fieldset input[value="متن قبلی"]').last().fill('پیام تازه {reward}');
   await wait('PUT','/old/actions',page.getByText('ذخیره زنجیره'));
   await page.getByText('ذخیره زنجیره').waitFor({state:'hidden'});
   await page.reload();
+  await edit.click();
   await page.locator('fieldset input[value="پیام تازه {reward}"]').waitFor();
+  await close.click();
   assert.equal(await page.getByRole('switch',{name:'وضعیت ویرایش'}).getAttribute('aria-checked'),'false');
   await wait('PATCH','/old',page.getByRole('switch',{name:'وضعیت ویرایش'}));
   const output=await page.context().newPage();
@@ -1120,6 +1152,40 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   await page.reload();
   await page.getByRole('switch',{name:'وضعیت ویرایش'}).waitFor();
   assert.equal(await page.getByText('دوم',{exact:true}).count(),0);
+});
+
+test('mobile demo opens and leaves the mini app without contacting linked Telegram accounts', {timeout:30000}, async t=>{
+  const app=express();
+  app.use('/app',express.static('public/app'));
+  app.use('/api',(req,res)=>res.json({authenticated:false,items:[]}));
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:320,height:720},hasTouch:true});
+  page.setDefaultTimeout(6500);
+  await page.addInitScript(()=>localStorage.setItem('patogh_demo_session','1'));
+  let telegramRequests=0;
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    if(url.pathname.startsWith('/api/tg/')||url.pathname==='/api/telegram/launch')telegramRequests++;
+    return url.origin===origin?route.continue():route.abort();
+  });
+  await page.goto(origin+'/app/#/telegram');
+  const enter=page.getByRole('button',{name:'پیش‌نمایش مینی‌اپ'});
+  await enter.waitFor();
+  await page.evaluate(()=>document.fonts.ready);
+  const header=await page.locator('.studio-bar h1').evaluate(h=>[h.scrollWidth-h.clientWidth,h.scrollHeight-h.clientHeight]);
+  assert.ok(header.every(delta=>delta<=1), 'Title overflows by '+header.join(' × ')+'px');
+  await enter.click();
+  await page.locator('.studio-mini header').waitFor();
+  assert.equal(await page.getByText(/ارتباط قطع است/).count(),0);
+  assert.equal(await page.getByRole('button',{name:/همگام‌سازی داده/}).count(),0);
+  await page.getByRole('button',{name:'بازگشت به پنل'}).click();
+  await enter.waitFor();
+  assert.equal(telegramRequests,0);
 });
 
 test('signed mobile Telegram launches isolate two linked users, unlinked sessions and stale cookies', {timeout:45000},async t=>{
@@ -1207,6 +1273,7 @@ test('foreign support readback on mobile dashboard after refresh', {timeout:3500
   await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
   await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   await page.goto(origin+'/app/#/donations');
+  await page.getByRole('tab',{name:'حمایت ارزی'}).click();
   await page.getByText('ثبت حمایت ارزی',{exact:true}).click();
   await page.getByPlaceholder('شناسه یکتای رسید').fill('fixture-receipt');
   await page.getByPlaceholder('مبلغ اصلی').fill('2.15');
@@ -1280,14 +1347,14 @@ test('OBS v5 browser link verifies challenge, phone controls, drop warning, disc
   context.setDefaultTimeout(11000);
   const phone=await context.newPage();
   phone.on('dialog',d=>d.accept());
-  await phone.goto(origin+'/app/#/dashboard');
-  await phone.getByText('کنترل و اتصال',{exact:true}).click();
-  await phone.getByText('ساخت یا تعویض لینک خصوصی',{exact:true}).click();
-  const panel=phone.locator('section').filter({hasText:'کنترل OBS و سلامت استریم'}).last();
+  await phone.goto(origin+'/app/#/obs');
+  await phone.getByText('ساخت لینک برای رایانهٔ OBS',{exact:true}).click();
+  const panel=phone.locator('main');
   await phone.getByText('کپی لینک').waitFor();
   const url=await panel.locator('input[type=password]').inputValue();
   const host=await context.newPage();
   await host.goto(url);
+  await host.locator('details summary').filter({hasText:'درگاه پیشرفته'}).click();
   await host.locator('input[name=port]').fill(String(local.address().port));
   await host.locator('input[name=password]').fill(password);
   await host.getByRole('button',{name:'اتصال به OBS'}).click();
@@ -1296,12 +1363,13 @@ test('OBS v5 browser link verifies challenge, phone controls, drop warning, disc
   assert.ok(!host.url().includes('obs-link'));
   await phone.bringToFront();
   await phone.getByRole('button',{name:'استراحت',exact:true}).click();
-  await phone.getByText(/روی آنتن · استراحت/).waitFor();
+  await phone.locator('small').filter({hasText:/روی آنتن.*استراحت/}).first().waitFor();
   assert.equal(scene,'استراحت');
+  await phone.getByRole('button',{name:'پنهان کردن',exact:true}).first().click();
   await phone.getByRole('button',{name:'پنهان کردن',exact:true}).click();
   await phone.getByRole('button',{name:'نمایش منبع',exact:true}).waitFor();
   assert.equal(source,false);
-  await phone.getByText(/افت فریم در پخش/).waitFor();
+  await phone.getByText(/فریم افتاده زیاد است|افت فریم در پخش/).first().waitFor();
   assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth),390);
   for(const c of local.clients)c.close();
   await phone.getByText('OBS متصل نیست',{exact:true}).waitFor();

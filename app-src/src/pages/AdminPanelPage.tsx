@@ -274,6 +274,7 @@ export function AdminPanelPage() {
     );
   }
 
+  const pending = (adminOverview.openTickets ?? 0) + (adminOverview.newBugs ?? 0);
   // DEDICATED STANDALONE ADMIN PORTAL (Completely separate from streamer dashboard)
   return (
     <div className="studio-admin min-h-screen px-4 sm:px-6 lg:px-8 py-5 pb-16">
@@ -356,7 +357,12 @@ export function AdminPanelPage() {
           </div>
 
           {/* Unified Sub-navigation Tabs */}
-          <div className="mt-4 pt-3 border-t border-[var(--border-subtle)] overflow-x-auto">
+          <div className="pb-admin-nav mt-4 pt-3 border-t border-[var(--border-subtle)]">
+            <label>بخش مدیریت
+              <select value={activeTab} onChange={e=>setActiveTab(e.target.value as AdminTab)}>
+                {ADMIN_TABS.map(t=><option key={t.id} value={t.id}>{t.label}{t.id==='support' && pending>0 ? ' · '+formatFaNumber(pending) : ''}</option>)}
+              </select>
+            </label>
             <SegmentedTabs
               layoutId="admin-main-tabs"
               ariaLabel="بخش‌های مدیریت"
@@ -459,6 +465,7 @@ export function AdminPanelPage() {
                   {formatFaNumber(adminOverview.openTickets ?? 0)} تیکت ·{' '}
                   {formatFaNumber(adminOverview.newBugs ?? 0)} باگ جدید
                 </div>
+                <button className="pb-admin-jump" onClick={()=>setActiveTab('support')}>رسیدگی به درخواست‌ها ←</button>
               </GlassCard>
             </div>
 
@@ -563,7 +570,7 @@ export function AdminPanelPage() {
         {activeTab === 'streamers' && <ChannelOperations key={version}/>}
         {activeTab === 'donations' && <DonationLedger key={version}/>}
         {activeTab === 'commands' && <GlobalCommands key={version}/>}
-        {activeTab === 'flags' && (<><GlassCard className="p-5 space-y-3"><h3 className="font-black">ورود دومرحله‌ای Google Authenticator</h3><p className="text-xs">اول راه‌اندازی را بزن، کلید را در Authenticator وارد کن، بعد کد ۶رقمی را اینجا تأیید کن. کدهای بازیابی را امن نگه دار.</p><div className="flex gap-2"><AmberButton onClick={async()=>{const r=await requestAdmin<any>('/admin/api/totp/setup',{method:'POST',body:'{}'});setTotpSetup(r.data);setTotpMsg(r.ok?'کلید ساخته شد':'خطا');}}>شروع راه‌اندازی</AmberButton><input dir="ltr" value={totpInput} onChange={e=>setTotpInput(e.target.value)} placeholder="کد ۶رقمی" className="glass-input rounded-xl px-3 py-2 text-sm"/><AmberButton onClick={async()=>{const r=await requestAdmin<any>('/admin/api/totp/enable',{method:'POST',body:JSON.stringify({totp_code:totpInput})});setTotpMsg(r.ok?'فعال شد. کدهای بازیابی: '+(r.data.recovery_codes||[]).join(' ، '):(r.error||'خطا'));}}>فعال‌سازی</AmberButton></div>{totpSetup?.secret&&<p dir="ltr" className="text-xs break-all select-all">{totpSetup.secret}</p>}{totpMsg&&<p className="text-xs break-all">{totpMsg}</p>}</GlassCard><FeatureControls key={version}/></>)}
+        {activeTab === 'flags' && (<><GlassCard className="p-5 space-y-3"><h3 className="font-black">ورود دومرحله‌ای Google Authenticator</h3><p className="text-xs">اول راه‌اندازی را بزن، کلید را در Authenticator وارد کن، بعد کد ۶رقمی را اینجا تأیید کن. کدهای بازیابی را امن نگه دار.</p><div className="flex flex-wrap gap-2"><AmberButton onClick={async()=>{const r=await requestAdmin<any>('/admin/api/totp/setup',{method:'POST',body:'{}'});setTotpSetup(r.data);setTotpMsg(r.ok?'کلید ساخته شد':'خطا');}}>شروع راه‌اندازی</AmberButton><input dir="ltr" value={totpInput} onChange={e=>setTotpInput(e.target.value)} placeholder="کد ۶رقمی" className="glass-input rounded-xl px-3 py-2 text-sm"/><AmberButton onClick={async()=>{const r=await requestAdmin<any>('/admin/api/totp/enable',{method:'POST',body:JSON.stringify({totp_code:totpInput})});setTotpMsg(r.ok?'فعال شد. کدهای بازیابی: '+(r.data.recovery_codes||[]).join(' ، '):(r.error||'خطا'));}}>فعال‌سازی</AmberButton></div>{totpSetup?.secret&&<p dir="ltr" className="text-xs break-all select-all">{totpSetup.secret}</p>}{totpMsg&&<p className="text-xs break-all">{totpMsg}</p>}</GlassCard><FeatureControls key={version}/></>)}
 
         {/* TAB 3: Global Broadcast */}
         {activeTab === 'broadcast' && (

@@ -1,116 +1,13 @@
-// رجیستری و قرارداد داده نسخه ۲ (SCHEMA_VERSION = 2) با مهاجرت خودکار v1 → v2 و اعتبارسنجی فارسی
-
-import { theme as defaultTheme, getTheme, ALL_THEMES } from './themes.mjs';
-import {
-  DEFAULT_DECOR,
-  normalizeEdge,
-  normalizeEnterAnim,
-  normalizeExitAnim,
-  normalizeFrame,
-  normalizeGlow,
-  normalizeIdleAnim,
-  normalizePattern,
-  normalizeTexture,
-} from './decor.mjs';
-import { defaultModelFor, normalizeModel } from './models.mjs';
-import { clamp, isHexColor } from './format.mjs';
-
+import {FONTS} from './fonts.mjs';
+import {isHexColor} from './format.mjs';
 export const SCHEMA_VERSION = 2;
-
-const ITEMS = [
-  ['scene', 'صحنه ترکیبی', 'صحنه', 1920, 1080],
-  ['W00', 'بنر متن ساده', 'عمومی', 640, 140],
-  ['W01', 'آلرت‌های زنده', 'آلرت', 640, 360],
-  ['W02', 'آلرت بازه‌ای دونیت', 'آلرت', 640, 360],
-  ['W04', 'اعلان صوتی چت', 'چت', 520, 180],
-  ['W05', 'نوار هدف دونیت', 'حمایت', 720, 140],
-  ['W06', 'آخرین رویدادها', 'آلرت', 520, 360],
-  ['W11', 'صفحه استراحت', 'صحنه', 1280, 720],
-  ['W17', 'زمان‌سنج پخش', 'ابزار', 420, 160],
-  ['W17c', 'زمان‌سنج کوچک', 'ابزار', 320, 120],
-  ['W30', 'زیرنویس زنده', 'چت', 900, 160],
-  ['W31', 'بوم نقاشی زنده', 'سرگرمی', 800, 600],
-  ['W32', 'ویجت سفارشی', 'ابزار', 640, 360],
-  ['W33', 'قاب متحرک', 'صحنه', 640, 360],
-  ['W37', 'بسته مناسبتی', 'صحنه', 640, 260],
-  ['W38', 'جعبه چت روی استریم', 'چت', 460, 620],
-  ['W40', 'الگوساز محلی', 'ابزار', 560, 260],
-  ['W41', 'قالب صفحه', 'صحنه', 1280, 720],
-  ['W42', 'پخش‌کننده و کتابخانه صدا', 'سرگرمی', 460, 220],
-  ['W44', 'سلامت اتصال', 'ابزار', 420, 160],
-  ['W45', 'پروفایل تم', 'ابزار', 460, 200],
-];
-
-export const registry = new Map(
-  ITEMS.map(([id, title, category, width, height]) => [
-    id,
-    { id, title, category, width, height, portrait: [Math.min(width, 420), Math.min(height, 640)] },
-  ])
-);
-
-/** شیء تم پیش‌فرض (سازگار با WidgetStudioPage: theme.dark / theme.light / theme.slug / theme.name) */
-export const theme = defaultTheme;
-export const themes = ALL_THEMES;
-export { getTheme };
-
-export function defaultColors() {
-  const d = defaultTheme.dark;
+export const defaultColors = () => ({
+  background:'#14101C', text:'#F4F1EA', muted:'#B6AEC4', accent:'#F5B544', border:'#3D314F',
+  progress:'#F5B544', shadow:'#000000', secondary:'#C084FC', tertiary:'#FFE099', onAccent:'#1F1304', glow:'#F5B544'
+});
+function designDefaults() {
   return {
-    background: d.bg,
-    text: d.text,
-    muted: d.muted,
-    accent: d.accent,
-    border: d.border,
-    progress: d.progress,
-    shadow: d.shadow,
-    secondary: d.secondary,
-    tertiary: d.tertiary,
-    onAccent: d.onAccent,
-    glow: d.glow,
-  };
-}
-
-export function settings(kind = 'W00', overrides = {}, preserveUnknown = false) {
-  const meta = registry.get(kind) || registry.get('W00');
-  const defaults = {
-    schemaVersion: SCHEMA_VERSION,
-    theme: 'amber',
-    skin: 'glass-amber',
-    options: { sound: 'خاموش', volume: 0.6, filter: 'همه', label: '', target: 1000000, unit: 'تومان' },
-    rules: {},
-    layers: [],
-    title: meta.title,
-    subtitle: '',
-    enabled: true,
-    style: 'glass',
-    mode: 'dark',
-    font: 'Vazirmatn',
-    accent: '#F5B544',
-    textColor: '#F4F1EA',
-    bgColor: '#14101C',
-    textSize: 18,
-    radius: 16,
-    padding: 16,
-    bgOpacity: 0.88,
-    shadow: 'soft',
-    numerals: 'fa',
-    timeZone: 'Asia/Tehran',
-    width: meta.width,
-    height: meta.height,
-    anchor: 'top-right',
-    offsetX: 0,
-    offsetY: 0,
-    lightMode: false,
-    reducedMotion: 'auto',
-    animIn: 'fade',
-    animOut: 'fade',
-    animSpeed: 1,
-    showEmptyState: true,
-    autoHideWhenEmpty: false,
-    customCss: '',
-    customJs: '',
-    customClass: '',
-    // === فیلدهای نسخه ۲ ===
+    skin:'glass-amber', customClass:'',
     colors: defaultColors(),
     backgroundGradient: { enabled: false, angle: 135, from: '#14101C', to: '#2B1B40' },
     progressGradient: { enabled: false, angle: 90, from: '#F5B544', to: '#C084FC' },
@@ -151,7 +48,7 @@ export function settings(kind = 'W00', overrides = {}, preserveUnknown = false) 
       amount: 0,
     },
     layout: {
-      model: defaultModelFor(meta.id),
+      model: '',
       density: 'normal',
       flip: false,
       mediaPosition: 'start',
@@ -168,102 +65,243 @@ export function settings(kind = 'W00', overrides = {}, preserveUnknown = false) 
       enabled: true,
       volume: 0.6,
     },
-    decor: { ...DEFAULT_DECOR },
-  };
 
-  if (!overrides || typeof overrides !== 'object') return defaults;
-  return migrateConfig({ ...defaults, ...overrides, ...(preserveUnknown ? overrides : {}) }, meta.id, defaults);
-}
-
-/** مهاجرت امن نسخه ۱ → نسخه ۲ با حفظ فیلدهای ناشناخته */
-export function migrateConfig(raw = {}, kind = 'W00', base = null) {
-  const defaults = base || settings(kind);
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const colors = {
-    ...defaults.colors,
-    ...(src.colors || {}),
-  };
-  if (src.bgColor && src.bgColor !== 'inherit' && isHexColor(src.bgColor) && !src.colors?.background) {
-    colors.background = src.bgColor;
-  }
-  if (src.textColor && src.textColor !== 'inherit' && isHexColor(src.textColor) && !src.colors?.text) {
-    colors.text = src.textColor;
-  }
-  if (src.accent && src.accent !== 'inherit' && isHexColor(src.accent) && !src.colors?.accent) {
-    colors.accent = src.accent;
-    colors.progress = src.colors?.progress || src.accent;
-    colors.glow = src.colors?.glow || src.accent;
-  }
-
-  const animIn = normalizeEnterAnim(src.animation?.enter ?? src.animIn ?? defaults.animIn);
-  const animOut = normalizeExitAnim(src.animation?.exit ?? src.animOut ?? defaults.animOut);
-  const idle = normalizeIdleAnim(src.animation?.idle ?? defaults.animation.idle);
-  const animSpeed = clamp(src.animation?.speed ?? src.animSpeed ?? 1, 0.25, 3);
-
-  const frame = {
-    ...defaults.frame,
-    ...(src.frame || {}),
-    style: normalizeFrame(src.frame?.style ?? src.decor?.frame ?? 'none'),
-    thickness: clamp(src.frame?.thickness ?? 2, 1, 8),
-    inset: clamp(src.frame?.inset ?? 0, 0, 24),
-  };
-
-  const texture = {
-    ...defaults.texture,
-    ...(src.texture || {}),
-    style: normalizeTexture(src.texture?.style ?? src.decor?.texture ?? 'none'),
-    opacity: clamp(src.texture?.opacity ?? 0.14, 0, 1),
-    scale: clamp(src.texture?.scale ?? 1, 0.5, 3),
-    speed: clamp(src.texture?.speed ?? 1, 0.2, 3),
-    amount: Math.round(clamp(src.texture?.amount ?? 0, 0, 6)),
-  };
-
-  const layout = {
-    ...defaults.layout,
-    ...(src.layout || {}),
-    model: normalizeModel(kind, src.layout?.model),
-    mediaSize: clamp(src.layout?.mediaSize ?? 1, 0.6, 2),
-  };
-
-  const shape = {
-    ...defaults.shape,
-    ...(src.shape || {}),
-    borderWidth: clamp(src.shape?.borderWidth ?? 1, 0, 8),
-    clip: clamp(src.shape?.clip ?? 0, 0, 48),
-  };
-
-  const decor = {
-    ...defaults.decor,
-    ...(src.decor || {}),
-    pattern: normalizePattern(src.decor?.pattern ?? 'none'),
-    edge: normalizeEdge(src.decor?.edge ?? 'none'),
-    glow: normalizeGlow(src.decor?.glow ?? 'soft'),
-  };
-
-  return {
-    ...defaults,
-    ...src,
-    schemaVersion: SCHEMA_VERSION,
-    options: { ...defaults.options, ...(src.options || {}) },
-    rules: { ...defaults.rules, ...(src.rules || {}) },
-    colors,
-    backgroundGradient: { ...defaults.backgroundGradient, ...(src.backgroundGradient || {}) },
-    progressGradient: { ...defaults.progressGradient, ...(src.progressGradient || {}) },
-    typography: { ...defaults.typography, ...(src.typography || {}) },
-    shape,
-    frame,
-    texture,
-    layout,
-    animation: { enter: animIn, exit: animOut, idle, speed: animSpeed },
-    animIn,
-    animOut,
-    animSpeed,
-    sound: { ...defaults.sound, ...(src.sound || {}) },
-    decor,
+    decor:{pattern:'none', edge:'none', glow:'none', rail:'none', railEdge:'start', backdropBlur:0}
   };
 }
+function simple(value,depth=0) {
+  if(value===null || typeof value==='boolean') return true;
+  if(typeof value==='number') return Number.isFinite(value) && Math.abs(value)<=10000;
+  if(typeof value==='string') return value.length<=100 && !/[<>{};\\]|url\s*\(/i.test(value);
+  return depth<3 && typeof value==='object' && Object.keys(value).length<=24 &&
+    Object.entries(value).every(([k,v])=>/^[a-zA-Z0-9_-]{1,40}$/.test(k) && !['__proto__','constructor','prototype'].includes(k) && simple(v,depth+1));
+}
+const styleId = v=>typeof v==='string' && /^[a-zA-Z0-9_-]{1,70}$/.test(v);
+export function migrateConfig(input,kind='W00'){return settings(kind,input)}
+import {
+  catalog,
+  options,
+  initialFields,
+  validFields,
+  initialRules,
+  alerts,
+  ruleFields,
+} from './catalog.mjs';
+import { families } from './themes.mjs';
+import { welcome } from './welcome.mjs';
 
-/** اعتبارسنجی JSON واردشده (پشتیبانی از v1 و v2 با خطاهای فارسی) */
+export const registry = new Map([welcome, ...catalog].map((widget) => [widget.id, widget]));
+export const theme = {
+  slug: 'patogh-amber',
+  name: 'شیشهٔ کهربایی',
+  wave: 1,
+  dark: {
+    bg: '#1E1424',
+    surface: '#2A1E33',
+    text: '#F6EFF7',
+    muted: '#B9A7C2',
+    accent: '#E0A040',
+    secondary: '#7A5CFF',
+  },
+  light: {
+    bg: '#F7F2F9',
+    surface: '#FFFFFF',
+    text: '#221825',
+    muted: '#5D4B63',
+    accent: '#B87E1F',
+    secondary: '#7A5CFF',
+  },
+  fonts: { display: 'Dastkhat', body: 'Dastkhat' },
+  motion: { enter: 320, hold: 2400, exit: 240, easing: 'cubic-bezier(.2,.8,.2,1)' },
+  assets: [],
+  screens: [],
+};
+
+const oneOf = (...choices) => [choices[0], (value) => choices.includes(value)];
+const toggle = (initial) => [initial, (value) => typeof value === 'boolean'];
+const color = [
+  'inherit',
+  (value) => value === 'inherit' || (/^#[a-f0-9]{6}$/i.test(value) && typeof value === 'string'),
+];
+const range = (initial, min, max, whole = true) => [
+  initial,
+  (value) => Number.isFinite(value) && value >= min && value <= max && (!whole || Number.isInteger(value)),
+];
+
+const base = {
+  enabled: toggle(true),
+  style: oneOf('clean', 'glass', 'bare', 'block', 'pill'),
+  theme: ['inherit', styleId],
+  mode: oneOf('dark', 'light'),
+  accent: color,
+  font: oneOf(...FONTS.map(f=>f.id)),
+  textSize: range(28, 12, 72),
+  textColor: color,
+  bgColor: color,
+  bgOpacity: range(0.72, 0, 1, false),
+  radius: range(14, 0, 48),
+  padding: range(16, 0, 48),
+  shadow: oneOf('soft', 'strong', 'none'),
+  numerals: oneOf('fa', 'en'),
+  timeZone: [
+    'Asia/Tehran',
+    (value) => {
+      if (typeof value !== 'string' || value.length > 60) return false;
+      try {
+        new Intl.DateTimeFormat('fa', { timeZone: value });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  ],
+  anchor: oneOf('center', 'top', 'bottom', 'right', 'left'),
+  offsetX: range(0, -1920, 1920),
+  offsetY: range(0, -1920, 1920),
+  showEmptyState: toggle(true),
+  autoHideWhenEmpty: toggle(false),
+  lightMode: toggle(false),
+  reducedMotion: oneOf('auto', 'on', 'off'),
+  animIn: ['scale', styleId],
+  animOut: ['slide', styleId],
+  animSpeed: range(1, 0.5, 2.5, false),
+  customCss: ['', (v) => typeof v === 'string' && v.length <= 4000],
+  customJs: ['', (v) => typeof v === 'string' && v.length <= 8000],
+};
+
+// Use lenient defaults when reading older settings. Reject malformed writes atomically.
+// Keep the source's data rules and private scripts, but use the scene's own visual preset.
+export function resolveLayer(layer, source) {
+  if (!source) return layer;
+  const config = settings(layer.kind, source);
+  if (layer.preset) {
+    for (const key of ['theme','skin','mode','style','font','textColor','textSize','bgColor','bgOpacity',
+      'radius','padding','shadow','accent','colors','frame','texture','decor','layout',
+      'backgroundGradient','progressGradient','typography','shape']) config[key]=layer.config[key];
+  }
+  return {...layer, config};
+}
+
+export function settings(id, input = {}, strict = false) {
+  const widget = registry.get(id);
+  if (!widget || !input || typeof input !== 'object' || Array.isArray(input))
+    throw new TypeError('تنظیمات نامعتبر است.');
+  const fields = { ...base, width: range(widget.width, 150, 3840), height: range(widget.height, 100, 3840) };
+  fields.schemaVersion = [2,v=>v===2];
+  for (const [key, initial] of Object.entries(designDefaults())) {
+    if (key==='animation') Object.assign(initial,{enter:input.animIn||'scale',exit:input.animOut||'slide', speed:input.animSpeed||1});
+    fields[key]=[initial, v=> typeof initial==='string'
+      ? typeof v==='string' && v.length<=100 && /^[a-zA-Z0-9_ -]*$/.test(v)
+      : !!v && typeof v==='object' && !Array.isArray(v) && simple(v) && JSON.stringify(v).length<3200];
+    if(!strict && input[key] && typeof initial==='object' && typeof input[key]==='object') {
+      input={...input,[key]:{...initial,...input[key]}};
+    }
+  }
+  if(strict && !validateConfig(input).ok) throw new TypeError('تنظیمات ظاهر معتبر نیست.');
+  for (const [key, [initial, max]] of Object.entries(widget.fields)) {
+    fields[key] = [initial, (value) => typeof value === 'string' && value.length <= max];
+  }
+  if (id !== 'W00') {
+    const schema = options(id);
+    fields.options = [initialFields(schema), (value) => validFields(value, schema)];
+    if (!strict && input.options) {
+      const merged = initialFields(schema);
+      for (const [k, spec] of Object.entries(schema)) {
+        const v = input.options[k];
+        if (validFields({ [k]: v }, { [k]: spec })) merged[k] = v;
+      }
+      input = { ...input, options: merged };
+    }
+  }
+  if (id === 'W01' && !strict && input.rules) {
+    const merged = structuredClone(initialRules);
+    for (const type of Object.keys(alerts)) {
+      for (const [k, spec] of Object.entries(ruleFields(type))) {
+        const v = input.rules[type]?.[k];
+        if (validFields({ [k]: v }, { [k]: spec })) merged[type][k] = v;
+      }
+    }
+    input = { ...input, rules: merged };
+  }
+  if (id === 'W01')
+    fields.rules = [
+      structuredClone(initialRules),
+      (value) =>
+        value &&
+        Object.keys(value).length === 15 &&
+        Object.keys(alerts).every((k) => validFields(value[k], ruleFields(k))),
+    ];
+  if (id === 'scene' && !strict && Array.isArray(input.layers)) {
+    // Older snapshots may predate fields added to a layer's own schema.
+    input = {
+      ...input,
+      layers: input.layers.map((l) =>
+        l &&
+        registry.has(l.kind) &&
+        l.kind !== 'scene' &&
+        l.config &&
+        typeof l.config === 'object' &&
+        !Array.isArray(l.config)
+          ? { ...l, config: settings(l.kind, l.config) }
+          : l,
+      ),
+    };
+  }
+  if (id === 'scene')
+    fields.layers = [
+      [],
+      (layers) =>
+        Array.isArray(layers) &&
+        layers.length <= 12 &&
+        JSON.stringify(layers).length < 80000 &&
+        layers.every((layer) => {
+          if (!layer || !registry.has(layer.kind) || layer.kind === 'scene' || !layer.config) return false;
+          const { kind, config, other, preset = false, angle = 0, opacity = 100, ...rest } = layer;
+          if (typeof preset !== 'boolean') return false;
+          const geometry = {
+            x: ['', 0, -3840, 3840],
+            y: ['', 0, -3840, 3840],
+            w: ['', 100, 20, 3840],
+            h: ['', 100, 20, 3840],
+            angle: ['', 0, -180, 180],
+            opacity: ['', 100, 0, 100],
+          };
+          if (other !== undefined && !validFields(other, geometry)) return false;
+          if (!validFields({ angle, opacity }, { angle: geometry.angle, opacity: geometry.opacity }))
+            return false;
+          if (
+            !validFields(rest, {
+              name: ['', '', 50],
+              locked: ['', false],
+              hidden: ['', false],
+              x: ['', 0, -3840, 3840],
+              y: ['', 0, -3840, 3840],
+              w: ['', 100, 20, 3840],
+              h: ['', 100, 20, 3840],
+              group: ['', 0, 0, 1e13],
+            })
+          )
+            return false;
+          try {
+            settings(kind, config, true);
+            return true;
+          } catch {
+            return false;
+          }
+        }),
+    ];
+  if (strict && Object.keys(input).some((key) => !Object.hasOwn(fields, key)))
+    throw new TypeError('گزینهٔ ناشناخته در تنظیمات.');
+  return Object.fromEntries(
+    Object.entries(fields).map(([key, [fallback, accepts]]) => {
+      if (!Object.hasOwn(input, key)) return [key, fallback];
+      if (accepts(input[key])) return [key, input[key]];
+      if (strict) throw new TypeError('مقدار یکی از تنظیمات معتبر نیست.');
+      return [key, fallback];
+    }),
+  );
+}
+
 export function validateConfig(raw) {
   const errors = [];
   if (!raw || typeof raw !== 'object') {
@@ -273,7 +311,7 @@ export function validateConfig(raw) {
   if (raw.colors && typeof raw.colors === 'object') {
     for (const k of colorKeys) {
       const val = raw.colors[k];
-      if (val != null && val !== '' && val !== 'inherit' && !isHexColor(val)) {
+      if (val != null && val !== '' && val !== 'inherit' && !isHexColor(val) && !(k==='border' && /^rgba?\([0-9., ]+\)$/.test(val))) {
         errors.push(`رنگ ${k} نامعتبر است (نمونه معتبر: #F5B544).`);
       }
     }

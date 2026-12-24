@@ -182,7 +182,6 @@ test('moderator can do operational actions', async () => {
     ['POST', '/api/commands', { name: 'تستماد', response: 'پاسخ تست' }],
     ['POST', '/api/timers', { name: 'تایمر تست', message: 'پیام', interval_sec: 900 }],
     ['POST', '/api/rewards', { name: 'جایزه تست', cost_points: 10 }],
-    ['POST', '/api/points/adjust', { username: 'viewerx', delta: 5 }],
     ['POST', '/api/overlay/token', {}],
     ['PUT', '/api/donations/settings', { goal_title: 'هدف تست' }],
     ['POST', '/api/connection/verify', {}],
@@ -200,6 +199,7 @@ test('moderator can do operational actions', async () => {
 test('owner-only actions still 403 for moderator', async () => {
   const c = modCookie();
   const cases = [
+    ['POST', '/api/points/adjust', { username: 'viewerx', delta: 5 }],
     ['GET', '/api/moderators'],
     ['POST', '/api/moderators', { username: 'someone' }],
     ['DELETE', '/api/moderators/9303'],
@@ -227,6 +227,10 @@ test('history records moderator actions with actor + role; no secrets', async ()
   const c = modCookie();
   await reqJson('POST', '/api/bot/toggle', { enabled: false }, c);
   await reqJson('POST', '/api/bot/toggle', { enabled: true }, c);
+  const partnerOwner = 'pb_session=' + session.createSession(PARTNER, 'owner', null);
+  const credit = await reqJson('POST','/api/points/adjust',{username:'viewerx',delta:5},partnerOwner);
+  assert.equal(credit.status,200);
+  assert.equal(credit.json.applied,5);
   const hist = await reqJson('GET', '/api/history', undefined, c);
   assert.equal(hist.status, 200);
   const toggle = hist.json.items.find((h) => h.action === 'bot_toggle');
@@ -235,6 +239,7 @@ test('history records moderator actions with actor + role; no secrets', async ()
   assert.equal(toggle.actor_role, 'moderator');
   const pointsRow = hist.json.items.find((h) => h.action === 'points_adjust');
   assert.ok(pointsRow && /viewerx/.test(pointsRow.details));
+  assert.equal(pointsRow.actor_role,'owner');
   const enter = hist.json.items.find((h) => h.action === 'enter_channel');
   assert.ok(enter, 'moderator entry recorded');
   assert.equal(JSON.stringify(hist.json).includes('tok-'), false, 'no tokens in history');

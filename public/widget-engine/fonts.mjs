@@ -1,4 +1,4 @@
-// کاتالوگ فونت‌های ویجت با بارگذاری تنبل از Google Fonts و fallback همیشه فارسی
+// کاتالوگ فونت‌های ویجت با اولویت قلم‌های محلی و fallback همیشه فارسی
 
 export const FONT_GROUPS = [
   { id: 'persian', nameFa: 'فارسی' },
@@ -61,21 +61,9 @@ export function cssFontStack(id = 'inherit') {
   return `'${def.family}', 'Vazirmatn', 'Dastkhat', system-ui, sans-serif`;
 }
 
-/** بارگذاری تنبل فونت از Google Fonts (تنها استثنای شبکه مجاز) */
-export function ensureFont(id, targetDoc) {
-  const doc = targetDoc || (typeof document !== 'undefined' ? document : null);
-  if (!doc) return;
-  const def = getFontDef(id);
-  if (!def.google) return;
-  const key = `${doc === document ? 'main' : 'iframe'}:${def.id}`;
-  if (loaded.has(key)) return;
-  loaded.add(key);
-  const linkId = 'patogh-gfont-' + def.id.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  if (doc.getElementById(linkId)) return;
-  const link = doc.createElement('link');
-  link.id = linkId;
-  link.rel = 'stylesheet';
-  link.href = `https://fonts.googleapis.com/css2?family=${def.google}&display=swap`;
-  link.crossOrigin = 'anonymous';
-  doc.head.appendChild(link);
+
+// Font loading stays on the source origin, including in embedded browsers.
+export function ensureFont(id, targetDoc = globalThis.document) {
+  const family = getFontDef(id).family;
+  targetDoc?.fonts?.load('16px "' + family + '"').catch(() => {});
 }

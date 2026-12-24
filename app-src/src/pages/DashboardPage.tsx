@@ -1,3 +1,4 @@
+import { ActivityPlot, DashHeader, SupportMix } from '../components/StudioSignals';
 import {Receipt} from '../components/ForeignSupport';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useMemo, useState } from 'react';
@@ -98,13 +99,7 @@ export function DashboardPage() {
 
   return (
     <div className="studio-home space-y-6">
-      <div className="studio-intro">
-        <div>
-          <span className="studio-kicker">{session.isDemo ? 'پیش‌نمایش داشبورد' : streamMeta.isLive ? 'در حال پخش' : 'پخش متوقف است'}</span>
-          <h2>امروز در کانالت</h2>
-        </div>
-        <AmberButton onClick={() => setPage('cockpit')}>اتاق کنترل <ArrowLeft size={18}/></AmberButton>
-      </div>
+      <DashHeader/>
       <SegmentedTabs
         layoutId="dashboard-main-tabs"
         ariaLabel="بخش‌های داشبورد"
@@ -124,6 +119,10 @@ export function DashboardPage() {
       {!session.isDemo && !backendReachable &&
         <SurfaceState compact kind="error" title="اطلاعات کانال در دسترس نیست." onAction={() => location.reload()}/>}
       {session.missingScopes && <a href="/auth/kick/start" className="block glass-panel rounded-xl p-4">بعضی دسترسی‌ها ناقص است. برای تکمیل اتصال کلیک کنید.</a>}
+      <div className="pb-data-grid">
+        <ActivityPlot series={reports.dailySeries}/>
+        <SupportMix/>
+      </div>
       {!session.isDemo && !!connections.card?.length && <GlassCard className="space-y-3" aria-label="وضعیت اتصال">
         <h3 className="text-sm font-extrabold">وضعیت اتصال</h3>
         <div className="grid sm:grid-cols-3 gap-3">
@@ -139,59 +138,6 @@ export function DashboardPage() {
         </div>
       </GlassCard>}
 
-          <section className="space-y-3" aria-label="پخش و مخاطب">
-            <CategoryTitle hint="مهم‌ترین عددهای همین پخش">پخش و مخاطب</CategoryTitle>
-            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-              <StatCard icon={Eye} label="بینندهٔ فعلی"
-                value={streamMeta.isLive ? <AnimatedCounter value={streamMeta.viewers} /> : 'آفلاین'}
-                hint={streamMeta.isLive ? streamMeta.viewersDelta : 'با شروع پخش زنده می‌شود'} />
-              <StatCard icon={TrendingUp} label="اوج بینندهٔ این جلسه"
-                value={<AnimatedCounter value={peakViewers} />} hint="بیشترین بیننده از وقتی داشبورد باز است" />
-              <StatCard icon={Users} label="دنبال‌کننده‌های کانال"
-                value={reports.today.followers == null ? '—' : <AnimatedCounter value={reports.today.followers} />}
-                hint={reports.today.followersDelta} />
-              <StatCard icon={Clock3} label="ساعت تماشای امروز"
-                value={<AnimatedCounter value={reports.today.watchHours} />} hint={reports.today.watchDelta} />
-            </div>
-          </section>
-          <section className="space-y-3" aria-label="تعامل چت">
-            <CategoryTitle hint="پیام، چتر فعال و اجرای دستور ربات">تعامل چت</CategoryTitle>
-            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-              <StatCard icon={MessageSquare} label="پیام‌های چت امروز"
-                value={<AnimatedCounter value={reports.today.messages} />} hint={reports.today.messagesDelta} />
-              <StatCard icon={Users} label="چتر فعال امروز"
-                value={<AnimatedCounter value={reports.today.activeChatters} />} hint="بیننده‌هایی که امروز پیام داده‌اند" />
-              <StatCard icon={Terminal} label="اجرای دستورهای ربات"
-                value={<AnimatedCounter value={reports.today.commandsRun} />} hint={reports.today.commandsDelta} />
-              <StatCard icon={Activity} label="پیام‌های این هفته"
-                value={<AnimatedCounter value={reports.week.messages} />}
-                hint={`این ماه: ${formatFaNumber(reports.month.messages)} پیام`} />
-            </div>
-          </section>
-          <section className="space-y-3" aria-label="حمایت دونفا و ریمیت">
-            <CategoryTitle hint="دونفا و ریمیت جدا، تا معلوم باشد حمایت از کجا آمده">حمایت · دونفا و ریمیت</CategoryTitle>
-            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-              <StatCard icon={HeartHandshake} label="مجموع حمایت امروز"
-                value={donationMissing ? '—' : <AnimatedCounter value={reports.today.donationsTotal} suffix="تومان" />}
-                hint={donationMissing ? 'برای مجموع روزانه، دونفا یا ریمیت را وصل کنید.' : reports.today.donationsDelta} />
-              <StatCard icon={HeartHandshake} label={`حمایت این ماه (${formatJalaliMonth()})`}
-                value={formatToman(reports.month.donationsTotal)}
-                hint={`این هفته: ${formatToman(reports.week.donationsTotal)}`} />
-              <StatCard icon={HeartHandshake} label="دونفا · در فهرست اخیر"
-                value={formatToman(platformSums.donofa)}
-                hint={donationGoal.hasApiKeyConfigured ? 'دونفا متصل است' : 'دونفا هنوز وصل نیست'} />
-              <StatCard icon={HeartHandshake} label="ریمیت · در فهرست اخیر"
-                value={formatToman(platformSums.reymit)}
-                hint={donationGoal.hasReymitTokenConfigured ? 'ریمیت متصل است' : 'ریمیت هنوز وصل نیست'} />
-              <StatCard icon={Target} label="پیشرفت هدف حمایت"
-                value={goalPct == null ? '—' : `${formatFaNumber(goalPct)}٪`}
-                hint={goalPct == null ? 'هدفی ثبت نشده است'
-                  : `${formatToman(donationGoal.currentAmount)} از ${formatToman(donationGoal.targetAmount)}`} />
-              <StatCard icon={Trophy} label="حمایت‌های فهرست اخیر"
-                value={<AnimatedCounter value={donations.length} />}
-                hint={platformSums.foreign ? `${formatFaNumber(platformSums.foreign)} حمایت ارزی هم در فهرست است` : 'همهٔ حمایت‌های اخیر تومانی‌اند'} />
-            </div>
-          </section>
       {/* Bottom Row: Top Donors 3/5/10 + Recent Events + Connection Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <GlassCard className="lg:col-span-6 space-y-3.5">
@@ -210,7 +156,7 @@ export function DashboardPage() {
           <div className="space-y-2">
             {!session.isDemo && donorState!=='ready' && <SurfaceState compact kind={donorState} title={donorState==='loading'?'دریافت حمایت‌ها…':'دریافت حمایت‌ها انجام نشد.'}/>}
             {(session.isDemo || donorState==='ready') && topDonors.length === 0 && (
-              <SurfaceState title="هنوز حمایتی ثبت نشده">بازهٔ دیگری را انتخاب کن یا اتصال دونفا و ریمیت را بررسی کن.</SurfaceState>
+              <SurfaceState title="هنوز حمایتی ثبت نشده">بازهٔ دیگری را انتخاب کن یا اتصال دونوفا و ریمیت را بررسی کن.</SurfaceState>
             )}
             {(session.isDemo || donorState==='ready') && topDonors.map((d, idx) => (
               <div
@@ -269,6 +215,60 @@ export function DashboardPage() {
 
       </div>)}
       {tab === 'stats' && (<div className="space-y-6">
+          <section className="space-y-3" aria-label="پخش و مخاطب">
+            <CategoryTitle hint="مهم‌ترین عددهای همین پخش">پخش و مخاطب</CategoryTitle>
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              <StatCard icon={Eye} label="بینندهٔ فعلی"
+                value={streamMeta.isLive ? <AnimatedCounter value={streamMeta.viewers} /> : 'آفلاین'}
+                hint={streamMeta.isLive ? streamMeta.viewersDelta : 'با شروع پخش زنده می‌شود'} />
+              <StatCard icon={TrendingUp} label="اوج بینندهٔ این جلسه"
+                value={<AnimatedCounter value={peakViewers} />} hint="بیشترین بیننده از وقتی داشبورد باز است" />
+              <StatCard icon={Users} label="دنبال‌کننده‌های کانال"
+                value={reports.today.followers == null ? '—' : <AnimatedCounter value={reports.today.followers} />}
+                hint={reports.today.followersDelta} />
+              <StatCard icon={Clock3} label="ساعت تماشای امروز"
+                value={<AnimatedCounter value={reports.today.watchHours} />} hint={reports.today.watchDelta} />
+            </div>
+          </section>
+          <section className="space-y-3" aria-label="تعامل چت">
+            <CategoryTitle hint="پیام، چتر فعال و اجرای دستور ربات">تعامل چت</CategoryTitle>
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              <StatCard icon={MessageSquare} label="پیام‌های چت امروز"
+                value={<AnimatedCounter value={reports.today.messages} />} hint={reports.today.messagesDelta} />
+              <StatCard icon={Users} label="چتر فعال امروز"
+                value={<AnimatedCounter value={reports.today.activeChatters} />} hint="بیننده‌هایی که امروز پیام داده‌اند" />
+              <StatCard icon={Terminal} label="اجرای دستورهای ربات"
+                value={<AnimatedCounter value={reports.today.commandsRun} />} hint={reports.today.commandsDelta} />
+              <StatCard icon={Activity} label="پیام‌های این هفته"
+                value={<AnimatedCounter value={reports.week.messages} />}
+                hint={`این ماه: ${formatFaNumber(reports.month.messages)} پیام`} />
+            </div>
+          </section>
+          <section className="space-y-3" aria-label="حمایت دونوفا و ریمیت">
+            <CategoryTitle hint="دونوفا و ریمیت جدا، تا معلوم باشد حمایت از کجا آمده">حمایت · دونوفا و ریمیت</CategoryTitle>
+            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+              <StatCard icon={HeartHandshake} label="مجموع حمایت امروز"
+                value={donationMissing ? '—' : <AnimatedCounter value={reports.today.donationsTotal} suffix="تومان" />}
+                hint={donationMissing ? 'برای مجموع روزانه، دونوفا یا ریمیت را وصل کنید.' : reports.today.donationsDelta} />
+              <StatCard icon={HeartHandshake} label={`حمایت این ماه (${formatJalaliMonth()})`}
+                value={formatToman(reports.month.donationsTotal)}
+                hint={`این هفته: ${formatToman(reports.week.donationsTotal)}`} />
+              <StatCard icon={HeartHandshake} label="دونوفا · در فهرست اخیر"
+                value={formatToman(platformSums.donofa)}
+                hint={donationGoal.hasApiKeyConfigured ? 'دونوفا متصل است' : 'دونوفا هنوز وصل نیست'} />
+              <StatCard icon={HeartHandshake} label="ریمیت · در فهرست اخیر"
+                value={formatToman(platformSums.reymit)}
+                hint={donationGoal.hasReymitTokenConfigured ? 'ریمیت متصل است' : 'ریمیت هنوز وصل نیست'} />
+              <StatCard icon={Target} label="پیشرفت هدف حمایت"
+                value={goalPct == null ? '—' : `${formatFaNumber(goalPct)}٪`}
+                hint={goalPct == null ? 'هدفی ثبت نشده است'
+                  : `${formatToman(donationGoal.currentAmount)} از ${formatToman(donationGoal.targetAmount)}`} />
+              <StatCard icon={Trophy} label="حمایت‌های فهرست اخیر"
+                value={<AnimatedCounter value={donations.length} />}
+                hint={platformSums.foreign ? `${formatFaNumber(platformSums.foreign)} حمایت ارزی هم در فهرست است` : 'همهٔ حمایت‌های اخیر تومانی‌اند'} />
+            </div>
+          </section>
+
       {/* Charts Row: 7-day Chat + Jalali Month Donations */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <GlassCard className="lg:col-span-7 space-y-4">
@@ -320,7 +320,7 @@ export function DashboardPage() {
                 حمایت‌های ماه ({formatJalaliMonth()})
               </h3>
               <p className="text-[11px] text-[var(--text-muted)]">
-                جمع کل ماه جاری: {formatToman(reports.month.donationsTotal)} · دونفا و ریمیت با هم
+                جمع کل ماه جاری: {formatToman(reports.month.donationsTotal)} · دونوفا و ریمیت با هم
               </p>
             </div>
           </div>
@@ -358,7 +358,7 @@ export function DashboardPage() {
                 <StatCard icon={MessageSquare} label="پیام چت" value={<AnimatedCounter value={r.messages} />} />
                 <StatCard icon={Users} label="چتر فعال" value={<AnimatedCounter value={r.activeChatters} />} />
                 <StatCard icon={Terminal} label="اجرای دستور ربات" value={<AnimatedCounter value={r.commandsRun} />} />
-                <StatCard icon={HeartHandshake} label="حمایت دونفا و ریمیت" value={formatToman(r.donationsTotal)} />
+                <StatCard icon={HeartHandshake} label="حمایت دونوفا و ریمیت" value={formatToman(r.donationsTotal)} />
               </div>
             </section>
           ))}

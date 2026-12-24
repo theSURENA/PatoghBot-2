@@ -87,7 +87,7 @@ test('هر دستور داخلی بدون کرش جواب می‌دهد', async 
     const args = ARGS[entry.key] ?? '';
     const content = `!${entry.name}${args ? ' ' + args : ''}`;
     chatCalls.length = 0;
-    await bot.runCommand(CHAN, entry.role === 'moderator' ? owner : viewer, content);
+    await bot.runCommand(CHAN, ['moderator','broadcaster'].includes(entry.role) ? owner : viewer, content);
     const replies = chatCalls.map((c) => c.content).filter(Boolean);
     if (!replies.length) silent.push(content);
     else assert.ok(replies[0].length > 0, content);

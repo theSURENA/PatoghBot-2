@@ -903,7 +903,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
               کپی استایل
             </button>
           </div>
-          <div className="ws-pair">
+          {s.demo && <div className="ws-pair">
             <button
               type="button"
               className="ws-button"
@@ -924,7 +924,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
             >
               اعمال به همه ویجت‌ها
             </button>
-          </div>
+          </div>}
         </div>
       </details>
     </div>

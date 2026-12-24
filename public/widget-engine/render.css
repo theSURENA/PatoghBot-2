@@ -485,3 +485,16 @@ main:not(.static) #card[data-gold] {
   width: 1.6em;
   clip-path: polygon(0 0, 100% 0, 59% 50%, 100% 100%, 0 100%, 41% 50%);
 }
+
+/* Keep hardware-intensive effects out of low-motion browser sources. */
+.meter .fill { background: var(--progress, var(--accent)) }
+main[data-frame]:not([data-frame=none]) #card { outline: 1px solid var(--tint); outline-offset:-5px }
+main[data-texture]:not([data-texture=none]) #card:before {
+ content:'';position:absolute;inset:0;pointer-events:none;opacity:var(--texture-opacity);
+ background:radial-gradient(currentColor .7px,transparent 1px) 0 0/var(--texture-scale) var(--texture-scale)
+}
+main:is([data-texture=grid],[data-texture=scanlines]) #card:before{background:repeating-linear-gradient(0deg,currentColor 0 1px,transparent 1px var(--texture-scale))}
+main:is([data-model=stack],[data-model=card],[data-model=vertical]) #card{flex-direction:column;text-align:center}
+main[data-model=pill] #card{border-radius:999px}
+main:not(.static):not([data-idle=none]) #highlight { animation: source-glint 3.6s ease-in-out infinite alternate }
+@keyframes source-glint {to {filter:brightness(1.45);box-shadow:0 0 .6em var(--accent)}}

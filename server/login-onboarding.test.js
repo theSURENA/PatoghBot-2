@@ -30,7 +30,9 @@ test('تور اولین ورود: ادعای سروری فقط یک بار بر�
 
 test('ورود: دکمهٔ Kick با لوگوی SVG، بدون توضیح استریمر/مادریتور', () => {
   const login = read('app-src/src/pages/LoginPage.tsx');
-  assert.match(login, /ورود با حساب Kick/);
+  assert.match(login, /ادامه با حساب کانال/);
+  assert.match(login, /href=\{KICK_OAUTH_START_URL\}/);
+  assert.doesNotMatch(login, /(?:ورود با حساب|اتصال حساب) Kick/);
   assert.match(login, /<KickLogo \/>/);
   assert.match(login, /<svg viewBox="0 0 24 24"/);
   assert.doesNotMatch(login, /استریمرها در چت کانال/);
@@ -44,7 +46,8 @@ test('QR دسکتاپ: کد خودکار می‌چرخد و خطای موقت ک
   assert.match(qrLogin, /status === 'expired'/);
   assert.match(qrLogin, /Transient failure: keep polling/);
   assert.match(qrLogin, /Max-Age=600/);
-  assert.match(qrLogin, /ورود با حساب Kick/);
+  assert.match(qrLogin, /ورود با حساب کانال و بررسی دسترسی‌ها/);
+  assert.match(qrLogin, /href=\{KICK_OAUTH_START_URL\}/);
 });
 
 test('تأیید /mod PATOGHbot در اولین ورود: مستقیم، بدون پیام آزمایشی چت', () => {

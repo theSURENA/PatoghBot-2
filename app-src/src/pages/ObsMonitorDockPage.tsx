@@ -239,6 +239,8 @@ export function ObsMonitorDockPreview({
 
   const palette = THEME_STYLES[effective.theme] ?? THEME_STYLES['amber-glass'];
 
+  const [focusChat, setFocusChat] = useState(false);
+  const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<(NonNullable<ChatMessage['replyTo']> & { id?: string }) | null>(null);
   const [emotesOpen, setEmotesOpen] = useState(false);
@@ -501,7 +503,9 @@ export function ObsMonitorDockPreview({
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if(embedded)return showToast('در پیش‌نمایش پیام فرستاده نمی‌شود.','info');
-    if (!draft.trim()) return;
+    if (sending || !draft.trim()) return;
+    setSending(true);
+    try {
     if (isMonitor) {
       const sent = await requestApi<any>('/api/monitor/send', { method: 'POST', body: JSON.stringify({
         token: monitorToken,
@@ -514,9 +518,10 @@ export function ObsMonitorDockPreview({
       if (!await sendChatMessage(draft, replyingTo ?? undefined)) return;
     }
     setDraft(prev => prev === draft ? '' : prev);
-    setReplyingTo(null);
+    setReplyingTo(prev => prev === replyingTo ? null : prev);
     setEmotesOpen(false);
     setAutoScroll(true);
+    } finally { setSending(false); }
   };
 
   const handleRefresh = async () => {
@@ -770,15 +775,16 @@ export function ObsMonitorDockPreview({
 
   useEffect(()=>{
     function back(e:KeyboardEvent){
-      if(e.key!=='Escape' || !(emotesOpen||editingHeader||replyingTo))return;
+      if(e.key!=='Escape' || !(emotesOpen||editingHeader||replyingTo||focusChat))return;
       e.preventDefault();
       if(emotesOpen)setEmotesOpen(false);
       else if(editingHeader){setEditingHeader(false);setHeaderError(null)}
-      else setReplyingTo(null);
+      else if(replyingTo)setReplyingTo(null);
+      else setFocusChat(false);
     }
     document.addEventListener('keydown',back);
     return ()=>document.removeEventListener('keydown',back);
-  },[editingHeader,emotesOpen,replyingTo]);
+  },[editingHeader,emotesOpen,replyingTo,focusChat]);
   if (isMonitor && !dockData) {
     return <div className="studio-wait dark" dir="rtl">
       <SurfaceState kind={dockError ? 'error' : 'loading'} title={dockError || 'در حال اتصال به اتاق کنترل…'}
@@ -789,6 +795,7 @@ export function ObsMonitorDockPreview({
   return (
     <div
       data-theme={effective.theme}
+      data-chat-focus={focusChat}
       className={`studio-dock flex flex-col gap-2.5 p-3 rounded-[22px] border backdrop-blur-2xl shadow-2xl overflow-hidden ${palette.shell} ${
         embedded ? 'h-[620px] w-full' : 'h-screen w-full rounded-none border-0'
       }`}
@@ -803,7 +810,15 @@ export function ObsMonitorDockPreview({
       {isMonitor && dockError && dockData &&
         <SurfaceState compact kind="error" title="ارتباط قطع شده؛ داده‌ها مربوط به آخرین دریافت است." onAction={loadDockData}/>}
       {/* Header with Live Stream Title, Editable Category, Peak Viewers & Refresh */}
-      {effective.showHeader && (
+      {!editingHeader && (effective.showHeader || effective.layout !== 'chat-only') && (
+        <div className="pb-dock-strip">
+          <span><Radio size={14}/>{headerIsLive ? 'زنده' : 'آفلاین'} · {formatFaNumber(headerViewers)} بیننده</span>
+          <button type="button" aria-pressed={focusChat} onClick={()=>setFocusChat(v=>!v)}>
+            {focusChat?'نمای کامل':'فقط چت'}
+          </button>
+        </div>
+      )}
+      {!focusChat && effective.showHeader && (
         <div className={`dock-head rounded-2xl border px-3 py-2 space-y-2 shrink-0 ${palette.card}`}>
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-start gap-2 min-w-0 flex-1">
@@ -945,7 +960,7 @@ export function ObsMonitorDockPreview({
       )}
 
       {/* Main Dock Sections */}
-      {effective.layout === 'goal-top' ? (
+      {focusChat ? renderChatFeed() : effective.layout === 'goal-top' ? (
         <>
           {renderGoalBlock()}
           {renderChatFeed()}
@@ -1018,7 +1033,7 @@ export function ObsMonitorDockPreview({
               type="submit"
               className="px-3 py-2 rounded-xl text-xs font-extrabold text-[#1A1206] inline-flex items-center gap-1 shrink-0"
               style={{ backgroundColor: effective.accentColor }}
-              aria-label="ارسال در چت"
+              aria-label="ارسال در چت" disabled={sending || !draft.trim()}
             >
               <Send className="w-3.5 h-3.5" />
             </button>

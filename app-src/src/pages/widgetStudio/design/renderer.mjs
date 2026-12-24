@@ -1,12 +1,12 @@
 // رندرر زنده ویجت‌ها داخل sandbox iframe با پشتیبانی کامل از تم، اسکین، قاب، بافت، ذرات و مدل‌های چیدمان
 
-import { digits, hexToRgba, isHexColor, seededRandom } from './format.mjs';
-import { cssFontStack, ensureFont } from './fonts.mjs';
+import { digits, hexToRgba, isHexColor, seededRandom } from '../../../../../public/widget-engine/format.mjs';
+import { cssFontStack, ensureFont } from '../../../../../public/widget-engine/fonts.mjs';
 import { PARTICLE_TEXTURES } from './decor.mjs';
 import { normalizeModel } from './models.mjs';
 import { theme as defaultTheme, getTheme } from './themes.mjs';
-import { settings } from './registry.mjs';
-import { playSound } from './audio.mjs';
+import { settings } from '../../../../../public/widget-engine/registry.mjs';
+import { playSound } from '../../../../../public/widget-engine/audio.mjs';
 
 const EVENT_LABELS = {
   follow: ['فالو جدید', 'ممنون از همراهی شما در پاتوق!'],

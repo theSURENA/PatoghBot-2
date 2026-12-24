@@ -19,7 +19,7 @@ type LoginTab = 'streamer' | 'qr';
 // the real brand without an external asset.
 export function KickLogo({ className = 'w-5 h-5' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} role="img" aria-label="Kick">
+    <svg viewBox="0 0 24 24" className={className} role="img" aria-label="نشان پلتفرم پخش">
       <rect width="24" height="24" rx="5" fill="#53FC18" />
       <path fill="#0B0E0F" d="M6.2 4.5h3.4v5.1l4.7-5.1h4.4l-5.6 6 5.9 9h-4.1l-4.1-6.3-1.2 1.3v5H6.2z" />
     </svg>
@@ -77,7 +77,7 @@ export function LoginPage() {
             value={tab}
             onChange={setTab}
             items={[
-              { id: 'streamer', label: 'ورود با Kick' },
+              { id: 'streamer', label: 'ورود با حساب کانال' },
               { id: 'qr', label: 'ورود با QR دسکتاپ' },
             ]}
           />
@@ -92,10 +92,10 @@ export function LoginPage() {
                 </div>
                 <div className="space-y-1">
                   <h2 className="text-base font-bold text-[var(--text-primary)]">
-                    اتصال حساب Kick
+                    اتصال کانال استریم
                   </h2>
                   <p className="text-xs text-[var(--text-secondary)] leading-6">
-                    در صفحهٔ ورود Kick، دسترسی‌های کانالت رو بررسی و تأیید کن.
+                    در صفحهٔ ورود، دسترسی‌های کانالت رو بررسی و تأیید کن.
                   </p>
                 </div>
               </div>
@@ -105,7 +105,7 @@ export function LoginPage() {
                 className="amber-cta w-full min-h-[46px] px-5 py-3 rounded-full font-bold text-sm inline-flex items-center justify-center gap-2"
               >
                 <KickLogo />
-                ورود با حساب Kick
+                ادامه با حساب کانال
                 <ExternalLink className="w-4 h-4" />
               </a>
             </div>

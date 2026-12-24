@@ -219,7 +219,7 @@ export function Transfer({ studio: s }: { studio: Studio }) {
 function Dictation({ onText }) {
   const [active, setActive] = useState(false),
     ref = useRef<any>(null);
-  const Speech = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  const Speech = typeof window === 'undefined' ? null : (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   useEffect(() => () => ref.current?.abort(), []);
   if (!Speech?.available) return <p>تشخیص محلی گفتار در دسترس نیست. زیرنویس را دستی وارد کنید.</p>;
   return (
