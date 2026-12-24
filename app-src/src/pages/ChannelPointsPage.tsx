@@ -127,6 +127,7 @@ export function ChannelPointsPage() {
     setCreating(false);
     if (!id) return;
     setSelectedId(id);
+    setEditing(true);
     setTitle('');
     setDesc('');
   };

@@ -335,6 +335,7 @@ export function LiveCockpitPage() {
           <button aria-pressed={mobileView==='chat'} onClick={()=>view('chat')}>چت زنده</button>
           <button aria-pressed={mobileView==='tools'} onClick={()=>{view('tools');focusChat(false)}}>رویدادها و ابزارها</button>
         </div>
+        {session.role==='streamer' && !focus && <div className="pb-build-dock"><DockDialog/></div>}
         <button aria-pressed={swap} className="pb-swap" onClick={()=>{
           swapColumns(!swap);try{localStorage.setItem('patogh:chat-left',swap?'0':'1')}catch{}
         }}><PanelsLeftRight size={17}/>جابه‌جایی ستون‌ها</button>
@@ -369,7 +370,6 @@ export function LiveCockpitPage() {
             )}
           </div>
 
-          {session.role === 'streamer' && <DockDialog/>}
           <div className="space-y-2.5">
             <label className="block text-[11px] font-semibold text-[var(--text-secondary)]">
               عنوان استریم
@@ -404,7 +404,12 @@ export function LiveCockpitPage() {
                     type="text"
                     value={streamCatDraft}
                     onFocus={() => setCatDropdownOpen(true)}
-                    onKeyDown={e => {if(e.key === 'Escape') setCatDropdownOpen(false);}}
+                    onKeyDown={e => {
+                      if (e.key === 'Escape' && catDropdownOpen) {
+                        e.preventDefault();
+                        setCatDropdownOpen(false);
+                      }
+                    }}
                     onChange={(e) => {
                       setStreamCatDraft(e.target.value);
                       setCatDropdownOpen(true);

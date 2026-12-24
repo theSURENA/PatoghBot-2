@@ -661,7 +661,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setPage = useCallback((p: AppPage) => {
-    if(p==='miniapp'){window.location.assign('/miniapp');return;}
+    if(p==='miniapp'){
+      window.location.assign(session.isDemo ? '/app/#/miniapp?preview=1' : '/miniapp');
+      return;
+    }
     if(miniRoute())return;
     if (document.documentElement.dataset.management === 'true' && p !== 'admin') {
       window.location.assign(p === 'landing' ? '/' : '/app/#/' + p);
@@ -676,7 +679,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       window.location.hash = p === 'landing' ? '' : `#/${p}`;
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
-  }, []);
+  }, [session.isDemo]);
 
   useEffect(() => {
     const onRouteChange = () => {
@@ -763,8 +766,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       if (page==='miniapp') {
         setHasActiveSession(false);
         const init=signedLaunch();
-        miniSession.init=init;
-        miniSession.error='';
+        Object.assign(miniSession, {init,channel:0,links:[],grants:{},error:''});
         window.Telegram?.WebApp?.ready?.();
         if(!init)return;
         let result=await miniAppApi.getBootstrap(init);

@@ -101,7 +101,7 @@ export function ChatPulse({messages}:{messages:ChatMessage[]}){
 export function LiveStrip({edit,open}:{edit:()=>void;open:boolean}){
   const {streamMeta:m,reports,chatMessages}=usePatogh();
   return <section className="pb-live-strip glass-card">
-    <button type="button" onClick={edit} aria-expanded={open}>
+    <button type="button" onClick={edit} aria-label="ویرایش عنوان و دستهٔ استریم" aria-expanded={open}>
       <small><Radio size={16}/>{m.isLive?'در حال پخش · '+formatDurationMinutes(m.uptimeMinutes):'آفلاین'}</small>
       <strong dir="auto">{m.title||'عنوان پخش را تنظیم کن'}</strong><Pencil size={16}/>
       <span>{m.category||'عنوان و دسته‌ی استریم'}</span>
