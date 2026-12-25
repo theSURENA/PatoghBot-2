@@ -16,14 +16,14 @@ function Display({scene}: {scene: number}) {
   const Icon = scenes[scene].Icon;
   return <svg className="si-display" viewBox="0 0 240 120" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round">
     <rect width="240" height="120" rx="5" fill="#180f29" stroke="none" />
-    {scene === 0 && Array.from({length: 17}, (_,i) => <path key={i} className="signal-line" style={{animationDelay: (-i*.31)+'s'}} d={`M${24+i*12} 32v56`} stroke={i%3 ? '#5FD3A8' : '#ad91ff'} />)}
+    {scene === 0 && Array.from({length: 17}, (_,i) => <path key={i} className="signal-line" style={{animationDelay: (-i*.31)+'s'}} d={`M${24+i*12} 32v56`} stroke={i%3 ? '#F3EBD6' : '#ad91ff'} />)}
     {scene === 3 && <>
       <rect x="8" y="10" width="112" height="99" rx="7" fill="#392353" stroke="none"/>
       <AudioLines x={32} y={27} size={64}/>
     </>}
     {(scene === 1 || scene === 3) && [0,1,2].map(i => (
       <g key={i} transform={`translate(222 ${26 + i * 34})`} opacity={1 - i * .24}>
-        <circle r="9" fill={i ? '#aa93fc' : '#5FD3A8'} stroke="none"/>
+        <circle r="9" fill={i ? '#aa93fc' : '#F3EBD6'} stroke="none"/>
         <path d={`M-22 -4 H-${(scene === 3 ? 75 : 155) - i * 13} M-22 6 H-58`}/>
       </g>
     ))}

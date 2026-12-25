@@ -14,7 +14,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
           <h1 style={{ fontSize: 20, fontWeight: 800, marginBottom: 8 }}>یه جای صفحه گیر کرد</h1>
           <p style={{ opacity: 0.75, fontSize: 14, marginBottom: 16 }}>خطایی در نمایش صفحه پیش آمد. با دکمه‌ی زیر صفحه تازه می‌شود؛ اطلاعات کانال شما سر جایش است.</p>
           <button type="button" onClick={() => window.location.reload()}
-            style={{ background: '#138A63', color: '#1A1206', border: 0, borderRadius: 12, padding: '10px 22px', fontWeight: 800, cursor: 'pointer' }}>
+            style={{ background: '#2A5C42', color: '#1A1206', border: 0, borderRadius: 12, padding: '10px 22px', fontWeight: 800, cursor: 'pointer' }}>
             تازه‌سازی صفحه
           </button>
         </div>

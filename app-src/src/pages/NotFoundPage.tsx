@@ -67,7 +67,7 @@ export function NotFoundPage() {
                 <span
                   className="text-5xl sm:text-6xl font-black text-transparent bg-clip-text"
                   style={{
-                    backgroundImage: 'linear-gradient(135deg, #5FD3A8 0%, #138A63 55%, #C084FC 100%)',
+                    backgroundImage: 'linear-gradient(135deg, #F3EBD6 0%, #2A5C42 55%, #C084FC 100%)',
                   }}
                 >
                   ۴۰۴

@@ -258,7 +258,7 @@ export function useStudio(kind: string) {
     const c = draft.colors;
     const bg = c?.background || draft.bgColor || '#14101C';
     const text = c?.text || draft.textColor || '#F4F1EA';
-    const accent = c?.accent || draft.accent || '#138A63';
+    const accent = c?.accent || draft.accent || '#2A5C42';
     const secondary = c?.secondary || accent;
     const entry: CustomTheme = {
       id,

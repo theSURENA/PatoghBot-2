@@ -90,7 +90,7 @@
 }
 .widget-studio .ws-primary,
 .widget-studio .ws-primary:enabled:hover {
-  background: linear-gradient(165deg, #5FD3A8, #138A63 80%);
+  background: linear-gradient(165deg, #F3EBD6, #2A5C42 80%);
   border: 1px solid rgba(255, 224, 150, 0.45);
   color: #1a1206;
   font-weight: 800;
@@ -175,7 +175,7 @@
 }
 .widget-studio .ws-preview-test:enabled:hover {
   background: #1a1323;
-  color: #5FD3A8;
+  color: #F3EBD6;
 }
 .widget-studio .ws-preview-test svg {
   width: 15px;
@@ -562,7 +562,7 @@
 }
 .ws-art[data-name='بازی'],
 .ws-art[data-name='آلرت'] {
-  --tone: #138A63;
+  --tone: #2A5C42;
 }
 .ws-art bdi {
   font: 700 20px system-ui;
@@ -700,7 +700,7 @@
 }
 .widget-studio .ws-canvas button[aria-pressed='true'] {
   background: rgba(184, 121, 40, 0.62);
-  border-color: #138A63;
+  border-color: #2A5C42;
 }
 .ws-fields label,
 .ws-fields .ws-pair,
@@ -968,7 +968,7 @@
 }
 .ws-mini-badge {
   inset-inline-start: 4px;
-  background: #138A63;
+  background: #2A5C42;
   color: #1f1304;
 }
 .ws-mini-warn {

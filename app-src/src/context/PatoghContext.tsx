@@ -972,10 +972,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         if (songs) {
           const q = songs.queue || songs.items || [];
           setSongQueue(q.map((s: any) => ({ id: String(s.id), title: s.title || '', artist: s.channel || '',
-            requestedBy: s.requested_by || '', duration: s.duration || '', url: s.url, coverTone: '#138A63' })));
+            requestedBy: s.requested_by || '', duration: s.duration || '', url: s.url, coverTone: '#2A5C42' })));
           if (songs.now_playing || songs.current) { const s = songs.now_playing || songs.current;
             setNowPlaying({ id: String(s.id), title: s.title || '', artist: s.channel || '',
-              requestedBy: s.requested_by || '', duration: s.duration || '', url: s.url, coverTone: '#138A63' }); }
+              requestedBy: s.requested_by || '', duration: s.duration || '', url: s.url, coverTone: '#2A5C42' }); }
         }
         if (tgRes.data) setTelegramConfig((prev) => ({ ...prev, ...tgRes.data.preferences, connected: !!tgRes.data.linked }));
         if (Array.isArray(donRes.data?.items)) setDonations(mapDonations(donRes.data.items, (donRes.data as any)?.stream?.started_at || null));
@@ -1054,7 +1054,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       const song = data.songs.current;
       setNowPlaying(prev => !song ? null : prev?.id === String(song.id) ? prev : {
         id: String(song.id), title: song.title, artist: song.channel_title || '', durationSec: song.duration_sec,
-        requestedBy: song.requested_by || '', duration: '', coverTone: '#138A63',
+        requestedBy: song.requested_by || '', duration: '', coverTone: '#2A5C42',
       });
     }
     if (data.chat) {
@@ -1319,7 +1319,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         id: `m-${Date.now()}`,
         username: session.channel,
         displayName: session.isDemo ? 'استریمر نمایشی' : session.displayName,
-        nameColor: '#5FD3A8',
+        nameColor: '#F3EBD6',
         avatarInitials: session.avatarInitials,
         text: trimmed,
         timestampMs: Date.now(),
@@ -1360,7 +1360,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
                 id: `m-bot-${Date.now()}`,
                 username: 'PATOGHbot',
                 displayName: 'پاتوق‌بات',
-                nameColor: '#138A63',
+                nameColor: '#2A5C42',
                 avatarInitials: 'پ',
                 text: replyText!,
                 timestampMs: Date.now(),
@@ -2153,7 +2153,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       if (!result.ok || !result.data?.view) return showToast(result.error || 'تغییر آهنگ انجام نشد.', 'error');
       const current = result.data.view.current;
       setNowPlaying(current ? { id: String(current.id), title: current.title, artist: current.channel_title || '',
-        requestedBy: current.requested_by || '', duration: '', durationSec: current.duration_sec, coverTone: '#138A63' } : null);
+        requestedBy: current.requested_by || '', duration: '', durationSec: current.duration_sec, coverTone: '#2A5C42' } : null);
       return;
     }
     setSongQueue((prev) => {
@@ -2222,7 +2222,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         duration: '۰۳:۲۴',
         durationSec: 204,
         url: derivedUrl,
-        coverTone: 'from-[#138A63]/35 to-[#8B7CF6]/30',
+        coverTone: 'from-[#2A5C42]/35 to-[#8B7CF6]/30',
       };
       if (!nowPlaying) {
         setNowPlaying(next);

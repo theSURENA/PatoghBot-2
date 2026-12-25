@@ -44,14 +44,14 @@ const SHOP_ICONS: Array<{
   Icon: React.ComponentType<{ className?: string }>;
   gradient: string;
 }> = [
-  { key: 'music', label: 'آهنگ', Icon: Music2, gradient: 'from-[#138A63]/40 to-[#5FD3A8]/20' },
-  { key: 'pin', label: 'پین چت', Icon: Pin, gradient: 'from-[#138A63]/40 to-[#F97316]/25' },
-  { key: 'swords', label: 'چالش بازی', Icon: Swords, gradient: 'from-[var(--danger-soft)] to-[#138A63]/25' },
+  { key: 'music', label: 'آهنگ', Icon: Music2, gradient: 'from-[#2A5C42]/40 to-[#F3EBD6]/20' },
+  { key: 'pin', label: 'پین چت', Icon: Pin, gradient: 'from-[#2A5C42]/40 to-[#F97316]/25' },
+  { key: 'swords', label: 'چالش بازی', Icon: Swords, gradient: 'from-[var(--danger-soft)] to-[#2A5C42]/25' },
   { key: 'map', label: 'نقشه / مود', Icon: MapIcon, gradient: 'from-[var(--success-soft)] to-[#8B7CF6]/25' },
-  { key: 'mic', label: 'صدا / TTS', Icon: Mic, gradient: 'from-[#5FD3A8]/30 to-[#211C2E]/60' },
-  { key: 'crown', label: 'VIP', Icon: Crown, gradient: 'from-[#5FD3A8]/45 to-[#138A63]/25' },
-  { key: 'sparkles', label: 'افکت', Icon: Sparkles, gradient: 'from-[#C084FC]/40 to-[#138A63]/25' },
-  { key: 'gift', label: 'جایزه', Icon: Gift, gradient: 'from-[#138A63]/35 to-[#211C2E]/60' },
+  { key: 'mic', label: 'صدا / TTS', Icon: Mic, gradient: 'from-[#F3EBD6]/30 to-[#211C2E]/60' },
+  { key: 'crown', label: 'VIP', Icon: Crown, gradient: 'from-[#F3EBD6]/45 to-[#2A5C42]/25' },
+  { key: 'sparkles', label: 'افکت', Icon: Sparkles, gradient: 'from-[#C084FC]/40 to-[#2A5C42]/25' },
+  { key: 'gift', label: 'جایزه', Icon: Gift, gradient: 'from-[#2A5C42]/35 to-[#211C2E]/60' },
 ];
 
 function getShopIconMeta(key: ShopIconKey) {
@@ -694,7 +694,7 @@ export function PointsShopPage() {
                     <span className="text-xs font-black text-[var(--accent-ink)]">
                       نفر {formatFaNumber(u.rank)}
                     </span>
-                    <Crown className={`w-4 h-4 ${u.rank === 1 ? 'text-[#5FD3A8]' : 'text-[var(--text-muted)]'}`} />
+                    <Crown className={`w-4 h-4 ${u.rank === 1 ? 'text-[#F3EBD6]' : 'text-[var(--text-muted)]'}`} />
                   </div>
                   <div className="text-sm font-extrabold text-[var(--text-primary)]">
                     <Bdi>{u.username}</Bdi>

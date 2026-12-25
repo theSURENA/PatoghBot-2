@@ -91,11 +91,11 @@ const THEME_STYLES: Record<
     inputBg:'bg-[#090F08] text-[#DBFFCB] border-[#A9FF76]/50',
   },
   'amber-glass': {
-    shell: 'bg-[#0e0b14]/92 border-[#138A63]/30 text-[#F7F3EB]',
-    card: 'bg-[#1b1525]/78 border-[#138A63]/22',
+    shell: 'bg-[#0e0b14]/92 border-[#2A5C42]/30 text-[#F7F3EB]',
+    card: 'bg-[#1b1525]/78 border-[#2A5C42]/22',
     textPrimary: 'text-[#F7F3EB]',
     textMuted: 'text-[#BDB3A3]',
-    inputBg: 'bg-[#120e1a]/90 border-[#138A63]/25 text-[#F7F3EB]',
+    inputBg: 'bg-[#120e1a]/90 border-[#2A5C42]/25 text-[#F7F3EB]',
   },
   'purple-glass': {
     shell: 'bg-[#0f0b1a]/94 border-[#8B7CF6]/35 text-[#F4F1FF]',
@@ -198,7 +198,7 @@ function mapMonitorChat(rows: any[]): ChatMessage[] {
       id: String(m.id),
       username,
       displayName: username,
-      nameColor: typeof m.color === 'string' && m.color ? m.color : '#138A63',
+      nameColor: typeof m.color === 'string' && m.color ? m.color : '#2A5C42',
       avatarInitials: username.slice(0, 2).toUpperCase() || '?',
       text: String(m.content || ''),
       timestampMs: Number(m.created_at) || Date.now(),
@@ -594,7 +594,7 @@ export function ObsMonitorDockPreview({
             className="h-full rounded-full transition-all duration-500"
             style={{
               width: `${goalPercent}%`,
-              background: `linear-gradient(90deg, ${effective.accentColor}, #5FD3A8)`,
+              background: `linear-gradient(90deg, ${effective.accentColor}, #F3EBD6)`,
             }}
           />
         </div>
@@ -639,14 +639,14 @@ export function ObsMonitorDockPreview({
                 key={ev.id}
                 className={`flex items-center justify-between gap-2 text-[11px] rounded-xl px-2.5 py-1.5 transition-colors ${
                   isDonationEv && isLatest
-                    ? 'border bg-[#138A63]/16 border-[#138A63]/45'
+                    ? 'border bg-[#2A5C42]/16 border-[#2A5C42]/45'
                     : 'bg-black/15'
                 }`}
               >
                 <div className="min-w-0 flex items-center gap-1.5">
                   <Gift
                     className="w-3 h-3 shrink-0"
-                    style={{ color: isDonationEv ? '#5FD3A8' : effective.accentColor }}
+                    style={{ color: isDonationEv ? '#F3EBD6' : effective.accentColor }}
                   />
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{ev.title}</div>
@@ -698,9 +698,9 @@ export function ObsMonitorDockPreview({
               key={msg.id}
               className={`group rounded-xl px-2 py-1.5 transition-colors flex items-start justify-between gap-1.5 ${
                 msg.isDonationNotice
-                  ? 'bg-[#138A63]/16 border border-[#138A63]/40'
+                  ? 'bg-[#2A5C42]/16 border border-[#2A5C42]/40'
                   : isFresh
-                  ? 'bg-[#138A63]/14 border border-[#138A63]/30'
+                  ? 'bg-[#2A5C42]/14 border border-[#2A5C42]/30'
                   : 'hover:bg-black/15'
               }`}
               style={{fontSize:effective.fontSize,lineHeight:effective.lineHeight,fontWeight:effective.bold?700:400,fontFamily:effective.family==='system'?'system-ui':effective.family==='serif'?'serif':'Dastkhat'}}
@@ -938,9 +938,9 @@ export function ObsMonitorDockPreview({
 
       {/* Highlighted Fresh Donation Banner */}
       {freshDonation && (
-        <div className="rounded-2xl border border-[#138A63] bg-[#138A63]/20 px-3 py-2 flex items-center justify-between gap-2 shrink-0 animate-pulse">
+        <div className="rounded-2xl border border-[#2A5C42] bg-[#2A5C42]/20 px-3 py-2 flex items-center justify-between gap-2 shrink-0 animate-pulse">
           <div className="min-w-0">
-            <div className="text-[11px] font-black text-[#5FD3A8] flex items-center gap-1.5">
+            <div className="text-[11px] font-black text-[#F3EBD6] flex items-center gap-1.5">
               <Gift className="w-3.5 h-3.5 shrink-0" />
               دونیت جدید از {freshDonation.donorName} · {formatToman(freshDonation.amount)}
             </div>
@@ -986,7 +986,7 @@ export function ObsMonitorDockPreview({
       {effective.showComposer && (
         <div className="space-y-1.5 shrink-0 relative">
           {replyingTo && (
-            <div className="flex items-center justify-between rounded-xl px-2.5 py-1 bg-[#138A63]/15 border border-[#138A63]/35 text-[10px]">
+            <div className="flex items-center justify-between rounded-xl px-2.5 py-1 bg-[#2A5C42]/15 border border-[#2A5C42]/35 text-[10px]">
               <span className="truncate">
                 پاسخ به <Bdi className="font-bold">{replyingTo.username}</Bdi>: {replyingTo.text}
               </span>

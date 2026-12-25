@@ -24,7 +24,7 @@ export const KICK_GAME_CATEGORIES: GameCategoryItem[] = [
     faName: 'کانتر استرایک ۲',
     aliases: ['cs', 'csgo', 'cs2', 'کانتر', 'کانتراسترایک', 'شوتر', 'سی اس'],
     tag: 'FPS',
-    gradient: 'from-[#138A63] to-[#B45309]',
+    gradient: 'from-[#2A5C42] to-[#B45309]',
     glyph: 'CS2',
   },
   {

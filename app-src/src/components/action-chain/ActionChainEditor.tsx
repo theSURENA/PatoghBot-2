@@ -228,7 +228,7 @@ export function ActionChainEditor({
                 onClick={() => setSelectedId(step.id)}
                 className={`cursor-pointer rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors border ${
                   isRunning
-                    ? 'bg-[#138A63]/20 border-[#5FD3A8]'
+                    ? 'bg-[#2A5C42]/20 border-[#F3EBD6]'
                     : isSelected
                     ? 'bg-[var(--accent-soft)] border-[var(--accent-border)]'
                     : 'glass-panel border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
@@ -385,7 +385,7 @@ export function ActionChainEditor({
                   onChange={(e) =>
                     updateStep(selectedStep.id, { delaySec: Number(e.target.value) })
                   }
-                  className="w-full accent-[#138A63]"
+                  className="w-full accent-[#2A5C42]"
                 />
               </div>
 
@@ -402,7 +402,7 @@ export function ActionChainEditor({
                   onChange={(e) =>
                     updateStep(selectedStep.id, { durationSec: Number(e.target.value) })
                   }
-                  className="w-full accent-[#138A63]"
+                  className="w-full accent-[#2A5C42]"
                 />
               </div>
             </div>
@@ -442,7 +442,7 @@ export function ActionChainEditor({
 
           {activePreviewStep ? (
             <div
-              className={`absolute ${posCls} max-w-[82%] glass-card px-4 py-3 text-xs text-[#F4F1EA] border-[#138A63]/50 transition-all`}
+              className={`absolute ${posCls} max-w-[82%] glass-card px-4 py-3 text-xs text-[#F4F1EA] border-[#2A5C42]/50 transition-all`}
               style={{
                 transform: `${
                   activePreviewStep.position === 'center'
@@ -453,13 +453,13 @@ export function ActionChainEditor({
                 }scale(${activePreviewStep.scalePercent / 100})`,
               }}
             >
-              <div className="flex items-center gap-2 text-[11px] text-[#5FD3A8] font-bold mb-1">
+              <div className="flex items-center gap-2 text-[11px] text-[#F3EBD6] font-bold mb-1">
                 {React.createElement(KIND_META[activePreviewStep.kind].icon, {
                   className: 'w-3.5 h-3.5',
                 })}
                 <span>{activePreviewStep.title}</span>
                 {runningStepIndex !== null && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#138A63] text-[#1A1206] text-[10px]">
+                  <span className="px-1.5 py-0.5 rounded bg-[#2A5C42] text-[#1A1206] text-[10px]">
                     در حال اجرا
                   </span>
                 )}

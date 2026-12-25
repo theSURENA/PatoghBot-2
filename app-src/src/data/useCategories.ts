@@ -44,7 +44,7 @@ export function useCategories(input:string, open:boolean, demo:boolean, token=''
         const local = searchGameCategories(c.name).find(l=>l.name.toLowerCase()===c.name.toLowerCase());
         results.set(c.id,{id:String(c.id),remoteId:Number(c.id),name:c.name,faName:local?.faName || c.name,
           aliases:[],tag:c.viewers==null?'دستهٔ پخش':c.viewers.toLocaleString('fa-IR')+' بیننده',
-          gradient:'from-[#138A63] to-[#B45309]',glyph:c.name.slice(0,3),thumb:c.thumbnail});
+          gradient:'from-[#2A5C42] to-[#B45309]',glyph:c.name.slice(0,3),thumb:c.thumbnail});
       }
       setItems([...results.values()]);
       setHint(replies.some(r=>!r.ok) ? 'دریافت فهرست بازی‌ها کامل نشد.' : 'نتیجه‌ای پیدا نشد. نام انگلیسی را هم امتحان کنید.');
