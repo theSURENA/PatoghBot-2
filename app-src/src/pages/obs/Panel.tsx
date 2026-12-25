@@ -178,16 +178,39 @@ export default function Panel() {
 
   return (
     <div className="studio-home space-y-5">
-      <div className="studio-intro">
-        <div>
-          <span className="studio-kicker">ابزار پخش</span>
-          <h2>کنترل OBS</h2>
+      <GlassCard className="pb-hero-strip flex flex-wrap items-center justify-between gap-3" padding="p-4">
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <span className="pb-icon-badge" aria-hidden="true">
+            <MonitorPlay className="w-5 h-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="studio-badge" data-tone={m?.live ? 'danger' : connected ? 'success' : 'muted'}>
+                <span className={`w-2 h-2 rounded-full ${m?.live ? 'bg-[var(--danger)] animate-pulse' : connected ? 'bg-[var(--success)]' : 'bg-[var(--text-muted)]'}`} />
+                {demo ? 'پیش‌نمایش' : statusText(state)}
+              </span>
+              {i?.scene && (
+                <span className="studio-badge" data-tone="accent">
+                  صحنهٔ فعال: <bdi>{i.scene}</bdi>
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">
+              مدیریت زندهٔ صحنه‌ها، منابع، میکسر صدا و پایش سلامت پخش مستقیم از مرورگر یا گوشی.
+            </p>
+          </div>
         </div>
-        <span className="inline-flex items-center gap-2 text-xs font-bold glass-panel rounded-full px-3 py-2">
-          <span className={`w-2.5 h-2.5 rounded-full ${m?.live ? 'bg-[var(--danger)] animate-pulse' : connected ? 'bg-[var(--success)]' : 'bg-[var(--text-muted)]'}`} />
-          {demo ? 'پیش‌نمایش' : statusText(state)}
-        </span>
-      </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <AmberButton disabled={busy || demo} onClick={() => makeLink(true)}>
+            <Link2 className="w-4 h-4" />
+            {connected ? 'لینک تازه' : 'اتصال سریع'}
+          </AmberButton>
+          <GlassButton disabled={demo} onClick={() => refresh(true)}>
+            <RefreshCw className="w-4 h-4" />
+            بازخوانی
+          </GlassButton>
+        </div>
+      </GlassCard>
 
       {demo && <GlassCard><p className="text-sm text-[var(--text-secondary)]">این پیش‌نمایش بخش کنترل OBS است؛ برای اتصال واقعی وارد حساب صاحب کانال شوید.</p></GlassCard>}
       {state?.warning && <p role="alert" className="glass-panel rounded-2xl px-4 py-3 text-sm text-[var(--accent-ink)]">{state.warning}</p>}
@@ -197,11 +220,11 @@ export default function Panel() {
       <div className="grid lg:grid-cols-5 gap-4">
         <GlassCard className="lg:col-span-3 space-y-3">
           <h3 className="text-sm font-extrabold flex items-center gap-2"><Activity className="w-4 h-4 text-[var(--accent-ink)]" /> سلامت استریم</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {health.map(([name, value, Icon]) => (
-              <div key={name} className="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-3 space-y-1">
-                <small className="flex items-center gap-1 text-[var(--text-muted)]"><Icon className="w-3.5 h-3.5" />{name}</small>
-                <strong className="block text-lg"><bdi>{value}</bdi></strong>
+              <div key={name} className="pb-kpi-tile rounded-2xl p-3 space-y-1.5">
+                <small className="flex items-center gap-1.5 text-[var(--text-muted)]"><Icon className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />{name}</small>
+                <strong className="block text-lg tabular-nums"><bdi>{value}</bdi></strong>
               </div>
             ))}
           </div>

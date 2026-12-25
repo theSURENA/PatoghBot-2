@@ -80,10 +80,9 @@ export function Raids(){
     catch{showToast('کپی خودکار انجام نشد. فرمان را دستی کپی کنید.','error');return false}
   };
   return <div className="space-y-5 text-sm leading-8">
-    <GlassCard className="space-y-2">
-      <h2 className="font-bold">رید و استریمرها</h2>
-      {session.isDemo && <p role="status">کانال‌های این پیش‌نمایش ساختگی هستند و فرمان رید اجرا نمی‌شود.</p>}
-      <p className="text-[var(--text-secondary)]">مقصد را از پخش‌های فارسی زنده انتخاب کنید؛ فهرست هر ۱۵ ثانیه خودش به‌روز می‌شود. اجرای رید فقط با فرمان چتِ صاحب کانال ممکن است و API رسمی برای آن نیست، پس دکمهٔ زیر فرمان را کپی و چت را باز می‌کند تا فقط پیست و Enter بزنید. حداقل ۵ بیننده لازم است.</p>
+    <GlassCard className="pb-hero-strip space-y-1.5" padding="p-4">
+      {session.isDemo && <p role="status" className="text-xs font-semibold text-[var(--accent-ink)]">کانال‌های این پیش‌نمایش ساختگی هستند و فرمان رید اجرا نمی‌شود.</p>}
+      <p className="text-xs sm:text-sm text-[var(--text-secondary)]">مقصد را از پخش‌های فارسی زنده انتخاب کنید؛ فهرست هر ۱۵ ثانیه خودکار به‌روز می‌شود. دکمهٔ رید فرمان را کپی و چت را باز می‌کند تا فقط پیست و Enter بزنید (حداقل ۵ بیننده لازم است).</p>
     </GlassCard>
     {selected && <GlassCard className="grid md:grid-cols-2 gap-4">
       <div className="space-y-3">
