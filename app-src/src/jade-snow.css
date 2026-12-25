@@ -57,3 +57,13 @@ input,textarea,select{border-radius:16px}
 .lp-oneawards-gallery,.lp-oneawards-photos{border-radius:26px}
 .lp-oneawards-link{border-radius:16px;backdrop-filter:blur(14px)}
 ::selection{background:#0A4D3A;color:#E3FFF4}
+/* Admin panel: same Jade/glass/aurora language, hidden route unchanged */
+.studio-admin,.studio-gate{position:relative;isolation:isolate;background:
+ radial-gradient(52% 40% at 82% 8%,rgba(124,58,237,.30),transparent 70%),
+ radial-gradient(46% 42% at 8% 92%,rgba(76,29,149,.30),transparent 72%),
+ linear-gradient(168deg,#14101F,#0C0A12 48%,#070510)}
+.studio-admin::before,.studio-gate::before{content:"";position:fixed;width:52vmax;height:52vmax;top:-20vmax;inset-inline-start:-12vmax;border-radius:38% 62% 55% 45%/48% 40% 60% 52%;filter:blur(64px);background:radial-gradient(circle at 40% 40%,rgba(139,92,246,.42),rgba(76,29,149,.14) 62%,transparent 74%);animation:pb-aurora-a 28s ease-in-out infinite alternate;pointer-events:none;z-index:-1}
+.studio-admin .admin-head{border-radius:26px;background:linear-gradient(155deg,rgba(227,255,244,.07),rgba(124,58,237,.08) 55%,rgba(4,36,28,.30));border:1px solid rgba(95,211,168,.30);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5)}
+.studio-admin .pb-admin-nav [role=tab]{border-radius:16px}
+.studio-admin .pb-admin-nav [aria-selected=true]{background:linear-gradient(160deg,#0E6B4C,#0A4D3A 65%,#04241C);color:#E3FFF4;border-color:rgba(95,211,168,.42)}
+@media (prefers-reduced-motion:reduce){.studio-admin::before,.studio-gate::before{animation:none}}
