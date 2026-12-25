@@ -231,7 +231,10 @@ const LEGACY_TO_SPA = {
   '/qr.html': '/app/#/login',
 };
 app.use((req, res, next) => {
-  if (req.method !== 'GET') return next();
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  // SPA shell must never be cached by browser/CDN: a stale shell pins the
+  // old hashed bundle and the site looks undeployed after a release.
+  res.setHeader('Cache-Control', 'no-store');
   if (require('./mini-entry').paths.includes(req.path)) return require('./mini-entry').serve(SPA_SHELL,res,next);
   if (req.path === '/' || req.path === '/app' || req.path === '/app/'
     // Telegram aliases '/cockpit-tg.html', '/miniapp', '/tg' are served above.
