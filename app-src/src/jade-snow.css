@@ -27,7 +27,9 @@ html:not(.dark){--accent-ink:#123626;--accent:#2A5C42}
 .pb-aurora-shape.s2{width:24vmax;height:24vmax;top:8%;inset-inline-end:22%;background:radial-gradient(circle,rgba(88,28,180,.4),transparent 70%);animation:pb-aurora-b 30s ease-in-out infinite alternate}
 @media (prefers-reduced-motion:reduce){.studio-light::before,.studio-light::after,.pb-aurora-shape{animation:none}}
 /* Snow canvas */
-.pb-snow{position:fixed;inset:0;z-index:5;pointer-events:none}
+/* Snow behind glass panels: visible through frosted glass, never in front */
+.pb-snow{position:fixed;inset:0;z-index:0;pointer-events:none}
+.studio-shell,.studio-mini,.studio-admin,.studio-gate,.studio-login,.lp{position:relative;z-index:1}
 /* Glassmorphism everywhere */
 .glass-card,.card-surface{
  background:linear-gradient(155deg,rgba(243,235,214,.07),rgba(124,58,237,.05) 52%,rgba(255,255,255,.025));
@@ -67,3 +69,9 @@ input,textarea,select{border-radius:16px}
 .studio-admin .pb-admin-nav [role=tab]{border-radius:16px}
 .studio-admin .pb-admin-nav [aria-selected=true]{background:linear-gradient(160deg,#2A5C42,#123626 65%,#02110C);color:#F3EBD6;border-color:rgba(243,235,214,.42)}
 @media (prefers-reduced-motion:reduce){.studio-admin::before,.studio-gate::before{animation:none}}
+/* Shimizu 2026-12-25: primary buttons back to original amber/yellow only.
+   Everything else (emerald/olive/cream, purple aurora, glass, snow) unchanged. */
+:root,.dark{--pb-seg-selected:linear-gradient(160deg,#FFC966,#F5B544 65%,#E59D24);--pb-seg-selected-border:rgba(255,224,150,.55);--pb-seg-selected-text:#1a1206}
+.amber-cta,.lp .lp-cta,.lp .lp-header-cta,.lp .pb-cta .lp-cta,.lp-oneawards-cta,.lp .lp-wb-action-btn,.fl button.fl-save,.fl button.fl-start,.widget-studio .ws-primary,.studio-admin .pb-admin-nav [aria-selected=true]{background:linear-gradient(165deg,#FFC966,#F5B544 62%,#E59D24);color:#1a1206;border:1px solid rgba(255,224,150,.55);box-shadow:0 16px 36px -14px rgba(245,181,68,.55),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -4px 10px rgba(143,83,0,.25)}
+.amber-cta:hover:not(:disabled),.lp .lp-cta:hover,.lp-oneawards-cta:hover,.lp .lp-wb-action-btn:hover:not(:disabled){filter:brightness(1.05);background:linear-gradient(165deg,#FFC966,#F5B544 62%,#E59D24);box-shadow:0 20px 42px -14px rgba(245,181,68,.65),inset 0 1px 0 rgba(255,255,255,.6)}
+.studio-sidebar nav [aria-current=page] .amber-cta{background:linear-gradient(100deg,rgba(245,181,68,.08),rgba(245,181,68,.22));color:#FFC966;border-color:rgba(245,181,68,.4);box-shadow:none}
