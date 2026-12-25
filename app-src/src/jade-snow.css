@@ -27,7 +27,7 @@ html:not(.dark){--accent-ink:#0A4D3A;--accent:#0E6B4C}
 .pb-aurora-shape.s2{width:24vmax;height:24vmax;top:8%;inset-inline-end:22%;background:radial-gradient(circle,rgba(88,28,180,.4),transparent 70%);animation:pb-aurora-b 30s ease-in-out infinite alternate}
 @media (prefers-reduced-motion:reduce){.studio-light::before,.studio-light::after,.pb-aurora-shape{animation:none}}
 /* Snow canvas */
-.pb-snow{position:fixed;inset:0;z-index:60;pointer-events:none}
+.pb-snow{position:fixed;inset:0;z-index:5;pointer-events:none}
 /* Glassmorphism everywhere */
 .glass-card,.card-surface{
  background:linear-gradient(155deg,rgba(227,255,244,.07),rgba(124,58,237,.05) 52%,rgba(255,255,255,.025));
