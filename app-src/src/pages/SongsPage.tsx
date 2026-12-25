@@ -89,7 +89,7 @@ function DemoQueue(){
           <StatusBadge tone={current&&!paused&&mode!=='off'?'success':'muted'}>{!current?'آمادهٔ درخواست':paused?'مکث':mode==='off'?'فقط صف':'صف آزمایشی'}</StatusBadge>
         </div>
         {current
-          ? <div className="glass-panel p-3.5"><strong dir="auto" className="block break-words text-lg font-extrabold text-[var(--text-primary)]">{current}</strong>
+          ? <div className="glass-panel pb-player-hero p-5"><strong dir="auto" className="block break-words text-2xl font-extrabold text-[var(--text-primary)]">{current}</strong>
               <p className="text-xs leading-6 text-[var(--text-muted)]">نفر اول صف؛ در حالت نمایشی صدایی پخش نمی‌شود.</p></div>
           : <div className="glass-panel p-3.5 text-[13px] text-[var(--text-secondary)]">درخواستی در صف نیست؛ از کارت بالا یکی اضافه کن.</div>}
         <div dir="ltr" className="flex items-center gap-3 text-xs tabular-nums text-[var(--text-muted)]">
@@ -99,7 +99,7 @@ function DemoQueue(){
           </div>
           <span>00:00</span>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="pb-player-controls flex flex-wrap items-center gap-2">
           <AmberButton disabled={!current} onClick={()=>setPaused(p=>!p)}>{paused?<Play size={16}/>:<Pause size={16}/>}{paused?'ادامه':'مکث'}</AmberButton>
           <GlassButton disabled={!current} onClick={()=>remove(0)}><SkipForward size={16}/>آهنگ بعدی</GlassButton>
         </div>
@@ -258,8 +258,8 @@ export function SongsPage(){
           <StatusBadge tone={error?'danger':current&&!paused&&site&&claimed?'success':'muted'}>{statusText}</StatusBadge>
         </div>
         {current
-          ? <div className="glass-panel p-3.5">
-              <strong dir="auto" className="block break-words text-lg font-extrabold leading-8 text-[var(--text-primary)]">{current.title}</strong>
+          ? <div className="glass-panel pb-player-hero p-5">
+              <strong dir="auto" className="block break-words text-2xl font-extrabold leading-8 text-[var(--text-primary)]">{current.title}</strong>
               {current.channel_title && <bdi className="text-[13px] text-[var(--text-secondary)]">{current.channel_title}</bdi>}
               <p className="text-xs leading-6 text-[var(--text-muted)]">اضافه‌شده توسط {current.requested_by ? <bdi>{current.requested_by}</bdi> : 'نامشخص'}
               {!!current.duration_sec && current.duration_sec>0 && ' · '+fa(Math.floor(current.duration_sec/60))+' دقیقه و '+fa(current.duration_sec%60)+' ثانیه'}</p>
@@ -288,7 +288,7 @@ export function SongsPage(){
           </div>}
           <p className="pb-card-sub">برای ادامهٔ پخش، این صفحه را باز نگه دارید. پخش صوتی در همین سایت انجام می‌شود.</p>
         </div>}
-        {current && <div className="flex flex-wrap items-center gap-2">
+        {current && <div className="pb-player-controls flex flex-wrap items-center gap-2">
           <AmberButton disabled={busy} onClick={()=>write('/control',{action:paused?'resume':'pause'})}>{paused?<Play size={16}/>:<Pause size={16}/>}{paused?'ادامه':'مکث'}</AmberButton>
           <GlassButton disabled={busy} onClick={()=>write('/control',{action:'skip'})}><SkipForward size={16}/>آهنگ بعدی</GlassButton>
           <StatusBadge>رأی رد {fa(board.skip_votes)} از {fa(settings.skip_votes_needed)}</StatusBadge>

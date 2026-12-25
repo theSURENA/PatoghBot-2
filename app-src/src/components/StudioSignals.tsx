@@ -40,7 +40,7 @@ export function ActivityPlot({series}:{series:ActivityDay[]}){
         {[20,63,106,149,190].map(h=><path key={h} d={'M10 '+h+'H590'} stroke="currentColor" strokeDasharray="4 5" opacity=".12"/>)}
         <path d={'M'+x(active)+' 12 V190'} stroke="currentColor" strokeDasharray="3 3" opacity=".32"/>
         {(['messages','commands'] as const).map((key,index)=>{
-          const col=index?'#ac99fc':'#f5b544';
+          const col=index?'#ac99fc':'#138A63';
           const d=rows.map((row,i)=>{
             if(!i)return 'M'+x(i)+' '+y(row[key]);
             const mid=(x(i)+x(i-1))/2;

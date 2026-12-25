@@ -96,7 +96,7 @@ export function SupportChatWidget() {
         <button
           type="button"
           onClick={() => setSupportChatOpen(true)}
-          className="amber-cta h-11 sm:h-12 px-3.5 sm:px-4 rounded-full font-bold text-xs inline-flex items-center gap-2 shadow-[0_14px_34px_-10px_rgba(245,181,68,0.65)]"
+          className="amber-cta h-11 sm:h-12 px-3.5 sm:px-4 rounded-full font-bold text-xs inline-flex items-center gap-2 shadow-[0_14px_34px_-10px_rgba(19,138,99,0.65)]"
           aria-label="پشتیبانی هوشمند پاتوق‌بات"
         >
           <MessageCircle className="w-4 h-4" />

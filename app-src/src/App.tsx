@@ -9,6 +9,7 @@ import { AuroraBackdrop } from './components/ui/AuroraBackdrop';
 import { ToastViewport } from './components/ui/ToastViewport';
 import { CommandPalette } from './components/ui/CommandPalette';
 import { SupportChatWidget } from './components/ui/SupportChatWidget';
+import { SnowAtmosphere } from './components/ui/SnowAtmosphere';
 import { YaldaAtmosphere } from './components/ui/YaldaAtmosphere';
 import { LayoutShell } from './components/LayoutShell';
 import { MiniPlayer } from './components/MiniPlayer';
@@ -160,8 +161,8 @@ function AppRouter() {
 
   return (
     <>
-      {!isStandaloneOverlay && page !== 'landing' && <AuroraBackdrop />}
-      <YaldaAtmosphere />
+      {!isStandaloneOverlay && <AuroraBackdrop />}
+      <SnowAtmosphere /><YaldaAtmosphere />
       <CommandPalette />
       <ToastViewport />
       <MiniPlayer />

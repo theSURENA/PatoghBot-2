@@ -40,7 +40,7 @@ export function ThemePreview({
 }) {
   const bg = item.preview?.bg || item.bgColor || '#14101C';
   const surface = item.preview?.surface || bg;
-  const accent = item.preview?.accent || item.accent || '#F5B544';
+  const accent = item.preview?.accent || item.accent || '#138A63';
   const text = item.preview?.text || item.textColor || '#FFFFFF';
   const secondary = item.preview?.secondary || item.dark?.secondary || accent;
   const pattern = item.decor?.pattern || 'none';
@@ -146,7 +146,7 @@ export function SkinPreview({
 }) {
   const bg = skin.bgColor || '#14101C';
   const text = skin.textColor || '#FFFFFF';
-  const accent = skin.accent || '#F5B544';
+  const accent = skin.accent || '#138A63';
   const secondary = skin.secondary || accent;
   const pattern = skin.decor?.pattern || 'none';
   const frame = skin.decor?.frame || 'none';

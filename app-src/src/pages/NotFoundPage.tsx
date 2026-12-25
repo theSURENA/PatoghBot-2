@@ -53,21 +53,21 @@ export function NotFoundPage() {
               className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full blur-3xl opacity-30"
               style={{
                 background:
-                  'radial-gradient(circle, rgba(245,181,68,0.55) 0%, rgba(139,124,246,0.22) 55%, transparent 75%)',
+                  'radial-gradient(circle, rgba(19,138,99,0.55) 0%, rgba(139,124,246,0.22) 55%, transparent 75%)',
               }}
               aria-hidden="true"
             />
 
             {/* Memorable Glass / Amber 404 Badge */}
             <div className="relative mx-auto w-fit mb-6">
-              <div className="glass-panel rounded-3xl px-7 py-4 border border-[var(--accent-border)] shadow-[0_0_50px_rgba(245,181,68,0.18)] flex items-center gap-4">
+              <div className="glass-panel rounded-3xl px-7 py-4 border border-[var(--accent-border)] shadow-[0_0_50px_rgba(19,138,99,0.18)] flex items-center gap-4">
                 <span className="w-11 h-11 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
                   <Compass className="w-6 h-6 text-[var(--accent-ink)]" />
                 </span>
                 <span
                   className="text-5xl sm:text-6xl font-black text-transparent bg-clip-text"
                   style={{
-                    backgroundImage: 'linear-gradient(135deg, #FFC966 0%, #F5B544 55%, #C084FC 100%)',
+                    backgroundImage: 'linear-gradient(135deg, #5FD3A8 0%, #138A63 55%, #C084FC 100%)',
                   }}
                 >
                   ۴۰۴

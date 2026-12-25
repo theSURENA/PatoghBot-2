@@ -90,7 +90,7 @@ export function BillingPage() {
           </GlassButton>
         </GlassCard>
 
-        <GlassCard className="flex flex-col justify-between gap-5 border-[var(--accent-border)] shadow-[0_20px_50px_-24px_rgba(245,181,68,0.4)]">
+        <GlassCard className="flex flex-col justify-between gap-5 border-[var(--accent-border)] shadow-[0_20px_50px_-24px_rgba(19,138,99,0.4)]">
           <div className="space-y-4">
             <div className="pb-card-head">
               <h3>

@@ -26,7 +26,7 @@ export function Badges({items, hidden, level, endorsed}: {endorsed?:boolean; ite
     return <span key={key} style={{color, borderColor: color+'77', background: key==='guest' ? '#4a2670' : '#191520'}}
       className="inline-flex items-center gap-1 border rounded-full px-1.5 text-[10px] leading-5 font-bold mx-0.5">
       {key==='guest' && endorsed
-        ? <span title="نشان استریمر از پشتیبانی پاتوق" aria-label="تأیید پاتوق"><BadgeCheck size={15} color="#ffc966"/></span>
+        ? <span title="نشان استریمر از پشتیبانی پاتوق" aria-label="تأیید پاتوق"><BadgeCheck size={15} color="#5FD3A8"/></span>
         : <Icon size={13}/>}{key==='level' && level ? `لول ${level.toLocaleString('fa-IR')}` : label}
     </span>;
   })}</>;

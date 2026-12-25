@@ -74,14 +74,14 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
     background: c.bgColor || '#14101C',
     text: c.textColor || '#F4F1EA',
     muted: '#B6AEC4',
-    accent: c.accent || '#F5B544',
+    accent: c.accent || '#138A63',
     border: '#3D314F',
-    progress: c.accent || '#F5B544',
+    progress: c.accent || '#138A63',
     shadow: '#000000',
     secondary: '#C084FC',
     tertiary: '#FFE099',
     onAccent: '#1F1304',
-    glow: c.accent || '#F5B544',
+    glow: c.accent || '#138A63',
   };
   const frame = c.frame || { style: 'none', color: null, thickness: 2, inset: 0, corners: false, animated: false };
   const texture = c.texture || { style: 'none', opacity: 0.14, scale: 1, color: null, animated: false, speed: 1, amount: 0 };
@@ -654,7 +654,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
                 <span>{label}</span>
                 <input
                   type="color"
-                  value={colors[key]?.startsWith('#') ? colors[key].slice(0, 7) : '#F5B544'}
+                  value={colors[key]?.startsWith('#') ? colors[key].slice(0, 7) : '#138A63'}
                   onChange={(e) => updateColors({ [key]: e.target.value })}
                 />
               </label>
@@ -671,7 +671,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
             <button
               type="button"
               className="ws-button"
-              onClick={() => updateColors({ accent: '#F5B544', glow: '#F5B544', secondary: '#C084FC', onAccent: '#1F1304' })}
+              onClick={() => updateColors({ accent: '#138A63', glow: '#138A63', secondary: '#C084FC', onAccent: '#1F1304' })}
             >
               هماهنگ با برند پاتوق
             </button>

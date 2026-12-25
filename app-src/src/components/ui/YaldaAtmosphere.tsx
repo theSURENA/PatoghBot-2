@@ -146,7 +146,7 @@ export function YaldaAtmosphere() {
                   <div>
                     <div className="text-sm font-black text-rose-100 inline-flex items-center gap-1.5">
                       <span>کُرسی و فال حافظ یلدا</span>
-                      <Sparkles className="w-3.5 h-3.5 text-[#FFC966]" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#5FD3A8]" />
                     </div>
                     <div className="text-[11px] text-rose-200/75">
                       نیت کنید و یک غزل یلدایی بخوانید
@@ -166,7 +166,7 @@ export function YaldaAtmosphere() {
               </div>
 
               <div className="rounded-2xl bg-black/25 border border-rose-300/20 p-4 space-y-3 text-center">
-                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-rose-500/20 text-[#FFC966] text-[11px] font-bold">
+                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-rose-500/20 text-[#5FD3A8] text-[11px] font-bold">
                   <BookOpen className="w-3.5 h-3.5" />
                   <span>{currentOmen.title}</span>
                 </div>
