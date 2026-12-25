@@ -56,7 +56,7 @@ export function FloatingNowPlayingWidget() {
               title="باز کردن صف آهنگ"
             >
               <Disc3
-                className={`w-5 h-5 text-[#5FD3A8] ${songPlaying ? 'animate-spin' : ''}`}
+                className={`w-5 h-5 text-[#F3EBD6] ${songPlaying ? 'animate-spin' : ''}`}
               />
             </button>
 
@@ -95,7 +95,7 @@ export function FloatingNowPlayingWidget() {
                 className="h-full rounded-full transition-all duration-300"
                 style={{
                   width: `${pct}%`,
-                  background: 'linear-gradient(90deg, #5FD3A8, #138A63)',
+                  background: 'linear-gradient(90deg, #F3EBD6, #2A5C42)',
                 }}
               />
             </div>

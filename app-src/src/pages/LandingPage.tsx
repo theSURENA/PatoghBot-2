@@ -343,7 +343,6 @@ export function LandingPage() {
           </button>
 
           <nav className="lp-nav-desktop" aria-label="منوی اصلی">
-            <button type="button" onClick={() => go('lp-preview')}>پیش‌نمایش</button>
             <button type="button" onClick={() => go('lp-features')}>امکانات</button>
             <button type="button" onClick={() => visitPublic('guide')}>راهنما</button>
             <button type="button" onClick={() => go('lp-faq')}>پرسش‌ها</button>
@@ -385,8 +384,7 @@ export function LandingPage() {
               exit={shouldReduceMotion ? undefined : { opacity: 0, y: -8 }}
               transition={{ duration: 0.18, ease: EASE }}
             >
-              <button type="button" onClick={() => go('lp-preview')}>پیش‌نمایش</button>
-              <button type="button" onClick={() => go('lp-features')}>امکانات</button>
+                <button type="button" onClick={() => go('lp-features')}>امکانات</button>
               <button type="button" onClick={() => visitPublic('guide')}>راهنما</button>
               <button type="button" onClick={() => go('lp-faq')}>پرسش‌ها</button>
               <OneAwardsHeaderLink mobile />

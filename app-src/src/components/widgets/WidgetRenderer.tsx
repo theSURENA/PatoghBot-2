@@ -49,7 +49,7 @@ function getThemeFrameStyles(widget: WidgetItem): React.CSSProperties {
 
 export function WidgetRenderer({ widget, compact = false }: WidgetRendererProps) {
   const style = getThemeFrameStyles(widget);
-  const accent = widget.accentColor || '#138A63';
+  const accent = widget.accentColor || '#2A5C42';
   const pad = compact ? 'p-3' : 'p-4';
 
   return (

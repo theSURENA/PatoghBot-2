@@ -110,10 +110,6 @@ export function PublicChrome({ children }: PublicChromeProps) {
               </div>
             ) : (
               <div className="hidden sm:flex items-center gap-2">
-                <GlassButton onClick={() => enterDemoMode('cockpit')} className="text-xs px-3.5">
-                  <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                  پیش‌نمایش زنده
-                </GlassButton>
                 <AmberButton onClick={() => setPage('login')} className="text-xs px-4">
                   <LogIn className="w-4 h-4" />
                   ورود به پاتوق‌بات
@@ -166,12 +162,6 @@ export function PublicChrome({ children }: PublicChromeProps) {
                   <AmberButton onClick={() => setPage('login')} className="flex-1 text-xs">
                     ورود به پاتوق‌بات
                   </AmberButton>
-                  <GlassButton
-                    onClick={() => enterDemoMode('cockpit')}
-                    className="flex-1 text-xs"
-                  >
-                    پیش‌نمایش زنده
-                  </GlassButton>
                 </>
               )}
             </div>

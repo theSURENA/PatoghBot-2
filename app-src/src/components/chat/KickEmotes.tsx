@@ -18,7 +18,7 @@ export const KICK_EMOTES: KickEmoteDef[] = [
     labelFa: 'خنده‌ی شدید',
     bg: 'rgba(19, 138, 99, 0.22)',
     border: 'rgba(19, 138, 99, 0.55)',
-    fg: '#5FD3A8',
+    fg: '#F3EBD6',
     glyph: '😂',
     kickStyle: true,
   },
@@ -138,7 +138,7 @@ export const KICK_EMOTES: KickEmoteDef[] = [
     labelFa: 'آتش پاتوق',
     bg: 'rgba(19, 138, 99, 0.25)',
     border: 'rgba(19, 138, 99, 0.6)',
-    fg: '#5FD3A8',
+    fg: '#F3EBD6',
     glyph: '🔥',
   },
   {
@@ -156,7 +156,7 @@ export const KICK_EMOTES: KickEmoteDef[] = [
     labelFa: 'تاج طلایی',
     bg: 'rgba(95, 211, 168, 0.24)',
     border: 'rgba(95, 211, 168, 0.65)',
-    fg: '#5FD3A8',
+    fg: '#F3EBD6',
     glyph: '👑',
   },
   {

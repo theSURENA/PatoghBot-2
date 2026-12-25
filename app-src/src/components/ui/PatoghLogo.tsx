@@ -14,9 +14,9 @@ export function PatoghLogo({ showBeta = true, size = 'md', compact = false }: Pa
     <span className="pb-fixed-logo inline-flex items-center gap-2.5 shrink-0 select-none">
       {/* Custom PatoghBot Amber Chat-Mark SVG */}
       <span
-        className={`${boxSize} relative rounded-xl flex items-center justify-center shrink-0 border border-[#5FD3A8]/45 shadow-[0_8px_20px_-8px_rgba(19,138,99,0.55),inset_0_1px_0_rgba(255,255,255,0.45)]`}
+        className={`${boxSize} relative rounded-xl flex items-center justify-center shrink-0 border border-[#F3EBD6]/45 shadow-[0_8px_20px_-8px_rgba(19,138,99,0.55),inset_0_1px_0_rgba(255,255,255,0.45)]`}
         style={{
-          background: 'linear-gradient(145deg, #0E6B4C 0%, #04241C 100%)',
+          background: 'linear-gradient(145deg, #0E6B4C 0%, #02110C 100%)',
         }}
         aria-hidden="true"
       >
@@ -24,12 +24,12 @@ export function PatoghLogo({ showBeta = true, size = 'md', compact = false }: Pa
           {/* Geometric Persian-inspired chat bubble */}
           <path
             d="M6.5 6.5H21.5C22.88 6.5 24 7.62 24 9V17.5C24 18.88 22.88 20 21.5 20H15.8L11.2 23.6C10.55 24.1 9.6 23.64 9.6 22.82V20H6.5C5.12 20 4 18.88 4 17.5V9C4 7.62 5.12 6.5 6.5 6.5Z"
-            fill="#E3FFF4"
+            fill="#F3EBD6"
           />
           {/* Geometric three-dot / پ signature motif inside bubble */}
-          <circle cx="10.2" cy="13.2" r="1.45" fill="#5FD3A8" />
-          <circle cx="14.2" cy="13.2" r="1.45" fill="#5FD3A8" />
-          <circle cx="18.2" cy="13.2" r="1.45" fill="#5FD3A8" />
+          <circle cx="10.2" cy="13.2" r="1.45" fill="#F3EBD6" />
+          <circle cx="14.2" cy="13.2" r="1.45" fill="#F3EBD6" />
+          <circle cx="18.2" cy="13.2" r="1.45" fill="#F3EBD6" />
         </svg>
       </span>
 

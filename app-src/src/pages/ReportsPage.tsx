@@ -31,7 +31,7 @@ const METRIC_META: Record<
   ChartMetric,
   { label: string; color: string; isCurrency?: boolean }
 > = {
-  messages: { label: 'پیام‌ها', color: 'linear-gradient(180deg, #FFD382, #138A63)' },
+  messages: { label: 'پیام‌ها', color: 'linear-gradient(180deg, #FFD382, #2A5C42)' },
   commands: { label: 'اجرای دستورها', color: 'linear-gradient(180deg, #B5AAFF, #7C6BF0)' },
   donationsTotal: {
     label: 'مجموع دونیت‌ها',
@@ -329,7 +329,7 @@ export function ReportsPage() {
                       style={{
                         width: `${pct}%`,
                         background: isPeak
-                          ? 'linear-gradient(90deg, #FFD382, #138A63)'
+                          ? 'linear-gradient(90deg, #FFD382, #2A5C42)'
                           : 'linear-gradient(90deg, rgba(124, 107, 240, 0.72), rgba(19, 138, 99, 0.48))',
                       }}
                     />

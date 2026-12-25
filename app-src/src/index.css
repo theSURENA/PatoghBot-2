@@ -28,8 +28,8 @@
   --text-primary: #171005;
   --text-secondary: #483d30;
   --text-muted: #6c5f50;
-  --accent: #138A63;
-  --accent-bright: #5FD3A8;
+  --accent: #2A5C42;
+  --accent-bright: #F3EBD6;
   --accent-ink: #8f5300;
   --accent-fg: #171005;
   --accent-soft: rgba(19, 138, 99, 0.2);
@@ -66,9 +66,9 @@
   --text-primary: #f4f1ea;
   --text-secondary: #d1cad8;
   --text-muted: #bcb4c4;
-  --accent: #138A63;
-  --accent-bright: #5FD3A8;
-  --accent-ink: #5FD3A8;
+  --accent: #2A5C42;
+  --accent-bright: #F3EBD6;
+  --accent-ink: #F3EBD6;
   --accent-fg: #1a1206;
   --accent-soft: rgba(19, 138, 99, 0.13);
   --accent-border: rgba(19, 138, 99, 0.35);
@@ -81,7 +81,7 @@
   --danger: #fb7185;
   --danger-soft: rgba(251, 113, 133, 0.13);
   --danger-border: rgba(251, 113, 133, 0.38);
-  --warning: #5FD3A8;
+  --warning: #F3EBD6;
   --warning-soft: rgba(19, 138, 99, 0.14);
   --warning-border: rgba(19, 138, 99, 0.4);
 }
@@ -176,7 +176,7 @@
 }
 
 .amber-cta {
-  background: linear-gradient(165deg, #5FD3A8, #138A63 80%);
+  background: linear-gradient(165deg, #F3EBD6, #2A5C42 80%);
   color: #1a1206;
   border: 1px solid rgba(255, 224, 150, 0.45);
   box-shadow: 0 10px 26px -10px rgba(19, 138, 99, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.45);
