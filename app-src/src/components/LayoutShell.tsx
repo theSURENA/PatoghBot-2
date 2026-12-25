@@ -1,19 +1,22 @@
 import { ChannelPicker } from '../components/ChannelPicker';
 import { OnboardingTour, SectionHelpButton } from './OnboardingTour';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertTriangle,
   BarChart3,
   Bell,
+  ChevronDown,
+  ChevronsUpDown,
   Clock,
-  Command,
+  Coins,
   CreditCard,
   Flame,
   Gift,
   HeartHandshake,
   HelpCircle,
   LayoutDashboard,
+  LayoutGrid,
   Layers,
   Link2,
   LogOut,
@@ -26,6 +29,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Radio,
+  Search,
   Send,
   Settings,
   ShieldAlert,
@@ -33,7 +37,6 @@ import {
   Sparkles,
   Sun,
   Terminal,
-  Trophy,
   X,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -54,64 +57,70 @@ interface NavGroup {
   items: NavEntry[];
 }
 
+const PRIMARY_NAV_ITEMS: NavEntry[] = [
+  { id: 'cockpit', label: 'اتاق کنترل', icon: Radio },
+  { id: 'dashboard', label: 'داشبورد', icon: LayoutDashboard },
+  { id: 'obs', label: 'کنترل OBS', icon: MonitorPlay },
+  { id: 'commands', label: 'دستورهای چت', icon: Terminal },
+  { id: 'timers', label: 'تایمرها', icon: Clock },
+  { id: 'raffle', label: 'قرعه‌کشی و نظرسنجی', icon: Gift },
+  { id: 'donations', label: 'دونیت‌ها', icon: HeartHandshake },
+  { id: 'points', label: 'سکه و فروشگاه', icon: Coins },
+  { id: 'channel-points', label: 'چنل‌پوینت', icon: Flame },
+  { id: 'dock', label: 'داک استریم', icon: Layers },
+  { id: 'telegram', label: 'تلگرام', icon: Send },
+];
+
+const MORE_NAV_ITEMS: NavEntry[] = [
+  { id: 'automations', label: 'اتوماسیون', icon: Sparkles },
+  { id: 'gif-donations', label: 'گیف دونیت', icon: Sparkles },
+  { id: 'raids', label: 'رید و استریمرها', icon: Radio },
+  { id: 'widgets', label: 'ویجت‌ها', icon: Layers },
+  { id: 'songs', label: 'صف آهنگ', icon: Music2 },
+  { id: 'reports', label: 'گزارش‌ها', icon: BarChart3 },
+  { id: 'moderators', label: 'مدیران کانال', icon: ShieldAlert },
+  { id: 'billing', label: 'تعرفه‌ها و اشتراک', icon: CreditCard },
+];
+
+const UTILITY_NAV_ITEMS: NavEntry[] = [
+  { id: 'connections', label: 'اتصال‌ها', icon: Link2 },
+  { id: 'settings', label: 'تنظیمات', icon: Settings },
+  { id: 'support', label: 'پشتیبانی', icon: HelpCircle },
+];
+
 export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
-  {
-    id: 'core',
-    label: 'اصلی',
-    items: [
-      { id: 'cockpit', label: 'اتاق کنترل', icon: Radio },
-      { id: 'dashboard', label: 'داشبورد', icon: LayoutDashboard },
-      { id: 'obs', label: 'کنترل OBS', icon: MonitorPlay },
-    ],
-  },
-  {
-    id: 'chat',
-    label: 'چت و تعامل',
-    items: [
-      { id: 'commands', label: 'دستورات چت', icon: Terminal },
-      { id: 'automations', label: 'اتوماسیون', icon: Sparkles },
-      { id: 'timers', label: 'تایمرها', icon: Clock },
-      { id: 'raffle', label: 'قرعه‌کشی و نظرسنجی', icon: Gift },
-    ],
-  },
-  {
-    id: 'support-rewards',
-    label: 'حمایت و پاداش',
-    items: [
-      { id: 'donations', label: 'دونیت‌ها', icon: HeartHandshake },
-      { id: 'gif-donations', label: 'گیف دونیت', icon: Sparkles },
-      { id: 'points', label: 'سکه و فروشگاه', icon: Trophy },
-      { id: 'channel-points', label: 'چنل‌پوینت', icon: Flame },
-      { id: 'raids', label: 'رید و استریمرها', icon: Radio },
-    ],
-  },
-  {
-    id: 'broadcast',
-    label: 'ابزار پخش',
-    items: [
-      { id: 'dock', label: 'داک OBS و Meld Studio', icon: Layers },
-      { id: 'widgets', label: 'ویجت‌ها', icon: Layers },
-      { id: 'songs', label: 'صف آهنگ', icon: Music2 },
-      { id: 'telegram', label: 'تلگرام', icon: Send },
-    ],
-  },
-  {
-    id: 'manage',
-    label: 'مدیریت',
-    items: [
-      { id: 'connections', label: 'اتصال‌ها', icon: Link2 },
-      { id: 'reports', label: 'گزارش‌ها', icon: BarChart3 },
-      { id: 'moderators', label: 'مدیران کانال', icon: ShieldAlert },
-      { id: 'settings', label: 'تنظیمات', icon: Settings },
-      { id: 'billing', label: 'تعرفه‌ها و اشتراک', icon: CreditCard },
-      { id: 'support', label: 'راهنما و پشتیبانی', icon: HelpCircle },
-    ],
-  },
+  { id: 'primary', label: 'اصلی', items: PRIMARY_NAV_ITEMS },
+  { id: 'more', label: 'همهٔ ابزارها', items: MORE_NAV_ITEMS },
+  { id: 'utility', label: 'مدیریت', items: UTILITY_NAV_ITEMS },
 ];
 
 export const SIDEBAR_NAV_ITEMS: NavEntry[] = SIDEBAR_NAV_GROUPS.flatMap((g) => g.items);
 
 const SIDEBAR_COLLAPSE_KEY = 'patogh_sidebar_collapsed';
+
+function formatUptimeClock(totalMinutes: number): string {
+  const safe = Math.max(0, Math.floor(totalMinutes || 0));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  const padFa = (n: number) =>
+    String(n)
+      .padStart(2, '0')
+      .replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+  return `${padFa(h)}:${padFa(m)}:۰۰`;
+}
+
+function formatTodayJalali(): string {
+  try {
+    return new Intl.DateTimeFormat('fa-IR', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date());
+  } catch {
+    return '';
+  }
+}
 
 export function LayoutShell({ children }: { children: React.ReactNode }) {
   const {
@@ -122,6 +131,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     setPaletteOpen,
     setSupportChatOpen,
     session,
+    streamMeta,
     logout,
     connections,
     notifications,
@@ -134,6 +144,8 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     yaldaEnabled,
   } = usePatogh();
 
+  const isMorePageActive = MORE_NAV_ITEMS.some((item) => item.id === page);
+  const [moreOpen, setMoreOpen] = useState<boolean>(isMorePageActive);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -146,6 +158,8 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   });
   const notifRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+
+  const todayJalali = useMemo(() => formatTodayJalali(), []);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
@@ -160,10 +174,11 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
+    if (isMorePageActive) setMoreOpen(true);
     setNotifOpen(false);
     setProfileOpen(false);
     setMobileMenuOpen(false);
-  }, [page]);
+  }, [page, isMorePageActive]);
 
   useEffect(() => {
     const onPointer = (e: MouseEvent) => {
@@ -179,82 +194,147 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const currentNav = SIDEBAR_NAV_ITEMS.find((n) => n.id === page);
-  const currentGroup = SIDEBAR_NAV_GROUPS.find((g) => g.items.some((i) => i.id === page));
   const pageTitle =
     page === 'admin'
       ? 'پنل مدیریت ادمین'
       : page === 'miniapp'
       ? 'مینی‌اپ تلگرام'
-      : currentNav?.label ?? 'داشبورد پاتوق‌بات';
+      : currentNav?.label ?? 'داشبورد';
 
   const unreadCount = notifications.filter((n) => !n.read).length;
   const hasBotError = !connections.kickConnected || !connections.botIsMod;
 
-  const renderNavGroups = (isCompact: boolean, isMobile = false) => (
-    <>
-      {SIDEBAR_NAV_GROUPS.map((group, groupIdx) => (
-        <div
-          key={group.id}
-          className={groupIdx > 0 ? 'pt-2 mt-2 border-t border-[var(--border-subtle)]/70' : ''}
-        >
-          {!isCompact && (
-            <div className="studio-sidebar-group-label">{group.label}</div>
-          )}
-          <div className="space-y-0.5">
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const active = page === item.id;
-              return (
-                <button
-                  key={item.id}
-                  aria-current={active ? 'page' : undefined}
-                  type="button"
-                  title={isCompact ? item.label : undefined}
-                  aria-label={isCompact ? item.label : undefined}
-                  onClick={() => {setPage(item.id);setMobileMenuOpen(false)}}
-                  className={`relative w-full flex items-center rounded-xl text-xs font-semibold transition-colors ${
-                    isCompact ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2'
-                  } ${
-                    active
-                      ? 'text-[var(--accent-on)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
+  const renderNavItem = (item: NavEntry, isCompact: boolean, isMobile = false) => {
+    const Icon = item.icon;
+    const active = page === item.id;
+    return (
+      <button
+        key={item.id}
+        aria-current={active ? 'page' : undefined}
+        type="button"
+        title={isCompact ? item.label : undefined}
+        aria-label={isCompact ? item.label : undefined}
+        onClick={() => {
+          setPage(item.id);
+          setMobileMenuOpen(false);
+        }}
+        className={`pb-nav-item relative w-full flex items-center rounded-xl text-[13px] font-semibold transition-colors ${
+          isCompact ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2'
+        } ${
+          active
+            ? 'text-[var(--accent-ink)]'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/[0.04]'
+        }`}
+      >
+        {active && (
+          <motion.span
+            layoutId={isMobile ? 'patogh-mobile-sidebar-pill' : 'patogh-sidebar-pill'}
+            transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+            className="pb-nav-active-bg absolute inset-0 rounded-xl z-0"
+            aria-hidden="true"
+          />
+        )}
+        <Icon className="w-[17px] h-[17px] shrink-0 relative z-10" />
+        {!isCompact && <span className="truncate relative z-10">{item.label}</span>}
+      </button>
+    );
+  };
+
+  const renderSidebarNav = (isCompact: boolean, isMobile = false) => (
+    <div className="flex flex-col h-full">
+      <div className="space-y-0.5">
+        {PRIMARY_NAV_ITEMS.map((item) => renderNavItem(item, isCompact, isMobile))}
+
+        {/* Collapsible "همهٔ ابزارها" Drawer */}
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((v) => !v)}
+            aria-expanded={moreOpen}
+            title={isCompact ? 'همهٔ ابزارها' : undefined}
+            className={`w-full flex items-center rounded-xl text-[13px] font-semibold transition-colors ${
+              isCompact ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2'
+            } ${
+              isMorePageActive && !moreOpen
+                ? 'text-[var(--accent-ink)] bg-[var(--accent-soft)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/[0.04]'
+            }`}
+          >
+            <LayoutGrid className="w-[17px] h-[17px] shrink-0" />
+            {!isCompact && (
+              <>
+                <span className="truncate">همهٔ ابزارها</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 mr-auto text-[var(--text-muted)] transition-transform duration-200 ${
+                    moreOpen ? 'rotate-180' : ''
                   }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId={isMobile ? 'patogh-mobile-sidebar-pill' : 'patogh-sidebar-pill'}
-                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                      className="absolute inset-0 rounded-xl amber-cta z-0"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <Icon className="w-4 h-4 shrink-0 relative z-10" />
-                  {!isCompact && (
-                    <>
-                      <span className="truncate relative z-10">{item.label}</span>
-                    </>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                />
+              </>
+            )}
+          </button>
+
+          <AnimatePresence initial={false}>
+            {(moreOpen || isCompact) && (
+              <motion.div
+                initial={isCompact ? false : { height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className={isCompact ? 'space-y-0.5 pt-0.5' : 'space-y-0.5 pt-0.5 pr-2'}>
+                  {MORE_NAV_ITEMS.map((item) => renderNavItem(item, isCompact, isMobile))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
-      ))}
-    </>
+
+        {yaldaEnabled && (
+          <div className="pt-2 mt-2 border-t border-[var(--border-subtle)]/70">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                window.dispatchEvent(new CustomEvent('patogh:yalda-fal'));
+              }}
+              className={`w-full flex items-center rounded-xl text-xs font-bold bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[var(--danger)] transition-colors ${
+                isCompact ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2'
+              }`}
+              title="فال حافظ شب یلدا"
+              aria-label="فال حافظ شب یلدا"
+            >
+              <span className="text-sm leading-none">🍎</span>
+              {!isCompact && (
+                <>
+                  <span className="truncate">شب یلدای پاتوق</span>
+                  <span className="text-sm leading-none mr-auto">🍉</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom pinned utility links */}
+      <div className="mt-auto pt-3 border-t border-[var(--border-subtle)]/70 space-y-0.5">
+        {UTILITY_NAV_ITEMS.map((item) => renderNavItem(item, isCompact, isMobile))}
+      </div>
+    </div>
   );
 
   return (
     <div className="studio-shell min-h-screen flex flex-col lg:flex-row" data-page={page}>
-      {/* Right Collapsible Grouped RTL Sidebar */}
+      {/* Right Collapsible Obsidian RTL Sidebar */}
       <aside
-        className={`studio-sidebar hidden lg:flex lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-screen border-l border-[var(--border-subtle)] bg-[var(--bg-glass)] z-30 ${
-          collapsed ? 'lg:w-[70px]' : 'lg:w-[244px]'
+        className={`studio-sidebar hidden lg:flex lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-screen border-l border-[var(--border-subtle)] z-30 ${
+          collapsed ? 'lg:w-[72px]' : 'lg:w-[244px]'
         }`}
         aria-label="ناوبری داشبورد"
       >
         <div
-          className={`h-14 flex items-center border-b border-[var(--border-subtle)] shrink-0 ${
-            collapsed ? 'justify-center px-2' : 'justify-between px-3.5'
+          className={`h-16 flex items-center shrink-0 ${
+            collapsed ? 'justify-center px-2' : 'justify-between px-4'
           }`}
         >
           {!collapsed && (
@@ -264,13 +344,13 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               className="focus:outline-none min-w-0"
               aria-label="بازگشت به صفحه‌ی اصلی"
             >
-              <PatoghLogo showBeta size="sm" />
+              <PatoghLogo size="sm" />
             </button>
           )}
           <button
             type="button"
             onClick={toggleCollapsed}
-            className="glass-btn w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-[var(--text-secondary)] hover:text-[var(--accent-ink)]"
+            className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-white/[0.05] transition-colors"
             aria-label={collapsed ? 'باز کردن منو' : 'جمع کردن منو'}
             title={collapsed ? 'باز کردن منو' : 'جمع کردن منو'}
           >
@@ -282,52 +362,114 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin">
-          {renderNavGroups(collapsed, false)}
-          {yaldaEnabled && (
-            <div className="pt-2 mt-2 border-t border-[var(--border-subtle)]/70">
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new CustomEvent('patogh:yalda-fal'))}
-                className={`w-full flex items-center rounded-xl text-xs font-bold bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[var(--danger)] transition-colors ${
-                  collapsed ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2'
-                }`}
-                title="فال حافظ شب یلدا"
-                aria-label="فال حافظ شب یلدا"
-              >
-                <span className="text-sm leading-none">🍎</span>
-                {!collapsed && (
-                  <>
-                    <span className="truncate">شب یلدای پاتوق</span>
-                    <span className="text-sm leading-none mr-auto">🍉</span>
-                  </>
-                )}
-              </button>
-            </div>
-          )}
+        <nav className="flex-1 overflow-y-auto px-2.5 pb-2 scrollbar-thin flex flex-col">
+          {renderSidebarNav(collapsed, false)}
         </nav>
 
+        {/* Bottom Channel Profile Switcher Card */}
         <div
-          className={`p-2.5 border-t border-[var(--border-subtle)] flex items-center text-[11px] text-[var(--text-muted)] shrink-0 ${
-            collapsed ? 'justify-center' : 'justify-between gap-2'
-          }`}
+          ref={profileRef}
+          className="relative p-2.5 border-t border-[var(--border-subtle)]/80 shrink-0"
         >
-          {collapsed ? (
-            <span
-              className="w-2.5 h-2.5 rounded-full bg-[var(--accent)]"
-              title={`کانال: ${session.channel}`}
-            />
-          ) : (
-            <>
-              <span className="truncate">
-                کانال:{' '}
-                <Bdi className="font-semibold text-[var(--text-primary)]">{session.channel}</Bdi>
-              </span>
-              <span className="studio-badge" data-tone={session.plan === 'pro' ? 'accent' : 'muted'}>
-                {session.plan === 'pro' ? 'Pro' : 'رایگان'}
-              </span>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setProfileOpen((v) => !v);
+              setNotifOpen(false);
+            }}
+            aria-label="منوی حساب"
+            aria-expanded={profileOpen}
+            className={`w-full flex items-center rounded-xl transition-colors hover:bg-white/[0.05] ${
+              collapsed ? 'justify-center p-1.5' : 'gap-2.5 px-2.5 py-2 text-right'
+            }`}
+          >
+            <span className="relative w-9 h-9 rounded-full bg-[#241f35] border border-[var(--glass-border-strong)] text-[var(--accent-ink)] text-xs font-extrabold flex items-center justify-center overflow-hidden shrink-0">
+              {session.avatarUrl?.startsWith('https://') ? (
+                <img
+                  src={session.avatarUrl}
+                  alt=""
+                  className="size-full object-cover rounded-full"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.hidden = true;
+                  }}
+                />
+              ) : (
+                <span aria-hidden="true">◉</span>
+              )}
+              <span
+                className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-[var(--surface-chrome)] ${
+                  hasBotError ? 'bg-[var(--danger)]' : 'bg-[var(--live-green)]'
+                }`}
+              />
+            </span>
+            {!collapsed && (
+              <>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-extrabold text-[var(--text-primary)] truncate">
+                    <Bdi>{session.displayName || session.channel}</Bdi>
+                  </span>
+                  <span className="block text-[11px] text-[var(--text-muted)] truncate">
+                    {session.isDemo
+                      ? 'نسخهٔ نمایشی'
+                      : session.plan === 'pro'
+                      ? 'طرح Pro'
+                      : 'طرح رایگان'}
+                  </span>
+                </span>
+                <ChevronsUpDown className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+              </>
+            )}
+          </button>
+
+          <AnimatePresence>
+            {profileOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                className="pb-popover absolute bottom-full right-2.5 left-2.5 mb-2 min-w-[228px] glass-card p-2 space-y-1 z-50 text-xs"
+              >
+                <div className="px-3 py-2 border-b border-[var(--border-subtle)] mb-1">
+                  <div className="font-bold text-[var(--text-primary)]">{session.displayName}</div>
+                  <div className="text-[11px] text-[var(--text-muted)]">
+                    <Bdi>{session.channel}</Bdi> ·{' '}
+                    {session.plan === 'pro' ? 'طرح Pro' : 'طرح رایگان'}
+                  </div>
+                </div>
+
+                <ChannelPicker />
+
+                <button
+                  type="button"
+                  onClick={() => setPage('miniapp')}
+                  className="w-full px-3 py-2 rounded-xl text-right hover:bg-[var(--bg-elevated)] flex items-center gap-2 text-[var(--text-primary)]"
+                >
+                  <Smartphone className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                  مینی‌اپ تلگرام
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPage('settings')}
+                  className="w-full px-3 py-2 rounded-xl text-right hover:bg-[var(--bg-elevated)] flex items-center gap-2 text-[var(--text-primary)]"
+                >
+                  <Settings className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
+                  تنظیمات کانال
+                </button>
+
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="w-full px-3 py-2 rounded-xl text-right hover:bg-[var(--danger-soft)] flex items-center gap-2 text-[var(--danger)] mt-1 border-t border-[var(--border-subtle)] pt-2"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  خروج از حساب
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </aside>
 
@@ -335,7 +477,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Global Admin Broadcast Banner */}
         {adminBroadcast.active && (
-          <div className="bg-[var(--accent-soft)] border-b border-[var(--accent-border)] px-4 sm:px-5 py-2">
+          <div className="bg-[var(--accent-soft)] border-b border-[var(--accent-border)] px-4 sm:px-6 py-2">
             <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <Megaphone className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />
@@ -360,7 +502,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
 
         {/* Admin Impersonation Banner */}
         {adminViewingChannel && (
-          <div className="bg-[var(--accent-soft)] backdrop-blur-xl border-b border-[var(--accent-border)] px-4 sm:px-5 py-2">
+          <div className="bg-[var(--accent-soft)] backdrop-blur-xl border-b border-[var(--accent-border)] px-4 sm:px-6 py-2">
             <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 font-extrabold text-[var(--accent-ink)]">
                 <ShieldAlert className="w-4 h-4 shrink-0" />
@@ -381,7 +523,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
 
         {/* Moderator Banner */}
         {session.role === 'moderator' && (
-          <div className="bg-[var(--accent-soft)] backdrop-blur-xl border-b border-[var(--accent-border)] px-4 sm:px-5 py-2">
+          <div className="bg-[var(--accent-soft)] backdrop-blur-xl border-b border-[var(--accent-border)] px-4 sm:px-6 py-2">
             <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-bold text-[var(--accent-ink)]">
                 حالت مادریتوری کانال <Bdi>{session.channel}</Bdi>
@@ -420,10 +562,10 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {/* Sticky Top Bar */}
-        <header className="sticky top-0 z-20 px-3 sm:px-5 pt-2.5">
-          <div className="studio-bar max-w-7xl mx-auto glass-panel h-13 px-3 sm:px-4 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
+        {/* Clean Integrated Topbar (matching reference design) */}
+        <header className="sticky top-0 z-20 px-4 sm:px-6 pt-3 pb-2">
+          <div className="studio-bar max-w-7xl mx-auto h-12 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen((v) => !v)}
@@ -432,20 +574,42 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               >
                 <Menu className="w-4 h-4" />
               </button>
-              <div className="pb-heading min-w-0 flex items-center gap-1.5">
-                {currentGroup && (
-                  <span className="hidden md:inline text-[11px] font-semibold text-[var(--text-muted)] shrink-0">
-                    {currentGroup.label} /
-                  </span>
-                )}
-                <h1 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate">
+
+              <div className="pb-heading min-w-0 flex items-center gap-3">
+                <h1 className="text-lg sm:text-[22px] font-black text-[var(--text-primary)] tracking-tight truncate">
                   {pageTitle}
                 </h1>
-                {session.isDemo && (
-                  <span className="studio-badge" data-tone="accent">
-                    نمایشی
-                  </span>
+
+                {page === 'cockpit' ? (
+                  <div className="hidden sm:flex items-center gap-2.5 text-xs">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-bold border ${
+                        streamMeta.isLive
+                          ? 'bg-[var(--success-soft)] border-[var(--success-border)] text-[var(--live-green)]'
+                          : 'bg-white/[0.04] border-[var(--glass-border)] text-[var(--text-muted)]'
+                      }`}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
+                      {streamMeta.isLive ? 'زنده' : 'آفلاین'}
+                    </span>
+                    {streamMeta.isLive && (
+                      <>
+                        <span className="h-3.5 w-px bg-[var(--glass-border-strong)]" aria-hidden="true" />
+                        <span className="tabular-nums font-semibold text-[var(--text-secondary)]">
+                          {formatUptimeClock(streamMeta.uptimeMinutes)}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  todayJalali && (
+                    <div className="hidden sm:flex items-center gap-3 text-xs text-[var(--text-muted)]">
+                      <span className="h-4 w-px bg-[var(--glass-border-strong)]" aria-hidden="true" />
+                      <span className="font-medium truncate">{todayJalali}</span>
+                    </div>
+                  )
                 )}
+
                 {session.role === 'moderator' && (
                   <span className="studio-badge" data-tone="accent">
                     مادریتور · <Bdi>{session.channel}</Bdi>
@@ -454,12 +618,13 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               {hasBotError && (
                 <button
                   type="button"
                   onClick={() => setPage('connections')}
-                  className="studio-badge cursor-pointer" aria-label="خطای اتصال"
+                  className="studio-badge cursor-pointer"
+                  aria-label="خطای اتصال"
                   data-tone="danger"
                 >
                   <AlertTriangle className="w-3.5 h-3.5" />
@@ -469,21 +634,33 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
 
               <SectionHelpButton />
 
+              {/* Sleek Pill Search Input Trigger */}
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
-                className="glass-btn px-2.5 sm:px-3 py-1.5 rounded-full text-xs text-[var(--text-secondary)] inline-flex items-center gap-1.5"
-                title="جستجوی سریع (Ctrl+K)"
-                aria-label="جستجوی سریع"
+                className="pb-search-pill h-9 px-3 sm:px-3.5 rounded-full text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] inline-flex items-center gap-2.5 transition-colors"
+                title="جستجو در پنل (Ctrl+K)"
+                aria-label="جستجو در پنل"
               >
-                <Command className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                <span className="hidden md:inline">جستجو</span>
-                <span
+                <Search className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                <span className="hidden md:inline min-w-[104px] text-right">جستجو در پنل</span>
+                <kbd
                   dir="ltr"
-                  className="hidden sm:inline font-mono text-[10px] text-[var(--text-muted)]"
+                  className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.08] font-mono text-[10px] text-[var(--text-secondary)]"
                 >
-                  Ctrl+K
-                </span>
+                  ⌘K
+                </kbd>
+              </button>
+
+              {/* Theme Toggle */}
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="pb-theme-shortcut pb-circle-btn w-9 h-9 rounded-full flex items-center justify-center"
+                aria-label="تغییر تم"
+                title={theme === 'dark' ? 'تم روشن' : 'تم تیره'}
+              >
+                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </button>
 
               {/* Notifications Popover */}
@@ -494,7 +671,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                     setNotifOpen((v) => !v);
                     setProfileOpen(false);
                   }}
-                  className="glass-btn w-9 h-9 rounded-full flex items-center justify-center relative"
+                  className="pb-circle-btn w-9 h-9 rounded-full flex items-center justify-center relative"
                   aria-label="اعلان‌ها"
                 >
                   <Bell className="w-4 h-4" />
@@ -548,104 +725,6 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                   )}
                 </AnimatePresence>
               </div>
-
-              {/* Theme Toggle */}
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="pb-theme-shortcut glass-btn w-9 h-9 rounded-full flex items-center justify-center"
-                aria-label="تغییر تم"
-              >
-                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </button>
-
-              {/* Profile Menu */}
-              <div className="relative" ref={profileRef}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProfileOpen((v) => !v);
-                    setNotifOpen(false);
-                  }}
-                  aria-label="منوی حساب"
-                  aria-expanded={profileOpen}
-                  className="glass-btn pl-2 pr-1.5 py-1 rounded-full inline-flex items-center gap-2 text-xs font-semibold"
-                >
-                  <span className="w-7 h-7 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[11px] font-extrabold flex items-center justify-center overflow-hidden">
-                    {session.avatarUrl?.startsWith('https://') ? (
-                      <img
-                        src={session.avatarUrl}
-                        alt=""
-                        className="size-full object-cover rounded-full"
-                        referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          e.currentTarget.hidden = true;
-                        }}
-                      />
-                    ) : (
-                      <span aria-label="کانال">◉</span>
-                    )}
-                  </span>
-                  <span className="hidden sm:inline max-w-[92px] truncate">
-                    {session.displayName}
-                  </span>
-                </button>
-
-                <AnimatePresence>
-                  {profileOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                      className="pb-popover absolute left-0 mt-2 w-60 glass-card p-2 space-y-1 z-50 text-xs"
-                    >
-                      <div className="px-3 py-2 border-b border-[var(--border-subtle)] mb-1">
-                        <div className="font-bold text-[var(--text-primary)]">
-                          {session.displayName}
-                        </div>
-                        <div className="text-[11px] text-[var(--text-muted)]">
-                          <Bdi>{session.channel}</Bdi> ·{' '}
-                          {session.plan === 'pro' ? 'طرح Pro' : 'طرح رایگان'}
-                        </div>
-                      </div>
-
-                      <button type="button" onClick={toggleTheme} className="pb-theme-in-menu items-center gap-2 w-full rounded-xl px-3 py-3">
-                        {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-                        {theme === 'dark' ? 'تم روشن' : 'تم تیره'}
-                      </button>
-                      <ChannelPicker />
-
-                      <button
-                        type="button"
-                        onClick={() => setPage('miniapp')}
-                        className="w-full px-3 py-2 rounded-xl text-right hover:bg-[var(--bg-elevated)] flex items-center gap-2 text-[var(--text-primary)]"
-                      >
-                        <Smartphone className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                        مینی‌اپ تلگرام
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setPage('settings')}
-                        className="w-full px-3 py-2 rounded-xl text-right hover:bg-[var(--bg-elevated)] flex items-center gap-2 text-[var(--text-primary)]"
-                      >
-                        <Settings className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                        تنظیمات کانال
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={logout}
-                        className="w-full px-3 py-2 rounded-xl text-right hover:bg-[var(--danger-soft)] flex items-center gap-2 text-[var(--danger)] mt-1 border-t border-[var(--border-subtle)] pt-2"
-                      >
-                        <LogOut className="w-3.5 h-3.5" />
-                        خروج از حساب
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
             </div>
           </div>
         </header>
@@ -665,10 +744,10 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 animate={{ x: 0 }}
                 exit={{ x: '100%' }}
                 transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                className="w-72 max-w-[84vw] h-full bg-[var(--bg-canvas)] border-l border-[var(--border-subtle)] p-3.5 flex flex-col shadow-2xl"
+                className="w-72 max-w-[84vw] h-full bg-[var(--surface-chrome)] border-l border-[var(--border-subtle)] p-3.5 flex flex-col shadow-2xl"
               >
                 <div className="flex items-center justify-between pb-3 mb-2 border-b border-[var(--border-subtle)]">
-                  <PatoghLogo showBeta size="sm" />
+                  <PatoghLogo size="sm" />
                   <button
                     type="button"
                     aria-label="بستن منو"
@@ -678,55 +757,53 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className="glass-btn mb-2 rounded-xl min-h-[38px] text-xs font-semibold"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setSupportChatOpen(true);
-                  }}
-                >
-                  پشتیبانی هوشمند
-                </button>
-                <nav className="flex-1 overflow-y-auto space-y-0.5 pr-0.5">
-                  {renderNavGroups(false, true)}
-                  {yaldaEnabled && (
-                    <div className="pt-2 mt-2 border-t border-[var(--border-subtle)]/70">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          window.dispatchEvent(new CustomEvent('patogh:yalda-fal'));
-                        }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[var(--danger)]"
-                      >
-                        <span className="text-sm leading-none">🍎</span>
-                        <span>شب یلدای پاتوق</span>
-                        <span className="text-sm leading-none mr-auto">🍉</span>
-                      </button>
-                    </div>
-                  )}
+                <div className="flex gap-2 mb-2">
+                  <button
+                    type="button"
+                    className="glass-btn flex-1 rounded-xl min-h-[36px] text-xs font-semibold"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      setSupportChatOpen(true);
+                    }}
+                  >
+                    پشتیبانی هوشمند
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    className="glass-btn px-3 rounded-xl min-h-[36px] flex items-center justify-center"
+                    aria-label="تغییر تم"
+                  >
+                    {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                  </button>
+                </div>
+                <nav className="flex-1 overflow-y-auto pr-0.5 flex flex-col">
+                  {renderSidebarNav(false, true)}
                 </nav>
+                <div className="pt-2.5 mt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate font-bold text-[var(--text-primary)]">
+                    <Bdi>{session.displayName || session.channel}</Bdi>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={logout}
+                    className="text-[var(--danger)] hover:underline inline-flex items-center gap-1 shrink-0"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    خروج
+                  </button>
+                </div>
               </motion.div>
               <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
             </motion.div>
           )}
         </AnimatePresence>
 
-        {/* Unified Width Page Content with lightweight entry motion */}
-        <main className="studio-content flex-1 min-w-0 px-3 sm:px-5 pt-4 pb-24 lg:pb-8">
-          <motion.div
-            key={page}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="max-w-7xl mx-auto"
-          >
-            {children}
-          </motion.div>
-          <footer className="max-w-7xl mx-auto mt-8 pt-4 border-t border-[var(--border-subtle)] text-center text-[11px] text-[var(--text-muted)]">
-            © {new Date().getFullYear().toLocaleString('fa-IR', { useGrouping: false })} تیم پاتوق‌بات (PatoghBot Team)
-            (PatoghBot Team) · همهٔ حقوق محفوظ است.
+        {/* Unified Width Page Content */}
+        <main className="studio-content flex-1 min-w-0 px-4 sm:px-6 pt-3 pb-24 lg:pb-8">
+          <div className="max-w-7xl mx-auto">{children}</div>
+          <footer className="max-w-7xl mx-auto mt-10 pt-4 border-t border-[var(--border-subtle)]/70 text-center text-[11px] text-[var(--text-muted)]">
+            © {new Date().getFullYear().toLocaleString('fa-IR', { useGrouping: false })} تیم پاتوق‌بات (PatoghBot Team) · همهٔ حقوق محفوظ است.
           </footer>
         </main>
         <OnboardingTour />
@@ -748,9 +825,12 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           return (
             <button
               key={item.id}
-              aria-current={active ? "page" : undefined}
+              aria-current={active ? 'page' : undefined}
               type="button"
-              onClick={() => {setPage(item.id);setMobileMenuOpen(false)}}
+              onClick={() => {
+                setPage(item.id);
+                setMobileMenuOpen(false);
+              }}
               className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold transition-colors ${
                 active
                   ? 'text-[var(--accent-ink)] bg-[var(--accent-soft)]'
