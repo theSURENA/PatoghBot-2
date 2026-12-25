@@ -48,6 +48,7 @@ import { Scene } from './Scene';
 import './studio.css';
 import { QuickSetup, packDraft } from './QuickSetup';
 import type { ScenePack } from './scenePacks';
+import { AmberButton, GlassButton, SegmentedTabs, StatusBadge } from '../../components/ui/GlassPrimitives';
 
 type Studio = ReturnType<typeof useStudio>;
 const tabs = [
@@ -285,6 +286,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
                   key={sd.id}
                   type="button"
                   className="ws-chip"
+                  aria-pressed={(soundCfg as any).cue === sd.id}
                   title={sd.feeling}
                   onClick={() => {
                     playSound(sd.id, soundCfg.volume ?? 0.6);
@@ -413,7 +415,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
             </button>
           </div>
           <button
-            className="ws-link"
+            className="pb-btn-danger"
             onClick={() => {
               if (confirm('همهٔ رویدادهای منتظر از صف پاک شوند؟')) s.control('clear');
             }}
@@ -454,14 +456,15 @@ function Preview({ studio: s }: { studio: Studio }) {
     return () => window.removeEventListener('keydown', escape);
   }, []);
   return (
-    <section className={'ws-preview ws-panel' + (full ? ' ws-full' : '')}>
-      <div className="ws-line">
+    <section className={'ws-preview ws-panel glass-card' + (full ? ' ws-full' : '')}>
+      <div className="pb-card-head">
         <h3>
           <Eye />
           پیش‌نمایش زنده
         </h3>
         <div className="ws-actions">
           <button
+            className="pb-icon-btn"
             title="تغییر پس‌زمینه"
             aria-label="تغییر پس‌زمینه"
             onClick={() => setBackground((background + 1) % 3)}
@@ -469,6 +472,7 @@ function Preview({ studio: s }: { studio: Studio }) {
             <Image />
           </button>
           <button
+            className="pb-icon-btn"
             title="تمام‌صفحه"
             aria-label={full ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'}
             onClick={() => setFull(!full)}
@@ -495,10 +499,10 @@ function Dialog({ title, close, children }: { title: string; close: () => void; 
     ref.current.showModal();
   }, []);
   return (
-    <dialog className="ws-panel" ref={ref} onCancel={close}>
-      <div className="ws-line">
+    <dialog className="ws-panel glass-card" ref={ref} onCancel={close}>
+      <div className="pb-card-head">
         <h3>{title}</h3>
-        <button aria-label="بستن" onClick={close}>
+        <button className="pb-icon-btn" aria-label="بستن" onClick={close}>
           <X />
         </button>
       </div>
@@ -557,15 +561,17 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
         : 'در انتظار اتصال';
   const actionBlocked = !s.dirty || s.busy || !!s.conflict || s.demo;
   const title = (
-    <div className="ws-line ws-heading">
-      <h2>{widget.title}</h2>
+    <div className="pb-toolbar ws-heading">
+      <div className="pb-section-head">
+        <h2>{widget.title}</h2>
+        <span>{s.demo ? 'نسخهٔ نمایشی' : 'تنظیم، پیش‌نمایش و نصب در نرم‌افزار پخش'}</span>
+      </div>
       <div className="ws-actions">
-        <button className="ws-link" onClick={() => setDialog('help')}>
+        <GlassButton onClick={() => setDialog('help')}>
           <CircleHelp />
           راهنمای نصب
-        </button>
-        <button
-          className="ws-button"
+        </GlassButton>
+        <GlassButton
           disabled={s.demo}
           onClick={async () => {
             if (await s.history()) setDialog('history');
@@ -573,14 +579,14 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
         >
           <History />
           نسخه‌ها
-        </button>
+        </GlassButton>
       </div>
     </div>
   );
 
   if (!s.demo && !s.document)
     return (
-      <div className="widget-studio ws-panel" role="status">
+      <div className="widget-studio ws-panel glass-card" role="status">
         {s.loadingError || 'در حال دریافت ویجت…'}
         {s.loadingError && (
           <button className="ws-button" onClick={s.reload}>
@@ -591,34 +597,37 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
     );
   if (s.document?.deletedAt)
     return (
-      <div className="widget-studio ws-panel">
+      <div className="widget-studio space-y-5">
         <Gallery studio={s} select={select} />
-        <h2>{widget.title} حذف شده است.</h2>
-        <p>تا ۳۰ روز فرصت دارید تنظیمات و لینک قبلی را بازیابی کنید.</p>
-        <button className="ws-button ws-primary" onClick={s.toggleDelete}>
-          بازیابی ویجت
-        </button>
+        <section className="ws-panel glass-card">
+          <div className="pb-section-head">
+            <h2>{widget.title} حذف شده است.</h2>
+          </div>
+          <p className="pb-intro">تا ۳۰ روز فرصت دارید تنظیمات و لینک قبلی را بازیابی کنید.</p>
+          <AmberButton onClick={s.toggleDelete}>بازیابی ویجت</AmberButton>
+        </section>
       </div>
     );
   return (
-    <div dir="rtl" className="widget-studio">
+    <div dir="rtl" className="widget-studio space-y-5">
       <Gallery studio={s} select={select} />
-      <div className="ws-journey" aria-live="polite">
-        <span>۱ · {widget.title}</span>
-        <span data-current={s.dirty||s.demo}>۲ · {s.demo?'تمرین در نسخهٔ نمایشی':s.dirty?'پیش‌نمایش و ذخیره':'بررسی ظاهر'}</span>
-        <span data-current={!s.dirty&&!s.demo}>۳ · {state?.connected?'متصل به پخش':'نصب در نرم‌افزار پخش'}</span>
-      </div>
+      <ol className="ws-journey" aria-live="polite" aria-label="مراحل راه‌اندازی ویجت">
+        <li><i>۱</i>{widget.title}</li>
+        <li data-current={s.dirty||s.demo}><i>۲</i>{s.demo?'تمرین در نسخهٔ نمایشی':s.dirty?'پیش‌نمایش و ذخیره':'بررسی ظاهر'}</li>
+        <li data-current={!s.dirty&&!s.demo}><i>۳</i>{state?.connected?'متصل به پخش':'نصب در نرم‌افزار پخش'}</li>
+      </ol>
       {title}
       <div className="ws-layout">
         <Preview studio={s} />
-        <section className="ws-settings ws-panel">
-          <div className="ws-line">
+        <section className="ws-settings ws-panel glass-card">
+          <div className="pb-card-head">
             <h3><SlidersHorizontal/> {tab===-1?'ساخت سریع':'تنظیمات ویجت'}</h3>
             <div className="ws-actions">
-              <button title="واگرد" aria-label="واگرد" disabled={!s.canUndo} onClick={() => s.undo()}>
+              <button className="pb-icon-btn" title="واگرد" aria-label="واگرد" disabled={!s.canUndo} onClick={() => s.undo()}>
                 <Undo2 />
               </button>
               <button
+                className="pb-icon-btn"
                 title="انجام دوباره"
                 aria-label="انجام دوباره"
                 disabled={!s.canRedo}
@@ -628,15 +637,17 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
               </button>
             </div>
           </div>
-          <nav aria-label="تنظیمات ویجت">
-            {kind!=='scene'&&<button aria-pressed={tab===-1} onClick={()=>setTab(-1)}>ساده</button>}
-            {tabs.map(([name, Icon], i) => (
-              <button key={name} aria-pressed={i === tab} onClick={() => setTab(i)}>
-                <Icon />
-                {name}
-              </button>
-            ))}
-          </nav>
+          <SegmentedTabs
+            ariaLabel="تنظیمات ویجت"
+            layoutId="widget-studio-mode"
+            className="ws-mode-tabs"
+            value={String(tab)}
+            onChange={(id) => setTab(Number(id))}
+            items={[
+              ...(kind !== 'scene' ? [{ id: '-1', label: 'ساده' }] : []),
+              ...tabs.map(([name, Icon], i) => ({ id: String(i), label: name, icon: Icon })),
+            ]}
+          />
           <fieldset disabled={s.busy} className="ws-fields">
             {tab===-1?<QuickSetup studio={s} advanced={()=>setTab(0)}/>:<Controls studio={s} tab={tab} />}
           </fieldset>
@@ -669,12 +680,12 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
               <p>تغییرات ذخیره‌نشده</p>
             ) : null}
             <div className="ws-actions">
-              <button className="ws-button ws-primary" disabled={actionBlocked} onClick={s.save}>
+              <AmberButton className="flex-1" disabled={actionBlocked} onClick={s.save}>
                 <Save />
                 {s.busy ? 'در حال بررسی…' : s.saveError ? 'تلاش مجدد' : 'ذخیرهٔ تغییرات'}
-              </button>
+              </AmberButton>
               <button
-                className="ws-button"
+                className="pb-icon-btn ws-reset"
                 title="بازگشت به پیش‌فرض"
                 aria-label="بازگشت به پیش‌فرض"
                 disabled={s.busy}
@@ -685,15 +696,15 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
             </div>
           </div>
         </section>
-        <section className="ws-source ws-panel">
-          <div className="ws-line">
+        <section className="ws-source ws-panel glass-card">
+          <div className="pb-card-head">
             <h3>
               <Link2 />
               لینک ویجت
             </h3>
-            <span className="ws-status" data-live={state?.connected && !s.offline}>
+            <StatusBadge tone={s.offline ? 'danger' : state?.connected && !s.demo ? 'success' : 'muted'}>
               {s.demo ? 'نمایشی' : connection}
-            </span>
+            </StatusBadge>
           </div>
           <div className="ws-line">
             <button
@@ -717,14 +728,14 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
             </button>
           </div>
           <div className="ws-actions">
-            <button className="ws-button ws-primary" disabled={s.demo || s.dirty || s.busy || !!s.conflict} onClick={() => s.copy()}>
+            <AmberButton className="flex-1" disabled={s.demo || s.dirty || s.busy || !!s.conflict} onClick={() => s.copy()}>
               <Copy />
               کپی لینک خصوصی
-            </button>
-            <button className="ws-button" disabled={s.demo || s.dirty || s.busy || !active.enabled} onClick={s.test}>
+            </AmberButton>
+            <GlassButton className="flex-1" disabled={s.demo || s.dirty || s.busy || !active.enabled} onClick={s.test}>
               <Radio />
               تست روی استریم
-            </button>
+            </GlassButton>
           </div>
           <p>{s.demo?'در نسخهٔ نمایشی می‌تونی ظاهر رو امتحان کنی. لینک خصوصی بعد از ورود ساخته می‌شه.':
             s.dirty?'اول تغییرات را ذخیره کن تا خروجی با پیش‌نمایش یکی باشد.':
@@ -787,7 +798,7 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
           <p>لینک قبلی بلافاصله باطل می‌شود. باید نشانی را در همهٔ منابع OBS و Meld جایگزین کنید.</p>
           <div className="ws-actions">
             <button
-              className="ws-button ws-danger"
+              className="pb-btn-danger"
               onClick={() => {
                 if (dialog === 'rotate') return setDialog('confirm');
                 close();
@@ -796,15 +807,13 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
             >
               {dialog === 'rotate' ? 'ادامه' : 'تأیید و کپی لینک تازه'}
             </button>
-            <button className="ws-button" onClick={close}>
-              لغو
-            </button>
+            <GlassButton onClick={close}>لغو</GlassButton>
           </div>
         </Dialog>
       )}
       {s.manualLink && (
         <Dialog title="لینک را دستی کپی کنید" close={s.hideLink}>
-          <input dir="ltr" readOnly value={s.manualLink} onFocus={(e) => e.target.select()} />
+          <input className="glass-input" dir="ltr" readOnly value={s.manualLink} onFocus={(e) => e.target.select()} />
           <p>این لینک خصوصی است. در پخش زنده نشانش ندهید.</p>
         </Dialog>
       )}
@@ -827,7 +836,7 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
               </button>
             </div>
           ))}
-          <button className="ws-link ws-danger" onClick={() => setDialog('delete')}>
+          <button className="pb-btn-danger" onClick={() => setDialog('delete')}>
             <Trash2 />
             حذف ویجت
           </button>
@@ -838,7 +847,7 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
           <p>پخش متوقف می‌شود. تا ۳۰ روز امکان بازگردانی دارید.</p>
           <div className="ws-actions">
             <button
-              className="ws-button ws-danger"
+              className="pb-btn-danger"
               onClick={() => {
                 close();
                 void s.toggleDelete();
@@ -846,9 +855,7 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
             >
               حذف ویجت
             </button>
-            <button className="ws-button" onClick={close}>
-              لغو
-            </button>
+            <GlassButton onClick={close}>لغو</GlassButton>
           </div>
         </Dialog>
       )}

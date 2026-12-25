@@ -66,6 +66,7 @@ import {
 import { packDraft } from './QuickSetup';
 import { SCENE_PACKS, type ScenePack } from './scenePacks';
 import type { useStudio } from './useStudio';
+import { AmberButton, GlassButton, SegmentedTabs } from '../../components/ui/GlassPrimitives';
 type Studio = ReturnType<typeof useStudio>;
 // Legacy source URLs remain valid, but retired templates stay out of the gallery.
 const widgets = (Array.from(registry.values()) as any[]).filter(w=>w.id!=='W17e');
@@ -140,11 +141,9 @@ function QuickView({ widget: w, open, close }: { widget: any; open: () => void; 
   }, [w, style, palette, model]);
   return (
     <div className="ws-fields">
-      <div className="ws-line">
+      <div className="pb-card-head">
         <h3>{w.title}</h3>
-        <button className="ws-link" onClick={close}>
-          بازگشت به فهرست
-        </button>
+        <GlassButton onClick={close}>بازگشت به فهرست</GlassButton>
       </div>
       <div className="ws-stage ws-bg-0">
         <iframe title="آزمون محلی قالب" src="/widget-engine/?sandbox=demo" ref={ref} onLoad={send} />
@@ -189,13 +188,11 @@ function QuickView({ widget: w, open, close }: { widget: any; open: () => void; 
       </label>
       <small>این نمونه محلی و بی‌صداست. تنظیمات ذخیره‌شدهٔ شما را تغییر نمی‌دهد.</small>
       <div className="ws-pair">
-        <button className="ws-button" onClick={send}>
+        <GlassButton onClick={send}>
           <Play />
           پخش دوباره
-        </button>
-        <button className="ws-button ws-primary" onClick={open}>
-          باز کردن ویرایشگر
-        </button>
+        </GlassButton>
+        <AmberButton onClick={open}>باز کردن ویرایشگر</AmberButton>
       </div>
     </div>
   );
@@ -230,43 +227,46 @@ export function Gallery({ studio: s, select }: { studio: Studio; select: (id: st
   }
   return (
     <div className="ws-gallery">
-      <div className="quick-start">
-        <strong>چی روی استریم نمایش بدیم؟</strong>
+      <div className="pb-toolbar">
+        <div className="pb-section-head">
+          <h2>چی روی استریم نمایش بدیم؟</h2>
+          <span>از میان‌برها شروع کن یا از کاتالوگ کامل انتخاب کن.</span>
+        </div>
+        <div className="ws-actions">
+          <GlassButton
+            disabled={s.busy}
+            onClick={() => {
+              find(''); filter(''); setMode('widgets');
+              modal.current?.showModal();
+            }}
+          >
+            <LayoutGrid />
+            کاتالوگ ویجت‌ها
+          </GlassButton>
+          <GlassButton
+            disabled={s.busy}
+            onClick={() => {
+              find(''); filter(''); setMode('packs');
+              modal.current?.showModal();
+            }}
+          >
+            <Sparkles />
+            پک‌های صحنه ({digits(SCENE_PACKS.length)})
+          </GlassButton>
+          <GlassButton disabled={s.busy} onClick={() => go('scene')}>
+            <Layers />
+            ویرایش صحنه
+          </GlassButton>
+        </div>
+      </div>
+      <div className="pb-segmented quick-start" role="group" aria-label="ویجت‌های پرکاربرد">
         {([['W00','خوشامد',Heart],['W01','هشدار زنده',Gift],['W05','هدف حمایت',Target],['W09','چت زنده',MessagesSquare],['W17a','شمارش معکوس',Timer]] as const).map(([id,title,Icon])=>
-          <button type="button" key={id} aria-pressed={id===s.widget.id} disabled={s.busy} onClick={()=>id!==s.widget.id&&go(id)}><Icon/>{title}</button>)}
+          <button type="button" key={id} aria-pressed={id===s.widget.id} disabled={s.busy} onClick={()=>id!==s.widget.id&&go(id)}><Icon size={15}/>{title}</button>)}
       </div>
-      <div className="ws-actions">
-        <button
-          disabled={s.busy}
-          className="ws-button"
-          onClick={() => {
-            find(''); filter(''); setMode('widgets');
-            modal.current?.showModal();
-          }}
-        >
-          <LayoutGrid />
-          کاتالوگ ویجت‌ها
-        </button>
-        <button
-          disabled={s.busy}
-          className="ws-button"
-          onClick={() => {
-            find(''); filter(''); setMode('packs');
-            modal.current?.showModal();
-          }}
-        >
-          <Sparkles />
-          پک‌های صحنه ({digits(SCENE_PACKS.length)})
-        </button>
-      </div>
-      <button disabled={s.busy} className="ws-link" onClick={() => go('scene')}>
-        <Layers />
-        ویرایش صحنه
-      </button>
       <dialog ref={modal} aria-label="کاتالوگ ویجت‌ها" className="ws-library" onClose={() => show(null)}>
-        <div className="ws-line">
-          <h2>{sample ? 'پیش‌نمایش قالب' : mode === 'packs' ? 'پک‌های صحنه آماده' : 'انتخاب ویجت'}</h2>
-          <button className="ws-link" aria-label="بستن" onClick={() => modal.current?.close()}>
+        <div className="pb-card-head">
+          <h3>{sample ? 'پیش‌نمایش قالب' : mode === 'packs' ? 'پک‌های صحنه آماده' : 'انتخاب ویجت'}</h3>
+          <button className="pb-icon-btn" aria-label="بستن" onClick={() => modal.current?.close()}>
             <X />
           </button>
         </div>
@@ -274,29 +274,20 @@ export function Gallery({ studio: s, select }: { studio: Studio; select: (id: st
           <QuickView widget={sample} open={() => go(sample.id)} close={() => show(null)} />
         ) : (
           <>
-            <div className="ws-chips">
-              <button
-                type="button"
-                className="ws-button"
-                aria-pressed={mode === 'widgets'}
-                onClick={() => setMode('widgets')}
-              >
-                <LayoutGrid size={15} />
-                ویجت‌ها ({digits(widgets.length)})
-              </button>
-              <button
-                type="button"
-                className="ws-button"
-                aria-pressed={mode === 'packs'}
-                onClick={() => setMode('packs')}
-              >
-                <Sparkles size={15} />
-                پک‌های صحنه ({digits(SCENE_PACKS.length)})
-              </button>
-            </div>
+            <SegmentedTabs
+              ariaLabel="نوع کاتالوگ"
+              layoutId="widget-catalog-mode"
+              value={mode}
+              onChange={setMode}
+              items={[
+                { id: 'widgets', label: 'ویجت‌ها', icon: LayoutGrid, count: widgets.length },
+                { id: 'packs', label: 'پک‌های صحنه', icon: Sparkles, count: SCENE_PACKS.length },
+              ]}
+            />
             <label className="ws-search">
               <Search />
               <input
+                className="glass-input"
                 value={query}
                 onChange={(e) => find(e.target.value)}
                 placeholder={mode === 'packs' ? 'جست‌وجو در پک‌های صحنه…' : 'جست‌وجو در ویجت‌ها…'}
@@ -328,21 +319,21 @@ export function Gallery({ studio: s, select }: { studio: Studio; select: (id: st
                     </div>
                     <strong>{pack.nameFa}</strong>
                     <small>{pack.descriptionFa}</small>
-                    <button type="button" className="ws-button ws-primary" onClick={() => applyPack(pack)}>
+                    <AmberButton onClick={() => applyPack(pack)}>
                       <Sparkles size={14} />
                       پیش‌نمایش روی بوم
-                    </button>
+                    </AmberButton>
                   </article>
                 ))}
                 {!shownPacks.length && <small>پک صحنه‌ای با این عبارت پیدا نشد.</small>}
               </div>
             ) : (
               <>
-                <div className="ws-chips">
+                <div className="pb-segmented ws-categories" role="group" aria-label="دسته‌بندی ویجت‌ها">
                   {['', ...groups].map((g) => (
                     <button
+                      type="button"
                       key={g}
-                      className="ws-button"
                       aria-pressed={group === g}
                       onClick={() => filter(g)}
                     >

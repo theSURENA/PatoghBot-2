@@ -37,7 +37,9 @@ function Secret({ value, close }: { value: string; close: () => void }) {
   const [note, set] = useState('');
   return (
     <div className="fl-pane">
-      <strong>کلید محرمانه</strong>
+      <div className="pb-card-head">
+        <h3>کلید محرمانه</h3>
+      </div>
       <p>این کلید فقط یک‌بار نمایش داده می‌شود. آن را در جایی امن نگه دارید.</p>
       <input
         aria-label="کلید محرمانه"
@@ -49,6 +51,7 @@ function Secret({ value, close }: { value: string; close: () => void }) {
       />
       <div className="fl-row">
         <button
+          className="fl-save"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(value);
@@ -60,7 +63,7 @@ function Secret({ value, close }: { value: string; close: () => void }) {
         >
           کپی کلید
         </button>
-        <button onClick={close}>بستن و بازگشت</button>
+        <button className="fl-plain" onClick={close}>بستن و بازگشت</button>
       </div>
       <small role="status">{note}</small>
     </div>
@@ -281,14 +284,17 @@ function Workspace() {
           {notice}
         </p>
       )}
-      {!lib && !error && <p>در حال دریافت فلوها…</p>}
+      {!lib && !error && <div className="fl-pane"><p>در حال دریافت فلوها…</p></div>}
       {secret && <Secret value={secret} close={() => reveal('')} />}
       {lib && !secret && (
         <fieldset className="fl-content" disabled={busy} aria-busy={busy}>
           {tabs && (
             <>
-              <div className="fl-row fl-header">
-                <strong>ساخت و مدیریت فلو</strong>
+              <div className="pb-toolbar">
+                <p className="pb-intro">
+                  رویداد انتخاب کن، شرط بگذار و مرحله‌ها را بچین؛ فلوها خودکار روی کانال اجرا می‌شوند.
+                </p>
+                <div className="fl-row">
                 <button className="fl-plain" onClick={() => navigate('guide')}>
                   <BookOpen />
                   راهنما
@@ -311,6 +317,7 @@ function Workspace() {
                   <Plus />
                   فلوی تازه
                 </button>
+                </div>
               </div>
               <div className="fl-row fl-tabs">
                 <SegmentedTabs
@@ -333,32 +340,32 @@ function Workspace() {
                     onChange={(e) => search(e.target.value)}
                   />
                 </label>
-                <button className="fl-plain" aria-label="تازه‌سازی" onClick={() => run(load)}>
-                  <RefreshCw />
+                <button className="pb-icon-btn" aria-label="تازه‌سازی" title="تازه‌سازی" onClick={() => run(load)}>
+                  <RefreshCw size={17} />
                 </button>
               </div>
               {screen === 'items' ? (
                 filtered.length ? (
                   <FlowList lib={lib} items={filtered} act={act} edit={edit} />
                 ) : lib.items.length ? (
-                  <p>فلویی با این عبارت پیدا نشد.</p>
+                  <div className="fl-pane"><p>فلویی با این عبارت پیدا نشد.</p></div>
                 ) : (
                   <div className="fl-pane">
                     <h3>اولین فلو را بسازید</h3>
                     <p>یک قالب انتخاب کنید یا با یک رویداد و یک پیام شروع کنید.</p>
-                    <button onClick={() => navigate('recipes')}>دیدن قالب‌ها</button>
+                    <button className="fl-save" onClick={() => navigate('recipes')}>دیدن قالب‌ها</button>
                   </div>
                 )
               ) : (
                 <>
-                  <p>
+                  <p className="pb-intro">
                     هر قالب را با یک کلیک روشن کنید یا ابتدا تنظیماتش را تغییر دهید. اگر برای همان رویداد پاسخ
                     دیگری دارید، آن را هم بررسی کنید.
                   </p>
                   {recipes.length ? (
                     <Recipes items={recipes} lib={lib} install={install} edit={edit} />
                   ) : (
-                    <p>قالبی با این عبارت پیدا نشد.</p>
+                    <div className="fl-pane"><p>قالبی با این عبارت پیدا نشد.</p></div>
                   )}
                 </>
               )}
@@ -392,7 +399,7 @@ function Workspace() {
               <div className="fl-content" hidden={testing}>
                 <div className="fl-row fl-header">
                   <strong>{draft.name || 'فلوی تازه'}</strong>
-                  <button onClick={back}>
+                  <button className="fl-plain" onClick={back}>
                     <ArrowRight />
                     بازگشت
                   </button>
@@ -486,7 +493,7 @@ function Workspace() {
                             <bdi>usd، eur، usdt</bdi> بفرستید. معادل تومان تقریبی است.
                           </p>
                         )}
-                        <button onClick={() => rotate('/' + draft.id + '/key')}>
+                        <button className="fl-plain" onClick={() => rotate('/' + draft.id + '/key')}>
                           {draft.hasKey ? 'تعویض کلید' : 'ساخت کلید'}
                         </button>
                       </>
@@ -509,12 +516,12 @@ export default function Automations() {
   if (!session.isDemo && session.role === 'moderator')
     return (
       <>
-        <p className="mb-4">ویرایش فلوها و کلیدها در اختیار صاحب کانال است.</p>
+        <p className="pb-intro mb-4">ویرایش فلوها و کلیدها در اختیار صاحب کانال است.</p>
         <ManualFlows dashboard />
       </>
     );
   return <>
-    {session.isDemo && <p className="mb-4">تغییرات آزمایشی هستند و رویدادی برای کانال ارسال نمی‌شود.</p>}
+    {session.isDemo && <p className="pb-intro mb-4">تغییرات آزمایشی هستند و رویدادی برای کانال ارسال نمی‌شود.</p>}
     <Workspace key={session.isDemo?'demo':session.channel} />
   </>;
 }

@@ -7,6 +7,8 @@ import {
   Download,
   FileJson,
   Gift,
+  HeartHandshake,
+  MessageSquare,
   Terminal,
   TrendingUp,
   Users,
@@ -19,7 +21,8 @@ import {
   formatToman,
 } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
-import { AmberButton, GlassButton, GlassCard, SegmentedTabs } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, SegmentedTabs, StatusBadge } from '../components/ui/GlassPrimitives';
+import { SurfaceState } from '../components/ui/SurfaceState';
 
 type RangePreset = '7d' | '3d' | '1d';
 type ChartMetric = 'messages' | 'commands' | 'donationsTotal' | 'newFollowers';
@@ -37,6 +40,28 @@ const METRIC_META: Record<
   },
   newFollowers: { label: 'فالوور جدید', color: 'linear-gradient(180deg, #7DD3FC, #38BDF8)' },
 };
+
+function StatCard({ label, value, hint, hintTone = 'success', icon: Icon, valueClassName = '' }: {
+  label: string;
+  value: React.ReactNode;
+  hint: React.ReactNode;
+  hintTone?: 'success' | 'muted';
+  icon: React.ComponentType<{ className?: string }>;
+  valueClassName?: string;
+}) {
+  return (
+    <GlassCard className="space-y-1.5" padding="p-3.5 sm:p-4">
+      <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)]">
+        <span>{label}</span>
+        <Icon className="h-4 w-4 shrink-0 text-[var(--accent-ink)]" />
+      </div>
+      <div className={`text-xl font-black tabular-nums text-[var(--text-primary)] ${valueClassName}`}>{value}</div>
+      <div className={`text-[11px] font-semibold ${hintTone === 'success' ? 'text-[var(--success)]' : 'font-normal text-[var(--text-muted)]'}`}>
+        {hint}
+      </div>
+    </GlassCard>
+  );
+}
 
 export function ReportsPage() {
   const { reports, customCommands, leaderboard, donations, chatMessages, showToast } = usePatogh();
@@ -169,9 +194,9 @@ export function ReportsPage() {
   const activeMetric = METRIC_META[metric];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Jalali Range Filter & CSV/JSON Export */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="pb-toolbar">
         <SegmentedTabs
           layoutId="reports-range-tabs"
           ariaLabel="بازه گزارش"
@@ -184,12 +209,12 @@ export function ReportsPage() {
           ]}
         />
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-          <GlassButton onClick={handleDownloadJson} className="text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <GlassButton onClick={handleDownloadJson}>
             <FileJson className="w-4 h-4 text-[var(--accent-ink)]" />
             خروجی JSON
           </GlassButton>
-          <AmberButton onClick={handleDownloadCsv} className="text-xs">
+          <AmberButton onClick={handleDownloadCsv}>
             <Download className="w-4 h-4" />
             خروجی CSV (تقویم جلالی)
           </AmberButton>
@@ -197,68 +222,57 @@ export function ReportsPage() {
       </div>
 
       {/* Period Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <GlassCard className="space-y-1">
-          <div className="text-xs text-[var(--text-muted)]">جمع پیام‌ها</div>
-          <div className="text-xl font-black tabular-nums">{formatFaNumber(totals.messages)}</div>
-          <div className="text-[11px] text-[var(--success)] font-semibold">
-            {reports.today.messagesDelta}
-          </div>
-        </GlassCard>
-        <GlassCard className="space-y-1">
-          <div className="text-xs text-[var(--text-muted)]">اجرای دستورها</div>
-          <div className="text-xl font-black tabular-nums">{formatFaNumber(totals.commands)}</div>
-          <div className="text-[11px] text-[var(--success)] font-semibold">
-            {reports.today.commandsDelta}
-          </div>
-        </GlassCard>
-        <GlassCard className="space-y-1">
-          <div className="text-xs text-[var(--text-muted)]">دنبال‌کننده‌ی جدید</div>
-          <div className="text-xl font-black text-[var(--success)] tabular-nums">
-            +{formatFaNumber(totals.followers)}
-          </div>
-          <div className="text-[11px] text-[var(--text-muted)]">
-            کل کانال {reports.today.followers == null ? '—' : formatFaNumber(reports.today.followers)} ({reports.today.followersDelta})
-          </div>
-        </GlassCard>
-        <GlassCard className="space-y-1">
-          <div className="text-xs text-[var(--text-muted)]">مجموع دونیت بازه</div>
-          <div className="text-xl font-black text-[var(--accent-ink)] tabular-nums">
-            {formatToman(totals.donations)}
-          </div>
-          <div className="text-[11px] text-[var(--success)] font-semibold">
-            {reports.today.donationsDelta} نسبت به دوره‌ی قبل
-          </div>
-        </GlassCard>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard
+          label="جمع پیام‌ها"
+          icon={MessageSquare}
+          value={formatFaNumber(totals.messages)}
+          hint={reports.today.messagesDelta}
+        />
+        <StatCard
+          label="اجرای دستورها"
+          icon={Terminal}
+          value={formatFaNumber(totals.commands)}
+          hint={reports.today.commandsDelta}
+        />
+        <StatCard
+          label="دنبال‌کننده‌ی جدید"
+          icon={Users}
+          value={`+${formatFaNumber(totals.followers)}`}
+          valueClassName="text-[var(--success)]"
+          hintTone="muted"
+          hint={`کل کانال ${reports.today.followers == null ? '—' : formatFaNumber(reports.today.followers)} (${reports.today.followersDelta})`}
+        />
+        <StatCard
+          label="مجموع دونیت بازه"
+          icon={HeartHandshake}
+          value={formatToman(totals.donations)}
+          valueClassName="text-[var(--accent-ink)]"
+          hint={`${reports.today.donationsDelta} نسبت به دوره‌ی قبل`}
+        />
       </div>
 
       {/* Interactive Metric Chart + Peak Hours */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
         <GlassCard className="lg:col-span-7 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-[var(--accent-ink)]" />
+          <div className="pb-card-head">
+            <h2>
+              <BarChart3 className="w-4 h-4" />
               روند {activeMetric.label} در بازه‌ی جلالی
-            </div>
-            <div className="flex flex-wrap gap-1">
-              {(Object.keys(METRIC_META) as ChartMetric[]).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setMetric(k)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors ${
-                    metric === k
-                      ? 'amber-cta'
-                      : 'glass-panel text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {METRIC_META[k].label}
-                </button>
-              ))}
-            </div>
+            </h2>
+            <SegmentedTabs
+              layoutId="reports-metric-tabs"
+              ariaLabel="شاخص نمودار گزارش"
+              value={metric}
+              onChange={setMetric}
+              items={(Object.keys(METRIC_META) as ChartMetric[]).map((k) => ({
+                id: k,
+                label: METRIC_META[k].label,
+              }))}
+            />
           </div>
 
-          <div className="grid grid-cols-7 gap-2 items-end h-44 pt-3">
+          <div className="grid gap-2 items-end h-44 pt-3" style={{ gridTemplateColumns: `repeat(${filteredDays.length}, minmax(0, 1fr))` }}>
             {filteredDays.map((day) => {
               const val = day[metric];
               const h = Math.max(14, Math.round((val / maxMetricValue) * 100));
@@ -271,7 +285,7 @@ export function ReportsPage() {
                   </span>
                   <div className="w-full max-w-[40px] flex-1 flex items-end">
                     <div
-                      className="w-full rounded-t-xl transition-all duration-300"
+                      className="w-full rounded-t-[14px] transition-all duration-300"
                       style={{
                         height: `${h}%`,
                         background: activeMetric.color,
@@ -287,14 +301,12 @@ export function ReportsPage() {
 
         {/* Peak Hours */}
         <GlassCard className="lg:col-span-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[var(--accent-ink)]" />
+          <div className="pb-card-head">
+            <h2>
+              <Clock className="w-4 h-4" />
               ساعت‌های اوج فعالیت چت
-            </div>
-            <span className="text-[11px] text-[var(--accent-ink)] font-bold">
-              اوج: ۲۲ تا ۲۴
-            </span>
+            </h2>
+            <StatusBadge tone="accent">اوج: ۲۲ تا ۲۴</StatusBadge>
           </div>
 
           <div className="space-y-2.5">
@@ -330,13 +342,16 @@ export function ReportsPage() {
       </div>
 
       {/* Period Comparison Cards */}
-      <GlassCard className="space-y-3">
-        <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-[var(--accent-ink)]" />
-          مقایسه‌ی دوره‌ای (امروز در برابر میانگین هفته و کل ماه)
+      <GlassCard className="space-y-4">
+        <div className="pb-card-head">
+          <h2>
+            <TrendingUp className="w-4 h-4" />
+            مقایسه‌ی دوره‌ای
+          </h2>
+          <span className="pb-card-sub">امروز در برابر میانگین هفته و کل ماه</span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-          <div className="glass-panel rounded-2xl p-3.5 space-y-1.5">
+        <div className="grid grid-cols-1 gap-3 text-[13px] md:grid-cols-3">
+          <div className="glass-panel space-y-1.5 p-3.5">
             <div className="text-[var(--text-muted)]">پیام‌های چت</div>
             <div className="flex items-baseline justify-between">
               <span className="text-base font-black text-[var(--text-primary)] tabular-nums">
@@ -352,7 +367,7 @@ export function ReportsPage() {
             </div>
           </div>
 
-          <div className="glass-panel rounded-2xl p-3.5 space-y-1.5">
+          <div className="glass-panel space-y-1.5 p-3.5">
             <div className="text-[var(--text-muted)]">دستورهای اجراشده</div>
             <div className="flex items-baseline justify-between">
               <span className="text-base font-black text-[var(--text-primary)] tabular-nums">
@@ -368,7 +383,7 @@ export function ReportsPage() {
             </div>
           </div>
 
-          <div className="glass-panel rounded-2xl p-3.5 space-y-1.5">
+          <div className="glass-panel space-y-1.5 p-3.5">
             <div className="text-[var(--text-muted)]">حمایت‌های مالی و تماشا</div>
             <div className="flex items-baseline justify-between">
               <span className="text-base font-black text-[var(--accent-ink)] tabular-nums">
@@ -387,17 +402,20 @@ export function ReportsPage() {
       </GlassCard>
 
       {/* Top Lists */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <GlassCard className="space-y-3">
-          <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-            <Terminal className="w-4 h-4 text-[var(--accent-ink)]" />
-            پراستفاده‌ترین دستورها
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-5">
+        <GlassCard className="space-y-4">
+          <div className="pb-card-head">
+            <h2>
+              <Terminal className="w-4 h-4" />
+              پراستفاده‌ترین دستورها
+            </h2>
           </div>
           <div className="space-y-2">
+            {topCommands.length === 0 && <SurfaceState compact title="هنوز دستوری اجرا نشده است" />}
             {topCommands.map((cmd, idx) => (
               <div
                 key={cmd.id}
-                className="glass-panel rounded-xl px-3 py-2 flex items-center justify-between text-xs"
+                className="glass-panel flex items-center justify-between px-3.5 py-2.5 text-[13px]"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-[var(--accent-ink)] font-black tabular-nums">
@@ -415,16 +433,19 @@ export function ReportsPage() {
           </div>
         </GlassCard>
 
-        <GlassCard className="space-y-3">
-          <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-            <Users className="w-4 h-4 text-[var(--accent-ink)]" />
-            فعال‌ترین بیننده‌های چت
+        <GlassCard className="space-y-4">
+          <div className="pb-card-head">
+            <h2>
+              <Users className="w-4 h-4" />
+              فعال‌ترین بیننده‌های چت
+            </h2>
           </div>
           <div className="space-y-2">
+            {topChatters.length === 0 && <SurfaceState compact title="هنوز بیننده‌ای در چت فعال نشده است" />}
             {topChatters.map((u, idx) => (
               <div
                 key={u.username}
-                className="glass-panel rounded-xl px-3 py-2 flex items-center justify-between text-xs"
+                className="glass-panel flex items-center justify-between px-3.5 py-2.5 text-[13px]"
               >
                 <div className="min-w-0">
                   <div className="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
@@ -445,16 +466,19 @@ export function ReportsPage() {
           </div>
         </GlassCard>
 
-        <GlassCard className="space-y-3">
-          <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-            <Crown className="w-4 h-4 text-[var(--accent-ink)]" />
-            برترین حامیان دونیت
+        <GlassCard className="space-y-4">
+          <div className="pb-card-head">
+            <h2>
+              <Crown className="w-4 h-4" />
+              برترین حامیان دونیت
+            </h2>
           </div>
           <div className="space-y-2">
+            {topDonors.length === 0 && <SurfaceState compact title="هنوز حمایتی ثبت نشده است" />}
             {topDonors.map((d, idx) => (
               <div
                 key={d.name}
-                className="glass-panel rounded-xl px-3 py-2 flex items-center justify-between text-xs"
+                className="glass-panel flex items-center justify-between px-3.5 py-2.5 text-[13px]"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <Gift className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
@@ -472,29 +496,36 @@ export function ReportsPage() {
       </div>
 
       {/* Complementary Table */}
-      <GlassCard className="overflow-x-auto">
-        <table className="w-full text-xs sm:text-sm">
+      <GlassCard className="space-y-3 overflow-x-auto">
+        <div className="pb-card-head">
+          <h2>
+            <Calendar className="w-4 h-4" />
+            جزئیات روزانه‌ی بازه
+          </h2>
+          <span className="pb-card-sub">{formatFaNumber(filteredDays.length)} روز · تقویم جلالی</span>
+        </div>
+        <table>
           <thead>
-            <tr className="text-[var(--text-muted)] border-b border-[var(--border-subtle)] text-right">
-              <th className="py-3 px-2">تاریخ جلالی</th>
-              <th className="py-3 px-2">روز</th>
-              <th className="py-3 px-2">پیام‌ها</th>
-              <th className="py-3 px-2">دستورها</th>
-              <th className="py-3 px-2">فالوور جدید</th>
-              <th className="py-3 px-2">دونیت</th>
+            <tr>
+              <th>تاریخ جلالی</th>
+              <th>روز</th>
+              <th>پیام‌ها</th>
+              <th>دستورها</th>
+              <th>فالوور جدید</th>
+              <th>دونیت</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border-subtle)]">
+          <tbody>
             {filteredDays.map((d) => (
-              <tr key={d.jalaliDate} className="hover:bg-[var(--bg-elevated)]">
-                <td className="py-3 px-2 font-semibold tabular-nums">{d.jalaliDate}</td>
-                <td className="py-3 px-2">{d.label}</td>
-                <td className="py-3 px-2 tabular-nums">{formatFaNumber(d.messages)}</td>
-                <td className="py-3 px-2 tabular-nums">{formatFaNumber(d.commands)}</td>
-                <td className="py-3 px-2 text-[var(--success)] tabular-nums">
+              <tr key={d.jalaliDate}>
+                <td className="font-semibold tabular-nums">{d.jalaliDate}</td>
+                <td>{d.label}</td>
+                <td className="tabular-nums">{formatFaNumber(d.messages)}</td>
+                <td className="tabular-nums">{formatFaNumber(d.commands)}</td>
+                <td className="text-[var(--success)] tabular-nums">
                   +{formatFaNumber(d.newFollowers)}
                 </td>
-                <td className="py-3 px-2 font-bold text-[var(--accent-ink)] tabular-nums">
+                <td className="font-bold text-[var(--accent-ink)] tabular-nums">
                   {formatToman(d.donationsTotal)}
                 </td>
               </tr>

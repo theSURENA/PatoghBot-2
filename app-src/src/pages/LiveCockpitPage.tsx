@@ -46,7 +46,7 @@ import {
 } from '../data/gameCategories';
 import { Bdi } from '../components/ui/Bdi';
 import { ChatMessageText, EmotePickerPanel, KICK_EMOTES } from '../components/chat/KickEmotes';
-import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, SegmentedTabs, StatusBadge } from '../components/ui/GlassPrimitives';
 import { LivePulse } from '../components/ui/LivePulse';
 
 import { Badges, BadgePicker } from '../components/chat/Badges';
@@ -98,14 +98,14 @@ function CategoryCoverArt({ cat }: { cat: CategoryOption }) {
       <img
         src={cat.thumb}
         alt=""
-        className="w-10 h-12 rounded-lg border border-white/20 object-cover shrink-0"
+        className="w-10 h-12 rounded-[10px] border border-[var(--border-subtle)] object-cover shrink-0"
         loading="lazy"
       />
     );
   }
   return (
     <div
-      className={`w-10 h-12 rounded-lg bg-gradient-to-br ${cat.gradient} border border-white/20 flex flex-col items-center justify-center text-white shadow-inner shrink-0 relative overflow-hidden`}
+      className={`w-10 h-12 rounded-[10px] bg-gradient-to-br ${cat.gradient} border border-[var(--border-subtle)] flex flex-col items-center justify-center text-white shadow-inner shrink-0 relative overflow-hidden`}
     >
       <span className="text-[11px] font-black relative z-10">{cat.glyph}</span>
       <span className="text-[8px] opacity-85 relative z-10">{cat.tag}</span>
@@ -336,10 +336,10 @@ export function LiveCockpitPage() {
           <button aria-pressed={mobileView==='tools'} onClick={()=>{view('tools');focusChat(false)}}>رویدادها و ابزارها</button>
         </div>
         {session.role==='streamer' && !focus && <div className="pb-build-dock"><DockDialog/></div>}
-        <button aria-pressed={swap} className="pb-swap" onClick={()=>{
+        <button aria-pressed={swap} className="pb-swap glass-btn" onClick={()=>{
           swapColumns(!swap);try{localStorage.setItem('patogh:chat-left',swap?'0':'1')}catch{}
         }}><PanelsLeftRight size={17}/>جابه‌جایی ستون‌ها</button>
-        <button aria-pressed={focus} onClick={()=>{focusChat(!focus);view('chat');showStream(false)}}>
+        <button aria-pressed={focus} className="glass-btn" onClick={()=>{focusChat(!focus);view('chat');showStream(false)}}>
           <Focus size={17}/>{focus?'خروج از تمرکز':'تمرکز روی چت'}</button>
       </div>
       {!focus&&<LiveStrip open={editingStream} edit={()=>showStream(v=>!v)}/>}
@@ -353,8 +353,8 @@ export function LiveCockpitPage() {
           {/* Viewers/live/uptime live ONLY in the status card above for a
               real streamer; demo/moderator have no such card, so they get
               this one compact line instead of a second copy. */}
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-extrabold text-[var(--text-primary)]">عنوان و دسته‌ی استریم</span>
+          <div className="pb-card-head">
+            <h3>عنوان و دسته‌ی استریم</h3>
             {(session.isDemo || session.role !== 'streamer') && (
               <span className="inline-flex items-center gap-2 text-[11px] text-[var(--text-muted)] tabular-nums">
                 <Eye className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
@@ -362,9 +362,9 @@ export function LiveCockpitPage() {
                   ? `${formatFaNumber(streamMeta.viewers)} بیننده · ${formatDurationMinutes(streamMeta.uptimeMinutes)}`
                   : 'آفلاین'}
                 {session.isDemo && (
-                  <button type="button" onClick={toggleStreamLive} className="glass-btn px-2.5 py-0.5 rounded-full font-bold">
+                  <GlassButton onClick={toggleStreamLive} className="text-xs">
                     {streamMeta.isLive ? 'پایان پیش‌نمایش پخش' : 'شروع پیش‌نمایش پخش'}
-                  </button>
+                  </GlassButton>
                 )}
               </span>
             )}
@@ -382,7 +382,7 @@ export function LiveCockpitPage() {
                 setMetaFeedback(null);
               }}
               placeholder="عنوان استریم را بنویسید..."
-              className="glass-input w-full rounded-xl px-3 py-2 text-xs"
+              className="glass-input w-full px-3 py-2 text-xs"
             />
 
             <div className="space-y-1.5 relative" ref={catPickerRef}>
@@ -393,7 +393,7 @@ export function LiveCockpitPage() {
                 {selectedCategoryObj ? (
                   <CategoryCoverArt cat={selectedCategoryObj} />
                 ) : (
-                  <div className="w-10 h-12 rounded-lg glass-panel flex items-center justify-center shrink-0">
+                  <div className="w-10 h-12 rounded-[10px] glass-panel flex items-center justify-center shrink-0">
                     <Gamepad2 className="w-4 h-4 text-[var(--accent-ink)]" />
                   </div>
                 )}
@@ -416,14 +416,14 @@ export function LiveCockpitPage() {
                       setMetaFeedback(null);
                     }}
                     placeholder="مثلاً: کانتر، گپ‌وگفت، Valorant..."
-                    className="glass-input w-full rounded-xl pr-8 pl-3 py-2.5 text-xs"
+                    className="glass-input w-full pr-8 pl-3 py-2.5 text-xs"
                   />
                 </div>
               </div>
 
               {catDropdownOpen && (
                 <div className="relative mt-1.5 glass-card p-2 max-h-64 overflow-y-auto space-y-1 shadow-2xl border border-[var(--accent-border)]">
-                  <button type="button" className="text-xs p-1" onClick={() => setCatDropdownOpen(false)}>بستن فهرست</button>
+                  <GlassButton className="text-xs" onClick={() => setCatDropdownOpen(false)}>بستن فهرست</GlassButton>
                   {matchingCategories.length === 0 ? (
                     <div className="px-3 py-4 text-center text-xs text-[var(--text-muted)]">
                       {hint}
@@ -441,7 +441,7 @@ export function LiveCockpitPage() {
                             setConfirmMetaOpen(true);
                             setMetaFeedback(null);
                           }}
-                          className={`w-full rounded-xl p-2 flex items-center justify-between gap-2.5 text-right transition-colors ${
+                          className={`w-full rounded-[14px] p-2 flex items-center justify-between gap-2.5 text-right transition-colors ${
                             active
                               ? 'bg-[var(--accent-soft)] border border-[var(--accent-border)]'
                               : 'hover:bg-[var(--bg-elevated)]'
@@ -481,12 +481,12 @@ export function LiveCockpitPage() {
                   setMetaFeedback(null);
                   setConfirmMetaOpen(true);
                 }}
-                className="w-full min-h-[38px] text-xs"
+                className="w-full text-xs"
               >
                 بررسی و اعمال عنوان و دسته
               </AmberButton>
             ) : (
-              <div className="rounded-xl bg-[var(--accent-soft)] border border-[var(--accent-border)] p-3 space-y-2 text-xs">
+              <div className="glass-panel border border-[var(--accent-border)] p-3 space-y-2 text-xs">
                 <div className="font-bold text-[var(--accent-ink)]">
                   تأیید اعمال تغییرات روی کانال زنده:
                 </div>
@@ -499,14 +499,14 @@ export function LiveCockpitPage() {
                 <div className="flex gap-2">
                   <AmberButton
                     onClick={() => void applyStreamMeta()}
-                    className="flex-1 min-h-[32px] py-1 text-[11px]"
+                    className="flex-1 text-xs"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     تأیید و اعمال
                   </AmberButton>
                   <GlassButton
                     onClick={() => setConfirmMetaOpen(false)}
-                    className="min-h-[32px] px-3 py-1 text-[11px]"
+                    className="text-xs"
                   >
                     انصراف
                   </GlassButton>
@@ -516,7 +516,7 @@ export function LiveCockpitPage() {
 
             {metaFeedback && (
               <div
-                className={`rounded-xl px-3 py-2 text-[11px] font-semibold flex items-center gap-2 ${
+                className={`rounded-[14px] px-3 py-2 text-[11px] font-semibold flex items-center gap-2 ${
                   metaFeedback.kind === 'success'
                     ? 'bg-[var(--success-soft)] border border-[var(--success-border)] text-[var(--success)]'
                     : 'bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[var(--danger)]'
@@ -544,10 +544,10 @@ export function LiveCockpitPage() {
                 ({formatFaNumber(visibleMessages.length)} پیام)
               </span>
               {session.role === 'moderator' && (
-                <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-[11px] font-semibold inline-flex items-center gap-1">
+                <StatusBadge tone="accent">
                   <UserCheck className="w-3 h-3" />
                   مادریتور <Bdi>{session.displayName}</Bdi> در <Bdi>{session.channel}</Bdi>
-                </span>
+                </StatusBadge>
               )}
             </div>
 
@@ -565,35 +565,21 @@ export function LiveCockpitPage() {
 
           <BadgePicker/>
           {/* Filter pills */}
-          <div className="studio-filters flex items-center gap-1.5">
-            {(
-              [
+          <div className="studio-filters">
+            <SegmentedTabs layoutId="cockpit-chat-filter" ariaLabel="فیلتر پیام‌های چت"
+              value={filter} onChange={setFilter}
+              items={[
                 { id: 'all', label: 'همه' },
                 { id: 'commands', label: 'دستورها' },
                 { id: 'donations', label: 'دونیت‌ها' },
                 { id: 'mods', label: 'فقط مادها' },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                aria-pressed={filter === f.id}
-                onClick={() => setFilter(f.id)}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors inline-flex items-center gap-1.5 ${
-                  filter === f.id
-                    ? 'amber-cta'
-                    : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                <span>{f.label}</span>
-              </button>
-            ))}
+              ]} />
           </div>
         </div>
 
         {/* Separated Pinned Message Banner (Never duplicated inside feed) */}
         {pinnedMessage && (
-          <div className="mx-4 mt-3 rounded-xl px-3.5 py-2.5 bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-between gap-3 text-xs shrink-0">
+          <div className="glass-panel mx-4 mt-3 px-3.5 py-2.5 border border-[var(--accent-border)] flex items-center justify-between gap-3 text-xs shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <Pin className="w-3.5 h-3.5 text-[var(--accent-ink)] shrink-0" />
               <span className="font-bold text-[var(--accent-ink)] shrink-0">
@@ -631,7 +617,7 @@ export function LiveCockpitPage() {
             visibleMessages.map((msg) => (
               <div
                 key={msg.id}
-                className={`group rounded-2xl px-3 py-2.5 transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 ${
+                className={`group rounded-[14px] px-3 py-2.5 transition-colors flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3 ${
                   msg.isDonationNotice
                     ? 'bg-[var(--accent-soft)] border border-[var(--accent-border)]'
                     : 'hover:bg-[var(--bg-elevated)]'
@@ -664,7 +650,7 @@ export function LiveCockpitPage() {
                     <button
                       type="button"
                       onClick={() => setReplyingTo({ id: msg.id, username: msg.username, text: msg.text })}
-                      className="p-1.5 rounded-lg hover:bg-[var(--bg-glass-strong)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      className="pb-icon-btn"
                       title="پاسخ"
                     >
                       <Reply className="w-3.5 h-3.5" />
@@ -672,7 +658,7 @@ export function LiveCockpitPage() {
                     <button
                       type="button"
                       onClick={() => togglePinMessage(msg.id)}
-                      className="p-1.5 rounded-lg hover:bg-[var(--bg-glass-strong)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                      className="pb-icon-btn"
                       title="پین در بالای چت"
                     >
                       <Pin className="w-3.5 h-3.5" />
@@ -680,7 +666,7 @@ export function LiveCockpitPage() {
                     <button
                       type="button"
                       onClick={() => timeoutChatUser(msg.username, 5)}
-                      className="p-1.5 rounded-lg hover:bg-[var(--bg-glass-strong)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                      className="pb-icon-btn"
                       title="تایم‌اوت ۵ دقیقه‌ای"
                     >
                       <Clock className="w-3.5 h-3.5" />
@@ -688,7 +674,7 @@ export function LiveCockpitPage() {
                     <button
                       type="button"
                       onClick={() => deleteChatMessage(msg.id)}
-                      className="p-1.5 rounded-lg hover:bg-[var(--danger-soft)] text-[var(--text-muted)] hover:text-[var(--danger)]"
+                      className="pb-icon-btn" data-tone="danger"
                       title="حذف پیام"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -706,15 +692,11 @@ export function LiveCockpitPage() {
         {/* Jump to bottom button when auto-scroll paused */}
         {!autoScroll && (
           <div className="px-4 pb-2 flex justify-center">
-            <button
-              type="button"
-              onClick={jumpToBottom}
-              className="amber-cta px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 shadow-lg"
-            >
+            <AmberButton onClick={jumpToBottom} className="text-xs shadow-lg">
               <ArrowDown className="w-3.5 h-3.5" />
               پرش به آخر
               {pendingUnread > 0 && ` (${formatFaNumber(pendingUnread)} پیام جدید)`}
-            </button>
+            </AmberButton>
           </div>
         )}
 
@@ -743,13 +725,9 @@ export function LiveCockpitPage() {
                 )}
               </div>
             ))}
-            <button
-              type="button"
-              onClick={() => setEditingQuick((v) => !v)}
-              className="text-[11px] text-[var(--text-muted)] hover:text-[var(--accent-ink)] px-2"
-            >
+            <GlassButton aria-pressed={editingQuick} onClick={() => setEditingQuick((v) => !v)} className="text-xs">
               {editingQuick ? 'اتمام ویرایش' : 'ویرایش دکمه‌ها'}
-            </button>
+            </GlassButton>
           </div>
 
           {editingQuick && (
@@ -759,9 +737,9 @@ export function LiveCockpitPage() {
                 value={newQuickCmd}
                 onChange={(e) => setNewQuickCmd(e.target.value)}
                 placeholder="افزودن دستور سریع مثل !یوتیوب"
-                className="glass-input rounded-xl px-3 py-1.5 text-xs flex-1"
+                className="glass-input px-3 py-1.5 text-xs flex-1"
               />
-              <GlassButton onClick={handleAddQuickCmd} className="min-h-[34px] py-1 text-xs">
+              <GlassButton onClick={handleAddQuickCmd} className="text-xs">
                 <Plus className="w-3.5 h-3.5" />
                 افزودن
               </GlassButton>
@@ -769,17 +747,11 @@ export function LiveCockpitPage() {
           )}
 
           {replyingTo && (
-            <div className="flex items-center justify-between rounded-xl px-3 py-1.5 bg-[var(--accent-soft)] text-xs">
+            <div className="glass-panel flex items-center justify-between px-3 py-1.5 text-xs">
               <span className="truncate">
                 پاسخ به <Bdi className="font-bold">{replyingTo.username}</Bdi>: {replyingTo.text}
               </span>
-              <button
-                type="button"
-                onClick={() => setReplyingTo(null)}
-                className="text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-              >
-                لغو
-              </button>
+              <GlassButton onClick={() => setReplyingTo(null)} className="text-xs shrink-0">لغو</GlassButton>
             </div>
           )}
 
@@ -825,7 +797,7 @@ export function LiveCockpitPage() {
               className="glass-input flex-1 rounded-full px-4 py-2.5 text-xs sm:text-sm"
             />
 
-            <AmberButton type="submit" className="min-h-[40px] px-4 text-xs">
+            <AmberButton type="submit" className="px-4 text-xs">
               <Send className="w-3.5 h-3.5" />
               ارسال
             </AmberButton>
@@ -848,12 +820,11 @@ export function LiveCockpitPage() {
         </div>
         <details className="pb-extra"><summary>دسترسی سریع و تست اعلان</summary>
         <GlassCard className="space-y-3">
-          <div className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
-            <Zap className="w-4 h-4 text-[var(--accent-ink)]" />
-            دسترسی سریع
+          <div className="pb-card-head">
+            <h3><Zap className="w-4 h-4" /> دسترسی سریع</h3>
           </div>
 
-          <div className="glass-panel rounded-xl p-3 flex items-center justify-between gap-2 text-xs">
+          <div className="glass-panel p-3 flex items-center justify-between gap-2 text-xs">
             <div className="min-w-0">
               <div className="font-semibold text-[var(--text-primary)] truncate">
                 <Gift className="w-3.5 h-3.5 text-[var(--accent-ink)] inline ml-1" />
@@ -865,7 +836,7 @@ export function LiveCockpitPage() {
             </div>
             <AmberButton
               onClick={() => drawRaffleWinner()}
-              className="min-h-[34px] px-3 py-1 text-[11px]"
+              className="text-xs"
             >
               قرعه‌کشی
             </AmberButton>
@@ -884,7 +855,7 @@ export function LiveCockpitPage() {
                 key={page}
                 type="button"
                 onClick={() => setPage(page)}
-                className="glass-panel rounded-2xl p-3 text-right space-y-0.5 hover:border-[var(--accent-border)] transition-colors"
+                className="glass-panel p-3.5 text-right space-y-0.5 border border-transparent hover:border-[var(--accent-border)] transition-colors"
               >
                 <span className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--text-primary)]">
                   <Icon className="w-4 h-4 text-[var(--accent-ink)]" />{label}
@@ -903,9 +874,9 @@ export function LiveCockpitPage() {
         </details>
         {/* Recent Events */}
         <GlassCard className="pb-events">
-          <h3><Activity size={20}/>رویدادها</h3>
+          <div className="pb-card-head"><h3><Activity className="w-4 h-4" />رویدادها</h3></div>
           <div className="space-y-2 max-h-56 overflow-y-auto">
-            {!events.length && <p className="text-xs">هنوز اتفاقی ثبت نشده است.</p>}
+            {!events.length && <SurfaceState compact title="هنوز اتفاقی ثبت نشده است" />}
             {events.slice(0, 20).map((ev) => (
               <div key={ev.id} className="pb-event" data-kind={ev.type}>
                 <i>{ev.type==='follow'?<UserRoundPlus/>:ev.type==='donation'?<HeartHandshake/>:ev.type==='sub'?<Gift/>:<Activity/>}</i>

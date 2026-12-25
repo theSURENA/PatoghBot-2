@@ -4,6 +4,7 @@ import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 import './control.css';
+import './ui-system.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

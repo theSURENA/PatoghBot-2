@@ -39,8 +39,8 @@ export function QuickSetup({studio:s, advanced}:{studio:Studio; advanced:()=>voi
         <input type="number" dir="ltr" min={1} max={86400} inputMode="numeric" value={c.options.seconds||''}
           onChange={e=>s.edit({options:{...c.options,seconds:Number(e.target.value)}})}/>
       </label>
-      <div className="ws-pair">{[60,300,600,900].map(seconds=>
-        <button type="button" className="ws-button" key={seconds} aria-pressed={c.options.seconds===seconds}
+      <div className="pb-segmented" role="group" aria-label="مدت شمارش">{[60,300,600,900].map(seconds=>
+        <button type="button" key={seconds} aria-pressed={c.options.seconds===seconds}
           onClick={()=>s.edit({options:{...c.options,seconds,start:0,elapsed:0,trigger:'باز شدن منبع'}})}>
           {(seconds/60).toLocaleString('fa-IR')} دقیقه
         </button>)}</div>
@@ -53,7 +53,7 @@ export function QuickSetup({studio:s, advanced}:{studio:Studio; advanced:()=>voi
       {c.options.trigger==='دستی' && <button className="ws-button" type="button" onClick={()=>s.edit({options:{...c.options,start:Date.now(),elapsed:0}})}>شروع مجدد از الان</button>}
       <label>پایان شمارش<input value={c.options.finish} maxLength={90} onChange={e=>s.edit({options:{...c.options,finish:e.target.value}})}/></label>
     </>}
-    <h4><Palette/> یک ظاهر انتخاب کن</h4>
+    <div className="pb-card-head"><h3><Palette/> یک ظاهر انتخاب کن</h3></div>
     <div className="quick-colors">{favorites.map(key=>{
       const t=getTheme(key);
       if(!t)return null;

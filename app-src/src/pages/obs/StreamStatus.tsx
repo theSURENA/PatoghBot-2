@@ -73,30 +73,30 @@ export default function StreamStatus({
       s.lagMs == null ? 'پیام تازه‌ای برای سنجش نیست' : 'میانهٔ تأخیر رسیدن پیام‌ها'],
   ];
   return (
-    <section className="glass-panel rounded-3xl p-4 text-sm space-y-3" aria-label="وضعیت استریم و OBS">
-      <div className="flex flex-wrap justify-between items-center gap-2">
-        <h3 className="font-bold inline-flex items-center gap-2">
+    <section className="glass-card p-4 sm:p-5 text-sm space-y-3" aria-label="وضعیت استریم و OBS">
+      <div className="pb-card-head">
+        <h3>
           <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full ${live ? 'bg-[var(--danger)] animate-pulse' : 'bg-[var(--text-muted)]'}`} />
           وضعیت استریم
         </h3>
-        <span className="text-[11px] text-[var(--text-muted)]">
+        <span className="pb-card-sub">
           {s.obsConnected ? 'OBS متصل' : 'OBS متصل نیست'}
           {' · تازه‌سازی خودکار'}
           {ageSec != null ? ` · آخرین دریافت ${fmt(ageSec)} ثانیه پیش` : ''}
         </span>
       </div>
-      {failed && <p role="alert" className="text-[var(--accent-ink)]">دریافت تازهٔ وضعیت انجام نشد؛ آخرین وضعیت معتبر نمایش داده می‌شود.</p>}
+      {failed && <p role="alert" className="text-xs leading-6 text-[var(--accent-ink)]">دریافت تازهٔ وضعیت انجام نشد؛ آخرین وضعیت معتبر نمایش داده می‌شود.</p>}
       <div className="grid grid-cols-2 gap-2">
         {tiles.map(([name, value, note]) => (
-          <div key={name} className="rounded-xl bg-black/25 p-3">
-            <small>{name}</small>
+          <div key={name} className="glass-panel p-3">
+            <small className="text-[var(--text-muted)]">{name}</small>
             <strong className="block text-lg tabular-nums"><bdi>{value}</bdi></strong>
-            {note && <small className="text-[var(--text-muted)]">{note}</small>}
+            {note && <small className="pb-card-sub block">{note}</small>}
           </div>
         ))}
       </div>
-      {s.mismatch && <p role="alert" className="text-[var(--accent-ink)]">{s.mismatch}</p>}
-      {s.warning && <p role="alert" className="text-[var(--accent-ink)]">{s.warning}</p>}
+      {s.mismatch && <p role="alert" className="text-xs leading-6 text-[var(--accent-ink)]">{s.mismatch}</p>}
+      {s.warning && <p role="alert" className="text-xs leading-6 text-[var(--accent-ink)]">{s.warning}</p>}
     </section>
   );
 }

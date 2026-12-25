@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {requestApi} from '../api/client';
 import {usePatogh} from '../context/PatoghContext';
-import {AmberButton, GlassButton, GlassCard} from '../components/ui/GlassPrimitives';
+import {AmberButton, GlassButton, GlassCard, StatusBadge} from '../components/ui/GlassPrimitives';
 import {SurfaceState} from '../components/ui/SurfaceState';
 
 type Destination = {slug:string;category:string|null;title:string|null;thumbnail:string|null;avatar:string|null;viewers:number;pro:boolean};
@@ -47,13 +47,13 @@ function useBoard() {
 
 function RaidPreview({stream}:{stream:Destination}){
   const [failed,setFailed]=useState('');
-  return <div className="relative aspect-video overflow-hidden bg-[var(--bg-elevated)] rounded-2xl grid place-items-center">
+  return <div className="relative aspect-video overflow-hidden bg-[var(--bg-elevated)] rounded-[14px] grid place-items-center">
     {stream.thumbnail && failed!==stream.thumbnail ?
       <img loading="lazy" decoding="async" referrerPolicy="no-referrer" className="w-full h-full object-cover absolute inset-0"
         alt={'پیش‌نمایش '+stream.slug} src={stream.thumbnail} onError={()=>setFailed(stream.thumbnail!)}/> :
       <span className="text-xs text-[var(--text-muted)]">تصویر پخش در دسترس نیست</span>}
-    <span className="absolute bottom-2 right-2 rounded-lg px-2 bg-black/80 text-white text-xs">{fa(stream.viewers)} بیننده</span>
-    {stream.pro && <span className="absolute top-2 left-2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold px-3 py-1">Pro</span>}
+    <span className="absolute bottom-2 right-2 rounded-lg px-2 py-0.5 bg-black/80 text-white text-xs tabular-nums">{fa(stream.viewers)} بیننده</span>
+    {stream.pro && <StatusBadge tone="accent" className="absolute top-2 left-2">Pro</StatusBadge>}
   </div>
 }
 
@@ -79,18 +79,21 @@ export function Raids(){
     try{await navigator.clipboard.writeText(command);copy(true);return true}
     catch{showToast('کپی خودکار انجام نشد. فرمان را دستی کپی کنید.','error');return false}
   };
-  return <div className="space-y-5 text-sm leading-8">
-    <GlassCard className="space-y-2">
-      <h2 className="font-bold">رید و استریمرها</h2>
-      {session.isDemo && <p role="status">کانال‌های این پیش‌نمایش ساختگی هستند و فرمان رید اجرا نمی‌شود.</p>}
-      <p className="text-[var(--text-secondary)]">مقصد را از پخش‌های فارسی زنده انتخاب کنید؛ فهرست هر ۱۵ ثانیه خودش به‌روز می‌شود. اجرای رید فقط با فرمان چتِ صاحب کانال ممکن است و API رسمی برای آن نیست، پس دکمهٔ زیر فرمان را کپی و چت را باز می‌کند تا فقط پیست و Enter بزنید. حداقل ۵ بیننده لازم است.</p>
-    </GlassCard>
-    {selected && <GlassCard className="grid md:grid-cols-2 gap-4">
+  return <div className="space-y-5">
+    <div className="space-y-2">
+      <p className="pb-intro">مقصد رید را از پخش‌های فارسی زنده انتخاب کنید؛ فهرست هر ۱۵ ثانیه خودش به‌روز می‌شود و حداقل ۵ بیننده لازم است.</p>
+      {session.isDemo && <p role="status"><StatusBadge tone="accent">پیش‌نمایش نمایشی</StatusBadge>{' '}<span className="text-xs text-[var(--text-secondary)]">کانال‌های این پیش‌نمایش ساختگی هستند و فرمان رید اجرا نمی‌شود.</span></p>}
+      <details className="glass-panel px-4 py-3 text-sm leading-7 text-[var(--text-secondary)]">
+        <summary className="cursor-pointer font-bold text-[var(--text-primary)]">رید چطور اجرا می‌شود؟</summary>
+        <p className="pt-2">اجرای رید فقط با فرمان چتِ صاحب کانال ممکن است و API رسمی برای آن نیست، پس دکمهٔ انتخاب مقصد فرمان را کپی و چت را باز می‌کند تا فقط پیست و Enter بزنید.</p>
+      </details>
+    </div>
+    {selected && <GlassCard className="grid md:grid-cols-2 gap-4 sm:gap-5">
       <div className="space-y-3">
-        <h2>رید به <bdi>{selected}</bdi></h2>
+        <div className="pb-card-head"><h2>رید به <bdi>{selected}</bdi></h2></div>
         {current && <RaidPreview stream={current}/>}
         {(!current || data.stale) && <SurfaceState compact kind="error" title="زنده بودن این مقصد دیگر تأیید نمی‌شود."/>}
-        <code dir="ltr" className="block glass-panel p-3 text-left select-all">{command}</code>
+        <code dir="ltr" className="block glass-panel px-3.5 py-2.5 text-left select-all">{command}</code>
         <div className="flex gap-2 flex-wrap">
           <AmberButton disabled={session.isDemo || !current || data.stale} onClick={async()=>{
             if(await copyCommand()) window.open(chat,'_blank','noopener,noreferrer');
@@ -98,28 +101,31 @@ export function Raids(){
           <GlassButton disabled={session.isDemo || !current || data.stale} onClick={copyCommand}>فقط کپی فرمان</GlassButton>
           <GlassButton onClick={()=>choose('')}>بازگشت به فهرست</GlassButton>
         </div>
-        <p className="text-xs text-[var(--text-secondary)]">یا همین‌جا در چت رسمی کانال پیست کنید و تأیید رید را بزنید.</p>
+        <p className="pb-card-sub">یا همین‌جا در چت رسمی کانال پیست کنید و تأیید رید را بزنید.</p>
       </div>
-      {!session.isDemo && <iframe title="چت رسمی کانال برای رید" className="w-full rounded-2xl h-[48dvh] min-h-72 bg-black"
+      {!session.isDemo && <iframe title="چت رسمی کانال برای رید" className="w-full rounded-[14px] h-[48dvh] min-h-72 bg-black"
         referrerPolicy="no-referrer" src={chat}/>}
     </GlassCard>}
-    <div className="flex gap-3 flex-wrap items-center">
-      <h2 className="font-bold">پخش‌های فارسی زنده · {fa(visible.length)}</h2>
-      <input className="glass-input basis-full order-last sm:order-none sm:flex-1 rounded-xl p-3" value={search} onChange={e=>filter(e.target.value)} placeholder="جست‌وجوی کانال، عنوان یا بازی"/>
-      <select aria-label="مرتب‌سازی فهرست زنده" className="glass-input rounded-xl p-3" value={sort} onChange={e=>setSort(e.target.value as 'most'|'least'|'category')}>
+    <div className="pb-toolbar">
+      <div className="pb-section-head">
+        <h2>پخش‌های فارسی زنده</h2>
+        <span>{fa(visible.length)} پخش</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-none sm:min-w-[420px]">
+      <input className="glass-input basis-full order-last sm:order-none sm:flex-1 min-w-0 min-h-[38px] px-3.5 py-2 text-sm" value={search} onChange={e=>filter(e.target.value)} placeholder="جست‌وجوی کانال، عنوان یا بازی"/>
+      <select aria-label="مرتب‌سازی فهرست زنده" className="glass-input min-h-[38px] px-3 py-2 text-sm" value={sort} onChange={e=>setSort(e.target.value as 'most'|'least'|'category')}>
         <option value="most">بیشترین بیننده</option>
         <option value="least">کمترین بیننده</option>
         <option value="category">دسته‌بندی</option>
       </select>
       <GlassButton disabled={refreshing} onClick={read}>{refreshing?'در حال به‌روزرسانی…':'به‌روزرسانی فهرست زنده'}</GlassButton>
+      </div>
     </div>
-    {data.checked_at && <p className="text-xs text-[var(--text-secondary)]">آخرین دریافت · {date(data.checked_at)} · به‌روزرسانی خودکار هر ۱۵ ثانیه</p>}
+    {data.checked_at && <p className="pb-card-sub">آخرین دریافت · {date(data.checked_at)} · به‌روزرسانی خودکار هر ۱۵ ثانیه</p>}
     {data.stale && <SurfaceState compact kind="error" title="فهرست زنده به‌روز نشد. تا دریافت اطلاعات تازه، انتخاب مقصد متوقف است." onAction={read}/>}
-    {!!categories.length && <div className="flex gap-2 overflow-x-auto pb-1" aria-label="فیلتر دسته‌بندی">
-      <button type="button" aria-pressed={!category} onClick={()=>setCategory('')}
-        className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${!category?'amber-cta':'glass-btn'}`}>همهٔ دسته‌ها</button>
-      {categories.map(c=><button key={c} type="button" aria-pressed={category===c} onClick={()=>setCategory(category===c?'':c)}
-        className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${category===c?'amber-cta':'glass-btn'}`}><bdi>{c}</bdi></button>)}
+    {!!categories.length && <div className="pb-segmented max-w-full" role="group" aria-label="فیلتر دسته‌بندی">
+      <button type="button" aria-pressed={!category} onClick={()=>setCategory('')}>همهٔ دسته‌ها</button>
+      {categories.map(c=><button key={c} type="button" aria-pressed={category===c} onClick={()=>setCategory(category===c?'':c)}><bdi>{c}</bdi></button>)}
     </div>}
     {!visible.length && !data.stale && <SurfaceState title={search || category?'مقصدی با این جست‌وجو پیدا نشد.':'پخش زندهٔ فارسی پیدا نشد.'}/>}
     <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 max-h-[70dvh] overflow-y-auto overscroll-contain pe-1" aria-label="فهرست پخش‌های زنده">
@@ -130,7 +136,7 @@ export function Raids(){
           <div className="min-w-0"><h3 className="font-bold truncate"><bdi>{d.slug}</bdi></h3>
             <p className="text-xs text-[var(--text-secondary)]"><bdi>{d.category||'دسته نامشخص'}</bdi> · {fa(d.viewers||0)} بینندهٔ زنده</p></div>
         </div>
-        <p className="px-1 line-clamp-2 min-h-12 leading-6" title={d.title||''}><bdi>{d.title||'بدون عنوان'}</bdi></p>
+        <p className="px-1 line-clamp-2 min-h-12 text-sm leading-6 text-[var(--text-secondary)]" title={d.title||''}><bdi>{d.title||'بدون عنوان'}</bdi></p>
         <GlassButton className="w-full" disabled={data.stale} onClick={()=>{choose(d.slug);copy(false);window.scrollTo({top:0})}}>انتخاب مقصد رید</GlassButton>
       </GlassCard>)}
     </div>

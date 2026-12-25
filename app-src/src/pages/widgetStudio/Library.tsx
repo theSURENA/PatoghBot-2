@@ -46,16 +46,16 @@ export function SoundLibrary({ o, patch }) {
       <small>
         ۲۴ صدای ساخته‌شده با نوسان‌ساز مرورگر، قابل استفاده در پخش خودتان. بدون فایل یا نمونهٔ موسیقی بیرونی.
       </small>
-      <div className="ws-chips">
+      <div className="pb-segmented" role="group" aria-label="گروه صدا">
         {['دلخواه', ...groups].map((g) => (
-          <button key={g} className="ws-button" aria-pressed={g === group} onClick={() => select(g)}>
+          <button type="button" key={g} aria-pressed={g === group} onClick={() => select(g)}>
             {g}
           </button>
         ))}
       </div>
       {!visible.length && <small>از یکی از گروه‌ها صدایی را با قلب به این فهرست اضافه کنید.</small>}
       {visible.map((name) => (
-        <div className="ws-line" key={name}>
+        <div className="ws-line glass-panel ws-sound-row" key={name}>
           <button
             className="ws-button"
             aria-pressed={o.sound === name}
@@ -68,7 +68,7 @@ export function SoundLibrary({ o, patch }) {
             {name}
           </button>
           <button
-            className="ws-button"
+            className="pb-icon-btn"
             aria-label={'علاقه به ' + name}
             aria-pressed={fav.includes(name)}
             onClick={() =>
@@ -95,11 +95,11 @@ export function Screens({ o, patch }) {
         نام قالب
         <input value={query} onChange={(e) => search(e.target.value)} />
       </label>
-      <div className="ws-chips">
+      <div className="pb-segmented" role="group" aria-label="دسته قالب صفحه">
         {['همه', ...groups].map((group) => (
           <button
+            type="button"
             key={group}
-            className="ws-button"
             aria-pressed={category === group}
             onClick={() => select(group)}
           >

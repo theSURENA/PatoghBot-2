@@ -65,7 +65,7 @@ export function ManualFlows(access: Access) {
         disabled={busy}
         aria-label="فلوهای دستی"
         title="فلوهای دستی"
-        className="inline-flex items-center justify-center rounded-full p-2 text-[var(--accent-ink)] bg-black/20"
+        className="glass-btn inline-flex min-h-[38px] items-center justify-center gap-2 rounded-full px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-45"
       >
         <Play className="w-4 h-4" />
         {'dashboard' in access && 'فلوهای دستی'}
@@ -74,15 +74,15 @@ export function ManualFlows(access: Access) {
         dir="rtl"
         aria-label="فلوهای دستی"
         ref={dialog}
-        className="m-auto w-[90vw] max-w-sm max-h-[85vh] rounded-3xl border border-[var(--glass-border-strong)] p-4 bg-[var(--bg-canvas)] text-[var(--text-primary)] shadow-2xl backdrop:bg-black/60"
+        className="m-auto w-[90vw] max-w-sm max-h-[85vh] rounded-[21px] border border-[var(--glass-border)] p-5 bg-[var(--bg-canvas)] text-[var(--text-primary)] shadow-2xl backdrop:bg-black/60"
       >
         <div className="flex flex-col gap-3 text-sm break-words">
-          <div className="flex justify-between items-center gap-3">
-            <strong className="text-base">فلوهای دستی</strong>
+          <div className="pb-card-head">
+            <h3><Play size={16} />فلوهای دستی</h3>
             <button
               type="button"
               onClick={() => dialog.current?.close()}
-              className="min-h-[40px] text-[var(--accent-ink)] px-2"
+              className="glass-btn inline-flex min-h-[34px] items-center rounded-full px-3 py-1 text-xs font-semibold"
             >
               {dock ? 'بازگشت به داک' : 'بازگشت به اتاق کنترل'}
             </button>
@@ -92,13 +92,13 @@ export function ManualFlows(access: Access) {
               {error}
             </p>
           )}
-          <p role="status">{busy ? 'در حال ارتباط با سرور…' : message}</p>
+          <p role="status" className="text-[13px] text-[var(--text-secondary)]">{busy ? 'در حال ارتباط با سرور…' : message}</p>
           {selection ? (
             <>
-              <p>«{selection.name}» روی کانال اجرا شود؟</p>
+              <p className="glass-panel p-3.5">«{selection.name}» روی کانال اجرا شود؟</p>
               <button
                 type="button"
-                className="min-h-[40px] rounded-xl bg-[var(--accent)] font-bold text-[var(--accent-on)]"
+                className="amber-cta min-h-[38px] rounded-full px-4 py-2 text-sm font-bold disabled:opacity-45"
                 disabled={busy}
                 onClick={() => submit(selection)}
               >
@@ -106,7 +106,7 @@ export function ManualFlows(access: Access) {
               </button>
               <button
                 type="button"
-                className="min-h-[44px]"
+                className="glass-btn min-h-[38px] rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-45"
                 disabled={busy}
                 onClick={() => {
                   choose(undefined);
@@ -121,7 +121,7 @@ export function ManualFlows(access: Access) {
               <button
                 key={flow.id}
                 type="button"
-                className="min-h-[44px] rounded-xl border border-white/15 bg-white/5 p-2"
+                className="glass-panel flex min-h-[48px] items-center gap-3 p-3.5 text-start text-[13.5px] font-bold text-[var(--text-primary)] transition-colors hover:border-[var(--accent-border)] disabled:opacity-45"
                 disabled={busy}
                 onClick={() => {
                   choose(flow);
@@ -129,6 +129,9 @@ export function ManualFlows(access: Access) {
                   fail('');
                 }}
               >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+                  <Play className="h-3.5 w-3.5" />
+                </span>
                 {flow.name}
               </button>
             ))
@@ -136,7 +139,7 @@ export function ManualFlows(access: Access) {
           {!selection && (
             <button
               type="button"
-              className="min-h-[40px] text-[var(--accent-ink)]"
+              className="glass-btn min-h-[34px] rounded-full px-3 py-1 text-xs font-semibold disabled:opacity-45"
               disabled={busy}
               onClick={() => submit()}
             >

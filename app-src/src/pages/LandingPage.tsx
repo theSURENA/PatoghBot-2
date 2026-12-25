@@ -7,18 +7,11 @@ import {
   useSpring,
 } from 'motion/react';
 import {
-  Activity,
   ArrowLeft,
   ArrowUp,
   ArrowUpLeft,
   ChevronDown,
-  Coins,
-  HeartHandshake,
   Menu,
-  MessageSquare,
-  Radio,
-  Sparkles,
-  Terminal,
   X,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -243,6 +236,7 @@ function FaqAccordion() {
       >
         <p className="lp-eyebrow">پاسخ‌های کوتاه</p>
         <h2 id="lp-faq-title">پرسش‌های متداول</h2>
+        <p className="lp-section-sub">پاسخ کوتاه به سؤال‌هایی که قبل از ورود پیش می‌آید.</p>
       </motion.div>
 
       <div className="lp-faq-list">
@@ -431,6 +425,9 @@ export function LandingPage() {
             >
               <p className="lp-eyebrow">شروع سریع</p>
               <h2 id="lp-steps-title">در سه گام آماده است.</h2>
+              <p className="lp-section-sub">
+                اتصال حساب، فعال‌سازی ربات و اتصال دونیت و تلگرام؛ بدون ورود دوباره.
+              </p>
             </motion.div>
 
             <ol className="lp-onboard-grid">
@@ -469,6 +466,7 @@ export function LandingPage() {
             viewport={{ once: true, amount: 0.3 }}
             transition={{ duration: 0.48, ease: EASE }}
           >
+            <p className="lp-eyebrow">اتاق کنترل استریم</p>
             <h2>{hasActiveSession ? 'برگرد به اتاق کنترل.' : 'اتاق کنترلت را بساز.'}</h2>
             <p>فضایی آرام و فارسی برای مدیریت چت، حمایت‌ها و پاداش‌های کانال تو.</p>
             <div className="lp-hero-actions lp-closing-actions">

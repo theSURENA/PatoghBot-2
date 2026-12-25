@@ -6,7 +6,7 @@ import { Bell, CheckCircle2, Copy, Send, Smartphone } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
 import { formatToman } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
-import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 export function TelegramPage() {
@@ -38,18 +38,12 @@ export function TelegramPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
       <GlassCard className="lg:col-span-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-            <Send className="w-4 h-4 text-[var(--accent-ink)]" />
-            اتصال به ربات تلگرام
-          </h2>
+        <div className="pb-card-head">
+          <h2><Send className="w-4 h-4" />اتصال به ربات تلگرام</h2>
           {telegramConfig.connected && (
-            <span className="text-xs font-semibold text-[var(--success)] inline-flex items-center gap-1">
-              <CheckCircle2 className="w-4 h-4" />
-              متصل
-            </span>
+            <StatusBadge tone="success"><CheckCircle2 className="w-3.5 h-3.5" />متصل</StatusBadge>
           )}
         </div>
 
@@ -69,15 +63,15 @@ export function TelegramPage() {
             value={handleInput}
             onChange={(e) => setHandleInput(e.target.value)}
             placeholder="@username or chat_id"
-            className="glass-input flex-1 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-left"
+            className="glass-input flex-1 min-w-0 min-h-[38px] px-3.5 py-2 text-xs sm:text-sm text-left"
           />
-          <AmberButton onClick={() => void sendTelegramTest(handleInput)} className="text-xs">
+          <AmberButton onClick={() => void sendTelegramTest(handleInput)} className="shrink-0">
             ارسال پیام تست
           </AmberButton>
         </div>
 
         </> : <TelegramLink />}
-        <div className="glass-panel rounded-2xl p-4 space-y-3">
+        <div className="glass-panel p-4 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5">
               <div className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
@@ -90,7 +84,7 @@ export function TelegramPage() {
             </div>
             {session.isDemo ? (
               <GlassButton onClick={() => setPage('miniapp')}>پیش‌نمایش مینی‌اپ</GlassButton>
-            ) : miniAppUrl?<a className="glass-btn rounded-xl px-3 py-2" rel="noreferrer" href={miniAppUrl}>باز کردن مینی‌اپ در تلگرام</a>:<span>از منوی ربات، اتاق کنترل را باز کنید.</span>}
+            ) : miniAppUrl?<a className="glass-btn min-h-[38px] px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap" rel="noreferrer" href={miniAppUrl}>باز کردن مینی‌اپ در تلگرام</a>:<span>از منوی ربات، اتاق کنترل را باز کنید.</span>}
           </div>
 
           {!session.isDemo && miniAppUrl && <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
@@ -100,9 +94,9 @@ export function TelegramPage() {
               readOnly
               dir="ltr"
               value={miniAppUrl}
-              className="glass-input flex-1 rounded-xl px-3 py-1.5 text-[11px] text-left font-mono"
+              className="glass-input flex-1 min-w-0 min-h-[38px] px-3 py-1.5 text-[11px] text-left font-mono"
             />
-            <GlassButton disabled={!miniAppUrl} onClick={() => void handleCopyMiniApp()} className="min-h-[32px] px-3 py-1 text-[11px]">
+            <GlassButton disabled={!miniAppUrl} onClick={() => void handleCopyMiniApp()} className="shrink-0">
               <Copy className="w-3.5 h-3.5" />
               کپی لینک
             </GlassButton>
@@ -110,7 +104,7 @@ export function TelegramPage() {
         </div>
 
         {/* Bot Quick Commands in Telegram */}
-        <div className="glass-panel rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-xs">
+        <div className="glass-panel px-4 py-3 flex items-center justify-between gap-3 text-xs">
           <div>
             <div className="font-bold text-[var(--text-primary)]">
               دستورهای سریع مدیریتی در چت ربات تلگرام
@@ -132,13 +126,12 @@ export function TelegramPage() {
       </GlassCard>
 
       <GlassCard className="lg:col-span-6 space-y-4">
-        <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-          <Bell className="w-4 h-4 text-[var(--accent-ink)]" />
-          تنظیمات دقیق اعلان‌های تلگرام
+        <div className="pb-card-head">
+          <h2><Bell className="w-4 h-4" />تنظیمات دقیق اعلان‌های تلگرام</h2>
         </div>
 
         <div className="space-y-3 text-xs">
-          <div className="glass-panel rounded-xl px-4 py-3 flex items-center justify-between">
+          <div className="glass-panel px-4 py-3 flex items-center justify-between gap-3">
             <div>
               <div className="font-bold text-[var(--text-primary)]">اعلان شروع استریم</div>
               <div className="text-[11px] text-[var(--text-muted)]">
@@ -154,7 +147,7 @@ export function TelegramPage() {
             />
           </div>
 
-          <div className="glass-panel rounded-xl px-4 py-3 flex items-center justify-between">
+          <div className="glass-panel px-4 py-3 flex items-center justify-between gap-3">
             <div>
               <div className="font-bold text-[var(--text-primary)]">گزارش خلاصه پایان استریم</div>
               <div className="text-[11px] text-[var(--text-muted)]">
@@ -170,7 +163,7 @@ export function TelegramPage() {
             />
           </div>
 
-          <div className="glass-panel rounded-xl px-4 py-3 space-y-2.5">
+          <div className="glass-panel px-4 py-3 space-y-2.5">
             <div className="flex items-center justify-between">
               <div>
                 <div className="font-bold text-[var(--text-primary)]">گزارش لحظه‌ای دونیت‌ها</div>
@@ -203,7 +196,7 @@ export function TelegramPage() {
                         minDonationAlert: Math.max(0, Number(e.target.value) || 0),
                       })
                     }
-                    className="glass-input w-28 rounded-xl px-2.5 py-1 text-xs tabular-nums"
+                    className="glass-input w-28 min-h-[38px] px-2.5 py-1 text-xs tabular-nums"
                   />
                   <span className="text-[11px] text-[var(--accent-ink)] font-semibold">
                     ({formatToman(telegramConfig.minDonationAlert ?? 20000)})
@@ -213,7 +206,7 @@ export function TelegramPage() {
             )}
           </div>
 
-          <div className="glass-panel rounded-xl px-4 py-3 flex items-center justify-between">
+          <div className="glass-panel px-4 py-3 flex items-center justify-between gap-3">
             <div>
               <div className="font-bold text-[var(--text-primary)]">هشدار گزارش باگ (!باگ)</div>
               <div className="text-[11px] text-[var(--text-muted)]">

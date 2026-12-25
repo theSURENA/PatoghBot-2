@@ -11,7 +11,7 @@ import {
 import { KICK_OAUTH_START_URL } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
 import { Bdi } from '../components/ui/Bdi';
-import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
 
 
 export function ConnectionsPage() {
@@ -51,27 +51,26 @@ export function ConnectionsPage() {
 
   return (
     <div className="space-y-5">
+      <p className="pb-intro">چهار اتصال زیر را به‌ترتیب کامل کنید تا ربات در چت پاسخ بدهد، اعلان‌های تلگرام برسد و دونیت‌ها ثبت شود.</p>
       {/* Steps 1 to 4 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
         {/* Step 1 */}
         <GlassCard className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-extrabold text-[var(--text-primary)]">
-              ۱. اتصال حساب استریمر
-            </span>
-            <span className="text-xs font-semibold text-[var(--success)] inline-flex items-center gap-1">
-              <CheckCircle2 className="w-4 h-4" />
+          <div className="pb-card-head">
+            <h3>۱. اتصال حساب استریمر</h3>
+            <StatusBadge tone={connections.kickConnected ? 'success' : 'danger'}>
+              <CheckCircle2 className="w-3.5 h-3.5" />
               {connections.kickConnected ? 'متصل' : 'نیاز به ورود'}
-            </span>
+            </StatusBadge>
           </div>
-          <p className="text-xs text-[var(--text-secondary)] leading-6">
+          <p className="pb-card-sub">
             برای تمدید دسترسی، دوباره با حساب استریم وارد شوید.
             {!session.isDemo && <span role="status" className="block">{listening === null ? 'وضعیت چت نامشخص است.' :
               listening ? 'ارتباط سرور با چت کانال برقرار است و شناسه ثبت شده است.' : 'دریافت پیام از این اتاق هنوز تأیید نشده است.'}</span>}
           </p>
           <a
             href={KICK_OAUTH_START_URL}
-            className="glass-btn px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-2"
+            className="glass-btn min-h-[38px] px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap"
           >
             <Link2 className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
             اتصال مجدد حساب
@@ -80,18 +79,17 @@ export function ConnectionsPage() {
 
         {/* Step 2 */}
         <GlassCard className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-extrabold text-[var(--text-primary)]">
-              ۲. این دستور را در چت کانال خودتان بفرستید تا ربات بتواند پاسخ بدهد
-            </span>
-            <span className="text-xs font-semibold text-[var(--success)]">
+          <div className="pb-card-head">
+            <h3>۲. مدیر کردن ربات در چت کانال</h3>
+            <StatusBadge tone={connections.botIsMod ? 'success' : 'muted'}>
               {connections.botIsMod ? 'ربات مدیر است' : 'در انتظار /mod'}
-            </span>
+            </StatusBadge>
           </div>
+          <p className="pb-card-sub">این دستور را در چت کانال خودتان بفرستید تا ربات بتواند پاسخ بدهد.</p>
           <button
             type="button"
             onClick={copyModCmd}
-            className="glass-panel w-full rounded-xl px-3 py-2 flex items-center justify-between text-xs"
+            className="glass-panel w-full min-h-[42px] px-3.5 py-2 flex items-center justify-between gap-2 text-xs"
           >
             <Bdi mono className="font-bold text-[var(--accent-ink)]">
               /mod PATOGHbot
@@ -113,11 +111,11 @@ export function ConnectionsPage() {
               onChange={(e) => setChatroomId(e.target.value)}
               placeholder="chatroom.id"
               dir="ltr"
-              className="glass-input flex-1 min-w-0 rounded-xl px-3 py-2 text-xs text-left"
+              className="glass-input flex-1 min-w-0 min-h-[38px] px-3 py-2 text-xs text-left"
             />
             <AmberButton
               onClick={() => void saveChatroomSetup(chatroomId)}
-              className="min-h-[36px] px-4 py-1 text-xs shrink-0"
+              className="text-xs shrink-0"
             >
               بررسی و ذخیره
             </AmberButton>
@@ -126,13 +124,11 @@ export function ConnectionsPage() {
 
         {/* Step 3 */}
         <GlassCard className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-extrabold text-[var(--text-primary)]">
-              ۳. اتصال ربات تلگرام پاتوق‌بات
-            </span>
-            <span className="text-xs font-semibold text-[var(--success)]">
+          <div className="pb-card-head">
+            <h3>۳. اتصال ربات تلگرام پاتوق‌بات</h3>
+            <StatusBadge tone={connections.telegramConnected ? 'success' : 'muted'}>
               {connections.telegramConnected ? 'متصل' : 'ثبت‌نشده'}
-            </span>
+            </StatusBadge>
           </div>
         {session.isDemo ? <>
           <div className="flex gap-2">
@@ -142,11 +138,11 @@ export function ConnectionsPage() {
               onChange={(e) => setTgHandle(e.target.value)}
               placeholder="@username یا Chat ID"
               dir="ltr"
-              className="glass-input flex-1 min-w-0 rounded-xl px-3 py-2 text-xs text-left"
+              className="glass-input flex-1 min-w-0 min-h-[38px] px-3 py-2 text-xs text-left"
             />
             <AmberButton
               onClick={() => void sendTelegramTest(tgHandle)}
-              className="min-h-[36px] px-4 py-1 text-xs shrink-0"
+              className="text-xs shrink-0"
             >
               <Send className="w-3.5 h-3.5" />
               ارسال پیام تست
@@ -157,22 +153,25 @@ export function ConnectionsPage() {
 
         {/* Step 4 */}
         <GlassCard className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-extrabold text-[var(--text-primary)]">
-              ۴. اتصال دونوفا و ریمیت
-            </span>
-            <span className="text-xs font-semibold text-[var(--success)]">
-              {connections.donofaConnected ? 'دونوفا فعال' : 'دونوفا ثبت نشده'} · {connections.reymitConnected ? 'ریمیت فعال' : 'ریمیت ثبت نشده'}
+          <div className="pb-card-head">
+            <h3>۴. اتصال دونوفا و ریمیت</h3>
+            <span className="inline-flex flex-wrap gap-1.5">
+              <StatusBadge tone={connections.donofaConnected ? 'success' : 'muted'}>
+                {connections.donofaConnected ? 'دونوفا فعال' : 'دونوفا ثبت نشده'}
+              </StatusBadge>
+              <StatusBadge tone={connections.reymitConnected ? 'success' : 'muted'}>
+                {connections.reymitConnected ? 'ریمیت فعال' : 'ریمیت ثبت نشده'}
+              </StatusBadge>
             </span>
           </div>
-          <p className="text-xs text-[var(--text-secondary)] leading-6">
+          <p className="pb-card-sub">
             برای ثبت کلید خام دونوفا یا توکن ریمیت بدون پیشوند اضافه به صفحه‌ی دونیت‌ها بروید.
           </p>
           <div className="flex flex-wrap gap-2">
-            <GlassButton onClick={() => setPage('donations')} className="text-xs">
+            <GlassButton onClick={() => setPage('donations')}>
               کلیدهای دونوفا و ریمیت
             </GlassButton>
-            <GlassButton onClick={() => setPage('gif-donations')} className="text-xs">
+            <GlassButton onClick={() => setPage('gif-donations')}>
               تنظیم گیف دونیت
             </GlassButton>
           </div>

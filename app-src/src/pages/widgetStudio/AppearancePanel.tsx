@@ -184,7 +184,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
               placeholder="جست‌وجوی تم (تاکتیکال، ووکسل، ایرانی…)"
             />
           </div>
-          <div className="ws-chip-row">
+          <div className="pb-segmented ws-filter-strip" role="group">
             <button
               type="button"
               className="ws-chip"
@@ -277,7 +277,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
         </summary>
         <div className="ws-acc-body">
           <div className="ws-line">
-            <div className="ws-chip-row">
+            <div className="pb-segmented ws-filter-strip" role="group">
               <button
                 type="button"
                 className="ws-chip"
@@ -317,7 +317,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
               placeholder="جست‌وجوی اسکین…"
             />
           </div>
-          <div className="ws-chip-row">
+          <div className="pb-segmented ws-filter-strip" role="group">
             <button
               type="button"
               className="ws-chip"

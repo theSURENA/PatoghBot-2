@@ -67,16 +67,16 @@ export function Recipes({
               <div className="fl-icon">
                 <Icon />
               </div>
-              <small>
+              <span className="fl-status">
                 <bdi dir={r.flow.trigger.type === 'command' ? 'ltr' : 'auto'}>{caption(r.flow)}</bdi>
-              </small>
+              </span>
             </div>
             <h3>{r.flow.name}</h3>
             <p>{r.description}</p>
             <Notices flow={installed || r.flow} lib={lib} />
             <div className="fl-row fl-bottom">
               {installed ? (
-                <button onClick={() => edit(installed)}>
+                <button className="fl-plain" onClick={() => edit(installed)}>
                   <Pencil />
                   ویرایش فلو · {installed.enabled ? 'فعال' : 'متوقف'}
                 </button>
@@ -147,12 +147,12 @@ export function FlowList({
                 {f.target ? ' از ' + fa(f.target) : ''}　·　فهرست {fa(f.size)} نفر
               </small>
               {f.last ? (
-                <span>
+                <span className="pb-card-sub">
                   آخرین اجرا　{stamp(f.last.created)}　
                   <b className={'fl-status ' + f.last.status}>{statusText[f.last.status]}</b>
                 </span>
               ) : (
-                <span>هنوز اجرا نشده</span>
+                <span className="pb-card-sub">هنوز اجرا نشده</span>
               )}
             </div>
             <div className="fl-row fl-tools">
@@ -196,9 +196,9 @@ export function FlowList({
 export function Guide({ back, lib, obsKey }: { back: () => void; lib: Library; obsKey: () => void }) {
   return (
     <div className="fl-pane">
-      <div className="fl-row">
-        <strong>راهنمای فلو</strong>
-        <button onClick={back}>
+      <div className="pb-card-head">
+        <h3>راهنمای فلو</h3>
+        <button className="fl-plain" onClick={back}>
           <ArrowRight />
           بازگشت به فلوها
         </button>
@@ -243,7 +243,7 @@ export function Guide({ back, lib, obsKey }: { back: () => void; lib: Library; o
         <bdi>FLOW_OBS_TOKEN</bdi> و رمز محلی را در <bdi>OBS_PASSWORD</bdi> تنظیم کنید. سپس{' '}
         <bdi>node scripts/flow-obs.js</bdi> را اجرا کنید. کلید را در چت یا روی استریم نشان ندهید.
       </p>
-      <button onClick={obsKey}>ساخت یا تعویض کلید رابط OBS</button>
+      <button className="fl-plain" onClick={obsKey}>ساخت یا تعویض کلید رابط OBS</button>
     </div>
   );
 }

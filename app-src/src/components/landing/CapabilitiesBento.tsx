@@ -32,6 +32,9 @@ export function CapabilitiesBento() {
       >
         <p className="lp-eyebrow">امکانات کلیدی</p>
         <h2 id="lp-features-title">طراحی‌شده برای جریان واقعی استریم.</h2>
+        <p className="lp-section-sub">
+          داک خصوصی، دونیت‌های یک‌جا، همراه تلگرام و چنل‌پوینت؛ همه در یک اتاق کنترل فارسی.
+        </p>
       </motion.div>
 
       <div className="lp-bento">
@@ -123,7 +126,7 @@ export function CapabilitiesBento() {
             <h3>همراه تلگرام</h3>
             <p>حتی دور از میز، وضعیت استریم و اعلان‌ها را دنبال کن.</p>
 
-            <div className="lp-mini-switch" role="group" aria-label="حالت‌های همراه تلگرام">
+            <div className="lp-mini-switch pb-segmented" role="group" aria-label="حالت‌های همراه تلگرام">
               {TELEGRAM_EVENTS.map((ev, i) => (
                 <button
                   key={ev.id}

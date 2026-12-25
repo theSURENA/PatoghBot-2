@@ -67,20 +67,20 @@ export function RunHistory({ flow, back }: { flow: Flow; back: () => void }) {
   }, [flow.id, reload]);
   return (
     <>
-      <div className="fl-row">
+      <div className="fl-row fl-header">
         <strong>گزارش اجرا · {flow.name}</strong>
-        <button onClick={back}>
+        <button className="fl-plain" onClick={back}>
           <ArrowRight />
           بازگشت
         </button>
-        <button onClick={() => refresh((v) => v + 1)}>
+        <button className="fl-plain" onClick={() => refresh((v) => v + 1)}>
           <RefreshCw />
           به‌روزرسانی
         </button>
       </div>
-      <p>تا ۵۰ اجرای اخیر به وقت تهران. هر ردیف را برای دیدن نتیجهٔ شرط‌ها و مراحل باز کنید.</p>
+      <p className="pb-intro">تا ۵۰ اجرای اخیر به وقت تهران. هر ردیف را برای دیدن نتیجهٔ شرط‌ها و مراحل باز کنید.</p>
       {failure && <p role="alert">{failure}</p>}
-      {!rows && !failure && <p>در حال خواندن گزارش…</p>}
+      {!rows && !failure && <div className="fl-pane"><p>در حال خواندن گزارش…</p></div>}
       {rows?.length === 0 && <div className="fl-pane">هنوز اجرایی ثبت نشده است.</div>}
       {rows?.map((r, i) => (
         <details key={r.id} open={i === 0} className="fl-log">
@@ -158,9 +158,9 @@ export function TestPanel({
   }
   return (
     <section className="fl-pane">
-      <div className="fl-row">
-        <strong>پیش‌نمایش امن</strong>
-        <button onClick={close} disabled={busy}>
+      <div className="pb-card-head">
+        <h3>پیش‌نمایش امن</h3>
+        <button className="fl-plain" onClick={close} disabled={busy}>
           <ArrowRight />
           بازگشت به ویرایش
         </button>
@@ -218,7 +218,7 @@ export function TestPanel({
       </button>
       {error && <p role="alert">{error}</p>}
       {trace && (
-        <div role="status">
+        <div role="status" className="fl-set">
           <Details trace={trace} />
           <p>این نتیجه شبیه‌سازی است. اتصال سرویس‌ها بررسی نشده است.</p>
         </div>

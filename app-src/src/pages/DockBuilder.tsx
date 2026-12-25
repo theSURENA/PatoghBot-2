@@ -70,33 +70,12 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
   };
 
   return (
-      <GlassCard className="space-y-5">
-        <div className="flex flex-wrap gap-2 text-xs">
-          {!inDialog && <GlassButton onClick={()=>setPage('cockpit')}>بازگشت به اتاق کنترل</GlassButton>}
-          <GlassButton disabled={!history.length} onClick={()=>{
-            if(history.length){apply(history[history.length-1]);remember(history.slice(0,-1));setCopiedMon(false)}
-          }}>برگرداندن تغییر آخر</GlassButton>
-          <GlassButton disabled={!history.length} onClick={()=>{apply(initial);remember([]);setCopiedMon(false)}}>بازگردانی ظاهر هنگام ورود</GlassButton>
-        </div>
-        <p className="text-xs">ظاهر روی این مرورگر می‌ماند. برای اعمال تغییرات در OBS یا Meld لینک جدید را جایگزین کنید. پیش‌نمایش پیامی نمی‌فرستد و اطلاعات استریم را تغییر نمی‌دهد.</p>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-              <Monitor className="w-4 h-4 text-[var(--accent-ink)]" />
-              طراحی و پیش‌نمایش داک مانیتور <Bdi>OBS و Meld Studio</Bdi>
-            </h2>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              پیش از کپی کردن لینک، تم، رنگ کهربایی، اندازه‌ی متن، چیدمان چت و بخش‌های داک را شخصی‌سازی کنید.
-            </p>
-          </div>
-          <p className="text-xs leading-6">لینک خصوصی را در داک مرورگر OBS یا پنل وب Meld Studio وارد کنید. دارندهٔ لینک امکان ارسال پیام دارد. آن را روی تصویر پخش نگذارید.</p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-12 flex gap-3 flex-wrap">
-            {['OBS','Meld Studio'].map(app=><GlassButton key={app} onClick={()=>openGuide(app)}>راهنمای تصویری {app}</GlassButton>)}
+    <div className="space-y-5">
+      <div className="pb-toolbar">
+        <div className="flex flex-wrap gap-2">
+          {['OBS','Meld Studio'].map(app=><GlassButton key={app} onClick={()=>openGuide(app)}>راهنمای تصویری {app}</GlassButton>)}
             {guide && <dialog ref={d=>{if(d&&!d.open)d.showModal()}} onClose={()=>openGuide('')} dir="rtl" className="m-auto max-w-[94vw] w-[460px] rounded-3xl p-6 border border-[var(--glass-border-strong)] bg-[var(--bg-canvas)] text-[var(--text-primary)] backdrop:bg-black/70">
-              <h2>نصب داک در {guide}</h2>
+              <div className="pb-card-head"><h2>نصب داک در {guide}</h2></div>
               <ol className="space-y-4 my-5 text-sm leading-7">
                 <li>۱. لینک خصوصی داک را از همین صفحه کپی کنید.</li>
                 <li>۲. {guide==='OBS'?'از منوی Docks گزینهٔ Custom Browser Docks را بزنید.':'در چیدمان محیط کار، یک پنل مرورگر وب اضافه کنید. اگر نسخهٔ شما پنل وب ندارد، داک را در پنجرهٔ مرورگر کنار برنامه بگذارید.'}
@@ -109,21 +88,37 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
               </ol>
               <GlassButton onClick={()=>openGuide('')}>بازگشت به طراحی داک</GlassButton>
             </dialog>}
-          </div>
-          {/* Customizer Controls */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="glass-panel rounded-2xl p-4 space-y-4">
-              <div className="text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-                <Palette className="w-4 h-4 text-[var(--accent-ink)]" />
-                ظاهر، رنگ و تایپوگرافی داک
-              </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {!inDialog && <GlassButton onClick={()=>setPage('cockpit')}>بازگشت به اتاق کنترل</GlassButton>}
+          <GlassButton disabled={!history.length} onClick={()=>{
+            if(history.length){apply(history[history.length-1]);remember(history.slice(0,-1));setCopiedMon(false)}
+          }}>برگرداندن تغییر آخر</GlassButton>
+          <GlassButton disabled={!history.length} onClick={()=>{apply(initial);remember([]);setCopiedMon(false)}}>بازگردانی ظاهر هنگام ورود</GlassButton>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <p className="pb-intro">پیش از کپی کردن لینک، تم، رنگ، اندازه‌ی متن، چیدمان چت و بخش‌های داک مانیتور <Bdi>OBS و Meld Studio</Bdi> را شخصی‌سازی کنید؛ پیش‌نمایش زنده کنار تنظیمات به‌روز می‌شود.</p>
+        <details className="glass-panel px-4 py-3 text-sm leading-7 text-[var(--text-secondary)]">
+          <summary className="cursor-pointer font-bold text-[var(--text-primary)]">ظاهر داک کجا ذخیره می‌شود؟</summary>
+          <p className="pt-2">ظاهر روی این مرورگر می‌ماند. برای اعمال تغییرات در OBS یا Meld لینک جدید را جایگزین کنید. پیش‌نمایش پیامی نمی‌فرستد و اطلاعات استریم را تغییر نمی‌دهد.</p>
+        </details>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+        {/* Customizer Controls */}
+        <div className="lg:col-span-7 space-y-5">
+          <GlassCard className="space-y-4">
+            <div className="pb-card-head">
+              <h2><Palette className="w-4 h-4" />ظاهر، رنگ و تایپوگرافی داک</h2>
+            </div>
 
               <div className="flex flex-wrap gap-4 items-center text-sm">
-                <label>قلم چت <select className="glass-input p-2 rounded-xl" value={obsDockConfig.family || 'dastkhat'} onChange={e=>updateObsDockConfig({family:e.target.value as typeof obsDockConfig.family})}>
+                <label className="inline-flex items-center gap-2">قلم چت <select className="glass-input min-h-[38px] px-3 py-2" value={obsDockConfig.family || 'dastkhat'} onChange={e=>updateObsDockConfig({family:e.target.value as typeof obsDockConfig.family})}>
                   <option value="dastkhat">دست‌خط</option><option value="system">سیستم</option><option value="serif">سریف</option></select></label>
-                <label>فاصلهٔ سطرها <input type="range" min="1.25" max="2.4" step=".05" value={obsDockConfig.lineHeight || 1.75} onChange={e=>updateObsDockConfig({lineHeight:+e.target.value})}/></label>
-                <label><input type="checkbox" checked={!!obsDockConfig.bold} onChange={e=>updateObsDockConfig({bold:e.target.checked})}/> ضخیم</label>
-                <label>رنگ دلخواه <input type="color" value={obsDockConfig.accentColor} onChange={e=>updateObsDockConfig({accentColor:e.target.value})}/></label>
+                <label className="inline-flex items-center gap-2">فاصلهٔ سطرها <input type="range" className="accent-[#F5B544]" min="1.25" max="2.4" step=".05" value={obsDockConfig.lineHeight || 1.75} onChange={e=>updateObsDockConfig({lineHeight:+e.target.value})}/></label>
+                <label className="inline-flex items-center gap-2"><input type="checkbox" className="accent-[#F5B544]" checked={!!obsDockConfig.bold} onChange={e=>updateObsDockConfig({bold:e.target.checked})}/> ضخیم</label>
+                <label className="inline-flex items-center gap-2">رنگ دلخواه <input type="color" className="w-10 h-9 rounded-lg bg-transparent cursor-pointer" value={obsDockConfig.accentColor} onChange={e=>updateObsDockConfig({accentColor:e.target.value})}/></label>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {DOCK_THEMES.map((t) => (
@@ -132,11 +127,7 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
                     type="button"
                     aria-pressed={obsDockConfig.theme===t.id}
                     onClick={() => updateObsDockConfig({ theme: t.id,accentColor:t.accent })}
-                    className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border transition-all ${
-                      obsDockConfig.theme === t.id
-                        ? 'amber-cta border-transparent'
-                        : 'glass-panel border-[var(--border-subtle)] text-[var(--text-secondary)]'
-                    }`}
+                    className="glass-btn min-h-[40px] px-2.5 py-2 rounded-[14px] text-[11px] font-bold justify-start text-right"
                   >
                     <span aria-hidden className="inline-block w-3 h-3 rounded-full border border-black/20 align-middle ml-2" style={{backgroundColor:t.accent}}/>{t.label}
                   </button>
@@ -150,6 +141,7 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
                     <button
                       key={hex}
                       type="button"
+                      aria-pressed={obsDockConfig.accentColor === hex}
                       onClick={() => updateObsDockConfig({ accentColor: hex })}
                       className={`w-6 h-6 rounded-full border-2 transition-transform ${
                         obsDockConfig.accentColor === hex
@@ -177,25 +169,21 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
                   </span>
                 </div>
               </div>
-            </div>
+          </GlassCard>
 
-            <div className="glass-panel rounded-2xl p-4 space-y-3.5">
-              <div className="text-xs font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-[var(--accent-ink)]" />
-                چیدمان و روشن/خاموش بخش‌های داک
-              </div>
+          <GlassCard className="space-y-4">
+            <div className="pb-card-head">
+              <h2><SlidersHorizontal className="w-4 h-4" />چیدمان و روشن/خاموش بخش‌های داک</h2>
+            </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {DOCK_LAYOUTS.map((l) => (
                   <button
                     key={l.id}
                     type="button"
+                    aria-pressed={obsDockConfig.layout === l.id}
                     onClick={() => updateObsDockConfig({ layout: l.id })}
-                    className={`px-3 py-2 rounded-xl text-xs font-bold text-right border transition-all ${
-                      obsDockConfig.layout === l.id
-                        ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-ink)]'
-                        : 'glass-panel border-[var(--border-subtle)] text-[var(--text-secondary)]'
-                    }`}
+                    className="glass-btn min-h-[42px] px-3.5 py-2 rounded-[14px] text-xs font-bold justify-start text-right"
                   >
                     {l.label}
                   </button>
@@ -214,7 +202,7 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
                 ].map((toggle) => (
                   <label
                     key={toggle.key}
-                    className="rounded-xl bg-[var(--bg-elevated)] px-3 py-2 flex items-center justify-between gap-2"
+                    className="glass-panel px-3.5 py-2.5 flex items-center justify-between gap-2"
                   >
                     <span className="text-[var(--text-primary)]">{toggle.label}</span>
                     <SwitchToggle
@@ -227,69 +215,62 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
                   </label>
                 ))}
               </div>
-            </div>
+          </GlassCard>
 
-            {/* Generated URL Copy Bar */}
-            <div className="space-y-2">
-              <div className="text-xs font-bold text-[var(--text-secondary)]">
-                لینک اختصاصی داک OBS (همراه با تنظیمات بالا):
-              </div>
+          {/* Generated URL Copy Bar */}
+          <GlassCard className="space-y-3">
+            <div className="pb-card-head">
+              <h2><Monitor className="w-4 h-4" />لینک اختصاصی داک OBS</h2>
+            </div>
+            <p className="pb-card-sub">لینک خصوصی را در داک مرورگر OBS یا پنل وب Meld Studio وارد کنید. دارندهٔ لینک امکان ارسال پیام دارد. آن را روی تصویر پخش نگذارید. تنظیمات بالا داخل همین لینک است.</p>
               <div className="flex flex-col sm:flex-row gap-2">
                 <PrivateInput
                   readOnly
                   dir="ltr"
                   placeholder={session.isDemo ? 'پیش‌نمایش بدون لینک واقعی' : 'لینک خصوصی در دسترس نیست'}
                   value={monitorUrl}
-                  className="glass-input flex-1 min-w-0 rounded-xl px-3 py-2 text-xs font-mono text-left"
+                  className="glass-input flex-1 min-w-0 min-h-[38px] px-3 py-2 text-xs font-mono text-left"
                 />
-                <AmberButton disabled={!monitorUrl} onClick={copyMonitorUrl} className="text-xs shrink-0">
+                <AmberButton disabled={!monitorUrl} onClick={copyMonitorUrl} className="shrink-0">
                   {copiedMon ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedMon ? 'کپی شد' : 'کپی لینک داک'}
                 </AmberButton>
-                <GlassButton disabled={!monitorUrl} onClick={() => { if (confirm('با ساخت لینک تازه، لینک قبلی از کار می‌افتد. ادامه می‌دهید؟')) rotateMonitorToken(); }} className="text-xs shrink-0">
+                <GlassButton disabled={!monitorUrl} onClick={() => { if (confirm('با ساخت لینک تازه، لینک قبلی از کار می‌افتد. ادامه می‌دهید؟')) rotateMonitorToken(); }} className="shrink-0">
                   <RefreshCw className="w-3.5 h-3.5" />
                   چرخش توکن
                 </GlassButton>
               </div>
-            </div>
-          </div>
-
-          {/* Live Narrow OBS Dock Preview */}
-          <div className="pb-dock-demo lg:col-span-5 flex flex-col items-center gap-3">
-            <div className="flex items-center justify-between w-full text-xs">
-              <span className="font-bold text-[var(--text-primary)]">
-                پیش‌نمایش زنده (مناسب داک OBS):
-              </span>
-              <div className="flex items-center gap-1">
-                {([300, 360, 420] as const).map((w) => (
-                  <button
-                    key={w}
-                    type="button"
-                    aria-pressed={effectivePreviewWidth === w}
-                    onClick={() => setPreviewWidth(w)}
-                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold ${
-                      effectivePreviewWidth === w
-                        ? 'amber-cta'
-                        : 'glass-panel text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    {formatFaNumber(w)}px
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="w-full flex justify-center overflow-x-auto pb-1">
-              <ObsMonitorDockPreview
-                config={obsDockConfig}
-                embedded
-                maxWidthPx={effectivePreviewWidth}
-              />
-            </div>
-          </div>
+          </GlassCard>
         </div>
 
-      </GlassCard>
+        {/* Live Narrow OBS Dock Preview */}
+        <GlassCard className="pb-dock-demo lg:col-span-5 space-y-3 lg:sticky lg:top-5">
+          <div className="pb-card-head">
+            <h2>پیش‌نمایش زندهٔ داک</h2>
+            <div className="pb-segmented" role="group" aria-label="پهنای پیش‌نمایش داک">
+              {([300, 360, 420] as const).map((w) => (
+                <button
+                  key={w}
+                  type="button"
+                  aria-pressed={effectivePreviewWidth === w}
+                  onClick={() => setPreviewWidth(w)}
+                >
+                  {formatFaNumber(w)}px
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="w-full flex justify-center overflow-x-auto pb-1">
+            <ObsMonitorDockPreview
+              config={obsDockConfig}
+              embedded
+              maxWidthPx={effectivePreviewWidth}
+            />
+          </div>
+        </GlassCard>
+      </div>
+    </div>
   );
 }
 
@@ -297,14 +278,14 @@ export function DockDialog() {
   const ref = React.useRef<HTMLDialogElement>(null);
   const [open,setOpen] = useState(false);
   return <>
-    <button className="glass-btn rounded-full text-xs px-3 py-2" onClick={() => {
+    <button className="glass-btn min-h-[38px] px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap" onClick={() => {
       setOpen(true);
       ref.current?.showModal();
     }}>ساخت داک</button>
     <dialog dir="rtl" ref={ref} onClose={() => setOpen(false)}
       className="m-auto w-[min(96vw,1100px)] max-h-[90dvh] rounded-3xl bg-[var(--bg-canvas)] text-[var(--text-primary)] backdrop:bg-black/70 backdrop:backdrop-blur-lg">
       <div className="sticky top-0 z-20 bg-[var(--bg-canvas)] p-3">
-        <button className="amber-cta px-4 py-2 rounded-full text-xs" onClick={() => ref.current?.close()}>بازگشت به اتاق کنترل</button>
+        <button className="amber-cta min-h-[38px] px-4 py-2 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap" onClick={() => ref.current?.close()}>بازگشت به اتاق کنترل</button>
       </div>
       {open && <><ToastViewport/><DockBuilder inDialog/></>}
     </dialog>

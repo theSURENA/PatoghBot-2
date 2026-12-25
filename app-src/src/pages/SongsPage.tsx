@@ -1,8 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
-import {Music2,ArrowUp,ArrowDown,Plus,Search,Trash2,Radio} from 'lucide-react';
+import {Music2,ArrowUp,ArrowDown,Plus,Search,Trash2,Radio,ListMusic,History,SlidersHorizontal,ChevronDown,Pause,Play,SkipForward,Volume2,RotateCcw,MessageSquareText} from 'lucide-react';
 import {usePatogh} from '../context/PatoghContext';
 import {requestApi} from '../api/client';
-import {AmberButton,GlassButton,GlassCard} from '../components/ui/GlassPrimitives';
+import {AmberButton,GlassButton,GlassCard,SegmentedTabs,StatusBadge} from '../components/ui/GlassPrimitives';
 import {SurfaceState} from '../components/ui/SurfaceState';
 import {playerId as sharedPlayerId} from '../components/MiniPlayer';
 
@@ -33,28 +33,98 @@ function normalizeBoard(raw:any):Board|null{
   };
 }
 function TrackInfo({track}:{track:Track}){
-  return <div className="min-w-0 flex-1 break-words"><strong dir="auto">{track.title}</strong>{track.channel_title && <> <bdi>{track.channel_title}</bdi></>}
-    <p className="text-xs text-[var(--text-secondary)]">اضافه‌شده توسط {track.requested_by ? <bdi>{track.requested_by}</bdi> : 'نامشخص'}
+  return <div className="min-w-0 flex-1 break-words">
+    <strong dir="auto" className="text-[13.5px] font-bold text-[var(--text-primary)]">{track.title}</strong>
+    {track.channel_title && <> <bdi className="text-[13px] text-[var(--text-secondary)]">{track.channel_title}</bdi></>}
+    <p className="text-xs leading-6 text-[var(--text-muted)]">اضافه‌شده توسط {track.requested_by ? <bdi>{track.requested_by}</bdi> : 'نامشخص'}
     {!!track.duration_sec && track.duration_sec>0 && ' · '+fa(Math.floor(track.duration_sec/60))+' دقیقه و '+fa(track.duration_sec%60)+' ثانیه'}</p></div>
+}
+const rankChip="w-6 h-6 shrink-0 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)] text-xs font-extrabold flex items-center justify-center";
+function Fold({title,icon:Icon,children}:{title:string;icon:React.ComponentType<{size?:number;className?:string}>;children:React.ReactNode}){
+  return <details className="glass-panel group px-3.5 py-3">
+    <summary className="flex cursor-pointer list-none items-center gap-2 text-[13px] font-bold text-[var(--text-primary)] [&::-webkit-details-marker]:hidden">
+      <Icon size={16} className="text-[var(--accent-ink)]"/>{title}
+      <ChevronDown size={16} className="ms-auto text-[var(--text-muted)] transition-transform group-open:rotate-180"/>
+    </summary>
+    <div className="space-y-3 pt-3 text-[13px] leading-7 text-[var(--text-secondary)]">{children}</div>
+  </details>;
 }
 
 // A silent, local queue to explore ordering without claiming a live player.
+// Same anatomy as the real page: toolbar, add card, now-playing, queue.
 function DemoQueue(){
   const [items,update]=useState(['آهنگ نمایشی پاتوق','درخواست دوم','درخواست سوم']);
   const [title,change]=useState('');
-  return <GlassCard className="space-y-4">
-    <h2 className="text-lg font-bold">صف درخواست‌ها</h2>
-    <p>صف آزمایشی است. ترتیب درخواست‌ها را تغییر بده یا یک عنوان به صف اضافه کن. صدایی پخش نمی‌شود.</p>
-    <form className="flex gap-2" onSubmit={e=>{e.preventDefault();if(title.trim()){update(q=>[...q,title.trim()]);change('')}}}>
-      <input className="glass-input min-w-0 flex-1 p-3 rounded-xl" maxLength={90} aria-label="عنوان درخواست" placeholder="عنوان درخواست" value={title} onChange={e=>change(e.target.value)}/>
-      <AmberButton type="submit" disabled={!title.trim()}>افزودن</AmberButton>
-    </form>
-    <ol className="space-y-2">{items.map((item,i)=><li key={i} className="glass-panel rounded-xl p-3 flex gap-2 items-center">
-      <span className="flex-1 min-w-0 break-words">{fa(i+1)} · {item}</span>
-      <GlassButton aria-label={'بالا بردن '+item} disabled={!i} onClick={()=>update(q=>{const next=q.slice();[next[i-1],next[i]]=[next[i],next[i-1]];return next})}><ArrowUp size={18}/></GlassButton>
-      <GlassButton aria-label={'حذف '+item} onClick={()=>update(q=>q.filter((_,j)=>j!==i))}><Trash2 size={18}/></GlassButton>
-    </li>)}</ol>
-  </GlassCard>;
+  const [mode,setMode]=useState<'site'|'off'>('site');
+  const [paused,setPaused]=useState(false);
+  const current=items[0];
+  const queue=items.slice(1);
+  const move=(index:number,d:number)=>update(q=>{const next=q.slice();const i=index+1;[next[i],next[i+d]]=[next[i+d],next[i]];return next});
+  const remove=(index:number)=>update(q=>q.filter((_,j)=>j!==index));
+  return <div className="space-y-5">
+    <div className="pb-toolbar">
+      <p className="pb-intro">صف آزمایشی است؛ ترتیب درخواست‌ها را تغییر بده یا عنوانی به صف اضافه کن. صدایی پخش نمی‌شود.</p>
+      <div className="pb-segmented" role="group" aria-label="حالت پخش">
+        {(Object.entries(modes) as Array<['site'|'off',string]>).map(([key,label])=>
+          <button key={key} type="button" aria-pressed={mode===key} onClick={()=>setMode(key)}>{label}</button>)}
+      </div>
+    </div>
+    <GlassCard className="space-y-4">
+      <div className="pb-card-head">
+        <h2><Music2 size={18}/>افزودن درخواست</h2>
+        <StatusBadge tone="accent">حالت نمایشی</StatusBadge>
+      </div>
+      <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();if(title.trim()){update(q=>[...q,title.trim()]);change('')}}}>
+        <input className="glass-input min-w-0 flex-1 rounded-[14px] px-3.5 py-2.5 text-sm" maxLength={90} aria-label="عنوان درخواست" placeholder="عنوان درخواست" value={title} onChange={e=>change(e.target.value)}/>
+        <AmberButton type="submit" disabled={!title.trim()}><Plus size={16}/>افزودن</AmberButton>
+      </form>
+      <Fold title="درخواست از چت" icon={MessageSquareText}>
+        <p>در کانال واقعی، بیننده‌ها با <bdi>!آهنگ نام آهنگ</bdi> درخواست می‌دهند و با <bdi>!صف‌آهنگ</bdi> نوبت‌ها را می‌بینند.</p>
+      </Fold>
+    </GlassCard>
+    <div className="grid items-start gap-5 xl:grid-cols-2">
+      <GlassCard className="min-w-0 space-y-4">
+        <div className="pb-card-head">
+          <h2><Radio size={18}/>در حال پخش</h2>
+          <StatusBadge tone={current&&!paused&&mode!=='off'?'success':'muted'}>{!current?'آمادهٔ درخواست':paused?'مکث':mode==='off'?'فقط صف':'صف آزمایشی'}</StatusBadge>
+        </div>
+        {current
+          ? <div className="glass-panel p-3.5"><strong dir="auto" className="block break-words text-lg font-extrabold text-[var(--text-primary)]">{current}</strong>
+              <p className="text-xs leading-6 text-[var(--text-muted)]">نفر اول صف؛ در حالت نمایشی صدایی پخش نمی‌شود.</p></div>
+          : <div className="glass-panel p-3.5 text-[13px] text-[var(--text-secondary)]">درخواستی در صف نیست؛ از کارت بالا یکی اضافه کن.</div>}
+        <div dir="ltr" className="flex items-center gap-3 text-xs tabular-nums text-[var(--text-muted)]">
+          <span>00:00</span>
+          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--bg-elevated)]" aria-hidden="true">
+            <div className="h-full w-0 rounded-full bg-[var(--accent)]"/>
+          </div>
+          <span>00:00</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <AmberButton disabled={!current} onClick={()=>setPaused(p=>!p)}>{paused?<Play size={16}/>:<Pause size={16}/>}{paused?'ادامه':'مکث'}</AmberButton>
+          <GlassButton disabled={!current} onClick={()=>remove(0)}><SkipForward size={16}/>آهنگ بعدی</GlassButton>
+        </div>
+      </GlassCard>
+      <GlassCard className="min-w-0 space-y-4">
+        <div className="pb-card-head">
+          <h2><ListMusic size={18}/>نوبت‌های بعدی</h2>
+          <StatusBadge tone="accent">{fa(queue.length)}</StatusBadge>
+        </div>
+        <p className="pb-card-sub">{queue.length?'پس از پایان آهنگ، نفر اول این فهرست خودکار پخش می‌شود.':'درخواست دیگری در صف نیست.'}</p>
+        {!!queue.length && <ol className="space-y-2.5">{queue.map((item,i)=><li key={i} className="glass-panel flex items-center gap-3 p-3.5">
+          <span className={rankChip}>{fa(i+1)}</span>
+          <span className="min-w-0 flex-1 break-words text-[13.5px] font-bold text-[var(--text-primary)]">{item}</span>
+          <div className="flex gap-1">
+            <button type="button" className="pb-icon-btn disabled:opacity-30" aria-label={'جلو بردن '+item} disabled={!i} onClick={()=>move(i,-1)}><ArrowUp size={17}/></button>
+            <button type="button" className="pb-icon-btn disabled:opacity-30" aria-label={'عقب بردن '+item} disabled={i===queue.length-1} onClick={()=>move(i,1)}><ArrowDown size={17}/></button>
+            <button type="button" className="pb-icon-btn" data-tone="danger" aria-label={'حذف '+item} onClick={()=>remove(i+1)}><Trash2 size={17}/></button>
+          </div>
+        </li>)}</ol>}
+        <Fold title="تاریخچهٔ پخش" icon={History}>
+          <p>در حالت نمایشی تاریخچه‌ای ثبت نمی‌شود؛ در کانال واقعی آهنگ‌های پخش‌شده و ردشده اینجا می‌آیند.</p>
+        </Fold>
+      </GlassCard>
+    </div>
+  </div>;
 }
 
 export function SongsPage(){
@@ -145,22 +215,31 @@ export function SongsPage(){
     [ids[index],ids[index+d]]=[ids[index+d],ids[index]];
     void write('/reorder',{ids});
   };
-  return <div className="studio-music space-y-4 text-sm leading-7">
+  const statusText=error?'وضعیت پخش نامشخص است':!current?'آمادهٔ درخواست':paused?'مکث':settings.mode==='off'?'پخش خاموش است':!claimed?'پخش در تب دیگری فعال است':!audioId?'درخواست قدیمی':message || 'پخش صوتی در سایت';
+  return <div className="space-y-5">
     {error && <SurfaceState kind="error" title={error} onAction={()=>reload(n=>n+1)}/>}
-    <GlassCard className="music-search space-y-4">
-      <h2 className="flex items-center gap-2 font-bold"><span className="music-icon"><Music2 size={20}/></span> درخواست آهنگ</h2>
-      <details><summary>درخواست از چت و محدودیت زمان</summary><p>در چت بنویسید <bdi>!آهنگ نام آهنگ</bdi> یا نام خواننده را پس از فرمان بگذارید. اولین نسخهٔ مرتبط و قابل پخش تا {fa(settings.max_duration_sec/60)} دقیقه وارد صف می‌شود. برای دیدن نوبت‌ها <bdi>!صف‌آهنگ</bdi> را بفرستید.</p></details>
+    <div className="pb-toolbar">
+      <p className="pb-intro">درخواست‌های چت اینجا صف می‌شوند؛ ترتیب، مکث و بلندی صدا از همین صفحه است.</p>
+      <SegmentedTabs layoutId="songs-mode" ariaLabel="حالت پخش" value={site?'site':'off'}
+        onChange={key=>{if(!busy)void write('/settings',{mode:key})}}
+        items={Object.entries(modes).map(([id,label])=>({id,label}))}/>
+    </div>
+    <GlassCard className="space-y-4">
+      <div className="pb-card-head">
+        <h2><Music2 size={18}/>درخواست آهنگ</h2>
+        <StatusBadge tone="accent">{fa(queue.length)} در صف</StatusBadge>
+      </div>
       <form className="flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void find()}}>
-        <input className="glass-input min-w-0 flex-1 rounded-xl p-3" aria-label="نام آهنگ یا نام خواننده" placeholder="نام آهنگ یا نام خواننده" dir="auto" maxLength={150} required value={query} onChange={e=>{search(e.target.value);setResults([])}}/>
+        <input className="glass-input min-w-0 flex-1 rounded-[14px] px-3.5 py-2.5 text-sm" aria-label="نام آهنگ یا نام خواننده" placeholder="نام آهنگ یا نام خواننده" dir="auto" maxLength={150} required value={query} onChange={e=>{search(e.target.value);setResults([])}}/>
         <AmberButton disabled={searching||!query.trim()} type="submit"><Search size={16}/>{searching?'در حال جست‌وجو…':'جست‌وجو'}</AmberButton>
         <GlassButton disabled={busy||!query.trim()} onClick={async()=>{if(await write('',{query})){search('');setResults([])}}}>افزودن اولین نتیجهٔ درست</GlassButton>
       </form>
-      {!!results.length && <div className="space-y-2" aria-label="نتیجه‌های جست‌وجو">
-        <p className="text-xs text-[var(--text-secondary)]">نتیجه‌ها از مرتبط‌ترین چیده شده‌اند؛ همان نسخه‌ای را که می‌خواهید به صف اضافه کنید تا آهنگ اشتباه نیاید.</p>
-        {results.map(item=><div key={item.audio_id} className="glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-3">
+      {!!results.length && <div className="space-y-2.5" aria-label="نتیجه‌های جست‌وجو">
+        <p className="pb-card-sub">نتیجه‌ها از مرتبط‌ترین چیده شده‌اند؛ همان نسخه‌ای را که می‌خواهید به صف اضافه کنید تا آهنگ اشتباه نیاید.</p>
+        {results.map(item=><div key={item.audio_id} className="glass-panel flex flex-wrap items-center gap-3 p-3.5">
           <div className="min-w-0 flex-1 basis-48">
-            <strong dir="auto" className="block truncate">{item.title}</strong>
-            <span className="text-xs text-[var(--text-secondary)]"><bdi>{item.channel_title}</bdi>
+            <strong dir="auto" className="block truncate text-[13.5px] font-bold text-[var(--text-primary)]">{item.title}</strong>
+            <span className="text-xs leading-6 text-[var(--text-muted)]"><bdi>{item.channel_title}</bdi>
               {!!item.duration_sec && ' · '+fa(Math.floor(item.duration_sec/60))+':'+String(item.duration_sec%60).padStart(2,'0')}</span>
           </div>
           <AmberButton disabled={busy} className="min-h-[34px] px-3 py-1 text-xs"
@@ -168,14 +247,24 @@ export function SongsPage(){
             <Plus size={15}/> افزودن همین نسخه</AmberButton>
         </div>)}
       </div>}
+      <Fold title="درخواست از چت و محدودیت زمان" icon={MessageSquareText}>
+        <p>در چت بنویسید <bdi>!آهنگ نام آهنگ</bdi> یا نام خواننده را پس از فرمان بگذارید. اولین نسخهٔ مرتبط و قابل پخش تا {fa(settings.max_duration_sec/60)} دقیقه وارد صف می‌شود. برای دیدن نوبت‌ها <bdi>!صف‌آهنگ</bdi> را بفرستید.</p>
+      </Fold>
     </GlassCard>
-    <div className="grid xl:grid-cols-2 gap-4 items-start">
-      <GlassCard className="space-y-4 min-w-0">
-        <div className="flex items-center gap-2 text-[var(--accent-ink)]"><Radio size={18}/>
-          {error?'وضعیت پخش نامشخص است':!current?'آمادهٔ درخواست':paused?'مکث':settings.mode==='off'?'پخش خاموش است':!claimed?'پخش در تب دیگری فعال است':!audioId?'درخواست قدیمی':message || 'پخش صوتی در سایت'}</div>
-        {current && <TrackInfo track={current}/>}
-        <div className="flex flex-wrap gap-2">{Object.entries(modes).map(([key,label])=>
-          <button key={key} disabled={busy} aria-pressed={site?key==='site':key==='off'} className="glass-btn rounded-xl px-3 py-2 aria-pressed:bg-[var(--accent-soft)] aria-pressed:text-[var(--accent-ink)]" onClick={()=>write('/settings',{mode:key})}>{label}</button>)}</div>
+    <div className="grid items-start gap-5 xl:grid-cols-2">
+      <GlassCard className="min-w-0 space-y-4">
+        <div className="pb-card-head">
+          <h2><Radio size={18}/>در حال پخش</h2>
+          <StatusBadge tone={error?'danger':current&&!paused&&site&&claimed?'success':'muted'}>{statusText}</StatusBadge>
+        </div>
+        {current
+          ? <div className="glass-panel p-3.5">
+              <strong dir="auto" className="block break-words text-lg font-extrabold leading-8 text-[var(--text-primary)]">{current.title}</strong>
+              {current.channel_title && <bdi className="text-[13px] text-[var(--text-secondary)]">{current.channel_title}</bdi>}
+              <p className="text-xs leading-6 text-[var(--text-muted)]">اضافه‌شده توسط {current.requested_by ? <bdi>{current.requested_by}</bdi> : 'نامشخص'}
+              {!!current.duration_sec && current.duration_sec>0 && ' · '+fa(Math.floor(current.duration_sec/60))+' دقیقه و '+fa(current.duration_sec%60)+' ثانیه'}</p>
+            </div>
+          : <div className="glass-panel p-3.5 text-[13px] text-[var(--text-secondary)]">آهنگی در حال پخش نیست؛ اولین درخواست صف خودکار شروع می‌شود.</div>}
         <audio ref={audio} key={currentId} src={source} preload="metadata"
           onPlaying={()=>status('در حال پخش')} onWaiting={()=>status('در حال دریافت صدا…')}
           onTimeUpdate={e=>clock(e.currentTarget.currentTime)}
@@ -188,41 +277,61 @@ export function SongsPage(){
           }}/>
         {site && current && !audioId && <GlassButton disabled={busy} onClick={()=>write('/'+current.id+'/audio',{})}>یافتن نسخهٔ صوتی با همین نام</GlassButton>}
         {source && <div className="space-y-3">
-          <div dir="ltr" className="flex gap-3 items-center tabular-nums">
+          <div dir="ltr" className="flex items-center gap-3 text-xs tabular-nums text-[var(--text-muted)]">
             <span>{stamp(time)}</span>
-            <input className="min-w-0 flex-1 accent-[#f5b544]" aria-label="زمان پخش" type="range" min={0} max={duration||1} step={0.1} value={Math.min(time,duration)} disabled={!duration} onChange={e=>{if(audio.current)audio.current.currentTime=+e.target.value}}/>
+            <input className="min-w-0 flex-1 accent-[var(--accent)]" aria-label="زمان پخش" type="range" min={0} max={duration||1} step={0.1} value={Math.min(time,duration)} disabled={!duration} onChange={e=>{if(audio.current)audio.current.currentTime=+e.target.value}}/>
             <span>{stamp(duration)}</span>
           </div>
           {!paused && <div className="flex flex-wrap gap-2">
-            <GlassButton onClick={()=>{if(audio.current?.error)audio.current.load(); play()}}>شروع پخش</GlassButton>
-            <GlassButton onClick={()=>{if(audio.current)audio.current.currentTime=0}}>از ابتدا</GlassButton>
+            <GlassButton onClick={()=>{if(audio.current?.error)audio.current.load(); play()}}><Play size={16}/>شروع پخش</GlassButton>
+            <GlassButton onClick={()=>{if(audio.current)audio.current.currentTime=0}}><RotateCcw size={16}/>از ابتدا</GlassButton>
           </div>}
-          <p className="text-xs">برای ادامهٔ پخش، این صفحه را باز نگه دارید. پخش صوتی در همین سایت انجام می‌شود.</p>
+          <p className="pb-card-sub">برای ادامهٔ پخش، این صفحه را باز نگه دارید. پخش صوتی در همین سایت انجام می‌شود.</p>
         </div>}
-        {current && <div className="flex flex-wrap items-center gap-3">
-          <AmberButton disabled={busy} onClick={()=>write('/control',{action:paused?'resume':'pause'})}>{paused?'ادامه':'مکث'}</AmberButton>
-          <GlassButton disabled={busy} onClick={()=>write('/control',{action:'skip'})}>آهنگ بعدی</GlassButton>
-          <span>رأی رد {fa(board.skip_votes)} از {fa(settings.skip_votes_needed)}</span>
+        {current && <div className="flex flex-wrap items-center gap-2">
+          <AmberButton disabled={busy} onClick={()=>write('/control',{action:paused?'resume':'pause'})}>{paused?<Play size={16}/>:<Pause size={16}/>}{paused?'ادامه':'مکث'}</AmberButton>
+          <GlassButton disabled={busy} onClick={()=>write('/control',{action:'skip'})}><SkipForward size={16}/>آهنگ بعدی</GlassButton>
+          <StatusBadge>رأی رد {fa(board.skip_votes)} از {fa(settings.skip_votes_needed)}</StatusBadge>
         </div>}
-        <label className="flex gap-3">صدا {fa(board.volume)}٪
-          <input aria-label="بلندی صدا" type="range" min="0" max="100" key={board.volume} defaultValue={board.volume} disabled={busy} onPointerUp={e=>write('/control',{action:'volume',value:+e.currentTarget.value})} onKeyUp={e=>write('/control',{action:'volume',value:+e.currentTarget.value})}/></label>
-        <details><summary>تنظیمات درخواست</summary>
-          <form className="space-y-3 py-3" key={JSON.stringify(settings)} onSubmit={e=>{e.preventDefault();void write('/settings',{...Object.fromEntries(new FormData(e.currentTarget)),mode:site?'site':'off'})}}>
+        <label className="glass-panel flex items-center gap-3 p-3.5 text-[13px] font-semibold text-[var(--text-secondary)]">
+          <Volume2 size={17} className="shrink-0 text-[var(--accent-ink)]"/>صدا
+          <input aria-label="بلندی صدا" className="min-w-0 flex-1 accent-[var(--accent)]" type="range" min="0" max="100" key={board.volume} defaultValue={board.volume} disabled={busy} onPointerUp={e=>write('/control',{action:'volume',value:+e.currentTarget.value})} onKeyUp={e=>write('/control',{action:'volume',value:+e.currentTarget.value})}/>
+          <span className="tabular-nums">{fa(board.volume)}٪</span>
+        </label>
+        <Fold title="تنظیمات درخواست" icon={SlidersHorizontal}>
+          <form className="space-y-3" key={JSON.stringify(settings)} onSubmit={e=>{e.preventDefault();void write('/settings',{...Object.fromEntries(new FormData(e.currentTarget)),mode:site?'site':'off'})}}>
+            <div className="grid gap-3 sm:grid-cols-2">
             {([['max_duration_sec','حداکثر زمان به ثانیه',60,3600],['queue_cap','ظرفیت صف',1,200],['per_user_limit','سهم هر بیننده',1,20],['user_cooldown_sec','فاصلهٔ درخواست‌ها به ثانیه',0,600],['skip_votes_needed','رأی لازم برای رد',1,50]] as const).map(([name,label,min,max])=>
-              <label key={name} className="flex justify-between gap-2">{label}<input className="glass-input rounded-xl px-2 w-24" type="number" required name={name} min={min} max={max} defaultValue={settings[name]}/></label>)}
+              <label key={name} className="space-y-1.5 text-xs font-semibold text-[var(--text-secondary)]">{label}
+                <input className="glass-input w-full rounded-[14px] px-3 py-2.5 text-sm" type="number" required name={name} min={min} max={max} defaultValue={settings[name]}/></label>)}
+            </div>
             <GlassButton type="submit" disabled={busy}>ذخیره تنظیمات صف</GlassButton>
           </form>
-        </details>
+        </Fold>
       </GlassCard>
-      <GlassCard className="space-y-4 min-w-0">
-        <h2 className="flex items-center justify-between font-bold">نوبت‌های بعدی <span className="music-count">{fa(queue.length)}</span></h2>
-        <p>{queue.length?'پس از پایان آهنگ، نفر اول این فهرست خودکار پخش می‌شود.':'درخواست دیگری در صف نیست.'}</p>
-        {queue.map((track,i)=><div key={track.id} className="music-track">
-          <span>{fa(i+1)}</span><TrackInfo track={track}/><div className="flex">
-          <button className="p-2 disabled:opacity-30" aria-label="جلو بردن" disabled={busy||i===0} onClick={()=>move(i,-1)}><ArrowUp size={17}/></button>
-          <button className="p-2 disabled:opacity-30" aria-label="عقب بردن" disabled={busy||i===queue.length-1} onClick={()=>move(i,1)}><ArrowDown size={17}/></button>
-          <button className="p-2" aria-label="حذف از صف" disabled={busy} onClick={()=>write('/'+track.id+'/remove',{})}><Trash2 size={17}/></button></div></div>)}
-        <details><summary className="cursor-pointer">تاریخچهٔ پخش</summary>{board.history.map(s=><div key={s.id} className="py-2"><TrackInfo track={s}/>{s.status==='skipped'?'رد شده':'پایان یافته'}</div>)}</details>
+      <GlassCard className="min-w-0 space-y-4">
+        <div className="pb-card-head">
+          <h2><ListMusic size={18}/>نوبت‌های بعدی</h2>
+          <StatusBadge tone="accent">{fa(queue.length)}</StatusBadge>
+        </div>
+        <p className="pb-card-sub">{queue.length?'پس از پایان آهنگ، نفر اول این فهرست خودکار پخش می‌شود.':'درخواست دیگری در صف نیست.'}</p>
+        {!!queue.length && <div className="space-y-2.5">
+          {queue.map((track,i)=><div key={track.id} className="glass-panel flex items-center gap-3 p-3.5">
+            <span className={rankChip}>{fa(i+1)}</span><TrackInfo track={track}/>
+            <div className="flex gap-1">
+              <button type="button" className="pb-icon-btn disabled:opacity-30" aria-label="جلو بردن" disabled={busy||i===0} onClick={()=>move(i,-1)}><ArrowUp size={17}/></button>
+              <button type="button" className="pb-icon-btn disabled:opacity-30" aria-label="عقب بردن" disabled={busy||i===queue.length-1} onClick={()=>move(i,1)}><ArrowDown size={17}/></button>
+              <button type="button" className="pb-icon-btn" data-tone="danger" aria-label="حذف از صف" disabled={busy} onClick={()=>write('/'+track.id+'/remove',{})}><Trash2 size={17}/></button>
+            </div></div>)}
+        </div>}
+        <Fold title="تاریخچهٔ پخش" icon={History}>
+          {board.history.length
+            ? <div className="space-y-2.5">{board.history.map(s=><div key={s.id} className="glass-panel flex flex-wrap items-center gap-3 p-3.5">
+                <TrackInfo track={s}/>
+                <StatusBadge tone={s.status==='skipped'?'muted':'success'}>{s.status==='skipped'?'رد شده':'پایان یافته'}</StatusBadge>
+              </div>)}</div>
+            : <p>هنوز آهنگی پخش نشده است.</p>}
+        </Fold>
       </GlassCard>
     </div>
   </div>

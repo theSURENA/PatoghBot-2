@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Check, Clock, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, Clock, Pencil, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
 import type { ChatTimer } from '../types/patogh';
 import { formatFaNumber } from '../utils/formatters';
-import { AmberButton, EmptyState, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, EmptyState, GlassButton, GlassCard, SegmentedTabs, StatusBadge } from '../components/ui/GlassPrimitives';
+import { SurfaceState } from '../components/ui/SurfaceState';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 type SuggestedTimer = Omit<ChatTimer, 'id' | 'lastSent'> & { hint: string };
@@ -78,6 +79,12 @@ export function TimersPage() {
   const [intervalMinutes, setIntervalMinutes] = useState(15);
   const [minMessages, setMinMessages] = useState(8);
 
+  const [filter, setFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
+  const [search, setSearch] = useState('');
+  const visibleTimers = timers.filter((t) =>
+    (filter === 'all' || (filter === 'enabled') === t.enabled) &&
+    (!search.trim() || `${t.name} ${t.message}`.toLowerCase().includes(search.trim().toLowerCase())));
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<{
     liveOnly: boolean;
@@ -136,23 +143,26 @@ export function TimersPage() {
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm leading-7">
-        <div className="glass-panel rounded-2xl p-3.5">
-          <strong className="text-[var(--text-primary)]">«{'{شبکه‌ها}'}» چطور کار می‌کند؟</strong>
-          <p className="text-[var(--text-secondary)]">هر نوبت فقط <b>یکی</b> از شبکه‌های ثبت‌شده فرستاده می‌شود و نوبت بعد شبکهٔ بعدی می‌آید؛ یعنی لینک‌ها به نوبت می‌چرخند و همه با هم در چت نمی‌ریزند. اگر شبکه‌ای ثبت نشده باشد، آن نوبت پیامی فرستاده نمی‌شود.</p>
-        </div>
-        <div className="glass-panel rounded-2xl p-3.5">
-          <strong className="text-[var(--text-primary)]">«{'{حمایت}'}» چطور کار می‌کند؟</strong>
-          <p className="text-[var(--text-secondary)]">لینک‌های ثبت‌شدهٔ <b>دونفا و ریمیت</b> را می‌فرستد؛ هرکدام ثبت نشده باشد حذف می‌شود و اگر هیچ‌کدام نباشد پیامی فرستاده نمی‌شود. متن تایمر را می‌توانید دور این دو نشانه به سلیقهٔ خودتان بنویسید.</p>
+      <div className="pb-toolbar">
+        <SegmentedTabs layoutId="timers-filter" ariaLabel="فیلتر تایمرها" value={filter} onChange={setFilter}
+          items={[
+            { id: 'all', label: 'همه', count: timers.length },
+            { id: 'enabled', label: 'فعال', count: timers.filter((t) => t.enabled).length },
+            { id: 'disabled', label: 'خاموش', count: timers.filter((t) => !t.enabled).length },
+          ]} />
+        <div className="relative w-full sm:w-64">
+          <Search className="w-4 h-4 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+            placeholder="جستجو در تایمرها..."
+            className="glass-input w-full rounded-full pr-9 pl-4 py-1.5 text-xs" />
         </div>
       </div>
+      <p className="pb-intro">پیام‌های دوره‌ای چت؛ با نشانه‌های {'{شبکه‌ها}'} و {'{حمایت}'} لینک‌های ثبت‌شده خودکار در متن می‌آیند.</p>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <GlassCard className="lg:col-span-7 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-extrabold text-[var(--text-primary)]">
-            تایمرهای شما ({formatFaNumber(timers.length)})
-          </div>
-          <span className="text-[11px] text-[var(--text-muted)]">
+        <div className="pb-card-head">
+          <h3><Clock className="w-4 h-4" /> تایمرهای شما</h3>
+          <span className="pb-card-sub tabular-nums">
             {formatFaNumber(timers.filter((t) => t.enabled).length)} فعال · {formatFaNumber(timers.filter((t) => !t.enabled).length)} خاموش
           </span>
         </div>
@@ -163,22 +173,23 @@ export function TimersPage() {
             title="تایمری ثبت نشده است"
             description="از فرم کنار صفحه تایمر بسازید یا از پیشنهادهای پایین صفحه یکی را با یک کلیک فعال کنید."
           />
+        ) : visibleTimers.length === 0 ? (
+          <SurfaceState compact title="تایمری با این مشخصات پیدا نشد"
+            action="نمایش همهٔ تایمرها" onAction={() => { setFilter('all'); setSearch(''); }} />
         ) : (
           <div className="space-y-2.5">
-            {timers.map((tm) => {
+            {visibleTimers.map((tm) => {
               const isEditing = editingId === tm.id;
               return (
                 <div
                   key={tm.id}
-                  className="glass-panel rounded-2xl p-3.5 space-y-3"
+                  className="glass-panel p-3.5 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-bold text-[var(--text-primary)]">{tm.name}</span>
-                        <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[10px] font-semibold">
-                          هر {formatFaNumber(tm.intervalMinutes)} دقیقه
-                        </span>
+                        <StatusBadge tone="accent">هر {formatFaNumber(tm.intervalMinutes)} دقیقه</StatusBadge>
                         <span className="text-[10px] text-[var(--text-muted)]">
                           حداقل {formatFaNumber(tm.minMessages)} پیام · آخرین ارسال: {tm.lastSent || '—'}
                         </span>
@@ -190,7 +201,7 @@ export function TimersPage() {
                       <button
                         type="button"
                         onClick={() => (isEditing ? setEditingId(null) : startEdit(tm))}
-                        className="p-2 rounded-xl hover:bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:text-[var(--accent-ink)]"
+                        className="pb-icon-btn"
                         title="ویرایش تایمر"
                         aria-label={`ویرایش ${tm.name}`}
                       >
@@ -204,7 +215,7 @@ export function TimersPage() {
                       <button
                         type="button"
                         onClick={() => void deleteTimer(tm.id)}
-                        className="p-2 rounded-xl hover:bg-[var(--danger-soft)] text-[var(--text-muted)] hover:text-[var(--danger)]"
+                        className="pb-icon-btn" data-tone="danger" aria-label={`حذف ${tm.name}`}
                         title="حذف تایمر"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -222,7 +233,7 @@ export function TimersPage() {
                             setEditDraft((p) => ({ ...p, name: e.target.value }))
                           }
                           placeholder="عنوان تایمر"
-                          className="glass-input rounded-xl px-3 py-1.5 sm:col-span-1"
+                          className="glass-input px-3 py-1.5 sm:col-span-1"
                         />
                         <div className="flex items-center gap-1.5">
                           <span className="text-[11px] text-[var(--text-muted)] shrink-0">بازه:</span>
@@ -237,7 +248,7 @@ export function TimersPage() {
                                 intervalMinutes: Number(e.target.value) || 15,
                               }))
                             }
-                            className="glass-input w-full rounded-xl px-3 py-1.5 tabular-nums"
+                            className="glass-input w-full px-3 py-1.5 tabular-nums"
                           />
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -253,7 +264,7 @@ export function TimersPage() {
                                 minMessages: Number(e.target.value) || 0,
                               }))
                             }
-                            className="glass-input w-full rounded-xl px-3 py-1.5 tabular-nums"
+                            className="glass-input w-full px-3 py-1.5 tabular-nums"
                           />
                         </div>
                       </div>
@@ -265,19 +276,19 @@ export function TimersPage() {
                         onChange={(e) =>
                           setEditDraft((p) => ({ ...p, message: e.target.value }))
                         }
-                        className="glass-input w-full rounded-xl px-3 py-1.5"
+                        className="glass-input w-full px-3 py-1.5"
                       />
                       <div className="flex gap-2">
                         <AmberButton
                           onClick={() => void handleSaveEdit(tm.id)}
-                          className="min-h-[32px] px-3.5 py-1 text-[11px]"
+                          className="text-xs"
                         >
                           <Check className="w-3.5 h-3.5" />
                           ذخیره‌ی تغییرات تایمر
                         </AmberButton>
                         <GlassButton
                           onClick={() => setEditingId(null)}
-                          className="min-h-[32px] px-3 py-1 text-[11px]"
+                          className="text-xs"
                         >
                           انصراف
                         </GlassButton>
@@ -291,9 +302,8 @@ export function TimersPage() {
         )}
       </GlassCard>
       <GlassCard className="lg:col-span-5 space-y-4">
-        <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]">
-          <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
-          افزودن تایمر خودکار چت
+        <div className="pb-card-head">
+          <h3><Plus className="w-4 h-4" /> افزودن تایمر خودکار چت</h3>
         </div>
 
         <form onSubmit={handleCreate} className="space-y-3.5">
@@ -306,7 +316,7 @@ export function TimersPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="مثلاً یادآور دیسکورد"
-              className="glass-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+              className="glass-input w-full px-3.5 py-2.5 text-sm"
             />
           </div>
 
@@ -319,7 +329,7 @@ export function TimersPage() {
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="درود! برای هم‌بازی شدن به سرور دیسکورد ما سر بزنید..."
-              className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm"
+              className="glass-input w-full px-3.5 py-2.5 text-xs sm:text-sm"
             />
             <div className="flex flex-wrap gap-1.5 mt-2">
               <button type="button" className="glass-btn px-2.5 py-1 rounded-full text-[11px]"
@@ -344,7 +354,7 @@ export function TimersPage() {
                 max={1440}
                 value={intervalMinutes}
                 onChange={(e) => setIntervalMinutes(Number(e.target.value) || 15)}
-                className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
+                className="glass-input w-full px-3 py-2 text-xs tabular-nums"
               />
             </div>
 
@@ -358,7 +368,7 @@ export function TimersPage() {
                 max={10000}
                 value={minMessages}
                 onChange={(e) => setMinMessages(Math.max(0, Number(e.target.value) || 0))}
-                className="glass-input w-full rounded-xl px-3 py-2 text-xs tabular-nums"
+                className="glass-input w-full px-3 py-2 text-xs tabular-nums"
               />
             </div>
           </div>
@@ -370,16 +380,18 @@ export function TimersPage() {
       </GlassCard>
 
       </div>
+      <details className="glass-panel px-4 py-3">
+        <summary className="cursor-pointer text-sm font-bold text-[var(--text-primary)]">نشانه‌های {'{شبکه‌ها}'} و {'{حمایت}'} چطور کار می‌کنند؟</summary>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 text-[13px] leading-7">
+          <p className="text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">«{'{شبکه‌ها}'}»</strong> — هر نوبت فقط <b>یکی</b> از شبکه‌های ثبت‌شده فرستاده می‌شود و نوبت بعد شبکهٔ بعدی می‌آید؛ یعنی لینک‌ها به نوبت می‌چرخند و همه با هم در چت نمی‌ریزند. اگر شبکه‌ای ثبت نشده باشد، آن نوبت پیامی فرستاده نمی‌شود.</p>
+          <p className="text-[var(--text-secondary)]"><strong className="text-[var(--text-primary)]">«{'{حمایت}'}»</strong> — لینک‌های ثبت‌شدهٔ <b>دونفا و ریمیت</b> را می‌فرستد؛ هرکدام ثبت نشده باشد حذف می‌شود و اگر هیچ‌کدام نباشد پیامی فرستاده نمی‌شود. متن تایمر را می‌توانید دور این دو نشانه به سلیقهٔ خودتان بنویسید.</p>
+        </div>
+      </details>
       {/* Suggested 1-click preset timers */}
       <GlassCard className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
-            تایمرهای پیشنهادی آماده (فعال‌سازی با یک کلیک) — پایین صفحه، بعد از تایمرهای خودتان
-          </div>
-          <span className="text-[11px] text-[var(--text-muted)]">
-            پس از افزودن می‌توانید متن و زمان هرکدام را ویرایش کنید
-          </span>
+        <div className="pb-card-head">
+          <h3><Sparkles className="w-4 h-4" /> تایمرهای پیشنهادی آماده</h3>
+          <span className="pb-card-sub">فعال‌سازی با یک کلیک؛ پس از افزودن متن و زمان هرکدام قابل ویرایش است</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -390,7 +402,7 @@ export function TimersPage() {
             return (
               <div
                 key={preset.name}
-                className="glass-panel rounded-2xl p-3 flex flex-col justify-between gap-2.5"
+                className="glass-panel p-3.5 flex flex-col justify-between gap-2.5"
               >
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
@@ -406,14 +418,14 @@ export function TimersPage() {
                 </div>
 
                 {exists ? (
-                  <div className="text-[11px] text-[var(--success)] font-semibold inline-flex items-center gap-1">
+                  <StatusBadge tone="success">
                     <Check className="w-3.5 h-3.5" />
                     در فهرست تایمرهای شماست
-                  </div>
+                  </StatusBadge>
                 ) : (
                   <GlassButton
                     onClick={() => void handleEnableSuggested(preset)}
-                    className="w-full min-h-[32px] py-1 text-[11px]"
+                    className="w-full text-xs"
                   >
                     <Plus className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
                     افزودن و فعال‌سازی با یک کلیک

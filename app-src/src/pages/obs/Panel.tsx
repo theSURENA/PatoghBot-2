@@ -1,14 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Activity, Camera, CircleDot, Clapperboard, Cpu, Gauge, HardDrive, Layers,
-  Link2, MonitorPlay, Plus, Radio, RefreshCw, Sparkles, Video, Volume2, Wifi,
+  Link2, MonitorPlay, Plus, Radio, RefreshCw, Sparkles, Volume2, Wifi,
 } from 'lucide-react';
 import { requestApi } from '../../api/client';
 import { PrivateInput } from '../../components/PrivateInput';
-import { AmberButton, GlassButton, GlassCard } from '../../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../../components/ui/GlassPrimitives';
+import { SurfaceState } from '../../components/ui/SurfaceState';
 import { usePatogh } from '../../context/PatoghContext';
 
-const input = 'glass-input rounded-xl px-3 py-2 min-w-0 max-w-full text-sm';
+const input = 'glass-input px-3 py-2 min-w-0 max-w-full text-sm';
 const fmt = (n?: number) => (n == null ? '—' : n.toLocaleString('fa-IR', { maximumFractionDigits: 1 }));
 const clock = (ms?: number) => ms == null ? '—'
   : [Math.floor(ms / 3600000), Math.floor(ms / 60000) % 60, Math.floor(ms / 1000) % 60]
@@ -78,8 +79,8 @@ export function ObsSummaryCard() {
     <GlassCard className="flex flex-wrap items-center gap-3">
       <span className={`w-2.5 h-2.5 rounded-full ${m?.live ? 'bg-[var(--danger)] animate-pulse' : state?.connected ? 'bg-[var(--success)]' : 'bg-[var(--text-muted)]'}`} />
       <div className="min-w-0 flex-1">
-        <h3 className="text-sm font-extrabold flex items-center gap-2"><MonitorPlay className="w-4 h-4 text-[var(--accent-ink)]" /> کنترل OBS و سلامت استریم</h3>
-        <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+        <div className="pb-card-head"><h3><MonitorPlay className="w-4 h-4" /> کنترل OBS و سلامت استریم</h3></div>
+        <p className="pb-card-sub mt-0.5">
           {statusText(state)}{m?.live ? ` · بیت‌ریت ${fmt(m.kbps)} kbps · ${clock(m.duration)}` : ''}
         </p>
       </div>
@@ -162,7 +163,6 @@ export default function Panel() {
 
   const btn = (title: string, type: string, props = {}, ask = false, active = false) => (
     <GlassButton key={title} disabled={busy || demo} aria-pressed={active}
-      className={active ? '!border-[var(--accent)] text-[var(--accent-ink)]' : ''}
       onClick={() => send({ type, ...props }, ask ? title + ' انجام شود؟' : undefined)}>{title}</GlassButton>
   );
   const health: Array<[string, string, any]> = [
@@ -178,64 +178,67 @@ export default function Panel() {
 
   return (
     <div className="studio-home space-y-5">
-      <div className="studio-intro">
-        <div>
-          <span className="studio-kicker">ابزار پخش</span>
-          <h2>کنترل OBS</h2>
+      <div className="pb-toolbar">
+        <p className="pb-intro">
+          {demo
+            ? 'این پیش‌نمایش کنترل OBS است؛ برای اتصال واقعی وارد حساب صاحب کانال شوید.'
+            : 'سلامت پخش، صحنه‌ها، منابع و میکسر OBS از همین‌جا کنترل می‌شوند.'}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge tone={m?.live ? 'danger' : connected ? 'success' : 'muted'}>
+            <span className={`w-2 h-2 rounded-full ${m?.live ? 'bg-[var(--danger)] animate-pulse' : connected ? 'bg-[var(--success)]' : 'bg-[var(--text-muted)]'}`} />
+            {demo ? 'پیش‌نمایش' : statusText(state)}
+          </StatusBadge>
+          <GlassButton disabled={demo} onClick={() => refresh(true)}><RefreshCw className="w-4 h-4" /> بازخوانی وضعیت</GlassButton>
         </div>
-        <span className="inline-flex items-center gap-2 text-xs font-bold glass-panel rounded-full px-3 py-2">
-          <span className={`w-2.5 h-2.5 rounded-full ${m?.live ? 'bg-[var(--danger)] animate-pulse' : connected ? 'bg-[var(--success)]' : 'bg-[var(--text-muted)]'}`} />
-          {demo ? 'پیش‌نمایش' : statusText(state)}
-        </span>
       </div>
 
-      {demo && <GlassCard><p className="text-sm text-[var(--text-secondary)]">این پیش‌نمایش بخش کنترل OBS است؛ برای اتصال واقعی وارد حساب صاحب کانال شوید.</p></GlassCard>}
-      {state?.warning && <p role="alert" className="glass-panel rounded-2xl px-4 py-3 text-sm text-[var(--accent-ink)]">{state.warning}</p>}
-      {error && !demo && <p role="alert" className="glass-panel rounded-2xl px-4 py-3 text-sm">{error}</p>}
+      {state?.warning && <p role="alert" className="glass-panel px-4 py-3 text-sm text-[var(--accent-ink)]">{state.warning}</p>}
+      {error && !demo && <p role="alert" className="glass-panel px-4 py-3 text-sm">{error}</p>}
       {feedback && <p role="status" className="text-xs text-[var(--text-secondary)]">{feedback}</p>}
 
       <div className="grid lg:grid-cols-5 gap-4">
         <GlassCard className="lg:col-span-3 space-y-3">
-          <h3 className="text-sm font-extrabold flex items-center gap-2"><Activity className="w-4 h-4 text-[var(--accent-ink)]" /> سلامت استریم</h3>
+          <div className="pb-card-head"><h3><Activity className="w-4 h-4" /> سلامت استریم</h3></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {health.map(([name, value, Icon]) => (
-              <div key={name} className="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-3 space-y-1">
+              <div key={name} className="glass-panel p-3 space-y-1">
                 <small className="flex items-center gap-1 text-[var(--text-muted)]"><Icon className="w-3.5 h-3.5" />{name}</small>
                 <strong className="block text-lg"><bdi>{value}</bdi></strong>
               </div>
             ))}
           </div>
           {(() => { const v = healthVerdict(m, connected); return v && (
-            <p role="status" className={`rounded-2xl px-3.5 py-2.5 text-xs leading-6 border ${
+            <p role="status" className={`glass-panel px-3.5 py-2.5 text-xs leading-6 border ${
               v.tone === 'ok' ? 'border-[var(--success)]/40 text-[var(--success)]'
               : v.tone === 'bad' ? 'border-[var(--danger)]/50 text-[var(--danger)]'
               : 'border-[var(--accent-border)] text-[var(--accent-ink)]'}`}>{v.text}</p>); })()}
-          <small className="block text-[var(--text-muted)] leading-6">
+          <small className="pb-card-sub block">
             بیت‌ریت از خروجی خود OBS اندازه‌گیری می‌شود و تأخیر چت تخمینی است.
             {p?.updated_at ? ` آخرین وضعیت کانال: ${new Date(p.updated_at).toLocaleString('fa-IR')}` : ''}
             {m?.render != null || m?.encoder != null ? ` فریم ردشدهٔ رندر ${fmt(m?.render)} · انکودر ${fmt(m?.encoder)}.` : ''}
           </small>
         </GlassCard>
         <GlassCard className="lg:col-span-2 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-extrabold flex items-center gap-2"><Camera className="w-4 h-4 text-[var(--accent-ink)]" /> پیش‌نمایش صحنه</h3>
+          <div className="pb-card-head">
+            <h3><Camera className="w-4 h-4" /> پیش‌نمایش صحنه</h3>
             <GlassButton disabled={!connected} onClick={() => setShotOn(!shotOn)}>{shotOn ? 'توقف پیش‌نمایش' : 'پیش‌نمایش زنده'}</GlassButton>
           </div>
           {shot
-            ? <img src={shot} alt="پیش‌نمایش صحنهٔ فعلی OBS" className="w-full rounded-2xl border border-[var(--border-subtle)]" />
-            : <div className="rounded-2xl border border-dashed border-[var(--border-subtle)] aspect-video grid place-items-center text-xs text-[var(--text-muted)] px-4 text-center">
+            ? <img src={shot} alt="پیش‌نمایش صحنهٔ فعلی OBS" className="w-full rounded-[14px] border border-[var(--border-subtle)]" />
+            : <div className="rounded-[14px] border border-dashed border-[var(--border-subtle)] aspect-video grid place-items-center text-xs text-[var(--text-muted)] px-4 text-center">
                 {connected ? 'در حال گرفتن تصویر صحنه…' : 'بعد از اتصال OBS، تصویر صحنهٔ فعلی اینجا دیده می‌شود.'}
               </div>}
-          {i?.scene && <small className="block text-[var(--text-muted)]">روی آنتن: <bdi>{i.scene}</bdi>{i.studio && i.preview ? <> · پیش‌نمایش: <bdi>{i.preview}</bdi></> : null}</small>}
+          {i?.scene && <small className="pb-card-sub block">روی آنتن: <bdi>{i.scene}</bdi>{i.studio && i.preview ? <> · پیش‌نمایش: <bdi>{i.preview}</bdi></> : null}</small>}
         </GlassCard>
       </div>
 
       <GlassCard className="space-y-4">
-        <h3 className="text-sm font-extrabold flex items-center gap-2"><Link2 className="w-4 h-4 text-[var(--accent-ink)]" /> اتصال به OBS</h3>
+        <div className="pb-card-head"><h3><Link2 className="w-4 h-4" /> اتصال به OBS</h3></div>
         <ol className="grid sm:grid-cols-3 gap-3 text-xs leading-6 text-[var(--text-secondary)]">
-          <li className="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-3"><strong className="text-[var(--text-primary)]">۱. در OBS</strong><br />از منوی Tools گزینهٔ WebSocket Server Settings را باز کنید، Enable را بزنید و رمز را نگه دارید. درگاه پیش‌فرض 4455 است.</li>
-          <li className="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-3"><strong className="text-[var(--text-primary)]">۲. رابط پاتوق</strong><br />با دکمهٔ زیر رابط را در همین مرورگر باز کنید؛ اگر OBS روی رایانهٔ دیگری است، لینک را همان‌جا باز کنید.</li>
-          <li className="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-3"><strong className="text-[var(--text-primary)]">۳. رمز OBS</strong><br />رمز را فقط در همان برگه بزنید و برگه را باز نگه دارید؛ بعد از اینجا یا گوشی کنترل کنید. رمز روی سرور ذخیره نمی‌شود.</li>
+          <li className="glass-panel p-3"><strong className="text-[var(--text-primary)]">۱. در OBS</strong><br />از منوی Tools گزینهٔ WebSocket Server Settings را باز کنید، Enable را بزنید و رمز را نگه دارید. درگاه پیش‌فرض 4455 است.</li>
+          <li className="glass-panel p-3"><strong className="text-[var(--text-primary)]">۲. رابط پاتوق</strong><br />با دکمهٔ زیر رابط را در همین مرورگر باز کنید؛ اگر OBS روی رایانهٔ دیگری است، لینک را همان‌جا باز کنید.</li>
+          <li className="glass-panel p-3"><strong className="text-[var(--text-primary)]">۳. رمز OBS</strong><br />رمز را فقط در همان برگه بزنید و برگه را باز نگه دارید؛ بعد از اینجا یا گوشی کنترل کنید. رمز روی سرور ذخیره نمی‌شود.</li>
         </ol>
         <div className="flex flex-wrap gap-2">
           <AmberButton disabled={busy || demo} onClick={() => makeLink(true)}>{connected ? 'ساخت لینک تازه و باز کردن رابط' : 'اتصال در همین مرورگر'}</AmberButton>
@@ -249,13 +252,13 @@ export default function Panel() {
             <GlassButton onClick={() => save('')}>پنهان کردن</GlassButton>
           </div>
         )}
-        <small className="block text-[var(--text-muted)]">لینک و رمز را روی استریم نمایش ندهید؛ ساخت لینک تازه، لینک و اتصال قبلی را باطل می‌کند.</small>
+        <small className="pb-card-sub block">لینک و رمز را روی استریم نمایش ندهید؛ ساخت لینک تازه، لینک و اتصال قبلی را باطل می‌کند.</small>
       </GlassCard>
 
       {i && (
         <>
           <GlassCard className="space-y-3">
-            <h3 className="text-sm font-extrabold flex items-center gap-2"><Clapperboard className="w-4 h-4 text-[var(--accent-ink)]" /> پخش و ضبط</h3>
+            <div className="pb-card-head"><h3><Clapperboard className="w-4 h-4" /> پخش و ضبط</h3></div>
             <div className="flex flex-wrap gap-2">
               {m && <>
                 {btn(m.live ? 'پایان پخش' : 'شروع پخش', 'stream', { on: !m.live }, true, !!m.live)}
@@ -271,16 +274,16 @@ export default function Panel() {
           </GlassCard>
 
           <GlassCard className="space-y-3">
-            <h3 className="text-sm font-extrabold flex items-center gap-2"><Layers className="w-4 h-4 text-[var(--accent-ink)]" /> صحنه‌ها</h3>
-            <div className="flex flex-wrap gap-2">
+            <div className="pb-card-head"><h3><Layers className="w-4 h-4" /> صحنه‌ها</h3></div>
+            <div className="pb-segmented" role="group" aria-label="صحنه‌ها">
               {i.scenes.map((scene: string) => {
                 const active = scene === (i.studio ? i.preview : i.scene);
                 return (
-                  <GlassButton key={scene} disabled={busy} aria-pressed={active}
-                    className={active ? '!border-[var(--accent)] text-[var(--accent-ink)]' : ''}
+                  <button key={scene} type="button" disabled={busy} aria-pressed={active}
+                    className="disabled:opacity-45"
                     onClick={() => send({ type: i.studio ? 'preview' : 'scene', scene })}>
                     {scene === i.scene && <CircleDot className="w-3.5 h-3.5" />}{scene}
-                  </GlassButton>
+                  </button>
                 );
               })}
             </div>
@@ -317,7 +320,7 @@ export default function Panel() {
           </GlassCard>
 
           <GlassCard className="space-y-3">
-            <h3 className="text-sm font-extrabold flex items-center gap-2"><Sparkles className="w-4 h-4 text-[var(--accent-ink)]" /> افزودن ویجت پاتوق به OBS</h3>
+            <div className="pb-card-head"><h3><Sparkles className="w-4 h-4" /> افزودن ویجت پاتوق به OBS</h3></div>
             <div className="flex flex-wrap items-center gap-2">
               <label className="text-xs flex items-center gap-2">صحنهٔ مقصد
                 <select className={input} value={widgetScene} onChange={(e) => setWidgetScene(e.target.value)}>
@@ -326,10 +329,10 @@ export default function Panel() {
               <GlassButton onClick={() => setPage('widgets')}>ساخت یا ویرایش ویجت</GlassButton>
             </div>
             {widgets.length === 0
-              ? <p className="text-xs text-[var(--text-muted)]">هنوز ویجتی نساخته‌اید؛ از بخش ویجت‌ها بسازید و بعد از همین‌جا به OBS اضافه کنید.</p>
+              ? <SurfaceState compact title="هنوز ویجتی نساخته‌اید">از بخش ویجت‌ها بسازید و بعد از همین‌جا به OBS اضافه کنید.</SurfaceState>
               : <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {widgets.map((w) => (
-                    <div key={w.id} className="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-3 flex items-center gap-2">
+                    <div key={w.id} className="glass-panel p-3 flex items-center gap-2">
                       <div className="min-w-0 flex-1">
                         <strong className="block text-sm truncate">{w.name}</strong>
                         <small className="text-[var(--text-muted)]" dir="ltr">{w.type}</small>
@@ -338,14 +341,14 @@ export default function Panel() {
                     </div>
                   ))}
                 </div>}
-            <small className="block text-[var(--text-muted)]">ویجت با اندازهٔ 1920×1080 به‌صورت Browser Source اضافه می‌شود؛ جایش را در OBS تنظیم کنید. افزودن دوباره، لینک قبلی همان ویجت را باطل می‌کند.</small>
+            <small className="pb-card-sub block">ویجت با اندازهٔ 1920×1080 به‌صورت Browser Source اضافه می‌شود؛ جایش را در OBS تنظیم کنید. افزودن دوباره، لینک قبلی همان ویجت را باطل می‌کند.</small>
           </GlassCard>
 
           <GlassCard className="space-y-3">
-            <h3 className="text-sm font-extrabold flex items-center gap-2"><Volume2 className="w-4 h-4 text-[var(--accent-ink)]" /> منابع صحنه و میکسر</h3>
+            <div className="pb-card-head"><h3><Volume2 className="w-4 h-4" /> منابع صحنه و میکسر</h3></div>
             <div className="space-y-2">
               {[...i.items, ...i.mixer].map((s: any) => (
-                <div key={s.id ?? s.name} className="rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-subtle)] p-3 flex flex-wrap gap-2 items-center">
+                <div key={s.id ?? s.name} className="glass-panel p-3 flex flex-wrap gap-2 items-center">
                   <strong className="break-all text-sm flex-1 min-w-32">{s.name}</strong>
                   {s.id != null && <>
                     {btn(s.visible ? 'پنهان کردن' : 'نمایش منبع', 'item', { item: s.id, scene: i.scene, on: !s.visible }, false, !!s.visible)}
@@ -375,7 +378,7 @@ export default function Panel() {
       )}
 
       {!i && connected && !demo && (
-        <GlassCard><p className="text-sm text-[var(--text-secondary)] flex items-center gap-2"><Video className="w-4 h-4" /> OBS متصل است؛ در حال خواندن صحنه‌ها و منابع…</p></GlassCard>
+        <GlassCard><SurfaceState compact kind="loading" title="OBS متصل است؛ در حال خواندن صحنه‌ها و منابع…" /></GlassCard>
       )}
     </div>
   );

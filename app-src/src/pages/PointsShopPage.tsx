@@ -28,7 +28,7 @@ import { usePatogh } from '../context/PatoghContext';
 import type { ShopCategory, ShopIconKey, ShopItem } from '../types/patogh';
 import { formatDurationMinutes, formatFaNumber } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
-import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 const SHOP_CATEGORIES: ShopCategory[] = [
@@ -82,14 +82,17 @@ function Orders(){
     await load();
   }
   return <GlassCard className="space-y-3 text-sm">
-    <h2>خریدهای منتظر تحویل</h2>
-    {error ? <p role="alert">{error}</p> : !orders ? <SurfaceState compact kind="loading" title="در حال دریافت…"/> : !orders.length ? 'درخواستی برای تحویل ندارید.' :
-    orders.map(o=><div key={o.id} className="border-t border-white/10 py-2 space-y-2">
-      <p><bdi>{o.username}</bdi> · {o.reward_name} · {formatFaNumber(o.cost_points)} سکه</p>
-      {o.speech && <p className="break-words">{o.speech}</p>}
+    <div className="pb-card-head">
+      <h2>خریدهای منتظر تحویل</h2>
+      {!!orders?.length && <StatusBadge tone="accent">{formatFaNumber(orders.length)} درخواست</StatusBadge>}
+    </div>
+    {error ? <SurfaceState kind="error" title={error} onAction={load}/> : !orders ? <SurfaceState compact kind="loading" title="در حال دریافت…"/> : !orders.length ? <SurfaceState compact title="درخواستی برای تحویل ندارید."/> :
+    orders.map(o=><div key={o.id} className="glass-panel px-3.5 py-3 space-y-2">
+      <p><bdi className="font-bold text-[var(--text-primary)]">{o.username}</bdi> · {o.reward_name} · {formatFaNumber(o.cost_points)} سکه</p>
+      {o.speech && <p className="break-words text-[var(--text-secondary)]">{o.speech}</p>}
       <div className="flex flex-wrap gap-2">
         <GlassButton onClick={()=>finish(o.id,'fulfilled')}>{o.speech?'تأیید متن و ارسال به صف پخش':'تحویل شد'}</GlassButton>
-        <GlassButton onClick={()=>finish(o.id,'cancelled')}>لغو و بازگرداندن سکه</GlassButton>
+        <button type="button" className="pb-btn-danger" onClick={()=>finish(o.id,'cancelled')}>لغو و بازگرداندن سکه</button>
       </div>
     </div>)}
   </GlassCard>
@@ -194,23 +197,28 @@ export function PointsShopPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <GlassCard className="space-y-2 text-sm leading-8">
-        <h2>از چت تا فروشگاه</h2>
-        <p>بیننده با <bdi>!سکه</bdi> موجودی و با <bdi>!فروشگاه</bdi> فهرست را می‌بیند. با <bdi>!خرید ۱</bdi> آیتم شمارهٔ ۱ را می‌خرد و سکه کم می‌شود. انتقال سکه فقط کار استریمر است؛ بیننده و مادریتور نمی‌توانند سکه جابه‌جا کنند.</p>
-        <p>برای خواندن متن، آیتم با نشان میکروفن بسازید. بیننده بعد از شمارهٔ خرید متن می‌نویسد، مثلاً <bdi>!خرید ۱ درود</bdi>. پس از تأیید شما، صدا از منبع مرورگر ریدیم OBS پخش می‌شود. خواندن فارسی به صدای نصب‌شده در مرورگر بستگی دارد.</p>
-        <p>برای بازی فوری در چت، <bdi>!حدس ۴۲</bdi> را امتحان کنید یا با <bdi>!تریویا</bdi> یک مسابقهٔ ۱۰ سکه‌ای شروع کنید.</p>
-      </GlassCard>
+    <div className="space-y-5">
+      <div className="space-y-2">
+        <p className="pb-intro">بیننده با <bdi>!سکه</bdi> موجودی و با <bdi>!فروشگاه</bdi> فهرست را می‌بیند و با <bdi>!خرید ۱</bdi> آیتم شمارهٔ ۱ را می‌خرد و سکه‌اش کم می‌شود.</p>
+        <details className="glass-panel px-4 py-3 text-sm leading-7 text-[var(--text-secondary)]">
+          <summary className="cursor-pointer font-bold text-[var(--text-primary)]">از چت تا فروشگاه؛ خواندن متن و بازی فوری</summary>
+          <div className="space-y-2 pt-2">
+            <p>انتقال سکه فقط کار استریمر است؛ بیننده و مادریتور نمی‌توانند سکه جابه‌جا کنند.</p>
+            <p>برای خواندن متن، آیتم با نشان میکروفن بسازید. بیننده بعد از شمارهٔ خرید متن می‌نویسد، مثلاً <bdi>!خرید ۱ درود</bdi>. پس از تأیید شما، صدا از منبع مرورگر ریدیم OBS پخش می‌شود. خواندن فارسی به صدای نصب‌شده در مرورگر بستگی دارد.</p>
+            <p>برای بازی فوری در چت، <bdi>!حدس ۴۲</bdi> را امتحان کنید یا با <bdi>!تریویا</bdi> یک مسابقهٔ ۱۰ سکه‌ای شروع کنید.</p>
+          </div>
+        </details>
+      </div>
       {!session.isDemo && <Orders/>}
       {/* Earn rules + Drop + Transfer */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="pb-section-head"><h2>سکه، لیدربورد و انتقال</h2></div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
         <GlassCard className="lg:col-span-4 space-y-3.5">
-          <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--text-primary)]">
-            <Coins className="w-4 h-4 text-[var(--accent-ink)]" />
-            دریافت سکه و دراپ سکه
+          <div className="pb-card-head">
+            <h3><Coins className="w-4 h-4" />دریافت سکه و دراپ سکه</h3>
           </div>
           <div className="space-y-2.5 text-xs">
-            <div className="glass-panel rounded-xl p-3 space-y-2">
+            <div className="glass-panel p-3.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[var(--text-muted)]">سکهٔ حضور در چت زنده</span>
                 <strong className="text-[var(--accent-ink)] tabular-nums">
@@ -218,18 +226,20 @@ export function PointsShopPage() {
                 </strong>
               </div>
               {session.role === 'streamer' ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {([5, 10] as const).map((v) => (
-                    <button key={'c'+v} type="button"
-                      onClick={() => void updateSettings({ ...settings, presenceCoins: v })}
-                      className={`px-2.5 py-1 rounded-full font-extrabold ${settings.presenceCoins === v ? 'amber-cta' : 'glass-btn'}`}>{formatFaNumber(v)} سکه</button>
-                  ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="pb-segmented" role="group" aria-label="مقدار سکهٔ حضور">
+                    {([5, 10] as const).map((v) => (
+                      <button key={'c'+v} type="button" aria-pressed={settings.presenceCoins === v}
+                        onClick={() => void updateSettings({ ...settings, presenceCoins: v })}>{formatFaNumber(v)} سکه</button>
+                    ))}
+                  </div>
                   <span className="text-[var(--text-muted)]">هر</span>
-                  {([5, 10] as const).map((v) => (
-                    <button key={'m'+v} type="button"
-                      onClick={() => void updateSettings({ ...settings, presenceIntervalMin: v })}
-                      className={`px-2.5 py-1 rounded-full font-extrabold ${settings.presenceIntervalMin === v ? 'amber-cta' : 'glass-btn'}`}>{formatFaNumber(v)} دقیقه</button>
-                  ))}
+                  <div className="pb-segmented" role="group" aria-label="بازهٔ سکهٔ حضور">
+                    {([5, 10] as const).map((v) => (
+                      <button key={'m'+v} type="button" aria-pressed={settings.presenceIntervalMin === v}
+                        onClick={() => void updateSettings({ ...settings, presenceIntervalMin: v })}>{formatFaNumber(v)} دقیقه</button>
+                    ))}
+                  </div>
                 </div>
               ) : <p className="text-[11px] text-[var(--text-muted)]">نرخ حضور را فقط استریمر تغییر می‌دهد.</p>}
               <p className="text-[11px] leading-5 text-[var(--text-muted)]">
@@ -237,7 +247,7 @@ export function PointsShopPage() {
                 پیام بیشتر در همان بازه سکهٔ اضافه نمی‌سازد. همین سکه‌ها لیدربورد را می‌سازند.
               </p>
             </div>
-            <div className="glass-panel rounded-xl p-3 space-y-1">
+            <div className="glass-panel p-3.5 space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[var(--text-muted)]">جایزه‌ی روزانه</span>
                 <strong className="tabular-nums">{settings.dailyBonusPoints > 0 ? formatFaNumber(settings.dailyBonusPoints) + ' سکه' : 'خاموش'}</strong>
@@ -255,48 +265,44 @@ export function PointsShopPage() {
               min={10}
               value={dropAmt}
               onChange={(e) => setDropAmt(Number(e.target.value) || 50)}
-              className="glass-input w-24 rounded-xl px-3 py-2 text-xs tabular-nums"
+              className="glass-input w-24 min-h-[38px] px-3 py-2 text-xs tabular-nums"
             />
-            <AmberButton onClick={() => triggerPointsDrop(dropAmt)} className="flex-1 text-xs">
+            <AmberButton onClick={() => triggerPointsDrop(dropAmt)} className="flex-1">
               <Gift className="w-3.5 h-3.5" />
               دراپ همگانی در چت
             </AmberButton>
           </div>
 
-          <div className="text-xs leading-6 space-y-1">
-            <p><strong>دراپ همگانی یعنی چه؟</strong> مبلغ بالا برای <strong>هر نفر</strong> است، بین همه تقسیم نمی‌شود.</p>
-            <p className="text-[var(--text-secondary)]">
-              با شروع دراپ، ربات در چت اعلام می‌کند و هر بیننده تا ۵ دقیقه فقط یک‌بار با <bdi>!دریافت</bdi> همان مبلغ را می‌گیرد؛
-              کسی که دیر برسد یا دوبار بزند چیزی نمی‌گیرد. دراپ سکهٔ حضور و جایزهٔ روزانه را تغییر نمی‌دهد.
-            </p>
-          </div>
+          <details className="text-xs leading-6 text-[var(--text-secondary)]">
+            <summary className="cursor-pointer font-bold text-[var(--text-primary)]">دراپ همگانی یعنی چه؟</summary>
+            <div className="space-y-1 pt-1.5">
+              <p>مبلغ بالا برای <strong>هر نفر</strong> است، بین همه تقسیم نمی‌شود.</p>
+              <p>
+                با شروع دراپ، ربات در چت اعلام می‌کند و هر بیننده تا ۵ دقیقه فقط یک‌بار با <bdi>!دریافت</bdi> همان مبلغ را می‌گیرد؛
+                کسی که دیر برسد یا دوبار بزند چیزی نمی‌گیرد. دراپ سکهٔ حضور و جایزهٔ روزانه را تغییر نمی‌دهد.
+              </p>
+            </div>
+          </details>
         </GlassCard>
 
         {/* Leaderboard (Bot never included) */}
         <GlassCard className="lg:col-span-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-[var(--accent-ink)]" />
-              لیدربورد بینندگان
-            </h2>
+          <div className="pb-card-head">
+            <h3><Trophy className="w-4 h-4" />لیدربورد بینندگان</h3>
             <div className="flex items-center gap-2">
               <span className="text-[11px] text-[var(--text-muted)]">بدون حساب ربات</span>
-              <button
-                type="button"
-                onClick={() => setLeaderboardModalOpen(true)}
-                className="glass-btn px-2.5 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 hover:text-[var(--accent-ink)]"
-                title="نمای تمام‌صفحه لیدربورد"
-              >
-                <Maximize2 className="w-3 h-3" />
+              <GlassButton onClick={() => setLeaderboardModalOpen(true)} title="نمای تمام‌صفحه لیدربورد">
+                <Maximize2 className="w-3.5 h-3.5" />
                 بزرگ‌نمایی
-              </button>
+              </GlassButton>
             </div>
           </div>
           <div className="space-y-2 max-h-60 overflow-y-auto">
+            {!leaderboard.length && <SurfaceState compact title="هنوز بیننده‌ای در لیدربورد نیست." />}
             {leaderboard.map((u) => (
               <div
                 key={u.username}
-                className="glass-panel rounded-xl px-3 py-2 flex items-center justify-between text-xs"
+                className="glass-panel px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
               >
                 <div className="flex items-center gap-2.5">
                   <span className="w-6 h-6 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)] font-bold flex items-center justify-center">
@@ -306,7 +312,7 @@ export function PointsShopPage() {
                     <div className="font-bold text-[var(--text-primary)]">
                       <Bdi>{u.username}</Bdi>
                     </div>
-                    <div className="text-[10px] text-[var(--text-muted)]">
+                    <div className="text-[11px] text-[var(--text-muted)]">
                       {formatFaNumber(u.watchMinutes)} دقیقه · استریک {formatFaNumber(u.streakDays)} روز
                     </div>
                   </div>
@@ -322,9 +328,8 @@ export function PointsShopPage() {
         {/* Point Transfer — streamer only */}
         {session.role === 'streamer' ? (
         <GlassCard className="lg:col-span-3 space-y-3">
-          <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-1.5">
-            <ArrowLeftRight className="w-4 h-4 text-[var(--accent-ink)]" />
-            انتقال سکه
+          <div className="pb-card-head">
+            <h3><ArrowLeftRight className="w-4 h-4" />انتقال سکه</h3>
           </div>
           <div className="space-y-2.5 text-xs">
             <input
@@ -333,7 +338,7 @@ export function PointsShopPage() {
               onChange={(e) => setFromUser(e.target.value)}
               placeholder="مبدأ (خالی برای هدیه)"
               dir="ltr"
-              className="glass-input w-full rounded-xl px-3 py-2 text-left"
+              className="glass-input w-full min-h-[38px] px-3 py-2 text-left"
             />
             <input
               type="text"
@@ -341,14 +346,14 @@ export function PointsShopPage() {
               onChange={(e) => setToUser(e.target.value)}
               placeholder="نام کاربر مقصد"
               dir="ltr"
-              className="glass-input w-full rounded-xl px-3 py-2 text-left"
+              className="glass-input w-full min-h-[38px] px-3 py-2 text-left"
             />
             <input
               type="number"
               min={10}
               value={transferAmt}
               onChange={(e) => setTransferAmt(Number(e.target.value) || 100)}
-              className="glass-input w-full rounded-xl px-3 py-2 tabular-nums"
+              className="glass-input w-full min-h-[38px] px-3 py-2 tabular-nums"
             />
             <GlassButton
               onClick={() => transferUserPoints(fromUser, toUser, transferAmt)}
@@ -363,20 +368,21 @@ export function PointsShopPage() {
         </GlassCard>
         ) : (
         <GlassCard className="lg:col-span-3 space-y-2 text-xs leading-6">
-          <div className="text-sm font-extrabold inline-flex items-center gap-1.5">
-            <ArrowLeftRight className="w-4 h-4 text-[var(--accent-ink)]" /> انتقال سکه
+          <div className="pb-card-head">
+            <h3><ArrowLeftRight className="w-4 h-4" />انتقال سکه</h3>
+            <StatusBadge tone="muted">فقط استریمر</StatusBadge>
           </div>
-          <p className="text-[var(--text-secondary)]">انتقال و هدیهٔ سکه فقط کار استریمر است و برای نقش شما بسته است.</p>
+          <p className="pb-card-sub">انتقال و هدیهٔ سکه فقط کار استریمر است و برای نقش شما بسته است.</p>
         </GlassCard>
         )}
       </div>
 
       {/* Shop Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="pb-section-head"><h2>فروشگاه سکه</h2></div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
         <GlassCard className="lg:col-span-4 space-y-3.5">
-          <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-            <Plus className="w-4 h-4 text-[var(--accent-ink)]" />
-            افزودن آیتم به فروشگاه
+          <div className="pb-card-head">
+            <h3><Plus className="w-4 h-4" />افزودن آیتم به فروشگاه</h3>
           </div>
           <form onSubmit={handleAddItem} className="space-y-3 text-xs">
             <input
@@ -384,20 +390,20 @@ export function PointsShopPage() {
               value={itemTitle}
               onChange={(e) => setItemTitle(e.target.value)}
               placeholder="عنوان آیتم (مثلاً چالش بدون اسکوپ)"
-              className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm"
+              className="glass-input w-full min-h-[38px] px-3.5 py-2 text-xs sm:text-sm"
             />
             <input
               type="text"
               value={itemDesc}
               onChange={(e) => setItemDesc(e.target.value)}
               placeholder="توضیح کوتاه برای بیننده"
-              className="glass-input w-full rounded-xl px-3.5 py-2"
+              className="glass-input w-full min-h-[38px] px-3.5 py-2"
             />
             <div className="grid grid-cols-2 gap-2">
               <select
                 value={itemCategory}
                 onChange={(e) => setItemCategory(e.target.value as ShopCategory)}
-                className="glass-input rounded-xl px-3 py-2"
+                className="glass-input min-h-[38px] px-3 py-2"
               >
                 {SHOP_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -408,7 +414,7 @@ export function PointsShopPage() {
               <select
                 value={itemIconKey}
                 onChange={(e) => setItemIconKey(e.target.value as ShopIconKey)}
-                className="glass-input rounded-xl px-3 py-2"
+                className="glass-input min-h-[38px] px-3 py-2"
               >
                 {SHOP_ICONS.map((ic) => (
                   <option key={ic.key} value={ic.key}>
@@ -419,34 +425,34 @@ export function PointsShopPage() {
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div>
-                <span className="block text-[10px] text-[var(--text-muted)] mb-1">قیمت (سکه)</span>
+                <span className="block text-[11px] text-[var(--text-muted)] mb-1">قیمت (سکه)</span>
                 <input
                   type="number"
                   min={50}
                   value={itemCost}
                   onChange={(e) => setItemCost(Number(e.target.value) || 500)}
-                  className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
+                  className="glass-input w-full min-h-[38px] px-2.5 py-2 tabular-nums"
                 />
               </div>
               <div>
-                <span className="block text-[10px] text-[var(--text-muted)] mb-1">موجودی (خالی=∞)</span>
+                <span className="block text-[11px] text-[var(--text-muted)] mb-1">موجودی (خالی=∞)</span>
                 <input
                   type="number"
                   min={1}
                   value={itemStock}
                   onChange={(e) => setItemStock(e.target.value)}
                   placeholder="نامحدود"
-                  className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
+                  className="glass-input w-full min-h-[38px] px-2.5 py-2 tabular-nums"
                 />
               </div>
               <div>
-                <span className="block text-[10px] text-[var(--text-muted)] mb-1">سقف هر نفر</span>
+                <span className="block text-[11px] text-[var(--text-muted)] mb-1">سقف هر نفر</span>
                 <input
                   type="number"
                   min={1}
                   value={itemMaxPerUser}
                   onChange={(e) => setItemMaxPerUser(Number(e.target.value) || 1)}
-                  className="glass-input w-full rounded-xl px-2.5 py-2 tabular-nums"
+                  className="glass-input w-full min-h-[38px] px-2.5 py-2 tabular-nums"
                 />
               </div>
             </div>
@@ -457,38 +463,32 @@ export function PointsShopPage() {
         </GlassCard>
 
         <GlassCard className="lg:col-span-8 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-              <ShoppingBag className="w-4 h-4 text-[var(--accent-ink)]" />
-              آیتم‌های فروشگاه سکه ({formatFaNumber(shopItems.length)})
-            </div>
-            <AmberButton
-              onClick={() => setViewerPreviewOpen(true)}
-              className="min-h-[34px] px-3.5 py-1 text-xs"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              پیش‌نمایش بیننده
-            </AmberButton>
+          <div className="pb-card-head">
+            <h3><ShoppingBag className="w-4 h-4" />آیتم‌های فروشگاه سکه</h3>
+            <span className="inline-flex items-center gap-2">
+              <StatusBadge tone="accent">{formatFaNumber(shopItems.length)} آیتم</StatusBadge>
+              <GlassButton onClick={() => setViewerPreviewOpen(true)}>
+                <Eye className="w-3.5 h-3.5" />
+                پیش‌نمایش بیننده
+              </GlassButton>
+            </span>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="pb-segmented max-w-full" role="group" aria-label="فیلتر دستهٔ فروشگاه">
             {(['all', ...SHOP_CATEGORIES] as const).map((cat) => (
               <button
                 key={cat}
                 type="button"
+                aria-pressed={shopFilter === cat}
                 onClick={() => setShopFilter(cat)}
-                className={`px-3 py-1 rounded-full text-[11px] font-bold transition-colors ${
-                  shopFilter === cat
-                    ? 'amber-cta'
-                    : 'glass-panel text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
               >
                 {cat === 'all' ? 'همه‌ی دسته‌ها' : cat}
               </button>
             ))}
           </div>
+          {!visibleShopItems.length && <SurfaceState compact title="در این دسته آیتمی نیست." />}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {visibleShopItems.map((item) => {
               const iconMeta = getShopIconMeta(item.iconKey);
               const IconComp = iconMeta.Icon;
@@ -497,12 +497,12 @@ export function PointsShopPage() {
               return (
                 <div
                   key={item.id}
-                  className="glass-panel rounded-2xl p-3.5 flex flex-col justify-between gap-3 border border-[var(--border-subtle)]"
+                  className="glass-panel p-4 flex flex-col justify-between gap-3 border border-[var(--border-subtle)]"
                 >
                   <div className="flex items-start justify-between gap-2.5">
                     <div className="flex items-start gap-3 min-w-0">
                       <div
-                        className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${iconMeta.gradient} border border-white/15 flex items-center justify-center shrink-0`}
+                        className={`w-11 h-11 rounded-[14px] bg-gradient-to-br ${iconMeta.gradient} border border-white/15 flex items-center justify-center shrink-0`}
                       >
                         <IconComp className="w-5 h-5 text-[var(--accent-ink)]" />
                       </div>
@@ -511,9 +511,7 @@ export function PointsShopPage() {
                           <span className="text-sm font-bold text-[var(--text-primary)] truncate">
                             {item.title}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[10px] font-semibold">
-                            {item.category}
-                          </span>
+                          <StatusBadge tone="muted">{item.category}</StatusBadge>
                         </div>
                         <p className="text-xs text-[var(--text-secondary)] mt-1 leading-5">
                           {item.description}
@@ -525,8 +523,9 @@ export function PointsShopPage() {
                       <button
                         type="button"
                         onClick={() => (isEditing ? setEditingItemId(null) : startEditItem(item))}
-                        className="p-1.5 rounded-lg hover:bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:text-[var(--accent-ink)]"
+                        className="pb-icon-btn"
                         title="ویرایش آیتم"
+                        aria-label={`ویرایش ${item.title}`}
                       >
                         {isEditing ? <X className="w-3.5 h-3.5" /> : <Pencil className="w-3.5 h-3.5" />}
                       </button>
@@ -539,7 +538,7 @@ export function PointsShopPage() {
                   </div>
 
                   {/* Inventory & Limits */}
-                  <div className="flex flex-wrap items-center gap-2 text-[10px] text-[var(--text-muted)]">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-muted)]">
                     <span className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)]">
                       موجودی:{' '}
                       <strong className="text-[var(--text-primary)]">
@@ -560,7 +559,7 @@ export function PointsShopPage() {
                         type="text"
                         value={editDraft.title || ''}
                         onChange={(e) => setEditDraft((p) => ({ ...p, title: e.target.value }))}
-                        className="glass-input w-full rounded-xl px-3 py-1.5"
+                        className="glass-input w-full min-h-[38px] px-3 py-1.5"
                         placeholder="عنوان آیتم"
                       />
                       <input
@@ -569,7 +568,7 @@ export function PointsShopPage() {
                         onChange={(e) =>
                           setEditDraft((p) => ({ ...p, description: e.target.value }))
                         }
-                        className="glass-input w-full rounded-xl px-3 py-1.5"
+                        className="glass-input w-full min-h-[38px] px-3 py-1.5"
                         placeholder="توضیحات"
                       />
                       <div className="grid grid-cols-3 gap-2">
@@ -579,7 +578,7 @@ export function PointsShopPage() {
                           onChange={(e) =>
                             setEditDraft((p) => ({ ...p, cost: Number(e.target.value) || 100 }))
                           }
-                          className="glass-input rounded-xl px-2.5 py-1.5 tabular-nums"
+                          className="glass-input min-h-[38px] px-2.5 py-1.5 tabular-nums"
                           placeholder="سکه"
                         />
                         <input
@@ -591,7 +590,7 @@ export function PointsShopPage() {
                               stock: e.target.value ? Number(e.target.value) : null,
                             }))
                           }
-                          className="glass-input rounded-xl px-2.5 py-1.5 tabular-nums"
+                          className="glass-input min-h-[38px] px-2.5 py-1.5 tabular-nums"
                           placeholder="موجودی (∞)"
                         />
                         <input
@@ -604,7 +603,7 @@ export function PointsShopPage() {
                               maxPerUser: Number(e.target.value) || 1,
                             }))
                           }
-                          className="glass-input rounded-xl px-2.5 py-1.5 tabular-nums"
+                          className="glass-input min-h-[38px] px-2.5 py-1.5 tabular-nums"
                           placeholder="سقف نفر"
                         />
                       </div>
@@ -614,18 +613,14 @@ export function PointsShopPage() {
                             if (!await updateShopItem(item.id, editDraft)) return;
                             setEditingItemId(null);
                           }}
-                          className="min-h-[30px] px-3 py-1 text-[11px]"
                         >
                           <Check className="w-3.5 h-3.5" />
                           ذخیره
                         </AmberButton>
-                        <GlassButton
-                          onClick={() => deleteShopItem(item.id)}
-                          className="min-h-[30px] px-3 py-1 text-[11px] text-[var(--danger)]"
-                        >
+                        <button type="button" className="pb-btn-danger" onClick={() => deleteShopItem(item.id)}>
                           <Trash2 className="w-3.5 h-3.5" />
                           حذف
-                        </GlassButton>
+                        </button>
                       </div>
                     </div>
                   )}
@@ -636,7 +631,6 @@ export function PointsShopPage() {
                     </span>
                     {session.isDemo ? <GlassButton
                       onClick={() => redeemShopItemTest(item.id)}
-                      className="min-h-[32px] py-1 px-3 text-[11px]"
                     >
                       تست خرید ({formatFaNumber(item.redemptions)})
                     </GlassButton> : <bdi>!خرید {item.id}</bdi>}
@@ -659,12 +653,9 @@ export function PointsShopPage() {
             className="glass-card max-w-4xl w-full p-5 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto border border-[var(--accent-border)]"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
-              <div>
-                <h3 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-                  <Trophy className="w-5 h-5 text-[var(--accent-ink)]" />
-                  لیدربورد بینندگان کانال
-                </h3>
-                <p className="text-[11px] text-[var(--text-secondary)]">
+              <div className="space-y-1">
+                <div className="pb-card-head"><h3><Trophy className="w-4 h-4" />لیدربورد بینندگان کانال</h3></div>
+                <p className="pb-card-sub">
                   رتبه‌بندی بر اساس سکه‌ی پاتوق، مدت تماشا، پیام‌ها و استریک حضور
                 </p>
               </div>
@@ -676,13 +667,13 @@ export function PointsShopPage() {
                     value={leaderboardSearch}
                     onChange={(e) => setLeaderboardSearch(e.target.value)}
                     placeholder="جستجوی نام کاربر..."
-                    className="glass-input w-full rounded-full pr-8 pl-3 py-1.5 text-xs"
+                    className="glass-input w-full min-h-[38px] pr-8 pl-3 py-1.5 text-xs"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => setLeaderboardModalOpen(false)}
-                  className="glass-btn w-9 h-9 rounded-full flex items-center justify-center"
+                  className="pb-icon-btn"
                   aria-label="بستن لیدربورد"
                 >
                   <X className="w-4 h-4" />
@@ -695,8 +686,8 @@ export function PointsShopPage() {
               {leaderboard.slice(0, 3).map((u) => (
                 <div
                   key={u.username}
-                  className={`glass-panel rounded-2xl p-3.5 space-y-1.5 border ${
-                    u.rank === 1 ? 'border-[#F5B544]/50 bg-[#F5B544]/10' : 'border-[var(--border-subtle)]'
+                  className={`glass-panel p-4 space-y-1.5 border ${
+                    u.rank === 1 ? 'border-[var(--accent-border)]' : 'border-[var(--border-subtle)]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -717,7 +708,7 @@ export function PointsShopPage() {
 
             {/* Full Leaderboard Table */}
             <div className="overflow-x-auto">
-              <table className="w-full text-xs sm:text-sm">
+              <table>
                 <thead>
                   <tr className="text-[var(--text-muted)] border-b border-[var(--border-subtle)] text-right">
                     <th className="py-2.5 px-2">رتبه</th>
@@ -770,25 +761,21 @@ export function PointsShopPage() {
       {viewerPreviewOpen && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4">
           <div className="glass-card max-w-3xl w-full p-5 sm:p-6 space-y-4 max-h-[88vh] overflow-y-auto border border-[var(--accent-border)]">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
-              <div>
-                <h3 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-                  <Eye className="w-4 h-4 text-[var(--accent-ink)]" />
-                  پیش‌نمایش فروشگاه از نگاه بیننده
-                </h3>
-                <p className="text-[11px] text-[var(--text-secondary)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
+              <div className="space-y-1">
+                <div className="pb-card-head"><h3><Eye className="w-4 h-4" />پیش‌نمایش فروشگاه از نگاه بیننده</h3></div>
+                <p className="pb-card-sub">
                   این نما آزمایشی است. خرید واقعی از چت انجام می‌شود.
                 </p>
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-xs font-black text-[var(--accent-ink)] tabular-nums">
-                  موجودی نمونه: {formatFaNumber(viewerBalance)} سکه
-                </span>
+                <StatusBadge tone="accent">موجودی نمونه: {formatFaNumber(viewerBalance)} سکه</StatusBadge>
                 <button
                   type="button"
                   onClick={() => setViewerPreviewOpen(false)}
-                  className="glass-btn w-8 h-8 rounded-full flex items-center justify-center"
+                  className="pb-icon-btn"
+                  aria-label="بستن پیش‌نمایش بیننده"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -806,11 +793,11 @@ export function PointsShopPage() {
                   return (
                     <div
                       key={item.id}
-                      className="glass-panel rounded-2xl p-4 flex flex-col justify-between gap-3"
+                      className="glass-panel p-4 flex flex-col justify-between gap-3"
                     >
                       <div className="flex items-start gap-3">
                         <div
-                          className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${iconMeta.gradient} border border-white/15 flex items-center justify-center shrink-0`}
+                          className={`w-11 h-11 rounded-[14px] bg-gradient-to-br ${iconMeta.gradient} border border-white/15 flex items-center justify-center shrink-0`}
                         >
                           <IconComp className="w-5 h-5 text-[var(--accent-ink)]" />
                         </div>
@@ -828,7 +815,7 @@ export function PointsShopPage() {
                           <div className="font-black text-[var(--accent-ink)] tabular-nums">
                             {formatFaNumber(item.cost)} سکه
                           </div>
-                          <div className="text-[10px] text-[var(--text-muted)]">
+                          <div className="text-[11px] text-[var(--text-muted)]">
                             {item.stock === null
                               ? 'موجودی نامحدود'
                               : `${formatFaNumber(item.stock)} عدد باقی‌مانده`}
@@ -841,7 +828,6 @@ export function PointsShopPage() {
                             setViewerBalance((b) => b - item.cost);
                             redeemShopItemTest(item.id);
                           }}
-                          className="min-h-[32px] px-3.5 py-1 text-[11px]"
                         >
                           {item.stock === 0 ? 'ناموجود' : canAfford ? 'دریافت پاداش' : 'سکه ناکافی'}
                         </AmberButton>
@@ -854,33 +840,34 @@ export function PointsShopPage() {
         </div>
       )}
 
+      <div className="pb-section-head"><h2>بازی و پیش‌بینی</h2></div>
       {!session.isDemo && <GlassCard className="space-y-3 text-sm">
-        <h2>هم‌بازی امشب</h2>
-        <p>صف را باز کنید. هر بیننده با <bdi>!ورودصف</bdi> یک نوبت می‌گیرد. با انتخاب نفر بعد، ربات نامش را در چت صدا می‌زند.</p>
-        {gameError ? <p role="alert">{gameError}</p> : !gamesReady ? <SurfaceState compact kind="loading" title="دریافت وضعیت…"/> :
+        <div className="pb-card-head">
+          <h3>هم‌بازی امشب</h3>
+          {gamesReady && !gameError && <StatusBadge tone={queueOpen ? 'success' : 'muted'}>{queueOpen ? 'صف باز است' : 'صف بسته است'}</StatusBadge>}
+        </div>
+        <p className="pb-card-sub">صف را باز کنید. هر بیننده با <bdi>!ورودصف</bdi> یک نوبت می‌گیرد. با انتخاب نفر بعد، ربات نامش را در چت صدا می‌زند.</p>
+        {gameError ? <SurfaceState kind="error" title={gameError}/> : !gamesReady ? <SurfaceState compact kind="loading" title="دریافت وضعیت…"/> :
         <GlassButton onClick={()=>gameAction('/engagement/queue',{action:queueOpen?'close':'open'})}>{queueOpen?'بستن ورودی صف':'باز کردن صف بازی'}</GlassButton>}
       </GlassCard>}
       {(session.isDemo || gamesReady) && <>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
         <GlassCard className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" />
-              پیش‌بینی زنده‌ی بینندگان
-            </h3>
-            <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] text-[11px] font-semibold">
+          <div className="pb-card-head">
+            <h3><Sparkles className="w-4 h-4" />پیش‌بینی زنده‌ی بینندگان</h3>
+            <StatusBadge tone={prediction.status === 'open' ? 'success' : 'muted'}>
               {prediction.status === 'open' ? 'باز برای شرط‌بندی' : 'پایان‌یافته'}
-            </span>
+            </StatusBadge>
           </div>
 
-          <div className="glass-panel rounded-2xl p-3.5 space-y-2.5">
+          <div className="glass-panel p-4 space-y-2.5">
             <div className="text-xs sm:text-sm font-bold text-[var(--text-primary)]">
               {prediction.title}
             </div>
             {prediction.options.map((opt) => (
               <div
                 key={opt.id}
-                className="flex items-center justify-between gap-2 bg-[var(--bg-elevated)] rounded-xl px-3 py-2 text-xs"
+                className="glass-panel flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
               >
                 <div>
                   <span className="font-semibold text-[var(--text-primary)]">{opt.label}</span>
@@ -888,10 +875,7 @@ export function PointsShopPage() {
                     ({formatFaNumber(opt.totalPoints)} سکه)
                   </span>
                 </div>
-                <GlassButton
-                  onClick={() => resolvePrediction(opt.id)}
-                  className="min-h-[30px] px-3 py-1 text-[11px]"
-                >
+                <GlassButton onClick={() => resolvePrediction(opt.id)}>
                   {prediction.winnerOptionId === opt.id ? 'برنده شد ✓' : 'اعلام برنده'}
                 </GlassButton>
               </div>
@@ -904,21 +888,21 @@ export function PointsShopPage() {
               value={predTitle}
               onChange={(e) => setPredTitle(e.target.value)}
               placeholder="سوال پیش‌بینی جدید"
-              className="glass-input rounded-xl px-3 py-2 text-xs sm:col-span-3"
+              className="glass-input min-h-[38px] px-3 py-2 text-xs sm:col-span-3"
             />
             <input
               type="text"
               value={predOptA}
               onChange={(e) => setPredOptA(e.target.value)}
               placeholder="گزینه‌ی اول"
-              className="glass-input rounded-xl px-3 py-2 text-xs"
+              className="glass-input min-h-[38px] px-3 py-2 text-xs"
             />
             <input
               type="text"
               value={predOptB}
               onChange={(e) => setPredOptB(e.target.value)}
               placeholder="گزینه‌ی دوم"
-              className="glass-input rounded-xl px-3 py-2 text-xs"
+              className="glass-input min-h-[38px] px-3 py-2 text-xs"
             />
             <AmberButton
               onClick={() => {
@@ -927,7 +911,6 @@ export function PointsShopPage() {
                 setPredOptA('');
                 setPredOptB('');
               }}
-              className="min-h-[36px] text-xs"
             >
               شروع پیش‌بینی
             </AmberButton>
@@ -935,32 +918,24 @@ export function PointsShopPage() {
         </GlassCard>
 
         <GlassCard className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
-              <Users className="w-4 h-4 text-[var(--accent-ink)]" />
-              صف بازی با بیننده‌ها ({formatFaNumber(viewerQueue.length)})
-            </h3>
-            <div className="flex items-center gap-1.5">
-              <AmberButton
-                onClick={pickNextViewerFromQueue}
-                className="min-h-[32px] px-3 py-1 text-[11px]"
-              >
-                نفر بعدی
-              </AmberButton>
-              <GlassButton
-                onClick={()=>{if(confirm('صف بازی پاک شود؟'))clearViewerQueue()}}
-                className="min-h-[32px] px-3 py-1 text-[11px]"
-              >
+          <div className="pb-card-head">
+            <h3><Users className="w-4 h-4" />صف بازی با بیننده‌ها</h3>
+            <div className="flex items-center gap-2">
+              <StatusBadge tone="accent">{formatFaNumber(viewerQueue.length)} نفر</StatusBadge>
+              <AmberButton onClick={pickNextViewerFromQueue}>نفر بعدی</AmberButton>
+              <button type="button" className="pb-btn-danger"
+                onClick={()=>{if(confirm('صف بازی پاک شود؟'))clearViewerQueue()}}>
                 پاک‌سازی
-              </GlassButton>
+              </button>
             </div>
           </div>
 
           <div className="space-y-2 max-h-48 overflow-y-auto">
+            {!viewerQueue.length && <SurfaceState compact title="صف بازی خالی است." />}
             {viewerQueue.map((vq, idx) => (
               <div
                 key={vq.id}
-                className="glass-panel rounded-xl px-3 py-2 flex items-center justify-between text-xs"
+                className="glass-panel px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="font-bold text-[var(--accent-ink)]">
@@ -969,7 +944,7 @@ export function PointsShopPage() {
                   <Bdi className="font-bold text-[var(--text-primary)]">{vq.username}</Bdi>
                   <span className="text-[var(--text-muted)] truncate">· {vq.note}</span>
                 </div>
-                <span className="text-[10px] text-[var(--text-muted)] shrink-0">{vq.joinedAt}</span>
+                <span className="text-[11px] text-[var(--text-muted)] shrink-0">{vq.joinedAt}</span>
               </div>
             ))}
           </div>
@@ -981,14 +956,14 @@ export function PointsShopPage() {
               onChange={(e) => setQueueUser(e.target.value)}
               placeholder="نام کاربری بیننده"
               dir="ltr"
-              className="glass-input rounded-xl px-3 py-2 text-xs text-left flex-1"
+              className="glass-input min-h-[38px] px-3 py-2 text-xs text-left flex-1 min-w-0"
             />
             <input
               type="text"
               value={queueNote}
               onChange={(e) => setQueueNote(e.target.value)}
               placeholder="توضیح (رنک یا مود)"
-              className="glass-input rounded-xl px-3 py-2 text-xs flex-1"
+              className="glass-input min-h-[38px] px-3 py-2 text-xs flex-1 min-w-0"
             />
             <GlassButton
               onClick={() => {
@@ -996,7 +971,6 @@ export function PointsShopPage() {
                 setQueueUser('');
                 setQueueNote('');
               }}
-              className="min-h-[36px] text-xs"
             >
               افزودن به صف
             </GlassButton>

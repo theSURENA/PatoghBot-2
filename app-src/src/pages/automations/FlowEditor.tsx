@@ -543,6 +543,7 @@ function Action({ v, set, nested = false }: Edit & { nested?: boolean }) {
               />
               {v.choices.length > 2 && (
                 <button
+                  className="fl-danger"
                   onClick={() =>
                     patch(
                       'choices',
@@ -691,7 +692,10 @@ export function FlowEditor({ value: f, set, flows }: { value: Flow; set: (v: Flo
   }
   const panel = (n: number) => (
     <aside className="fl-pane" key={n}>
-      <h3>{n === 0 ? 'تنظیم رویداد' : n === 1 ? 'شرط و محدودیت' : 'عملیات ' + fa(n - 1)}</h3>
+      <div className="pb-card-head">
+        <h3>{n === 0 ? 'تنظیم رویداد' : n === 1 ? 'شرط و محدودیت' : 'عملیات ' + fa(n - 1)}</h3>
+        <span className="w-6 h-6 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)] text-xs font-extrabold flex items-center justify-center">{fa(n + 1)}</span>
+      </div>
       {n === 0 ? (
         <Trigger v={f.trigger} set={(trigger) => patch({ trigger })} />
       ) : n === 1 ? (
@@ -741,6 +745,7 @@ export function FlowEditor({ value: f, set, flows }: { value: Flow; set: (v: Flo
           {!graph && controls(n)}
           {f.actions.length > 1 && (
             <button
+              className="fl-danger"
               onClick={() => {
                 patch({ actions: f.actions.filter((_, j) => j !== n - 2) });
                 pick(n - 1);
@@ -759,7 +764,7 @@ export function FlowEditor({ value: f, set, flows }: { value: Flow; set: (v: Flo
         <SegmentedTabs layoutId="flow-editor-view" ariaLabel="نمای ویرایشگر فلو"
           value={graph ? 'graph' : 'form'} onChange={(v) => mode(v === 'graph')}
           items={[{ id: 'graph', label: 'نمای گره‌ای' }, { id: 'form', label: 'فرم ساده' }]} />
-        <span>رویداد ← اگر ← آنگاه مرحله‌ها</span>
+        <span className="pb-card-sub ms-auto">رویداد ← اگر ← آنگاه مرحله‌ها</span>
       </div>
       <div className={graph ? 'fl-layout' : 'fl-simple'}>
         {graph ? (

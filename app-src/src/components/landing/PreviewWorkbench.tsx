@@ -200,7 +200,7 @@ function DonationTab() {
       </div>
 
       <div className="lp-wb-controls-row">
-        <div className="lp-wb-seg" role="group" aria-label="انتخاب درگاه آزمایشی">
+        <div className="lp-wb-seg pb-segmented" role="group" aria-label="انتخاب درگاه آزمایشی">
           {(['دونوفا', 'ریمیت'] as const).map((name) => (
             <button
               key={name}
@@ -400,7 +400,7 @@ export function PreviewWorkbench() {
         >
           <p className="lp-eyebrow">پیش‌نمایش تعاملی</p>
           <h2 id="lp-preview-title">قبل از ورود، امتحانش کن.</h2>
-          <p className="lp-wb-aside-sub">
+          <p className="lp-section-sub lp-wb-aside-sub">
             این محیط نمایشی به کانال واقعی وصل نیست؛ همین‌جا اجزای اصلی اتاق کنترل را لمس کن.
           </p>
 

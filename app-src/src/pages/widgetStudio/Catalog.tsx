@@ -350,9 +350,9 @@ function MotionFrames({ o, patch }) {
         زمان کی‌فریم · {digits(String(at))}٪
         <input type="range" dir="ltr" min={1} max={99} value={at} onChange={(e) => jump(+e.target.value)} />
       </label>
-      <div className="ws-chips">
+      <div className="pb-segmented" role="group" aria-label="قاب‌های خط زمان">
         {o.frames.map((f) => (
-          <button key={f.at} className="ws-button" aria-pressed={at === f.at} onClick={() => jump(f.at)}>
+          <button type="button" key={f.at} aria-pressed={at === f.at} onClick={() => jump(f.at)}>
             {digits(String(f.at))}٪
           </button>
         ))}

@@ -1,0 +1,294 @@
+/* ============================================================
+   PatoghBot shared UI system — one language for every panel tab.
+   Reference: Dashboard + Commands. Loaded last (main.tsx) so it
+   wins over studio.css / index.css / control.css where they
+   disagree. Pages must use these pieces instead of inventing
+   their own header / card / tab / button / input styles.
+   ============================================================ */
+
+:root {
+  --pb-radius-card: 21px;
+  --pb-radius-panel: 14px;
+  --pb-radius-control: 12px;
+  --pb-page-gap: 20px;
+  --pb-card-gap: 16px;
+  /* Segmented control (owner reference: دونفا/ریمیت switch) */
+  --pb-seg-track: rgba(18, 15, 26, 0.72);
+  --pb-seg-track-border: rgba(255, 255, 255, 0.09);
+  --pb-seg-selected: linear-gradient(160deg, #3d3949, #322e3d);
+  --pb-seg-selected-border: rgba(255, 255, 255, 0.1);
+  --pb-seg-selected-text: #ffffff;
+  --pb-seg-text: #a79fb2;
+}
+html:not(.dark) {
+  --pb-seg-track: rgba(23, 18, 34, 0.07);
+  --pb-seg-track-border: rgba(34, 24, 52, 0.12);
+  --pb-seg-selected: linear-gradient(160deg, #ffffff, #f4efe4);
+  --pb-seg-selected-border: rgba(34, 24, 52, 0.1);
+  --pb-seg-selected-text: #171222;
+  --pb-seg-text: #655b75;
+}
+
+/* ---------- Segmented control: EVERY switch/tab-strip ----------
+   Dark glass pill track, lighter rounded-rectangle selected
+   segment, white bold label, muted unselected label.
+   Applies to SegmentedTabs (.studio-tabs) and to any ad-hoc
+   strip given .pb-segmented. Small, proportionate size. */
+.studio-tabs,
+.pb-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 16px;
+  background: var(--pb-seg-track);
+  border: 1px solid var(--pb-seg-track-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.studio-tabs::-webkit-scrollbar,
+.pb-segmented::-webkit-scrollbar { display: none; }
+.studio-tabs > button,
+.pb-segmented > button {
+  position: relative;
+  flex: none;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.5;
+  color: var(--pb-seg-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+.studio-tabs > button:hover,
+.pb-segmented > button:hover { color: var(--text-primary); }
+.studio-tabs > button[aria-selected="true"],
+.pb-segmented > button[aria-selected="true"],
+.pb-segmented > button[aria-pressed="true"],
+.pb-segmented > button[data-active="true"] {
+  color: var(--pb-seg-selected-text);
+  font-weight: 800;
+}
+.studio-tabs .studio-tab-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: var(--pb-seg-selected);
+  border: 1px solid var(--pb-seg-selected-border);
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  z-index: 0;
+}
+/* Ad-hoc strips without an animated pill get the same selected look */
+.pb-segmented > button[aria-selected="true"],
+.pb-segmented > button[aria-pressed="true"],
+.pb-segmented > button[data-active="true"] {
+  background: var(--pb-seg-selected);
+  border-color: var(--pb-seg-selected-border);
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+.studio-tabs .studio-tab-count,
+.pb-segmented .pb-seg-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+}
+html:not(.dark) .studio-tabs .studio-tab-count { background: rgba(23, 18, 34, 0.08); }
+.studio-tabs > button[aria-selected="true"] .studio-tab-count {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--pb-seg-selected-text);
+}
+html:not(.dark) .studio-tabs > button[aria-selected="true"] .studio-tab-count {
+  background: rgba(23, 18, 34, 0.1);
+}
+@media (max-width: 640px) {
+  .studio-tabs > button,
+  .pb-segmented > button { min-height: 40px; padding: 0 13px; }
+}
+/* Strips scroll sideways instead of squeezing segments into each other */
+.studio-content .studio-tabs,
+.studio-content .pb-segmented { min-width: 0; }
+.studio-content .studio-tabs > button,
+.studio-content .pb-segmented > button { flex: 0 0 auto; min-width: max-content; }
+/* Admin nav keeps its grid, but the selected cell follows the same language */
+.studio-admin .pb-admin-nav [aria-selected="true"] {
+  background: var(--pb-seg-selected);
+  border-color: var(--pb-seg-selected-border);
+  color: var(--pb-seg-selected-text);
+  font-weight: 800;
+}
+
+/* ---------- Page anatomy (title lives in the shell header only) ---------- */
+/* Toolbar row under the shell header: tabs/search/actions, like Commands */
+.pb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+/* Short page intro line (never a repeated page title) */
+.pb-intro {
+  font-size: 13.5px;
+  line-height: 1.9;
+  color: var(--text-secondary);
+  max-width: 72ch;
+}
+/* Section heading outside cards, like Dashboard CategoryTitle */
+.pb-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+.pb-section-head > h2,
+.pb-section-head > h3 {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.pb-section-head > p,
+.pb-section-head > span {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+/* Card heading row */
+.pb-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pb-card-head > h2,
+.pb-card-head > h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.pb-card-head > h2 > svg,
+.pb-card-head > h3 > svg { color: var(--accent-ink); flex: none; }
+.pb-card-sub {
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--text-muted);
+}
+
+/* ---------- Cards / panels / rows inside the shell ---------- */
+.studio-content .glass-card { border-radius: var(--pb-radius-card); }
+.studio-content .glass-panel { border-radius: var(--pb-radius-panel); }
+.studio-content .glass-card > :is(h2, h3):first-child {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+/* ---------- Inputs / selects / textareas ---------- */
+.studio-content :is(input, textarea, select).glass-input,
+.studio-content .glass-card :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) {
+  border-radius: var(--pb-radius-panel);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+}
+.studio-content :is(input, textarea, select):focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.studio-content select {
+  appearance: none;
+  padding-inline-end: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a79fb2' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 12px center;
+}
+.studio-content label { letter-spacing: 0; }
+
+/* ---------- Buttons ---------- */
+.pb-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 0.16s ease, transform 0.16s ease;
+}
+.pb-btn-danger:hover:not(:disabled) { filter: brightness(1.12); transform: translateY(-1px); }
+.pb-btn-danger:disabled { opacity: 0.45; pointer-events: none; }
+.pb-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.pb-icon-btn:hover:not(:disabled) {
+  background: var(--bg-elevated);
+  border-color: var(--border-subtle);
+  color: var(--accent-ink);
+}
+.pb-icon-btn[data-tone="danger"]:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger-border);
+  color: var(--danger);
+}
+/* Toggle chips (aria-pressed) follow the segmented selected language,
+   not a solid amber fill — same rule as every other switch. */
+.studio-content .glass-btn[aria-pressed="true"],
+.studio-content button.amber-cta[aria-pressed="true"] {
+  background: var(--pb-seg-selected);
+  border: 1px solid var(--pb-seg-selected-border);
+  color: var(--pb-seg-selected-text);
+  font-weight: 800;
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+/* ---------- Tables (reports / admin-style lists) ---------- */
+.studio-content table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.studio-content :is(th, td) {
+  padding: 9px 12px;
+  text-align: start;
+  border-bottom: 1px solid var(--border-subtle);
+  overflow-wrap: anywhere;
+}
+.studio-content th { color: var(--text-muted); font-weight: 700; font-size: 12.5px; }
+.studio-content tbody tr:hover { background: color-mix(in srgb, var(--bg-elevated) 55%, transparent); }
