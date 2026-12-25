@@ -228,7 +228,7 @@ export function ActionChainEditor({
                 onClick={() => setSelectedId(step.id)}
                 className={`cursor-pointer rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors border ${
                   isRunning
-                    ? 'bg-[#F5B544]/20 border-[#FFC966]'
+                    ? 'bg-[#138A63]/20 border-[#5FD3A8]'
                     : isSelected
                     ? 'bg-[var(--accent-soft)] border-[var(--accent-border)]'
                     : 'glass-panel border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
@@ -385,7 +385,7 @@ export function ActionChainEditor({
                   onChange={(e) =>
                     updateStep(selectedStep.id, { delaySec: Number(e.target.value) })
                   }
-                  className="w-full accent-[#F5B544]"
+                  className="w-full accent-[#138A63]"
                 />
               </div>
 
@@ -402,7 +402,7 @@ export function ActionChainEditor({
                   onChange={(e) =>
                     updateStep(selectedStep.id, { durationSec: Number(e.target.value) })
                   }
-                  className="w-full accent-[#F5B544]"
+                  className="w-full accent-[#138A63]"
                 />
               </div>
             </div>
@@ -433,7 +433,7 @@ export function ActionChainEditor({
           className="relative aspect-video rounded-[22px] overflow-hidden border border-[var(--border-strong)]"
           style={{
             background:
-              'radial-gradient(circle at 25% 25%, rgba(245,181,68,0.16), transparent 48%), radial-gradient(circle at 80% 80%, rgba(139,124,246,0.18), transparent 50%), #100D18',
+              'radial-gradient(circle at 25% 25%, rgba(19,138,99,0.16), transparent 48%), radial-gradient(circle at 80% 80%, rgba(139,124,246,0.18), transparent 50%), #100D18',
           }}
         >
           <div className="absolute top-3 left-3 text-[10px] text-white/45 font-mono" dir="ltr">
@@ -442,7 +442,7 @@ export function ActionChainEditor({
 
           {activePreviewStep ? (
             <div
-              className={`absolute ${posCls} max-w-[82%] glass-card px-4 py-3 text-xs text-[#F4F1EA] border-[#F5B544]/50 transition-all`}
+              className={`absolute ${posCls} max-w-[82%] glass-card px-4 py-3 text-xs text-[#F4F1EA] border-[#138A63]/50 transition-all`}
               style={{
                 transform: `${
                   activePreviewStep.position === 'center'
@@ -453,13 +453,13 @@ export function ActionChainEditor({
                 }scale(${activePreviewStep.scalePercent / 100})`,
               }}
             >
-              <div className="flex items-center gap-2 text-[11px] text-[#FFC966] font-bold mb-1">
+              <div className="flex items-center gap-2 text-[11px] text-[#5FD3A8] font-bold mb-1">
                 {React.createElement(KIND_META[activePreviewStep.kind].icon, {
                   className: 'w-3.5 h-3.5',
                 })}
                 <span>{activePreviewStep.title}</span>
                 {runningStepIndex !== null && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#F5B544] text-[#1A1206] text-[10px]">
+                  <span className="px-1.5 py-0.5 rounded bg-[#138A63] text-[#1A1206] text-[10px]">
                     در حال اجرا
                   </span>
                 )}

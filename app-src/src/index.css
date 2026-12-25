@@ -28,11 +28,11 @@
   --text-primary: #171005;
   --text-secondary: #483d30;
   --text-muted: #6c5f50;
-  --accent: #e59d24;
-  --accent-bright: #ffc966;
+  --accent: #138A63;
+  --accent-bright: #5FD3A8;
   --accent-ink: #8f5300;
   --accent-fg: #171005;
-  --accent-soft: rgba(245, 181, 68, 0.2);
+  --accent-soft: rgba(19, 138, 99, 0.2);
   --accent-border: rgba(176, 108, 4, 0.38);
   --purple-ambient: #7c6bf0;
   --live-green: #15803d;
@@ -44,7 +44,7 @@
   --danger-soft: rgba(190, 18, 60, 0.1);
   --danger-border: rgba(190, 18, 60, 0.35);
   --warning: #b45309;
-  --warning-soft: rgba(245, 181, 68, 0.16);
+  --warning-soft: rgba(19, 138, 99, 0.16);
   --warning-border: rgba(180, 83, 9, 0.4);
 }
 
@@ -66,12 +66,12 @@
   --text-primary: #f4f1ea;
   --text-secondary: #d1cad8;
   --text-muted: #bcb4c4;
-  --accent: #f5b544;
-  --accent-bright: #ffc966;
-  --accent-ink: #ffc966;
+  --accent: #138A63;
+  --accent-bright: #5FD3A8;
+  --accent-ink: #5FD3A8;
   --accent-fg: #1a1206;
-  --accent-soft: rgba(245, 181, 68, 0.13);
-  --accent-border: rgba(245, 181, 68, 0.35);
+  --accent-soft: rgba(19, 138, 99, 0.13);
+  --accent-border: rgba(19, 138, 99, 0.35);
   --purple-ambient: #8b7cf6;
   --live-green: #22c55e;
   --error-red: #f43f5e;
@@ -81,9 +81,9 @@
   --danger: #fb7185;
   --danger-soft: rgba(251, 113, 133, 0.13);
   --danger-border: rgba(251, 113, 133, 0.38);
-  --warning: #ffc966;
-  --warning-soft: rgba(245, 181, 68, 0.14);
-  --warning-border: rgba(245, 181, 68, 0.4);
+  --warning: #5FD3A8;
+  --warning-soft: rgba(19, 138, 99, 0.14);
+  --warning-border: rgba(19, 138, 99, 0.4);
 }
 
 @layer base {
@@ -176,17 +176,17 @@
 }
 
 .amber-cta {
-  background: linear-gradient(165deg, #ffdd98, #f5b544 80%);
+  background: linear-gradient(165deg, #5FD3A8, #138A63 80%);
   color: #1a1206;
   border: 1px solid rgba(255, 224, 150, 0.45);
-  box-shadow: 0 10px 26px -10px rgba(245, 181, 68, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 10px 26px -10px rgba(19, 138, 99, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.45);
   transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), filter 0.18s ease, box-shadow 0.18s ease;
 }
 
 .amber-cta:hover:not(:disabled) {
   filter: brightness(1.04);
   transform: translateY(-1px);
-  box-shadow: 0 14px 32px -10px rgba(245, 181, 68, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow: 0 14px 32px -10px rgba(19, 138, 99, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 .amber-cta:active:not(:disabled) {

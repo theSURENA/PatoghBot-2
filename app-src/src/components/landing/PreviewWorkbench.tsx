@@ -378,7 +378,7 @@ export function PreviewWorkbench() {
 
   const spotX = useMotionValue(50);
   const spotY = useMotionValue(20);
-  const spotlight = useMotionTemplate`radial-gradient(420px circle at ${spotX}% ${spotY}%, rgba(245, 181, 68, 0.085), transparent 65%)`;
+  const spotlight = useMotionTemplate`radial-gradient(420px circle at ${spotX}% ${spotY}%, rgba(19, 138, 99, 0.085), transparent 65%)`;
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
     if (shouldReduceMotion || e.pointerType !== 'mouse' || !frameRef.current) return;

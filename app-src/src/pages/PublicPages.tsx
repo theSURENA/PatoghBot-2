@@ -188,7 +188,7 @@ export function PublicPages() {
               </GlassCard>
 
               {/* Pro Plan (Highlighted & Primary) */}
-              <div className="glass-card p-5 sm:p-6 flex flex-col justify-between gap-5 border-[var(--accent-border)] shadow-[0_20px_50px_-24px_rgba(245,181,68,0.4)] relative overflow-hidden">
+              <div className="glass-card p-5 sm:p-6 flex flex-col justify-between gap-5 border-[var(--accent-border)] shadow-[0_20px_50px_-24px_rgba(19,138,99,0.4)] relative overflow-hidden">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="text-xl font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">

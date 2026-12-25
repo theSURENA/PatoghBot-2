@@ -118,7 +118,7 @@ export function resolveSafeTelegramPalette(
     glassElevated: 'rgba(34, 29, 48, 0.82)',
     textPrimary: '#f4f1ea',
     textSecondary: '#c2bab0',
-    accentHex: '#f5b544',
+    accentHex: '#138A63',
     tgUserLabel,
     initData,
   };

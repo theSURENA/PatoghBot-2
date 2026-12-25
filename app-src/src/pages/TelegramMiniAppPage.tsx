@@ -365,7 +365,7 @@ export function TelegramMiniAppPage() {
       >
         <div
           className="absolute -top-24 -right-20 w-72 h-72 rounded-full blur-[95px]"
-          style={{ background: 'rgba(245, 181, 68, 0.14)' }}
+          style={{ background: 'rgba(19, 138, 99, 0.14)' }}
         />
         <div
           className="absolute bottom-12 -left-24 w-72 h-72 rounded-full blur-[110px]"
@@ -438,7 +438,7 @@ export function TelegramMiniAppPage() {
 
         {miniSyncing && <SurfaceState compact kind="loading" title="در حال همگام‌سازی…"/>}
         {miniSyncError && (
-          <div role="alert" className="glass-panel rounded-xl px-3.5 py-2.5 text-xs text-[var(--accent-ink)] border border-[#F5B544]/30 flex items-center justify-between gap-2">
+          <div role="alert" className="glass-panel rounded-xl px-3.5 py-2.5 text-xs text-[var(--accent-ink)] border border-[#138A63]/30 flex items-center justify-between gap-2">
             <span>{miniSyncError}</span><button className="glass-btn px-3 rounded-full shrink-0" onClick={refreshMiniAppBootstrap}>تلاش دوباره</button>
             <button
               type="button"
@@ -505,7 +505,7 @@ export function TelegramMiniAppPage() {
 
             {/* Pinned Message Banner */}
             {pinnedMessage && (
-              <div className="glass-panel rounded-2xl px-3.5 py-2.5 border border-[#F5B544]/35 flex items-center justify-between gap-2.5">
+              <div className="glass-panel rounded-2xl px-3.5 py-2.5 border border-[#138A63]/35 flex items-center justify-between gap-2.5">
                 <div className="min-w-0 space-y-0.5">
                   <div className="text-[11px] font-bold text-[var(--accent-ink)] inline-flex items-center gap-1">
                     <Pin className="w-3.5 h-3.5" />
@@ -546,7 +546,7 @@ export function TelegramMiniAppPage() {
                       }}
                       className={`w-full text-right rounded-2xl px-3.5 py-2.5 transition-colors border block ${
                         m.isDonationNotice
-                          ? 'bg-[#F5B544]/12 border-[#F5B544]/35'
+                          ? 'bg-[#138A63]/12 border-[#138A63]/35'
                             : 'glass-panel border-transparent hover:border-[var(--accent-border)]'
                       }`}
                     >
@@ -787,7 +787,7 @@ export function TelegramMiniAppPage() {
         {tab === 'donations' && (
           <div className="space-y-3.5">
             {/* Current Stream Donations Card */}
-            <div className="glass-card p-4 space-y-3 border border-[#F5B544]/30">
+            <div className="glass-card p-4 space-y-3 border border-[#138A63]/30">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
                   <Flame className="w-4 h-4 text-[var(--accent-ink)]" />
@@ -827,7 +827,7 @@ export function TelegramMiniAppPage() {
                   className="h-full rounded-full transition-all duration-300"
                   style={{
                     width: `${goalPct}%`,
-                    background: 'linear-gradient(90deg, #FFC966, #F5B544)',
+                    background: 'linear-gradient(90deg, #5FD3A8, #138A63)',
                   }}
                 />
               </div>
@@ -920,7 +920,7 @@ export function TelegramMiniAppPage() {
               </div>
 
               {raffle.winner && !wheelSpinning && (
-                <div className="glass-panel rounded-2xl p-3 border border-[#F5B544]/45 inline-flex items-center justify-center gap-2 text-sm font-black text-[var(--accent-ink)] w-full">
+                <div className="glass-panel rounded-2xl p-3 border border-[#138A63]/45 inline-flex items-center justify-center gap-2 text-sm font-black text-[var(--accent-ink)] w-full">
                   <Trophy className="w-4 h-4 shrink-0" />
                   <span>برنده‌ی نهایی:</span>
                   <Bdi>{raffle.winner}</Bdi>
@@ -1229,7 +1229,7 @@ export function TelegramMiniAppPage() {
               exit={{ y: '100%' }}
               transition={{ type: 'spring', damping: 28, stiffness: 320 }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg glass-card rounded-t-3xl rounded-b-none p-4 pb-6 space-y-3 border-t border-[#F5B544]/35"
+              className="w-full max-w-lg glass-card rounded-t-3xl rounded-b-none p-4 pb-6 space-y-3 border-t border-[#138A63]/35"
             >
               <div className="w-10 h-1.5 rounded-full bg-white/20 mx-auto" aria-hidden="true" />
               <div className="glass-panel rounded-2xl p-3 space-y-1 text-right">

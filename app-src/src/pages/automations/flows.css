@@ -84,9 +84,9 @@
 /* Primary action = AmberButton look */
 .fl button.fl-save,
 .fl button.fl-start {
-  background: linear-gradient(165deg, #ffdd98, #f5b544 80%);
+  background: linear-gradient(165deg, #5FD3A8, #138A63 80%);
   border-color: rgba(255, 224, 150, 0.45);
-  box-shadow: 0 10px 26px -10px rgba(245, 181, 68, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 10px 26px -10px rgba(19, 138, 99, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.45);
   color: #1a1206;
   font-weight: 800;
 }

@@ -23,7 +23,7 @@ export function Draw({ studio: s }: { studio: ReturnType<typeof useStudio> }) {
     let pending = Promise.resolve();
     pen.current = attachPen(
       ref.current,
-      () => ({ ...options.current, color: options.current.penColor || '#f5b544' }),
+      () => ({ ...options.current, color: options.current.penColor || '#138A63' }),
       (line) => {
         if (s.demo) return;
         pending = pending

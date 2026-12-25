@@ -1,0 +1,59 @@
+/* PatoghBot creative v3 — Jade + purple aurora + glass + snow.
+   Loaded last. Shimizu corrections: darker jade buttons, purple-only
+   animated background shapes, gentle glassmorphism, squircle corners. */
+:root,.dark{
+ --jade-50:#E3FFF4;--jade-300:#5FD3A8;--jade-500:#138A63;--jade-700:#0A4D3A;--jade-900:#04241C;
+ --accent:#138A63;--accent-bright:#5FD3A8;--accent-ink:#5FD3A8;--accent-fg:#E3FFF4;
+ --accent-soft:rgba(19,138,99,.16);--accent-border:rgba(95,211,168,.38);
+ --warning:#5FD3A8;--warning-soft:rgba(19,138,99,.14);--warning-border:rgba(95,211,168,.4);
+ --pb-radius-card:26px;--pb-radius-panel:20px;--pb-radius-control:16px;
+ --pb-seg-selected:linear-gradient(160deg,#0E6B4C,#0A4D3A 70%,#04241C);
+ --pb-seg-selected-border:rgba(95,211,168,.35);--pb-seg-selected-text:#E3FFF4;
+ --ambient-warm:rgba(124,58,237,.16);--ambient-cool:rgba(76,29,149,.2);
+}
+html:not(.dark){--accent-ink:#0A4D3A;--accent:#0E6B4C}
+/* Animated purple-black aurora: shapes drift, breathe, resize slowly */
+.studio-light{overflow:hidden;background:
+ radial-gradient(52% 40% at 82% 8%,rgba(124,58,237,.34),transparent 70%),
+ radial-gradient(46% 42% at 8% 92%,rgba(76,29,149,.34),transparent 72%),
+ linear-gradient(168deg,#14101F,#0C0A12 48%,#070510)}
+.studio-light::before,.studio-light::after{content:"";position:absolute;border-radius:38% 62% 55% 45%/48% 40% 60% 52%;filter:blur(64px);will-change:transform}
+.studio-light::before{width:56vmax;height:56vmax;top:-22vmax;inset-inline-start:-14vmax;background:radial-gradient(circle at 40% 40%,rgba(139,92,246,.5),rgba(76,29,149,.16) 62%,transparent 74%);animation:pb-aurora-a 26s ease-in-out infinite alternate}
+.studio-light::after{width:48vmax;height:48vmax;bottom:-20vmax;inset-inline-end:-12vmax;background:radial-gradient(circle at 60% 45%,rgba(109,40,217,.44),rgba(46,16,101,.14) 64%,transparent 76%);animation:pb-aurora-b 32s ease-in-out infinite alternate}
+@keyframes pb-aurora-a{from{transform:translate3d(0,0,0) scale(1) rotate(0deg)}to{transform:translate3d(6vmax,4vmax,0) scale(1.22) rotate(14deg)}}
+@keyframes pb-aurora-b{from{transform:translate3d(0,0,0) scale(1.16) rotate(8deg)}to{transform:translate3d(-5vmax,-4vmax,0) scale(.92) rotate(-10deg)}}
+.pb-aurora-shape{position:absolute;border-radius:30% 34% 26% 36%/34% 28% 38% 30%;filter:blur(46px);opacity:.5;will-change:transform}
+.pb-aurora-shape.s1{width:34vmax;height:34vmax;top:34%;inset-inline-start:38%;background:radial-gradient(circle,rgba(124,58,237,.42),transparent 70%);animation:pb-aurora-a 38s ease-in-out infinite alternate-reverse}
+.pb-aurora-shape.s2{width:24vmax;height:24vmax;top:8%;inset-inline-end:22%;background:radial-gradient(circle,rgba(88,28,180,.4),transparent 70%);animation:pb-aurora-b 30s ease-in-out infinite alternate}
+@media (prefers-reduced-motion:reduce){.studio-light::before,.studio-light::after,.pb-aurora-shape{animation:none}}
+/* Snow canvas */
+.pb-snow{position:fixed;inset:0;z-index:60;pointer-events:none}
+/* Glassmorphism everywhere */
+.glass-card,.card-surface{
+ background:linear-gradient(155deg,rgba(227,255,244,.07),rgba(124,58,237,.05) 52%,rgba(255,255,255,.025));
+ border:1px solid rgba(227,255,244,.16);border-radius:26px;
+ backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);
+ box-shadow:0 30px 70px -28px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.18)}
+.glass-panel,.elevated-surface{border-radius:20px;backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4)}
+:is(.studio-shell,.studio-mini,.studio-admin,.studio-gate,.studio-login) .glass-card{border-radius:26px;background:linear-gradient(155deg,rgba(227,255,244,.06),rgba(124,58,237,.05) 55%,rgba(255,255,255,.02)),color-mix(in srgb,var(--surface-card) 72%,transparent);backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5)}
+/* Squircle buttons/boxes: softly curved cubes, never pills */
+button,.glass-btn,.amber-cta,.pb-btn-danger,.pb-icon-btn{border-radius:16px}
+.amber-cta{background:linear-gradient(160deg,#0E6B4C 0%,#0A4D3A 58%,#04241C 100%);color:#E3FFF4;border:1px solid rgba(95,211,168,.42);box-shadow:0 16px 36px -14px rgba(10,77,58,.75),inset 0 1px 0 rgba(227,255,244,.35),inset 0 -4px 10px rgba(4,36,28,.45)}
+.amber-cta:hover:not(:disabled){filter:brightness(1.12);box-shadow:0 20px 42px -14px rgba(10,77,58,.85),inset 0 1px 0 rgba(227,255,244,.45)}
+.glass-btn{backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4)}
+input,textarea,select{border-radius:16px}
+.studio-tabs,.pb-segmented{border-radius:18px;backdrop-filter:blur(16px) saturate(1.4)}
+.studio-tabs>button,.pb-segmented>button,.studio-tabs .studio-tab-pill{border-radius:14px}
+/* Fixed logo position: start of header row, never moves */
+.pb-fixed-logo{position:relative;flex:none;margin-inline-end:auto}
+/* Music player, Apple-like */
+.pb-player-hero{border-radius:32px;background:radial-gradient(90% 120% at 80% 0%,rgba(124,58,237,.28),transparent 60%),linear-gradient(160deg,rgba(10,77,58,.5),rgba(4,36,28,.35));border:1px solid rgba(95,211,168,.28);box-shadow:0 34px 80px -30px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.2)}
+.pb-player-hero input[type=range]{accent-color:#E3FFF4;height:6px}
+.pb-player-controls button{min-height:52px;padding-inline:22px;border-radius:18px;font-weight:800}
+/* One Awards in same language */
+.lp-oneawards{border-radius:32px;background:linear-gradient(155deg,rgba(227,255,244,.07),rgba(124,58,237,.1) 55%,rgba(4,36,28,.35));border:1px solid rgba(227,255,244,.2);backdrop-filter:blur(22px) saturate(1.5);box-shadow:0 40px 100px -36px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.22)}
+.lp-oneawards-unit{border-radius:20px;background:linear-gradient(165deg,rgba(255,255,255,.1),rgba(255,255,255,.03));border:1px solid rgba(227,255,255,.18);backdrop-filter:blur(14px)}
+.lp-oneawards-cta{background:linear-gradient(160deg,#0E6B4C,#0A4D3A 60%,#04241C);color:#E3FFF4;border:1px solid rgba(95,211,168,.45);border-radius:18px;box-shadow:0 18px 40px -16px rgba(10,77,58,.8),inset 0 1px 0 rgba(227,255,244,.35)}
+.lp-oneawards-gallery,.lp-oneawards-photos{border-radius:26px}
+.lp-oneawards-link{border-radius:16px;backdrop-filter:blur(14px)}
+::selection{background:#0A4D3A;color:#E3FFF4}

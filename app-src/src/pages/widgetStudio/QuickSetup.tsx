@@ -62,7 +62,7 @@ export function QuickSetup({studio:s, advanced}:{studio:Studio; advanced:()=>voi
         {t.nameFa}{c.theme===t.id&&<Check size={14}/>}
       </button>;
     })}</div>
-    <label>رنگ اصلی<input type="color" value={c.accent==='inherit'?c.colors?.accent||'#f5b544':c.accent}
+    <label>رنگ اصلی<input type="color" value={c.accent==='inherit'?c.colors?.accent||'#138A63':c.accent}
       onChange={e=>s.edit({accent:e.target.value,colors:{...c.colors!,accent:e.target.value,progress:e.target.value}})}/></label>
     <div className="ws-pair">
       <label>اندازهٔ نوشته<input type="range" min={12} max={72} value={c.textSize} onChange={e=>s.edit({textSize:+e.target.value})}/></label>

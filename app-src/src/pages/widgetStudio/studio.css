@@ -90,12 +90,12 @@
 }
 .widget-studio .ws-primary,
 .widget-studio .ws-primary:enabled:hover {
-  background: linear-gradient(165deg, #ffdd98, #f5b544 80%);
+  background: linear-gradient(165deg, #5FD3A8, #138A63 80%);
   border: 1px solid rgba(255, 224, 150, 0.45);
   color: #1a1206;
   font-weight: 800;
   flex: 1;
-  box-shadow: 0 10px 26px -10px rgba(245, 181, 68, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 10px 26px -10px rgba(19, 138, 99, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.45);
 }
 .widget-studio .ws-primary:enabled:hover {
   filter: brightness(1.07);
@@ -175,7 +175,7 @@
 }
 .widget-studio .ws-preview-test:enabled:hover {
   background: #1a1323;
-  color: #ffc966;
+  color: #5FD3A8;
 }
 .widget-studio .ws-preview-test svg {
   width: 15px;
@@ -562,7 +562,7 @@
 }
 .ws-art[data-name='بازی'],
 .ws-art[data-name='آلرت'] {
-  --tone: #f5b544;
+  --tone: #138A63;
 }
 .ws-art bdi {
   font: 700 20px system-ui;
@@ -700,7 +700,7 @@
 }
 .widget-studio .ws-canvas button[aria-pressed='true'] {
   background: rgba(184, 121, 40, 0.62);
-  border-color: #f5b544;
+  border-color: #138A63;
 }
 .ws-fields label,
 .ws-fields .ws-pair,
@@ -968,7 +968,7 @@
 }
 .ws-mini-badge {
   inset-inline-start: 4px;
-  background: #f5b544;
+  background: #138A63;
   color: #1f1304;
 }
 .ws-mini-warn {

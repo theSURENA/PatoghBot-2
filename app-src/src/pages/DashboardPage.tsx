@@ -298,7 +298,7 @@ export function DashboardPage() {
                       className="w-full rounded-t-xl transition-all"
                       style={{
                         height: `${heightPct}%`,
-                        background: 'linear-gradient(180deg, #FFC966 0%, #F5B544 100%)',
+                        background: 'linear-gradient(180deg, #5FD3A8 0%, #138A63 100%)',
                       }}
                       title={`${day.label}: ${formatFaNumber(day.messages)} پیام`}
                     />

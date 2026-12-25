@@ -17,10 +17,10 @@ html:not(.dark) {
   --text-primary: #171222;
   --text-secondary: #3f364d;
   --text-muted: #655b75;
-  --accent: #e59d24;
+  --accent: #138A63;
   --accent-bright: #ffcb6b;
   --accent-ink: #8a4e00;
-  --accent-soft: rgba(245, 181, 68, 0.18);
+  --accent-soft: rgba(19, 138, 99, 0.18);
   --accent-border: rgba(186, 114, 6, 0.42);
   --surface-chrome: #f7f3ec;
   --surface-card: #ffffff;
@@ -53,11 +53,11 @@ html.dark {
   --text-primary: #f5f2fa;
   --text-secondary: #d4cce2;
   --text-muted: #a69cba;
-  --accent: #f5b544;
+  --accent: #138A63;
   --accent-bright: #ffd382;
   --accent-ink: #ffd078;
-  --accent-soft: rgba(245, 181, 68, 0.14);
-  --accent-border: rgba(245, 181, 68, 0.42);
+  --accent-soft: rgba(19, 138, 99, 0.14);
+  --accent-border: rgba(19, 138, 99, 0.42);
   --success: #34d399;
   --success-soft: rgba(52, 211, 153, 0.14);
   --success-border: rgba(52, 211, 153, 0.36);
@@ -70,7 +70,7 @@ html.dark {
   --surface-panel-border: rgba(218, 210, 248, 0.12);
   --chrome-shadow: 0 12px 32px -12px rgba(4, 2, 12, 0.55);
   --ambient-cool: rgba(124, 96, 240, 0.13);
-  --ambient-warm: rgba(245, 181, 68, 0.1);
+  --ambient-warm: rgba(19, 138, 99, 0.1);
 }
 
 #root:has(.studio-light) { isolation: isolate }
@@ -143,7 +143,7 @@ html.dark {
 .studio-home .studio-setup, .studio-room .studio-chat-tools, .studio-mini .mini-overview,
 .studio-admin .admin-head, .studio-gate > .glass-card, .studio-login main .glass-card {
   background: radial-gradient(ellipse 70% 130% at 92% -90%,#ffd79a57,transparent 98%),
-    linear-gradient(115deg,transparent 55%, #f5b5440e), var(--glass-bg);
+    linear-gradient(115deg,transparent 55%, #138A630e), var(--glass-bg);
   border-top: 1px solid var(--accent-border); box-shadow: var(--glass-highlight), 0 14px 40px -25px #160e1e66;
 }
 .studio-intro, .studio-mini-title, .studio-closed { display:flex; align-items:center; justify-content:space-between; gap: 10px }
@@ -155,7 +155,7 @@ html.dark {
 .studio-kicker::before { content:''; display:inline-block; width:24px; height:2px; background:var(--accent); margin-inline-end:9px; vertical-align:middle }
 .studio-progress { display:grid; grid-template-columns:repeat(3,1fr); gap:10px }
 .studio-progress span { height:5px; background:var(--border-subtle); border-radius:20px }
-.studio-progress [data-done=true] { background: linear-gradient(110deg,#ffda8f,#f5b544) }
+.studio-progress [data-done=true] { background: linear-gradient(110deg,#ffda8f,#138A63) }
 .studio-metrics .glass-card { overflow-wrap:anywhere; padding: clamp(13px,1.5vw,22px) }
 .studio-metrics .text-2xl { font-size: clamp(20px,2.2vw,32px); line-height:1.45; font-variant-numeric:tabular-nums }
 .studio-metrics .glass-card:first-child { border-color:var(--accent-border); background:linear-gradient(150deg,var(--accent-soft),transparent),var(--glass-bg) }
@@ -168,8 +168,8 @@ html.dark {
 .studio-tools { min-width:0 }
 .studio-tools .glass-card:first-child { border-top-color:var(--accent-border) }
 .studio-dock[data-theme=amber-glass] {
-  background: radial-gradient(ellipse 100% 38% at 80% -16%,#f5b54424,transparent),#0c0a12;
-  box-shadow:inset 0 1px #f5b54488; backdrop-filter:none;
+  background: radial-gradient(ellipse 100% 38% at 80% -16%,#138A6324,transparent),#0c0a12;
+  box-shadow:inset 0 1px #138A6388; backdrop-filter:none;
 }
 .studio-dock[data-theme=amber-glass] > .dock-head { background:linear-gradient(155deg,#382c31,#1c1823 72%); box-shadow:inset 0 1px #ffe3bd46 }
 .studio-dock[data-theme=amber-glass] .dock-chat { background:#17141d; border-color:#fff1d621 }
@@ -188,7 +188,7 @@ html.dark {
 .studio-admin .admin-sections button { padding-inline:16px; border-radius:40px }
 .studio-admin table { min-width:680px; text-align:right }
 .studio-admin th { color:var(--accent-ink); background:var(--accent-soft) }
-.studio-admin tr:hover { background:#f5b54408 }
+.studio-admin tr:hover { background:#138A6308 }
 .studio-gate input::placeholder { direction:rtl; text-align:right }
 .studio-gate .glass-card { padding:clamp(18px,4vw,32px) }
 @media (max-width: 760px) {
@@ -281,8 +281,8 @@ html.dark {
   position: absolute;
   inset: 0;
   border-radius: 999px;
-  background: linear-gradient(135deg, var(--accent-bright, #ffc966), var(--accent));
-  box-shadow: 0 4px 14px -4px rgba(245, 181, 68, 0.55);
+  background: linear-gradient(135deg, var(--accent-bright, #5FD3A8), var(--accent));
+  box-shadow: 0 4px 14px -4px rgba(19, 138, 99, 0.55);
   z-index: 0;
 }
 .studio-tabs .studio-tab-count {
@@ -394,7 +394,7 @@ html.dark {
   box-shadow:var(--glass-highlight); color:var(--text-secondary); border-radius:var(--radius-card);
 }
 .studio-loop { width:78px; flex:none; stroke:var(--accent-border); overflow:visible }
-.studio-loop path + path { stroke:var(--accent-ink); stroke-dasharray:30 70; filter:drop-shadow(0 0 5px #f5b54460) }
+.studio-loop path + path { stroke:var(--accent-ink); stroke-dasharray:30 70; filter:drop-shadow(0 0 5px #138A6360) }
 .is-compact .studio-loop { width:34px }
 @media(prefers-reduced-motion:no-preference){
   .studio-loop path + path { animation:studio-flow 1.55s linear infinite }

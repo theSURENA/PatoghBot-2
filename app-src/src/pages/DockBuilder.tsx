@@ -19,7 +19,7 @@ import { SwitchToggle } from '../components/ui/SwitchToggle';
 import { ObsMonitorDockPreview } from './ObsMonitorDockPage';
 
 const DOCK_THEMES: Array<{ id: ObsDockConfig["theme"]; label: string; accent: string }> = [
-  { id: 'amber-glass', label: 'شیشه‌ای کهربایی', accent:'#F5B544' },
+  { id: 'amber-glass', label: 'شیشه‌ای کهربایی', accent:'#138A63' },
   { id: 'purple-glass', label: 'شیشه‌ای یاسی', accent:'#B3A3FF' },
   { id: 'minimal-dark', label: 'مشکی مینیمال', accent:'#E2E8F0' },
   { id: 'warm-light', label: 'روشن گرم', accent:'#934512' },
@@ -31,7 +31,7 @@ const DOCK_THEMES: Array<{ id: ObsDockConfig["theme"]; label: string; accent: st
   { id:'terminal', label:'ترمینال', accent:'#A9FF76' },
 ];
 
-const DOCK_ACCENTS = ['#F5B544', '#FFC966', '#8B7CF6', '#34D399', '#60A5FA'];
+const DOCK_ACCENTS = ['#138A63', '#5FD3A8', '#8B7CF6', '#34D399', '#60A5FA'];
 
 const DOCK_LAYOUTS: Array<{ id: ObsDockLayout; label: string }> = [
   { id: 'chat-top', label: 'چت بالا + هدف و رویداد پایین' },
@@ -116,8 +116,8 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
               <div className="flex flex-wrap gap-4 items-center text-sm">
                 <label className="inline-flex items-center gap-2">قلم چت <select className="glass-input min-h-[38px] px-3 py-2" value={obsDockConfig.family || 'dastkhat'} onChange={e=>updateObsDockConfig({family:e.target.value as typeof obsDockConfig.family})}>
                   <option value="dastkhat">دست‌خط</option><option value="system">سیستم</option><option value="serif">سریف</option></select></label>
-                <label className="inline-flex items-center gap-2">فاصلهٔ سطرها <input type="range" className="accent-[#F5B544]" min="1.25" max="2.4" step=".05" value={obsDockConfig.lineHeight || 1.75} onChange={e=>updateObsDockConfig({lineHeight:+e.target.value})}/></label>
-                <label className="inline-flex items-center gap-2"><input type="checkbox" className="accent-[#F5B544]" checked={!!obsDockConfig.bold} onChange={e=>updateObsDockConfig({bold:e.target.checked})}/> ضخیم</label>
+                <label className="inline-flex items-center gap-2">فاصلهٔ سطرها <input type="range" className="accent-[#138A63]" min="1.25" max="2.4" step=".05" value={obsDockConfig.lineHeight || 1.75} onChange={e=>updateObsDockConfig({lineHeight:+e.target.value})}/></label>
+                <label className="inline-flex items-center gap-2"><input type="checkbox" className="accent-[#138A63]" checked={!!obsDockConfig.bold} onChange={e=>updateObsDockConfig({bold:e.target.checked})}/> ضخیم</label>
                 <label className="inline-flex items-center gap-2">رنگ دلخواه <input type="color" className="w-10 h-9 rounded-lg bg-transparent cursor-pointer" value={obsDockConfig.accentColor} onChange={e=>updateObsDockConfig({accentColor:e.target.value})}/></label>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -162,7 +162,7 @@ export function DockBuilder({inDialog=false}:{inDialog?:boolean}) {
                     max={18}
                     value={obsDockConfig.fontSize}
                     onChange={(e) => updateObsDockConfig({ fontSize: Number(e.target.value) })}
-                    className="accent-[#F5B544] w-24"
+                    className="accent-[#138A63] w-24"
                   />
                   <span className="font-bold text-[var(--accent-ink)] tabular-nums">
                     {formatFaNumber(obsDockConfig.fontSize)}px

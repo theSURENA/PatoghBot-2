@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
 import './control.css';
 import './ui-system.css';
+import './jade-snow.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

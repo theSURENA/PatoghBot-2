@@ -14,9 +14,9 @@ const THEME_PACKS: Array<{
   accent: string;
   swatch: string;
 }> = [
-  { id: 'amber-glass', label: 'شیشه‌ی کهربایی', accent: '#F5B544', swatch: '#F5B544' },
+  { id: 'amber-glass', label: 'شیشه‌ی کهربایی', accent: '#138A63', swatch: '#138A63' },
   { id: 'purple-glass', label: 'بنفش آرام', accent: '#8B7CF6', swatch: '#8B7CF6' },
-  { id: 'minimal-dark', label: 'تیره مینیمال', accent: '#FFC966', swatch: '#1E1A2A' },
+  { id: 'minimal-dark', label: 'تیره مینیمال', accent: '#5FD3A8', swatch: '#1E1A2A' },
   { id: 'warm-light', label: 'روشن کرمی', accent: '#A36600', swatch: '#F3EFE6' },
 ];
 
@@ -121,7 +121,7 @@ export function WidgetsPage() {
                   setConfirmRegen(false);
                 }}
                 className={`text-right glass-card p-3.5 space-y-2.5 transition-all ${
-                  isSelected ? 'border-[#F5B544] shadow-[0_0_24px_-10px_rgba(245,181,68,0.55)]' : ''
+                  isSelected ? 'border-[#138A63] shadow-[0_0_24px_-10px_rgba(19,138,99,0.55)]' : ''
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -170,7 +170,7 @@ export function WidgetsPage() {
               className="relative aspect-video rounded-[20px] overflow-hidden border border-[var(--border-strong)] select-none"
               style={{
                 background:
-                  'radial-gradient(circle at 20% 25%, rgba(245,181,68,0.16), transparent 45%), radial-gradient(circle at 80% 75%, rgba(139,124,246,0.2), transparent 52%), #0F0C18',
+                  'radial-gradient(circle at 20% 25%, rgba(19,138,99,0.16), transparent 45%), radial-gradient(circle at 80% 75%, rgba(139,124,246,0.2), transparent 52%), #0F0C18',
               }}
             >
               <div className="absolute top-3 right-3 text-[10px] text-white/45">
@@ -236,7 +236,7 @@ export function WidgetsPage() {
                   onChange={(e) =>
                     updateWidget(selected.id, { glassOpacity: Number(e.target.value) })
                   }
-                  className="w-full accent-[#F5B544]"
+                  className="w-full accent-[#138A63]"
                 />
               </div>
 
@@ -250,7 +250,7 @@ export function WidgetsPage() {
                   max={32}
                   value={selected.blurPx}
                   onChange={(e) => updateWidget(selected.id, { blurPx: Number(e.target.value) })}
-                  className="w-full accent-[#F5B544]"
+                  className="w-full accent-[#138A63]"
                 />
               </div>
 
@@ -264,7 +264,7 @@ export function WidgetsPage() {
                   max={32}
                   value={selected.radius}
                   onChange={(e) => updateWidget(selected.id, { radius: Number(e.target.value) })}
-                  className="w-full accent-[#F5B544]"
+                  className="w-full accent-[#138A63]"
                 />
               </div>
 
@@ -278,7 +278,7 @@ export function WidgetsPage() {
                   max={22}
                   value={selected.fontSize}
                   onChange={(e) => updateWidget(selected.id, { fontSize: Number(e.target.value) })}
-                  className="w-full accent-[#F5B544]"
+                  className="w-full accent-[#138A63]"
                 />
               </div>
             </div>
@@ -333,7 +333,7 @@ export function WidgetsPage() {
                 <button
                   type="button"
                   onClick={() => setConfirmRegen(true)}
-                  className="text-[11px] text-[var(--text-muted)] hover:text-[#F5B544] inline-flex items-center gap-1"
+                  className="text-[11px] text-[var(--text-muted)] hover:text-[#138A63] inline-flex items-center gap-1"
                 >
                   <RefreshCw className="w-3 h-3" />
                   تولید توکن جدید (در صورت لو رفتن لینک)

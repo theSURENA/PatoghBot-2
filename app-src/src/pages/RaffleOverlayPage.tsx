@@ -6,9 +6,9 @@ import { formatFaNumber } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
 
 const WHEEL_COLORS = [
-  '#F5B544',
+  '#138A63',
   '#8B7CF6',
-  '#FFC966',
+  '#5FD3A8',
   '#34D399',
   '#F97316',
   '#60A5FA',
@@ -83,13 +83,13 @@ export function RouletteWheelVisual({
         aria-hidden="true"
       >
         <div
-          className="w-0 h-0 border-l-[12px] border-l-transparent border-r-[12px] border-r-transparent border-t-[22px] border-t-[#FFC966] drop-shadow-[0_4px_10px_rgba(245,181,68,0.8)]"
+          className="w-0 h-0 border-l-[12px] border-l-transparent border-r-[12px] border-r-transparent border-t-[22px] border-t-[#5FD3A8] drop-shadow-[0_4px_10px_rgba(19,138,99,0.8)]"
         />
       </div>
 
       {/* Outer Ambient Ring */}
       <div
-        className={`relative rounded-full p-2.5 aspect-square bg-gradient-to-br from-[#F5B544]/35 via-[#1A1206]/90 to-[#8B7CF6]/35 border border-[#F5B544]/45 shadow-[0_0_55px_rgba(245,181,68,0.22)] ${spinning ? 'animate-pulse shadow-[0_0_85px_rgba(245,181,68,0.45)]' : ''}`}
+        className={`relative rounded-full p-2.5 aspect-square bg-gradient-to-br from-[#138A63]/35 via-[#1A1206]/90 to-[#8B7CF6]/35 border border-[#138A63]/45 shadow-[0_0_55px_rgba(19,138,99,0.22)] ${spinning ? 'animate-pulse shadow-[0_0_85px_rgba(19,138,99,0.45)]' : ''}`}
         style={{ width: `min(100%, ${sizePx + 20}px)` }}
       >
         <svg
@@ -140,13 +140,13 @@ export function RouletteWheelVisual({
             cy="150"
             r="34"
             fill="#14101d"
-            stroke="#FFC966"
+            stroke="#5FD3A8"
             strokeWidth="3.5"
           />
           <text
             x="150"
             y="151"
-            fill="#FFC966"
+            fill="#5FD3A8"
             fontSize="11"
             fontWeight="900"
             textAnchor="middle"
@@ -158,8 +158,8 @@ export function RouletteWheelVisual({
       </div>
 
       {winner && (
-        <div className="mt-4 px-5 py-3 rounded-2xl bg-[#1A1206]/90 border border-[#F5B544]/55 text-center shadow-[0_0_32px_rgba(245,181,68,0.28)]">
-          <div className="text-[11px] text-[#FFC966] font-bold inline-flex items-center gap-1.5">
+        <div className="mt-4 px-5 py-3 rounded-2xl bg-[#1A1206]/90 border border-[#138A63]/55 text-center shadow-[0_0_32px_rgba(19,138,99,0.28)]">
+          <div className="text-[11px] text-[#5FD3A8] font-bold inline-flex items-center gap-1.5">
             <Trophy className="w-3.5 h-3.5" />
             برنده‌ی قرعه‌کشی روی صحنه
           </div>
@@ -258,7 +258,7 @@ export function RaffleOverlayPage() {
         </button>
       )}
 
-      <div className="glass-card p-6 sm:p-8 max-w-md w-full text-center border-[#F5B544]/35">
+      <div className="glass-card p-6 sm:p-8 max-w-md w-full text-center border-[#138A63]/35">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] text-xs font-bold mb-3">
           <Sparkles className="w-3.5 h-3.5" />
           گردونه شانس زنده‌ی پاتوق
