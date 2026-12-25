@@ -33,8 +33,6 @@ export function StudioDesk() {
       <p>چت رو مدیریت کن، دونیت‌ها رو ببین و همون‌جا برای بیننده‌هات قرعه‌کشی کن.</p>
       <div className="pb-cta">
         <button className="lp-cta" onClick={()=>setPage(hasActiveSession?'cockpit':'login')}>{hasActiveSession?'رفتن به اتاق کنترل':'ورود به پاتوق‌بات'}<ArrowLeft/></button>
-        <button onClick={()=>hasActiveSession?document.getElementById('lp-preview')?.scrollIntoView({block:'start'}):enterDemoMode('cockpit')}>
-          {hasActiveSession?'پیش‌نمایش':'نسخهٔ نمایشی'}<CirclePlay/></button>
       </div>
     </div>
     <div className="pb-illustration" ref={art}>
