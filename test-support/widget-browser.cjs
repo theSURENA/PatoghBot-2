@@ -72,6 +72,8 @@ test(
     const studio = page.locator('.widget-studio');
     const preview = studio.frameLocator('iframe').locator('strong');
     const button = (name) => studio.getByRole('button', { name, exact: true });
+    const mode = (name) => studio.getByRole('tablist', { name: 'تنظیمات ویجت' })
+      .getByRole('tab', { name, exact: true });
     const shot = async (name) => {
       if (!process.env.WIDGET_SHOTS) return;
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -102,7 +104,7 @@ test(
     await button('تست روی استریم').click();
     await source.locator('b').waitFor();
     assert.equal(await source.locator('b').innerText(), 'TEST');
-    await button('داده').click();
+    await mode('داده').click();
     const input = studio.getByLabel('عنوان پیام');
     const title = 'درود به پاتوق';
     await input.fill(title);
@@ -112,20 +114,20 @@ test(
     await source.locator('strong').filter({ hasText: title }).waitFor();
     await page.getByText('ذخیره شد و از سرور بازخوانی شد.').waitFor();
     await page.reload();
-    await button('داده').click();
+    await mode('داده').click();
     assert.equal(await input.inputValue(), title);
     await page.setViewportSize({ width: 390, height: 844 });
-    await button('ظاهر').click();
+    await mode('ظاهر').click();
     await shot('mobile');
     await button('تست در پیش‌نمایش').click();
     await studio.frameLocator('iframe').locator('b').waitFor();
     await button('تست روی استریم').click();
     await source.locator('b').waitFor();
-    await button('تست').click();
+    await mode('تست').click();
     await button('رد کردن').click();
     await source.locator('b').waitFor({ state: 'hidden' });
     for (const tab of ['ظاهر', 'رفتار', 'تست', 'داده']) {
-      await button(tab).click();
+      await mode(tab).click();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     }
     failSave = true;
@@ -135,7 +137,7 @@ test(
     assert.equal(await input.inputValue(), 'خوش آمدید');
     failSave = false;
     await page.reload();
-    await button('داده').click();
+    await mode('داده').click();
     assert.equal(await input.inputValue(), 'خوش آمدید');
     await button('تلاش مجدد').click();
     await source.locator('strong').filter({ hasText: 'خوش آمدید' }).waitFor();
@@ -154,11 +156,11 @@ test(
     const second = await link();
     await source.goto(second);
     await source.locator('strong').filter({ hasText: 'خوش آمدید' }).waitFor();
-    await button('داده').click();
+    await mode('داده').click();
     await input.fill('');
     await studio.getByLabel('زیرنویس', { exact: true }).fill('');
     await preview.filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
-    await button('رفتار').click();
+    await mode('رفتار').click();
     await studio.getByRole('switch', { name: 'حالت سبک' }).click();
     await button('ذخیرهٔ تغییرات').click();
     await source.locator('main.static strong').filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
@@ -376,7 +378,7 @@ test(
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(originPath + kind);
         await page.reload();
-        await button('داده').click();
+        await mode('داده').click();
         assert.equal(await studio.getByLabel('عنوان پیام').inputValue(), config.title, kind);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         assert.equal(overflow, 0, kind);
