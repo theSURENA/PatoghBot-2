@@ -162,7 +162,7 @@ function AppRouter() {
   return (
     <>
       {!isStandaloneOverlay && <AuroraBackdrop />}
-      <SnowAtmosphere /><YaldaAtmosphere />
+      {page === 'landing' && <SnowAtmosphere />}<YaldaAtmosphere />
       <CommandPalette />
       <ToastViewport />
       <MiniPlayer />

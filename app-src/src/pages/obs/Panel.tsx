@@ -177,7 +177,7 @@ export default function Panel() {
   ];
 
   return (
-    <div className="studio-home space-y-5">
+    <div className="studio-home ob-obs space-y-5">
       <div className="pb-toolbar">
         <p className="pb-intro">
           {demo
@@ -197,8 +197,8 @@ export default function Panel() {
       {error && !demo && <p role="alert" className="glass-panel px-4 py-3 text-sm">{error}</p>}
       {feedback && <p role="status" className="text-xs text-[var(--text-secondary)]">{feedback}</p>}
 
-      <div className="grid lg:grid-cols-5 gap-4">
-        <GlassCard className="lg:col-span-3 space-y-3">
+      <div className="ob-console" data-controls={!!i||demo}>
+        <GlassCard className="ob-health space-y-3">
           <div className="pb-card-head"><h3><Activity className="w-4 h-4" /> سلامت استریم</h3></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {health.map(([name, value, Icon]) => (
@@ -219,21 +219,19 @@ export default function Panel() {
             {m?.render != null || m?.encoder != null ? ` فریم ردشدهٔ رندر ${fmt(m?.render)} · انکودر ${fmt(m?.encoder)}.` : ''}
           </small>
         </GlassCard>
-        <GlassCard className="lg:col-span-2 space-y-3">
+        <GlassCard className="ob-view space-y-3">
           <div className="pb-card-head">
             <h3><Camera className="w-4 h-4" /> پیش‌نمایش صحنه</h3>
             <GlassButton disabled={!connected} onClick={() => setShotOn(!shotOn)}>{shotOn ? 'توقف پیش‌نمایش' : 'پیش‌نمایش زنده'}</GlassButton>
           </div>
-          {shot
+          {demo ? <img src="/app/studio-lake.webp" alt="تصویر نمونهٔ بازی" className="ob-demo-scene"/> : shot
             ? <img src={shot} alt="پیش‌نمایش صحنهٔ فعلی OBS" className="w-full rounded-[14px] border border-[var(--border-subtle)]" />
             : <div className="rounded-[14px] border border-dashed border-[var(--border-subtle)] aspect-video grid place-items-center text-xs text-[var(--text-muted)] px-4 text-center">
-                {connected ? 'در حال گرفتن تصویر صحنه…' : 'بعد از اتصال OBS، تصویر صحنهٔ فعلی اینجا دیده می‌شود.'}
+                {!shotOn ? 'پیش‌نمایش متوقف است.' : connected ? 'در حال گرفتن تصویر صحنه…' : 'بعد از اتصال OBS، تصویر صحنهٔ فعلی اینجا دیده می‌شود.'}
               </div>}
           {i?.scene && <small className="pb-card-sub block">روی آنتن: <bdi>{i.scene}</bdi>{i.studio && i.preview ? <> · پیش‌نمایش: <bdi>{i.preview}</bdi></> : null}</small>}
         </GlassCard>
-      </div>
-
-      <GlassCard className="space-y-4">
+      <GlassCard className="ob-link space-y-4">
         <div className="pb-card-head"><h3><Link2 className="w-4 h-4" /> اتصال به OBS</h3></div>
         <ol className="grid sm:grid-cols-3 gap-3 text-xs leading-6 text-[var(--text-secondary)]">
           <li className="glass-panel p-3"><strong className="text-[var(--text-primary)]">۱. در OBS</strong><br />از منوی Tools گزینهٔ WebSocket Server Settings را باز کنید، Enable را بزنید و رمز را نگه دارید. درگاه پیش‌فرض 4455 است.</li>
@@ -241,7 +239,7 @@ export default function Panel() {
           <li className="glass-panel p-3"><strong className="text-[var(--text-primary)]">۳. رمز OBS</strong><br />رمز را فقط در همان برگه بزنید و برگه را باز نگه دارید؛ بعد از اینجا یا گوشی کنترل کنید. رمز روی سرور ذخیره نمی‌شود.</li>
         </ol>
         <div className="flex flex-wrap gap-2">
-          <AmberButton disabled={busy || demo} onClick={() => makeLink(true)}>{connected ? 'ساخت لینک تازه و باز کردن رابط' : 'اتصال در همین مرورگر'}</AmberButton>
+          <AmberButton aria-busy={busy && !connected} disabled={busy || demo} onClick={() => makeLink(true)}>{connected ? 'ساخت لینک تازه و باز کردن رابط' : 'اتصال در همین مرورگر'}</AmberButton>
           <GlassButton disabled={busy || demo} onClick={() => makeLink(false)}>ساخت لینک برای رایانهٔ OBS</GlassButton>
           <GlassButton disabled={demo} onClick={() => refresh(true)}><RefreshCw className="w-4 h-4" /> بازخوانی وضعیت</GlassButton>
         </div>
@@ -255,9 +253,10 @@ export default function Panel() {
         <small className="pb-card-sub block">لینک و رمز را روی استریم نمایش ندهید؛ ساخت لینک تازه، لینک و اتصال قبلی را باطل می‌کند.</small>
       </GlassCard>
 
+      {demo && <SampleMixer/>}
       {i && (
         <>
-          <GlassCard className="space-y-3">
+          <GlassCard className="ob-controls space-y-3">
             <div className="pb-card-head"><h3><Clapperboard className="w-4 h-4" /> پخش و ضبط</h3></div>
             <div className="flex flex-wrap gap-2">
               {m && <>
@@ -273,7 +272,7 @@ export default function Panel() {
             </div>
           </GlassCard>
 
-          <GlassCard className="space-y-3">
+          <GlassCard className="ob-scenes space-y-3">
             <div className="pb-card-head"><h3><Layers className="w-4 h-4" /> صحنه‌ها</h3></div>
             <div className="pb-segmented" role="group" aria-label="صحنه‌ها">
               {i.scenes.map((scene: string) => {
@@ -319,7 +318,7 @@ export default function Panel() {
             )}
           </GlassCard>
 
-          <GlassCard className="space-y-3">
+          <GlassCard className="ob-add space-y-3">
             <div className="pb-card-head"><h3><Sparkles className="w-4 h-4" /> افزودن ویجت پاتوق به OBS</h3></div>
             <div className="flex flex-wrap items-center gap-2">
               <label className="text-xs flex items-center gap-2">صحنهٔ مقصد
@@ -344,7 +343,7 @@ export default function Panel() {
             <small className="pb-card-sub block">ویجت با اندازهٔ 1920×1080 به‌صورت Browser Source اضافه می‌شود؛ جایش را در OBS تنظیم کنید. افزودن دوباره، لینک قبلی همان ویجت را باطل می‌کند.</small>
           </GlassCard>
 
-          <GlassCard className="space-y-3">
+          <GlassCard className="ob-mixer space-y-3">
             <div className="pb-card-head"><h3><Volume2 className="w-4 h-4" /> منابع صحنه و میکسر</h3></div>
             <div className="space-y-2">
               {[...i.items, ...i.mixer].map((s: any) => (
@@ -356,8 +355,8 @@ export default function Panel() {
                   </>}
                   {s.mute != null && btn(s.mute ? 'وصل صدا' : 'قطع صدا', 'mute', { source: s.name, on: !s.mute }, false, !!s.mute)}
                   {s.volume != null && (
-                    <label className="text-xs flex items-center gap-2">صدا · {fmt(s.volume)}٪
-                      <input key={s.volume} type="range" defaultValue={s.volume} aria-label={`صدای ${s.name}`}
+                    <label className="ob-channel text-xs">صدا · {fmt(s.volume)}٪
+                      <VolumeTrack value={s.mute?0:s.volume}/><input key={s.volume} type="range" defaultValue={s.volume} aria-label={`صدای ${s.name}`}
                         onPointerUp={(e) => send({ type: 'volume', source: s.name, volume: +e.currentTarget.value })}
                         onKeyUp={(e) => { if (e.key.startsWith('Arrow')) send({ type: 'volume', source: s.name, volume: +e.currentTarget.value }); }} />
                     </label>
@@ -377,9 +376,32 @@ export default function Panel() {
         </>
       )}
 
+      </div>
       {!i && connected && !demo && (
         <GlassCard><SurfaceState compact kind="loading" title="OBS متصل است؛ در حال خواندن صحنه‌ها و منابع…" /></GlassCard>
       )}
     </div>
   );
+}
+
+function VolumeTrack({value}:{value:number}){
+  return <span className="ob-volume" aria-hidden="true"><i style={{width:Math.min(100,Math.max(value,0))+'%'}}/></span>
+}
+
+function SampleMixer(){
+  const [levels,setLevels]=useState([78,52,36]);
+  const [mute,setMute]=useState([false,false,false]);
+  return <GlassCard className="ob-mixer space-y-3">
+    <div className="pb-card-head"><h3><Volume2 size={18}/>میکسر صدا</h3><StatusBadge>تمرینی</StatusBadge></div>
+    {['میکروفن','صدای بازی','موسیقی'].map((label,j)=><div className="glass-panel p-3" key={label}>
+      <div className="flex items-center justify-between">
+        <b>{label} · {fmt(levels[j])}٪</b>
+        <GlassButton aria-pressed={mute[j]} onClick={()=>setMute(a=>a.map((v,k)=>j===k?!v:v))}>{mute[j]?'وصل صدا':'قطع صدا'}</GlassButton>
+      </div>
+      <label className="ob-channel"><VolumeTrack value={mute[j]?0:levels[j]}/>
+        <input type="range" aria-label={label} value={levels[j]} onChange={e=>{const next=+e.target.value;setLevels(a=>a.map((v,k)=>j===k?next:v))}}/>
+      </label>
+    </div>)}
+    <small>این نمونه فقط داخل پنل تغییر می‌کند و فرمانی برای OBS نمی‌فرستد.</small>
+  </GlassCard>
 }

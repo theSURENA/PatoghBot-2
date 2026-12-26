@@ -1,10 +1,5 @@
 /* Studio surfaces share contrast, spacing and focus. OBS keeps its own palettes. */
-.dark .studio-shell,.dark .studio-admin,.dark .studio-home{
- --bg-canvas:#0c0a12;--bg-surface-solid:#17151f;--bg-elevated:#25222e;
- --glass-bg:#191721ed;--glass-border:#ffffff19;
- --text-primary:#f7f5f0;--text-secondary:#d1cdd7;--text-muted:#aea8b7;--accent-ink:#ffc360;
-}
-.studio-shell,.studio-admin{isolation:isolate;background:radial-gradient(ellipse at 9% 2%,#8b7cf60a,transparent 42%),var(--bg-canvas)}
+.studio-shell,.studio-admin{isolation:isolate}
 .studio-shell :is(main,section,article,.glass-card,.studio-chat),.studio-admin :is(section,article,.glass-card){min-width:0}
 :is(.studio-shell,.studio-admin,.studio-dock,.studio-mini) :is(a,button,input,select,textarea,summary):focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 :is(.studio-shell,.studio-admin,.studio-mini) button:not(:disabled){cursor:pointer;touch-action:manipulation}
@@ -19,9 +14,7 @@
 .studio-sidebar nav [aria-current=page]:after{position:absolute;content:'';inset:24% 2px 24% auto;width:3px;background:var(--accent);border-radius:2px;box-shadow:0 0 12px var(--accent)}
 .studio-shell .studio-bar h1{font-size:clamp(17px,2vw,26px);line-height:1.5}
 .studio-shell .studio-bar{border-radius:18px;min-width:0}
-.dark .studio-shell .studio-bar{background:#0c0a12e8;box-shadow:none;border-color:transparent}
 .studio-shell header:has(.studio-bar){background:linear-gradient(var(--bg-canvas) 60%,transparent)}
-.dark :is(.studio-content,.studio-admin) .glass-card{background:linear-gradient(145deg,#1d1a25,#15141df7);border:1px solid #ffffff19;box-shadow:inset 0 1px #ffffff04,0 10px 35px #06040d1e}
 :is(.studio-content,.studio-admin) .glass-card{border-radius:21px}
 .studio-content :is(h2,h3){line-height:1.6}
 .studio-content .glass-card input:not([type=range],[type=checkbox],[type=radio],[type=color]),.studio-content select{min-height:40px}

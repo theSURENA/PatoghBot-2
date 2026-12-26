@@ -11,6 +11,7 @@ import { KICK_OAUTH_START_URL } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
 import { GlassButton, GlassCard, SegmentedTabs } from '../components/ui/GlassPrimitives';
 import { PatoghLogo } from '../components/ui/PatoghLogo';
+import { LoadingBars } from '../components/ui/SurfaceState';
 import { QrLogin } from '../components/QrLogin';
 
 type LoginTab = 'streamer' | 'qr';
@@ -28,6 +29,14 @@ export function KickLogo({ className = 'w-5 h-5' }: { className?: string }) {
 
 export function LoginPage() {
   const { setPage, theme, toggleTheme, enterDemoMode } = usePatogh();
+  const [leaving,start] = useState(false);
+  React.useEffect(()=>{
+    if(!leaving) return;
+    const clear=()=>start(false);
+    const id=window.setTimeout(clear,12000);
+    window.addEventListener('pageshow',clear);
+    return ()=>{window.clearTimeout(id);window.removeEventListener('pageshow',clear)};
+  },[leaving]);
   const [tab, setTab] = useState<LoginTab>('streamer');
   const params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
   const code = params.get('code') || '';
@@ -45,7 +54,7 @@ export function LoginPage() {
           بازگشت به صفحه اصلی
         </button>
 
-        <PatoghLogo showBeta size="md" />
+        <span aria-hidden="true"/>
 
         <button
           type="button"
@@ -60,6 +69,7 @@ export function LoginPage() {
       {/* Main Login Hub */}
       <main className="max-w-xl w-full mx-auto my-8 space-y-5">
         <div className="text-center space-y-2">
+          <div className="ob-seal"><PatoghLogo size="lg"/></div>
           <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)]">
             ورود به پاتوق‌بات
           </h1>
@@ -102,11 +112,17 @@ export function LoginPage() {
 
               <a
                 href={KICK_OAUTH_START_URL}
+                aria-busy={leaving}
+                onClick={e=>{
+                  if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+                  if(leaving)e.preventDefault();
+                  else start(true);
+                }}
                 className="amber-cta w-full min-h-[46px] px-5 py-3 rounded-full font-bold text-sm inline-flex items-center justify-center gap-2"
               >
-                <KickLogo />
-                ادامه با حساب کانال
-                <ExternalLink className="w-4 h-4" />
+                {leaving?<><LoadingBars/>در حال اتصال به حساب…</>:<>
+                  <KickLogo /> ادامه با حساب کانال <ExternalLink className="w-4 h-4" />
+                </>}
               </a>
             </div>
           )}

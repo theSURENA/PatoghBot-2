@@ -538,7 +538,8 @@ test('real control pages persist automations, mask inputs and open each dock gui
   await page.getByText('باز کردن صف بازی',{exact:true}).click();
   await page.getByText('بستن ورودی صف',{exact:true}).waitFor();
   await visit('raffle');
-  await page.getByText('＋ افزودن گزینه',{exact:true}).click();
+  await page.getByRole('tab',{name:'نظرسنجی',exact:true}).click();
+  await page.getByRole('button',{name:'افزودن گزینه',exact:true}).click();
   assert.equal(await page.getByPlaceholder(/^گزینه /).count(),4);
   await visit('dock');
   for (const tool of ['OBS','Meld Studio']){
@@ -619,7 +620,8 @@ test('song requests persist across reload, site player advances on audio end and
   await page.getByText('آهنگ اول',{exact:true}).waitFor();
   assert.equal(await page.locator('video,iframe[title*="یوتیوب"]').count(),0);
   await page.getByLabel('جلو بردن').last().click();
-  await page.waitForFunction(()=>document.querySelector('.music-track')?.textContent.includes('سوم'));
+  const upcoming = page.locator('.glass-panel').filter({has:page.getByRole('button',{name:'حذف از صف'})});
+  await upcoming.first().getByText('آهنگ سوم',{exact:true}).waitFor();
   await page.getByLabel('حذف از صف').first().click();
   await page.getByText('آهنگ سوم',{exact:true}).first().waitFor({state:'hidden'});
   await page.reload();

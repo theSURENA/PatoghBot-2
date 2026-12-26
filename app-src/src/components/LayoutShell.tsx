@@ -190,6 +190,16 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   const unreadCount = notifications.filter((n) => !n.read).length;
   const hasBotError = !connections.kickConnected || !connections.botIsMod;
 
+  const navRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    const rail=navRef.current;
+    const item=rail?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!rail || !item) return;
+    const a=rail.getBoundingClientRect(), b=item.getBoundingClientRect();
+    if (b.top<a.top || b.bottom>a.bottom)
+      rail.scrollTop+=b.top-a.top-(a.height-b.height)/2;
+  },[page,collapsed]);
+
   const renderNavGroups = (isCompact: boolean, isMobile = false) => (
     <>
       {SIDEBAR_NAV_GROUPS.map((group, groupIdx) => (
@@ -231,7 +241,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                   <Icon className="w-4 h-4 shrink-0 relative z-10" />
                   {!isCompact && (
                     <>
-                      <span className="truncate relative z-10">{item.label}</span>
+                      <span className="ob-label truncate relative z-10">{item.label}</span>
                     </>
                   )}
                 </button>
@@ -246,7 +256,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="studio-shell min-h-screen flex flex-col lg:flex-row" data-page={page}>
       {/* Right Collapsible Grouped RTL Sidebar */}
-      <aside
+      <aside data-compact={collapsed}
         className={`studio-sidebar hidden lg:flex lg:shrink-0 lg:flex-col lg:sticky lg:top-0 lg:h-screen border-l border-[var(--border-subtle)] bg-[var(--bg-glass)] z-30 ${
           collapsed ? 'lg:w-[70px]' : 'lg:w-[244px]'
         }`}
@@ -264,7 +274,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               className="focus:outline-none min-w-0"
               aria-label="بازگشت به صفحه‌ی اصلی"
             >
-              <PatoghLogo showBeta size="sm" />
+              <PatoghLogo size="sm" />
             </button>
           )}
           <button
@@ -282,7 +292,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin">
+        <nav ref={navRef} className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin">
           {renderNavGroups(collapsed, false)}
           {yaldaEnabled && (
             <div className="pt-2 mt-2 border-t border-[var(--border-subtle)]/70">
@@ -467,7 +477,13 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 </button>
               )}
 
+              {page==='dashboard'&&<button className="amber-cta hidden lg:flex items-center gap-2 px-4 py-2" onClick={()=>setPage('cockpit')}><Radio size={18}/> اتاق کنترل</button>}
               <SectionHelpButton />
+              <button type="button" className="hidden lg:inline-flex glass-btn items-center justify-center"
+                title="پشتیبانی هوشمند" aria-label="پشتیبانی هوشمند پاتوق‌بات"
+                onClick={() => setSupportChatOpen(true)}>
+                <MessageSquare size={17} />
+              </button>
 
               <button
                 type="button"
@@ -477,7 +493,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 aria-label="جستجوی سریع"
               >
                 <Command className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
-                <span className="hidden md:inline">جستجو</span>
+                <span className="hidden md:inline">جستجو در پنل</span>
                 <span
                   dir="ltr"
                   className="hidden sm:inline font-mono text-[10px] text-[var(--text-muted)]"
@@ -668,7 +684,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 className="w-72 max-w-[84vw] h-full bg-[var(--bg-canvas)] border-l border-[var(--border-subtle)] p-3.5 flex flex-col shadow-2xl"
               >
                 <div className="flex items-center justify-between pb-3 mb-2 border-b border-[var(--border-subtle)]">
-                  <PatoghLogo showBeta size="sm" />
+                  <PatoghLogo size="sm" />
                   <button
                     type="button"
                     aria-label="بستن منو"
@@ -725,8 +741,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
             {children}
           </motion.div>
           <footer className="max-w-7xl mx-auto mt-8 pt-4 border-t border-[var(--border-subtle)] text-center text-[11px] text-[var(--text-muted)]">
-            © {new Date().getFullYear().toLocaleString('fa-IR', { useGrouping: false })} تیم پاتوق‌بات (PatoghBot Team)
-            (PatoghBot Team) · همهٔ حقوق محفوظ است.
+            © {new Date().getFullYear().toLocaleString('fa-IR', { useGrouping: false })} تیم پاتوق‌بات (PatoghBot Team) · همهٔ حقوق محفوظ است.
           </footer>
         </main>
         <OnboardingTour />

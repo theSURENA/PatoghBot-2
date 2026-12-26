@@ -1,3 +1,4 @@
+import {TimerPreview} from '../components/Obsidian';
 import React, { useState } from 'react';
 import { Check, Clock, Pencil, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -73,7 +74,7 @@ const SUGGESTED_TIMERS: SuggestedTimer[] = [
 
 export function TimersPage() {
   const [saving, setSaving] = useState(false);
-  const { timers, addTimer, updateTimer, toggleTimer, deleteTimer } = usePatogh();
+  const { streamMeta, timers, addTimer, updateTimer, toggleTimer, deleteTimer } = usePatogh();
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const [intervalMinutes, setIntervalMinutes] = useState(15);
@@ -98,17 +99,14 @@ export function TimersPage() {
     e.preventDefault();
     if (saving) return;
     setSaving(true);
-    const saved = await addTimer({
-      name,
-      message,
-      intervalMinutes,
-      minMessages,
-      enabled: true,
-    });
-    setSaving(false);
-    if (!saved) return;
-    setName('');
-    setMessage('');
+    try {
+      const saved = await addTimer({name, message, intervalMinutes, minMessages, enabled: true});
+      if (!saved) return;
+      setName('');
+      setMessage('');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleEnableSuggested = async (preset: (typeof SUGGESTED_TIMERS)[number]) => {
@@ -132,6 +130,9 @@ export function TimersPage() {
   };
 
   const handleSaveEdit = async (id: string) => {
+    if(saving)return;
+    setSaving(true);
+    try {
     if (!await updateTimer(id, {
       liveOnly: editDraft.liveOnly, name: editDraft.name.trim(),
       message: editDraft.message.trim(),
@@ -139,10 +140,12 @@ export function TimersPage() {
       minMessages: Math.max(0, editDraft.minMessages),
     })) return;
     setEditingId(null);
+    } finally {setSaving(false)}
   };
 
   return (
-    <div className="space-y-5">
+    <div className="ob-timers space-y-5">
+      <TimerPreview timers={timers} live={streamMeta.isLive}/>
       <div className="pb-toolbar">
         <SegmentedTabs layoutId="timers-filter" ariaLabel="فیلتر تایمرها" value={filter} onChange={setFilter}
           items={[
@@ -182,11 +185,11 @@ export function TimersPage() {
               const isEditing = editingId === tm.id;
               return (
                 <div
-                  key={tm.id}
-                  className="glass-panel p-3.5 space-y-3"
+                  key={tm.id} data-picked={isEditing}
+                  className="ob-timer-row glass-panel p-3.5 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
+                    <Clock aria-hidden size={20}/><div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-bold text-[var(--text-primary)]">{tm.name}</span>
                         <StatusBadge tone="accent">هر {formatFaNumber(tm.intervalMinutes)} دقیقه</StatusBadge>
@@ -200,7 +203,7 @@ export function TimersPage() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => (isEditing ? setEditingId(null) : startEdit(tm))}
+                        disabled={saving} onClick={() => (isEditing ? setEditingId(null) : startEdit(tm))}
                         className="pb-icon-btn"
                         title="ویرایش تایمر"
                         aria-label={`ویرایش ${tm.name}`}
@@ -213,7 +216,7 @@ export function TimersPage() {
                         label={`تغییر وضعیت ${tm.name}`}
                       />
                       <button
-                        type="button"
+                        type="button" disabled={saving}
                         onClick={() => void deleteTimer(tm.id)}
                         className="pb-icon-btn" data-tone="danger" aria-label={`حذف ${tm.name}`}
                         title="حذف تایمر"
@@ -222,18 +225,25 @@ export function TimersPage() {
                       </button>
                     </div>
                   </div>
-
-                  {isEditing && (
-                    <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5 text-xs">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </GlassCard>
+      <GlassCard className="ob-inspector lg:col-span-5 space-y-4">
+        {editingId && timers.some(t=>t.id===editingId)?<>
+          <div className="pb-card-head"><h3><Pencil size={18}/>ویرایش تایمر</h3></div>
+          <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2.5 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <input
                           type="text" maxLength={80}
-                          value={editDraft.name}
+                          key={editingId} autoFocus aria-label="عنوان تایمر" value={editDraft.name}
                           onChange={(e) =>
                             setEditDraft((p) => ({ ...p, name: e.target.value }))
                           }
                           placeholder="عنوان تایمر"
-                          className="glass-input px-3 py-1.5 sm:col-span-1"
+                          className="glass-input px-3 py-1.5 sm:col-span-2"
                         />
                         <div className="flex items-center gap-1.5">
                           <span className="text-[11px] text-[var(--text-muted)] shrink-0">بازه:</span>
@@ -241,7 +251,7 @@ export function TimersPage() {
                             type="number"
                             min={1}
                             max={1440}
-                            value={editDraft.intervalMinutes}
+                            aria-label="بازه به دقیقه" value={editDraft.intervalMinutes}
                             onChange={(e) =>
                               setEditDraft((p) => ({
                                 ...p,
@@ -257,7 +267,7 @@ export function TimersPage() {
                             type="number"
                             min={0}
                             max={10000}
-                            value={editDraft.minMessages}
+                            aria-label="حداقل پیام" value={editDraft.minMessages}
                             onChange={(e) =>
                               setEditDraft((p) => ({
                                 ...p,
@@ -272,36 +282,29 @@ export function TimersPage() {
                         onChange={e => setEditDraft({...editDraft,liveOnly:e.target.checked})}/>فقط هنگام پخش زنده</label>
                       <textarea maxLength={500}
                         rows={2}
-                        value={editDraft.message}
+                        aria-label="متن تایمر" value={editDraft.message}
                         onChange={(e) =>
                           setEditDraft((p) => ({ ...p, message: e.target.value }))
                         }
                         className="glass-input w-full px-3 py-1.5"
                       />
                       <div className="flex gap-2">
-                        <AmberButton
-                          onClick={() => void handleSaveEdit(tm.id)}
+                        <AmberButton disabled={saving} aria-busy={saving}
+                          onClick={() => void handleSaveEdit(editingId)}
                           className="text-xs"
                         >
                           <Check className="w-3.5 h-3.5" />
                           ذخیره‌ی تغییرات تایمر
                         </AmberButton>
                         <GlassButton
-                          onClick={() => setEditingId(null)}
+                          disabled={saving} onClick={() => setEditingId(null)}
                           className="text-xs"
                         >
                           انصراف
                         </GlassButton>
                       </div>
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </GlassCard>
-      <GlassCard className="lg:col-span-5 space-y-4">
+        </>:<>
         <div className="pb-card-head">
           <h3><Plus className="w-4 h-4" /> افزودن تایمر خودکار چت</h3>
         </div>
@@ -377,6 +380,7 @@ export function TimersPage() {
             ایجاد تایمر جدید
           </AmberButton>
         </form>
+        </>}
       </GlassCard>
 
       </div>

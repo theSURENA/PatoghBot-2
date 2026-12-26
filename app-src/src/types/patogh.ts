@@ -115,6 +115,7 @@ export interface ChatTimer {
   minMessages: number;
   enabled: boolean;
   lastSent?: string;
+  lastSentAt?: number;
 }
 
 export interface LeaderboardUser {

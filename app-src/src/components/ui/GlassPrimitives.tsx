@@ -1,4 +1,5 @@
 import React from 'react';
+import {LoadingBars} from './SurfaceState';
 import { motion } from 'motion/react';
 import { Inbox } from 'lucide-react';
 import { formatFaNumber } from '../../utils/formatters';
@@ -27,6 +28,7 @@ export function AmberButton({
       className={`amber-cta min-h-[38px] px-4 py-2 rounded-full font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-45 disabled:pointer-events-none ${className}`.trim()}
       {...rest}
     >
+      {rest['aria-busy'] === true && <LoadingBars/>}
       {children}
     </button>
   );
@@ -44,6 +46,7 @@ export function GlassButton({
       className={`glass-btn min-h-[38px] px-3.5 py-2 rounded-full font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap disabled:opacity-45 disabled:pointer-events-none ${className}`.trim()}
       {...rest}
     >
+      {rest['aria-busy'] === true && <LoadingBars/>}
       {children}
     </button>
   );

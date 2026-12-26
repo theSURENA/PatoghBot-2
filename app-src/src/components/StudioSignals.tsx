@@ -1,3 +1,5 @@
+import {Gauge,Trace} from './Obsidian';
+import {AnimatedCounter} from './ui/AnimatedCounter';
 import React, {useEffect, useId, useMemo, useState} from 'react';
 import { Activity, ArrowLeft, ChartSpline, Eye, Gift, HeartHandshake, MessageSquare, Mic, Pencil, Radio, TrendingUp, Users } from 'lucide-react';
 import {usePatogh} from '../context/PatoghContext';
@@ -6,26 +8,26 @@ import {AmberButton} from './ui/GlassPrimitives';
 import type {ActivityDay,ChatMessage} from '../types/patogh';
 
 export function DashHeader(){
-  const {session,streamMeta,reports,peakViewers,setPage}=usePatogh();
+  const {streamMeta,reports,peakViewers}=usePatogh();
+  const days=reports.dailySeries.slice(-7);
   const values=[
-    [Eye,'بینندهٔ فعلی',streamMeta.isLive?fa(streamMeta.viewers):'آفلاین'],
-    [TrendingUp,'اوج این جلسه',peakViewers?fa(peakViewers):'—'],
-    [Users,'دنبال‌کننده',reports.today.followers==null?'—':fa(reports.today.followers)],
-    [MessageSquare,'فعال در چت',fa(reports.today.activeChatters)]
+    [Eye,'بینندهٔ فعلی',streamMeta.isLive?streamMeta.viewers:null,null],
+    [MessageSquare,'پیام‌های امروز',reports.today.messages,'messages'],
+    [Users,'دنبال‌کننده',reports.today.followers,'newFollowers']
   ] as const;
-  return <section className="pb-overview glass-card">
-    <div className="pb-overview-top"><h2>امروز در کانالت</h2><span data-live={streamMeta.isLive}>
-      {session.isDemo?'نسخهٔ نمایشی':streamMeta.isLive?'در حال پخش':'پخش متوقف است'}</span>
-      <AmberButton onClick={()=>setPage('cockpit')}>اتاق کنترل <ArrowLeft size={18}/></AmberButton>
-    </div>
-    <dl>{values.map(([Icon,label,val])=><div key={label}><dt><Icon size={18}/>{label}</dt><dd>{val}</dd></div>)}</dl>
-    <img alt="" src="/app/patogh-desk.webp" width="1402" height="1122"/>
-  </section>
+  return <dl className="ob-stats">{values.map(([Icon,label,val,key])=>
+    <div key={label} className="glass-card">
+      <dt><Icon size={19}/>{label}</dt>
+      <dd>{val==null?(key?'—':'آفلاین'):<AnimatedCounter value={val}/>}
+        {key? <Trace values={days.map(d=>d[key])}/>:<small>اوج جلسه · {peakViewers?fa(peakViewers):'—'}</small>}
+      </dd>
+    </div>)}</dl>
 }
 export function ActivityPlot({series}:{series:ActivityDay[]}){
   const [cursor,show]=useState<number|null>(null);
   const id=useId().replace(/:/g,'');
-  const rows=series.slice(-7);
+  const [period,choose]=useState(7);
+  const rows=series.slice(-period);
   if(!rows.length)return <section className="pb-plot glass-card"><h3>فعالیت چت</h3><p>با دریافت اولین گزارش، روند پیام‌ها اینجا نمایش داده می‌شه.</p></section>;
   const total=(key:'messages'|'commands')=>rows.reduce((n,d)=>n+d[key],0);
   const active=cursor===null?rows.length-1:Math.min(cursor,rows.length-1);
@@ -33,14 +35,19 @@ export function ActivityPlot({series}:{series:ActivityDay[]}){
   const x=(i:number)=>rows.length===1?300:10+i*580/(rows.length-1);
   const y=(v:number)=>190-v*170/max;
   return <section className="pb-plot glass-card">
-    <h3><ChartSpline/>فعالیت چت <small>{fa(rows.length)} روز اخیر</small></h3>
+    <h3><ChartSpline/>فعالیت چت
+      <div className="pb-segmented" role="group" aria-label="بازهٔ فعالیت">{[3,7,30].filter(n=>n<=7||series.length>7).map(n=>
+        <button key={n} aria-pressed={period===n} onClick={()=>{choose(n);show(null)}}>{fa(n)} روز</button>)}</div></h3>
     <div className="pb-legends"><span>پیام‌ها <b>{fa(total('messages'))}</b></span><span>دستورها <b>{fa(total('commands'))}</b></span></div>
-    <div className="pb-graph" dir="ltr">
+    <div className="pb-graph" key={period} dir="ltr" onPointerMove={e=>{
+        const rect=e.currentTarget.getBoundingClientRect();
+        show(Math.max(0,Math.min(rows.length-1,Math.round((e.clientX-rect.left)/rect.width*(rows.length-1)))));
+      }}>
       <svg viewBox="0 0 600 204" preserveAspectRatio="none" aria-hidden="true">
         {[20,63,106,149,190].map(h=><path key={h} d={'M10 '+h+'H590'} stroke="currentColor" strokeDasharray="4 5" opacity=".12"/>)}
         <path d={'M'+x(active)+' 12 V190'} stroke="currentColor" strokeDasharray="3 3" opacity=".32"/>
         {(['messages','commands'] as const).map((key,index)=>{
-          const col=index?'#ac99fc':'#2A5C42';
+          const col=index?'var(--text-muted)':'var(--accent-ink)';
           const d=rows.map((row,i)=>{
             if(!i)return 'M'+x(i)+' '+y(row[key]);
             const mid=(x(i)+x(i-1))/2;
@@ -56,8 +63,9 @@ export function ActivityPlot({series}:{series:ActivityDay[]}){
           </g>
         })}
       </svg>
+      <span className="ob-tip" style={{left:Math.min(87,Math.max(13,x(active)/6))+'%',top:'calc((100% - 35px) * '+y(rows[active].messages)/204+' - 6px)'}}>{fa(rows[active].messages)} پیام</span>
       <div className="pb-days">{rows.map((r,i)=><button key={i} aria-pressed={active===i} onMouseEnter={()=>show(i)}
-        onFocus={()=>show(i)} onClick={()=>show(i)} aria-label={r.jalaliDate+'، '+fa(r.messages)+' پیام و '+fa(r.commands)+' دستور'}>{r.label}</button>)}</div>
+        onFocus={()=>show(i)} onClick={()=>show(i)} aria-label={r.jalaliDate+'، '+fa(r.messages)+' پیام و '+fa(r.commands)+' دستور'}>{rows.length>8&&i%Math.ceil(rows.length/7)?'':r.label}</button>)}</div>
     </div>
     <output>{rows[active].jalaliDate || rows[active].label} · {fa(rows[active].messages)} پیام · {fa(rows[active].commands)} دستور</output>
   </section>
@@ -67,15 +75,20 @@ export function SupportMix(){
   const sum=(key:string)=>donations.reduce((v,d)=>v+(!d.currency&&d.platform===key?d.amount:0),0);
   const a=sum('donofa'),b=sum('reymit');
   const missing=!reports.today.donationsTotal&&['unconfigured','public'].includes(reports.donationSource||'');
+  const goal=donationGoal.targetAmount;
+  const pct=goal>0?Math.round(100*donationGoal.currentAmount/goal):0;
   return <section className="pb-support glass-card">
-    <h3><HeartHandshake/>حمایت‌های امروز<button aria-label="رفتن به دونیت‌ها" onClick={()=>setPage('donations')}><ArrowLeft/></button></h3>
-    <strong>{missing?'—':formatToman(reports.today.donationsTotal)}</strong>
-    {a+b>0?<><p>سهم از حمایت‌های تومانی اخیر</p>
+    <h3><HeartHandshake/>{goal>0?"هدف حمایت":"حمایت‌های امروز"}<button aria-label="رفتن به دونیت‌ها" onClick={()=>setPage('donations')}><ArrowLeft/></button></h3>
+    {goal>0&&<><Gauge fraction={Math.min(1,Math.max(0,pct/100))}>
+      <Mic/><strong>{fa(pct)}٪</strong><small>{donationGoal.title}</small></Gauge>
+      <div className="ob-amount">{formatToman(donationGoal.currentAmount)} از {formatToman(goal)}</div></>}
+    <div className="ob-amount">{goal>0?'امروز · ':''}<b>{missing?'—':formatToman(reports.today.donationsTotal)}</b></div>
+    <details><summary>جزئیات حمایت‌ها</summary>{a+b>0?<><p>سهم از حمایت‌های تومانی اخیر</p>
       <div className="pb-split"><i style={{width:100*a/(a+b)+'%'}}/></div>
       <p>دونوفا <b>{formatToman(a)}</b></p><p>ریمیت <b>{formatToman(b)}</b></p>
-    </>:<p>{missing?'برای نمایش مبلغ امروز، سرویس دونیت را وصل کن.':'هنوز حمایت تومانی ثبت نشده.'}</p>}
+    </>:<p>{missing?'برای نمایش مبلغ امروز، سرویس دونیت را وصل کن.':'هنوز حمایت تومانی ثبت نشده.'}</p>}</details>
     <button className="pb-go" onClick={()=>setPage(missing?'connections':'donations')}>
-      {missing?'اتصال سرویس':donationGoal.title||'گزارش حمایت‌ها'}<ArrowLeft size={16}/></button>
+      {missing?'اتصال سرویس':'گزارش حمایت‌ها'}<ArrowLeft size={16}/></button>
   </section>
 }
 

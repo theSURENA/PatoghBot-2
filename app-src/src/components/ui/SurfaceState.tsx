@@ -16,10 +16,7 @@ export function SurfaceState({ kind = 'empty', title, children, compact, onActio
     <div className={`surface-state${compact ? ' is-compact' : ''}`} data-kind={kind} aria-busy={kind==='loading'}
       role={kind === 'error' ? 'alert' : 'status'}>
       {kind === 'loading' ? (
-        <svg className="studio-loop" viewBox="0 0 88 46" aria-hidden="true" fill="none" strokeWidth="5" strokeLinecap="round">
-          <path pathLength="100" d="M44 23C60 1 76 1 81 17S65 53 44 23 2 13 7 29 28 45 44 23Z" />
-          <path pathLength="100" d="M44 23C60 1 76 1 81 17S65 53 44 23 2 13 7 29 28 45 44 23Z" />
-        </svg>
+        <span className="studio-loop" aria-hidden="true"><LoadingBars /></span>
       ) : <span className="surface-symbol" aria-hidden="true"><Icon size={compact ? 16 : 22}/></span>}
       <div>
         <strong>{title}</strong>
@@ -28,4 +25,9 @@ export function SurfaceState({ kind = 'empty', title, children, compact, onActio
       {onAction && <button type="button" className="glass-btn" onClick={onAction}>{action}</button>}
     </div>
   );
+}
+
+export function LoadingBars(){
+  return <span className="ob-loading" aria-hidden="true">{[0,1,2,3,4].map(i=>
+    <i key={i} style={{animationDelay:(i*105)+'ms'}}/>)}</span>
 }

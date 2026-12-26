@@ -186,7 +186,7 @@ export function SupportGuidePage({readOnly = false}: {readOnly?: boolean}) {
               required maxLength={1500} placeholder="شرح مشکل بدون کلید، لینک خصوصی و اطلاعات شخصی"
               className="glass-input w-full px-3.5 py-2.5 text-sm"
             />
-            <AmberButton disabled={busy} type="submit" className="w-full">
+            <AmberButton aria-busy={busy} disabled={busy} type="submit" className="w-full">
               ارسال تیکت به پشتیبانی
             </AmberButton>
           </form>

@@ -24,21 +24,22 @@ import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard, SegmentedTabs, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SurfaceState } from '../components/ui/SurfaceState';
 
+import { chatWindows } from '../utils/chatWindows';
+
 type RangePreset = '7d' | '3d' | '1d';
 type ChartMetric = 'messages' | 'commands' | 'donationsTotal' | 'newFollowers';
 
 const METRIC_META: Record<
   ChartMetric,
-  { label: string; color: string; isCurrency?: boolean }
+  { label: string; isCurrency?: boolean }
 > = {
-  messages: { label: 'پیام‌ها', color: 'linear-gradient(180deg, #FFD382, #2A5C42)' },
-  commands: { label: 'اجرای دستورها', color: 'linear-gradient(180deg, #B5AAFF, #7C6BF0)' },
+  messages: { label: 'پیام‌ها' },
+  commands: { label: 'اجرای دستورها' },
   donationsTotal: {
     label: 'مجموع دونیت‌ها',
-    color: 'linear-gradient(180deg, #5EEAD4, #10B981)',
     isCurrency: true,
   },
-  newFollowers: { label: 'فالوور جدید', color: 'linear-gradient(180deg, #7DD3FC, #38BDF8)' },
+  newFollowers: { label: 'فالوور جدید' },
 };
 
 function StatCard({ label, value, hint, hintTone = 'success', icon: Icon, valueClassName = '' }: {
@@ -100,32 +101,11 @@ export function ReportsPage() {
     };
   }, [reports.dailySeries.length, reports.week]);
 
-  // Peak hours computed from active chat timestamps + evening stream profile
-  const peakHours = useMemo(() => {
-    const slots = [
-      { hour: '۱۶ تا ۱۸', from: 16, to: 18, base: 140 },
-      { hour: '۱۸ تا ۲۰', from: 18, to: 20, base: 290 },
-      { hour: '۲۰ تا ۲۲', from: 20, to: 22, base: 480 },
-      { hour: '۲۲ تا ۲۴', from: 22, to: 24, base: 620 },
-      { hour: '۰۰ تا ۰۲', from: 0, to: 2, base: 410 },
-      { hour: '۰۲ تا ۰۴', from: 2, to: 4, base: 165 },
-    ];
-    return slots.map((s) => {
-      const liveHits = chatMessages.filter((m) => {
-        const h = new Date(m.timestampMs).getHours();
-        return h >= s.from && h < s.to;
-      }).length;
-      return {
-        label: s.hour,
-        count: s.base + liveHits * 18,
-      };
-    });
-  }, [chatMessages]);
-
-  const maxPeakHour = useMemo(
-    () => Math.max(...peakHours.map((p) => p.count), 1),
-    [peakHours]
+  const peakHours = useMemo(
+    () => chatWindows(chatMessages, parseInt(range, 10)),
+    [chatMessages, range]
   );
+  const maxPeakHour = peakHours[0]?.count ?? 0;
 
   const topCommands = useMemo(
     () => [...customCommands].sort((a, b) => b.usageCount - a.usageCount).slice(0, 5),
@@ -275,7 +255,7 @@ export function ReportsPage() {
           <div className="grid gap-2 items-end h-44 pt-3" style={{ gridTemplateColumns: `repeat(${filteredDays.length}, minmax(0, 1fr))` }}>
             {filteredDays.map((day) => {
               const val = day[metric];
-              const h = Math.max(14, Math.round((val / maxMetricValue) * 100));
+              const h = val > 0 ? Math.max(1, Math.round((val / maxMetricValue) * 100)) : 0;
               return (
                 <div key={day.jalaliDate} className="flex flex-col items-center gap-1.5 h-full justify-end">
                   <span className="text-[10px] font-bold tabular-nums text-center">
@@ -288,7 +268,7 @@ export function ReportsPage() {
                       className="w-full rounded-t-[14px] transition-all duration-300"
                       style={{
                         height: `${h}%`,
-                        background: activeMetric.color,
+                        background: 'linear-gradient(var(--accent-ink), var(--accent-border))',
                       }}
                     />
                   </div>
@@ -306,18 +286,23 @@ export function ReportsPage() {
               <Clock className="w-4 h-4" />
               ساعت‌های اوج فعالیت چت
             </h2>
-            <StatusBadge tone="accent">اوج: ۲۲ تا ۲۴</StatusBadge>
+            {peakHours.length > 0 && <StatusBadge tone="accent">اوج · {formatFaNumber(maxPeakHour)} پیام</StatusBadge>}
           </div>
 
           <div className="space-y-2.5">
+            <p className="text-xs text-[var(--text-muted)]">
+              {peakHours.length
+                ? 'پرتکرارترین بازه‌های دو ساعته در پیام‌های اخیرِ در دسترس، به وقت تهران'
+                : 'در این بازه پیام تازه‌ای برای محاسبهٔ ساعت اوج در دسترس نیست.'}
+            </p>
             {peakHours.map((slot) => {
-              const pct = Math.max(12, Math.round((slot.count / maxPeakHour) * 100));
+              const pct = Math.max(1, Math.round((slot.count / maxPeakHour) * 100));
               const isPeak = slot.count === maxPeakHour;
               return (
-                <div key={slot.label} className="space-y-1 text-xs">
+                <div key={slot.start} className="space-y-1 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                      {slot.label}
+                      {formatFaNumber(slot.start)} تا {formatFaNumber(slot.start + 2)}
                     </span>
                     <span className="text-[11px] text-[var(--text-muted)] tabular-nums">
                       {formatFaNumber(slot.count)} پیام/بازه
@@ -328,9 +313,7 @@ export function ReportsPage() {
                       className="h-full rounded-full transition-all duration-500"
                       style={{
                         width: `${pct}%`,
-                        background: isPeak
-                          ? 'linear-gradient(90deg, #FFD382, #2A5C42)'
-                          : 'linear-gradient(90deg, rgba(124, 107, 240, 0.72), rgba(19, 138, 99, 0.48))',
+                        background: isPeak ? 'var(--accent-ink)' : 'var(--text-muted)',
                       }}
                     />
                   </div>

@@ -1,54 +1,15 @@
-import React from 'react';
-
-interface PatoghLogoProps {
-  showBeta?: boolean;
-  size?: 'sm' | 'md' | 'lg';
-  compact?: boolean;
-}
-
-export function PatoghLogo({ showBeta = true, size = 'md', compact = false }: PatoghLogoProps) {
-  const boxSize = size === 'sm' ? 'w-8 h-8' : size === 'lg' ? 'w-10 h-10' : 'w-9 h-9';
-  const textSize = size === 'sm' ? 'text-base' : size === 'lg' ? 'text-xl' : 'text-lg';
-
-  return (
-    <span className="pb-fixed-logo inline-flex items-center gap-2.5 shrink-0 select-none">
-      {/* Custom PatoghBot Amber Chat-Mark SVG */}
-      <span
-        className={`${boxSize} relative rounded-xl flex items-center justify-center shrink-0 border border-[#F3EBD6]/45 shadow-[0_8px_20px_-8px_rgba(19,138,99,0.55),inset_0_1px_0_rgba(255,255,255,0.45)]`}
-        style={{
-          background: 'linear-gradient(145deg, #0E6B4C 0%, #02110C 100%)',
-        }}
-        aria-hidden="true"
-      >
-        <svg viewBox="0 0 28 28" className="w-[62%] h-[62%]" fill="none">
-          {/* Geometric Persian-inspired chat bubble */}
-          <path
-            d="M6.5 6.5H21.5C22.88 6.5 24 7.62 24 9V17.5C24 18.88 22.88 20 21.5 20H15.8L11.2 23.6C10.55 24.1 9.6 23.64 9.6 22.82V20H6.5C5.12 20 4 18.88 4 17.5V9C4 7.62 5.12 6.5 6.5 6.5Z"
-            fill="#F3EBD6"
-          />
-          {/* Geometric three-dot / پ signature motif inside bubble */}
-          <circle cx="10.2" cy="13.2" r="1.45" fill="#F3EBD6" />
-          <circle cx="14.2" cy="13.2" r="1.45" fill="#F3EBD6" />
-          <circle cx="18.2" cy="13.2" r="1.45" fill="#F3EBD6" />
-        </svg>
-      </span>
-
-      {!compact && (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap">
-          <span className={`${textSize} font-extrabold text-[var(--text-primary)]`}>
-            پاتوق‌بات
-          </span>
-          {showBeta && (
-            <bdi
-              dir="ltr"
-              className="px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-none border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-ink)] uppercase"
-              style={{ letterSpacing: '0.06em' }}
-            >
-              BETA
-            </bdi>
-          )}
-        </span>
-      )}
-    </span>
-  );
+// Pixel contours traced from the supplied Patogh wordmark. Keep its counters open.
+export function PatoghLogo({size='md',compact=false,showBeta=false}:{
+  size?:'sm'|'md'|'lg'; compact?:boolean; showBeta?:boolean
+}) {
+  return <span className="ob-logo inline-flex items-center gap-2 shrink-0" data-size={size}>
+    <svg role="img" aria-label="پاتوق‌بات" viewBox="108 66 1347 615" width={compact?62:size==='sm'?92:size==='lg'?132:106} fill="currentColor">
+      <path d="M1095 102H1133V67H1198V371H1354V337H1316V284H1354V248H1454V405H1417V440H1380V472H1171V440H1133V405H1095Z"/>
+      <path fillRule="evenodd" d="M567 287H603V252H637V215H752V252H789V287H827V371H950V337H912V284H950V248H1053V405H1017V440H980V472H827V542H752V617H604V579H567V517H704V491H733V472H637V440H603V405H567ZM677 310V358H720V310Z"/>
+      <path fillRule="evenodd" d="M108 364H147V327H235V387H210V490H239V517H417V491H442V472H348V440H310V405H272V287H307V252H342V215H462V252H499V287H535V542H499V579H461V617H186V579H147V542H108ZM380 310V358H424V310Z"/>
+      <path d="M310 102h80v83h-80zM412 102h83v83h-83zM861 102h83v83h-83zM968 102h82v83h-82z"/>
+      <path className="ob-dots" d="M1178 499h88v83h-88zM1290 499h87v83h-87zM1235 602h85v78h-85z"/>
+    </svg>
+    {showBeta&&!compact&&<bdi className="ob-beta" dir="ltr">BETA</bdi>}
+  </span>
 }
