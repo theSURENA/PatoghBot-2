@@ -55,3 +55,33 @@ test('a preset countdown starts on OBS open, not while being designed',()=>{
   assert.match(timerText(saved,11000,0,10000),/04:59$/);
   assert.equal(timerText(saved,310000,0,10000),c.options.finish);
 });
+
+test('studio themes preserve widget data across the entire catalogue',()=>{
+  const studio=ALL_THEMES.filter(t=>t.id.startsWith('studio-'));
+  assert.equal(new Set(studio.map(t=>t.id)).size,12);
+  for(const kind of registry.keys()){
+    if(kind==='W17e')continue;
+    const original=settings(kind);
+    for(const preset of studio){
+      const changed=applyThemeToConfig(structuredClone(original),preset);
+      const saved=settings(kind,JSON.parse(JSON.stringify(changed)),true);
+      const loaded=settings(kind,saved);
+      assert.equal(loaded.theme,preset.id,kind);
+      assert.deepEqual(loaded.options,original.options,kind);
+      assert.deepEqual(loaded.rules,original.rules,kind);
+      assert.deepEqual([loaded.width,loaded.height],[original.width,original.height],kind);
+    }
+  }
+});
+test('chat-specific controls round trip independently of other widgets',()=>{
+  for(const kind of ['W09','W38']){
+    const chat=settings(kind);
+    const flags={hideAuthor:true,separateLine:true,newestFirst:true};
+    Object.assign(chat.layout,flags);
+    const saved=settings(kind,JSON.parse(JSON.stringify(chat)),true);
+    for (const key of Object.keys(flags)){
+      assert.equal(settings(kind,saved).layout[key],true);
+      assert.ok(!settings('W00').layout[key]);
+    }
+  }
+});

@@ -36,9 +36,10 @@ import {
   ensureFont,
   modelsFor,
   registry,
-  theme as defaultTheme,
+  getTheme,
   type Config,
 } from './registry';
+import { EditionPicker } from './Stage';
 import { SkinPreview, ThemePreview } from './Previews';
 import type { useStudio } from './useStudio';
 
@@ -92,7 +93,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
   const bgGrad = c.backgroundGradient || { enabled: false, angle: 135, from: colors.background, to: colors.secondary };
   const progGrad = c.progressGradient || { enabled: false, angle: 90, from: colors.accent, to: colors.secondary };
 
-  const allThemes = useMemo(() => [...s.customThemes, defaultTheme, ...ALL_THEMES], [s.customThemes]);
+  const allThemes = useMemo(() => [...s.customThemes, getTheme('amber'), ...ALL_THEMES.filter(t=>t.family!=='studio')], [s.customThemes, widget.id]);
   const filteredThemes = useMemo(
     () =>
       allThemes.filter(
@@ -169,11 +170,11 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
 
   return (
     <div className="ws-pro-appearance">
-      {/* ===== ۱. تم‌های کامل (۲۱ تم + تم‌های من) ===== */}
-      <details className="ws-acc" open>
+      {widget.id!=='scene' && <EditionPicker studio={s}/>}
+      <details className="ws-acc">
         <summary>
           <Sparkles size={15} />
-          تم‌ها و پک‌های ظاهر ({num(allThemes.length)})
+          کتابخانهٔ تم‌ها ({num(allThemes.length)})
         </summary>
         <div className="ws-acc-body">
           <div className="ws-search-sm">
@@ -355,19 +356,20 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
       </details>
 
       {/* ===== ۳. مدل چیدمان ===== */}
-      <details className="ws-acc" open>
+      <details className="ws-acc">
         <summary>
           <Layers size={15} />
           مدل چیدمان ({num(widgetModels.length)} مدل)
         </summary>
         <div className="ws-acc-body">
           <div className="ws-model-grid">
+            <button type="button" className="ws-model-card" aria-pressed={!c.layout?.model} onClick={()=>edit({layout:{...layout,model:''}})}>چیدمان خود تم</button>
             {widgetModels.map((m: any) => (
               <button
                 key={m.id}
                 type="button"
-                className={'ws-model-card' + (layout.model === m.id ? ' is-active' : '')}
-                aria-pressed={layout.model === m.id}
+                className={'ws-model-card' + (c.layout?.model === m.id ? ' is-active' : '')}
+                aria-pressed={c.layout?.model === m.id}
                 onClick={() => edit({ layout: { ...layout, model: m.id } })}
               >
                 <strong>{m.nameFa}</strong>

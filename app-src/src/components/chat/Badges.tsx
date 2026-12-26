@@ -32,14 +32,14 @@ export function Badges({items, hidden, level, endorsed}: {endorsed?:boolean; ite
   })}</>;
 }
 
-export function BadgePicker() {
+export function BadgePicker({onUpdate}:{onUpdate?:(patch:{hiddenBadges:ChatBadge[]})=>void}={}) {
   const {obsDockConfig, updateObsDockConfig} = usePatogh();
   const hidden = obsDockConfig.hiddenBadges || [];
   return <details className="text-xs">
     <summary className="cursor-pointer text-[var(--accent-ink)]">نمایش بج‌ها در چت و داک</summary>
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
       {(Object.keys(badges) as ChatBadge[]).map(key => <label className="flex gap-1" key={key}>
-        <input type="checkbox" checked={!hidden.includes(key)} onChange={e => updateObsDockConfig({
+        <input type="checkbox" checked={!hidden.includes(key)} onChange={e => (onUpdate ?? updateObsDockConfig)({
           hiddenBadges: e.target.checked ? hidden.filter(b => b!==key) : [...hidden,key],
         })}/>{key==='level' ? 'لول Kick' : <Badges items={[key]}/>}
       </label>)}

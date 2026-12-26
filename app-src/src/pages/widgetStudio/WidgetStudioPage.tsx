@@ -3,12 +3,9 @@ import {
   Check,
   CircleHelp,
   Copy,
-  Eye,
   FlaskConical,
   History,
-  Image,
   Link2,
-  Maximize2,
   Monitor,
   Palette,
   Pause,
@@ -46,8 +43,9 @@ import { Gallery, Special, Transfer } from './Catalog';
 import { AppearancePanel } from './AppearancePanel';
 import { Scene } from './Scene';
 import './studio.css';
-import { QuickSetup, packDraft } from './QuickSetup';
-import type { ScenePack } from './scenePacks';
+import { Preview, supportsQuickSetup } from './Stage';
+import { QuickSetup } from './QuickSetup';
+
 import { AmberButton, GlassButton, SegmentedTabs, StatusBadge } from '../../components/ui/GlassPrimitives';
 
 type Studio = ReturnType<typeof useStudio>;
@@ -157,12 +155,16 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
     />
   );
   const q = status?.queue;
-  const anim = c.animation || { enter: c.animIn || 'fade', exit: c.animOut || 'fade', idle: 'none', speed: c.animSpeed || 1 };
+  const anim = c.animation || {
+    enter: c.animIn || 'fade',
+    exit: c.animOut || 'fade',
+    idle: 'none',
+    speed: c.animSpeed || 1,
+  };
   const soundCfg = c.sound || { pack: 'patogh', enabled: true, volume: 0.6 };
   if (tab === 0)
     return (
       <>
-        {widget.id === 'scene' ? <Scene studio={s} /> : widget.id !== 'W00' && <Special studio={s} />}
         <AppearancePanel studio={s} />
         <details className="ws-acc">
           <summary>تنظیمات سریع ظاهر</summary>
@@ -197,16 +199,17 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
           زیرنویس
           <input maxLength={100} value={c.subtitle} onChange={(e) => edit({ subtitle: e.target.value })} />
         </label>
+        {supportsQuickSetup(widget.id) && widget.id !== 'W00' && <Special studio={s} />}
         <Transfer studio={s} />
         {select('اعداد', 'numerals', { fa: 'فارسی', en: 'لاتین' })}
         <label>
           منطقهٔ زمانی
           <select dir="ltr" value={c.timeZone} onChange={(e) => edit({ timeZone: e.target.value })}>
-            {[...new Set([c.timeZone, 'Asia/Tehran', 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])])].map(
-              (zone) => (
-                <option key={zone}>{zone}</option>
-              ),
-            )}
+            {[
+              ...new Set([c.timeZone, 'Asia/Tehran', 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])]),
+            ].map((zone) => (
+              <option key={zone}>{zone}</option>
+            ))}
           </select>
         </label>
         {toggle('showEmptyState', 'نمایش پیام در حالت خالی')}
@@ -228,7 +231,9 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
               }
             >
               {ENTER_ANIMS.map((a) => (
-                <option key={a.id} value={a.id}>{a.nameFa}</option>
+                <option key={a.id} value={a.id}>
+                  {a.nameFa}
+                </option>
               ))}
             </select>
           </label>
@@ -241,19 +246,20 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
               }
             >
               {EXIT_ANIMS.map((a) => (
-                <option key={a.id} value={a.id}>{a.nameFa}</option>
+                <option key={a.id} value={a.id}>
+                  {a.nameFa}
+                </option>
               ))}
             </select>
           </label>
         </div>
         <label>
           انیمیشن در حالت انتظار (Idle)
-          <select
-            value={anim.idle}
-            onChange={(e) => edit({ animation: { ...anim, idle: e.target.value } })}
-          >
+          <select value={anim.idle} onChange={(e) => edit({ animation: { ...anim, idle: e.target.value } })}>
             {IDLE_ANIMS.map((a) => (
-              <option key={a.id} value={a.id}>{a.nameFa}</option>
+              <option key={a.id} value={a.id}>
+                {a.nameFa}
+              </option>
             ))}
           </select>
         </label>
@@ -276,7 +282,9 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
                 onChange={(e) => edit({ sound: { ...soundCfg, pack: e.target.value } })}
               >
                 {Object.entries(SOUND_PACKS).map(([id, pack]: [string, any]) => (
-                  <option key={id} value={id}>{pack.nameFa}</option>
+                  <option key={id} value={id}>
+                    {pack.nameFa}
+                  </option>
                 ))}
               </select>
             </label>
@@ -290,7 +298,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
                   title={sd.feeling}
                   onClick={() => {
                     playSound(sd.id, soundCfg.volume ?? 0.6);
-                    edit({sound:{...soundCfg, pack:soundCfg.pack, cue:sd.id} as Config['sound']});
+                    edit({ sound: { ...soundCfg, pack: soundCfg.pack, cue: sd.id } as Config['sound'] });
                   }}
                 >
                   <Volume2 size={12} /> {sd.nameFa}
@@ -328,7 +336,8 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
               کد CSS فقط داخل <bdi dir="ltr">.w-root</bdi> اعمال می‌شود و از سایر بخش‌ها جداست.
             </p>
             <div className="ws-css-vars" dir="ltr">
-              --w-text · --w-accent · --w-secondary · --w-tertiary · --w-glow · --w-bg-final · --w-frame-color · --w-texture-opacity · --w-radius · --w-clip
+              --w-text · --w-accent · --w-secondary · --w-tertiary · --w-glow · --w-bg-final · --w-frame-color
+              · --w-texture-opacity · --w-radius · --w-clip
             </div>
             <label>
               کلاس سفارشی (customClass)
@@ -367,10 +376,11 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
       <p>
         تست روی استریم با نشان <bdi>TEST</bdi> سه ثانیه نمایش داده می‌شود و در آمار کانال نمی‌آید.
       </p>
-      <button className="ws-button ws-test" disabled={s.demo || s.dirty || s.busy || !s.document?.config.enabled} onClick={s.test}>
+      <button className="ws-button ws-test" disabled={!s.canTest} onClick={s.test}>
         <Radio />
         تست روی استریم
       </button>
+      {s.testNote && <p role="status">{s.testNote}</p>}
       {status?.waiting?.map((item) => (
         <section key={item.seq}>
           <b>در انتظار بررسی</b>
@@ -428,71 +438,6 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
   );
 }
 
-function Preview({ studio: s }: { studio: Studio }) {
-  const frame = useRef<HTMLIFrameElement>(null);
-  const [background, setBackground] = useState(0);
-  const [full, setFull] = useState(false);
-  const send = (test = false) =>
-    frame.current?.contentWindow?.postMessage(
-      {
-        kind: s.widget.id,
-        config: s.draft,
-        total: s.status?.total,
-        actualGoal: !test && s.widget.id.startsWith('W05'),
-        test,
-        inherited: s.document?.inherited,
-        eventType: s.eventType,
-      },
-      location.origin,
-    );
-  useEffect(() => {
-    send();
-  }, [s.draft, s.eventType, s.status?.total]);
-  useEffect(() => {
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFull(false);
-    };
-    window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
-  }, []);
-  return (
-    <section className={'ws-preview ws-panel glass-card' + (full ? ' ws-full' : '')}>
-      <div className="pb-card-head">
-        <h3>
-          <Eye />
-          پیش‌نمایش زنده
-        </h3>
-        <div className="ws-actions">
-          <button
-            className="pb-icon-btn"
-            title="تغییر پس‌زمینه"
-            aria-label="تغییر پس‌زمینه"
-            onClick={() => setBackground((background + 1) % 3)}
-          >
-            <Image />
-          </button>
-          <button
-            className="pb-icon-btn"
-            title="تمام‌صفحه"
-            aria-label={full ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'}
-            onClick={() => setFull(!full)}
-          >
-            {full ? <X /> : <Maximize2 />}
-          </button>
-        </div>
-      </div>
-      <div className={'ws-stage ws-bg-' + background}>
-        <iframe title="پیش‌نمایش ویجت" src="/widget-engine/?sandbox=demo" ref={frame} onLoad={() => send()} />
-        {!s.draft.enabled && <span>ویجت خاموش است</span>}
-        <button className="ws-preview-test" onClick={() => send(true)} disabled={!s.draft.enabled}>
-          <Play />
-          تست در پیش‌نمایش
-        </button>
-      </div>
-    </section>
-  );
-}
-
 function Dialog({ title, close, children }: { title: string; close: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -518,32 +463,21 @@ export default function WidgetStudioPage() {
     return registry.has(id) ? id : 'W00';
   };
   const [kind, choose] = useState(initial);
-  const [pending, setPending] = useState<ScenePack>();
-  const {session} = usePatogh();
-  function select(id: string, pack?:ScenePack) {
-    setPending(pack);
+
+  const { session } = usePatogh();
+  function select(id: string) {
     const u = new URL(location.href);
     u.hash = '/widgets?source=' + id;
     history.replaceState(history.state, '', u);
     choose(id);
   }
-  return <Editor key={session.channel+':'+kind} kind={kind} select={select} pending={pending} clear={()=>setPending(undefined)} />;
+  return <Editor key={session.channel + ':' + kind} kind={kind} select={select} />;
 }
-function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,pack?:ScenePack)=>void; pending?:ScenePack; clear:()=>void}) {
+function Editor({ kind, select }: { kind: string; select: (id: string) => void }) {
   const s = useStudio(kind),
     { widget, defaults } = s,
     { showToast } = usePatogh();
-  const [tab, setTab] = useState(['W00','W01','W05','W09','W17a'].includes(kind) ? -1 : 0);
-  const applied=useRef(false);
-  useEffect(()=>{
-    if(!pending || applied.current || (!s.demo&&!s.document) || s.document?.deletedAt) return;
-    applied.current=true;
-    if(!s.conflict && (!(s.dirty || s.draft.layers?.length) ||
-      confirm('پک را به جای چیدمان فعلی در پیش‌نمایش باز کنیم؟ تا پیش از ذخیره، پخش تغییری نمی‌کند.'))) {
-      s.edit(packDraft(pending));
-    }
-    clear();
-  },[pending,s.document,s.demo]);
+  const [tab, setTab] = useState(-1);
   const [dialog, setDialog] = useState('');
   const close = () => setDialog('');
   const c = s.draft,
@@ -560,12 +494,8 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
         ? 'قطع'
         : 'در انتظار اتصال';
   const actionBlocked = !s.dirty || s.busy || !!s.conflict || s.demo;
-  const title = (
+  const installActions = (
     <div className="pb-toolbar ws-heading">
-      <div className="pb-section-head">
-        <h2>{widget.title}</h2>
-        <span>{s.demo ? 'نسخهٔ نمایشی' : 'تنظیم، پیش‌نمایش و نصب در نرم‌افزار پخش'}</span>
-      </div>
       <div className="ws-actions">
         <GlassButton onClick={() => setDialog('help')}>
           <CircleHelp />
@@ -611,19 +541,97 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
   return (
     <div dir="rtl" className="widget-studio space-y-5">
       <Gallery studio={s} select={select} />
-      <ol className="ws-journey" aria-live="polite" aria-label="مراحل راه‌اندازی ویجت">
-        <li><i>۱</i>{widget.title}</li>
-        <li data-current={s.dirty||s.demo}><i>۲</i>{s.demo?'تمرین در نسخهٔ نمایشی':s.dirty?'پیش‌نمایش و ذخیره':'بررسی ظاهر'}</li>
-        <li data-current={!s.dirty&&!s.demo}><i>۳</i>{state?.connected?'متصل به پخش':'نصب در نرم‌افزار پخش'}</li>
-      </ol>
-      {title}
       <div className="ws-layout">
-        <Preview studio={s} />
+        <div className="ws-monitor">
+          <Preview studio={s} />
+          {s.demo ? (
+            <div className="ws-source ws-demo-note ws-line">
+              <p>پیش‌نمایش محلی است. لینک خصوصی بعد از ورود در دسترس است.</p>
+              <GlassButton onClick={() => setDialog('help')}>
+                <CircleHelp />
+                راهنمای نصب
+              </GlassButton>
+            </div>
+          ) : (
+            <section className="ws-source ws-panel glass-card">
+              <div className="pb-card-head">
+                <h3>
+                  <Link2 />
+                  لینک ویجت
+                </h3>
+                <StatusBadge tone={s.offline ? 'danger' : state?.connected && !s.demo ? 'success' : 'muted'}>
+                  {connection}
+                </StatusBadge>
+              </div>
+              <div className="ws-line">
+                <button
+                  className="ws-link"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(dimensions(active));
+                      showToast('ابعاد کپی شد.', 'success');
+                    } catch {
+                      showToast('کپی نشد. ابعاد را دستی وارد کنید.', 'error');
+                    }
+                  }}
+                >
+                  <Monitor />
+                  ابعاد پیشنهادی <bdi dir="ltr">{digits(dimensions(active), c.numerals)}</bdi>
+                  <Copy />
+                </button>
+                <button className="ws-link" disabled={s.demo} onClick={() => setDialog('rotate')}>
+                  <RefreshCw />
+                  چرخش لینک
+                </button>
+              </div>
+              <div className="ws-actions">
+                <AmberButton
+                  className="flex-1"
+                  disabled={s.demo || s.dirty || s.busy || !!s.conflict}
+                  onClick={() => s.copy()}
+                >
+                  <Copy />
+                  کپی لینک خصوصی
+                </AmberButton>
+                {tab !== 3 && (
+                  <GlassButton className="flex-1" disabled={!s.canTest} onClick={s.test}>
+                    <Radio />
+                    تست روی استریم
+                  </GlassButton>
+                )}
+              </div>
+              <p>
+                {s.dirty
+                  ? 'اول تغییرات را ذخیره کن تا خروجی با پیش‌نمایش یکی باشد.'
+                  : 'در OBS از بخش Sources روی + بزن، Browser را انتخاب کن و لینک را در URL بگذار. لینک را فقط در نرم‌افزار پخش استفاده کن.'}
+              </p>
+              {s.document?.hasLink && !s.document.copyable && (
+                <p>کپی دوباره در این سرور ممکن نیست. لینک را در منبع مرورگر نگه دارید.</p>
+              )}
+              {s.testNote && <p role="status">{s.testNote}</p>}
+              {installActions}
+              {state?.lastSeen && (
+                <p>
+                  آخرین اتصال <bdi dir="ltr">{date(state.lastSeen)}</bdi>
+                </p>
+              )}
+              {state?.stream.live === false && <p>استریم آفلاین است.</p>}
+            </section>
+          )}
+        </div>
         <section className="ws-settings ws-panel glass-card">
           <div className="pb-card-head">
-            <h3><SlidersHorizontal/> {tab===-1?'ساخت سریع':'تنظیمات ویجت'}</h3>
+            <h3>
+              <SlidersHorizontal /> {widget.title}
+            </h3>
             <div className="ws-actions">
-              <button className="pb-icon-btn" title="واگرد" aria-label="واگرد" disabled={!s.canUndo} onClick={() => s.undo()}>
+              <button
+                className="pb-icon-btn"
+                title="واگرد"
+                aria-label="واگرد"
+                disabled={!s.canUndo}
+                onClick={() => s.undo()}
+              >
                 <Undo2 />
               </button>
               <button
@@ -644,12 +652,20 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
             value={String(tab)}
             onChange={(id) => setTab(Number(id))}
             items={[
-              ...(kind !== 'scene' ? [{ id: '-1', label: 'ساده' }] : []),
+              { id: '-1', label: kind === 'scene' ? 'لایه‌ها' : supportsQuickSetup(kind) ? 'ساده' : 'ویجت' },
               ...tabs.map(([name, Icon], i) => ({ id: String(i), label: name, icon: Icon })),
             ]}
           />
           <fieldset disabled={s.busy} className="ws-fields">
-            {tab===-1?<QuickSetup studio={s} advanced={()=>setTab(0)}/>:<Controls studio={s} tab={tab} />}
+            {tab !== -1 ? (
+              <Controls studio={s} tab={tab} />
+            ) : kind === 'scene' ? (
+              <Scene studio={s} />
+            ) : supportsQuickSetup(kind) ? (
+              <QuickSetup studio={s} />
+            ) : (
+              <Special studio={s} />
+            )}
           </fieldset>
           <div className="ws-bottom">
             <Toggle
@@ -680,10 +696,14 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
               <p>تغییرات ذخیره‌نشده</p>
             ) : null}
             <div className="ws-actions">
-              <AmberButton className="flex-1" disabled={actionBlocked} onClick={s.save}>
-                <Save />
-                {s.busy ? 'در حال بررسی…' : s.saveError ? 'تلاش مجدد' : 'ذخیرهٔ تغییرات'}
-              </AmberButton>
+              {s.demo ? (
+                <small>تغییرات اینجا روی پخش اثر نمی‌گذارند.</small>
+              ) : (
+                <AmberButton className="flex-1" disabled={actionBlocked} onClick={s.save}>
+                  <Save />
+                  {s.busy ? 'در حال بررسی…' : s.saveError ? 'تلاش مجدد' : 'ذخیرهٔ تغییرات'}
+                </AmberButton>
+              )}
               <button
                 className="pb-icon-btn ws-reset"
                 title="بازگشت به پیش‌فرض"
@@ -695,60 +715,6 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
               </button>
             </div>
           </div>
-        </section>
-        <section className="ws-source ws-panel glass-card">
-          <div className="pb-card-head">
-            <h3>
-              <Link2 />
-              لینک ویجت
-            </h3>
-            <StatusBadge tone={s.offline ? 'danger' : state?.connected && !s.demo ? 'success' : 'muted'}>
-              {s.demo ? 'نمایشی' : connection}
-            </StatusBadge>
-          </div>
-          <div className="ws-line">
-            <button
-              className="ws-link"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(dimensions(active));
-                  showToast('ابعاد کپی شد.', 'success');
-                } catch {
-                  showToast('کپی نشد. ابعاد را دستی وارد کنید.', 'error');
-                }
-              }}
-            >
-              <Monitor />
-              ابعاد پیشنهادی <bdi dir="ltr">{digits(dimensions(active), c.numerals)}</bdi>
-              <Copy />
-            </button>
-            <button className="ws-link" disabled={s.demo} onClick={() => setDialog('rotate')}>
-              <RefreshCw />
-              چرخش لینک
-            </button>
-          </div>
-          <div className="ws-actions">
-            <AmberButton className="flex-1" disabled={s.demo || s.dirty || s.busy || !!s.conflict} onClick={() => s.copy()}>
-              <Copy />
-              کپی لینک خصوصی
-            </AmberButton>
-            <GlassButton className="flex-1" disabled={s.demo || s.dirty || s.busy || !active.enabled} onClick={s.test}>
-              <Radio />
-              تست روی استریم
-            </GlassButton>
-          </div>
-          <p>{s.demo?'در نسخهٔ نمایشی می‌تونی ظاهر رو امتحان کنی. لینک خصوصی بعد از ورود ساخته می‌شه.':
-            s.dirty?'اول تغییرات را ذخیره کن تا خروجی با پیش‌نمایش یکی باشد.':
-            'در OBS از بخش Sources روی + بزن، Browser را انتخاب کن و لینک را در URL بگذار. لینک را فقط در نرم‌افزار پخش استفاده کن.'}</p>
-          {s.document?.hasLink && !s.document.copyable && (
-            <p>کپی دوباره در این سرور ممکن نیست. لینک را در منبع مرورگر نگه دارید.</p>
-          )}
-          {state?.lastSeen && (
-            <p>
-              آخرین اتصال <bdi dir="ltr">{date(state.lastSeen)}</bdi>
-            </p>
-          )}
-          {state?.stream.live === false && <p>استریم آفلاین است.</p>}
         </section>
       </div>
       {dialog === 'help' && (
@@ -813,7 +779,13 @@ function Editor({kind, select, pending, clear}: {kind:string; select:(id:string,
       )}
       {s.manualLink && (
         <Dialog title="لینک را دستی کپی کنید" close={s.hideLink}>
-          <input className="glass-input" dir="ltr" readOnly value={s.manualLink} onFocus={(e) => e.target.select()} />
+          <input
+            className="glass-input"
+            dir="ltr"
+            readOnly
+            value={s.manualLink}
+            onFocus={(e) => e.target.select()}
+          />
           <p>این لینک خصوصی است. در پخش زنده نشانش ندهید.</p>
         </Dialog>
       )}

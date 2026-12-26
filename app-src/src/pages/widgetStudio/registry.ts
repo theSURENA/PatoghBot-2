@@ -99,6 +99,9 @@ export type TextureConfig = {
 };
 
 export type LayoutConfig = {
+  hideAuthor?: boolean;
+  newestFirst?: boolean;
+  separateLine?: boolean;
   model: string;
   density: 'compact' | 'normal' | 'roomy';
   flip: boolean;

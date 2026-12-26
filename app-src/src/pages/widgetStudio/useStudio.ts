@@ -415,17 +415,38 @@ export function useStudio(kind: string) {
     };
   }, [deferred, dirty, draft, conflict]);
 
+  const [testing,setTesting]=useState(false);
+  const [testNote,note]=useState('');
+  const sending=useRef(false);
+  const canTest=!!document?.config.enabled && !demo && !offline && !dirty && !conflict && !busy && !testing;
+  async function test(){
+    if(!canTest || sending.current)return;
+    sending.current=true;
+    setTesting(true);
+    note('در حال ارسال نمونه به صف پخش…');
+    try {
+      const result=await api<Status>('/test',{id:crypto.randomUUID(),event:eventType});
+      if(!result.ok || !result.data){
+        const error=message(result.error,'تست ارسال نشد. اتصال را بررسی کن.');
+        note(error);
+        showToast(error,'error');
+        return;
+      }
+      const state=result.data;
+      setStatus(state);
+      const text=!state.connected?'نمونه در صف است. منبع مرورگر را در نرم‌افزار پخش باز کن.':
+        state.queue.paused?'نمونه در صف است. برای نمایش، پخش صف را ادامه بده.':
+        'نمونه به صف پخش فرستاده شد. نشان TEST را روی تصویر بررسی کن.';
+      note(text);
+      showToast(text,'info');
+    } finally {sending.current=false;setTesting(false)}
+  }
+  useEffect(()=>{note('')},[draft,eventType,status?.connected,status?.queue?.paused]);
+
   async function command(path: string, body: object) {
     const result = await api<Status>(path, body);
     if (result.ok) {
       setStatus(result.data);
-      if (path === '/test')
-        showToast(
-          result.data.connected && !result.data.queue.paused
-            ? 'تست به صف پخش فرستاده شد.'
-            : 'تست در صف است. پس از اتصال و شروع پخش نمایش داده می‌شود.',
-          'info',
-        );
     } else showToast(message(result.error, 'فرمان اجرا نشد.'), 'error');
   }
   async function copy(rotate = false, filtered = false) {
@@ -507,7 +528,7 @@ export function useStudio(kind: string) {
     toggleDelete,
     review: (seq: number, approve: boolean) => command('/review', { seq, approve }),
     control: (action: string) => command('/control', { action, confirmed: action === 'clear' }),
-    test: () => command('/test', { id: crypto.randomUUID(), event: eventType }),
+    test,canTest,testNote,
     // ابزارهای حرفه‌ای نسخه ۲
     customThemes,
     addCustomTheme,

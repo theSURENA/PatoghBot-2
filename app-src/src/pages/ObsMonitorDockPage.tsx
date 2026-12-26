@@ -237,9 +237,15 @@ export function ObsMonitorDockPreview({
     [config, obsDockConfig]
   );
 
+  const lightDock = effective.theme === 'paper' || effective.theme === 'warm-light';
+  // Keep the chosen hue visible against both dark and paper surfaces.
+  const readableColor = (color:string) => /^#[0-9a-f]{6}$/i.test(color)
+    ? 'color-mix(in srgb,' + color + (lightDock ? ' 67%,black)' : ' 65%,white)') : 'currentColor';
+  const ink = readableColor(effective.accentColor);
   const palette = THEME_STYLES[effective.theme] ?? THEME_STYLES['amber-glass'];
 
   const [focusChat, setFocusChat] = useState(false);
+  useEffect(()=>setFocusChat(false),[effective.layout]);
   const [sending, setSending] = useState(false);
   const [draft, setDraft] = useState('');
   const [replyingTo, setReplyingTo] = useState<(NonNullable<ChatMessage['replyTo']> & { id?: string }) | null>(null);
@@ -579,13 +585,13 @@ export function ObsMonitorDockPreview({
   const renderGoalBlock = () => {
     if (!effective.showGoal || effective.layout === 'chat-only') return null;
     return (
-      <div className={`rounded-2xl border p-2.5 shrink-0 ${palette.card}`}>
+      <div className={`dock-goal rounded-2xl border p-2.5 shrink-0 ${palette.card}`}>
         <div className="flex items-center justify-between gap-2 text-[11px] mb-1.5">
           <span className="inline-flex items-center gap-1.5 font-bold truncate">
-            <HeartHandshake className="w-3.5 h-3.5 shrink-0" style={{ color: effective.accentColor }} />
+            <HeartHandshake className="w-3.5 h-3.5 shrink-0" style={{ color: ink }} />
             <span className="truncate">{effectiveGoal.title}</span>
           </span>
-          <span className="font-extrabold shrink-0 tabular-nums" style={{ color: effective.accentColor }}>
+          <span className="font-extrabold shrink-0 tabular-nums" style={{ color: ink }}>
             {formatFaNumber(goalPercent)}٪
           </span>
         </div>
@@ -609,10 +615,10 @@ export function ObsMonitorDockPreview({
   const renderEventsBlock = () => {
     if (!effective.showEvents || effective.layout === 'chat-only') return null;
     return (
-      <div className={`rounded-2xl border p-2.5 shrink-0 ${palette.card}`}>
+      <div className={`dock-events rounded-2xl border p-2.5 shrink-0 ${palette.card}`}>
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[11px] font-bold inline-flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5" style={{ color: effective.accentColor }} />
+            <Sparkles className="w-3.5 h-3.5" style={{ color: ink }} />
             آخرین رویدادها ({formatFaNumber(effectiveEvents.length)})
           </span>
           <button
@@ -646,7 +652,7 @@ export function ObsMonitorDockPreview({
                 <div className="min-w-0 flex items-center gap-1.5">
                   <Gift
                     className="w-3 h-3 shrink-0"
-                    style={{ color: isDonationEv ? '#F3EBD6' : effective.accentColor }}
+                    style={{ color: isDonationEv && !lightDock ? '#F3EBD6' : ink }}
                   />
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{ev.title}</div>
@@ -676,7 +682,7 @@ export function ObsMonitorDockPreview({
             backgroundColor: `${effective.accentColor}16`,
           }}
         >
-          <Pin className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: effective.accentColor }} />
+          <Pin className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: ink }} />
           <p className="leading-5 line-clamp-2">
             <span className="font-bold ml-1">{pinnedMessage.displayName}:</span>
             <ChatMessageText text={pinnedMessage.text} compact />
@@ -687,7 +693,7 @@ export function ObsMonitorDockPreview({
       <div
         ref={feedRef}
         onScroll={handleFeedScroll}
-        className="flex-1 overflow-y-auto space-y-1.5 pl-0.5"
+        className="dock-feed flex-1 min-h-0 overflow-y-auto space-y-1.5 pl-0.5"
       >
         {!visibleChat.length && (!isMonitor || dockData) &&
           <SurfaceState compact title="منتظر اولین پیام چت"/>}
@@ -705,7 +711,7 @@ export function ObsMonitorDockPreview({
               }`}
               style={{fontSize:effective.fontSize,lineHeight:effective.lineHeight,fontWeight:effective.bold?700:400,fontFamily:effective.family==='system'?'system-ui':effective.family==='serif'?'serif':'Dastkhat'}}
             >
-              <div className="min-w-0 leading-relaxed break-words flex-1">
+              <div className="min-w-0 break-words flex-1">
                 {msg.replyTo && (
                   <div className={`text-[10px] flex items-center gap-1 mb-0.5 ${palette.textMuted}`}>
                     <Reply className="w-2.5 h-2.5 shrink-0" />
@@ -719,7 +725,7 @@ export function ObsMonitorDockPreview({
                   {formatLocalTimeFa(msg.timestampMs)}
                 </span>
                 {effective.showBadges && <Badges items={msg.badges} hidden={effective.hiddenBadges} level={msg.level} endorsed={msg.guestEndorsed}/>}
-                <span className="font-extrabold ml-1.5" style={{ color: msg.nameColor }}>
+                <span className="font-extrabold ml-1.5" style={{ color: msg.nameColor ? readableColor(msg.nameColor) : 'inherit' }}>
                   {msg.displayName}:
                 </span>
                 <span className={palette.textPrimary}>
@@ -762,7 +768,7 @@ export function ObsMonitorDockPreview({
             type="button"
             onClick={jumpToBottom}
             className="px-3.5 py-1 rounded-full text-[11px] font-extrabold text-[#1A1206] inline-flex items-center gap-1.5 shadow-lg animate-bounce"
-            style={{ backgroundColor: effective.accentColor }}
+            style={{ backgroundColor: ink, color: lightDock ? '#fff' : '#101114' }}
           >
             <ArrowDown className="w-3 h-3" />
             پیام جدید
@@ -794,24 +800,24 @@ export function ObsMonitorDockPreview({
 
   return (
     <div
-      data-theme={effective.theme}
+      data-theme={effective.theme} data-layout={effective.layout} data-embedded={embedded}
       data-chat-focus={focusChat}
       className={`studio-dock flex flex-col gap-2.5 p-3 rounded-[22px] border backdrop-blur-2xl shadow-2xl overflow-hidden ${palette.shell} ${
         embedded ? 'h-[620px] w-full' : 'h-screen w-full rounded-none border-0'
       }`}
-      style={{maxWidth:maxWidthPx, '--accent-ink':effective.accentColor} as React.CSSProperties}
+      style={{maxWidth:maxWidthPx, '--accent-ink':ink} as React.CSSProperties}
     >
       {alert && <button key={alert.id} role="status" onClick={()=>queue(old=>old.slice(1))}
         className="absolute inset-x-3 top-[22%] z-50 p-6 rounded-3xl text-center bg-[#191423] text-white border-2 shadow-2xl break-words"
         style={{borderColor:effective.accentColor}}>
-        <strong className="block text-2xl" style={{color:effective.accentColor}}>{alert.title}</strong>
+        <strong className="block text-2xl" style={{color:ink}}>{alert.title}</strong>
         <span className="text-lg">{alert.detail}</span><small className="block mt-3">بستن ×</small></button>}
       {isMonitor && dockData?.obsWarning && <div role="alert" className="rounded-xl bg-black p-2 text-[var(--accent-ink)]">{dockData.obsWarning}</div>}
       {isMonitor && dockError && dockData &&
         <SurfaceState compact kind="error" title="ارتباط قطع شده؛ داده‌ها مربوط به آخرین دریافت است." onAction={loadDockData}/>}
       {/* Header with Live Stream Title, Editable Category, Peak Viewers & Refresh */}
-      {!editingHeader && (effective.showHeader || effective.layout !== 'chat-only') && (
-        <div className="pb-dock-strip">
+      {!editingHeader && (focusChat || effective.showHeader || effective.layout !== 'chat-only') && (
+        <div className="pb-dock-strip" data-live={headerIsLive}>
           <span><Radio size={14}/>{headerIsLive ? 'زنده' : 'آفلاین'} · {formatFaNumber(headerViewers)} بیننده</span>
           <button type="button" aria-pressed={focusChat} onClick={()=>setFocusChat(v=>!v)}>
             {focusChat?'نمای کامل':'فقط چت'}
@@ -831,7 +837,7 @@ export function ObsMonitorDockPreview({
               />
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-extrabold truncate flex items-center gap-1.5">
-                  <MessageSquare className="w-3.5 h-3.5 shrink-0" style={{ color: effective.accentColor }} />
+                  <MessageSquare className="w-3.5 h-3.5 shrink-0" style={{ color: ink }} />
                   <span className="truncate">{headerTitle || (isMonitor && !dockData ? (dockError ? 'داک متصل نیست' : 'در حال بارگذاری…') : 'بدون عنوان استریم')}</span>
                   <button
                     type="button"
@@ -861,11 +867,11 @@ export function ObsMonitorDockPreview({
                 title={`اوج بیننده ثبت‌شده: ${formatFaNumber(effectivePeakViewers)}`}
               >
                 <Users className="w-3 h-3" style={{ color: isAtPeak ? '#34D399' : effective.accentColor }} />
-                {formatFaNumber(headerViewers)}
+                اوج {formatFaNumber(effectivePeakViewers)}
                 {isAtPeak && (
                   <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-[var(--success)] mr-0.5">
                     <TrendingUp className="w-2.5 h-2.5" />
-                    اوج ویو
+
                   </span>
                 )}
               </span>
@@ -905,7 +911,7 @@ export function ObsMonitorDockPreview({
                 <button
                   type="submit"
                   className="px-2.5 py-1.5 rounded-xl font-extrabold text-[#1A1206] inline-flex items-center gap-1 shrink-0"
-                  style={{ backgroundColor: effective.accentColor }}
+                  style={{ backgroundColor: ink, color: lightDock ? '#fff' : '#101114' }}
                 >
                   <Check className="w-3 h-3" />
                   اعمال
@@ -984,7 +990,7 @@ export function ObsMonitorDockPreview({
 
       {/* Quick Reply Composer + Kick Emotes */}
       {effective.showComposer && (
-        <div className="space-y-1.5 shrink-0 relative">
+        <div className="dock-composer space-y-1.5 shrink-0 relative">
           {replyingTo && (
             <div className="flex items-center justify-between rounded-xl px-2.5 py-1 bg-[#2A5C42]/15 border border-[#2A5C42]/35 text-[10px]">
               <span className="truncate">
@@ -1020,7 +1026,7 @@ export function ObsMonitorDockPreview({
               title="ایموت‌های چت"
               aria-label="ایموت‌ها"
             >
-              <Smile className="w-4 h-4" style={{ color: effective.accentColor }} />
+              <Smile className="w-4 h-4" style={{ color: ink }} />
             </button>
             <input
               type="text"
@@ -1032,7 +1038,7 @@ export function ObsMonitorDockPreview({
             <button
               type="submit"
               className="px-3 py-2 rounded-xl text-xs font-extrabold text-[#1A1206] inline-flex items-center gap-1 shrink-0"
-              style={{ backgroundColor: effective.accentColor }}
+              style={{ backgroundColor: ink, color: lightDock ? '#fff' : '#101114' }}
               aria-label="ارسال در چت" disabled={sending || !draft.trim()}
             >
               <Send className="w-3.5 h-3.5" />

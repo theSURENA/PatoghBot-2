@@ -241,6 +241,7 @@ export function createDisplay(stage, card, copy) {
   }
   let opened = Date.now(),
     ended = false;
+  let exampleType, examplePercent, chatText='';
   function paint(kind, c, event, model, reduced) {
     const o = c.options || {},
       num = (n) => formatNumber(n, c.numerals),
@@ -259,7 +260,7 @@ export function createDisplay(stage, card, copy) {
     if (kind !== 'W31') disposeCanvas();
     stage.dataset.kind = kind;
     kind = familyOf(kind);
-    card.style.borderWidth = '';
+    if (!c.theme.startsWith('studio-')) card.style.borderWidth = '';
     card.dataset.layout = '';
     if (kind === 'scene') {
       compose(c);
@@ -274,6 +275,10 @@ export function createDisplay(stage, card, copy) {
     const demo = preview || event?.source === 'test';
     const events =
       event?.source === 'test' ? [event, ...recent] : recent.length ? recent : demo ? [sample()] : [];
+    if (preview && ['W09','W38'].includes(kind) && !recent.length && !event) {
+      events.splice(0, events.length, ...[chatText || 'چه شروع خوبی!', 'صدا عالیه، تصویر هم واضحه', 'درود به همه'].map((message, i) =>
+        ({ ...sample(), message, actor: { displayName: 'بینندهٔ ' + num(3-i) } })));
+    }
     const first = events[0];
     const value = Math.max(
       0,
@@ -300,7 +305,7 @@ export function createDisplay(stage, card, copy) {
       case 'W01':
       case 'W02':
       case 'W04': {
-        const e = event || (preview && sample());
+        const e = event || (preview && sample(exampleType));
         if (!e) {
           stage.hidden = true;
           break;
@@ -386,7 +391,9 @@ export function createDisplay(stage, card, copy) {
         model.subtitle = num(total);
         break;
       case 'W05': {
-        const { amount, target, pct } = goal(o, demo ? Math.round(o.target * 0.43) : total);
+        const { amount, target, pct } = preview && examplePercent != null
+          ? goal({ ...o, count: Math.round(o.target * examplePercent / 100), baseline: 0 }, 0)
+          : goal(o, demo ? Math.round(o.target * 0.43) : total);
         model.subtitle =
           (pct >= 100 ? 'هدف رد شد! ' : '') +
           num(amount) +
@@ -394,8 +401,17 @@ export function createDisplay(stage, card, copy) {
           num(target) +
           (o.percent ? ' · ' + num(pct) + '٪' : '') +
           (o.remaining ? ' · ' + num(Math.max(0, target - amount)) + ' تا هدف' : '');
-        meter(pct, o.shape);
+        const modelShape = { ring: 'حلقه', thermo: 'دماسنج', blocks: 'جان', segmented: 'نوار', bar: 'نوار', 'top-banner': 'نوار' };
+        const ring = c.theme === 'studio-orbit' && !c.layout.model && o.shape === 'نوار';
+        meter(pct, modelShape[c.layout.model] || (ring ? 'حلقه' : o.shape));
         const bar = extra.lastElementChild;
+        if (c.theme.startsWith('studio-')) {
+          const dial = bar.classList.contains('ring') && !bar.firstElementChild.textContent && o.percent;
+          if (dial) bar.firstElementChild.textContent = num(pct) + '٪';
+          model.subtitle = (pct >= 100 ? 'هدف رد شد! ' : '') + num(amount) + ' از ' + num(target)
+            + (o.percent && !dial ? ' · ' + num(pct) + '٪' : '')
+            + (o.remaining ? ' · ' + num(Math.max(0, target - amount)) + ' مانده' : '');
+        }
         const marks = thresholds(o);
         for (const n of marks) {
           const mark = node('i', 'milestone');
@@ -483,15 +499,22 @@ export function createDisplay(stage, card, copy) {
         model.subtitle = num(o.count + total * o.step) + ' ' + o.unit;
         break;
       case 'W09':
-      case 'W38':
-        if (!first) empty('منتظر نخستین پیام');
-        linesOf(
-          events
-            .slice(0, o.limit)
-            .reverse()
-            .map((v) => (o.prefix ? o.prefix + ' · ' : '') + v.actor.displayName + '  ' + v.message),
-        );
+      case 'W38': {
+        const messages=events.filter(v=>!o.hideCommands||!String(v.message).trimStart().startsWith('!')).slice(0,o.limit);
+        if (!messages.length) empty('منتظر نخستین پیام');
+        if(!c.layout.newestFirst) messages.reverse();
+        for(const v of messages){
+          const line=node('div','entry chat-line');
+          if(o.prefix) line.append(node('span','chat-prefix',fmt(o.prefix)+' · '));
+          if(!c.layout.hideAuthor){
+            line.append(node('bdi','chat-author',fmt(v.actor?.displayName || 'بیننده')));
+            line.append(c.layout.separateLine?document.createElement('br'):'  ');
+          }
+          line.append(node('bdi','chat-message',fmt(v.message)));
+          extra.append(line);
+        }
         break;
+      }
       case 'W10':
         icon('❝');
         model.subtitle = o.pin || event?.message || (preview ? sample().message : 'پیامی سنجاق نشده');
@@ -773,6 +796,11 @@ export function createDisplay(stage, card, copy) {
     updateTotal: (k, v) => setTotals({ ...totals, [k]: v }),
     setRecent: (items) => (recent = items),
     setTotal: (n) => (total = n),
+    setSample(type, percent, text) {
+      chatText=typeof text==='string'?text.trim().slice(0,180):'';
+      exampleType = Object.hasOwn(alerts, type) ? type : 'follow';
+      examplePercent = Number.isFinite(percent) ? Math.max(0, Math.min(percent, 100)) : null;
+    },
     setPreview: (v) => (preview = v),
     setMute: (v) => {
       muted = v;

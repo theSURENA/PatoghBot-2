@@ -498,3 +498,160 @@ main:is([data-model=stack],[data-model=card],[data-model=vertical]) #card{flex-d
 main[data-model=pill] #card{border-radius:999px}
 main:not(.static):not([data-idle=none]) #highlight { animation: source-glint 3.6s ease-in-out infinite alternate }
 @keyframes source-glint {to {filter:brightness(1.45);box-shadow:0 0 .6em var(--accent)}}
+
+/* Opt-in Studio themes, shared by the editor and the OBS browser source. */
+main[data-edition]:not([data-edition=""]) #highlight {display:none}
+main[data-edition]:not([data-edition=""],[data-kind=W12],[data-kind=W16],[data-kind=W31]) #card{width:92%}
+main[data-edition]:not([data-edition=""]) #copy{position:relative}
+main[data-edition]:not([data-edition=""]) .entry{padding:.38em .65em;margin:.35em 0}
+main[data-edition]:not([data-edition=""])[data-kind^=W17] #sub{
+  font-size:1.72em;font-weight:900;line-height:1.22;font-variant-numeric:tabular-nums;color:var(--accent);opacity:1
+}
+main[data-edition=orbit]:not(.bare) #card{
+  background:radial-gradient(ellipse at 100% 0,var(--tint),transparent 75%),var(--surface);
+  border-color:var(--tint);box-shadow:inset 0 2px 1px #fff2,0 6px 18px #00141538;
+  padding-inline:1.12em;backdrop-filter:blur(10px)
+}
+main[data-edition=orbit] .mark{background:var(--tint);border-radius:50%;width:1.4em;text-align:center;line-height:1.4}
+main[data-edition=orbit] .entry{border:0;background:var(--tint);border-radius:1.1em 1.1em .1em 1.1em;width:fit-content}
+main[data-edition=orbit] .entry:nth-child(even){margin-inline-start:auto;border-radius:1.1em 1.1em 1.1em .1em;background:#ffffff1c}
+main[data-edition=orbit] .ring{box-shadow:0 0 16px var(--tint)}
+main[data-edition=pixel]:not(.bare) #card{
+  box-shadow:inset 0 -5px #0005,inset 0 4px #fff2;
+  clip-path:polygon(0 9px,9px 9px,9px 0,calc(100% - 9px) 0,calc(100% - 9px) 9px,100% 9px,100% calc(100% - 9px),calc(100% - 9px) calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,9px calc(100% - 9px),0 calc(100% - 9px))
+}
+main[data-edition=pixel] strong{color:var(--accent);text-shadow:2px 2px #100924}
+main[data-edition=pixel] strong:before{content:'';display:inline-block;width:.3em;height:.3em;background:var(--second);box-shadow:-.44em 0 var(--second),-.88em 0 var(--second);margin:0 .25em .1em 1.3em}
+main[data-edition=pixel] .entry{border-radius:0;border:2px solid var(--second);box-shadow:3px 3px #0e0726}
+main[data-edition=pixel] .meter:not(.ring,.vertical),
+main[data-model=blocks] .meter,main[data-model=segmented] .meter{
+  border-radius:0;height:.5em;mask:repeating-linear-gradient(90deg,black 0 4.3%,transparent 4.3% 5%)
+}
+main[data-model=segmented] .meter{mask:repeating-linear-gradient(90deg,black 0 9%,transparent 9% 10%)}
+main[data-model=blocks] .fill{background:var(--accent)}
+main[data-edition=paper]:not(.bare) #card{
+  border-color:transparent;box-shadow:0 5px #3a251f49;
+  background:repeating-linear-gradient(0deg,#8b63221c 0 1px,transparent 1px 24px),var(--surface);
+  padding-inline:1.5em .8em
+}
+main[data-edition=paper] #card:after{content:"";position:absolute;inset:0 .65em 0 auto;width:.21em;
+  background:radial-gradient(circle,var(--accent) 40%,transparent 48%) center/100% .58em}
+main[data-edition=paper] .meter:not(.ring,.vertical){height:.27em;transform:rotate(-.35deg)}
+main[data-edition=paper] .entry{border:0;background:transparent;border-bottom:1px dashed var(--accent)}
+main[data-edition=vector]:not(.bare) #card{
+  border-inline-width:6px!important;clip-path:polygon(0 0,calc(100% - 1em) 0,100% 1em,100% 100%,1em 100%,0 calc(100% - 1em));
+  background:repeating-linear-gradient(-60deg,transparent 0 9px,#ffffff07 9px 10px),var(--surface);padding-inline:1em
+}
+main[data-edition=vector] strong:before{content:'//';font-family:monospace;color:var(--accent);margin-inline-end:.38em}
+main[data-edition=vector] .meter:not(.vertical,.ring){transform:skew(-26deg);border-radius:0;height:.34em}
+main[data-edition=vector] .entry{border-inline-width:6px;border-radius:0;background:linear-gradient(90deg,transparent,var(--tint))}
+main[data-edition=bloom]:not(.bare) #card{
+  border-radius:1.8em .4em 1.8em .4em;border-color:var(--tint);
+  background:radial-gradient(ellipse at 95% 0,var(--tint),transparent 70%),var(--surface);padding-inline:1em
+}
+main[data-edition=bloom] strong:before{content:'✿';color:var(--accent);margin-inline-end:.42em}
+main[data-edition=bloom] .entry{border-radius:1em .25em;border:0;background:var(--tint)}
+main[data-edition=bloom] .meter:not(.vertical,.ring){height:.44em;box-shadow:0 0 .5em var(--tint)}
+main[data-edition=line] #copy{border-inline-start:.11em solid var(--accent);padding-inline:.6em}
+main[data-edition=line] .entry{border:none;padding:0;background:transparent}
+main[data-edition=line] .meter:not(.ring,.vertical){height:.12em;box-shadow:0 1px 4px #0009}
+main[data-kind^=W05] #copy:has(.ring,.vertical){
+  display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr);column-gap:.7em
+}
+main[data-kind^=W05] #copy:has(.ring,.vertical) .visual{grid-area:1/1/3/2}
+main[data-kind^=W05] #copy:has(.ring,.vertical) :is(strong,#sub){grid-column:2}
+main[data-kind^=W05] .ring{margin:0;height:2.45em;width:2.45em}
+main[data-kind^=W05] .ring .fill{background:var(--surface)}
+main[data-kind^=W05][data-model=top-banner] #card{width:100%;border-radius:0;align-self:flex-start}
+main[data-kind^=W05][data-model=top-banner] .meter{position:absolute;inset:auto 0 0}
+main[data-kind^=W05][data-model=top-banner] #copy{position:static}
+main.static[data-edition] #card{backdrop-filter:none}
+main[data-edition]:not([data-edition=""])[data-kind^=W05] .ring .fill{font-size:.62em;font-weight:800;line-height:1;color:var(--accent);background:var(--surface)}
+main[data-edition]:not([data-edition=""])[data-kind^=W05] #sub{direction:rtl}
+main[data-edition=orbit] .ring .fill{background:#0c1f22}
+main[data-edition=orbit][data-kind^=W05] #card{padding-inline:.66em 1em}
+main[data-kind=W00][data-model=minimal] #card{background:none;border:0;box-shadow:none;text-shadow:0 1px 5px black}
+main[data-kind=W00][data-model=minimal] :is(svg,#highlight){display:none}
+main[data-model=ribbon] #card{border-inline-start:.45em solid var(--accent)}
+main[data-kind=W01][data-model=badge] .mark{padding:.2em .3em;border-radius:50%;background:var(--tint)}
+main[data-kind=W01][data-model=center-big] #copy{text-align:center!important;font-size:1.28em}
+main[data-kind=W01][data-model=center-big] .mark{display:none}
+main[data-model=hud-side] #card{border-inline:.24em solid var(--accent);border-radius:0;width:74%;margin-inline-end:auto}
+main[data-model=comic] #card{clip-path:polygon(4% 0,100% 0,96% 100%,0 100%);padding-inline:1.5em}
+main[data-model=bubbles] .entry{width:fit-content;border:0;border-radius:1em 1em .1em 1em;background:var(--tint)}
+main[data-model=terminal] .entry{background:none;color:var(--accent);border:0}
+main[data-model=terminal] .entry:before{content:'> ';font-family:monospace}
+main[data-model=hud-lines] .visual{counter-reset:rows}
+main[data-model=hud-lines] .entry:before{counter-increment:rows;content:counter(rows,decimal-leading-zero) ' / ';color:var(--accent)}
+main[data-model=cloud] .entry{border-radius:3em;text-align:center;border:none;box-shadow:inset 0 0 .72em var(--tint)}
+main[data-model=cards] .entry{box-shadow:0 .22em .4em #0004;margin-block:.6em}
+main[data-kind^=W17][data-model=flip] #sub{background:linear-gradient(var(--tint) 48%,transparent 48% 52%,var(--tint) 52%);padding-inline:.42em;width:fit-content;border-radius:.18em}
+main[data-kind^=W17][data-model=big] #sub{font-size:2.3em;line-height:1.18}
+main[data-kind^=W17][data-model=minimal] #copy{display:flex;align-items:center;justify-content:space-between;gap:.5em}
+main[data-kind^=W17][data-model=eye] strong:before{content:'● ';color:#ff6578}
+main[data-kind^=W17] #sub{direction:ltr;unicode-bidi:isolate;text-align:inherit}
+main[data-kind=W00][data-edition=pixel] #card>svg{
+  height:2em;width:2em;background:var(--second);
+  clip-path:polygon(0 16%,14% 16%,14% 0,42% 0,42% 16%,58% 16%,58% 0,86% 0,86% 16%,100% 16%,100% 54%,86% 54%,86% 68%,72% 68%,72% 82%,58% 82%,58% 96%,42% 96%,42% 82%,28% 82%,28% 68%,14% 68%,14% 54%,0 54%)
+}
+main[data-kind=W00][data-edition=pixel] svg>*{display:none}
+main[data-kind=W00][data-edition=line] svg{display:none}
+main[data-kind=W00][data-edition=paper] svg{transform:rotate(12deg);width:1.85em}
+main[data-kind=W00][data-edition=vector] svg{width:1.7em;filter:none}
+main[data-kind=W00][data-edition=orbit] svg{padding:.4em;border-radius:50%;background:var(--tint)}
+
+/* Each collection uses the same content slots, including long RTL messages. */
+main[data-edition=ticket]:not(.bare) #card{border:0; border-inline-start:.85em solid var(--accent);padding-inline-start:1.04em;
+  mask:radial-gradient(circle at 0 50%,transparent 0 .36em,#000 .39em),radial-gradient(circle at 100% 50%,transparent 0 .36em,#000 .39em);mask-composite:intersect}
+main[data-edition=ticket] #card:after{content:'';position:absolute;inset:0 .4em 0 auto;border-inline-start:2px dashed var(--accent)}
+main[data-edition=ticket] .entry{border:0;border-bottom:1px dashed currentColor;background:none}
+main[data-edition=ticket] .meter:not(.ring,.vertical){border-radius:0;mask:repeating-linear-gradient(90deg,black 0 3px,transparent 3px 4px)}
+main[data-edition=tile]:not(.bare) #card{outline:1px solid var(--accent);outline-offset:-6px;padding-inline:1.18em;
+  background:linear-gradient(45deg,transparent 42%,var(--tint) 42% 57%,transparent 57%) 0 0/1em 1em,
+  linear-gradient(-45deg,transparent 42%,var(--tint) 42% 57%,transparent 57%) 0 0/1em 1em,var(--surface)}
+main[data-edition=tile] strong:before{content:'✧';display:inline-block;margin-inline-end:.42em;color:var(--accent)}
+main[data-edition=tile] .entry{background:#082c3ae6;border:1px solid var(--tint);border-radius:1em .2em}
+main[data-edition=tile] .meter:not(.ring,.vertical){height:.24em;outline:1px solid var(--tint);outline-offset:2px}
+main[data-edition=broadcast]:not(.bare) #card{padding:0 .75em;box-shadow:inset -.32em 0 var(--accent);border:0}
+main[data-edition=broadcast] #copy{padding-block:.12em}
+main[data-edition=broadcast] strong{display:inline-block;background:var(--accent);color:#110f18;clip-path:polygon(.6em 0,100% 0,100% 100%,0 100%);padding-inline:.38em .9em;max-width:100%}
+main[data-edition=broadcast] .entry{border:none;border-radius:0;margin:0;border-bottom:1px solid #fff3}
+main[data-edition=broadcast] .meter:not(.ring,.vertical){height:.15em;border-radius:0}
+main[data-edition=spectrum]:not(.bare) #card{background:linear-gradient(145deg,var(--surface) 30%,var(--tint)),var(--surface);
+  border-color:var(--second);box-shadow:inset 0 0 .6em var(--tint),0 .14em .45em var(--tint)}
+main[data-edition=spectrum] strong{text-shadow:0 0 .45em var(--accent);text-align:center}
+main[data-edition=spectrum] .meter:not(.ring,.vertical){height:.48em;mask:repeating-linear-gradient(90deg,black 0 4px,transparent 4px 6px)}
+main[data-edition=spectrum] .entry{background:linear-gradient(90deg,transparent,var(--tint));border-inline-start-color:var(--second)}
+main[data-edition=console]:not(.bare) #card{background:repeating-linear-gradient(0deg,#0002 0 1px,transparent 1px 5px),var(--surface);
+  border:1px solid var(--tint);border-top:.25em solid var(--accent)}
+main[data-edition=console] strong:before,main[data-edition=console] .entry:before{content:'> ';font-family:monospace;color:var(--accent)}
+main[data-edition=console] .entry{background:none;border:none;padding:.04em}
+main[data-edition=console] .meter:not(.ring,.vertical){border-radius:0;mask:repeating-linear-gradient(90deg,black 0 1.7%,transparent 1.7% 2%)}
+main[data-edition=folio]:not(.bare) #card{border:0;border-bottom:.22em solid var(--accent);box-shadow:0 .14em var(--second);padding-inline:1.1em}
+main[data-edition=folio] strong{color:var(--accent)}
+main[data-edition=folio] .mark,main[data-edition=folio] #card>svg{border:.05em solid var(--accent);padding:.13em;border-radius:50%;transform:rotate(-12deg)}
+main[data-edition=folio] .entry{background:none;border:0;border-radius:0;border-block-start:1px solid var(--tint)}
+main[data-edition=folio] .meter:not(.ring,.vertical){height:.18em;border-radius:0}
+.chat-line{overflow-wrap:anywhere;direction:rtl}
+.chat-author{font-weight:850;color:var(--accent)}
+.chat-prefix{opacity:.7;font-size:.88em}
+main[data-model=dock] .visual,main[data-model=podium] .visual{display:flex;gap:.24em;flex-wrap:wrap}
+main[data-model=podium] .entry{flex:1;text-align:center;border:0;border-bottom:.25em solid var(--accent)}
+main[data-model=timeline] .entry{border-radius:0;margin:0;background:transparent}
+main[data-model=speech] #card{border-radius:1.2em 1.2em .12em 1.2em}
+main[data-model=subtitle] #card{align-self:flex-end;background:#080808cc;color:white}
+main[data-model=counter] #sub,main[data-model=odometer] #sub{font-size:1.7em;font-weight:900}
+main[data-model=split] #copy{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:.6em}
+main[data-model=raw] #card,main[data-model=minimal]:is([data-kind=W11],[data-kind=W41]) #card{background:transparent;box-shadow:none;border:0;text-shadow:0 2px 6px black}
+main[data-model=hud] #card,main[data-model=hud-cam] #card{border-radius:0;border-inline-width:6px;outline:2px dashed var(--accent);outline-offset:-10px}
+main[data-model=chip] #card{width:fit-content;max-width:95%;border-radius:999px}
+main[data-model=arch] #card{border-radius:50% 50% 1em 1em}
+main[data-model=framed] .composition{box-shadow:inset 0 0 0 .4em var(--accent)}
+main[data-model=cinematic] .composition{clip-path:inset(10% 0)}
+main[data-model=cinematic]{background:linear-gradient(black 10%,transparent 10% 90%,black 90%)}
+
+main[data-model=dialogue] .chat-line{width:fit-content;max-width:90%;border:0;border-radius:1em 1em .12em 1em;background:var(--tint)}
+main[data-model=dialogue] .chat-line:nth-child(even){margin-inline-start:auto;border-radius:1em 1em 1em .12em;background:color-mix(in srgb,var(--second) 17%,transparent)}
+main[data-model=spotlight] .chat-line{opacity:.64;background:none;border-color:transparent}
+main[data-model=spotlight][data-newest-first=true] .chat-line:first-child,
+main[data-model=spotlight][data-newest-first=false] .chat-line:last-child{opacity:1;font-size:1.13em;background:var(--tint);border-inline-start:.18em solid var(--accent)}

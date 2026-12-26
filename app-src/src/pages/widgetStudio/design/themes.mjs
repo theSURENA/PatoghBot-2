@@ -56,7 +56,36 @@ export const theme = {
 };
 
 /** ۱۲ تم مرجع (§۵.۲ مگاپرامپت) + ۹ تم تکمیلی = ۲۱ تم متمایز و مدرن */
+// New opt-in editions. Existing sources keep their previous theme and dimensions.
+export const EDITIONS = [
+  ['orbit', 'مدار', 'حلقهٔ شناور', '#0C1F22', '#ECFFFA', '#78F9D7', '#42B9FF', 'zoom', 46],
+  ['pixel', 'آرکید', 'بلوک‌های پیکسلی', '#231547', '#FFF6E6', '#FFE561', '#FF7798', 'pop', 0],
+  ['paper', 'کاغذ', 'یادداشت دست‌نویس', '#FFF1D5', '#342324', '#CA492F', '#E9AD39', 'tilt', 3],
+  ['vector', 'رادار', 'قاب زاویه‌دار', '#101C29', '#EDFAFF', '#48D5FF', '#87A4FF', 'slide-left', 0],
+  ['bloom', 'شکوفه', 'گلبرگ‌های دولایه', '#471C40', '#FFF3FC', '#FF95C8', '#FFC88C', 'drop', 24],
+  ['line', 'خط', 'تایپ بدون قاب', '#14171A', '#FFFFFF', '#F6F8FA', '#D8FFF2', 'fade', 0],
+  ['ticket', 'بلیط', 'ته‌بلیت با خط پرفراژ', '#FFDB77', '#271C18', '#912D15', '#773D19', 'slide-up', 8],
+  ['tile', 'کاشی', 'قاب هندسی و شمسه', '#0B3746', '#FCF5DF', '#F6CB76', '#5DDECA', 'unfold', 12],
+  ['broadcast', 'گزارش', 'تیتر خبری و نوار زیرنویس', '#111929', '#F6F8FF', '#FF604C', '#FFE8B6', 'slide-right', 2],
+  ['spectrum', 'طیف', 'موج نور و خط رنگی', '#170F32', '#FFF9FE', '#EC8BFF', '#55F4FF', 'scale', 20],
+  ['console', 'ترمینال', 'متن خط فرمان و شبکه', '#061B17', '#B4FFCA', '#62F89C', '#E6FF8B', 'slide-down', 3],
+  ['folio', 'گالری', 'قاب روشن و نشان مُهر', '#F9F8F3', '#252238', '#4940AB', '#D2C5F8', 'flip', 4],
+].map(([id,nameFa,descriptionFa,bg,text,accent,secondary,enter,radius]) => ({
+  id:'studio-'+id, nameFa, descriptionFa, family:'studio', tags:['استودیو'],
+  dark: makePalette(bg,text,text,accent,secondary,secondary,accent,accent,bg),
+  preview:{bg,text,accent,secondary,surface:bg},
+  design: {
+    style:id==='line'?'bare':'clean', font:['vector','console','folio'].includes(id)?'Vazirmatn':'inherit',
+    radius,padding:12,bgOpacity:id==='orbit'?.86:.97,
+    frame:{...theme.design.frame}, texture:{...theme.design.texture,style:'none',opacity:0},
+    shape:{...theme.design.shape,borderWidth:id==='pixel'?3:1},
+    animation:{enter,exit:'fade',idle:'none',speed:1},
+    progressGradient:{enabled:['bloom','vector','spectrum'].includes(id),from:accent,to:secondary,angle:100},
+  }
+}));
+
 export const ALL_THEMES = [
+  ...EDITIONS,
   {
     id: 'tactical-sand', slug: 'tactical-sand', name: 'تاکتیکال میدان', nameFa: 'تاکتیکال میدان',
     descriptionFa: 'اورلی نظامی و FPS با براکت‌های HUD، بافت گرین و هافتون خاکی',
@@ -720,7 +749,7 @@ export function applyThemeToConfig(current, themeObjOrId) {
     animIn: td.animation?.enter || current.animIn || 'fade',
     animOut: td.animation?.exit || current.animOut || 'fade',
     animSpeed: td.animation?.speed ?? current.animSpeed ?? 1,
-    sound: { ...(current.sound || {}), pack: t.soundPack || 'patogh' },
+    sound: t.soundPack ? { ...current.sound, pack: t.soundPack } : current.sound,
   };
   return merged;
 }

@@ -179,6 +179,10 @@ function apply(input, enter) {
   stage.dataset.frame = f.style;
   stage.dataset.texture = c.texture.style;
   stage.dataset.model = layout.model;
+  stage.dataset.newestFirst = String(!!layout.newestFirst);
+  stage.dataset.edition = c.theme.startsWith('studio-') ? c.theme.slice(7) : '';
+  if (stage.dataset.edition && isHexColor(c.colors.secondary))
+    stage.style.setProperty('--second', c.colors.secondary);
   stage.dataset.idle = reduced ? 'none' : c.animation.idle;
   stage.style.setProperty('--progress',grad(c.progressGradient)||accent);
   stage.style.setProperty('--texture-opacity',String(c.texture.opacity));
@@ -288,6 +292,7 @@ if (demo) {
     }
     if (data.layer && data.kind === 'scene') return;
     display.setMute(!!data.muted);
+    display.setSample(data.eventType, data.goalPercent, data.chatText);
     display.setPreview(data.layer ? data.preview : !data.actualGoal);
     if (data.actualGoal) display.setMute(true);
     if (kind && kind !== data.kind) {
@@ -301,8 +306,13 @@ if (demo) {
     display.setState(data.interaction);
     error = '';
     offline = data.offline;
+    if (!data.test && event?.source === 'test') stop();
     apply(data.config, !config);
-    if (data.test) play(sample(data.eventType));
+    if (data.test) {
+      const fixture=sample(data.eventType);
+      if ((kind==='W09'||kind==='W38') && typeof data.chatText==='string' && data.chatText.trim()) fixture.message=data.chatText.slice(0,180);
+      play(fixture);
+    }
   });
 } else {
   // OBS can replace only the fragment without navigating away. Discard all

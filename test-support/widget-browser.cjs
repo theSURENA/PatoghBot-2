@@ -70,7 +70,7 @@ test(
       new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
     );
     const studio = page.locator('.widget-studio');
-    const preview = studio.frameLocator('iframe').locator('strong');
+    const preview = studio.frameLocator('.ws-screen iframe').locator('strong');
     const button = (name) => studio.getByRole('button', { name, exact: true });
     const mode = (name) => studio.getByRole('tablist', { name: 'تنظیمات ویجت' })
       .getByRole('tab', { name, exact: true });
@@ -90,7 +90,7 @@ test(
     await preview.waitFor();
     await shot('desktop');
     await button('تست در پیش‌نمایش').click();
-    await studio.frameLocator('iframe').locator('b').waitFor();
+    await studio.frameLocator('.ws-screen iframe').locator('b').waitFor();
     await button('کپی لینک خصوصی').click();
     const first = await link();
     const source = await browser.newPage({ viewport: { width: 640, height: 200 } });
@@ -120,7 +120,7 @@ test(
     await mode('ظاهر').click();
     await shot('mobile');
     await button('تست در پیش‌نمایش').click();
-    await studio.frameLocator('iframe').locator('b').waitFor();
+    await studio.frameLocator('.ws-screen iframe').locator('b').waitFor();
     await button('تست روی استریم').click();
     await source.locator('b').waitFor();
     await mode('تست').click();
@@ -193,6 +193,16 @@ test(
     await shot('quick');
     await button('بازگشت به فهرست').click();
     await studio.locator('[data-widget=W05]').click();
+    // A simulated goal is local to the preview and never changes the source total.
+    const goalFrame = studio.frameLocator('.ws-screen iframe');
+    await button('مدار').click();
+    await studio.getByLabel('درصد آزمایشی').fill('73');
+    await goalFrame.locator('.ring .fill').filter({hasText: '۷۳٪'}).waitFor();
+    await button('مقایسه').click();
+    await goalFrame.locator('.meter:not(.ring)').waitFor();
+    await button('بازگشت به ویرایش').click();
+    await button('آرکید').click();
+    await goalFrame.locator('main[data-edition=pixel] .meter').waitFor();
     const target = studio.getByLabel('هدف', { exact: true });
     await target.fill('2500000');
     await studio.getByLabel('اصلاح دستی').fill('625000');
@@ -201,6 +211,8 @@ test(
     await page.reload();
     await target.waitFor();
     assert.equal(await target.inputValue(), '2500000');
+    await goalFrame.locator('main[data-edition=pixel] .meter').waitFor();
+    assert.equal(await button('آرکید').getAttribute('aria-pressed'),'true');
     await studio.frameLocator('.ws-stage iframe').locator('#sub').filter({ hasText: '۲۵٪' }).waitFor();
     await shot('goal');
     await button('ویرایش صحنه').click();

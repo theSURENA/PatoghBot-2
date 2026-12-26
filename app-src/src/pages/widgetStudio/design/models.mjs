@@ -136,6 +136,8 @@ export const MODELS = {
       { id: 'bubbles', nameFa: 'حباب چت', hint: 'هر پیام در حباب گرد مجزا' },
       { id: 'terminal', nameFa: 'ترمینال', hint: 'خطوط تک‌رنگ هکری با > ابتدای خط' },
       { id: 'hud-lines', nameFa: 'خطوط HUD', hint: 'پیام‌ها با شماره ردیف و خط کناری' },
+      { id: 'dialogue', nameFa: 'گفت‌وگو', hint: 'پیام‌های متناوب در دو سوی قاب' },
+      { id: 'spotlight', nameFa: 'آخرین پیام', hint: 'تأکید روی پیام تازه و محو کردن پیام‌های قبل' },
       { id: 'cloud', nameFa: 'ابر پیام', hint: 'چیدمان نرم و شناور پیام‌ها' },
       { id: 'cards', nameFa: 'کارت‌های انباشته', hint: 'کارت‌های با سایه و فاصله مستقل' },
     ],
@@ -193,16 +195,23 @@ export const MODELS = {
   },
 };
 
+function modelSet(kind) {
+  if (kind === 'W09') return MODELS.W38;
+  if (/^W05[b-e]$/.test(kind)) return MODELS.W05;
+  if (/^W17[a-g]$/.test(kind) && !MODELS[kind]) return MODELS.W17;
+  return MODELS[kind] || MODELS.W00;
+}
+
 export function modelsFor(kind) {
-  return (MODELS[kind] || MODELS.W00).models;
+  return modelSet(kind).models;
 }
 
 export function defaultModelFor(kind) {
-  return (MODELS[kind] || MODELS.W00).defaultModel;
+  return modelSet(kind).defaultModel;
 }
 
 export function normalizeModel(kind, model) {
-  const entry = MODELS[kind] || MODELS.W00;
+  const entry = modelSet(kind);
   if (model && entry.models.some((m) => m.id === model)) return model;
   return entry.defaultModel;
 }
