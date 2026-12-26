@@ -46,7 +46,7 @@ export function mapCommands(items: CommandRow[] = []): CustomCommand[] {
 
 export function mapTimers(items: TimerRow[] = []): ChatTimer[] {
   return items.map((r) => ({
-    id: String(r.id), name: r.name || '', lastSent: faTime(r.last_sent ?? 0), message: r.message || '',
+    id: String(r.id), name: r.name || '', lastSent: faTime(r.last_sent ?? 0), ...(r.last_sent ? {lastSentAt:Number(r.last_sent)} : {}), message: r.message || '',
     liveOnly: r.live_only !== false,
     intervalMinutes: Math.max(1, Math.round((r.interval_sec || 900) / 60)),
     minMessages: r.min_messages || 0, enabled: !!r.enabled,

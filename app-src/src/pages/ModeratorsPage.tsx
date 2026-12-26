@@ -64,7 +64,7 @@ export function ModeratorsPage() {
                   <SwitchToggle checked={permissions[k]} onChange={()=>change({...permissions,[k]:!permissions[k]})} label={label}/>
                 </div>)}
                 {permissions.automation && <p className="pb-card-sub">قوانین به مجوز چت و اجرای زنجیره‌های دستی به همهٔ مجوزها نیاز دارد. طراحی زنجیره فقط برای صاحب کانال است.</p>}
-                <AmberButton type="submit" disabled={busy} className="w-full">{editing?'ذخیره دسترسی':'ثبت مادریتور'}</AmberButton>
+                <AmberButton type="submit" aria-busy={busy} disabled={busy} className="w-full">{editing?'ذخیره دسترسی':'ثبت مادریتور'}</AmberButton>
                 {editing && <GlassButton type="button" onClick={reset} className="w-full">لغو ویرایش</GlassButton>}
               </fieldset>
             </form>

@@ -248,8 +248,8 @@ export function AdminPanelPage() {
               <SurfaceState compact kind="error" title={adminAuthError}/>
             )}
 
-            <AmberButton type="submit" disabled={adminAuthBusy} className="w-full">
-              <ShieldCheck className="w-4 h-4" />
+            <AmberButton type="submit" aria-busy={adminAuthBusy} disabled={adminAuthBusy} className="w-full">
+              {!adminAuthBusy && <ShieldCheck className="w-4 h-4" />}
               {adminAuthBusy
                 ? 'در حال بررسی...'
                 : isUnclaimed

@@ -15,7 +15,7 @@ Collect every decided rule that still applies. Current standing list:
   Khamseh on the site; directory data runtime-only in admin.
 - Widgets + song queue closed («درحال ساخت»); OBS token URLs untouched.
 - Donofa bare-key rule (server prepends `Api `, strip if pasted, trim).
-- Base UI = Studio new UI, amber/plum-black, liquid-glass, Dastkhat,
+- Base UI = Studio new UI, Obsidian graphite and mint, Dastkhat,
   «اتاق کنترل»; keep Studio additions; never wipe existing data.
 - Hidden key-only admin, no site link. Yalda theme: admin toggle, auto-off
   after Yalda, not on dock/overlay.

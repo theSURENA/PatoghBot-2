@@ -98,7 +98,7 @@ export function DashboardPage() {
   }, [donations, topDonorCount, realTopDonors, session.isDemo]);
 
   return (
-    <div className="studio-home space-y-6">
+    <div className="studio-home ob-dashboard space-y-6">
       <DashHeader/>
       <SegmentedTabs
         layoutId="dashboard-main-tabs"

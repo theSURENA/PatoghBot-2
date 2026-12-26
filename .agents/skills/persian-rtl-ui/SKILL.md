@@ -1,6 +1,6 @@
 ---
 name: persian-rtl-ui
-description: Use when building or changing any PatoghBot UI — Persian RTL typography, Dastkhat font, amber/plum-black liquid-glass palette, mobile-first layout, and the Studio-base rule.
+description: Use when building or changing any PatoghBot UI — Persian RTL typography, Dastkhat font, Obsidian Studio palette, mobile-first layout, and the Studio-base rule.
 ---
 
 # PatoghBot Persian RTL UI
@@ -13,15 +13,14 @@ judges them on the live site; do not delete them during a port. Existing
 data is never wiped by a UI change. Mockup first, owner approval, then apply.
 
 ## Palette and feel
-- Plum-black background `#0C0A12`, amber `#F5B544` / light `#FFC966`, violet
-  `#8B7CF6` as ambient accent only, warm white `#F4F1EA`, warm grey
-  `#A79F92`. Roughly 80% dark/glass, 15% neutrals, ~5% amber.
-- Green only for live/success semantics, red only for errors.
+- Follow [patogh-obsidian](../patogh-obsidian/SKILL.md) in the dashboard,
+  login and admin. Use the shared graphite surface and mint accent tokens.
+  Keep critical warning and error colors distinct.
 - Beautiful, modern, minimal, liquid-glass. High detail but minimal — no
   generic bento-card filler, no half-empty pages, no invented demo data in a
   real account.
 - Name it «اتاق کنترل», never «کاکپیت». Control lives inside the dashboard,
-  not fully separated from it. Sidebar is flat, not grouped.
+  not fully separated from it. Keep all destinations one click away under visible group labels.
 
 ## Persian typography
 - Font: **Dastkhat** (self-hosted, already integrated — do not rework the
