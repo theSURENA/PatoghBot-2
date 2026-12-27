@@ -354,27 +354,21 @@ export function RafflePollPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="draw-desk space-y-5" data-view={view}>
       <div className="pb-toolbar">
         <SegmentedTabs layoutId="raffle-poll-switch" ariaLabel="قرعه‌کشی یا نظرسنجی" value={view}
-          onChange={(v) => {
-            setView(v);
-            document.getElementById(v === 'poll' ? 'pb-poll-title' : 'pb-raffle-title')
-              ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-          }}
+          onChange={v=>{setView(v);try{sessionStorage.setItem('pb-raffle-target',v)}catch{}}}
           items={[
             { id: 'raffle', label: 'قرعه‌کشی', icon: Gift },
             { id: 'poll', label: 'نظرسنجی', icon: BarChart2 },
           ]} />
-        <GlassButton onClick={() => window.open('/app/#/raffle-overlay','_blank','noopener')}>گردونه در تب جدا ↗</GlassButton>
+        {view==='raffle'&&<GlassButton onClick={() => window.open('/app/#/raffle-overlay','_blank','noopener')}>گردونه در تب جدا ↗</GlassButton>}
       </div>
-      <p className="pb-intro">برای ورود به قرعه‌کشی، فقط خود کلیدواژه را بدون ! در چت بفرستید؛ مثلاً «{raffle.keyword}».</p>
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Roulette Raffle Stage & Controls */}
-        <div className="lg:col-span-7 space-y-5">
-          <GlassCard className="space-y-5">
+      {view==='raffle'&&<div className="draw-grid">
+        <div className="draw-stage">
+          <GlassCard className="space-y-4">
             <div className="pb-card-head">
-              <h2 id="pb-raffle-title" className="scroll-mt-28"><Gift className="w-4 h-4" /> قرعه‌کشی زنده با گردونه‌ی شانس</h2>
+              <h2 id="pb-raffle-title" className="scroll-mt-28"><Gift className="w-4 h-4" /> گردونهٔ شانس</h2>
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge tone={raffle.active ? 'success' : 'muted'}>
                   {raffle.active ? 'باز در چت' : 'پایان‌یافته'}
@@ -399,13 +393,17 @@ export function RafflePollPage() {
               </div>
             </div>
 
-            {/* Roulette Wheel Stage */}
-            <div className="glass-panel p-4 sm:p-5 flex flex-col items-center gap-4 relative overflow-hidden">
+            <div className="draw-summary">
+              <div><small>جایزه</small><bdi>{raffle.prize||'—'}</bdi></div>
+              <div><small>شرکت‌کننده</small><b>{formatFaNumber(raffle.entries.length)}</b></div>
+              <div><small>واژهٔ ورود</small><bdi>{raffle.keyword}</bdi></div>
+            </div>
+            <div className="draw-wheel glass-panel p-4 sm:p-5 flex flex-col items-center gap-4 relative overflow-hidden">
               <RouletteWheelVisual
                 entries={raffle.entries}
                 rotationDeg={wheelAngle}
                 spinning={spinning}
-                sizePx={272}
+                sizePx={326}
                 winner={spinning ? null : raffle.winner}
                 prize={raffle.prize}
                 durationSec={raffle.spinDurationSec}
@@ -475,6 +473,15 @@ export function RafflePollPage() {
               </div>
             </div>
 
+          </GlassCard>
+
+
+        </div>
+
+        {/* Right Column: OBS Overlay Link, Winner History, Live Poll */}
+        <div className="draw-options space-y-4">
+          <GlassCard className="space-y-4">
+            <h3>تنظیم دور جدید</h3>
             {/* Start New Raffle + Keyword + Manual Add */}
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -570,7 +577,6 @@ export function RafflePollPage() {
               </p>
             </div>
           </GlassCard>
-
            <fieldset disabled={raffle.active && !session.isDemo}>
            {/* Raffle Rules: Exclude previous, Multi-winner, Weighted Odds & Entries */}
           <GlassCard className="space-y-4">
@@ -686,10 +692,7 @@ export function RafflePollPage() {
             </div>
           </GlassCard>
           </fieldset>
-        </div>
 
-        {/* Right Column: OBS Overlay Link, Winner History, Live Poll */}
-        <div className="lg:col-span-5 space-y-5">
            {session.isDemo && (<>
            {/* OBS Wheel Link Card */}
           <GlassCard className="space-y-4">
@@ -786,27 +789,14 @@ export function RafflePollPage() {
             )}
           </GlassCard>
 
-          {/* Poll Section (Preserved intact) */}
-          <GlassCard className="space-y-5">
-            <div className="pb-card-head">
-              <h2 id="pb-poll-title" tabIndex={-1} className="scroll-mt-28"><BarChart2 className="w-4 h-4" /> نظرسنجی زنده‌ی چت (<Bdi>{poll.command}</Bdi>)</h2>
-              <span className="pb-card-sub tabular-nums">
-                مجموع آرا: {formatFaNumber(totalVotes)}
-              </span>
-            </div>
-
-            <div className="glass-panel p-3.5 space-y-2 text-xs leading-6 text-[var(--text-secondary)]">
-              <p><strong>این نظرسنجی پاتوق است، نه نظرسنجی بومی Kick.</strong> API رسمی Kick برای ساخت یا خواندن نظرسنجی بومی endpoint ندارد؛ پس پاتوق نمی‌تواند آن را از اینجا بسازد و ادعای دیگری هم نمی‌کند. رأی در نظرسنجی پاتوق <strong>هزینهٔ سکه ندارد</strong> و با <Bdi>!رای شماره</Bdi> ثبت می‌شود.</p>
-              <p>برای نظرسنجی بومی، استریمر یا مادریتور باید در چت خود Kick بنویسد <Bdi mono className="font-black">/poll</Bdi> تا پنجرهٔ ساخت Kick باز شود؛ حذف زودهنگام آن هم با <Bdi mono className="font-black">/polldelete</Bdi> در همان چت است.</p>
-              <div className="flex flex-wrap gap-2 pt-1">
-                <GlassButton className="text-[11px]" onClick={async () => { try { await navigator.clipboard.writeText('/poll'); showToast('دستور /poll کپی شد؛ در چت Kick بچسبانید.', 'success'); } catch { showToast('کپی خودکار نشد؛ /poll را دستی در چت Kick بنویسید.', 'info'); } }}>کپی /poll</GlassButton>
-                {session.channel && !session.isDemo && (
-                  <a className="glass-btn px-3.5 py-2 rounded-full text-[11px] font-bold inline-flex items-center" target="_blank" rel="noreferrer"
-                    href={`https://kick.com/${encodeURIComponent(session.channel)}`}>باز کردن چت کانال در Kick ↗</a>
-                )}
-              </div>
-            </div>
-
+        </div>
+      </div>}
+      {view==='poll'&&<div className="poll-desk">
+        <GlassCard className="poll-live space-y-5">
+          <div className="pb-card-head"><h2 id="pb-poll-title"><BarChart2 size={20}/>نتیجهٔ رأی‌گیری</h2>
+            <StatusBadge tone={poll.active?'success':'muted'}>{poll.active?'در حال رأی‌گیری':'غیرفعال'}</StatusBadge>
+          </div>
+          <div className="poll-count"><b>{formatFaNumber(totalVotes)}</b> رأی ثبت‌شده</div>
             <div className="glass-panel p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-bold text-[var(--text-primary)]">{poll.question}</span>
@@ -819,7 +809,7 @@ export function RafflePollPage() {
 
               <div className="space-y-2.5">
                 {pollWithPercent.map((opt, idx) => (
-                  <div key={opt.id} className="space-y-1.5">
+                  <div key={opt.id} className="poll-result space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <button
                         type="button"
@@ -846,13 +836,16 @@ export function RafflePollPage() {
               </div>
             </div>
 
-            <form onSubmit={handleCreatePoll} className="space-y-3">
-              <div className="text-xs font-bold text-[var(--text-primary)]">ساخت نظرسنجی جدید</div>
+          <p className="pb-card-sub">برای رأی دادن، دستور <bdi dir="ltr">!vote 1</bdi> را با شمارهٔ گزینهٔ دلخواه در چت بفرستید.</p>
+        </GlassCard>
+        <div className="space-y-4">
+          <GlassCard><form onSubmit={handleCreatePoll} className="space-y-3">
+              <h3>ساخت نظرسنجی جدید</h3>
               <input
                 type="text"
                 value={pollQuestion}
                 onChange={(e) => setPollQuestion(e.target.value)}
-                placeholder="سوال نظرسنجی..."
+                required aria-label="سؤال نظرسنجی" placeholder="سؤال نظرسنجی"
                 className="glass-input w-full px-3.5 py-2 text-xs sm:text-sm"
               />
               {pollOptsRaw.split('\n').map((opt,i,all) => <div key={i} className="flex items-center gap-2">
@@ -866,8 +859,22 @@ export function RafflePollPage() {
               </AmberButton>
             </form>
           </GlassCard>
+          <details className="poll-help glass-panel"><summary>راهنمای نظرسنجی در چت کانال</summary>
+            <div className="glass-panel p-3.5 space-y-2 text-xs leading-6 text-[var(--text-secondary)]">
+              <p><strong>این نظرسنجی پاتوق است، نه نظرسنجی بومی Kick.</strong> API رسمی Kick برای ساخت یا خواندن نظرسنجی بومی endpoint ندارد؛ پس پاتوق نمی‌تواند آن را از اینجا بسازد و ادعای دیگری هم نمی‌کند. رأی در نظرسنجی پاتوق <strong>هزینهٔ سکه ندارد</strong> و با <Bdi>!رای شماره</Bdi> ثبت می‌شود.</p>
+              <p>برای نظرسنجی بومی، استریمر یا مادریتور باید در چت خود Kick بنویسد <Bdi mono className="font-black">/poll</Bdi> تا پنجرهٔ ساخت Kick باز شود؛ حذف زودهنگام آن هم با <Bdi mono className="font-black">/polldelete</Bdi> در همان چت است.</p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <GlassButton className="text-[11px]" onClick={async () => { try { await navigator.clipboard.writeText('/poll'); showToast('دستور /poll کپی شد؛ در چت Kick بچسبانید.', 'success'); } catch { showToast('کپی خودکار نشد؛ /poll را دستی در چت Kick بنویسید.', 'info'); } }}>کپی /poll</GlassButton>
+                {session.channel && !session.isDemo && (
+                  <a className="glass-btn px-3.5 py-2 rounded-full text-[11px] font-bold inline-flex items-center" target="_blank" rel="noreferrer"
+                    href={`https://kick.com/${encodeURIComponent(session.channel)}`}>باز کردن چت کانال در Kick ↗</a>
+                )}
+              </div>
+            </div>
+
+          </details>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -1,9 +1,10 @@
 import { ActivityPlot, DashHeader, SupportMix } from '../components/StudioSignals';
-import {Receipt} from '../components/ForeignSupport';
+import {NetworkIcon} from '../components/NetworkIcon';
+import {lockedPage} from '../access';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useMemo, useState } from 'react';
 import {
-  Activity, ArrowLeft, BarChart3, Clock3, Eye, HeartHandshake,
+  LockKeyhole, Activity, ArrowLeft, BarChart3, Clock3, Eye, HeartHandshake,
   LayoutDashboard, MessageSquare, RefreshCw, Share2, Target,
   Terminal, TrendingUp, Trophy, Users,
 } from 'lucide-react';
@@ -108,14 +109,10 @@ export function DashboardPage() {
         items={[
           { id: 'overview', label: 'نمای کلی', icon: LayoutDashboard },
           { id: 'stats', label: 'آمار و نمودارها', icon: BarChart3 },
-          { id: 'social', label: 'شبکه‌ها و دنبال‌کننده‌ها', icon: Share2, count: syncedSocial },
+          { id: 'social', label: 'شبکه‌های اجتماعی', icon: Share2, count: syncedSocial },
         ]}
       />
       {tab === 'overview' && (<div className="space-y-6">
-      {donations.some(d=>d.currency) && <section className="glass-panel rounded-2xl p-4">
-        <h3>آخرین حمایت ارزی · مجموع‌ها با تبدیل تقریبی</h3>
-        <Receipt item={donations.find(d=>d.currency)}/>
-      </section>}
       {!session.isDemo && !backendReachable &&
         <SurfaceState compact kind="error" title="اطلاعات کانال در دسترس نیست." onAction={() => location.reload()}/>}
       {session.missingScopes && <a href="/auth/kick/start" className="block glass-panel rounded-xl p-4">بعضی دسترسی‌ها ناقص است. برای تکمیل اتصال کلیک کنید.</a>}
@@ -126,11 +123,11 @@ export function DashboardPage() {
       {!session.isDemo && !!connections.card?.length && <GlassCard className="space-y-3" aria-label="وضعیت اتصال">
         <h3 className="text-sm font-extrabold">وضعیت اتصال</h3>
         <div className="grid sm:grid-cols-3 gap-3">
-          {connections.card.map((c) => <button key={c.id} type="button" onClick={() => setPage(c.id === 'telegram' ? 'telegram' : 'connections')}
+          {connections.card.map((c) => <button key={c.id} type="button" disabled={c.id!=='telegram'&&lockedPage(session,'connections')} data-locked={c.id!=='telegram'&&lockedPage(session,'connections')} onClick={() => setPage(c.id === 'telegram' ? 'telegram' : 'connections')}
             className="glass-panel rounded-2xl p-3 text-right space-y-1">
             <span className="flex items-center gap-2 text-xs font-bold">
               <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full ${c.state === 'ok' ? 'bg-[var(--success)]' : c.state === 'warn' ? 'bg-[var(--accent)]' : c.state === 'down' ? 'bg-[var(--danger)]' : 'bg-[var(--text-muted)]'}`} />
-              <Bdi>{c.title}</Bdi>
+              <Bdi>{c.title}</Bdi>{c.id!=='telegram'&&lockedPage(session,'connections')&&<LockKeyhole size={14}/>}
             </span>
             <span className="block text-[11px] text-[var(--text-secondary)] leading-5">{c.detail}</span>
             <span className="block text-[10px] text-[var(--text-muted)]">{c.last_sync_at ? 'آخرین همگام‌سازی: ' + new Date(c.last_sync_at).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' }) : 'هنوز همگام‌سازی ثبت نشده'}</span>
@@ -373,7 +370,7 @@ export function DashboardPage() {
               value={`${formatFaNumber(syncedSocial)} از ${formatFaNumber(socialStats.length)}`}
               hint="حساب‌هایی که آمارشان تازه دریافت شده" />
             <StatCard icon={Users} label="مجموع فالوور شناخته‌شده"
-              value={knownSocialFollowers ? <AnimatedCounter value={knownSocialFollowers} /> : 'در دسترس نیست'}
+              value={socialStats.some(item=>item.followersCount!=null) ? <AnimatedCounter value={knownSocialFollowers} /> : 'در دسترس نیست'}
               hint="فقط حساب‌هایی که عدد واقعی‌شان رسیده؛ حدسی نیست" />
           </div>
       {/* Social Media Follower Stats (Honest availability; never fabricated) */}
@@ -393,20 +390,20 @@ export function DashboardPage() {
               <RefreshCw className="w-3.5 h-3.5" />
               بررسی آمار
             </GlassButton>
-            <GlassButton onClick={() => setPage('settings')} className="min-h-[32px] px-3 py-1 text-xs">
-              مدیریت لینک‌ها
+            <GlassButton disabled={lockedPage(session,'settings')} onClick={() => {sessionStorage.setItem('pb-open-social','1');setPage('settings')}} className="min-h-[32px] px-3 py-1 text-xs">
+              {lockedPage(session,'settings')&&<LockKeyhole size={15}/>}مدیریت لینک‌ها
             </GlassButton>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+        <div className="network-grid">
           {socialStats.map((item) => (
             <div
-              key={item.id}
-              className="glass-panel rounded-2xl p-3.5 flex flex-col justify-between gap-2.5 text-xs"
+              key={item.id} data-connected={!!item.handleOrUrl}
+              className="network-tile glass-panel"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-extrabold text-[var(--text-primary)]">{item.label}</span>
+                <NetworkIcon id={item.platform}/><strong>{item.label}</strong>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
                     item.status === 'synced'
@@ -433,12 +430,12 @@ export function DashboardPage() {
                   <div className="text-[10px] text-[var(--text-muted)]">فالوور / عضو</div>
                   <div
                     className={`text-sm font-black tabular-nums ${
-                      item.followersCount !== null
+                      item.followersCount != null
                         ? 'text-[var(--text-primary)]'
                         : 'text-[var(--text-secondary)]'
                     }`}
                   >
-                    {item.followersCount !== null
+                    {item.followersCount != null
                       ? formatFaNumber(item.followersCount)
                       : 'در دسترس نیست'}
                   </div>
@@ -446,13 +443,13 @@ export function DashboardPage() {
                 <div className="text-left">
                   <div className="text-[10px] text-[var(--text-muted)]">تغییر اخیر</div>
                   <div className="text-[11px] font-semibold text-[var(--accent-ink)]">
-                    {item.recentDelta ?? 'در دسترس نیست'}
+                    {item.recentDelta ?? '—'}
                   </div>
                 </div>
               </div>
 
               <div className="text-[10px] text-[var(--text-muted)]">
-                آخرین همگام‌سازی: {item.updatedAt ?? 'در دسترس نیست'}
+                {item.updatedAt ? 'آخرین بررسی · '+item.updatedAt : 'هنوز آماری دریافت نشده'}
               </div>
             </div>
           ))}

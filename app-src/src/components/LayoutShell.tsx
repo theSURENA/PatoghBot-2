@@ -1,3 +1,4 @@
+import {lockedPage} from '../access';
 import { ChannelPicker } from '../components/ChannelPicker';
 import { OnboardingTour, SectionHelpButton } from './OnboardingTour';
 import React, { useEffect, useRef, useState } from 'react';
@@ -28,7 +29,7 @@ import {
   Radio,
   Send,
   Settings,
-  ShieldAlert,
+  ShieldAlert, LockKeyhole, Crown, ShieldCheck,
   Smartphone,
   Sparkles,
   Sun,
@@ -68,7 +69,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     id: 'chat',
     label: 'چت و تعامل',
     items: [
-      { id: 'commands', label: 'دستورات چت', icon: Terminal },
+      { id: 'commands', label: 'دستورهای چت', icon: Terminal },
       { id: 'automations', label: 'اتوماسیون', icon: Sparkles },
       { id: 'timers', label: 'تایمرها', icon: Clock },
       { id: 'raffle', label: 'قرعه‌کشی و نظرسنجی', icon: Gift },
@@ -89,7 +90,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     id: 'broadcast',
     label: 'ابزار پخش',
     items: [
-      { id: 'dock', label: 'داک OBS و Meld Studio', icon: Layers },
+      { id: 'dock', label: 'داک استودیو', icon: Layers },
       { id: 'widgets', label: 'ویجت‌ها', icon: Layers },
       { id: 'songs', label: 'صف آهنگ', icon: Music2 },
       { id: 'telegram', label: 'تلگرام', icon: Send },
@@ -101,7 +102,6 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     items: [
       { id: 'connections', label: 'اتصال‌ها', icon: Link2 },
       { id: 'reports', label: 'گزارش‌ها', icon: BarChart3 },
-      { id: 'moderators', label: 'مدیران کانال', icon: ShieldAlert },
       { id: 'settings', label: 'تنظیمات', icon: Settings },
       { id: 'billing', label: 'تعرفه‌ها و اشتراک', icon: CreditCard },
       { id: 'support', label: 'راهنما و پشتیبانی', icon: HelpCircle },
@@ -178,8 +178,11 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('mousedown', onPointer);
   }, []);
 
-  const currentNav = SIDEBAR_NAV_ITEMS.find((n) => n.id === page);
-  const currentGroup = SIDEBAR_NAV_GROUPS.find((g) => g.items.some((i) => i.id === page));
+  const roleName=session.role==='moderator'?'مادریتور':session.role==='admin'?'مدیر سایت':'استریمر';
+  const RoleIcon=session.role==='moderator'?ShieldCheck:Crown;
+  const destination=page==='moderators'?'settings':page;
+  const currentNav = SIDEBAR_NAV_ITEMS.find((n) => n.id === destination);
+  const currentGroup = SIDEBAR_NAV_GROUPS.find((g) => g.items.some((i) => i.id === destination));
   const pageTitle =
     page === 'admin'
       ? 'پنل مدیریت ادمین'
@@ -200,6 +203,18 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
       rail.scrollTop+=b.top-a.top-(a.height-b.height)/2;
   },[page,collapsed]);
 
+  const channelCard=(compact:boolean)=><div className="channel-base" data-compact={compact}>
+    <div title={roleName+' · '+session.channel}>
+      <RoleIcon size={18}/>{!compact&&<><bdi dir="ltr">@{session.channel}</bdi><small>{session.plan==='pro'?'Pro':'رایگان'}</small></>}
+    </div>
+    {!compact&&<div className="channel-actions">
+      <button disabled={lockedPage(session,'settings')} onClick={()=>{setMobileMenuOpen(false);setPage('settings')}}>
+        {lockedPage(session,'settings')?<LockKeyhole size={15}/>:<Settings size={15}/>}تنظیمات
+      </button>
+      <button onClick={logout}><LogOut size={15}/>خروج</button>
+    </div>}
+  </div>;
+
   const renderNavGroups = (isCompact: boolean, isMobile = false) => (
     <>
       {SIDEBAR_NAV_GROUPS.map((group, groupIdx) => (
@@ -213,14 +228,16 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           <div className="space-y-0.5">
             {group.items.map((item) => {
               const Icon = item.icon;
-              const active = page === item.id;
+              const locked=lockedPage(session,item.id);
+              const active = !locked && destination === item.id;
               return (
                 <button
                   key={item.id}
                   aria-current={active ? 'page' : undefined}
                   type="button"
-                  title={isCompact ? item.label : undefined}
-                  aria-label={isCompact ? item.label : undefined}
+                  disabled={locked} data-locked={locked}
+                  title={locked ? item.label+' · دسترسی ندارید' : isCompact ? item.label : undefined}
+                  aria-label={locked ? item.label+'، قفل است' : isCompact ? item.label : undefined}
                   onClick={() => {setPage(item.id);setMobileMenuOpen(false)}}
                   className={`relative w-full flex items-center rounded-xl text-xs font-semibold transition-colors ${
                     isCompact ? 'justify-center px-0 py-2.5' : 'gap-2.5 px-3 py-2'
@@ -239,6 +256,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                     />
                   )}
                   <Icon className="w-4 h-4 shrink-0 relative z-10" />
+                  {locked && <LockKeyhole className={isCompact?"rail-lock compact":"rail-lock"} size={14}/>}
                   {!isCompact && (
                     <>
                       <span className="ob-label truncate relative z-10">{item.label}</span>
@@ -317,28 +335,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           )}
         </nav>
 
-        <div
-          className={`p-2.5 border-t border-[var(--border-subtle)] flex items-center text-[11px] text-[var(--text-muted)] shrink-0 ${
-            collapsed ? 'justify-center' : 'justify-between gap-2'
-          }`}
-        >
-          {collapsed ? (
-            <span
-              className="w-2.5 h-2.5 rounded-full bg-[var(--accent)]"
-              title={`کانال: ${session.channel}`}
-            />
-          ) : (
-            <>
-              <span className="truncate">
-                کانال:{' '}
-                <Bdi className="font-semibold text-[var(--text-primary)]">{session.channel}</Bdi>
-              </span>
-              <span className="studio-badge" data-tone={session.plan === 'pro' ? 'accent' : 'muted'}>
-                {session.plan === 'pro' ? 'Pro' : 'رایگان'}
-              </span>
-            </>
-          )}
-        </div>
+        {channelCard(collapsed)}
       </aside>
 
       {/* Main Column */}
@@ -458,7 +455,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                 )}
                 {session.role === 'moderator' && (
                   <span className="studio-badge" data-tone="accent">
-                    مادریتور · <Bdi>{session.channel}</Bdi>
+                    <ShieldCheck size={14}/> {roleName}
                   </span>
                 )}
               </div>
@@ -602,8 +599,8 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                       <span aria-label="کانال">◉</span>
                     )}
                   </span>
-                  <span className="hidden sm:inline max-w-[92px] truncate">
-                    {session.displayName}
+                  <span className="role-flag" data-role={session.role}>
+                    {roleName}
                   </span>
                 </button>
 
@@ -618,7 +615,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                     >
                       <div className="px-3 py-2 border-b border-[var(--border-subtle)] mb-1">
                         <div className="font-bold text-[var(--text-primary)]">
-                          {session.displayName}
+                          {roleName} · <bdi>{session.displayName}</bdi>
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)]">
                           <Bdi>{session.channel}</Bdi> ·{' '}
@@ -643,7 +640,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
 
                       <button
                         type="button"
-                        onClick={() => setPage('settings')}
+                        disabled={lockedPage(session,'settings')} onClick={() => setPage('settings')}
                         className="w-full px-3 py-2 rounded-xl text-right hover:bg-[var(--bg-elevated)] flex items-center gap-2 text-[var(--text-primary)]"
                       >
                         <Settings className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
@@ -723,6 +720,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                     </div>
                   )}
                 </nav>
+                {channelCard(false)}
               </motion.div>
               <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
             </motion.div>
@@ -759,11 +757,12 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
           { id: 'donations' as AppPage, label: 'دونیت', icon: HeartHandshake },
         ].map((item) => {
           const Icon = item.icon;
-          const active = page === item.id;
+          const locked=lockedPage(session,item.id);
+              const active = !locked && destination === item.id;
           return (
             <button
               key={item.id}
-              aria-current={active ? "page" : undefined}
+              disabled={locked} data-locked={locked} aria-current={active ? "page" : undefined}
               type="button"
               onClick={() => {setPage(item.id);setMobileMenuOpen(false)}}
               className={`flex flex-col items-center gap-0.5 px-2.5 py-1 rounded-xl text-[10px] font-semibold transition-colors ${
@@ -773,7 +772,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
               }`}
             >
               <Icon className="w-4 h-4" />
-              <span>{item.label}</span>
+              <span>{locked && <LockKeyhole className="inline" size={12}/>} {item.label}</span>
             </button>
           );
         })}

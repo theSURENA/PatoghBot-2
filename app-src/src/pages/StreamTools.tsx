@@ -152,6 +152,7 @@ function RaidPreview({ stream }: { stream: Destination }) {
 export function Raids() {
   const { session, showToast } = usePatogh();
   const { data, state, read, refreshing } = useBoard();
+  const [term, findCategory]=useState('');
   const [category, setCategory] = useState('');
   const [sort, setSort] = useState<'most' | 'least' | 'category'>('most');
   const [selected, choose] = useState('');
@@ -162,14 +163,19 @@ export function Raids() {
       data &&
       !data.stale &&
       category &&
-      !data.items.some((d) => (d.category?.trim() || 'بدون دسته') === category)
+      !data.items.some((d) => normalize(d.category?.trim() || 'بدون دسته') === category)
     )
       setCategory('');
   }, [data, category]);
   if (state || !data) return state;
   const groups = new Map<string, number>();
   const categoryOf = (d: Destination) => d.category?.trim() || 'بدون دسته';
-  data.items.forEach((d) => groups.set(categoryOf(d), (groups.get(categoryOf(d)) || 0) + 1));
+  const names=new Map<string,string>();
+  for(const d of data.items){
+    const name=categoryOf(d),key=normalize(name);
+    if(!names.has(key))names.set(key,name);
+    groups.set(key,(groups.get(key)||0)+1);
+  }
   const categories = [...groups.keys()].sort(
     (a, b) => groups.get(b)! - groups.get(a)! || a.localeCompare(b, 'fa'),
   );
@@ -178,7 +184,7 @@ export function Raids() {
   const visible = data.items
     .filter(
       (d) =>
-        (!active || categoryOf(d) === active) &&
+        (!active || normalize(categoryOf(d)) === active) &&
         normalize([d.slug, d.title, d.category].join(' ')).includes(query),
     )
     .slice()
@@ -300,20 +306,20 @@ export function Raids() {
             <Layers size={17} />
             دسته‌بندی‌ها
           </h3>
+          <label className="category-search"><Search size={16}/>
+            <input type="search" value={term} onChange={e=>findCategory(e.target.value)} aria-label="جستجوی دسته‌ها" placeholder="جستجوی دسته‌ها"/>
+          </label>
           <div className="overflow-y-auto" role="group" aria-label="فیلتر دسته‌بندی">
-            {['', ...categories].map((c) => (
-              <button
-                key={c}
-                type="button"
-                aria-label={c || 'همهٔ دسته‌ها'}
-                aria-pressed={active === c}
-                onClick={() => setCategory(active === c ? '' : c)}
-              >
-                {c ? <i /> : <LayoutGrid size={15} />}
-                <bdi>{c || 'همهٔ دسته‌ها'}</bdi>
-                <span>{fa(c ? groups.get(c)! : data.items.length)}</span>
+            {['',...categories.filter(key=>key.includes(normalize(term))||key===active)].map(key=>{
+              const label=names.get(key)||'همهٔ دسته‌ها';
+              const Icon=!key?LayoutGrid:categoryIcons.get(label)||Gamepad2;
+              return <button key={key} type="button" aria-label={label} title={label} aria-pressed={active===key}
+                onClick={()=>{setCategory(key===active?'':key);findCategory('')}}>
+                <Icon size={16}/><bdi dir="auto">{label}</bdi>
+                <span>{fa(key?groups.get(key)!:data.items.length)}</span>
               </button>
-            ))}
+            })}
+            {term&&!categories.some(k=>k.includes(normalize(term)))&&<p role="status">دسته‌ای پیدا نشد</p>}
           </div>
         </aside>
         <section className="min-w-0">
@@ -345,7 +351,7 @@ export function Raids() {
           </div>
           <div className="raid-meta">
             <span role="status">
-              {fa(visible.length)} پخش · <bdi>{active || 'همهٔ دسته‌ها'}</bdi>
+              {fa(visible.length)} پخش · <bdi>{names.get(active) || 'همهٔ دسته‌ها'}</bdi>
             </span>
             <details>
               <summary>راهنمای رید</summary>
@@ -362,7 +368,7 @@ export function Raids() {
               onAction={
                 query || active
                   ? () => {
-                      setCategory('');
+                      setCategory('');findCategory('');
                       filter('');
                     }
                   : undefined

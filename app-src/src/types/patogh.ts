@@ -511,6 +511,7 @@ export interface ServiceStatusPayload {
 }
 
 export interface UserSession {
+  permissions?: Record<string,boolean>;
   missingScopes?: boolean;
   authenticated: boolean;
   isDemo: boolean;

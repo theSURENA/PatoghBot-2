@@ -473,10 +473,17 @@ test('QR approval from a second device, moderator switch and return, dock and ba
   await switchChannel('fixture-pb-906');
   await desktop.locator('.studio-chat').waitFor();
   await desktop.locator('.studio-chat').getByText('fixture-pb-905').waitFor();
+  await desktop.locator('.role-flag[data-role="moderator"]').waitFor();
   assert.equal(await desktop.locator('.studio-chat').getByText('fixture_pb_15').count(),1);
+  const restricted=desktop.getByRole('button',{name:'کنترل OBS، قفل است'}).first();
+  assert.ok(await restricted.isDisabled());
+  assert.equal(await restricted.locator('.rail-lock').count(),1);
+  await desktop.evaluate(()=>{location.hash='/obs'});
+  await desktop.getByText('این بخش برای نقش شما قفل است',{exact:true}).waitFor();
   assert.equal(await desktop.evaluate(()=>window.switchProbe),true);
   await switchChannel('بازگشت به کانال خودم');
   await desktop.locator('.studio-home').waitFor();
+  await desktop.locator('.role-flag[data-role="streamer"]').waitFor();
   await desktop.goto(origin+'/app/#/cockpit');
   await desktop.getByRole('button',{name:'ساخت داک'}).click();
   const dock=desktop.getByRole('dialog').first();
@@ -820,6 +827,16 @@ test('private management shell restores a verified session and reads back a new 
     await send.click();
     await page.getByText('پاسخ آزمایشی',{exact:true}).first().waitFor();
     assert.equal(db.prepare('SELECT status FROM support_questions WHERE id=?').get(ticket).status,'answered');
+    if(width>960){
+      // A ticket count can change asynchronously after the reply. Match tab IDs.
+      const nav=page.locator('.pb-admin-nav');
+      const ids=await nav.locator('select option').evaluateAll(options=>options.map(o=>o.value));
+      for(const [index,id] of ids.entries()){
+        await nav.getByRole('tab').nth(index).click();
+        await page.locator('.admin-pane[data-tool="'+id+'"] .glass-card').first().waitFor();
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width,id);
+      }
+    }
     await page.getByRole('button',{name:'قفل و خروج'}).click();
     await page.getByPlaceholder('کلید مدیریت').waitFor();
     await page.reload();
@@ -839,6 +856,7 @@ test('raid destination opens official owner chat inside the page without crediti
     if(req.method!=='GET' && !['/songs/player/claim','/songs/player/release','/onboarding-tour/seen'].includes(req.path))writes.push(req.path);
     if(req.path==='/me')return res.json({authenticated:true,channel:{slug:owner},account_connected:true,settings:{bot_mod_status:'verified'}});
     if(req.path==='/raids')return res.json({days:3,history:[],checked_at:Date.now(),stale:false,items:[
+      {slug:'test-long',title:'نمونهٔ دوم',category:'Sports and Racing SuperLongCategoryWithoutWordBreaks مسابقات',viewers:0},
       {slug:target,title:'عنوان پخش آزمایشی',category:'بازی نمونه',thumbnail:'https://example.invalid/preview',viewers:23,pro:true}]});
     res.json({items:[],widgets:[],counters:{},chat:[],status:{}});
   });
@@ -860,6 +878,14 @@ test('raid destination opens official owner chat inside the page without crediti
     await page.getByText('۲۳ بیننده',{exact:true}).waitFor();
     await page.getByRole('button',{name:'بازی نمونه',exact:true}).waitFor();
     if(process.env.PB_SCREEN_DIR)await page.screenshot({path:process.env.PB_SCREEN_DIR+'/raids-'+width+'.png'});
+    if(width>960){
+      const search=page.getByLabel('جستجوی دسته‌ها');
+      await search.fill('racing');
+      const long=page.locator('.raid-rail bdi').filter({hasText:'Sports'});
+      await long.waitFor();
+      assert.ok(await long.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
+      await search.clear();
+    }
     const category=page.getByRole('button',{name:'بازی نمونه',exact:true});
     await category.click();
     assert.equal(await category.getAttribute('aria-pressed'),'true');
@@ -869,7 +895,7 @@ test('raid destination opens official owner chat inside the page without crediti
     assert.ok(grid.x>=0 && grid.x+grid.width<=width);
     await page.getByLabel('جست‌وجوی پخش').fill('بدون نتیجه');
     await page.getByRole('button',{name:'حذف فیلترها'}).click();
-    await page.getByRole('button',{name:'انتخاب مقصد'}).click();
+    await page.getByRole('button',{name:'انتخاب مقصد'}).first().click();
     await page.frameLocator('iframe[title="چت رسمی کانال برای رید"]').getByText('چت آزمایشی').waitFor();
     await page.getByText('/raid '+target,{exact:true}).waitFor();
     await page.getByRole('button',{name:'بازگشت به فهرست'}).click();
@@ -1356,7 +1382,7 @@ test('signed mobile Telegram launches isolate two linked users, unlinked session
   assert.equal(cookies,0);assert.equal(web,0);
 });
 
-test('foreign support readback on mobile dashboard after refresh', {timeout:35000}, async t=>{
+test('foreign support readback stays in donations after refresh', {timeout:35000}, async t=>{
   const id=-50301,slug='fixture_fx_mobile';
   db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)').run(id,slug,slug,'fixture',Date.now());
   require('../server/channels').updateSettings(id,{bot_mod_status:'verified'});
@@ -1388,8 +1414,11 @@ test('foreign support readback on mobile dashboard after refresh', {timeout:3500
   await page.reload();
   await page.getByText('2.15 USD').first().waitFor();
   await page.goto(origin+'/app/#/dashboard');
-  await page.getByText(/آخرین حمایت ارزی/).waitFor();
-  await page.getByText(/fixture.invalid/).first().waitFor();
+  await page.locator('.ob-dashboard').waitFor();
+  assert.equal(await page.getByText(/آخرین حمایت ارزی/).count(),0);
+  assert.equal(await page.getByText(/fixture.invalid/).count(),0);
+  await page.goto(origin+'/app/#/donations');
+  await page.getByText('2.15 USD').first().waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
 });
 
@@ -1580,6 +1609,18 @@ test('music playback by title survives navigation and a saved playlist survives 
   await other.getByText('پخش در تب دیگر',{exact:true}).waitFor();
   assert.equal(await other.locator('audio[src]').count(),0);
   await other.close();
+  const companion=page.waitForEvent('popup');
+  await page.getByRole('button',{name:'پخش‌کننده در پنجره جدا'}).first().click();
+  const popup=await companion;
+  popup.setDefaultTimeout(5500);
+  await popup.waitForFunction(()=>getComputedStyle(document.querySelector('.player-remote')).display==='flex');
+  await popup.getByRole('button',{name:'مکث'}).click();
+  await page.waitForFunction(()=>document.querySelector('audio[src*="/songs/media/"]')?.paused);
+  await popup.getByRole('button',{name:'شروع پخش'}).click();
+  await playing();
+  assert.equal(await popup.locator('audio').count(),0);
+  await popup.close();
+  await playing();
   await page.getByRole('button',{name:/پلی‌لیست‌ها/}).click();
   await page.getByLabel('نام پلی‌لیست').fill('شروع استریم');
   await page.locator('.music-body form button').click();

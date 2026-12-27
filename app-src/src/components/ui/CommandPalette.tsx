@@ -1,3 +1,4 @@
+import {lockedPage} from '../../access';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -23,6 +24,7 @@ interface PaletteEntry {
 
 export function CommandPalette() {
   const {
+    session,
     paletteOpen,
     setPaletteOpen,
     setPage,
@@ -48,7 +50,7 @@ export function CommandPalette() {
   }, [paletteOpen]);
 
   const entries = useMemo<PaletteEntry[]>(() => {
-    const pages: PaletteEntry[] = SIDEBAR_NAV_ITEMS.map((item) => ({
+    const pages: PaletteEntry[] = SIDEBAR_NAV_ITEMS.filter(item=>!lockedPage(session,item.id)).map((item) => ({
       id: `page-${item.id}`,
       group: 'صفحه‌ها',
       label: item.label,
@@ -112,7 +114,8 @@ export function CommandPalette() {
       onSelect: () => setPage('widgets'),
     }));
 
-    const all = [...quickActions, ...pages, ...cmdEntries, ...widgetEntries];
+    const all = [...quickActions.filter(a=>a.id!=='act-alert'||!lockedPage(session,'widgets')), ...pages,
+      ...(lockedPage(session,'commands')?[]:cmdEntries), ...(lockedPage(session,'widgets')?[]:widgetEntries)];
     const q = query.trim().toLowerCase();
     if (!q) return all.slice(0, 14);
     return all
@@ -124,7 +127,7 @@ export function CommandPalette() {
       )
       .slice(0, 14);
   }, [
-    builtinCommands,
+    session, builtinCommands,
     customCommands,
     query,
     setPage,

@@ -3,7 +3,7 @@ import { PrivateInput } from '../components/PrivateInput';
 import { SupportLinks } from '../components/SupportLinks';
 import React, { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
+  AlertTriangle, LockKeyhole,
   CheckCircle2,
   Clock,
   HeartHandshake,
@@ -38,16 +38,16 @@ function DonationRow({ don }: { don: DonationRecord }) {
   const fullDateTime = don.createdAtMs ? formatJalaliDateTimeFa(don.createdAtMs) : '';
 
   return (
-    <div className="glass-panel p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+    <div className="gift-record glass-panel p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
       <div className="space-y-1 min-w-0">
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-bold text-[var(--text-primary)]">{don.donorName}</span>
+          <span className="font-bold text-[var(--text-primary)]"><bdi>{don.donorName}</bdi></span>
           <StatusBadge tone="accent">
             {don.currency ? 'ارزی' : don.platform === 'reymit' ? 'ریمیت' : 'دونوفا'}
           </StatusBadge>
           <span className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
             <Clock className="w-3 h-3 text-[var(--accent-ink)]" />
-            <span>{rel}</span>
+            <span>{rel==='—'?'زمان نامشخص':rel}</span>
             {fullDateTime && (
               <>
                 <span>·</span>
@@ -58,9 +58,9 @@ function DonationRow({ don }: { don: DonationRecord }) {
         </div>
         <p className="text-xs text-[var(--text-secondary)]">{don.message}</p>
       </div>
-      <span className="text-sm font-black text-[var(--accent-ink)] tabular-nums min-w-0">
+      <div className="text-sm font-black text-[var(--accent-ink)] tabular-nums min-w-0">
         {don.currency ? <Receipt item={don}/> : formatToman(don.amount)}
-      </span>
+      </div>
     </div>
   );
 }
@@ -92,6 +92,12 @@ export function DonationsPage() {
   const [testAmount, setTestAmount] = useState(120000);
   const [testMsg, setTestMsg] = useState('دمت گرم استریم امشب عالیه!');
 
+  const [query,filter]=useState('');
+  React.useEffect(()=>{
+    if(session.role!=='moderator'&&sessionStorage.getItem('pb-open-keys')==='1'){
+      sessionStorage.removeItem('pb-open-keys');setTab('connect');
+    }
+  },[session.role]);
   const currentStreamDonations = useMemo(
     () => donations.filter((d) => d.isCurrentStream),
     [donations]
@@ -126,12 +132,15 @@ export function DonationsPage() {
   const statusMeta = DONOFA_STATUS_INFO[donationGoal.donofaStatus];
   const donofaDone = donationGoal.hasApiKeyConfigured || donationGoal.donofaStatus === 'connected';
   const reymitDone = donationGoal.hasReymitTokenConfigured;
-  const filteredDonations = donations.filter((d) =>
+  const normalize=(s:string)=>s.toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16)).replace(/[٬,]/g,'').trim();
+  const term=normalize(query);
+  const matches=term?donations.filter(d=>normalize([d.donorName,d.message,d.amount,d.original_amount,d.currency].join(' ')).includes(term)):donations;
+  const filteredDonations = matches.filter((d) =>
     listFilter === 'all' ? true
     : listFilter === 'current' ? d.isCurrentStream
     : listFilter === 'foreign' ? !!d.currency
     : d.platform === listFilter && !d.currency);
-  const filterCount = (key: typeof listFilter) => donations.filter((d) =>
+  const filterCount = (key: typeof listFilter) => matches.filter((d) =>
     key === 'all' ? true : key === 'current' ? d.isCurrentStream
     : key === 'foreign' ? !!d.currency : d.platform === key && !d.currency).length;
 
@@ -141,9 +150,9 @@ export function DonationsPage() {
       <SegmentedTabs layoutId="donations-tabs" ariaLabel="دسته‌های دونیت" value={tab} onChange={setTab}
         items={[
           { id: 'overview', label: 'هدف و فهرست' },
-          ...(session.role !== 'moderator' ? [{ id: 'connect' as const, label: 'اتصال و کلید امن' }] : []),
-          ...(!session.isDemo && session.role === 'streamer'
-            ? [{ id: 'links' as const, label: 'لینک حمایت' }, { id: 'foreign' as const, label: 'حمایت ارزی' }]
+          { id: 'connect', label: 'اتصال و کلید امن', disabled: session.role==='moderator', icon: session.role==='moderator'?LockKeyhole:undefined },
+          ...(!session.isDemo
+            ? [{ id: 'links' as const, label: 'لینک حمایت' }, { id: 'foreign' as const, label: 'حمایت ارزی' }].map(item=>({...item,disabled:session.role!=='streamer',icon:session.role!=='streamer'?LockKeyhole:undefined}))
             : []),
         ]} />
       </div>
@@ -377,7 +386,7 @@ export function DonationsPage() {
         ) : (
           <div className="space-y-2.5">
             {currentStreamDonations.map((don) => (
-              <DonationRow key={don.id} don={don} />
+              <DonationRow key={don.platform+':'+don.id} don={don} />
             ))}
           </div>
         )}
@@ -389,6 +398,7 @@ export function DonationsPage() {
           <h3>دونیت‌ها <span className="tabular-nums">({formatFaNumber(filteredDonations.length)})</span></h3>
           <span className="pb-card-sub">زمان نسبی، تاریخ شمسی و ساعت دقیق</span>
         </div>
+        <input type="search" value={query} onChange={e=>filter(e.target.value)} aria-label="جستجوی دونیت" placeholder="نام حامی، پیام یا مبلغ" className="glass-input px-4 py-3 w-full" />
         <SegmentedTabs layoutId="donation-list-filter" ariaLabel="دسته‌بندی دونیت‌ها" value={listFilter} onChange={setListFilter}
           items={[
             { id: 'all', label: 'همه', count: filterCount('all') },
@@ -398,11 +408,11 @@ export function DonationsPage() {
             { id: 'foreign', label: 'ارزی', count: filterCount('foreign') },
           ]} />
         {filteredDonations.length === 0 ? (
-          <SurfaceState compact title="در این دسته دونیتی ثبت نشده است" />
+          <SurfaceState compact title={term?'دونیتی با این مشخصات پیدا نشد':'در این دسته دونیتی ثبت نشده است'} />
         ) : (
         <div className="space-y-2.5">
           {filteredDonations.map((don) => (
-            <DonationRow key={don.id} don={don} />
+            <DonationRow key={don.platform+':'+don.id} don={don} />
           ))}
         </div>)}
       </GlassCard>

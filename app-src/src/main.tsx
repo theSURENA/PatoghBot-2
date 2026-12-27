@@ -7,6 +7,7 @@ import './control.css';
 import './ui-system.css';
 import './jade-snow.css';
 import './obsidian.css';
+import './workspace.css';
 import './pages/dock.css';
 import './pages/songs.css';
 

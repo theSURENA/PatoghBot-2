@@ -886,7 +886,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setSession({
           authenticated: true,
           isDemo: false,
-          role: meRes.data.role === 'moderator' ? 'moderator' : meRes.data.role === 'admin' ? 'admin' : 'streamer',
+          role: full.data.role === 'moderator' ? 'moderator' : full.data.role === 'admin' ? 'admin' : 'streamer',
+          permissions: full.data.permissions,
           channel: slug,
           displayName: meRes.data.own_channel?.slug || slug,
           missingScopes: full.data?.scopes_complete === false,
@@ -1068,12 +1069,13 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       setChatMessages(mapChat(rows));
     }
     if (data.donations) {
-      const recent = mapDonations(data.donations, status.started_at);
+      const start=status.is_live ? status.started_at : null;
+      const recent = mapDonations(data.donations, start);
       setDonations(prev => {
-        if (recent.length < 10 || data.donations_source === 'public') return recent;
+        if (data.donations_source === 'public' || data.donations_source==='unconfigured') return recent;
         const seen = new Set(recent.map(d => d.platform + ':' + d.id));
         const older = prev.filter(d => !seen.has(d.platform + ':' + d.id))
-          .map(d => ({ ...d, isCurrentStream: !!status.started_at && (d.createdAtMs || 0) >= status.started_at }));
+          .map(d => ({ ...d, isCurrentStream: !!start && (d.createdAtMs || 0) >= start }));
         return [...recent, ...older].slice(0, 100);
       });
     }
@@ -1116,6 +1118,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       if (cock.status === 401 || (cock.data?.channel?.slug && cock.data.channel.slug !== session.channel)) {
         location.reload();
         return;
+      }
+      if (cock.data?.role === 'moderator' && cock.data.permissions) {
+        const permissions=cock.data.permissions;
+        setSession(s=>s.role==='moderator' && s.channel===session.channel &&
+          JSON.stringify(s.permissions)!==JSON.stringify(permissions) ? {...s,permissions} : s);
       }
       if (cock.data?.status) applyMiniAppStatus(cock.data);
       } finally { refreshInFlight = false; }
@@ -2451,8 +2458,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           return showToast(result.error || 'همگام‌سازی ریمیت تأیید نشد.', 'error');
         }
         const g = result.data.goal;
-        if (result.data.donations) setDonations(mapDonations(result.data.donations));
         if (donationGoal.platform === 'reymit') {
+          const snapshot=await patoghApi.getDonations();
+          if(!snapshot.ok||!Array.isArray(snapshot.data?.items))return showToast('فهرست ریمیت پس از همگام‌سازی خوانده نشد.', 'error');
+          setDonations(mapDonations(snapshot.data.items,snapshot.data.stream?.started_at));
           setDonationGoal(prev=>({...prev, lastSyncedAt:faTime(result.data.synced_at), ...(g ? {title:g.title || prev.title,currentAmount:g.current,targetAmount:g.target} : {})}));
           return showToast('اطلاعات ریمیت به‌روز شد.','success');
         }

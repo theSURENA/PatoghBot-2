@@ -953,3 +953,85 @@ html body .studio-admin .pb-admin-nav .studio-tabs > button[aria-selected='true'
     padding-inline: 10px;
   }
 }
+
+/* Keep category names and counts in separate tracks, including mixed-direction names. */
+.raid-board .raid-rail{top:90px;max-height:calc(100dvh - 110px);display:flex;flex-direction:column;gap:10px}
+.raid-rail .category-search{display:flex;gap:7px;align-items:center;padding:8px 10px;border-radius:12px;background:var(--ob-inner);border:1px solid var(--glass-border);color:var(--text-muted)}
+.category-search input{width:100%;min-width:0;outline:0;font-size:14px}
+.category-search:focus-within{outline:2px solid var(--accent-ink)}
+.raid-rail .overflow-y-auto{min-height:0;grid-auto-rows:max-content;grid-template-columns:minmax(0,1fr);overscroll-behavior:contain}
+.raid-board .raid-rail button{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;align-items:center;white-space:normal;height:auto}
+.raid-rail button bdi{min-width:0;line-height:1.65;text-align:right}
+.raid-rail h3{padding-bottom:3px}
+.raid-rail button span{font-variant-numeric:tabular-nums}
+.raid-rail button[aria-pressed=true] svg{color:var(--accent-ink)}
+@container raids (min-width:747px){
+ .raid-board .raid-layout{grid-template-columns:minmax(0,1fr) clamp(215px,23cqw,278px)}
+ .raid-layout>section{grid-column:1;grid-row:1}
+}
+@container raids (max-width:746px){
+ .raid-rail .category-search{display:none}
+ .raid-rail .overflow-y-auto button{grid-template-columns:16px auto auto}
+}
+
+/* Private studio. Section tools share a fixed reading order and a fluid work area. */
+.studio-admin .admin-head{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:16px;align-items:center}
+.admin-symbol{display:grid;place-items:center;aspect-ratio:1;border:1px solid var(--accent-border);background:var(--accent-soft);color:var(--accent-ink);border-radius:18px}
+.admin-head p,.admin-pane .admin-blank,.ledger-stats small{color:var(--text-secondary);font-size:14px;line-height:1.9}
+.admin-head .admin-state{margin-top:5px;font-size:12px}
+.admin-pane .glass-card{min-width:0;overflow-wrap:anywhere}
+.admin-pane:not([data-tool=overview]) .glass-card :is(h2,h3){font-weight:800;font-size:18px;line-height:1.65}
+.admin-pane .glass-card h3 svg{color:var(--accent-ink);width:19px;height:19px}
+.admin-pane .glass-card :is(input:not([type=checkbox]),textarea,select){min-width:0;max-width:100%;font-size:14px;min-height:42px;border-radius:12px;padding:8px 12px}
+.admin-pane .glass-card textarea{min-height:118px;line-height:1.9;resize:vertical}
+.admin-pane .glass-card label{font-size:14px;color:var(--text-secondary);line-height:2}
+.admin-pane .glass-panel,.admin-blank,.ledger-row{background:var(--ob-inner);box-shadow:none;border:1px solid var(--glass-border);border-radius:16px}
+.admin-blank{text-align:center;border-style:dashed;padding:32px 16px}
+.admin-pane .glass-panel{font-size:14px;line-height:1.8}
+.admin-pane .glass-panel:focus-within,.admin-pane .ledger-row:hover,.admin-pane .glass-panel:hover{border-color:var(--accent-border)}
+.admin-pane:is([data-tool=streamers],[data-tool=donations]) .glass-card>.grid{padding:14px;background:var(--ob-inner);border-radius:17px}
+.admin-channel strong,.command-office strong bdi{font-size:17px;color:var(--accent-ink)}
+.admin-channel>div:first-child>span{padding:3px 10px;background:var(--ob-card);border-radius:10px;font-size:13px}
+.admin-channel>div:last-child{padding-top:12px;border-top:1px solid var(--glass-border)}
+.admin-channel>div:last-child button:last-child{margin-inline-start:auto;color:var(--accent-ink)}
+.command-office,.ledger-row,.ledger-stats,.feature-grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.command-office{align-items:start;gap:20px}
+.command-office .glass-panel p{white-space:pre-wrap;line-height:2}
+.feature-grid>:not([data-flag]){grid-column:1/-1}
+.feature-grid [data-flag]>div{flex:1 1 155px}
+.feature-grid [data-flag] p{font-size:13px;line-height:1.85}
+.feature-grid [data-flag] button{min-width:74px}
+.feature-grid [data-flag=true] button,.ledger-stats>div:first-child{color:var(--accent-ink);background:var(--accent-soft);border-color:var(--accent-border)}
+.ledger-stats>div{border:1px solid var(--glass-border);background:var(--ob-inner);border-radius:18px;padding:14px 18px}
+.ledger-stats strong{display:block;font-size:clamp(18px,2.4cqw,26px);font-variant-numeric:tabular-nums}
+.ledger-row{padding:14px 18px;font-size:15px;align-items:center}
+.ledger-row span:last-child{color:var(--text-secondary);font-size:13px}
+.ledger-row span:nth-child(2){width:fit-content;padding:3px 12px;border:1px solid var(--glass-border);border-radius:30px}
+.ledger-row strong{color:var(--accent-ink)}
+.admin-pane .log-record{border-inline-start:3px solid var(--accent-ink);padding:14px 18px}
+.admin-pane .log-record[data-level=error]{border-inline-start-color:#f6878f}
+.admin-pane .log-record[data-level=warn]{border-inline-start-color:#efbb70}
+.log-record time{font-size:13px;color:var(--text-secondary)}
+.log-record p{white-space:pre-wrap;margin-top:8px;line-height:1.9}
+.admin-pane[data-tool=logs] select{max-width:320px}
+.admin-pane:is([data-tool=broadcast],[data-tool=support],[data-tool=directory])>.grid{align-items:start}
+.admin-pane:is([data-tool=support],[data-tool=directory]) .glass-panel{padding:15px}
+.admin-pane[data-tool=support] .glass-panel>div:first-child{flex-wrap:wrap}
+.admin-pane[data-tool=broadcast] textarea{min-height:185px}
+.admin-pane[data-tool=broadcast] .glass-card:last-child,.admin-pane .bot-management>.glass-panel:first-of-type{background:linear-gradient(145deg,var(--accent-soft),transparent 80%),var(--ob-card)}
+.admin-pane .bot-management .glass-panel{padding:18px}
+@container admin (min-width:700px){
+ .ledger-stats{grid-template-columns:2fr 1fr 1fr}
+ .ledger-row{grid-template-columns:1.5fr .8fr 1.4fr 1.1fr}
+ .feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container admin (min-width:860px){
+ .command-office{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+ .command-office>section:first-child{position:sticky;top:18px}
+}
+@container admin (max-width:699px){
+ .studio-admin .admin-head{grid-template-columns:42px minmax(0,1fr);gap:10px}
+ .admin-actions{grid-column:1/-1}
+ .ledger-stats,.ledger-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ledger-stats>div:first-child{grid-column:1/-1}
+}

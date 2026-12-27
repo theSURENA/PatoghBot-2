@@ -457,6 +457,11 @@ test('admin donation ledger filters by source and excludes donor text, message a
   const headers={'x-admin-key':process.env.ADMIN_KEY};
   assert.equal((await httpCall('GET',path)).status,403);
   const ledger=(await httpCall('GET',path,{headers})).json;
+  db.prepare('INSERT INTO donations(channel_id,external_id,donor,message,amount,created_at,source) VALUES(?,?,?,?,?,?,?)')
+    .run(channel,crypto.randomUUID(),'نمونه','آزمایش',3333,now,'foreign');
+  const foreign=(await httpCall('GET',path+'&source=foreign',{headers})).json;
+  assert.equal(foreign.amount,3333);
+  assert.equal(foreign.total,1);
   assert.equal(ledger.amount,2468);
   assert.equal(ledger.channels,1);
   assert.equal(ledger.total,2);

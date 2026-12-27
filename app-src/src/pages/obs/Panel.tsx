@@ -99,6 +99,10 @@ export default function Panel() {
   const [widgets, setWidgets] = useState<any[]>([]);
   const [widgetScene, setWidgetScene] = useState('');
   const [shot, setShot] = useState('');
+  const [sampleScene,preview]=useState('بازی');
+  const [mixQuery,searchMixer]=useState('');
+  const [sampleLive,simulate]=useState(false);
+  const [sampleRecord,record]=useState(false);
   const [shotOn, setShotOn] = useState(true);
   const [prevScene, setPrevScene] = useState('');
   const lastScene = useRef('');
@@ -117,17 +121,20 @@ export default function Panel() {
   }, [i?.scene]);
   useEffect(() => { if (!connected) setShot(''); }, [connected]);
 
-  const grabShot = useCallback(async () => {
-    if (!connected || document.hidden) return;
-    const r = await requestApi<any>('/api/obs/screenshot', { cache: 'no-store' });
-    if (r.ok && r.data?.image) setShot(r.data.image);
-  }, [connected]);
-  useEffect(() => {
-    if (!shotOn || !connected) return;
-    grabShot();
-    const t = window.setInterval(grabShot, 5000);
-    return () => clearInterval(t);
-  }, [shotOn, connected, grabShot]);
+  useEffect(()=>{
+    if(!shotOn||!connected||demo)return;
+    let live=true,timer=0;
+    async function read(){
+      if(!document.hidden){
+        const r=await requestApi<{image:string}>('/api/obs/screenshot',{cache:'no-store'});
+        if(!live)return;
+        setShot(r.ok?r.data?.image||'':'');
+      }
+      timer=window.setTimeout(read,5000);
+    }
+    void read();
+    return ()=>{live=false;clearTimeout(timer)};
+  },[shotOn,connected,demo,i?.scene]);
 
   async function send(command: object, question?: string) {
     if (busy || demo || (question && !confirm(question))) return;
@@ -197,6 +204,12 @@ export default function Panel() {
       {error && !demo && <p role="alert" className="glass-panel px-4 py-3 text-sm">{error}</p>}
       {feedback && <p role="status" className="text-xs text-[var(--text-secondary)]">{feedback}</p>}
 
+      <div className="broadcast-line">
+        <div><Radio size={20}/><span>خروجی اصلی</span><strong>{demo?sampleLive?'پخش تمرینی':'تمرینی':!connected?'قطع':m?.live?'روی آنتن':'آماده'}</strong></div>
+        <div><Clapperboard size={19}/>ضبط<strong>{demo?sampleRecord?'تمرینی':'خاموش':!m?'—':m.paused?'مکث':m.record?'فعال':'خاموش'}</strong></div>
+        <div><Layers size={18}/>صحنه<bdi>{demo?sampleScene:i?.scene||'—'}</bdi></div>
+        <div><Gauge size={18}/>بیت‌ریت<bdi dir="ltr">{fmt(m?.kbps)} kbps</bdi></div>
+      </div>
       <div className="ob-console" data-controls={!!i||demo}>
         <GlassCard className="ob-health space-y-3">
           <div className="pb-card-head"><h3><Activity className="w-4 h-4" /> سلامت استریم</h3></div>
@@ -222,13 +235,18 @@ export default function Panel() {
         <GlassCard className="ob-view space-y-3">
           <div className="pb-card-head">
             <h3><Camera className="w-4 h-4" /> پیش‌نمایش صحنه</h3>
-            <GlassButton disabled={!connected} onClick={() => setShotOn(!shotOn)}>{shotOn ? 'توقف پیش‌نمایش' : 'پیش‌نمایش زنده'}</GlassButton>
+            <GlassButton disabled={!connected&&!demo} onClick={() => setShotOn(!shotOn)}>{shotOn ? 'توقف پیش‌نمایش' : 'پیش‌نمایش زنده'}</GlassButton>
           </div>
-          {demo ? <img src="/app/studio-lake.webp" alt="تصویر نمونهٔ بازی" className="ob-demo-scene"/> : shot
+          <div className="studio-monitor">
+          {demo && shotOn ? <div className="sample-scene" data-scene={sampleScene}>
+            <img src="/app/studio-lake.webp" alt="تصویر نمونهٔ بازی" className="ob-demo-scene"/>
+            {sampleScene!=='بازی'&&<strong>{sampleScene==='استراحت'?'کمی دیگه برمی‌گردیم':'تا استریم بعدی'}</strong>}</div> : shot && shotOn
             ? <img src={shot} alt="پیش‌نمایش صحنهٔ فعلی OBS" className="w-full rounded-[14px] border border-[var(--border-subtle)]" />
             : <div className="rounded-[14px] border border-dashed border-[var(--border-subtle)] aspect-video grid place-items-center text-xs text-[var(--text-muted)] px-4 text-center">
                 {!shotOn ? 'پیش‌نمایش متوقف است.' : connected ? 'در حال گرفتن تصویر صحنه…' : 'بعد از اتصال OBS، تصویر صحنهٔ فعلی اینجا دیده می‌شود.'}
               </div>}
+          {shotOn&&(demo||shot)&&<span className="monitor-id" data-live={!!m?.live||sampleLive}>{demo?'نمونه':m?.live?'روی آنتن':'پیش‌نمایش'} · <bdi>{demo?sampleScene:i?.scene}</bdi></span>}
+          </div>
           {i?.scene && <small className="pb-card-sub block">روی آنتن: <bdi>{i.scene}</bdi>{i.studio && i.preview ? <> · پیش‌نمایش: <bdi>{i.preview}</bdi></> : null}</small>}
         </GlassCard>
       <GlassCard className="ob-link space-y-4">
@@ -253,7 +271,21 @@ export default function Panel() {
         <small className="pb-card-sub block">لینک و رمز را روی استریم نمایش ندهید؛ ساخت لینک تازه، لینک و اتصال قبلی را باطل می‌کند.</small>
       </GlassCard>
 
-      {demo && <SampleMixer/>}
+      {demo && <>
+        <SampleMixer/>
+        <GlassCard className="ob-scenes space-y-3">
+          <h3>انتخاب صحنه</h3>
+          <div className="scene-bank">{['بازی','استراحت','پایان'].map((scene,index)=>
+            <button key={scene} aria-pressed={scene===sampleScene} onClick={()=>preview(scene)}><small>{fmt(index+1)}</small>{scene}</button>)}</div>
+        </GlassCard>
+        <GlassCard className="ob-controls space-y-3">
+          <h3>کنترل تمرینی</h3>
+          <div className="flex flex-wrap gap-2">
+           <GlassButton aria-pressed={sampleLive} onClick={()=>simulate(v=>!v)}>{sampleLive?'پایان پخش':'شروع پخش'}</GlassButton>
+           <GlassButton aria-pressed={sampleRecord} onClick={()=>record(v=>!v)}>{sampleRecord?'توقف ضبط':'شروع ضبط'}</GlassButton>
+          </div>
+        </GlassCard>
+      </>}
       {i && (
         <>
           <GlassCard className="ob-controls space-y-3">
@@ -274,14 +306,14 @@ export default function Panel() {
 
           <GlassCard className="ob-scenes space-y-3">
             <div className="pb-card-head"><h3><Layers className="w-4 h-4" /> صحنه‌ها</h3></div>
-            <div className="pb-segmented" role="group" aria-label="صحنه‌ها">
-              {i.scenes.map((scene: string) => {
+            <div className="scene-bank" role="group" aria-label="صحنه‌ها">
+              {i.scenes.map((scene: string,index:number) => {
                 const active = scene === (i.studio ? i.preview : i.scene);
                 return (
                   <button key={scene} type="button" disabled={busy} aria-pressed={active}
                     className="disabled:opacity-45"
                     onClick={() => send({ type: i.studio ? 'preview' : 'scene', scene })}>
-                    {scene === i.scene && <CircleDot className="w-3.5 h-3.5" />}{scene}
+                    <small aria-hidden="true">{fmt(index+1)}</small>{scene === i.scene && <CircleDot className="w-3.5 h-3.5" />}{scene}
                   </button>
                 );
               })}
@@ -345,8 +377,9 @@ export default function Panel() {
 
           <GlassCard className="ob-mixer space-y-3">
             <div className="pb-card-head"><h3><Volume2 className="w-4 h-4" /> منابع صحنه و میکسر</h3></div>
+            <input type="search" className={input+' w-full'} placeholder="جستجوی منبع یا صدا" aria-label="جستجوی منبع" value={mixQuery} onChange={e=>searchMixer(e.target.value)}/>
             <div className="space-y-2">
-              {[...i.items, ...i.mixer].map((s: any) => (
+              {[...i.items, ...i.mixer].filter(s=>s.name.toLowerCase().includes(mixQuery.trim().toLowerCase())).map((s: any) => (
                 <div key={s.id ?? s.name} className="glass-panel p-3 flex flex-wrap gap-2 items-center">
                   <strong className="break-all text-sm flex-1 min-w-32">{s.name}</strong>
                   {s.id != null && <>

@@ -48,7 +48,7 @@ function usePanel<T>(endpoint:Endpoint, params:Record<string,string>={}) {
 }
 function Pages({data,select}:{data?:Page<unknown>;select:(p:number)=>void}){
   if(!data)return null;
-  if(!data.items.length)return <SurfaceState compact title="موردی پیدا نشد."/>;
+  if(data.total===0)return null;
   return <div className="flex flex-wrap gap-3 justify-between items-center">
     <GlassButton disabled={data.page<=1} onClick={()=>select(data.page-1)}>قبلی</GlassButton>
     <span>{n(data.page)} از {n(data.pages)} · {n(data.total)} مورد</span>
@@ -101,7 +101,7 @@ type Donation={id:number;amount:number;source:string;slug:string;created_at:numb
 export function DonationLedger(){
   const [q,search]=useState(''), [days,period]=useState('1'), [source,provider]=useState(''), [page,go]=useState(1);
   const {data,state}=usePanel<Page<Donation>&{amount:number;channels:number}>('donations',{q,days,source,page:String(page)});
-  return <GlassCard className="space-y-4">
+  return <GlassCard className="admin-ledger space-y-4">
     <h2>گردش حمایت‌ها</h2>
     <div className="grid sm:grid-cols-3 gap-3">
       <input className={field} placeholder="جست‌وجوی کانال" value={q} onChange={e=>{search(e.target.value);go(1)}}/>
@@ -109,13 +109,18 @@ export function DonationLedger(){
         <option value="1">امروز</option><option value="7">۷ روز</option><option value="30">۳۰ روز</option>
       </select>
       <select aria-label="منبع حمایت" className={field} value={source} onChange={e=>{provider(e.target.value);go(1)}}>
-        <option value="">همهٔ منابع</option><option value="donofa">دونوفا</option><option value="reymit">ریمیت</option>
+        <option value="">همهٔ منابع</option><option value="donofa">دونوفا</option><option value="reymit">ریمیت</option><option value="foreign">ارزی</option>
       </select>
     </div>
     {state}
-    {data && <p className="font-bold text-[var(--accent-ink)]">{formatToman(data.amount)} · {n(data.total)} حمایت در {n(data.channels)} کانال</p>}
-    {data?.items.map(d=><div className="flex flex-wrap justify-between gap-3 text-sm border-t border-[var(--border-subtle)] pt-3" key={d.id}>
-      <bdi>{d.slug}</bdi><span>{d.source==='reymit'?'ریمیت':d.source==='donofa'?'دونوفا':d.source}</span>
+    {data && <div className="ledger-stats">
+      <div><small>مجموع با تبدیل ارز</small><strong>{formatToman(data.amount)}</strong></div>
+      <div><small>پرداخت</small><strong>{n(data.total)}</strong></div>
+      <div><small>کانال</small><strong>{n(data.channels)}</strong></div>
+    </div>}
+    {data?.total===0 && <p className="admin-blank">در این بازه حمایتی پیدا نشد.</p>}
+    {data?.items.map(d=><div className="ledger-row" key={d.id}>
+      <bdi>{d.slug}</bdi><span>{d.source==='reymit'?'ریمیت':d.source==='donofa'?'دونوفا':d.source==='foreign'?'ارزی':d.source}</span>
       <strong>{formatToman(d.amount)}</strong><span>{!d.time_known && 'زمان ثبت '}{time(d.created_at)}</span>
     </div>)}
     <Pages data={data} select={go}/>
@@ -125,9 +130,9 @@ export function DonationLedger(){
 type Flag={key:string;label:string;enabled:boolean;description:string};
 export function FeatureControls(){
   const {data,state,busy,save}=usePanel<{items:Flag[]}>('flags');
-  return <GlassCard className="space-y-3"><h2>دسترسی سراسری قابلیت‌ها</h2>{state}
+  return <GlassCard className="feature-grid"><h2>دسترسی سراسری قابلیت‌ها</h2>{state}
     {data?.items.filter(f=>f.key!=='yalda_theme' && !f.key.includes('widget')).map(f=>
-      <div className="glass-panel flex flex-wrap gap-3 p-3 items-center justify-between" key={f.key}>
+      <div data-flag={f.enabled} className="glass-panel flex flex-wrap gap-3 p-3 items-center justify-between" key={f.key}>
         <div><strong>{f.label}</strong><p className="text-xs text-[var(--text-secondary)]">{f.description}</p></div>
         <GlassButton disabled={busy} aria-pressed={f.enabled} onClick={()=>{
           if(confirm('تغییر وضعیت «'+f.label+'» برای همهٔ کانال‌ها؟'))
@@ -143,8 +148,9 @@ export function GlobalCommands(){
   const [draft,set]=useState(empty), [page,go]=useState(1);
   const {data,state,save,busy,read}=usePanel<Page<Command>>('commands',{page:String(page),limit:'20'});
   const patch=(p:Partial<Command>)=>set(old=>({...old,...p}));
-  return <GlassCard className="space-y-4">
-    <h2>دستورهای سراسری</h2>
+  return <div className="command-office">
+    <GlassCard className="space-y-4">
+    <h2>{draft.id?'ویرایش دستور':'دستور سراسری جدید'}</h2>
     <form className="grid sm:grid-cols-2 gap-3" onSubmit={async e=>{
       e.preventDefault();
       const ok=await save(draft.id?'commands/'+draft.id:'commands',draft.id?'PATCH':'POST',draft,fresh=>
@@ -166,12 +172,17 @@ export function GlobalCommands(){
         <GlassButton onClick={()=>{go(1);set(empty);if(page===1)void read()}}>فرم تازه</GlassButton>
       </div>
     </form>{state}
+    </GlassCard>
+    <GlassCard className="space-y-3">
+    <div className="pb-card-head"><h2>دستورهای سراسری</h2><span>{data&&n(data.total)}</span></div>
+    {data?.total===0 && <p>هنوز دستوری ثبت نشده است.</p>}
     {data?.items.map(c=><div key={c.id} className="glass-panel p-3 space-y-2 text-sm">
       <div className="flex items-center justify-between"><strong><bdi>!{c.name}</bdi> · {c.enabled?'فعال':'خاموش'} · {n(c.uses||0)} اجرا</strong>
       <GlassButton onClick={()=>{set(c);window.scrollTo(0,0)}}>ویرایش</GlassButton></div><p>{c.response}</p>
     </div>)}
     <Pages data={data} select={p=>{go(p);set(empty)}}/>
-  </GlassCard>
+    </GlassCard>
+  </div>
 }
 
 type Log={id:number;source:string;level:string;message:string;created_at:number;action:string;target:string};
@@ -185,7 +196,8 @@ export function OperationsLog(){
       <option value="error">خطاها</option><option value="warn">هشدارها</option><option value="info">اطلاع‌رسانی</option>
       <option value="">همهٔ لاگ‌ها</option><option value="audit">تاریخچهٔ تغییرات مدیریت</option>
     </select>{state}
-    {data?.items.map(l=><div key={l.id} className="glass-panel p-3 text-sm">
+    {data?.total===0 && <p className="admin-blank">رویدادی برای این فیلتر نیست.</p>}
+    {data?.items.map(l=><div key={l.id} data-level={audit?"audit":l.level} className="log-record glass-panel p-3 text-sm">
       <div className="flex flex-wrap justify-between gap-2 text-[var(--accent-ink)]"><bdi>{audit?l.action:l.source+' · '+l.level}</bdi><time>{time(l.created_at)}</time></div>
       <p dir="auto">{audit?l.target:l.message}</p>
     </div>)}
@@ -200,7 +212,7 @@ export function ChannelOperations(){
   const {adminSessionToken,showToast,refreshAdminData}=usePatogh();
   const [planPending,setPlanPending]=useState(false);
   const {data,state,busy,save,read:reload}=usePanel<Page<Streamer>>('streamers',{q,page:String(page),plan:filter,live:filter==='live'?'1':'',issues:filter==='issues'?'1':''});
-  return <GlassCard className="space-y-4 text-sm"><h2>کانال‌ها و اشتراک‌ها</h2>
+  return <GlassCard className="space-y-4 text-sm"><div className="pb-card-head"><h2>کانال‌ها و اشتراک‌ها</h2>{data&&<span>{n(data.total)} کانال</span>}</div>
     <div className="grid sm:grid-cols-3 gap-3 items-end">
       <input className={field} value={q} placeholder="جست‌وجوی استریمر" onChange={e=>{search(e.target.value);go(1)}}/>
       <select aria-label="فیلتر کانال" className={field} value={filter} onChange={e=>{select(e.target.value);go(1)}}>
@@ -209,7 +221,8 @@ export function ChannelOperations(){
       </select>
       <label>مدت اعطای Pro به روز<input type="number" min={1} max={365} className={field} value={days} onChange={e=>period(+e.target.value)}/></label>
     </div>{state}
-    {data?.items.map(c=><div className="glass-panel p-4 space-y-3" key={c.id}>
+    {data?.total===0 && <p className="admin-blank">کانالی با این مشخصات پیدا نشد.</p>}
+    {data?.items.map(c=><div className="admin-channel glass-panel p-4 space-y-3" key={c.id}>
       <div className="flex flex-wrap gap-3 items-center"><strong className="text-[var(--accent-ink)]"><bdi>{c.slug}</bdi></strong>
         <span>{c.plan==='free'?'رایگان':c.plan} {c.plan_expires_at?' تا '+time(c.plan_expires_at):''}</span>
         {c.is_live&&<span className="text-[var(--success)]">زنده · {n(c.viewers)} بیننده · {c.title}</span>}</div>

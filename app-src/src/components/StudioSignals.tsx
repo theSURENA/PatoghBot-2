@@ -1,7 +1,8 @@
+import {lockedPage} from '../access';
 import {Gauge,Trace} from './Obsidian';
 import {AnimatedCounter} from './ui/AnimatedCounter';
 import React, {useEffect, useId, useMemo, useState} from 'react';
-import { Activity, ArrowLeft, ChartSpline, Eye, Gift, HeartHandshake, MessageSquare, Mic, Pencil, Radio, TrendingUp, Users } from 'lucide-react';
+import { LockKeyhole, Activity, ArrowLeft, ChartSpline, Eye, Gift, HeartHandshake, MessageSquare, Mic, Pencil, Radio, TrendingUp, Users } from 'lucide-react';
 import {usePatogh} from '../context/PatoghContext';
 import {formatFaNumber as fa,formatDurationMinutes,formatToman} from '../utils/formatters';
 import {AmberButton} from './ui/GlassPrimitives';
@@ -71,14 +72,16 @@ export function ActivityPlot({series}:{series:ActivityDay[]}){
   </section>
 }
 export function SupportMix(){
-  const {donations,reports,donationGoal,setPage}=usePatogh();
+  const {donations,reports,donationGoal,setPage,session}=usePatogh();
+  const locked=lockedPage(session,'donations');
   const sum=(key:string)=>donations.reduce((v,d)=>v+(!d.currency&&d.platform===key?d.amount:0),0);
   const a=sum('donofa'),b=sum('reymit');
   const missing=!reports.today.donationsTotal&&['unconfigured','public'].includes(reports.donationSource||'');
+  const unavailable=missing?lockedPage(session,'connections'):locked;
   const goal=donationGoal.targetAmount;
   const pct=goal>0?Math.round(100*donationGoal.currentAmount/goal):0;
   return <section className="pb-support glass-card">
-    <h3><HeartHandshake/>{goal>0?"هدف حمایت":"حمایت‌های امروز"}<button aria-label="رفتن به دونیت‌ها" onClick={()=>setPage('donations')}><ArrowLeft/></button></h3>
+    <h3><HeartHandshake/>{goal>0?"هدف حمایت":"حمایت‌های امروز"}<button disabled={locked} data-locked={locked} aria-label="رفتن به دونیت‌ها" onClick={()=>setPage('donations')}>{locked?<LockKeyhole/>:<ArrowLeft/>}</button></h3>
     {goal>0&&<><Gauge fraction={Math.min(1,Math.max(0,pct/100))}>
       <Mic/><strong>{fa(pct)}٪</strong><small>{donationGoal.title}</small></Gauge>
       <div className="ob-amount">{formatToman(donationGoal.currentAmount)} از {formatToman(goal)}</div></>}
@@ -87,8 +90,8 @@ export function SupportMix(){
       <div className="pb-split"><i style={{width:100*a/(a+b)+'%'}}/></div>
       <p>دونوفا <b>{formatToman(a)}</b></p><p>ریمیت <b>{formatToman(b)}</b></p>
     </>:<p>{missing?'برای نمایش مبلغ امروز، سرویس دونیت را وصل کن.':'هنوز حمایت تومانی ثبت نشده.'}</p>}</details>
-    <button className="pb-go" onClick={()=>setPage(missing?'connections':'donations')}>
-      {missing?'اتصال سرویس':'گزارش حمایت‌ها'}<ArrowLeft size={16}/></button>
+    <button disabled={unavailable} data-locked={unavailable} className="pb-go" onClick={()=>setPage(missing?'connections':'donations')}>
+      {missing?'اتصال سرویس':'گزارش حمایت‌ها'}{unavailable?<LockKeyhole size={16}/>:<ArrowLeft size={16}/>}</button>
   </section>
 }
 
@@ -112,11 +115,12 @@ export function ChatPulse({messages}:{messages:ChatMessage[]}){
   </div>
 }
 export function LiveStrip({edit,open}:{edit:()=>void;open:boolean}){
-  const {streamMeta:m,reports,chatMessages}=usePatogh();
+  const {streamMeta:m,reports,chatMessages,session}=usePatogh();
+  const locked=session.role==='moderator'&&!session.permissions?.stream;
   return <section className="pb-live-strip glass-card">
-    <button type="button" onClick={edit} aria-label="ویرایش عنوان و دستهٔ استریم" aria-expanded={open}>
+    <button type="button" disabled={locked} onClick={edit} aria-label="ویرایش عنوان و دستهٔ استریم" aria-expanded={open}>
       <small><Radio size={16}/>{m.isLive?'در حال پخش · '+formatDurationMinutes(m.uptimeMinutes):'آفلاین'}</small>
-      <strong dir="auto">{m.title||'عنوان پخش را تنظیم کن'}</strong><Pencil size={16}/>
+      <strong dir="auto">{m.title||'عنوان پخش را تنظیم کن'}</strong>{locked?<LockKeyhole size={16}/>:<Pencil size={16}/>}
       <span>{m.category||'عنوان و دسته‌ی استریم'}</span>
     </button>
     <div><small><Eye size={18}/>بیننده</small><b>{m.isLive?fa(m.viewers):'—'}</b></div>
@@ -125,10 +129,11 @@ export function LiveStrip({edit,open}:{edit:()=>void;open:boolean}){
   </section>
 }
 export function GoalDial(){
-  const {donationGoal:g,setPage}=usePatogh();
+  const {donationGoal:g,setPage,session}=usePatogh();
+  const locked=lockedPage(session,'donations');
   const percent=g.targetAmount>0?Math.max(0,Math.min(100,Math.round(100*g.currentAmount/g.targetAmount))):null;
-  return <button className="pb-goal glass-card" onClick={()=>setPage('donations')}>
-    <span><b><HeartHandshake size={18}/>هدف حمایت</b>
+  return <button disabled={locked} data-locked={locked} className="pb-goal glass-card" onClick={()=>setPage('donations')}>
+    <span><b>{locked?<LockKeyhole size={18}/>:<HeartHandshake size={18}/>}هدف حمایت</b>
       <span>{g.title || 'هدف تازه بساز'}</span>
       <strong>{percent===null?'تعیین هدف':formatToman(g.currentAmount)}</strong>
       {percent!==null&&<small>{g.targetAmount<=g.currentAmount?'هدف تکمیل شد':formatToman(g.targetAmount-g.currentAmount)+' مونده'}</small>}

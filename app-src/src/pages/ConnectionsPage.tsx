@@ -5,7 +5,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  Link2,
+  Link2, Radio, HeartHandshake, ShieldCheck, RefreshCw, LockKeyhole,
   Send,
 } from 'lucide-react';
 import { KICK_OAUTH_START_URL } from '../api/client';
@@ -23,19 +23,24 @@ export function ConnectionsPage() {
     showToast,
   } = usePatogh();
 
+  const [checking,checkingNow]=useState(false);
+  const [revision,reset]=useState(0);
+  const [saving,setSaving]=useState(false);
   const [listening, setListening] = useState<boolean | null>(null);
   React.useEffect(() => {
     if (session.isDemo) return;
     let stopped = false;
     const check = async () => {
+      checkingNow(true);
       const res = await fetch('/api/chat/status', { signal: AbortSignal.timeout(8000) }).catch(() => null);
       const data = res?.ok ? await res.json().catch(() => null) : null;
+      if(!stopped)checkingNow(false);
       if (!stopped) setListening(data ? Boolean(data.listening && data.subscribed && data.chatroom_id) : null);
     };
     void check();
     const timer = setInterval(() => { if (!document.hidden) void check(); }, 15000);
     return () => { stopped = true; clearInterval(timer); };
-  }, [session.isDemo, connections.chatroomId]);
+  }, [session.isDemo, connections.chatroomId,revision]);
   const [chatroomId, setChatroomId] = useState(connections.chatroomId);
   React.useEffect(() => setChatroomId(connections.chatroomId), [connections.chatroomId]);
   const [copiedMod, setCopiedMod] = useState(false);
@@ -47,15 +52,22 @@ export function ConnectionsPage() {
     setTimeout(() => setCopiedMod(false), 1800);
   };
 
+  const mod=session.role==='moderator';
+  const checks=[['حساب',connections.kickConnected],['مدیریت ربات',connections.botIsMod],['دریافت چت',listening],['تلگرام',connections.telegramConnected],['حمایت',connections.donofaConnected||connections.reymitConnected]] as const;
   return (
-    <div className="space-y-5">
-      <p className="pb-intro">چهار اتصال زیر را به‌ترتیب کامل کنید تا ربات در چت پاسخ بدهد، اعلان‌های تلگرام برسد و دونیت‌ها ثبت شود.</p>
+    <div className="connect-board space-y-5">
+      <GlassCard className="connect-strip">
+        <div className="pb-card-head"><h2><Radio size={20}/>وضعیت اتصال کانال</h2>
+          {!session.isDemo&&<GlassButton aria-busy={checking} disabled={checking} onClick={()=>reset(n=>n+1)}><RefreshCw size={15}/>بررسی چت</GlassButton>}
+        </div>
+        <div className="connect-signals">{checks.map(([name,ok])=><div key={name} data-ok={ok===true}><i/>{name}<small>{ok?'فعال':ok==null?'نامشخص':'بررسی شود'}</small></div>)}</div>
+      </GlassCard>
       {/* Steps 1 to 4 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
         {/* Step 1 */}
         <GlassCard className="space-y-3">
           <div className="pb-card-head">
-            <h3>۱. اتصال حساب استریمر</h3>
+            <h3><Link2 size={18}/>حساب استریمر</h3>
             <StatusBadge tone={connections.kickConnected ? 'success' : 'danger'}>
               <CheckCircle2 className="w-3.5 h-3.5" />
               {connections.kickConnected ? 'متصل' : 'نیاز به ورود'}
@@ -66,19 +78,19 @@ export function ConnectionsPage() {
             {!session.isDemo && <span role="status" className="block">{listening === null ? 'وضعیت چت نامشخص است.' :
               listening ? 'ارتباط سرور با چت کانال برقرار است و شناسه ثبت شده است.' : 'دریافت پیام از این اتاق هنوز تأیید نشده است.'}</span>}
           </p>
-          <a
+          {mod?<GlassButton disabled><LockKeyhole size={16}/>اتصال مجدد با حساب استریمر</GlassButton>:<a
             href={KICK_OAUTH_START_URL}
             className="glass-btn min-h-[38px] px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap"
           >
             <Link2 className="w-3.5 h-3.5 text-[var(--accent-ink)]" />
             اتصال مجدد حساب
-          </a>
+          </a>}
         </GlassCard>
 
         {/* Step 2 */}
         <GlassCard className="space-y-3">
           <div className="pb-card-head">
-            <h3>۲. مدیر کردن ربات در چت کانال</h3>
+            <h3><ShieldCheck size={18}/>دسترسی ربات در چت</h3>
             <StatusBadge tone={connections.botIsMod ? 'success' : 'muted'}>
               {connections.botIsMod ? 'ربات مدیر است' : 'در انتظار /mod'}
             </StatusBadge>
@@ -112,7 +124,7 @@ export function ConnectionsPage() {
               className="glass-input flex-1 min-w-0 min-h-[38px] px-3 py-2 text-xs text-left"
             />
             <AmberButton
-              onClick={() => void saveChatroomSetup(chatroomId)}
+              disabled={saving||!chatroomId.trim()} aria-busy={saving} onClick={async()=>{setSaving(true);try{await saveChatroomSetup(chatroomId);reset(n=>n+1)}finally{setSaving(false)}}}
               className="text-xs shrink-0"
             >
               بررسی و ذخیره
@@ -123,7 +135,7 @@ export function ConnectionsPage() {
         {/* Step 3 */}
         <GlassCard className="space-y-3">
           <div className="pb-card-head">
-            <h3>۳. اتصال ربات تلگرام پاتوق‌بات</h3>
+            <h3><Send size={18}/>تلگرام</h3>
             <StatusBadge tone={connections.telegramConnected ? 'success' : 'muted'}>
               {connections.telegramConnected ? 'متصل' : 'ثبت‌نشده'}
             </StatusBadge>
@@ -134,7 +146,7 @@ export function ConnectionsPage() {
         {/* Step 4 */}
         <GlassCard className="space-y-3">
           <div className="pb-card-head">
-            <h3>۴. اتصال دونوفا و ریمیت</h3>
+            <h3><HeartHandshake size={18}/>سرویس‌های حمایت</h3>
             <span className="inline-flex flex-wrap gap-1.5">
               <StatusBadge tone={connections.donofaConnected ? 'success' : 'muted'}>
                 {connections.donofaConnected ? 'دونوفا فعال' : 'دونوفا ثبت نشده'}
@@ -148,10 +160,10 @@ export function ConnectionsPage() {
             برای ثبت کلید خام دونوفا یا توکن ریمیت بدون پیشوند اضافه به صفحه‌ی دونیت‌ها بروید.
           </p>
           <div className="flex flex-wrap gap-2">
-            <GlassButton onClick={() => setPage('donations')}>
-              کلیدهای دونوفا و ریمیت
+            <GlassButton disabled={mod&&!session.permissions?.donations} onClick={() => {if(!mod)sessionStorage.setItem('pb-open-keys','1');setPage('donations')}}>
+              {mod?'فهرست حمایت‌ها':'کلیدهای دونوفا و ریمیت'}
             </GlassButton>
-            <GlassButton onClick={() => setPage('gif-donations')}>
+            <GlassButton disabled={mod&&!session.permissions?.donations} onClick={() => setPage('gif-donations')}>
               تنظیم گیف دونیت
             </GlassButton>
           </div>

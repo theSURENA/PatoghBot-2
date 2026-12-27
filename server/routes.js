@@ -1642,7 +1642,8 @@ async function buildCockpitPayload(channel, role, moderatorId = null, req = null
 }
 
 api.get('/cockpit', wrap(async (req, res) => {
-  res.json(await buildCockpitPayload(req.channel, req.role, req.moderatorId, req));
+  const payload = await buildCockpitPayload(req.channel, req.role, req.moderatorId, req);
+  res.json({...payload, permissions:req.grants});
 }));
 
 const CHAT_FILTERS = {

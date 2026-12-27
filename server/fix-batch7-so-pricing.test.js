@@ -359,5 +359,5 @@ test('pricing page: period toggle structure, no prices, free-month and smart tea
   assert.match(dash, /id="claimProBtn"/);
   const adminHtml = fs.readFileSync(path.join(__dirname, 'views', 'admin.html'), 'utf8');
   assert.match(adminHtml, /admin\.js\?v=8/);
-  assert.match(adminHtml, /admin\.css\?v=7/);
+  assert.match(adminHtml, /admin\.css\?v=8/);
 });

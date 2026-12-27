@@ -11,6 +11,7 @@ import { CommandPalette } from './components/ui/CommandPalette';
 import { SupportChatWidget } from './components/ui/SupportChatWidget';
 import { YaldaAtmosphere } from './components/ui/YaldaAtmosphere';
 import { LayoutShell } from './components/LayoutShell';
+import { lockedPage } from './access';
 import { MiniPlayer, SongPlayer } from './components/MiniPlayer';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
@@ -108,6 +109,10 @@ function AppRouter() {
   }
 
   const renderDashboardView = () => {
+    if (lockedPage(session,page)) return <SurfaceState kind="empty" title="این بخش برای نقش شما قفل است">
+      برای تغییر دسترسی با استریمر کانال هماهنگ کنید.
+      <button className="glass-btn px-4 py-2 block mx-auto" onClick={()=>setPage('dashboard')}>بازگشت به داشبورد</button>
+    </SurfaceState>;
     if (!session.isDemo && ((reportsUnavailable && ['reports','dashboard'].includes(page)) || (boardUnavailable && page==='points'))) {
       return <SurfaceState kind="error" title="دریافت آمار انجام نشد." onAction={()=>location.reload()}/>;
     }

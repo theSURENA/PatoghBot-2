@@ -8,7 +8,8 @@ export function Receipt({item}:{item?:DonationRecord}) {
   if(!item?.currency) return null;
   return <div className="text-xs leading-6 text-[var(--accent-ink)]">
     <bdi dir="ltr">{item.original_amount} {item.currency}</bdi> · تقریباً {item.amount.toLocaleString('fa-IR')} تومان
-    <div className="text-[var(--text-secondary)]">نرخ هر واحد {item.rate_toman?.toLocaleString('fa-IR')} تومان · <bdi>{item.rate_source}</bdi> · {new Date(item.rate_at!).toLocaleString('fa-IR')}</div>
+    {item.rate_toman!=null && <div className="text-[var(--text-secondary)]">نرخ هر واحد {item.rate_toman.toLocaleString('fa-IR')} تومان
+      {item.rate_source&&<> · <bdi>{item.rate_source}</bdi></>}{!!item.rate_at&&Number.isFinite(new Date(item.rate_at).getTime())&&<> · {new Date(item.rate_at).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})}</>}</div>}
   </div>
 }
 export function ForeignSupport() {

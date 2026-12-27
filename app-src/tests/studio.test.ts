@@ -87,3 +87,21 @@ test('one live snapshot keeps dashboard cards, comparisons and charts in sync wi
   assert.equal(next.monthlyDonations[1].amount, 60);
   assert.deepEqual(withLiveCounters(next, snapshot), next);
 });
+
+test('unknown donation dates stay outside the live stream and receipt IDs are per provider', () => {
+  const unknown={external_id:'sample',created_at:500,time_known:0,source:'reymit'};
+  const rows=mapDonations([unknown,unknown,{...unknown,source:'donofa',time_known:1},{}],100);
+  assert.deepEqual(rows.map(d=>[d.createdAtMs,d.isCurrentStream]),[[0,false],[500,true],[0,false]]);
+});
+
+test('studio access follows moderator grants and keeps channel credentials owner-only', async () => {
+  const {lockedPage}=await import('../src/access');
+  const mod={role:'moderator',permissions:{music:true,settings:true}} as const;
+  const session={...mod,authenticated:true,isDemo:false,channel:'',displayName:'',avatarInitials:'',plan:'free' as const};
+  for(const name of ['obs','dock','widgets','moderators','donations','commands'] as const){
+    assert.equal(lockedPage(session,name),true);
+    assert.equal(lockedPage({...session,role:'streamer'},name),false);
+  }
+  assert.equal(lockedPage(session,'songs'),false);
+  assert.equal(lockedPage(session,'settings'),false);
+});

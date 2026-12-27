@@ -188,7 +188,7 @@ router.get('/api/donations', (req, res) => {
   const q = str(req.query.q, 80).toLowerCase();
   const days = [1,7,30].includes(Number(req.query.days)) ? Number(req.query.days) : 1;
   const start = dayStart() - (days - 1) * 86400e3;
-  const provider = ['donofa','reymit'].includes(req.query.source) ? req.query.source : '';
+  const provider = ['donofa','reymit','foreign'].includes(req.query.source) ? req.query.source : '';
   const filter = `FROM donations d JOIN channels c ON c.id=d.channel_id
     WHERE d.created_at >= ? AND instr(lower(c.slug), ?) > 0 AND (?='' OR d.source=?)`;
   const params = [start, q, provider, provider];

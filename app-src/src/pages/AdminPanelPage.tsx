@@ -67,6 +67,18 @@ const ADMIN_TABS: Array<{
   { id: 'bot', label: 'اکانت بات', icon: Bot },
 ];
 
+const guide:Record<AdminTab,string>={
+ overview:'وضعیت سرویس‌ها، فعالیت کانال‌ها و موارد نیازمند رسیدگی',
+ streamers:'مدیریت اشتراک، دسترسی ربات و وضعیت اتصال هر کانال',
+ donations:'بررسی مبالغ و تعداد پرداخت‌ها به تفکیک کانال و سرویس',
+ commands:'تعریف پاسخ‌ها و سطح دسترسی دستورهای مشترک کانال‌ها',
+ flags:'امنیت ورود و دسترسی به قابلیت‌ها در سراسر پاتوق',
+ broadcast:'تنظیم متن و بررسی پیش‌نمایش قبل از انتشار برای همه',
+ support:'پیگیری مکالمه‌های پشتیبانی و گزارش‌های خطا',
+ directory:'تأیید هویت کانال‌ها و مدیریت فهرست استریمرهای فارسی',
+ logs:'بررسی رویدادهای سرور و تاریخچهٔ تغییرات مدیران',
+ bot:'وضعیت هویت ربات مرکزی و دسترسی ارسال پیام'
+};
 export function AdminPanelPage() {
   const {
     adminAuthenticated,
@@ -319,10 +331,12 @@ export function AdminPanelPage() {
             />
           </div>
        </aside>
-       <main className="admin-pane space-y-5">
+       <main className="admin-pane space-y-5" data-tool={activeTab}>
         <header className="admin-head">
+          <span className="admin-symbol" aria-hidden="true">{ADMIN_TABS.map(t=>t.id===activeTab?<t.icon key={t.id} className="size-6"/>:null)}</span>
           <div>
            <h1>{ADMIN_TABS.find(t=>t.id===activeTab)?.label}</h1>
+           <p>{guide[activeTab]}</p>
            <div role="status" className="admin-state" data-ready={!adminError&&adminDataSource==='live'}>
              {adminLoading?'در حال دریافت اطلاعات…':adminError?'دریافت ناقص':adminDataSource==='live'?'متصل به سرور':'در انتظار اتصال'}
              {adminOverview.checkedAt!=='—'&&<span> · {adminOverview.checkedAt}</span>}
@@ -857,7 +871,7 @@ export function AdminPanelPage() {
 
         {/* TAB 7: PATOGHbot Central Account Connection (Admin-Only) */}
         {activeTab === 'bot' && (
-          <GlassCard className="space-y-4 max-w-2xl">
+          <GlassCard className="bot-management space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-base font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">

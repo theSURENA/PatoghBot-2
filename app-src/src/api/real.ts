@@ -57,18 +57,20 @@ export function mapDonations(items: any[] = [], streamStartedAt?: number | null)
   const ids = new Set<string>();
   const seenComposite = new Map<string, number>();
   return items.filter(d => {
+    if (!d || typeof d !== "object") return false;
     if (d.id == null && !d.external_id) return true;
-    const key = [d.source, d.id ?? d.external_id].join(':');
+    const key = [d.source || 'donofa', d.id ?? d.external_id].join(':');
     if (ids.has(key)) return false;
     ids.add(key);
     return true;
   }).map((d, i) => {
-    const ms = Number(d.created_at) || 0;
+    const stamp=Number(d.created_at);
+    const ms = d.time_known === false || d.time_known === 0 || !Number.isFinite(stamp) || stamp<=0 ? 0 : stamp;
     const composite = [d.source || 'donofa', d.donor || '', d.amount || 0, ms, d.message || ''].join(':');
     const occurrence = seenComposite.get(composite) || 0;
     seenComposite.set(composite, occurrence + 1);
     return {
-      id: String(d.id ?? `${composite}#${occurrence}`), donorName: d.donor || d.donorName || 'ناشناس',
+      id: String(d.id ?? d.external_id ?? `${composite}#${occurrence}`), donorName: d.donor || d.donorName || 'ناشناس',
       amount: Number(d.amount) || 0, message: d.message || '',
       timestamp: ms ? faTime(ms) : '—', createdAtMs: ms,
       currency:d.currency, original_amount:d.original_amount, rate_toman:d.rate_toman, rate_at:d.rate_at, rate_source:d.rate_source,

@@ -17,7 +17,7 @@ export function ModeratorsPage() {
   } = usePatogh();
 
   const [username, setUsername] = useState('');
-  const labels:Record<string,string>={commands:'دستورها و تایمرها',draws:'قرعه‌کشی، نظرسنجی و صف بیننده',chat:'چت و مدیریت پیام‌ها',stream:'عنوان و بازی',settings:'تنظیمات کانال و ربات',music:'صف و پخش آهنگ',points:'امتیاز، جوایز و اکشن‌ها',donations:'مدیریت حمایت‌ها',automation:'قوانین و اجرای دستی',obs:'مدیریت خروجی و کنترل OBS'};
+  const labels:Record<string,string>={commands:'دستورها و تایمرها',draws:'قرعه‌کشی، نظرسنجی و صف بیننده',chat:'چت و مدیریت پیام‌ها',stream:'عنوان و بازی',settings:'تنظیمات کانال و ربات',music:'صف و پخش آهنگ',points:'امتیاز، جوایز و اکشن‌ها',donations:'مدیریت حمایت‌ها',automation:'قوانین و اجرای دستی',obs:'مدیریت خروجی ویجت‌ها'};
   const preset=(value:boolean)=>Object.fromEntries(Object.keys(labels).map(k=>[k,value]));
   const [permissions,change]=useState<Record<string,boolean>>(()=>preset(false));
   const [editing,edit]=useState<string>();
@@ -31,7 +31,7 @@ export function ModeratorsPage() {
     if(ok)reset();
   };
   return (
-    <div className="space-y-5">
+    <div className="team-desk space-y-5">
       <p className="pb-intro">دسترسی مادریتورها به بخش‌های پنل را همین‌جا تعیین کن؛ مشاهده‌ی اتاق کنترل و گزارش‌ها برای مادریتور همیشه فعال می‌ماند.</p>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
         {/* Add Moderator + 1-click Mod Mode */}
@@ -53,7 +53,7 @@ export function ModeratorsPage() {
                 dir="ltr"
                 className="glass-input w-full px-3.5 py-2.5 text-sm text-left"
               />
-              <fieldset disabled={busy} className="space-y-3 text-[13px]">
+              <fieldset className="team-permissions text-[13px]" disabled={busy}>
                 <p className="pb-card-sub">دسترسی‌ها برای تغییرات این کانال هستند. مشاهدهٔ اتاق کنترل و گزارش‌ها برای مادریتور فعال می‌ماند.</p>
                 <div className="pb-segmented" role="group" aria-label="پیش‌تنظیم دسترسی مادریتور">
                   <button type="button" aria-pressed={!Object.values(permissions).some(Boolean)} onClick={()=>change(preset(false))}>فقط مشاهده</button>
@@ -89,7 +89,7 @@ export function ModeratorsPage() {
           <div className="pb-card-head">
             <h2>
               <ShieldCheck className="w-4 h-4" />
-              ماتریس دسترسی مدیران چت
+              مدیران کانال
             </h2>
             <StatusBadge tone="accent">{formatFaNumber(moderators.length)} مادریتور</StatusBadge>
           </div>
@@ -120,7 +120,7 @@ export function ModeratorsPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => void removeModerator(m.id)}
+                    onClick={() => {if(confirm('دسترسی '+m.username+' به این کانال قطع شود؟'))void removeModerator(m.id)}}
                     className="pb-icon-btn"
                     data-tone="danger"
                     title="حذف دسترسی"

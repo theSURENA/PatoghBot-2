@@ -1,3 +1,4 @@
+import {PopoutButton} from '../components/PlayerWindow';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Music2,
@@ -308,7 +309,7 @@ export function SongsPage() {
               <Radio size={18} />
               پخش‌کننده
             </h2>
-            <StatusBadge tone={error ? 'danger' : playing ? 'success' : 'muted'}>{statusText}</StatusBadge>
+            {!session.isDemo&&<PopoutButton/>}<StatusBadge tone={error ? 'danger' : playing ? 'success' : 'muted'}>{statusText}</StatusBadge>
           </div>
           <div className="song-sleeve">
             <div className="song-record" aria-hidden="true">

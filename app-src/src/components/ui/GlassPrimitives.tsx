@@ -56,6 +56,7 @@ export interface SegmentedTabItem<T extends string> {
   id: T;
   label: string;
   count?: number;
+  disabled?: boolean;
   icon?: React.ComponentType<{ className?: string }>;
 }
 
@@ -83,7 +84,7 @@ export function SegmentedTabs<T extends string>({
           <button
             key={item.id}
             type="button"
-            role="tab"
+            role="tab" disabled={item.disabled} data-locked={!!item.disabled}
             aria-selected={active}
             onClick={() => onChange(item.id)}
           >

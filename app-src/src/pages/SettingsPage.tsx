@@ -1,7 +1,8 @@
+import {NetworkIcon} from '../components/NetworkIcon';
 import { PrivateInput } from '../components/PrivateInput';
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Archive, Coins, Download, HeartHandshake, Save, Settings, Share2, Upload, Users } from 'lucide-react';
+import { LockKeyhole, Archive, Coins, Download, HeartHandshake, Save, Settings, Share2, Upload, Users } from 'lucide-react';
 import { ModeratorsPage } from './ModeratorsPage';
 import { usePatogh } from '../context/PatoghContext';
 import type { BotSettings } from '../types/patogh';
@@ -16,7 +17,11 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
   const [draft, setDraft] = useState<BotSettings>(settings);
   React.useEffect(() => setDraft(settings), [settings]);
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
-  React.useEffect(() => setActiveTab(initialTab), [initialTab]);
+  React.useEffect(() => {
+    if(initialTab==='bot'&&sessionStorage.getItem('pb-open-social')==='1'){
+      sessionStorage.removeItem('pb-open-social');setActiveTab('socials');
+    }
+  },[initialTab]);
   const [jsonModal, setJsonModal] = useState(false);
   const [importText, setImportText] = useState('');
 
@@ -48,8 +53,8 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
           items={[
             { id: 'bot', label: 'رفتار ربات', icon: Settings },
             { id: 'socials', label: 'شبکه‌های اجتماعی', icon: Share2 },
-            { id: 'moderators', label: 'مدیران چت', icon: Users },
-            { id: 'backup', label: 'پشتیبان‌گیری', icon: Archive },
+            { id: 'moderators', label: 'مدیران کانال', icon: session.role==='moderator'?LockKeyhole:Users, disabled:session.role==='moderator' },
+            { id: 'backup', label: 'پشتیبان‌گیری', icon: session.role==='moderator'?LockKeyhole:Archive, disabled:session.role==='moderator' },
           ]}
         />
         {activeTab !== 'moderators' && <AmberButton type="submit" form="patogh-settings-form" className="px-5">
@@ -229,10 +234,10 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
                     { key: 'twitch', label: 'توییچ (!توییچ)' },
                   ] as const
                 ).map((s) => (
-                  <div key={s.key}>
+                  <div key={s.key} className="network-field"><NetworkIcon id={s.key}/>
                     <label className="mb-1.5 block text-[var(--text-secondary)]">{s.label}</label>
                     <PrivateInput
-                      type="text"
+                      type="text" aria-label={s.label}
                       dir="ltr"
                       value={draft.socials[s.key]}
                       onChange={(e) =>

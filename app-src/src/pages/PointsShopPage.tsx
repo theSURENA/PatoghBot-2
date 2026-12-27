@@ -209,11 +209,34 @@ export function PointsShopPage() {
           </div>
         </details>
       </div>
+      <GlassCard className="rank-desk">
+        <div className="pb-card-head">
+          <h2><Trophy size={20}/>لیدربورد بینندگان</h2>
+          <GlassButton onClick={()=>setLeaderboardModalOpen(true)} title="نمای تمام‌صفحه لیدربورد"><Maximize2 size={16}/>بزرگ‌نمایی</GlassButton>
+        </div>
+        {!leaderboard.length?<SurfaceState compact title="هنوز بیننده‌ای در لیدربورد نیست."/>:<div className="rank-layout">
+          <ol className="rank-podium" aria-label="سه نفر اول">
+            {leaderboard.slice(0,3).map(u=><li key={u.username} data-place={u.rank}>
+              {u.rank===1&&<Crown size={24}/>}<span>{formatFaNumber(u.rank)}</span>
+              <bdi title={u.username}>{u.username}</bdi>
+              <strong>{formatFaNumber(u.points)} <small>سکه</small></strong>
+              <small>{formatFaNumber(u.watchMinutes)} دقیقه تماشا</small>
+            </li>)}
+          </ol>
+          <div className="rank-list" tabIndex={0} aria-label="رتبه‌های بینندگان">
+            {leaderboard.map(u=><div key={u.username}>
+              <span>{formatFaNumber(u.rank)}</span><bdi>{u.username}</bdi>
+              <small>{formatFaNumber(u.streakDays)} روز حضور</small><strong>{formatFaNumber(u.points)} <Coins size={15}/></strong>
+              <i style={{width:Math.max(0,Math.min(100,u.points*100/Math.max(1,leaderboard[0].points)))+'%'}}/>
+            </div>)}
+          </div>
+        </div>}
+      </GlassCard>
       {!session.isDemo && <Orders/>}
       {/* Earn rules + Drop + Transfer */}
-      <div className="pb-section-head"><h2>سکه، لیدربورد و انتقال</h2></div>
+      <div className="pb-section-head"><h2>دریافت و انتقال سکه</h2></div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
-        <GlassCard className="lg:col-span-4 space-y-3.5">
+        <GlassCard className="lg:col-span-7 space-y-3.5">
           <div className="pb-card-head">
             <h3><Coins className="w-4 h-4" />دریافت سکه و دراپ سکه</h3>
           </div>
@@ -285,49 +308,9 @@ export function PointsShopPage() {
           </details>
         </GlassCard>
 
-        {/* Leaderboard (Bot never included) */}
-        <GlassCard className="lg:col-span-5 space-y-3">
-          <div className="pb-card-head">
-            <h3><Trophy className="w-4 h-4" />لیدربورد بینندگان</h3>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] text-[var(--text-muted)]">بدون حساب ربات</span>
-              <GlassButton onClick={() => setLeaderboardModalOpen(true)} title="نمای تمام‌صفحه لیدربورد">
-                <Maximize2 className="w-3.5 h-3.5" />
-                بزرگ‌نمایی
-              </GlassButton>
-            </div>
-          </div>
-          <div className="space-y-2 max-h-60 overflow-y-auto">
-            {!leaderboard.length && <SurfaceState compact title="هنوز بیننده‌ای در لیدربورد نیست." />}
-            {leaderboard.map((u) => (
-              <div
-                key={u.username}
-                className="glass-panel px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span className="w-6 h-6 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-ink)] font-bold flex items-center justify-center">
-                    {formatFaNumber(u.rank)}
-                  </span>
-                  <div>
-                    <div className="font-bold text-[var(--text-primary)]">
-                      <Bdi>{u.username}</Bdi>
-                    </div>
-                    <div className="text-[11px] text-[var(--text-muted)]">
-                      {formatFaNumber(u.watchMinutes)} دقیقه · استریک {formatFaNumber(u.streakDays)} روز
-                    </div>
-                  </div>
-                </div>
-                <span className="font-black text-[var(--accent-ink)] tabular-nums">
-                  {formatFaNumber(u.points)}
-                </span>
-              </div>
-            ))}
-          </div>
-        </GlassCard>
-
         {/* Point Transfer — streamer only */}
         {session.role === 'streamer' ? (
-        <GlassCard className="lg:col-span-3 space-y-3">
+        <GlassCard className="lg:col-span-5 space-y-3">
           <div className="pb-card-head">
             <h3><ArrowLeftRight className="w-4 h-4" />انتقال سکه</h3>
           </div>

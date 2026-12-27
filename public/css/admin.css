@@ -675,3 +675,59 @@
 .adm-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
 .adm-chip { border: 1px solid var(--line-strong); background: rgba(255,255,255,.04); color: var(--muted); border-radius: 99px; padding: 4px 12px; font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
 .adm-chip.active { color: #86EFAC; border-color: var(--g-line); background: rgba(22,163,74,.16); }
+
+/* Companion tools use the same typography and reading order as Studio. */
+@font-face {
+  font-family: StudioAdmin;
+  src: url('/fonts/Dastkhat-widget.woff2') format('woff2');
+  font-display: swap;
+}
+body.adm-body {
+  --g: #b6f3df;
+  --g-soft: #b6f3df14;
+  --g-line: #b6f3df42;
+  --g-text: #adedd7;
+  --g-hover: #c6f8e9;
+  --g-deep: #7cd7be;
+  --g-ink: #10251e;
+  --line: #ffffff14;
+  --glass-bg: #17191bf5;
+  --glass-elevated: #191c1e;
+  --glass-border: #ffffff12;
+  --glass-specular: inset 0 1px #ffffff04;
+  --shadow-card: 0 10px 24px #0001;
+  --muted: #bec8c6;
+  --dim: #9daaa6;
+  --page: 1520px;
+  color: #f3f5f4;
+  background: radial-gradient(65vw 42vh at 8% 0, #12241f, transparent), #0a0c0d;
+  font: 16px/1.8 StudioAdmin, Vazirmatn, sans-serif;
+}
+.adm-body :is(input,textarea,button,select) { font-family: inherit }
+.adm-body :is(input,textarea,button,select):focus-visible { outline: 2px solid var(--g); outline-offset: 3px }
+.adm-body .btn.primary { color: var(--g-ink); background: var(--g); border-color: transparent; box-shadow: none }
+.adm-body .adm-head { background: #0a0c0de8; padding-block: 14px }
+.adm-body .adm-head-title { font-size: 19px }
+.adm-body .adm-nav { border-radius: 22px; background: #111314; scrollbar-width: thin }
+.adm-body .adm-tab { font-size: 15px; border-radius: 13px; padding: 9px 14px; display:flex; align-items:center; gap:10px }
+.adm-body .adm-tab::before { content:''; width:7px; height:7px; border-radius:50%; border:1px solid currentColor; opacity:.5 }
+.adm-body .adm-tab.active { color: var(--g-text); border-color: var(--g-line) }
+.adm-body .adm-tab.active::before { background:currentColor; opacity:1; box-shadow:0 0 0 4px var(--g-soft) }
+.adm-body .adm-sec-head h2 { font-size:26px }
+.adm-body :is(.adm-card,.adm-kpi,.adm-flag-card,.adm-gate-card,.adm-modal-card) { border-radius: 22px; overflow-wrap:anywhere; min-width:0 }
+.adm-body .adm-kpi { background: linear-gradient(125deg,#b6f3df08,transparent),var(--glass-bg); padding:18px }
+.adm-body .adm-kpi-val { color:var(--g-text); font-size:26px }
+.adm-body .adm-card-title { font-size:18px; margin-bottom:16px }
+.adm-body .adm-toolbar { gap:10px; align-items:center; padding:12px; border:1px solid var(--line); background:#ffffff04; border-radius:16px }
+.adm-body :is(.adm-input,.adm-select,.adm-textarea) { background:#0f1113; border-radius:12px; color:inherit; font-size:15px }
+.adm-body .adm-table-wrap { border:1px solid var(--line); border-radius:16px; max-width:100%; overflow:auto }
+.adm-body .adm-table :is(td,th) { font-size:14px; padding:13px 15px; line-height:1.75 }
+.adm-body .adm-table th { background:#1e2122; color:var(--g-text) }
+.adm-body .adm-table tbody tr:hover { background:#b6f3df07 }
+.adm-body .adm-flag-card:has(.adm-switch.on) { border-color:var(--g-line) }
+.adm-body :is(.adm-switch.on,.adm-chip.active) { background:var(--g-soft); color:var(--g-text) }
+.adm-body .adm-dir-progress-fill { background: var(--g) }
+@media (min-width: 961px) {
+  .adm-body .adm-nav { top:90px; max-height:calc(100dvh - 112px); overflow:auto }
+  .adm-body .adm-layout { grid-template-columns:235px minmax(0,1fr); gap:26px; padding-block-start:26px }
+}

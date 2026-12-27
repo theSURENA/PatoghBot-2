@@ -1,3 +1,5 @@
+import {usePlayerWindow,PlayerWindow,PopoutButton} from './PlayerWindow';
+import {lockedPage} from '../access';
 import React, { useEffect, useRef, useState } from 'react';
 import { Music2, Pause, Play, SkipForward, X } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
@@ -74,6 +76,7 @@ export function usePlayer() {
 function useEngine() {
   const { session, showToast } = usePatogh();
   const channel = session.channel;
+  const popup=usePlayerWindow();
   // Browser tabs can inherit a copy of sessionStorage. Give each mounted
   // player its own lease instead of letting duplicated tabs share one.
   const [playerId] = useState(
@@ -90,11 +93,12 @@ function useEngine() {
   const seq = useRef(0);
   const refresh = useRef<() => void>(() => {});
   const reload = React.useCallback(() => refresh.current(), []);
-  const active = session.authenticated && !session.isDemo;
+  const active = session.authenticated && !session.isDemo && !lockedPage(session,'songs');
+  const handoffKey = 'pb-ended-player:' + channel;
   const currentId = board?.current?.id;
   const audioId = board?.current?.audio_id;
   const source =
-    claimed && board?.enabled && board.settings.mode !== 'off' && audioId
+    active && claimed && board?.enabled && board.settings.mode !== 'off' && audioId
       ? audioId.startsWith('local_')
         ? '/api/songs/media/' + encodeURIComponent(audioId)
         : 'https://api.audius.co/v1/tracks/' + encodeURIComponent(audioId) + '/stream?app_name=Patogh'
@@ -130,6 +134,9 @@ function useEngine() {
       seq.current++;
       audio.current?.pause();
       claim(false);
+      // A keepalive request may be dropped on reload. Only record a player
+      // when the document actually leaves, never while a tab could be cloned.
+      try { sessionStorage.setItem(handoffKey, playerId); } catch { /* lease expires */ }
       release();
     };
     window.addEventListener('pagehide', hide);
@@ -139,9 +146,14 @@ function useEngine() {
       window.removeEventListener('pageshow', reload);
       release();
     };
-  }, [active, channel, playerId]);
+  }, [active, channel, playerId, handoffKey]);
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      claim(false);
+      set(undefined);
+      popup.host?.ownerDocument.defaultView?.close();
+      return;
+    }
     let pending = false,
       stopped = false,
       expiry = 0;
@@ -149,6 +161,17 @@ function useEngine() {
       if (stopped || pending) return;
       pending = true;
       const version = seq.current;
+      let previous: string | null = null;
+      try { previous = sessionStorage.getItem(handoffKey); } catch { /* storage disabled */ }
+      if (previous && previous !== playerId) {
+        await requestApi('/api/songs/player/release', {
+          method: 'POST', body: JSON.stringify({channel, player_id: previous}),
+        });
+        if (stopped) return;
+      }
+      if (previous) {
+        try { sessionStorage.removeItem(handoffKey); } catch { /* storage disabled */ }
+      }
       const start = Date.now();
       const r = await requestApi<{ view: Board; claimed: boolean }>('/api/songs/player/claim', {
         method: 'POST',
@@ -186,7 +209,7 @@ function useEngine() {
       window.clearTimeout(expiry);
       window.removeEventListener('focus', read);
     };
-  }, [active, channel, playerId]);
+  }, [active, channel, playerId, handoffKey]);
   useEffect(() => {
     const el = audio.current;
     // Two successive requests can share a URL. Reset the position even
@@ -228,6 +251,7 @@ function useEngine() {
   };
   return {
     board,
+    ...popup,
     accept,
     claimed,
     error,
@@ -269,6 +293,7 @@ export function SongPlayer({ children }: { children: React.ReactNode }) {
         }}
         onEnded={() => void finish()}
       />
+      <PlayerWindow/>
       {children}
     </PlayerContext.Provider>
   );
@@ -334,6 +359,7 @@ export function MiniPlayer() {
         >
           <SkipForward className="w-4 h-4" />
         </button>
+        <PopoutButton/>
         <button
           type="button"
           aria-label="بستن مینی‌پلیر"

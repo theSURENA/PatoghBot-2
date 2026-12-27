@@ -1,3 +1,5 @@
+import {lockedPage} from '../access';
+import {LockKeyhole} from 'lucide-react';
 import {LiveStrip, GoalDial} from '../components/StudioSignals';
 import {Activity, Focus, PanelsLeftRight, PanelsTopLeft, Vote, UserRoundPlus} from 'lucide-react';
 import { SurfaceState } from '../components/ui/SurfaceState';
@@ -293,6 +295,7 @@ export function LiveCockpitPage() {
     setPendingUnread(0);
   };
 
+  const canChat=session.role!=='moderator'||!!session.permissions?.chat;
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!messageInput.trim()) return;
@@ -349,7 +352,7 @@ export function LiveCockpitPage() {
         </div>
       )}
         {/* Stream Live Controls */}
-        {editingStream&&<GlassCard className="pb-meta space-y-3.5">
+        {editingStream&&(session.role!=="moderator"||session.permissions?.stream)&&<GlassCard className="pb-meta space-y-3.5">
           {/* Viewers/live/uptime live ONLY in the status card above for a
               real streamer; demo/moderator have no such card, so they get
               this one compact line instead of a second copy. */}
@@ -646,7 +649,7 @@ export function LiveCockpitPage() {
 
                 <div className="flex items-center justify-end sm:justify-start gap-1 shrink-0">
                   {/* Hover actions */}
-                  <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center gap-1">
+                  {canChat&&<div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => setReplyingTo({ id: msg.id, username: msg.username, text: msg.text })}
@@ -679,7 +682,7 @@ export function LiveCockpitPage() {
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
-                  </div>
+                  </div>}
                   <span className="text-[10px] text-[var(--text-muted)] tabular-nums mr-1">
                     {formatLocalTimeFa(msg.timestampMs)}
                   </span>
@@ -700,7 +703,7 @@ export function LiveCockpitPage() {
           </div>
         )}
 
-        {/* Composer + Editable Quick Commands */}
+        {!canChat?<p className="p-4 flex gap-2 items-center"><LockKeyhole size={16}/>چت فقط برای مشاهده است</p>:
         <div className="p-3.5 border-t border-[var(--border-subtle)] space-y-2.5 bg-[var(--bg-elevated)]/40">
           {/* Quick commands row */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -802,7 +805,7 @@ export function LiveCockpitPage() {
               ارسال
             </AmberButton>
           </form>
-        </div>
+        </div>}
       </GlassCard>
 
       {/* SIDE CONTROL RAIL (4 cols on xl) */}
@@ -812,11 +815,11 @@ export function LiveCockpitPage() {
         )}
         <GoalDial/>
         <div className="pb-pads glass-card">
-          {([['raffle','قرعه‌کشی',Gift],['raffle','نظرسنجی',Vote],['dock','داک پخش',PanelsTopLeft]] as const).map(([dest,t,Icon])=>
-            <button key={t} onClick={()=>{
+          {([['raffle','قرعه‌کشی',Gift],['raffle','نظرسنجی',Vote],['dock','داک استودیو',PanelsTopLeft]] as const).map(([dest,t,Icon])=>
+            <button key={t} data-locked={lockedPage(session,dest)} disabled={lockedPage(session,dest)} onClick={()=>{
               if(dest==='raffle')try { sessionStorage.setItem('pb-raffle-target',Icon===Vote?'poll':'raffle'); } catch { /* opening both sections is still possible */ }
               setPage(dest);
-            }}><i className="pb-key"><Icon size={21}/></i>{t}</button>)}
+            }}><i className="pb-key">{lockedPage(session,dest)?<LockKeyhole size={18}/>:<Icon size={21}/>}</i>{t}</button>)}
         </div>
         <details className="pb-extra"><summary>دسترسی سریع و تست اعلان</summary>
         <GlassCard className="space-y-3">
@@ -835,7 +838,7 @@ export function LiveCockpitPage() {
               </div>
             </div>
             <AmberButton
-              onClick={() => drawRaffleWinner()}
+              disabled={lockedPage(session,"raffle")} onClick={() => drawRaffleWinner()}
               className="text-xs"
             >
               قرعه‌کشی
@@ -852,13 +855,13 @@ export function LiveCockpitPage() {
               ['donations', HeartHandshake, 'حمایت‌ها', 'دونوفا و ریمیت'],
             ] as const).map(([page, Icon, label, hint]) => (
               <button
-                key={page}
+                key={page} disabled={lockedPage(session,page)} data-locked={lockedPage(session,page)}
                 type="button"
                 onClick={() => setPage(page)}
                 className="glass-panel p-3.5 text-right space-y-0.5 border border-transparent hover:border-[var(--accent-border)] transition-colors"
               >
                 <span className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--text-primary)]">
-                  <Icon className="w-4 h-4 text-[var(--accent-ink)]" />{label}
+                  <Icon className="w-4 h-4 text-[var(--accent-ink)]" />{label}{lockedPage(session,page)&&<LockKeyhole size={14}/>}
                 </span>
                 <span className="block text-[10px] text-[var(--text-muted)]">{hint}</span>
               </button>
