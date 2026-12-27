@@ -52,12 +52,6 @@ input,textarea,select{border-radius:16px}
 .pb-player-hero{border-radius:32px;background:radial-gradient(90% 120% at 80% 0%,rgba(124,58,237,.28),transparent 60%),linear-gradient(160deg,rgba(26,66,47,.5),rgba(2,17,12,.35));border:1px solid rgba(243,235,214,.28);box-shadow:0 34px 80px -30px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.2)}
 .pb-player-hero input[type=range]{accent-color:#F3EBD6;height:6px}
 .pb-player-controls button{min-height:52px;padding-inline:22px;border-radius:18px;font-weight:800}
-/* One Awards in same language */
-.lp-oneawards{border-radius:32px;background:linear-gradient(155deg,rgba(243,235,214,.07),rgba(124,58,237,.1) 55%,rgba(2,17,12,.35));border:1px solid rgba(243,235,214,.2);backdrop-filter:blur(22px) saturate(1.5);box-shadow:0 40px 100px -36px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,255,255,.22)}
-.lp-oneawards-unit{border-radius:20px;background:linear-gradient(165deg,rgba(255,255,255,.1),rgba(255,255,255,.03));border:1px solid rgba(227,255,255,.18);backdrop-filter:blur(14px)}
-.lp-oneawards-cta{background:linear-gradient(160deg,#2A5C42,#123626 60%,#02110C);color:#F3EBD6;border:1px solid rgba(243,235,214,.45);border-radius:18px;box-shadow:0 18px 40px -16px rgba(26,66,47,.8),inset 0 1px 0 rgba(243,235,214,.35)}
-.lp-oneawards-gallery,.lp-oneawards-photos{border-radius:26px}
-.lp-oneawards-link{border-radius:16px;backdrop-filter:blur(14px)}
 ::selection{background:#123626;color:#F3EBD6}
 /* Admin panel: same Jade/glass/aurora language, hidden route unchanged */
 .studio-admin,.studio-gate{position:relative;isolation:isolate;background:
@@ -72,6 +66,6 @@ input,textarea,select{border-radius:16px}
 /* Shimizu 2026-12-25: primary buttons back to original amber/yellow only.
    Everything else (emerald/olive/cream, purple aurora, glass, snow) unchanged. */
 :root,.dark{--pb-seg-selected:linear-gradient(160deg,#FFC966,#F5B544 65%,#E59D24);--pb-seg-selected-border:rgba(255,224,150,.55);--pb-seg-selected-text:#1a1206}
-.amber-cta,.lp .lp-cta,.lp .lp-header-cta,.lp .pb-cta .lp-cta,.lp-oneawards-cta,.lp .lp-wb-action-btn,.fl button.fl-save,.fl button.fl-start,.widget-studio .ws-primary,.studio-admin .pb-admin-nav [aria-selected=true]{background:linear-gradient(165deg,#FFC966,#F5B544 62%,#E59D24);color:#1a1206;border:1px solid rgba(255,224,150,.55);box-shadow:0 16px 36px -14px rgba(245,181,68,.55),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -4px 10px rgba(143,83,0,.25)}
-.amber-cta:hover:not(:disabled),.lp .lp-cta:hover,.lp-oneawards-cta:hover,.lp .lp-wb-action-btn:hover:not(:disabled){filter:brightness(1.05);background:linear-gradient(165deg,#FFC966,#F5B544 62%,#E59D24);box-shadow:0 20px 42px -14px rgba(245,181,68,.65),inset 0 1px 0 rgba(255,255,255,.6)}
+.amber-cta,.fl button.fl-save,.fl button.fl-start,.widget-studio .ws-primary,.studio-admin .pb-admin-nav [aria-selected=true]{background:linear-gradient(165deg,#FFC966,#F5B544 62%,#E59D24);color:#1a1206;border:1px solid rgba(255,224,150,.55);box-shadow:0 16px 36px -14px rgba(245,181,68,.55),inset 0 1px 0 rgba(255,255,255,.55),inset 0 -4px 10px rgba(143,83,0,.25)}
+.amber-cta:hover:not(:disabled){filter:brightness(1.05);background:linear-gradient(165deg,#FFC966,#F5B544 62%,#E59D24);box-shadow:0 20px 42px -14px rgba(245,181,68,.65),inset 0 1px 0 rgba(255,255,255,.6)}
 .studio-sidebar nav [aria-current=page] .amber-cta{background:linear-gradient(100deg,rgba(245,181,68,.08),rgba(245,181,68,.22));color:#FFC966;border-color:rgba(245,181,68,.4);box-shadow:none}

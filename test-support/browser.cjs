@@ -139,12 +139,12 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     await page.goto(origin);
-    const intro = page.locator('.pb-desk');
+    const intro = page.locator('.signal-hero');
     await intro.waitFor();
-    await page.waitForFunction(() => document.querySelector('.pb-illustration img')?.naturalWidth > 0);
+    await page.waitForFunction(() => document.querySelector('.broadcast-scene img')?.naturalWidth > 0);
     assert.equal(await intro.locator('h1').textContent(), 'اتاق کنترل استریم');
-    assert.match(await intro.innerText(), /استریمر هستی/);
-    assert.equal(await intro.locator('.pb-cta .lp-cta').count(), 1);
+    assert.match(await intro.innerText(), /پخش آزمایشی/);
+    assert.equal(await intro.locator('.lp-hero-actions .lp-cta').count(), 1);
     assert.doesNotMatch(await intro.innerText(), /kick|بدون VPN|@/i);
     assert.doesNotMatch(await page.locator('main').innerText(), /ویجت|صف آهنگ|کاکپیت/);
     const writes = [];
@@ -153,31 +153,29 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
       await page.waitForTimeout(700);
       await page.screenshot({path:process.env.PB_SCREEN_DIR+'/intro-'+width+'.png'});
     }
-    const keys = intro.locator('.pb-keys button');
-    assert.equal(await keys.count(), 5);
-    const samples = new Set();
-    for (const i of [0, 1, 2, 3, 4]) {
-      const button = keys.nth(i);
-      await button.scrollIntoViewIfNeeded();
-      const before = await page.evaluate(() => scrollY);
-      const sample = intro.locator('.pb-example strong');
-      const previous = await sample.innerText();
-      if (mobile) await button.tap();
-      else await button.click();
-      await page.waitForFunction(text => {
-        const value = document.querySelector('.pb-example strong')?.textContent;
-        return value && value !== text;
-      },previous);
-      samples.add(await sample.innerText());
-      assert.equal(await page.evaluate(() => scrollY), before);
-      assert.equal(await button.getAttribute('aria-pressed'), 'true');
-      assert.equal(await keys.and(page.locator('[aria-pressed=true]')).count(), 1);
+    assert.equal(await intro.locator('img[src*="patogh-desk"]').count(), 0);
+    const mixer = intro.locator('.level-mixer button');
+    assert.equal(await mixer.count(), 2);
+    for(const button of await mixer.all()) {
+      await button.click();
+      assert.equal(await button.getAttribute('aria-pressed'),'false');
+      await button.click();
+      assert.equal(await button.getAttribute('aria-pressed'),'true');
     }
-    assert.equal(samples.size,5);
+    const tour = page.locator('#lp-features');
+    await tour.getByRole('button',{name:'۳ روز'}).click();
+    assert.equal(await tour.locator('.pb-days button').count(),3);
+    await tour.getByRole('button',{name:'هدف حمایت'}).click();
+    await tour.locator('.tour-goal button').click();
+    assert.match(await tour.locator('.ob-gauge').innerText(),/۷۰٪/);
+    await tour.getByRole('button',{name:'همراه تلگرام'}).click();
+    await tour.locator('.tour-phone button').click();
+    await tour.locator('[role=status]').waitFor();
+    await page.evaluate(()=>scrollTo(0,0));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     if (mobile) {
       await page.locator('.yalda-hero').waitFor();
-      assert.equal(await intro.locator('.pb-illustration').evaluate(el => el.getAnimations().length), 0);
+      assert.equal(await intro.locator('.broadcast-scene img').evaluate(el => el.getAnimations().length), 0);
       await page.locator('.lp-menu-toggle').tap();
       await page.locator('#lp-mobile-nav').waitFor();
       await page.keyboard.press('Escape');
@@ -195,14 +193,17 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     const pin = room.locator('.lp-wb-pin-btn[aria-pressed=false]').first();
     await pin.click();
     assert.equal(await room.locator('.lp-wb-msg.is-pinned').count(),1);
+    await room.locator('.preview-notice').getByText('پیام پین شد').waitFor();
     const chapter = async i => {
-      const tab = room.getByRole('tab').nth(i);
+      const tab = room.locator('.console-bar button').nth(i);
       await tab.click();
-      assert.equal(await tab.getAttribute('aria-selected'),'true');
+      assert.equal(await tab.getAttribute('aria-pressed'),'true');
+      assert.equal(await room.locator('.console-bar [aria-pressed=true]').count(),1);
     };
     await chapter(1);
     await room.locator('.lp-wb-donate-actions .lp-wb-action-btn').click();
     assert.equal(await room.getByRole('progressbar').getAttribute('aria-valuenow'),'75');
+    await room.locator('.preview-notice').getByText('حمایت تازه از دونوفا').waitFor();
     await room.locator('.lp-wb-ghost-btn').click();
     assert.equal(await room.getByRole('progressbar').getAttribute('aria-valuenow'),'65');
     await chapter(2);
@@ -222,6 +223,29 @@ test('Persian landing demos are local, responsive and respect seasonal and motio
     assert.deepEqual(errors, []);
     await page.close();
   }
+});
+
+test('Awards switches to the ballot on Tehran time, then retires both links', async t => {
+  const app = express();
+  app.use('/app', express.static('public/app'));
+  app.use('/api', (_, res) => res.json({authenticated:false}));
+  const server = app.listen(0, '127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const browser = await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page = await browser.newPage({reducedMotion:'reduce'});
+  page.setDefaultTimeout(5000);
+  await page.clock.install({time:new Date('2026-12-31T17:29:00Z')});
+  await page.goto('http://127.0.0.1:'+server.address().port+'/app/');
+  await page.getByRole('timer',{name:'تا شروع رأی‌گیری نهایی'}).waitFor();
+  await page.clock.fastForward(61000);
+  await page.getByRole('timer',{name:'تا پایان رأی‌گیری نهایی'}).waitFor();
+  assert.equal(await page.locator('.awards-go').getAttribute('href'),'https://theoneawards.com/vote');
+  await page.clock.fastForward(14*86400000);
+  await page.locator('.awards').waitFor({state:'detached'});
+  assert.equal(await page.locator('.awards-link').count(),0);
+  assert.equal(await page.locator('#lp-preview').count(),1);
 });
 
 test('public copy stays clean in every login mode, FAQ, public tab, HTML shell and metadata', { timeout: 90000 }, async t => {
@@ -271,7 +295,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   check('catalog', [...catalog.groups, ...catalog.features].flatMap(f => [f.name_fa, f.note_fa]).join('\n'));
   await page.goto(origin);
   await page.locator('.lp-faq-trigger').first().waitFor({ state: 'attached' });
-  assert.equal(await page.locator('.pb-copy h1').textContent(), 'اتاق کنترل استریم');
+  assert.equal(await page.locator('.signal-copy h1').textContent(), 'اتاق کنترل استریم');
   await snapshot('landing + FAQ');
   const questions=page.locator('.lp-faq-trigger');
   for(let i=0;i<await questions.count();i++){
@@ -283,13 +307,20 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   for (const [route, group, count] of [['login', 'روش ورود', 2], ['public', 'بخش‌های عمومی', 7]]) {
     await page.goto(origin + '/#/' + route);
     const login = route === 'login';
-    const buttons = page.getByRole(login?'tablist':'group', { name: group }).getByRole(login?'tab':'button');
-    await buttons.first().waitFor();
-    assert.equal(await buttons.count(), count);
-    for (let i = 0; i < count; i++) {
-      await buttons.nth(i).click();
-      if(login) assert.equal(await buttons.nth(i).getAttribute('aria-selected'),'true');
-      else await page.getByRole('group', { name: group }).locator('button.amber-cta').filter({ hasText: await buttons.nth(i).textContent() }).waitFor();
+    const choices = login ? page.getByRole('tablist', {name:group}).getByRole('tab') :
+      page.getByRole('combobox', {name:group}).locator('option');
+    await choices.first().waitFor({state:'attached'});
+    assert.equal(await choices.count(),count);
+    for (let i=0;i<count;i++) {
+      if(login){
+        await choices.nth(i).click();
+        assert.equal(await choices.nth(i).getAttribute('aria-selected'),'true');
+      }else{
+        const id=await choices.nth(i).getAttribute('value');
+        await page.getByRole('combobox',{name:group}).selectOption(id);
+        await page.waitForURL('**/#/public?tab='+id);
+        assert.equal(await page.locator('.public-sections [aria-current=page]').innerText(),await choices.nth(i).textContent());
+      }
       await snapshot(route + ' ' + i);
     }
   }

@@ -1,55 +1,85 @@
-import React, { useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { ArrowLeft, CirclePlay, Coins, HeartHandshake, MessagesSquare, PanelsTopLeft, Send } from 'lucide-react';
+import { useRef } from 'react';
+import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { ArrowLeft, CirclePlay } from 'lucide-react';
 import { usePatogh } from '../../context/PatoghContext';
-import './desk.css';
+import { PreviewWorkbench } from './PreviewWorkbench';
 
-const keys = [
-  [MessagesSquare,'چت زنده','پین، پاسخ و مدیریت','پیام پین شد','بازی بعدی چیه؟','چت'],
-  [HeartHandshake,'دونیت‌ها','دونوفا و ریمیت','دونیت تازه','۲۵۰٬۰۰۰ تومان','دونیت'],
-  [Coins,'چنل‌پوینت','امتیاز و پاداش','پاداش انتخاب بازی','۱٬۵۰۰ امتیاز','امتیاز'],
-  [PanelsTopLeft,'داک استریم','کنار پنجرهٔ پخش','داک استریم','چت کنار تصویر','داک'],
-  [Send,'همراه تلگرام','مدیریت از گوشی','همراه تلگرام','گزارش امروز','تلگرام']
-] as const;
+// Two families of contour lines form a continuous audio ribbon behind the studio.
+function Signal() {
+  return (
+    <svg className="signal" viewBox="0 0 1440 560" preserveAspectRatio="none" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="signal-ink">
+          <stop stopColor="#90efcb" />
+          <stop offset=".23" stopColor="#68c5ad" stopOpacity=".4" />
+          <stop offset=".5" stopColor="#acf3db" stopOpacity="0" />
+          <stop offset=".78" stopColor="#61c9b4" stopOpacity=".55" />
+          <stop offset="1" stopColor="#aff6da" />
+        </linearGradient>
+      </defs>
+      {[0, 1].map((layer) => (
+        <g key={layer} stroke="url(#signal-ink)" strokeWidth={layer ? 0.85 : 0.65}>
+          {Array.from({ length: 44 }, (_, i) => {
+            const t = i / 43;
+            const y = layer ? t : 1 - t;
+            return (
+              <path
+                key={i}
+                opacity={0.07 + 0.45 * Math.sin(Math.PI * t)}
+                d={
+                  'M-60 ' +
+                  (85 + 260 * y) +
+                  ' C180 ' +
+                  (40 + 560 * t) +
+                  ' 245 ' +
+                  (580 - 390 * t) +
+                  ' 540 330 S900 270 990 346 S1290 ' +
+                  (-80 + 540 * t) +
+                  ' 1500 ' +
+                  (270 - 150 * y)
+                }
+              />
+            );
+          })}
+        </g>
+      ))}
+    </svg>
+  );
+}
 
 export function StudioDesk() {
-  const {hasActiveSession,setPage,enterDemoMode}=usePatogh();
-  const [selected,pick]=useState(1);
-  const [Icon,,,label,example]=keys[selected];
-  const reduce=useReducedMotion();
-  const art=useRef<HTMLDivElement>(null);
-  function track(e:React.PointerEvent<HTMLElement>){
-    if(reduce||e.pointerType!=='mouse'||!art.current)return;
-    const b=e.currentTarget.getBoundingClientRect();
-    art.current.style.setProperty('--dx',((e.clientX-b.left)/b.width-.5)*14+'px');
-    art.current.style.setProperty('--dy',((e.clientY-b.top)/b.height-.5)*10+'px');
-  }
-  return <section className="pb-desk" aria-label="معرفی پاتوق‌بات" onPointerMove={track}
-    onPointerLeave={()=>art.current?.removeAttribute('style')}>
-    <div className="pb-copy">
-      <span className="pb-eyebrow"><i aria-hidden>{[6,10,17,12,22,8,13,5,9].map((h,i)=><b key={i} style={{height:h}}/>)}</i>استریمر هستی؟</span>
-      <h1>اتاق کنترل <em>استریم</em></h1>
-      <svg className="pb-arrow" viewBox="0 0 174 68" aria-hidden="true"><path d="M169 5Q120 79 8 36M39 25L7 36L29 60"/></svg>
-      <p>چت رو مدیریت کن، دونیت‌ها رو ببین و همون‌جا برای بیننده‌هات قرعه‌کشی کن.</p>
-      <div className="pb-cta">
-        <button className="lp-cta" onClick={()=>setPage(hasActiveSession?'cockpit':'login')}>{hasActiveSession?'رفتن به اتاق کنترل':'ورود به پاتوق‌بات'}<ArrowLeft/></button>
+  const { hasActiveSession, setPage, enterDemoMode } = usePatogh();
+  const hero = useRef<HTMLElement>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: hero, offset: ['start start', 'end start'] });
+  const scale = useTransform(scrollYProgress, [0, 0.36, 1], [0.96, 1, 0.985]);
+  const lift = useTransform(scrollYProgress, [0, 1], [0, 120]);
+  return (
+    <section ref={hero} className="signal-hero" aria-labelledby="studio-headline">
+      <motion.div className="signal-field" style={reduce ? undefined : { y: lift }}>
+        <Signal />
+      </motion.div>
+      <div className="signal-copy">
+        <h1 id="studio-headline">
+          اتاق کنترل <em>استریم</em>
+        </h1>
+        <p>چت رو مدیریت کن، دونیت‌ها رو ببین و به بیننده‌هات پاداش بده. همه از یک‌جا.</p>
+        <div className="lp-hero-actions">
+          <button className="lp-cta" onClick={() => setPage(hasActiveSession ? 'cockpit' : 'login')}>
+            {hasActiveSession ? 'رفتن به اتاق کنترل' : 'شروع با پاتوق‌بات'}
+            <ArrowLeft size={18} />
+          </button>
+          {!hasActiveSession && (
+            <button className="lp-text-action" onClick={() => enterDemoMode('dashboard')}>
+              <CirclePlay size={19} />
+              نسخهٔ نمایشی
+            </button>
+          )}
+        </div>
       </div>
-    </div>
-    <div className="pb-illustration" ref={art}>
-      <img width="1402" height="1122" fetchPriority="high" src="/app/patogh-desk.webp" alt="ربات پاتوق، پشت میز کنترل استریم با کلیدهای کهربایی و گلیم ایرانی"/>
-      <div className="pb-example" aria-live="polite" aria-atomic="true">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={selected} initial={reduce?false:{opacity:0,y:10,scale:.95}} animate={{opacity:1,y:0,scale:1}}
-            exit={{opacity:0,y:reduce?0:-6}} transition={{duration:reduce?0:.18}}>
-            <i><Icon/></i><span><small>{label}</small><strong>{example}</strong></span>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </div>
-    <div className="pb-keys" role="group" aria-label="نمایش نمونهٔ ابزارها">
-      {keys.map(([Key,title,desc,,,short],i)=><button key={title} onClick={()=>pick(i)} aria-label={title} aria-pressed={selected===i}>
-        <i className="pb-key"><Key/></i><span><strong>{title}</strong><small>{desc}</small><b>{short}</b></span>
-      </button>)}
-    </div>
-  </section>
+      <motion.div className="signal-board" style={reduce ? undefined : { scale }}>
+        <PreviewWorkbench />
+      </motion.div>
+    </section>
+  );
 }

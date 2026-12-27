@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react';
 import {
-  AnimatePresence,
-  motion,
-  useMotionTemplate,
-  useMotionValue,
-  useReducedMotion,
-} from 'motion/react';
-import {
+  Eye,
+  Mic,
+  MicOff,
+  Pause,
+  Radio,
+  VolumeX,
   ArrowUp,
   Check,
   Coins,
@@ -31,8 +31,8 @@ interface SampleMessage {
 }
 
 const INITIAL_MESSAGES: SampleMessage[] = [
-  { id: 'm1', sender: 'بیننده ۱', role: 'دنبال‌کننده', text: 'درود! امشب چه بازی‌ای قراره بریم؟' },
-  { id: 'm2', sender: 'همراه کانال', role: 'پرسش پین‌شدنی', text: 'میشه صدای میکروفون رو کمی بالاتر ببری؟' },
+  { id: 'm1', sender: 'بیننده ۱', role: 'دنبال‌کننده', text: 'درود! امشب چی بازی می‌کنیم؟' },
+  { id: 'm2', sender: 'همراه کانال', role: 'مشترک', text: 'صدای میکروفون رو بیشتر می‌کنی؟' },
   { id: 'm3', sender: 'بیننده ۲', role: 'عضو پاتوق', text: 'تصویر خیلی تمیز شده، خسته نباشی.' },
 ];
 
@@ -70,15 +70,19 @@ function playGentleChime(): AudioContext | undefined {
   return ctx;
 }
 
-function ChatTab() {
+type Notice = { title: string; detail: string };
+type DemoActions = { announce: (notice: Notice | null) => void };
+function ChatTab({ announce }: DemoActions) {
   const [messages, setMessages] = useState<SampleMessage[]>(INITIAL_MESSAGES);
   const [draft, setDraft] = useState('');
 
   const sorted = [...messages].sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
 
   function togglePin(id: string) {
+    const msg = messages.find((item) => item.id === id);
+    announce(!msg || msg.pinned ? null : { title: 'پیام پین شد', detail: msg.text });
     setMessages((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, pinned: !m.pinned } : { ...m, pinned: false }))
+      prev.map((m) => (m.id === id ? { ...m, pinned: !m.pinned } : { ...m, pinned: false })),
     );
   }
 
@@ -87,7 +91,8 @@ function ChatTab() {
     const clean = draft.trim();
     if (!clean) return;
     setMessages((prev) => [
-      ...prev.slice(-2),
+      ...prev.filter((m) => m.pinned),
+      ...prev.filter((m) => !m.pinned).slice(prev.some((m) => m.pinned) ? -1 : -2),
       {
         id: `m-${Date.now()}`,
         sender: 'اتاق کنترل',
@@ -115,9 +120,16 @@ function ChatTab() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ layout: { type: 'spring', stiffness: 400, damping: 34 }, duration: 0.24, ease: EASE }}
+              transition={{
+                layout: { type: 'spring', stiffness: 400, damping: 34 },
+                duration: 0.24,
+                ease: EASE,
+              }}
               className={`lp-wb-msg ${msg.pinned ? 'is-pinned' : ''} ${msg.isStreamer ? 'is-owner' : ''}`}
             >
+              <span aria-hidden="true" className="sample-avatar">
+                {msg.sender[0]}
+              </span>
               <div className="lp-wb-msg-body">
                 <div className="lp-wb-msg-meta">
                   <strong>{msg.sender}</strong>
@@ -158,19 +170,27 @@ function ChatTab() {
   );
 }
 
-function DonationTab() {
+function DonationTab({ announce }: DemoActions) {
   const [raised, setRaised] = useState(650_000);
   const [provider, setProvider] = useState<'دونوفا' | 'ریمیت'>('دونوفا');
-  const [latest, setLatest] = useState({ id: 1, amount: 150_000, source: 'دونوفا', note: 'برای میکروفون جدید' });
+  const [latest, setLatest] = useState({
+    id: 1,
+    amount: 150_000,
+    source: 'دونوفا',
+    note: 'برای میکروفون جدید',
+  });
 
   const pct = Math.min(100, Math.round((raised / GOAL_TARGET) * 100));
 
   function addDonation(amount: number) {
+    const accepted = Math.min(amount, GOAL_TARGET - raised);
+    announce({ title: 'حمایت تازه از ' + provider, detail: formatFaNumber(accepted) + ' تومان' });
     setRaised((prev) => Math.min(GOAL_TARGET, prev + amount));
-    setLatest({ id: Date.now(), amount, source: provider, note: 'حمایت آزمایشی ثبت شد' });
+    setLatest({ id: Date.now(), amount: accepted, source: provider, note: 'حمایت آزمایشی ثبت شد' });
   }
 
   function reset() {
+    announce(null);
     setRaised(650_000);
     setLatest({ id: 1, amount: 150_000, source: 'دونوفا', note: 'برای میکروفون جدید' });
   }
@@ -185,7 +205,13 @@ function DonationTab() {
       </div>
 
       <div className="lp-wb-progress-wrap">
-        <div className="lp-wb-progress-track" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div
+          className="lp-wb-progress-track"
+          role="progressbar"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
           <motion.div
             className="lp-wb-progress-fill"
             initial={false}
@@ -228,7 +254,9 @@ function DonationTab() {
             onClick={() => addDonation(100_000)}
           >
             <Heart size={14} />
-            <span>+{formatFaNumber(100_000)}</span>
+            <span>
+              {pct === 100 ? 'تکمیل شد' : '＋' + formatFaNumber(Math.min(100_000, GOAL_TARGET - raised))}
+            </span>
           </button>
           <button type="button" className="lp-wb-ghost-btn" onClick={reset} aria-label="بازنشانی هدف">
             <RotateCcw size={14} />
@@ -259,7 +287,7 @@ function DonationTab() {
   );
 }
 
-function RewardsTab() {
+function RewardsTab({ announce }: DemoActions) {
   const [selectedId, setSelectedId] = useState(SAMPLE_REWARDS[0].id);
   const [phase, setPhase] = useState<'idle' | 'deduct' | 'play' | 'done'>('idle');
   const audioRef = useRef<AudioContext | undefined>(undefined);
@@ -282,6 +310,7 @@ function RewardsTab() {
 
   function runReward() {
     setPhase('deduct');
+    announce({ title: selected.label, detail: selected.outcome });
     try {
       audioRef.current?.close();
       audioRef.current = playGentleChime();
@@ -371,104 +400,144 @@ function RewardsTab() {
   );
 }
 
-export function PreviewWorkbench() {
-  const [activeTab, setActiveTab] = useState<WorkbenchTab>('chat');
-  const shouldReduceMotion = useReducedMotion();
-  const frameRef = useRef<HTMLDivElement>(null);
-
-  const spotX = useMotionValue(50);
-  const spotY = useMotionValue(20);
-  const spotlight = useMotionTemplate`radial-gradient(420px circle at ${spotX}% ${spotY}%, rgba(19, 138, 99, 0.085), transparent 65%)`;
-
-  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (shouldReduceMotion || e.pointerType !== 'mouse' || !frameRef.current) return;
-    const rect = frameRef.current.getBoundingClientRect();
-    spotX.set(((e.clientX - rect.left) / rect.width) * 100);
-    spotY.set(((e.clientY - rect.top) / rect.height) * 100);
-  }
-
+function Monitor({ notice }: { notice: Notice | null }) {
+  const screen = useRef<HTMLDivElement>(null);
+  const visible = useInView(screen);
+  const reduce = useReducedMotion();
+  const [paused, pause] = useState(false);
+  const [mic, toggleMic] = useState(true);
+  const [sound, toggleSound] = useState(true);
+  const [seconds, update] = useState(0);
+  const playing = visible && !paused && !reduce;
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => update((v) => v + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [playing]);
+  const time = 4032 + seconds;
   return (
-    <section className="lp-section" id="lp-preview" aria-labelledby="lp-preview-title" tabIndex={-1}>
-      <div className="lp-wb-layout">
-        {/* Right column (RTL Start): Heading + vertical sleek tab switcher */}
-        <motion.div
-          className="lp-wb-aside"
-          initial={shouldReduceMotion ? false : { opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.25 }}
-          transition={{ duration: 0.48, ease: EASE }}
-        >
-          <p className="lp-eyebrow">پیش‌نمایش تعاملی</p>
-          <h2 id="lp-preview-title">قبل از ورود، امتحانش کن.</h2>
-          <p className="lp-section-sub lp-wb-aside-sub">
-            این محیط نمایشی به کانال واقعی وصل نیست؛ همین‌جا اجزای اصلی اتاق کنترل را لمس کن.
-          </p>
-
-          <div className="lp-tab-stack" role="tablist" aria-label="بخش‌های اتاق کنترل">
-            {TABS.map(({ id, label, desc, icon: Icon }) => {
-              const isActive = activeTab === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  className={`lp-stack-tab ${isActive ? 'is-active' : ''}`}
-                  onClick={() => setActiveTab(id)}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="lp-workbench-rail"
-                      className="lp-stack-tab-bg"
-                      transition={{ type: 'spring', stiffness: 400, damping: 34 }}
-                    />
-                  )}
-                  <span className="lp-stack-tab-icon relative z-10" aria-hidden="true">
-                    <Icon size={16} />
-                  </span>
-                  <span className="lp-stack-tab-text relative z-10">
-                    <strong>{label}</strong>
-                    <small>{desc}</small>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </motion.div>
-
-        {/* Left column (RTL End): Crisp compact interactive surface */}
-        <motion.div
-          ref={frameRef}
-          className="lp-wb-frame"
-          onPointerMove={handlePointerMove}
-          initial={shouldReduceMotion ? false : { opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.52, delay: 0.05, ease: EASE }}
-        >
-          {!shouldReduceMotion && (
-            <motion.div className="lp-wb-spotlight" aria-hidden="true" style={{ background: spotlight }} />
-          )}
-
-          <div className="lp-wb-chrome">
-            <span>اتاق کنترل · محیط آزمایشی</span>
-            <span className="lp-wb-chrome-note">کاملاً فارسی و سریع</span>
-          </div>
-
-          <AnimatePresence mode="wait">
+    <div ref={screen} className="broadcast" data-playing={playing}>
+      <div className="broadcast-scene">
+        <img
+          src="/app/studio-lake.webp"
+          width="1600"
+          height="680"
+          alt="صحنهٔ نمایشی استریم دریاچه و کوهستان در مهتاب"
+          fetchPriority="high"
+        />
+        <div className="air">
+          <span>
+            <Radio size={16} />
+            پخش آزمایشی
+          </span>
+          <bdi dir="ltr">
+            {[Math.floor(time / 3600), Math.floor(time / 60) % 60, time % 60]
+              .map((n) => n.toLocaleString('fa-IR', { minimumIntegerDigits: 2 }))
+              .join(':')}
+          </bdi>
+        </div>
+        <span className="audience">
+          <Eye size={16} />
+          ۳۴۸
+        </span>
+        <div className="preview-notice" role="status">
+          {notice && (
             <motion.div
-              key={activeTab}
-              initial={shouldReduceMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={shouldReduceMotion ? undefined : { opacity: 0, y: -6 }}
-              transition={{ duration: 0.22, ease: EASE }}
+              key={notice.title + notice.detail}
+              initial={reduce ? false : { opacity: 0, y: 14, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
             >
-              {activeTab === 'chat' && <ChatTab />}
-              {activeTab === 'donation' && <DonationTab />}
-              {activeTab === 'rewards' && <RewardsTab />}
+              <strong>{notice.title}</strong>
+              <span>{notice.detail}</span>
             </motion.div>
-          </AnimatePresence>
-        </motion.div>
+          )}
+        </div>
+        <div className="broadcast-controls">
+          {!reduce && (
+            <button
+              aria-label={paused ? 'ادامهٔ حرکت پیش‌نمایش' : 'توقف حرکت پیش‌نمایش'}
+              onClick={() => pause(!paused)}
+            >
+              {paused ? <Play size={17} fill="currentColor" /> : <Pause size={17} fill="currentColor" />}
+            </button>
+          )}
+          <span>صحنهٔ اصلی</span>
+        </div>
+      </div>
+      <div className="level-mixer" role="group" aria-label="میکسر نمایشی">
+        {[
+          { label: 'میکروفون', on: mic, toggle: toggleMic, Icon: mic ? Mic : MicOff },
+          { label: 'صدای بازی', on: sound, toggle: toggleSound, Icon: sound ? Volume2 : VolumeX },
+        ].map(({ label, on, toggle, Icon }) => (
+          <button key={label} aria-pressed={on} onClick={() => toggle(!on)}>
+            <Icon size={18} />
+            {label}
+            <span aria-hidden="true">
+              <i />
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function PreviewWorkbench() {
+  const [notice, announce] = useState<Notice | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => announce(null), 3200);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
+  const [activeTab, setActiveTab] = useState<WorkbenchTab>('chat');
+  const reduce = useReducedMotion();
+  return (
+    <section id="lp-preview" tabIndex={-1} aria-label="پیش‌نمایش تعاملی اتاق کنترل">
+      <div className="console-bar">
+        <strong>
+          <Radio size={20} />
+          اتاق کنترل
+        </strong>
+        <div role="group" aria-label="ابزارهای نمایشی">
+          {TABS.map(({ id, label, icon: Icon, desc }) => (
+            <button
+              key={id}
+              title={desc}
+              aria-pressed={activeTab === id}
+              onClick={() => {
+                announce(null);
+                setActiveTab(id);
+              }}
+            >
+              <Icon size={16} />
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="console-lights" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+      </div>
+      <div className="console-body">
+        <Monitor notice={notice} />
+        <div className="lp-wb-frame">
+          <motion.div
+            key={activeTab}
+            initial={reduce ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.26, ease: EASE }}
+          >
+            {activeTab === 'chat' ? (
+              <ChatTab announce={announce} />
+            ) : activeTab === 'donation' ? (
+              <DonationTab announce={announce} />
+            ) : (
+              <RewardsTab announce={announce} />
+            )}
+          </motion.div>
+        </div>
       </div>
     </section>
   );

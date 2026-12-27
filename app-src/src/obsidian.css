@@ -1,9 +1,9 @@
-/* Obsidian — studio routes only. Keep the dock/player and user-authored overlays independent. */
+/* Obsidian — studio and public routes. Keep the dock/player and user-authored overlays independent. */
 .ob-logo{color:var(--text-primary);vertical-align:middle}
 .ob-logo svg{height:auto;max-width:100%;display:block}
 .ob-logo .ob-dots{fill:var(--accent-ink)}
 .ob-beta{font-size:10px;border:1px solid var(--glass-border);border-radius:8px;padding:2px 5px}
-html:has(:is(.studio-shell,.studio-admin,.studio-gate,.studio-login,.studio-wait)){
+html:has(:is(.studio-shell,.studio-admin,.studio-gate,.studio-login,.studio-wait,.lp,.studio-public)){
   --bg-canvas:#edf2f0;--bg-surface:#fff;--bg-surface-solid:#fff;--bg-elevated:#f1f5f4;--bg-elevated-solid:#eff5f3;
   --surface-card:#ffffff;--surface-panel:#f0f5f3;--surface-panel-border:#193d3117;--surface-chrome:#fafdfc;
   --glass-bg:#ffffffed;--glass-bg-strong:#ffffff;--glass-border:#14332b1f;--glass-border-strong:#14332b33;
@@ -14,8 +14,8 @@ html:has(:is(.studio-shell,.studio-admin,.studio-gate,.studio-login,.studio-wait
   --ob-input:#f6f9f8;--pb-radius-card:22px;--pb-radius-panel:15px;--pb-radius-control:13px;
   --pb-seg-selected:var(--ob-selected);--pb-seg-selected-border:var(--border-subtle);--pb-seg-selected-text:var(--text-primary);
 }
-html.dark:has(:is(.studio-shell,.studio-admin,.studio-gate,.studio-login,.studio-wait)),
-.dark :is(.studio-shell,.studio-admin,.studio-login,.studio-gate,.studio-wait){
+html.dark:has(:is(.studio-shell,.studio-admin,.studio-gate,.studio-login,.studio-wait,.lp,.studio-public)),
+.dark :is(.studio-shell,.studio-admin,.studio-login,.studio-gate,.studio-wait,.lp,.studio-public){
   --bg-canvas:#090b0b;--bg-surface:#151718f5;--bg-surface-solid:#141617;--bg-elevated:#212425;--bg-elevated-solid:#202324;
   --text-primary:#f2f5f4;--text-secondary:#c2c8c7;--text-muted:#a2a9a8;
   --accent:#acf3db;--accent-ink:#adedd7;--accent-bright:#dcfff4;--accent-soft:#90f2ce11;--accent-border:#a6f2d530;--accent-on:#0d231b;--accent-fg:#0d231b;
@@ -25,7 +25,7 @@ html.dark:has(:is(.studio-shell,.studio-admin,.studio-gate,.studio-login,.studio
   --ob-selected:linear-gradient(#333837,#242726);--success:#9ae8c8;--live-green:#a1e6cd;--warning:#e9d2a5;--danger:#ffa6a3;
   --ambient-warm:#85c5b207;--ambient-cool:#bedaca0b;--glass-shadow:0 10px 25px #0001;
 }
-html:has(:is(.studio-shell,.studio-admin,.studio-login,.studio-gate,.studio-wait)) body{background:var(--bg-canvas);color:var(--text-primary)}
+html:has(:is(.studio-shell,.studio-admin,.studio-login,.studio-gate,.studio-wait,.lp,.studio-public)) body{background:var(--bg-canvas);color:var(--text-primary)}
 body:has(:is(.studio-shell,.studio-admin,.studio-login,.studio-gate)) .studio-light{background:var(--bg-canvas);position:fixed;inset:0;pointer-events:none}
 body:has(:is(.studio-shell,.studio-admin,.studio-login,.studio-gate)) .studio-light::before,
 body:has(:is(.studio-shell,.studio-admin,.studio-login,.studio-gate)) .studio-light::after{
@@ -42,26 +42,26 @@ html body :is(.studio-content,.studio-admin,.studio-gate,.studio-login) :is(.gla
   background:var(--ob-card);border:1px solid var(--glass-border);border-radius:var(--pb-radius-card);
   box-shadow:inset 0 1px 0 #ffffff04,0 8px 26px #00000008;backdrop-filter:none;-webkit-backdrop-filter:none;
 }
-html body :is(.studio-content,.studio-admin,.studio-login,.studio-gate) .glass-panel{
+html body :is(.studio-content,.studio-admin,.studio-login,.studio-gate,.studio-public,.lp) .glass-panel{
   background:var(--ob-inner);border:1px solid var(--glass-border);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none
 }
-html body :is(.studio-content,.studio-admin,.studio-login,.studio-gate) :is(.glass-input,select:not([multiple]),textarea:not([style])){
+html body :is(.studio-content,.studio-admin,.studio-login,.studio-gate,.studio-public,.lp) :is(.glass-input,select:not([multiple]),textarea:not([style])){
   background-color:var(--ob-input);border:1px solid var(--glass-border-strong);border-radius:13px;color:var(--text-primary);box-shadow:none;
 }
 .studio-content input::placeholder,.studio-content textarea::placeholder{color:var(--text-muted);opacity:.85}
-html:has(.studio-shell,.studio-login,.studio-admin,.studio-gate) :is(.amber-cta,.fl button.fl-save,.fl button.fl-start,.widget-studio .ws-primary,.pb-admin-nav [aria-selected=true]):not(.studio-sidebar span){
+html:has(.studio-shell,.studio-login,.studio-admin,.studio-gate,.studio-public,.lp) :is(.amber-cta,.fl button.fl-save,.fl button.fl-start,.widget-studio .ws-primary,.pb-admin-nav [aria-selected=true]):not(.studio-sidebar span){
   background:var(--ob-primary);color:#0e251e;border:1px solid #bcf2df90;box-shadow:inset 0 1px #fff6,0 4px 14px #0000000c;border-radius:30px;
 }
-html:has(.studio-shell,.studio-login,.studio-admin,.studio-gate) .glass-btn{
+html:has(.studio-shell,.studio-login,.studio-admin,.studio-gate,.studio-public,.lp) .glass-btn{
   border-radius:30px;border:1px solid var(--glass-border-strong);box-shadow:none;background:var(--ob-inner);color:var(--text-secondary);backdrop-filter:none;-webkit-backdrop-filter:none
 }
-html:has(.studio-shell,.studio-login,.studio-admin,.studio-gate) :is(button,a):is(.amber-cta,.glass-btn,.pb-icon-btn){
+html:has(.studio-shell,.studio-login,.studio-admin,.studio-gate,.studio-public,.lp) :is(button,a):is(.amber-cta,.glass-btn,.pb-icon-btn){
   transition:translate .22s ease,box-shadow .25s ease,background-color .18s,color .18s,filter .18s;
 }
-html:has(.studio-shell,.studio-login,.studio-admin,.studio-gate) :is(button,a):is(.amber-cta,.glass-btn,.pb-icon-btn):hover:not(:disabled){
+html:has(.studio-shell,.studio-login,.studio-admin,.studio-gate,.studio-public,.lp) :is(button,a):is(.amber-cta,.glass-btn,.pb-icon-btn):hover:not(:disabled){
   translate:0 -1px;filter:brightness(1.06);box-shadow:0 6px 17px #0001,0 0 0 1px var(--accent-border)
 }
-html:has(.studio-shell,.studio-login,.studio-admin,.studio-gate) .glass-btn:is(:hover,[aria-pressed=true]){background-color:var(--accent-soft);color:var(--accent-ink)}
+html:has(.studio-shell,.studio-login,.studio-admin,.studio-gate,.studio-public,.lp) .glass-btn:is(:hover,[aria-pressed=true]){background-color:var(--accent-soft);color:var(--accent-ink)}
 html body :is(.studio-shell,.studio-login,.studio-admin,.studio-gate) :is(.studio-tabs,.pb-segmented){
   background:var(--ob-input);border:1px solid var(--glass-border);border-radius:25px;padding:4px;box-shadow:none;max-width:100%;min-width:0;backdrop-filter:none;
 }

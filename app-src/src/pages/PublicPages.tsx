@@ -34,6 +34,13 @@ const PUBLIC_TABS: Array<{ id: PublicTab; label: string; icon: React.ComponentTy
   { id: 'terms', label: 'قوانین', icon: FileText },
 ];
 
+// Isolate command punctuation from the surrounding Persian sentence.
+function GuideText({text}:{text:string}) {
+  return <>{text.split(/(\/mod PATOGHbot|\/start|!addcom|\$\(\w+\))/g).map((part,i)=>
+    i%2 ? <bdi dir="ltr" key={i}>{part}</bdi> : part
+  )}</>
+}
+
 function WatchBoard({channel}: {channel: string}) {
   const [rows, setRows] = useState<{username: string; minutes: number; points: number; streak: number}[]>([]);
   const [message, setMessage] = useState('در حال دریافت زمان تماشا…');
@@ -110,40 +117,29 @@ export function PublicPages() {
 
   const handleRefreshStatus = async () => {
     setRefreshingStatus(true);
-    await refreshServiceStatus();
-    setRefreshingStatus(false);
+    try { await refreshServiceStatus(); } finally { setRefreshingStatus(false); }
   };
 
   return (
     <PublicChrome>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 space-y-8">
-        {/* Sub-navigation tabs */}
-        <div role="group" aria-label="بخش‌های عمومی" className="flex flex-wrap items-center gap-2">
-          {PUBLIC_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active = publicTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setPublicTab(tab.id)}
-                className={`px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                  active ? 'amber-cta' : 'glass-btn text-[var(--text-secondary)]'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
+      <div className="public-layout">
+        <nav className="public-sections" aria-label="بخش‌های عمومی">
+          {PUBLIC_TABS.map(({id,icon:Icon,label})=>(
+            <button key={id} onClick={()=>setPublicTab(id)} aria-current={publicTab===id?'page':undefined}>
+              <Icon className="size-[18px]"/>{label}
+            </button>
+          ))}
+        </nav>
+        <select aria-label="بخش‌های عمومی" className="public-select" value={publicTab} onChange={(e)=>setPublicTab(e.target.value as PublicTab)}>
+          {PUBLIC_TABS.map(({id,label})=><option key={id} value={id}>{label}</option>)}
+        </select>
+        <div className="public-sheet" key={publicTab}>
         {/* PRICING (ONLY Free and Pro — Pro highlighted, price = به‌زودی) */}
         {publicTab === 'pricing' && (
           <div className="space-y-8">
             <div className="space-y-2 max-w-2xl">
               <h1 className="text-2xl sm:text-3xl font-black text-[var(--text-primary)]">
-                تعرفه‌های پاتوق‌بات — ساده و شفاف
+                تعرفه‌های پاتوق‌بات
               </h1>
               <p className="text-sm text-[var(--text-secondary)] leading-7">
                 شروع کار با همه‌ی ابزارهای اصلی کاملاً رایگان است. اشتراک حرفه‌ای برای استریمرهایی طراحی شده که ظرفیت بیشتر و امکانات پیشرفته‌ی صحنه می‌خواهند.
@@ -219,7 +215,7 @@ export function PublicPages() {
                   </ul>
                 </div>
                 <AmberButton
-                  onClick={() => enterDemoMode('billing')}
+                  onClick={() => hasActiveSession ? setPage('billing') : enterDemoMode('billing')}
                   className="w-full"
                 >
                   بررسی جزئیات پلن حرفه‌ای
@@ -236,7 +232,7 @@ export function PublicPages() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">
-                  راهنمای کار با پاتوق‌بات و قالب‌های آماده
+                  راهنما و قالب‌های آماده
                 </h1>
                 <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
                   مقالات آموزشی را جستجو کنید یا قالب دستورهای محبوب را با یک کلیک به پنل خود اضافه کنید.
@@ -248,13 +244,14 @@ export function PublicPages() {
                   type="search"
                   value={guideSearch}
                   onChange={(e) => setGuideSearch(e.target.value)}
-                  placeholder="جستجو در راهنما..."
+                  aria-label="جست‌وجو در راهنما" placeholder="جست‌وجو در راهنما…"
                   className="glass-input w-full rounded-full pr-10 pl-4 py-2.5 text-xs"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {!filteredArticles.length && <p role="status">راهنمایی پیدا نشد. <button className="text-[var(--accent-ink)]" onClick={()=>setGuideSearch('')}>پاک کردن جست‌وجو</button></p>}
               {filteredArticles.map((art) => (
                 <GlassCard key={art.id} className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
@@ -263,14 +260,14 @@ export function PublicPages() {
                     </span>
                   </div>
                   <h2 className="text-base font-bold text-[var(--text-primary)]">{art.title}</h2>
-                  <p className="text-xs text-[var(--text-secondary)]">{art.summary}</p>
+                  <p className="text-xs text-[var(--text-secondary)]"><GuideText text={art.summary}/></p>
                   <ol className="space-y-1.5 text-xs text-[var(--text-primary)] pt-1">
                     {art.steps.map((step, i) => (
                       <li key={step} className="flex items-start gap-2">
                         <span className="text-[var(--accent-ink)] font-bold">
                           {formatFaNumber(i + 1)}.
                         </span>
-                        <span>{step}</span>
+                        <span><GuideText text={step}/></span>
                       </li>
                     ))}
                   </ol>
@@ -309,6 +306,7 @@ export function PublicPages() {
         )}
 
         {/* DOCS */}
+        {publicTab === 'docs' && <h1 className="font-bold mb-6">مستندات پاتوق‌بات</h1>}
         {publicTab === 'docs' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <GlassCard className="space-y-3">
@@ -544,6 +542,7 @@ export function PublicPages() {
             </div>
           </GlassCard>
         )}
+        </div>
       </div>
     </PublicChrome>
   );
