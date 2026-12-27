@@ -62,10 +62,10 @@ test('overlay + monitor behavior unchanged: polls, dismiss, cap, token gate', ()
 test('asset versions bumped: app.css ?v=19, common.js ?v=12, monitor.js ?v=8', () => {
   assert.match(overlayHtml, /\/css\/app\.css\?v=29/);
   assert.match(overlayHtml, /\/css\/overlay\.css\?v=7/);
-  assert.match(overlayHtml, /\/js\/overlay\.js\?v=8/);
+  assert.match(overlayHtml, /\/js\/overlay\.js\?v=9/);
   assert.match(monitorHtml, /\/css\/app\.css\?v=29/);
   assert.match(monitorHtml, /\/js\/common\.js\?v=15/);
-  assert.match(monitorHtml, /\/js\/monitor\.js\?v=11/);
+  assert.match(monitorHtml, /\/js\/monitor\.js\?v=12/);
 });
 
 // Privacy: no real personal data in any sample/demo text in the owned files.

@@ -502,8 +502,8 @@ test('رابط‌ها حالت بدون کلید، برچسب عمومی، تا�
   assert.match(read('public/dashboard.html'), /dashboard\.js\?v=27/);
   assert.match(read('public/dashboard.html'), /app\.css\?v=29/);
   assert.match(read('public/cockpit.html'), /cockpit\.js\?v=19/);
-  assert.match(read('public/monitor.html'), /monitor\.js\?v=11/);
-  assert.match(read('public/overlay.html'), /overlay\.js\?v=8/);
+  assert.match(read('public/monitor.html'), /monitor\.js\?v=12/);
+  assert.match(read('public/overlay.html'), /overlay\.js\?v=9/);
   assert.match(read('public/connections.html'), /connections\.js\?v=15/);
   assert.match(read('public/cockpit-tg.html'), /cockpit-tg\.js\?v=16/);
   // Polish: monitor dock says «کلید دونوفا ثبت نشده» once (donation-area

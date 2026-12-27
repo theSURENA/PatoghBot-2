@@ -6,6 +6,8 @@
   const original = d => d.currency ? d.original_amount+' '+d.currency+' · حدود ' : '';
   let donationCursor = null;
   let busy = false;
+  let failures = 0;
+  let retryAt = 0;
 
   const eventTitle = (type) => ({
     follow: 'فالو تازه', sub: 'اشتراک تازه', renew: 'تمدید اشتراک', gift: 'اشتراک هدیه',
@@ -66,8 +68,8 @@
     }));
   }
 
-  async function poll() {
-    if (!token || busy) return;
+  async function poll(force) {
+    if (!token || busy || (!force && Date.now() < retryAt)) return;
     busy = true;
     try {
       const query = new URLSearchParams();
@@ -75,9 +77,11 @@
       if (donationCursor !== null) query.set('donations', String(donationCursor));
       const response = await fetch(`/api/overlay/events?${query}`, {
         headers: { Authorization: `Bearer ${token}` }, cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
       });
       if (!response.ok) throw new Error('اورلی غیرفعال است یا پیوند آن لغو شده');
       const data = await response.json();
+      failures = 0; retryAt = 0;
       eventCursor = data.event_cursor;
       donationCursor = data.donation_cursor;
       data.events.forEach((event) => show(eventTitle(event.type), `${event.username || 'ناشناس'}${event.amount ? ` · ${event.amount}` : ''}`));
@@ -97,7 +101,8 @@
         state.hidden = true;
       }
     } catch (error) {
-      state.textContent = error.message;
+      retryAt = Date.now() + Math.min(15000, 1000 * 2 ** failures++) * (0.7 + Math.random() * 0.6);
+      state.textContent = error.name === 'TimeoutError' || error.name === 'AbortError' ? 'اتصال قطع است؛ در حال اتصال دوباره…' : error.message;
       state.hidden = false;
     } finally {
       busy = false;
@@ -109,6 +114,7 @@
     state.hidden = false;
     return;
   }
-  poll();
+  poll(true);
   setInterval(poll, 700); // batch 18: was 4000 — alerts/goal must feel instant
+  addEventListener('online', () => { failures = 0; poll(true); });
 })();

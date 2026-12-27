@@ -209,7 +209,7 @@ test('batch18: delay — long-poll client and faster intervals', () => {
   assert.ok(api.includes("qs.set('wait', '1')"), 'renderer long-polls');
   assert.ok(!api.includes('setInterval(() => void this.poll(), 2000)'), '2s poll gone');
   assert.ok(api.includes('AbortController'), 'abort on stop');
-  assert.ok(api.includes('await this.sleep(1000)'), '1s fallback on error');
+  assert.ok(api.includes('reconnectDelayMs(this.failures++, 15_000)'), 'backoff fallback on error');
 
   const index = read('server/index.js');
   assert.ok(index.includes("String(req.query.wait || '') === '1' ? 15000 : 0"), 'wait=1 holds 15s');

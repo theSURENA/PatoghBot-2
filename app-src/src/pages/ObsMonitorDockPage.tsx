@@ -1,6 +1,7 @@
 import { ManualFlows } from './automations/ManualFlows';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import { requestApi } from '../api/client';
+import { reconnectDelayMs } from '../lib/reconnect';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
@@ -288,8 +289,13 @@ export function ObsMonitorDockPreview({
   const [dockPeakViewers, setDockPeakViewers] = useState(0);
 
   const dockBusy = useRef(false);
-  const loadDockData = useCallback(async () => {
+  const dockFailures = useRef(0);
+  const dockRetryAt = useRef(0);
+  const loadDockData = useCallback(async (force = false) => {
     if (!monitorToken || dockBusy.current) return;
+    // Backoff after consecutive failures (VPN/IP change); an 'online'
+    // event or refocus forces an immediate retry below.
+    if (!force && Date.now() < dockRetryAt.current) return;
     dockBusy.current = true;
     try {
       const res = await fetch(`/api/monitor/data?token=${encodeURIComponent(monitorToken)}`, {
@@ -297,6 +303,8 @@ export function ObsMonitorDockPreview({
       });
       if (res.ok) {
         const data = await res.json();
+        dockFailures.current = 0;
+        dockRetryAt.current = 0;
         setDockData(data);
         setDockError(null);
         if (typeof data?.viewers === 'number') {
@@ -304,23 +312,28 @@ export function ObsMonitorDockPreview({
         }
       } else if (res.status === 401) {
         // Never hang on «در حال بارگذاری» with a dead/rotated link.
+        dockRetryAt.current = Date.now() + 60_000;
         setDockError('این لینک داک معتبر نیست یا چرخانده شده است؛ لینک تازه را از بخش داک کپی کنید.');
       } else {
+        dockRetryAt.current = Date.now() + reconnectDelayMs(dockFailures.current++, 15_000);
         setDockError('داده‌ی داک فعلاً در دسترس نیست؛ در حال تلاش دوباره…');
       }
     } catch {
+      dockRetryAt.current = Date.now() + reconnectDelayMs(dockFailures.current++, 15_000);
       setDockError('اتصال به سرور داک برقرار نشد؛ در حال تلاش دوباره…');
     } finally { dockBusy.current = false; }
   }, [monitorToken]);
 
   useEffect(() => {
     if (!monitorToken) return;
-    void loadDockData();
+    void loadDockData(true);
     const id = setInterval(() => void loadDockData(), 2000);
-    const onVis = () => { if (!document.hidden) void loadDockData(); };
+    const onVis = () => { if (!document.hidden) void loadDockData(true); };
+    const onOnline = () => { dockFailures.current = 0; void loadDockData(true); };
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('focus', onVis);
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', onVis); };
+    window.addEventListener('online', onOnline);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', onVis); window.removeEventListener('online', onOnline); };
   }, [monitorToken, loadDockData]);
 
   const dockChat = useMemo<ChatMessage[]>(

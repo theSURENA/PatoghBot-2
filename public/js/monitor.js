@@ -209,11 +209,21 @@
     }, FRESH_MS);
   }
 
-  function tick() {
-    fetch('/api/monitor/data?token=' + encodeURIComponent(token), { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { if (d) render(d); })
-      .catch(function () { /* keep last frame; next poll retries */ });
+  var tickBusy = false;
+  var tickFailures = 0;
+  var tickRetryAt = 0;
+  function tick(force) {
+    if (tickBusy || (!force && Date.now() < tickRetryAt)) return;
+    tickBusy = true;
+    fetch('/api/monitor/data?token=' + encodeURIComponent(token), {
+      cache: 'no-store', signal: AbortSignal.timeout(8000),
+    })
+      .then(function (r) { if (!r.ok) throw new Error('monitor_' + r.status); return r.json(); })
+      .then(function (d) { tickFailures = 0; tickRetryAt = 0; if (d) render(d); })
+      .catch(function () {
+        tickRetryAt = Date.now() + Math.min(15000, 1000 * 2 ** tickFailures++) * (0.7 + Math.random() * 0.6);
+      })
+      .finally(function () { tickBusy = false; });
   }
 
   // Chat send: a tiny composer, collapsed until the streamer needs it.
@@ -442,6 +452,7 @@
       .finally(function () { catSave.disabled = false; });
   });
 
-  tick();
+  tick(true);
   setInterval(tick, 5000);
+  addEventListener('online', function () { tickFailures = 0; tick(true); });
 })();

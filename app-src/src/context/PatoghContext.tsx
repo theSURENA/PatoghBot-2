@@ -5,6 +5,7 @@ import { spaStepsToServer, serverStepsToSpa } from '../api/rewardSteps';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { miniAppApi } from '../api/miniapp';
 import { channelPost, patoghApi, requestApi } from '../api/client';
+import { reconnectDelayMs } from '../lib/reconnect';
 import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, withLiveCounters, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
 import {
   adminApi,
@@ -1132,15 +1133,54 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     // Poll remains as a 5s safety net; focus/visibility refreshes at once.
     let ws: WebSocket | null = null;
     let wsRetry: number | undefined;
+    let wsFailures = 0;
+    let wsLastFrameAt = 0;
+    let wsPing: number | undefined;
+    let wsWatchdog: number | undefined;
+    const clearWsTimers = () => {
+      window.clearInterval(wsPing); wsPing = undefined;
+      window.clearInterval(wsWatchdog); wsWatchdog = undefined;
+    };
+    const scheduleWsReconnect = () => {
+      if (stopped || wsRetry !== undefined) return;
+      wsRetry = window.setTimeout(() => {
+        wsRetry = undefined;
+        connectWs();
+      }, reconnectDelayMs(wsFailures++, 30_000));
+    };
     const connectWs = () => {
-      if (stopped) return;
+      if (stopped || tgInit) return;
+      if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) return;
+      window.clearTimeout(wsRetry); wsRetry = undefined;
+      let socket: WebSocket;
       try {
-        ws = new WebSocket(`${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`);
-      } catch { wsRetry = window.setTimeout(connectWs, 5000); return; }
-      ws.onopen = refreshSoon;
-      ws.onmessage = (ev) => {
+        socket = new WebSocket(`${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`);
+      } catch { scheduleWsReconnect(); return; }
+      ws = socket;
+      socket.onopen = () => {
+        wsFailures = 0;
+        wsLastFrameAt = Date.now();
+        clearWsTimers();
+        // Application ping + watchdog: a VPN/IP change can leave a
+        // half-open socket that looks OPEN for ~60s. If no frame
+        // (pong included) arrives for 40s, force a fresh socket.
+        wsPing = window.setInterval(() => {
+          if (socket.readyState === WebSocket.OPEN) {
+            try { socket.send(JSON.stringify({ type: 'ping' })); } catch { /* watchdog closes it */ }
+          }
+        }, 25_000);
+        wsWatchdog = window.setInterval(() => {
+          if (socket.readyState === WebSocket.OPEN && Date.now() - wsLastFrameAt > 40_000) {
+            try { socket.close(); } catch { /* onclose reconnects */ }
+          }
+        }, 5_000);
+        refreshSoon();
+      };
+      socket.onmessage = (ev) => {
+        wsLastFrameAt = Date.now();
         try {
           const msg = JSON.parse(String(ev.data || '{}'));
+          if (msg.type === 'pong') return;
           if (msg.type === 'chat' && msg.data?.id && !document.hidden) {
             const incoming = mapChat([msg.data])[0];
             setChatMessages(prev => prev.some(m => m.id === incoming.id) ? prev : [...prev.slice(-149), incoming]);
@@ -1153,21 +1193,40 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           }
         } catch { /* ignore malformed frames */ }
       };
-      ws.onclose = () => { if (!stopped) wsRetry = window.setTimeout(connectWs, 5000); };
-      ws.onerror = () => { try { ws?.close(); } catch { /* noop */ } };
+      socket.onclose = () => {
+        clearWsTimers();
+        if (ws === socket) ws = null;
+        scheduleWsReconnect();
+      };
+      socket.onerror = () => { try { socket.close(); } catch { /* noop */ } };
     };
     if (!tgInit) connectWs();
     const id = setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
-    const onVis = () => { if (!document.hidden) void refresh(); };
+    const reviveWs = () => {
+      if (stopped || tgInit) return;
+      if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
+        wsFailures = 0;
+        window.clearTimeout(wsRetry); wsRetry = undefined;
+        ws = null;
+        connectWs();
+      } else if (ws.readyState === WebSocket.OPEN && Date.now() - wsLastFrameAt > 40_000) {
+        try { ws.close(); } catch { /* onclose reconnects */ }
+      }
+    };
+    const onVis = () => { if (!document.hidden) { reviveWs(); void refresh(); } };
+    const onOnline = () => { reviveWs(); void refresh(); };
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('focus', onVis);
+    window.addEventListener('online', onOnline);
     return () => {
       stopped = true;
       clearInterval(id);
       window.clearTimeout(refreshTimer);
       window.clearTimeout(wsRetry);
+      clearWsTimers();
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('focus', onVis);
+      window.removeEventListener('online', onOnline);
       try { ws?.close(); } catch { /* noop */ }
     };
   }, [loadingSession, session.isDemo, session.authenticated, session.channel, applyMiniAppStatus]);

@@ -13,6 +13,7 @@
 // fans WidgetEvents out to the renderer, exactly like the simulator
 // bus does in preview.
 import type { ChannelPointReward, WidgetConfig, WidgetEvent, WidgetEventSource } from '../contract/types';
+import { reconnectDelayMs } from './reconnect';
 
 export interface WidgetApiResult {
   widget: WidgetConfig;
@@ -129,6 +130,19 @@ export class PollingWidgetEventSource implements WidgetEventSource {
   private running = false;
   private generation = 0;
   private abort: AbortController | null = null;
+  private failures = 0;
+  private wakeSleep: (() => void) | null = null;
+  private onlineInterrupted = false;
+  // VPN toggle / IP change: the held long-poll can sit half-open in
+  // OBS/CEF for minutes without resolving or erroring. Abort it (and
+  // any backoff sleep) the moment the network reports back, then
+  // resume from the same cursor — no missed or duplicated alerts.
+  private onOnline = (): void => {
+    this.failures = 0;
+    this.onlineInterrupted = true;
+    this.abort?.abort();
+    this.wakeSleep?.();
+  };
   configVersion = 0;
   onConfigVersion: ((version: number) => void) | null = null;
   onAuthError: (() => void) | null = null;
@@ -150,11 +164,14 @@ export class PollingWidgetEventSource implements WidgetEventSource {
   private start(): void {
     if (this.running) return;
     this.running = true;
+    window.addEventListener('online', this.onOnline);
     void this.loop(++this.generation);
   }
 
   private stop(): void {
     this.running = false;
+    window.removeEventListener('online', this.onOnline);
+    this.wakeSleep?.();
     this.generation += 1; // any loop still unwinding is now stale
     // Abort the held long-poll at once; the loop sees running=false
     // (or the abort) and exits without scheduling anything.
@@ -164,15 +181,9 @@ export class PollingWidgetEventSource implements WidgetEventSource {
 
   private sleep(ms: number): Promise<void> {
     return new Promise((resolve) => {
-      const timer = window.setTimeout(resolve, ms);
-      this.abort?.signal.addEventListener(
-        'abort',
-        () => {
-          window.clearTimeout(timer);
-          resolve();
-        },
-        { once: true },
-      );
+      const done = () => { window.clearTimeout(timer); this.wakeSleep = null; resolve(); };
+      const timer = window.setTimeout(done, ms);
+      this.wakeSleep = done;
     });
   }
 
@@ -186,21 +197,33 @@ export class PollingWidgetEventSource implements WidgetEventSource {
           qs.set('cursor', this.cursor);
           qs.set('wait', '1'); // first poll never waits: history + snapshot now
         }
-        this.abort = new AbortController();
-        const res = await fetch(`/api/widget-render/events?${qs.toString()}`, {
-          credentials: 'omit',
-          signal: this.abort.signal,
-        });
-        if (!this.running) return;
-        if (res.status === 401) {
-          // Token rotated/revoked: stop and let the page say so.
-          this.stop();
-          this.onAuthError?.();
-          return;
+        const controller = new AbortController();
+        this.abort = controller;
+        // Server holds an empty long-poll up to 30s; abort at 35s so a
+        // half-open connection after a VPN/IP change cannot freeze
+        // the widget. The cursor is kept, so resume loses nothing.
+        const timeout = window.setTimeout(() => controller.abort(), 35_000);
+        let res: Response;
+        let data: RenderEventsResult;
+        try {
+          res = await fetch(`/api/widget-render/events?${qs.toString()}`, {
+            credentials: 'omit',
+            signal: controller.signal,
+          });
+          if (!this.running || generation !== this.generation) return;
+          if (res.status === 401) {
+            this.stop();
+            this.onAuthError?.();
+            return;
+          }
+          if (!res.ok) throw new Error(`render_events_${res.status}`);
+          data = (await res.json()) as RenderEventsResult;
+        } finally {
+          window.clearTimeout(timeout);
+          if (this.abort === controller) this.abort = null;
         }
-        if (!res.ok) throw new Error(`render_events_${res.status}`);
-        const data = (await res.json()) as RenderEventsResult;
-        if (!this.running) return;
+        if (!this.running || generation !== this.generation) return;
+        this.failures = 0;
         this.cursor = data.cursor || this.cursor;
         if (data.config_version && data.config_version !== this.configVersion) {
           this.configVersion = data.config_version;
@@ -211,9 +234,13 @@ export class PollingWidgetEventSource implements WidgetEventSource {
           for (const listener of this.listeners) listener(event);
         }
       } catch (e) {
-        if (!this.running || (e as Error)?.name === 'AbortError') return;
-        // Network blip / server error in OBS: keep the cursor, retry in 1s.
-        await this.sleep(1000);
+        if (!this.running || generation !== this.generation) return;
+        // Timeout/online abort and network blips all land here: keep
+        // the cursor, back off 1s→15s with jitter, retry. An 'online'
+        // event wakes the sleep immediately.
+        void e;
+        if (this.onlineInterrupted) { this.onlineInterrupted = false; continue; }
+        await this.sleep(reconnectDelayMs(this.failures++, 15_000));
         continue;
       }
       // Immediate next long-poll — except an instant empty answer

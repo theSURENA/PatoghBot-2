@@ -250,7 +250,7 @@ test('monitor dock UI: refresh, title edit, category picker, donation surge', ()
   assert.match(css, /\.monitor-head\.donation-surge/);
   assert.match(css, /prefers-reduced-motion/);
   assert.match(html, /app\.css\?v=29/);
-  assert.match(html, /monitor\.js\?v=11/);
+  assert.match(html, /monitor\.js\?v=12/);
 });
 
 test('monitor token gate: channelIdOfToken rejects bad tokens', () => {

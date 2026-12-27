@@ -27,6 +27,18 @@ function parseTgWsAuth(req) {
   return { channelId: access.channel.id, role: access.role, moderatorId:access.moderatorId, protocol: authProto };
 }
 
+// Application-level ping from dashboard/dock clients: browsers cannot
+// send protocol ping frames, so clients send {type:'ping'} and use
+// the pong as a watchdog against half-open sockets (VPN/IP change).
+function onClientMessage(ws, raw) {
+  try {
+    const msg = JSON.parse(String(raw || ''));
+    if (msg && msg.type === 'ping' && ws.readyState === 1) {
+      ws.send(JSON.stringify({ type: 'pong', at: Date.now() }));
+    }
+  } catch { /* ignore malformed frames */ }
+}
+
 function attach(server) {
   const wss = new WebSocketServer({
     noServer: true,
@@ -55,6 +67,7 @@ function attach(server) {
         const client = { ws, channelId: tgAuth.channelId, role: tgAuth.role, moderatorId:tgAuth.moderatorId, alive: true };
         clients.add(client);
         ws.on('pong', () => { client.alive = true; });
+        ws.on('message', (raw) => { client.alive = true; onClientMessage(ws, raw); });
         ws.on('close', () => clients.delete(client));
         ws.on('error', () => clients.delete(client));
       });
@@ -71,6 +84,7 @@ function attach(server) {
       const client = { ws, channelId: sess.channel_id, role: sess.role || 'owner', moderatorId:sess.kick_user_id, alive: true };
       clients.add(client);
       ws.on('pong', () => { client.alive = true; });
+      ws.on('message', (raw) => { client.alive = true; onClientMessage(ws, raw); });
       ws.on('close', () => clients.delete(client));
       ws.on('error', () => clients.delete(client));
     });
@@ -115,4 +129,4 @@ function revokeModerator(channelId,userId) {
     c.ws.terminate();
   }
 }
-module.exports = { attach, publish, revokeModerator };
+module.exports = { attach, publish, revokeModerator, onClientMessage };

@@ -269,8 +269,8 @@ test('owner label gone from UI; public-fallback label kept; assets bumped', () =
   assert.match(read('public/cockpit.html'), /cockpit\.js\?v=19/);
   assert.match(read('public/cockpit-tg.html'), /cockpit-tg\.js\?v=16/);
   assert.match(read('public/cockpit-tg.html'), /tgEventsList/);
-  assert.match(read('public/monitor.html'), /monitor\.js\?v=11/);
-  assert.match(read('public/overlay.html'), /overlay\.js\?v=8/);
+  assert.match(read('public/monitor.html'), /monitor\.js\?v=12/);
+  assert.match(read('public/overlay.html'), /overlay\.js\?v=9/);
   // Unknown-time honesty on every donation surface.
   for (const rel of ['public/js/dashboard.js', 'public/js/cockpit.js', 'public/js/cockpit-tg.js',
     'public/js/monitor.js', 'public/js/overlay.js']) {

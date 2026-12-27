@@ -87,8 +87,6 @@ async function performRequest<T>(
       headers,
     });
 
-    clearTimeout(timer);
-
     if (!res.ok) {
       // Surface the server's own Persian message — a bare HTTP code hid
       // real save failures (e.g. Kick refusing a reward edit) behind a
@@ -112,13 +110,14 @@ async function performRequest<T>(
     const json = (await res.json()) as T;
     return { ok: true, data: json, status: res.status };
   } catch (err) {
-    clearTimeout(timer);
     return {
       ok: false,
       data: null,
       status: 0,
       error: controller.signal.aborted ? 'زمان پاسخ سرور تمام شد.' : 'ارتباط با سرور برقرار نشد.',
     };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
