@@ -274,9 +274,10 @@ interface PatoghContextValue {
   updateObsDockConfig: (patch: Partial<ObsDockConfig>) => void;
   saveChatroomSetup: (chatroomId: string) => Promise<void>;
   rotateMonitorToken: () => void;
-  sendTelegramTest: (handle: string) => Promise<void>;
+  sendTelegramTest: () => Promise<void>;
   telegramConfig: TelegramConfig;
-  updateTelegramConfig: (patch: Partial<TelegramConfig>) => void;
+  updateTelegramConfig: (patch: Partial<TelegramConfig>) => Promise<boolean>;
+  confirmTelegramLink: () => void;
 
   reports: ReportsData;
   topDonors: Array<{ name: string; total: number; count: number }>;
@@ -321,7 +322,7 @@ interface PatoghContextValue {
   deactivateAdminBroadcast: () => Promise<void>;
   dismissAdminBroadcast: () => void;
   tickets: SupportTicket[];
-  replyToTicket: (id: string, replyText: string, status?: SupportTicket['status']) => Promise<void>;
+  replyToTicket: (id: string, replyText: string, status?: SupportTicket['status']) => Promise<boolean>;
   bugReports: BugReportItem[];
   markBugReviewed: (id: string) => Promise<void>;
   directoryStreamers: DirectoryStreamer[];
@@ -1010,6 +1011,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   }, [revision]);
 
   const applyMiniAppStatus = useCallback((data: any) => {
+    if (data.telegram_preferences && miniSession.channel && data.channel?.id===miniSession.channel) {
+      setTelegramConfig(prev=>({...prev,...data.telegram_preferences}));
+    }
     if ('active_raffle' in data) {
       const a = data.active_raffle;
       setRaffle(prev => a ? { ...prev, active: true, serverId: String(a.id),
@@ -2665,7 +2669,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   }, [session.isDemo, showToast]);
 
   const sendTelegramTest = useCallback(
-    async (handle: string) => {
+    async () => {
       if (!session.isDemo) {
         const res = await patoghApi.postSetup({ action: 'test_telegram' });
         if (!res.ok || !res.data?.ok || !res.data.sent_at) {
@@ -2677,17 +2681,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         showToast('پیام آزمایشی به چت متصل ارسال شد.', 'success');
         return;
       }
-      const clean = handle.trim();
-      if (!clean) {
-        showToast('آیدی یا شناسه‌ی تلگرام را وارد کنید.', 'error');
-        return;
-      }
-      setConnections((prev) => ({ ...prev, telegramConnected: true, telegramHandle: clean }));
-      setTelegramConfig((prev) => ({ ...prev, connected: true, handle: clean }));
-      showToast(`پیام آزمایشی از ربات تلگرام برای ${clean} ارسال شد.`, 'success');
+      showToast('در پیش‌نمایش، پیامی به تلگرام فرستاده نمی‌شود.', 'info');
     },
     [session.isDemo, showToast]
   );
+
+  const confirmTelegramLink = useCallback(() => {
+    setConnections(prev => ({ ...prev, telegramConnected: true }));
+    setTelegramConfig(prev => ({ ...prev, connected: true }));
+  }, []);
 
   const updateTelegramConfig = useCallback(
     async (patch: Partial<TelegramConfig>) => {
@@ -2698,12 +2700,20 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         });
         if (!res.ok || !res.data?.ok || !res.data.preferences) {
           showToast(res.error || 'تنظیمات تلگرام ذخیره نشد.', 'error');
-          return;
+          return false;
         }
-        patch = res.data.preferences;
+        const read = init ? await miniAppApi.getBootstrap(init) : await patoghApi.getTelegram();
+        const saved = init ? read.data?.telegram_preferences : read.data?.preferences;
+        if (!read.ok || (init && read.data?.channel?.id !== miniSession.channel) ||
+            !saved || !Object.entries(patch).every(([key, value]) => saved[key] === value)) {
+          showToast(read.error || 'ذخیرهٔ تنظیمات تلگرام تأیید نشد. دوباره تلاش کنید.', 'error');
+          return false;
+        }
+        patch = saved;
       }
       setTelegramConfig(prev => ({ ...prev, ...patch }));
-      showToast('تنظیمات اعلان تلگرام ذخیره شد.', 'success');
+      showToast(session.isDemo ? 'تنظیمات پیش‌نمایش تغییر کرد.' : 'تنظیمات تلگرام ذخیره شد.', 'success');
+      return true;
     }, [session.isDemo, showToast]
   );
 
@@ -2960,7 +2970,12 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       showToast(res.error || 'تغییر وضعیت تم یلدا تایید نشد.', 'error');
       return;
     }
-    setYaldaEnabled(Boolean(res.data?.enabled ?? next));
+    const check=await adminAuthApi.getYaldaStatus();
+    if (!check.ok || check.data?.enabled!==next) {
+      showToast(check.error||'وضعیت فعلی تم با درخواست شما مطابقت ندارد. بازهٔ نمایش یلدا را بررسی کنید.', 'error');
+      return;
+    }
+    setYaldaEnabled(check.data.enabled);
     showToast(
       next ? 'تم موقت شب یلدا در سراسر سایت فعال شد.' : 'تم موقت شب یلدا کاملاً غیرفعال شد.',
       next ? 'success' : 'info'
@@ -3122,33 +3137,25 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     async (id: string, replyText: string, status: SupportTicket['status'] = 'answered') => {
       const clean = replyText.trim();
       const response = await adminApi.updateTicketStatus(id, status, clean || undefined, adminSessionToken);
-      if (!response.ok) return showToast(response.error || 'سرور درخواست را تأیید نکرد.', 'error');
-      setTickets((prev) =>
-        prev.map((t) =>
-          t.id === id
-            ? {
-                ...t,
-                status,
-                lastMessage: clean ? `پاسخ ادمین: ${clean}` : t.lastMessage,
-              }
-            : t
-        )
-      );
+      if (!response.ok) {
+        showToast(response.error, 'error');
+        return false;
+      }
+      await refreshAdminData();
       showToast('وضعیت تیکت پشتیبانی به‌روزرسانی شد.', 'success');
+      return true;
     },
-    [adminSessionToken, showToast]
+    [adminSessionToken, showToast, refreshAdminData]
   );
 
   const markBugReviewed = useCallback(
     async (id: string) => {
       const response = await adminApi.markBugReviewed(id, adminSessionToken);
       if (!response.ok) return showToast(response.error || 'سرور درخواست را تأیید نکرد.', 'error');
-      setBugReports((prev) =>
-        prev.map((b) => (b.id === id ? { ...b, status: 'reviewed' } : b))
-      );
+      await refreshAdminData();
       showToast('گزارش باگ بررسی‌شده علامت خورد.', 'info');
     },
-    [adminSessionToken, showToast]
+    [adminSessionToken, showToast, refreshAdminData]
   );
 
   const addDirectoryStreamer = useCallback(
@@ -3313,6 +3320,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       rotateMonitorToken,
       sendTelegramTest,
       telegramConfig,
+      confirmTelegramLink,
       updateTelegramConfig,
       reports,
       topDonors,
@@ -3528,6 +3536,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       updateSettings,
       updateShopItem,
       updateStreamMeta,
+      confirmTelegramLink,
       updateTelegramConfig,
       updateTimer,
       updateWidget,

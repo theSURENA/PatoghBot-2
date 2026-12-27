@@ -113,12 +113,12 @@ export function resolveSafeTelegramPalette(
   const baseDark: SafeTelegramPalette = {
     isInsideTelegram: Boolean(tg && (initData || tg.platform || tg.colorScheme || user)),
     colorScheme: 'dark',
-    canvasBg: '#0c0a12',
-    glassSurface: 'rgba(24, 20, 34, 0.76)',
-    glassElevated: 'rgba(34, 29, 48, 0.82)',
-    textPrimary: '#f4f1ea',
-    textSecondary: '#c2bab0',
-    accentHex: '#2A5C42',
+    canvasBg: '#090b0b',
+    glassSurface: 'rgba(20, 22, 23, 0.76)',
+    glassElevated: 'rgba(33, 36, 37, 0.82)',
+    textPrimary: '#f2f5f4',
+    textSecondary: '#c2c8c7',
+    accentHex: '#acf3db',
     tgUserLabel,
     initData,
   };
@@ -129,7 +129,7 @@ export function resolveSafeTelegramPalette(
 
   const bgLum = parseHexLuminance(params.bg_color);
   // Only adopt Telegram bg_color if it is genuinely dark (luminance <= 0.14);
-  // otherwise keep plum-black so dark amber glass remains sharp and legible.
+  // otherwise retain the studio canvas.
   const canvasBg = bgLum !== null && bgLum <= 0.14 ? params.bg_color! : baseDark.canvasBg;
   const finalBgLum = parseHexLuminance(canvasBg) ?? 0.01;
 
@@ -152,7 +152,7 @@ export function resolveSafeTelegramPalette(
     canvasBg,
     glassSurface,
     textPrimary,
-    // Preserve warm amber identity for PatoghBot while respecting Telegram dark surfaces
+    // Preserve the studio accent for PatoghBot while respecting Telegram dark surfaces
     accentHex: baseDark.accentHex,
   };
 }

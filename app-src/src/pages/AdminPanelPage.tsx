@@ -1,3 +1,4 @@
+import {AdminSecondFactor} from './AdminSecondFactor';
 import {AdminHealth, ChannelOperations, DonationLedger, GlobalCommands, FeatureControls, OperationsLog} from './AdminOperations';
 import { adminApi, requestAdmin } from '../api/admin';
 import { SurfaceState } from '../components/ui/SurfaceState';
@@ -103,11 +104,10 @@ export function AdminPanelPage() {
 
   const [keyInput, setKeyInput] = useState('');
   const [totpInput, setTotpInput] = useState('');
-  const [totpSetup, setTotpSetup] = useState<any>(null);
-  const [totpMsg, setTotpMsg] = useState('');
   const [showKey, setShowKey] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  useEffect(()=>{window.scrollTo({top:0,behavior:'instant'})},[activeTab]);
   const [version,refresh]=useState(0);
   const [bcTitle, setBcTitle] = useState(adminBroadcast.title);
   const [bcMsg, setBcMsg] = useState(adminBroadcast.message);
@@ -120,6 +120,18 @@ export function AdminPanelPage() {
   }, [adminBroadcast.title, adminBroadcast.message, adminBroadcast.audience]);
 
   const [ticketFilter, setTicketFilter] = useState<'all' | 'open' | 'answered' | 'closed'>('all');
+  const [savingTicket,setSavingTicket]=useState('');
+  async function submitTicket(id:string,close=false) {
+    const text=ticketReplies[id]||'';
+    if(savingTicket||(!close&&!text.trim()))return;
+    if(close&&!window.confirm('این تیکت بدون ارسال پاسخ بسته شود؟'))return;
+    setSavingTicket(id);
+    try {
+      if(await replyToTicket(id,close?'':text,close?'closed':'answered')){
+        setTicketReplies(prev=>({...prev,[id]:''}));
+      }
+    } finally { setSavingTicket(''); }
+  }
   const [ticketReplies, setTicketReplies] = useState<Record<string, string>>({});
 
   const [dirQuery, setDirQuery] = useState('');
@@ -168,8 +180,9 @@ export function AdminPanelPage() {
   useEffect(() => {
     if (adminAuthenticated) {
       void refreshAdminData();
+      void refreshServiceStatus();
     }
-  }, [adminAuthenticated, refreshAdminData]);
+  }, [adminAuthenticated, refreshAdminData, refreshServiceStatus]);
 
   const filteredTickets = useMemo(
     () => tickets.filter((t) => (ticketFilter === 'all' ? true : t.status === ticketFilter)),
@@ -192,6 +205,8 @@ export function AdminPanelPage() {
     const ok = isUnclaimed ? await claimAdminKey(keyInput) : await verifyAdminKey(keyInput, totpInput);
     if (ok) {
       setKeyInput('');
+      setTotpInput('');
+      setShowKey(false);
     }
   };
 
@@ -278,55 +293,43 @@ export function AdminPanelPage() {
   // DEDICATED STANDALONE ADMIN PORTAL (Completely separate from streamer dashboard)
   return (
     <div className="studio-admin min-h-screen px-4 sm:px-6 lg:px-8 py-5 pb-16">
-      <div className="max-w-7xl mx-auto space-y-5">
-        {/* Standalone Admin Command Bar */}
-        <GlassCard className="admin-head p-4 sm:p-5 border-[var(--accent-border)]">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="w-9 h-9 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent-border)] flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-5 h-5 text-[var(--accent-ink)]" />
-                </span>
-                <h1 className="text-base sm:text-xl font-black text-[var(--text-primary)]">
-                  مدیریت پاتوق‌بات
-                </h1>
-                <StatusBadge tone={adminDataSource === 'live' ? 'success' : 'accent'}>
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      adminDataSource === 'live' ? 'bg-[var(--success)]' : 'bg-[var(--accent)]'
-                    }`}
-                  />
-                  {adminDataSource === 'live' ? 'متصل به سرور ادمین' : 'سرور ادمین پاسخ نداد'}
-                </StatusBadge>
-              </div>
-              <p className="text-xs text-[var(--text-secondary)]">
-                وضعیت کانال‌ها، سرویس‌ها و درخواست‌های پشتیبانی
-              </p>
-              {adminError && (
-                <SurfaceState compact kind="error" title={adminError}/>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {/* Yalda Seasonal Theme Toggle */}
-              <div className="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 border border-[var(--danger-border)]">
-                <div className="text-xs">
-                  <div className="font-extrabold text-[var(--text-primary)] inline-flex items-center gap-1.5">
-                    <span>🍉</span>
-                    <span>تم شب یلدا (موقت)</span>
-                  </div>
-                  <div className="text-[10px] text-[var(--text-muted)]">
-                    {yaldaEnabled ? 'فعال در کل سایت' : 'کاملاً خاموش (بدون اثر)'}
-                  </div>
-                </div>
-                <SwitchToggle
-                  checked={yaldaEnabled}
-                  onChange={() => void toggleYaldaTheme()}
-                  label="روشن و خاموش کردن تم یلدا"
-                />
-              </div>
-
-              <GlassButton
+      <div className="admin-grid">
+       <aside className="admin-rail">
+        <div className="admin-brand"><PatoghLogo size="sm"/><span><ShieldCheck size={15}/> مدیریت</span></div>
+          <div className="pb-admin-nav">
+            <label>بخش مدیریت
+              <select value={activeTab} onChange={e=>setActiveTab(e.target.value as AdminTab)}>
+                {ADMIN_TABS.map(t=><option key={t.id} value={t.id}>{t.label}{t.id==='support' && pending>0 ? ' · '+formatFaNumber(pending) : ''}</option>)}
+              </select>
+            </label>
+            <SegmentedTabs
+              layoutId="admin-main-tabs"
+              ariaLabel="بخش‌های مدیریت"
+              value={activeTab}
+              onChange={setActiveTab}
+              items={ADMIN_TABS.map((t) => ({
+                id: t.id,
+                label: t.label,
+                icon: t.icon,
+                count:
+                  t.id === 'support' && (adminOverview.openTickets || 0) + (adminOverview.newBugs || 0) > 0
+                    ? (adminOverview.openTickets || 0) + (adminOverview.newBugs || 0)
+                    : undefined,
+              }))}
+            />
+          </div>
+       </aside>
+       <main className="admin-pane space-y-5">
+        <header className="admin-head">
+          <div>
+           <h1>{ADMIN_TABS.find(t=>t.id===activeTab)?.label}</h1>
+           <div role="status" className="admin-state" data-ready={!adminError&&adminDataSource==='live'}>
+             {adminLoading?'در حال دریافت اطلاعات…':adminError?'دریافت ناقص':adminDataSource==='live'?'متصل به سرور':'در انتظار اتصال'}
+             {adminOverview.checkedAt!=='—'&&<span> · {adminOverview.checkedAt}</span>}
+           </div>
+          </div>
+          <div className="admin-actions">
+              <GlassButton disabled={adminLoading}
                 onClick={() => {
                   void refreshAdminData();
                   void refreshServiceStatus();
@@ -353,38 +356,12 @@ export function AdminPanelPage() {
                 <LogOut className="w-3.5 h-3.5" />
                 قفل و خروج
               </GlassButton>
-            </div>
           </div>
-
-          {/* Unified Sub-navigation Tabs */}
-          <div className="pb-admin-nav mt-4 pt-3 border-t border-[var(--border-subtle)]">
-            <label>بخش مدیریت
-              <select value={activeTab} onChange={e=>setActiveTab(e.target.value as AdminTab)}>
-                {ADMIN_TABS.map(t=><option key={t.id} value={t.id}>{t.label}{t.id==='support' && pending>0 ? ' · '+formatFaNumber(pending) : ''}</option>)}
-              </select>
-            </label>
-            <SegmentedTabs
-              layoutId="admin-main-tabs"
-              ariaLabel="بخش‌های مدیریت"
-              value={activeTab}
-              onChange={setActiveTab}
-              items={ADMIN_TABS.map((t) => ({
-                id: t.id,
-                label: t.label,
-                icon: t.icon,
-                count:
-                  t.id === 'support' && (adminOverview.openTickets || 0) + (adminOverview.newBugs || 0) > 0
-                    ? (adminOverview.openTickets || 0) + (adminOverview.newBugs || 0)
-                    : undefined,
-              }))}
-            />
-          </div>
-        </GlassCard>
-
+        </header>
+        {adminError && <SurfaceState compact kind="error" title={adminError}/>}
         {adminLoading && <SurfaceState compact kind="loading" title="در حال دریافت گزارش مدیریت…"/>}
         {activeTab === 'overview' && (
           <div className="space-y-5">
-            <AdminHealth key={version}/>
             <div className="studio-metrics grid grid-cols-2 lg:grid-cols-5 gap-3.5">
               <GlassCard className="space-y-1.5">
                 <div className="text-xs text-[var(--text-muted)] flex items-center justify-between">
@@ -414,7 +391,7 @@ export function AdminPanelPage() {
                     : 'در دسترس نیست'}
                 </div>
                 <div className="text-[11px] text-[var(--text-secondary)]">
-                  اکانت ربات: {adminBotAccountConnected ? 'متصل به Relay' : 'قطع‌شده'}
+                  حساب ربات · {adminError || adminDataSource!=='live'?'نامشخص':adminBotAccountConnected ? 'متصل به Relay' : 'قطع‌شده'}
                 </div>
               </GlassCard>
 
@@ -458,17 +435,18 @@ export function AdminPanelPage() {
                   <span>پشتیبانی و باگ باز</span>
                   <Bug className="w-4 h-4 text-[var(--danger)]" />
                 </div>
-                <div className="text-2xl font-black text-[var(--danger)] tabular-nums">
-                  {formatFaNumber((adminOverview.openTickets ?? 0) + (adminOverview.newBugs ?? 0))}
+                <div className={pending?"text-2xl font-black text-[var(--danger)] tabular-nums":"text-2xl font-black tabular-nums"}>
+                  {adminOverview.openTickets==null||adminOverview.newBugs==null?'—':formatFaNumber(pending)}
                 </div>
                 <div className="text-[11px] text-[var(--text-secondary)]">
-                  {formatFaNumber(adminOverview.openTickets ?? 0)} تیکت ·{' '}
-                  {formatFaNumber(adminOverview.newBugs ?? 0)} باگ جدید
+                  {adminOverview.openTickets==null?'—':formatFaNumber(adminOverview.openTickets)} تیکت ·{' '}
+                  {adminOverview.newBugs==null?'—':formatFaNumber(adminOverview.newBugs)} باگ جدید
                 </div>
                 <button className="pb-admin-jump" onClick={()=>setActiveTab('support')}>رسیدگی به درخواست‌ها ←</button>
               </GlassCard>
             </div>
 
+            <AdminHealth key={version} openLogs={()=>setActiveTab('logs')}/>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Service Health Summary */}
               <GlassCard className="lg:col-span-6 space-y-3">
@@ -482,6 +460,7 @@ export function AdminPanelPage() {
                   </span>
                 </div>
                 <div className="space-y-2">
+                  {!serviceStatus.services.length&&<p className="pb-card-sub">گزارش سرویس‌ها در دسترس نیست.</p>}
                   {serviceStatus.services.map((srv) => (
                     <div
                       key={srv.name}
@@ -506,7 +485,7 @@ export function AdminPanelPage() {
                           {srv.status === 'operational'
                             ? 'سالم'
                             : srv.status === 'degraded'
-                            ? 'کندی جزئی'
+                            ? 'نیاز به بررسی'
                             : 'آفلاین'}
                         </StatusBadge>
                       </div>
@@ -520,7 +499,7 @@ export function AdminPanelPage() {
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-extrabold text-[var(--text-primary)] inline-flex items-center gap-2">
                     <Eye className="w-4 h-4 text-[var(--accent-ink)]" />
-                    دسترسی سریع به کانال‌ها (<Bdi>View-as</Bdi>)
+                    دسترسی سریع به کانال‌ها
                   </h3>
                   <button
                     type="button"
@@ -531,6 +510,7 @@ export function AdminPanelPage() {
                   </button>
                 </div>
                 <div className="space-y-2">
+                  {!adminStreamers.length&&!adminLoading&&<p className="pb-card-sub">{adminError?'فهرست کانال‌ها در دسترس نیست.':'هنوز کانالی ثبت نشده است.'}</p>}
                   {adminStreamers.slice(0, 4).map((st) => (
                     <div
                       key={st.id}
@@ -570,8 +550,27 @@ export function AdminPanelPage() {
         {activeTab === 'streamers' && <ChannelOperations key={version}/>}
         {activeTab === 'donations' && <DonationLedger key={version}/>}
         {activeTab === 'commands' && <GlobalCommands key={version}/>}
-        {activeTab === 'flags' && (<><GlassCard className="p-5 space-y-3"><h3 className="font-black">ورود دومرحله‌ای Google Authenticator</h3><p className="text-xs">اول راه‌اندازی را بزن، کلید را در Authenticator وارد کن، بعد کد ۶رقمی را اینجا تأیید کن. کدهای بازیابی را امن نگه دار.</p><div className="flex flex-wrap gap-2"><AmberButton onClick={async()=>{const r=await requestAdmin<any>('/admin/api/totp/setup',{method:'POST',body:'{}'});setTotpSetup(r.data);setTotpMsg(r.ok?'کلید ساخته شد':'خطا');}}>شروع راه‌اندازی</AmberButton><input dir="ltr" value={totpInput} onChange={e=>setTotpInput(e.target.value)} placeholder="کد ۶رقمی" className="glass-input rounded-xl px-3 py-2 text-sm"/><AmberButton onClick={async()=>{const r=await requestAdmin<any>('/admin/api/totp/enable',{method:'POST',body:JSON.stringify({totp_code:totpInput})});setTotpMsg(r.ok?'فعال شد. کدهای بازیابی: '+(r.data.recovery_codes||[]).join(' ، '):(r.error||'خطا'));}}>فعال‌سازی</AmberButton></div>{totpSetup?.secret&&<p dir="ltr" className="text-xs break-all select-all">{totpSetup.secret}</p>}{totpMsg&&<p className="text-xs break-all">{totpMsg}</p>}</GlassCard><FeatureControls key={version}/></>)}
+        {activeTab === 'flags' && (<>
+              <div className="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 justify-between">
+                <div className="text-xs">
+                  <div className="font-extrabold text-[var(--text-primary)] inline-flex items-center gap-1.5">
 
+                    <span>تم شب یلدا</span>
+                  </div>
+                  <div className="text-[10px] text-[var(--text-muted)]">
+                    {yaldaEnabled ? 'فعال در کل سایت' : 'غیرفعال'}
+                  </div>
+                </div>
+                <SwitchToggle
+                  checked={yaldaEnabled}
+                  onChange={() => void toggleYaldaTheme()}
+                  label="روشن و خاموش کردن تم یلدا"
+                />
+              </div>
+
+              <AdminSecondFactor/>
+              <FeatureControls key={version}/>
+            </>)}
         {/* TAB 3: Global Broadcast */}
         {activeTab === 'broadcast' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -676,6 +675,7 @@ export function AdminPanelPage() {
               </div>
 
               <div className="space-y-3">
+                {!filteredTickets.length&&!adminLoading&&!adminError&&<p className="pb-card-sub">تیکتی با این وضعیت وجود ندارد.</p>}
                 {filteredTickets.map((tk) => (
                   <div key={tk.id} className="glass-panel rounded-2xl p-3 space-y-2 text-xs">
                     <div className="flex items-center justify-between gap-2">
@@ -708,6 +708,7 @@ export function AdminPanelPage() {
                       <div className="flex flex-col sm:flex-row gap-2 pt-1">
                         <input
                           type="text"
+                          maxLength={2000} disabled={savingTicket===tk.id} aria-label="پاسخ به تیکت"
                           value={ticketReplies[tk.id] || ''}
                           onChange={(e) =>
                             setTicketReplies((prev) => ({ ...prev, [tk.id]: e.target.value }))
@@ -717,16 +718,14 @@ export function AdminPanelPage() {
                         />
                         <div className="flex gap-1.5 shrink-0">
                           <AmberButton
-                            onClick={() => {
-                              void replyToTicket(tk.id, ticketReplies[tk.id] || '', 'answered');
-                              setTicketReplies((prev) => ({ ...prev, [tk.id]: '' }));
-                            }}
+                            disabled={!!savingTicket || !ticketReplies[tk.id]?.trim()}
+                            onClick={() => void submitTicket(tk.id)}
                             className="min-h-[30px] px-3 py-1 text-[11px]"
                           >
                             ثبت پاسخ
                           </AmberButton>
                           <GlassButton
-                            onClick={() => void replyToTicket(tk.id, '', 'closed')}
+                            disabled={!!savingTicket} onClick={() => void submitTicket(tk.id,true)}
                             className="min-h-[30px] px-2.5 py-1 text-[11px]"
                           >
                             بستن
@@ -745,6 +744,7 @@ export function AdminPanelPage() {
                 گزارش‌های چتی (<Bdi>!باگ</Bdi>)
               </h3>
               <div className="space-y-2.5">
+                {!bugReports.length&&!adminLoading&&!adminError&&<p className="pb-card-sub">گزارشی ثبت نشده است.</p>}
                 {bugReports.map((b) => (
                   <div key={b.id} className="glass-panel rounded-2xl p-3 space-y-2 text-xs">
                     <div className="flex items-center justify-between gap-2">
@@ -902,6 +902,7 @@ export function AdminPanelPage() {
             </div>
           </GlassCard>
         )}
+       </main>
       </div>
     </div>
   );

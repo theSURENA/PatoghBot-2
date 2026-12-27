@@ -264,14 +264,22 @@ export const adminApi = {
       lastMessage: q.admin_answer || q.question || '',
     })) };
   },
-  updateTicketStatus: (id: string, status: SupportTicket['status'], reply?: string, token?: string | null) =>
-    reply
-      ? requestAdmin(`/admin/api/support/questions/${encodeURIComponent(id)}/answer`, {
-          method: 'POST', body: JSON.stringify({ answer: reply }),
-        }, token)
-      : requestAdmin(`/admin/api/support/questions/${encodeURIComponent(id)}/dismiss`, {
-          method: 'POST', body: '{}',
-        }, token),
+  updateTicketStatus: async (id: string, status: SupportTicket['status'], reply?: string, token?: string | null) => {
+    const closing = status === 'closed';
+    if (!closing && (status !== 'answered' || !reply?.trim())) {
+      return { ok: false, error: 'متن پاسخ را وارد کنید.' };
+    }
+    const result = await requestAdmin<{ok:boolean; item:{id:number;status:string;admin_answer?:string}}>(
+      '/admin/api/support/questions/' + encodeURIComponent(id) + (closing ? '/dismiss' : '/answer'),
+      {method:'POST', body:JSON.stringify(closing ? {} : {answer:reply})}, token);
+    const item=result.data?.item;
+    // Both routes return the row re-read after the update.
+    if (!result.ok || !result.data?.ok || String(item?.id)!==id ||
+        (closing ? item?.status!=='dismissed' : item?.status!=='answered'||item.admin_answer!==reply)) {
+      return {ok:false,error:result.error||'تغییر تیکت تأیید نشد. فهرست را تازه کنید.'};
+    }
+    return {ok:true,error:''};
+  },
   listBugReports: async (token?: string | null): Promise<ApiResult<BugReportItem[]>> => {
     const res = await requestAdmin<any>('/admin/api/bug-reports?limit=50', {}, token);
     if (!res.ok) return { ...res, data: null };

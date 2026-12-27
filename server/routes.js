@@ -847,7 +847,7 @@ api.post('/moderator/telegram-link', wrap(async (req, res) => {
   const username = await telegram.botUsername();
   if (!username) throw httpError(503, 'ربات تلگرام در دسترس نیست');
   const code = telegram.createLinkCode(row.channel_id, { role: 'moderator', kickUserId });
-  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code, expires_at: Date.now() + 10 * 60e3 });
+  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code, issued_at: Date.now(), expires_at: Date.now() + 10 * 60e3 });
 }));
 
 api.post('/logout', (req, res) => {
@@ -864,7 +864,12 @@ api.get('/telegram/launch',wrap(async (req,res)=>{
 }));
 api.get('/telegram', (req, res) => {
   const info = telegram.linkInfo(req.channel.id);
-  res.json({
+  const personal = req.role === 'moderator'
+    ? db.prepare('SELECT telegram_linked_at FROM moderators WHERE channel_id = ? AND kick_user_id = ?')
+      .get(req.channel.id, req.moderatorId)?.telegram_linked_at
+    : info?.linked_at;
+  res.set('Cache-Control', 'no-store').json({
+    personal_linked_at: personal || null,
     enabled: !!config.telegram.token,
     linked: !!info,
     preferences: getSettings(req.channel.id).telegram_preferences || {},
@@ -883,7 +888,11 @@ function saveTelegramPreferences(req, res) {
   const id = req.channel.id;
   const preferences = { ...getSettings(id).telegram_preferences, ...patch };
   updateSettings(id, { telegram_preferences: preferences });
-  res.json({ ok: true, preferences });
+  const saved = getSettings(id).telegram_preferences;
+  if (!Object.entries(patch).every(([key, value]) => saved?.[key] === value)) {
+    throw httpError(500, 'ذخیرهٔ تنظیمات تلگرام تأیید نشد');
+  }
+  res.json({ ok: true, preferences: saved });
 }
 api.put('/telegram/preferences', requireOwner, saveTelegramPreferences);
 
@@ -1296,7 +1305,7 @@ api.post('/telegram/link', requireOwner, wrap(async (req, res) => {
   const username = await telegram.botUsername();
   if (!username) throw httpError(503, 'ربات تلگرام در دسترس نیست');
   const code = telegram.createLinkCode(req.channel.id);
-  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code, expires_at: Date.now() + 10 * 60e3 });
+  res.json({ url: `https://t.me/${username}?start=${code}`, bot_username: username, code, issued_at: Date.now(), expires_at: Date.now() + 10 * 60e3 });
 }));
 
 // Batch 32: the Studio SPA saves through POST /api/setup (postSetup in

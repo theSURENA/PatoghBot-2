@@ -1,0 +1,1 @@
+import"./rolldown-runtime-Dd404Og2.js";import{Sr as e}from"./icons-Cq21a1nr.js";import{I as t}from"./motion-CkJmzUAS.js";e();var n=t();function r({children:e,className:t=``,mono:r=!1}){return(0,n.jsx)(`bdi`,{dir:`auto`,className:`inline-block ${r?`font-mono`:``} ${t}`.trim(),children:e})}export{r as t};

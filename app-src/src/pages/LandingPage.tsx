@@ -399,8 +399,7 @@ export function LandingPage() {
           </div>
 
           <small className="lp-footer-copy">
-            © {new Date().getFullYear().toLocaleString('fa-IR', { useGrouping: false })} تیم پاتوق‌بات
-            (PatoghBot Team) · همهٔ حقوق محفوظ است.
+            © {new Date().getFullYear().toLocaleString('fa-IR', { useGrouping: false })} تیم پاتوق‌بات (PatoghBot Team) · همهٔ حقوق محفوظ است.
           </small>
         </div>
       </footer>

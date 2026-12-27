@@ -1,3 +1,4 @@
+import { Activity, Server, Radio } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { requestAdmin } from '../api/admin';
 import { usePatogh } from '../context/PatoghContext';
@@ -58,27 +59,39 @@ type Overview={errors_24h:number;api_usage:{today:{total_requests:number;error_r
   streamers:{actual_streamers:number;live_viewers:number;telegram_linked:number;directory_total:number}};
 type Health={server:{uptime_sec:number;memory_mb:number;node:string};database:{ok:boolean;size_kb:number};
   kick:{chat_ws:{connected:boolean}};telegram:{configured:boolean};donofa:{connected_channels:number;configured_channels:number}};
-export function AdminHealth(){
+export function AdminHealth({openLogs}:{openLogs:()=>void}){
   const overview=usePanel<Overview>('overview');
   const health=usePanel<Health>('health');
   const h=health.data,o=overview.data;
-  return <GlassCard className="space-y-3">
-    <h2>وضعیت سرویس‌ها و سرور</h2>{health.state}{overview.state}
-    {h && o && <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">{[
-      ['زمان کار سرور',n(Math.floor(h.server.uptime_sec/60))+' دقیقه'],
+  const groups=h&&o?[
+    {title:'زیرساخت',Icon:Server,rows:[
+      ['زمان کار سرور',n(Math.floor(h.server.uptime_sec/3600))+' ساعت و '+n(Math.floor(h.server.uptime_sec/60)%60)+' دقیقه'],
       ['حافظهٔ مصرفی',n(h.server.memory_mb)+' مگابایت'],
-      ['پایگاه داده',h.database.ok?n(h.database.size_kb)+' کیلوبایت':'اختلال'],
-      ['نسخهٔ Node',h.server.node],
-      ['اتصال زندهٔ چت',h.kick.chat_ws.connected?'متصل':'قطع'],
-      ['تلگرام',h.telegram.configured?n(o.streamers.telegram_linked)+' اتصال ثبت‌شده':'تنظیم نشده'],
-      ['دونوفا',n(h.donofa.connected_channels)+' متصل از '+n(h.donofa.configured_channels)],
-      ['بینندهٔ هم‌زمان',n(o.streamers.live_viewers)],
-      ['سابقهٔ استریم',n(o.streamers.actual_streamers)+' کانال'],
+      ['پایگاه داده',h.database.ok?n(h.database.size_kb)+' کیلوبایت':'اختلال',!h.database.ok],
+      ['نسخهٔ Node',h.server.node]
+    ]},
+    {title:'اتصال‌ها',Icon:Radio,rows:[
+      ['چت زنده',h.kick.chat_ws.connected?'متصل':'قطع',!h.kick.chat_ws.connected],
+      ['تلگرام',h.telegram.configured?n(o.streamers.telegram_linked)+' اتصال':'تنظیم نشده'],
+      ['دونوفا',n(h.donofa.connected_channels)+' از '+n(h.donofa.configured_channels)],
+      ['بینندهٔ هم‌زمان',n(o.streamers.live_viewers)]
+    ]},
+    {title:'فعالیت و خطا',Icon:Activity,rows:[
+      ['کانال‌های دارای پخش',n(o.streamers.actual_streamers)],
       ['درخواست‌های امروز',n(o.api_usage.today.total_requests)],
-      ['خطای سرور امروز',n(o.api_usage.today.error_requests)],
-      ['لاگ خطا در ۲۴ ساعت',n(o.errors_24h)]
-    ].map(([k,v])=><div key={k} className="glass-panel p-3"><dt className="text-xs text-[var(--text-secondary)]">{k}</dt>
-      <dd className="font-bold mt-1"><bdi>{v}</bdi></dd></div>)}</dl>}
+      ['خطای سرور امروز',n(o.api_usage.today.error_requests),o.api_usage.today.error_requests>0],
+      ['خطا در ۲۴ ساعت',n(o.errors_24h),o.errors_24h>0]
+    ]}
+  ]:[];
+  return <GlassCard className="admin-health">
+    <div className="pb-card-head"><h2>وضعیت سرویس‌ها و سرور</h2><button className="pb-admin-jump" onClick={openLogs}>مشاهدهٔ لاگ‌ها ←</button></div>
+    {health.state}{overview.state}
+    <div className="admin-breakdown">
+     {groups.map(({title,Icon,rows})=><section key={title}>
+       <h3><Icon size={17}/>{title}</h3>
+       <dl>{rows.map(([key,value,alert])=><div key={String(key)}><dt>{key}</dt><dd data-alert={!!alert}><bdi>{value}</bdi></dd></div>)}</dl>
+     </section>)}
+    </div>
     <a className="text-sm text-[var(--accent-ink)] inline-block py-2" target="_blank" rel="noreferrer"
       href={location.pathname.replace(/\/$/,'')+'/tools'}>ابزارهای تکمیلی پلن، اعلان تلگرام و راهنما (ورود با کلید)</a>
   </GlassCard>

@@ -19,7 +19,6 @@ export function ConnectionsPage() {
     connections,
     saveChatroomSetup,
     session,
-    sendTelegramTest,
     setPage,
     showToast,
   } = usePatogh();
@@ -39,7 +38,6 @@ export function ConnectionsPage() {
   }, [session.isDemo, connections.chatroomId]);
   const [chatroomId, setChatroomId] = useState(connections.chatroomId);
   React.useEffect(() => setChatroomId(connections.chatroomId), [connections.chatroomId]);
-  const [tgHandle, setTgHandle] = useState(connections.telegramHandle);
   const [copiedMod, setCopiedMod] = useState(false);
   const copyModCmd = async () => {
     try { await navigator.clipboard.writeText('/mod PATOGHbot'); }
@@ -130,25 +128,7 @@ export function ConnectionsPage() {
               {connections.telegramConnected ? 'متصل' : 'ثبت‌نشده'}
             </StatusBadge>
           </div>
-        {session.isDemo ? <>
-          <div className="flex gap-2">
-            <PrivateInput
-              type="text"
-              value={tgHandle}
-              onChange={(e) => setTgHandle(e.target.value)}
-              placeholder="@username یا Chat ID"
-              dir="ltr"
-              className="glass-input flex-1 min-w-0 min-h-[38px] px-3 py-2 text-xs text-left"
-            />
-            <AmberButton
-              onClick={() => void sendTelegramTest(tgHandle)}
-              className="text-xs shrink-0"
-            >
-              <Send className="w-3.5 h-3.5" />
-              ارسال پیام تست
-            </AmberButton>
-          </div>
-        </> : <TelegramLink />}
+          {session.isDemo ? <GlassButton onClick={()=>setPage('telegram')}><Send size={15}/>پیش‌نمایش امکانات تلگرام</GlassButton> : <TelegramLink />}
         </GlassCard>
 
         {/* Step 4 */}

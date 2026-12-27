@@ -762,7 +762,10 @@ test('private management shell restores a verified session and reads back a new 
     await page.locator('.studio-gate button[type=submit]').click();
     await page.getByText('زمان کار سرور',{exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-    if(process.env.PB_SCREEN_DIR)await page.screenshot({path:process.env.PB_SCREEN_DIR+'/management-'+width+'.png'});
+    if(process.env.PB_SCREEN_DIR) {
+      await page.getByText(/ورود به پنل محرمانه/).waitFor({state:'hidden'});
+      await page.screenshot({path:process.env.PB_SCREEN_DIR+'/management-'+width+'.png'});
+    }
     await tab('دایرکتوری فارسی');
     const slug='fixture-'+crypto.randomUUID().slice(0,10);
     await page.getByPlaceholder('شناسهٔ کانال Kick').fill(slug);
@@ -788,6 +791,23 @@ test('private management shell restores a verified session and reads back a new 
     await tab('لاگ و سلامت');
     await page.getByLabel('نوع گزارش').selectOption('audit');
     await page.getByText('directory_add',{exact:true}).first().waitFor();
+    const ticket=db.prepare('INSERT INTO support_questions(question,created_at) VALUES(?,?)').run('سؤال آزمایشی',Date.now()).lastInsertRowid;
+    await page.reload();
+    await page.getByText('زمان کار سرور',{exact:true}).waitFor();
+    await page.locator('.pb-admin-jump').filter({hasText:'رسیدگی'}).click();
+    const draft=page.getByLabel('پاسخ به تیکت').first();
+    const send=page.getByRole('button',{name:'ثبت پاسخ'}).first();
+    await draft.fill('  ');
+    assert.ok(await send.isDisabled());
+    await draft.fill('پاسخ آزمایشی');
+    const endpoint='**/support/questions/'+ticket+'/answer';
+    await page.route(endpoint,r=>r.fulfill({status:500,json:{message:'خطای آزمایشی'}}),{times:1});
+    await send.click();
+    await page.getByText('خطای آزمایشی',{exact:true}).first().waitFor();
+    assert.equal(await draft.inputValue(),'پاسخ آزمایشی');
+    await send.click();
+    await page.getByText('پاسخ آزمایشی',{exact:true}).first().waitFor();
+    assert.equal(db.prepare('SELECT status FROM support_questions WHERE id=?').get(ticket).status,'answered');
     await page.getByRole('button',{name:'قفل و خروج'}).click();
     await page.getByPlaceholder('کلید مدیریت').waitFor();
     await page.reload();
@@ -828,6 +848,15 @@ test('raid destination opens official owner chat inside the page without crediti
     await page.getByText('۲۳ بیننده',{exact:true}).waitFor();
     await page.getByRole('button',{name:'بازی نمونه',exact:true}).waitFor();
     if(process.env.PB_SCREEN_DIR)await page.screenshot({path:process.env.PB_SCREEN_DIR+'/raids-'+width+'.png'});
+    const category=page.getByRole('button',{name:'بازی نمونه',exact:true});
+    await category.click();
+    assert.equal(await category.getAttribute('aria-pressed'),'true');
+    const rail=await page.locator('.raid-rail').boundingBox();
+    const grid=await page.locator('.raid-grid').boundingBox();
+    assert.ok(width>960?rail.x+rail.width<=grid.x:rail.y+rail.height<=grid.y);
+    assert.ok(grid.x>=0 && grid.x+grid.width<=width);
+    await page.getByLabel('جست‌وجوی پخش').fill('بدون نتیجه');
+    await page.getByRole('button',{name:'حذف فیلترها'}).click();
     await page.getByRole('button',{name:'انتخاب مقصد'}).click();
     await page.frameLocator('iframe[title="چت رسمی کانال برای رید"]').getByText('چت آزمایشی').waitFor();
     await page.getByText('/raid '+target,{exact:true}).waitFor();
@@ -1212,10 +1241,31 @@ test('mobile demo opens and leaves the mini app without contacting linked Telegr
   await page.evaluate(()=>document.fonts.ready);
   const header=await page.locator('.studio-bar h1').evaluate(h=>[h.scrollWidth-h.clientWidth,h.scrollHeight-h.clientHeight]);
   assert.ok(header.every(delta=>delta<=1), 'Title overflows by '+header.join(' × ')+'px');
+  await page.getByRole('button',{name:'فقط دونیت'}).click();
+  const limit=page.getByLabel('حداقل مبلغ اعلان به تومان');
+  await limit.fill('-1');
+  assert.ok(await page.getByRole('button',{name:'ثبت مبلغ'}).isDisabled());
+  await limit.fill('۵۰٬۰۰۰');
+  await page.getByRole('button',{name:'ثبت مبلغ'}).click();
+  assert.equal(await limit.inputValue(),'50000');
   await enter.click();
   await page.locator('.studio-mini header').waitFor();
   assert.equal(await page.getByText(/ارتباط قطع است/).count(),0);
   assert.equal(await page.getByRole('button',{name:/همگام‌سازی داده/}).count(),0);
+  const input=page.getByLabel('متن پیام چت');
+  await input.focus();
+  await page.setViewportSize({width:320,height:390});
+  await page.waitForSelector('.studio-mini[data-keyboard]');
+  const rect=await input.boundingBox();
+  assert.ok(rect.y>=0 && rect.y+rect.height<=390);
+  await input.blur();
+  await page.setViewportSize({width:320,height:720});
+  await page.getByRole('button',{name:'دستورهای سریع',exact:true}).click();
+  await page.keyboard.press('Escape');
+  for(const tab of ['استریم','دونیت‌ها','قرعه‌کشی','تنظیمات','اتاق کنترل']){
+    await page.locator('.studio-mini>nav').getByRole('button',{name:tab,exact:true}).click();
+    assert.ok(await page.locator('.studio-mini>main').evaluate(el=>el.scrollWidth<=el.clientWidth+1),tab);
+  }
   await page.getByRole('button',{name:'بازگشت به پنل'}).click();
   await enter.waitFor();
   assert.equal(telegramRequests,0);
@@ -1272,6 +1322,17 @@ test('signed mobile Telegram launches isolate two linked users, unlinked session
       await page.getByText('پیام آزمایشی '+id,{exact:true}).first().waitFor();
       assert.equal((await page.locator('body').innerText()).includes(String(other)),false);
     }
+    await page.locator('.studio-mini>nav').getByRole('button',{name:'تنظیمات'}).click();
+    await page.getByRole('button',{name:'فقط دونیت'}).click();
+    const limit=page.getByLabel('حداقل مبلغ اعلان به تومان');
+    await limit.fill(String(id));
+    await page.getByRole('button',{name:'ثبت مبلغ'}).click();
+    await page.getByText('تنظیمات تلگرام ذخیره شد.',{exact:true}).first().waitFor();
+    await page.waitForFunction(()=>document.querySelector('#tg-limit')?.disabled===false);
+    assert.equal(require('../server/channels').getSettings(id).telegram_preferences.minDonationAlert,id);
+    await page.reload();
+    await page.locator('.studio-mini>nav').getByRole('button',{name:'تنظیمات'}).click();
+    assert.equal(await limit.inputValue(),String(id));
     db.prepare('DELETE FROM telegram_links WHERE channel_id=?').run(id);
     await page.goto(origin+'/tg'+launch(id));
     await page.locator('.studio-mini [role=alert]').waitFor();
@@ -1411,4 +1472,50 @@ test('OBS v5 browser link verifies challenge, phone controls, drop warning, disc
   assert.equal(bridge.verify(-5502,url.split('=')[1]),false);
   bridge.rotate(id);
   assert.equal(bridge.verify(id,url.split('=')[1]),false);
+});
+
+test('Telegram dashboard rejects stale reads and waits for a new personal link', {timeout:35000},async t=>{
+  const app=express().use(express.json());
+  app.use('/app',express.static('public/app'));
+  const slug='fixture-'+crypto.randomUUID().slice(0,8);
+  let preferences={notifyDonations:true,minDonationAlert:20000},persist=false,linkedAt=1;
+  app.use('/api',(req,res)=>{
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug},account_connected:true,settings:{bot_mod_status:'verified'}});
+    if(req.path==='/telegram')return res.json({linked:true,personal_linked_at:linkedAt,preferences});
+    if(req.path==='/telegram/link')return res.json({issued_at:100,expires_at:600100,url:'https://t.me/example_invalid',bot_username:'example_invalid',code:'synthetic'});
+    if(req.path==='/telegram/preferences'){
+      const updated={...preferences,...req.body};
+      if(persist)preferences=updated;
+      return res.json({ok:true,preferences:updated});
+    }
+    res.json({items:[],widgets:[],counters:{},chat:[],status:{}});
+  });
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  page.setDefaultTimeout(8500);
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await page.goto(origin+'/app/#/telegram');
+  const input=page.getByLabel('حداقل مبلغ اعلان به تومان');
+  await input.fill('۵۰٬۰۰۰');
+  const save=page.getByRole('button',{name:'ثبت مبلغ'});
+  await save.click();
+  await page.locator('.tg-prefs [role=alert]').waitFor();
+  assert.equal(await input.inputValue(),'۵۰٬۰۰۰');
+  persist=true;
+  await save.click();
+  await page.waitForFunction(()=>document.querySelector('#tg-limit')?.value==='50000');
+  await page.reload();
+  assert.equal(await input.inputValue(),'50000');
+  await page.getByRole('button',{name:'اتصال دوباره'}).click();
+  const code=page.getByText('/start synthetic',{exact:true});
+  await code.waitFor();
+  await page.waitForResponse(r=>r.url()===origin+'/api/telegram');
+  assert.ok(await code.isVisible());
+  linkedAt=200;
+  await page.getByText('اتصال تأیید شد.',{exact:true}).waitFor();
+  assert.equal(await code.count(),0);
 });

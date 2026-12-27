@@ -1,227 +1,114 @@
-import {requestApi} from '../api/client';
-import { PrivateInput } from '../components/PrivateInput';
+import { useEffect, useState } from 'react';
+import { ArrowUpLeft, Copy, Send, Smartphone, Terminal } from 'lucide-react';
+import { requestApi } from '../api/client';
 import { TelegramLink } from '../components/TelegramLink';
-import React, { useState } from 'react';
-import { Bell, CheckCircle2, Copy, Send, Smartphone } from 'lucide-react';
+import { TelegramPreferences } from '../components/TelegramPreferences';
 import { usePatogh } from '../context/PatoghContext';
-import { formatToman } from '../utils/formatters';
-import { Bdi } from '../components/ui/Bdi';
-import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
-import { SwitchToggle } from '../components/ui/SwitchToggle';
+import { GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
+
+const commands = [
+  ['/status', 'وضعیت کانال'],
+  ['/live', 'پخش زنده'],
+  ['/stats', 'آمار استریم'],
+  ['/goal', 'هدف حمایت'],
+  ['/week', 'گزارش هفته'],
+  ['/queue', 'صف آهنگ'],
+  ['/musicpause', 'توقف آهنگ'],
+  ['/musicresume', 'ادامهٔ پخش'],
+  ['/skip', 'آهنگ بعدی'],
+];
 
 export function TelegramPage() {
-  const {
-    telegramConfig,
-    updateTelegramConfig,
-    session,
-    sendTelegramTest,
-    setPage,
-
-    showToast,
-  } = usePatogh();
-
-  const [handleInput, setHandleInput] = useState(telegramConfig.handle);
-  const [miniAppUrl,launch]=useState('');
-  React.useEffect(()=>{
-    if(session.isDemo)return;
-    void requestApi<{url:string}>('/api/telegram/launch').then(r=>{
-      if(r.ok && r.data?.url?.startsWith('https://t.me/'))launch(r.data.url);
+  const { telegramConfig, session, setPage, showToast } = usePatogh();
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (session.isDemo) return;
+    let active = true;
+    void requestApi<{ url: string }>('/api/telegram/launch').then((r) => {
+      if (active && r.ok && r.data?.url?.startsWith('https://t.me/')) setUrl(r.data.url);
     });
-  },[session.isDemo]);
-  const handleCopyMiniApp = async () => {
+    return () => {
+      active = false;
+    };
+  }, [session.isDemo]);
+  const copy = async (value: string) => {
     try {
-      await navigator.clipboard.writeText(miniAppUrl);
-      showToast('لینک مستقیم مینی‌اپ تلگرام کپی شد.', 'success');
+      await navigator.clipboard.writeText(value);
+      showToast('کپی شد.', 'success');
     } catch {
-      showToast('امکان کپی خودکار نبود.', 'error');
+      showToast('کپی خودکار انجام نشد. متن را دستی کپی کنید.', 'error');
     }
   };
-
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
-      <GlassCard className="lg:col-span-6 space-y-4">
+    <div className="tg-hub">
+      <GlassCard className="tg-connect">
         <div className="pb-card-head">
-          <h2><Send className="w-4 h-4" />اتصال به ربات تلگرام</h2>
-          {telegramConfig.connected && (
-            <StatusBadge tone="success"><CheckCircle2 className="w-3.5 h-3.5" />متصل</StatusBadge>
+          <h2>
+            <Send size={18} />
+            اتصال تلگرام
+          </h2>
+          {session.isDemo ? (
+            <StatusBadge>پیش‌نمایش</StatusBadge>
+          ) : (
+            session.role !== 'moderator' && (
+              <StatusBadge tone={telegramConfig.connected ? 'success' : 'accent'}>
+                {telegramConfig.connected ? 'متصل' : 'اتصال لازم است'}
+              </StatusBadge>
+            )
           )}
         </div>
-
-        {session.isDemo ? <>
-        <ol className="space-y-2 text-xs text-[var(--text-secondary)] leading-6">
-          <li>
-            ۱. در تلگرام <a className="text-[var(--accent-ink)] font-bold" href="https://t.me/PatoghKickBot">ربات پاتوق‌بات</a>{' '}
-            را باز کنید و دکمه‌ی <Bdi mono>/start</Bdi> را بزنید.
-          </li>
-          <li>۲. آیدی تلگرام یا شناسه‌ی عددی خود را در کادر زیر وارد و تست کنید.</li>
-        </ol>
-
-        <div className="flex gap-2">
-          <PrivateInput
-            type="text"
-            dir="ltr"
-            value={handleInput}
-            onChange={(e) => setHandleInput(e.target.value)}
-            placeholder="@username or chat_id"
-            className="glass-input flex-1 min-w-0 min-h-[38px] px-3.5 py-2 text-xs sm:text-sm text-left"
-          />
-          <AmberButton onClick={() => void sendTelegramTest(handleInput)} className="shrink-0">
-            ارسال پیام تست
-          </AmberButton>
-        </div>
-
-        </> : <TelegramLink />}
-        <div className="glass-panel p-4 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <div className="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5">
-                <Smartphone className="w-4 h-4 text-[var(--accent-ink)]" />
-                مینی‌اپ تلگرام (نمایش موبایلی)
-              </div>
-              <p className="text-[11px] text-[var(--text-secondary)]">
-                مدیریت سریع اتاق کنترل، چت زنده، دونیت‌ها و قرعه‌کشی از داخل گوشی
-              </p>
-            </div>
-            {session.isDemo ? (
-              <GlassButton onClick={() => setPage('miniapp')}>پیش‌نمایش مینی‌اپ</GlassButton>
-            ) : miniAppUrl?<a className="glass-btn min-h-[38px] px-3.5 py-2 rounded-full text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap" rel="noreferrer" href={miniAppUrl}>باز کردن مینی‌اپ در تلگرام</a>:<span>از منوی ربات، اتاق کنترل را باز کنید.</span>}
-          </div>
-
-          {!session.isDemo && miniAppUrl && <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-subtle)]">
-            <input
-              type="text"
-              aria-label="لینک مینی‌اپ"
-              readOnly
-              dir="ltr"
-              value={miniAppUrl}
-              className="glass-input flex-1 min-w-0 min-h-[38px] px-3 py-1.5 text-[11px] text-left font-mono"
-            />
-            <GlassButton disabled={!miniAppUrl} onClick={() => void handleCopyMiniApp()} className="shrink-0">
-              <Copy className="w-3.5 h-3.5" />
-              کپی لینک
+        {session.isDemo ? (
+          <p>
+            بعد از ورود به پنل، کد یک‌بارمصرف بگیر و در تلگرام روی Start بزن. در پیش‌نمایش هیچ پیامی ارسال
+            نمی‌شود.
+          </p>
+        ) : (
+          <TelegramLink />
+        )}
+        <div className="tg-launch">
+          <Smartphone size={30} />
+          <h3>اتاق کنترل روی گوشی</h3>
+          <p>از داخل تلگرام به چت جواب بده، عنوان پخش رو عوض کن و قرعه‌کشی رو اجرا کن.</p>
+          {session.isDemo ? (
+            <GlassButton onClick={() => setPage('miniapp')}>
+              پیش‌نمایش مینی‌اپ <ArrowUpLeft size={17} />
             </GlassButton>
-          </div>}
-        </div>
-
-        {/* Bot Quick Commands in Telegram */}
-        <div className="glass-panel px-4 py-3 flex items-center justify-between gap-3 text-xs">
-          <div>
-            <div className="font-bold text-[var(--text-primary)]">
-              دستورهای سریع مدیریتی در چت ربات تلگرام
+          ) : url ? (
+            <div className="flex flex-wrap gap-2">
+              <a className="amber-cta" href={url} rel="noreferrer" target="_blank">
+                باز کردن مینی‌اپ <ArrowUpLeft size={17} />
+              </a>
+              <GlassButton onClick={() => void copy(url)}>
+                <Copy size={15} />
+                کپی لینک
+              </GlassButton>
             </div>
-            <div className="text-[11px] text-[var(--text-muted)]">
-              اجازه به دستورهای <Bdi mono>/status</Bdi>، <Bdi mono>/queue</Bdi>، <Bdi mono>/skip</Bdi>، <Bdi mono>/musicpause</Bdi>، <Bdi mono>/musicresume</Bdi> و ارسال پیام به چت کانال
-            </div>
-          </div>
-          <SwitchToggle
-            checked={Boolean(telegramConfig.allowBotQuickCommands)}
-            onChange={() =>
-              updateTelegramConfig({
-                allowBotQuickCommands: !telegramConfig.allowBotQuickCommands,
-              })
-            }
-            label="دستورهای سریع تلگرام"
-          />
+          ) : (
+            <p>از منوی ربات، اتاق کنترل را باز کنید.</p>
+          )}
         </div>
       </GlassCard>
-
-      <GlassCard className="lg:col-span-6 space-y-4">
+      <TelegramPreferences key={session.channel} />
+      <GlassCard className="tg-commands">
         <div className="pb-card-head">
-          <h2><Bell className="w-4 h-4" />تنظیمات دقیق اعلان‌های تلگرام</h2>
+          <h2>
+            <Terminal size={18} />
+            دستورهای ربات
+          </h2>
         </div>
-
-        <div className="space-y-3 text-xs">
-          <div className="glass-panel px-4 py-3 flex items-center justify-between gap-3">
-            <div>
-              <div className="font-bold text-[var(--text-primary)]">اعلان شروع استریم</div>
-              <div className="text-[11px] text-[var(--text-muted)]">
-                ارسال پیام خودکار هنگام آنلاین شدن کانال
-              </div>
-            </div>
-            <SwitchToggle
-              checked={telegramConfig.notifyStreamStart}
-              onChange={() =>
-                updateTelegramConfig({ notifyStreamStart: !telegramConfig.notifyStreamStart })
-              }
-              label="اعلان شروع استریم"
-            />
-          </div>
-
-          <div className="glass-panel px-4 py-3 flex items-center justify-between gap-3">
-            <div>
-              <div className="font-bold text-[var(--text-primary)]">گزارش خلاصه پایان استریم</div>
-              <div className="text-[11px] text-[var(--text-muted)]">
-                ارسال مدت پخش، اوج بیننده و جمع دونیت پس از آفلاین شدن
-              </div>
-            </div>
-            <SwitchToggle
-              checked={Boolean(telegramConfig.notifyStreamOffline)}
-              onChange={() =>
-                updateTelegramConfig({ notifyStreamOffline: !telegramConfig.notifyStreamOffline })
-              }
-              label="گزارش پایان استریم"
-            />
-          </div>
-
-          <div className="glass-panel px-4 py-3 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="font-bold text-[var(--text-primary)]">گزارش لحظه‌ای دونیت‌ها</div>
-                <div className="text-[11px] text-[var(--text-muted)]">
-                  ارسال مبلغ و پیام دونیت دونوفا و ریمیت
-                </div>
-              </div>
-              <SwitchToggle
-                checked={telegramConfig.notifyDonations}
-                onChange={() =>
-                  updateTelegramConfig({ notifyDonations: !telegramConfig.notifyDonations })
-                }
-                label="گزارش دونیت"
-              />
-            </div>
-
-            {telegramConfig.notifyDonations && (
-              <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] text-[var(--text-secondary)]">
-                  حداقل مبلغ دونیت برای اعلان فوری:
-                </span>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    step={10000}
-                    defaultValue={telegramConfig.minDonationAlert ?? 20000}
-                    onBlur={(e) =>
-                      updateTelegramConfig({
-                        minDonationAlert: Math.max(0, Number(e.target.value) || 0),
-                      })
-                    }
-                    className="glass-input w-28 min-h-[38px] px-2.5 py-1 text-xs tabular-nums"
-                  />
-                  <span className="text-[11px] text-[var(--accent-ink)] font-semibold">
-                    ({formatToman(telegramConfig.minDonationAlert ?? 20000)})
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="glass-panel px-4 py-3 flex items-center justify-between gap-3">
-            <div>
-              <div className="font-bold text-[var(--text-primary)]">هشدار گزارش باگ (!باگ)</div>
-              <div className="text-[11px] text-[var(--text-muted)]">
-                اطلاع فوری هنگام ثبت گزارش مشکل توسط بیننده‌ها
-              </div>
-            </div>
-            <SwitchToggle
-              checked={telegramConfig.notifyBugReports !== false}
-              onChange={() =>
-                updateTelegramConfig({ notifyBugReports: telegramConfig.notifyBugReports === false })
-              }
-              label="اعلان گزارش باگ"
-            />
-          </div>
-
+        <p>
+          {telegramConfig.allowBotQuickCommands === false
+            ? 'دستورهای سریع خاموش‌اند.'
+            : 'برای کپی، روی دستور بزن و در چت ربات بفرست.'}
+        </p>
+        <div className="tg-list">
+          {commands.map(([cmd, title]) => (
+            <button type="button" key={cmd} onClick={() => void copy(cmd)} aria-label={'کپی ' + cmd}>
+              <span>{title}</span>
+              <code dir="ltr">{cmd}</code>
+              <Copy size={14} />
+            </button>
+          ))}
         </div>
       </GlassCard>
     </div>
