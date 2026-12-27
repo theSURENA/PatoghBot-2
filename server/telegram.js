@@ -548,7 +548,7 @@ async function handle(chatId, text, meta = {}) {
         if (!r.ok) return send(chatId, r.message);
         realtime.publish(id, 'songs', songs.view(id));
         return send(chatId, r.now_playing
-          ? `در حال پخش: ${r.song.title}`
+          ? `انتخاب اول صف: ${r.song.title}`
           : `به صف آهنگ اضافه شد (جایگاه ${r.position}): ${r.song.title}`);
       }
       case '/skip':

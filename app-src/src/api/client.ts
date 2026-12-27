@@ -67,7 +67,7 @@ async function performRequest<T>(
   options: RequestInit = {}
 ): Promise<ApiResult<T>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), options.body instanceof Blob ? 180000 : 20000);
 
   try {
     const hasBody = options.body !== undefined && options.body !== null;

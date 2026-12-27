@@ -2165,13 +2165,63 @@ function requireSongs(req) {
 }
 const publishSongs = (id) => realtime.publish(id, 'songs', songs.view(id));
 
+const library = require('./music-library');
+const uploadLimit = rateLimit({ windowMs: 60000, max: 12, key: req => req.channel.id });
+api.use('/songs/library', requireOwner, (req,res,next)=>{
+  requireSongs(req);
+  res.set('Cache-Control','private, no-store');
+  next();
+});
+api.get('/songs/library',(req,res)=>{
+  res.json({files:library.files(req.channel.id),lists:library.lists(req.channel.id)});
+});
+const readAudio=express.raw({type:'application/octet-stream',limit:'15mb',inflate:false});
+api.post('/songs/library/files',uploadLimit,(req,res,next)=>{
+  readAudio(req,res,err=>{
+    if(!err)return next();
+    next(err.type==='entity.too.large'?httpError(413,'حجم فایل باید حداکثر ۱۵ مگابایت باشد.'):httpError(400,'دریافت فایل انجام نشد.'));
+  });
+},(req,res)=>{
+  let meta;
+  try { meta=JSON.parse(decodeURIComponent(req.get('X-Music-Metadata')||'')); }
+  catch { throw httpError(400,'اطلاعات فایل ناقص است.'); }
+  const item=library.saveFile(req.channel.id,meta||{},req.body);
+  res.json({ok:true,item});
+});
+api.delete('/songs/library/files/:key',(req,res)=>{
+  library.removeFile(req.channel.id,req.params.key);
+  res.json({ok:true});
+});
+api.post('/songs/library/playlists',(req,res)=>{
+  const id=library.edit(req.channel.id,req.body||{});
+  res.json({ok:true,id});
+});
+api.post('/songs/library/queue',(req,res)=>{
+  const id=req.channel.id;
+  const inserted=songs.enqueuePlaylist(id,Number(req.body?.id)||0,req.body?.revision,actorOf(req).actor);
+  publishSongs(id);
+  res.json({ok:true,inserted,view:songs.view(id)});
+});
+// Private media is only available to the authenticated channel during its turn.
+// Express handles range requests so seeking doesn't read the whole file into memory.
+api.get('/songs/media/:key',(req,res)=>{
+  requireSongs(req);
+  const key=req.params.key,id=req.channel.id;
+  const current=songs.currentOf(id);
+  if(!library.local(key)||current?.audio_id!==key)throw httpError(404,'قطعهٔ فعلی در دسترس نیست.');
+  const item=library.file(id,key);
+  if(!item)throw httpError(404,'فایل پیدا نشد.');
+  res.set({'Content-Security-Policy':"default-src 'none'; sandbox",'Content-Type':item.mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'});
+  res.sendFile(key,{root:library.directory,cacheControl:false});
+});
+
 api.get('/songs', (req, res) => res.json(songs.view(req.channel.id)));
 
 api.post('/songs/search', songSearchLimit, wrap(async (req, res) => {
   requireSongs(req);
   const query = str(req.body.query, 150);
   if (!query) throw httpError(400, 'نام آهنگ را بنویس');
-  const found = await songs.searchAudio(query,getSettings(req.channel.id).song.max_duration_sec);
+  const found = await songs.searchAudio(query,getSettings(req.channel.id).song.max_duration_sec,undefined,req.channel.id);
   if (!found.ok) throw httpError(422,found.message);
   res.json({ ok: true, items: found.items });
 }));
@@ -2237,7 +2287,7 @@ api.post('/songs/:id/audio',wrap(async(req,res)=>{
   requireSongs(req);
   const id=req.channel.id, current=songs.currentOf(id);
   if (!current || current.audio_id || current.id!==Number(req.params.id)) throw httpError(409,'آهنگ فعلی تغییر کرده است.');
-  const found=await songs.searchAudio(current.title,getSettings(id).song.max_duration_sec);
+  const found=await songs.searchAudio(current.title,getSettings(id).song.max_duration_sec,undefined,id);
   if(!found.ok) throw httpError(422,found.message);
   const item=found.items[0];
   if(!db.prepare("UPDATE songs SET audio_id=?,title=?,duration_sec=?,channel_title=? WHERE channel_id=? AND id=? AND status='playing' AND audio_id IS NULL")

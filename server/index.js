@@ -26,7 +26,7 @@ app.use((req, res, next) => {
   const styleSrc = (isWidgetPage || isAppPage) ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
   const fontSrc = (isWidgetPage || isAppPage) ? "font-src 'self' data: https://fonts.gstatic.com" : "font-src 'self'";
   const chatFrame = isAppPage ? "frame-src 'self' https://kick.com; " : '';
-  const mediaSrc = isAppPage ? "media-src 'self' https:; " : isWidgetPage ? "media-src 'self' https: data:; " : '';
+  const mediaSrc = isAppPage ? "media-src 'self' https: blob:; " : isWidgetPage ? "media-src 'self' https: data:; " : '';
   res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}${chatFrame}base-uri 'self'; form-action 'self'`);
   next();
 });

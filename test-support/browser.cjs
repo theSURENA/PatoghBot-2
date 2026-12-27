@@ -655,8 +655,20 @@ test('song requests persist across reload, site player advances on audio end and
   await upcoming.first().getByText('آهنگ سوم',{exact:true}).waitFor();
   await page.getByLabel('حذف از صف').first().click();
   await page.getByText('آهنگ سوم',{exact:true}).first().waitFor({state:'hidden'});
+  // Explicitly exercise browser autoplay denial. With autoplay allowed the
+  // new player starts immediately and the manual button disappears.
+  await page.addInitScript(()=>{
+    const play=HTMLMediaElement.prototype.play;
+    addEventListener('click',()=>{window.allowPlayback=true},{capture:true});
+    HTMLMediaElement.prototype.play=function(){
+      if(!window.allowPlayback)
+        return Promise.reject(new DOMException('User action required','NotAllowedError'));
+      return play.call(this);
+    };
+  });
   await page.reload();
   await page.getByText('آهنگ دوم',{exact:true}).waitFor();
+  await page.getByText(/برای اجازهٔ مرورگر/).waitFor();
   await page.getByText('شروع پخش',{exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('audio')?.currentTime>0);
   await page.getByRole('button',{name:'مکث',exact:true}).click();
@@ -1518,4 +1530,77 @@ test('Telegram dashboard rejects stale reads and waits for a new personal link',
   linkedAt=200;
   await page.getByText('اتصال تأیید شد.',{exact:true}).waitFor();
   assert.equal(await code.count(),0);
+});
+
+test('music playback by title survives navigation and a saved playlist survives reload', {timeout:45000}, async t=>{
+  const id=-50302,slug='fixture_silent_audio';
+  db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)').run(id,slug,slug,'fixture',Date.now());
+  require('../server/channels').updateSettings(id,{bot_mod_status:'verified',song:{mode:'site'}});
+  const app=express();
+  app.use('/app',express.static('public/app'));
+  app.use(express.json());
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/songs')||req.path==='/me')return next();
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  app.use((err,req,res,next)=>res.status(err.httpStatus||err.status||500).json({message:err.message}));
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  const page=await context.newPage();
+  page.setDefaultTimeout(7500);
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await context.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await page.goto(origin+'/app/#/songs');
+  await page.getByRole('button',{name:/فایل‌های من/}).click();
+  const bytes=8000*30,buffer=Buffer.alloc(44+bytes,128);
+  buffer.write('RIFF',0);buffer.writeUInt32LE(bytes+36,4);buffer.write('WAVEfmt ',8);
+  buffer.writeUInt32LE(16,16);buffer.writeUInt16LE(1,20);buffer.writeUInt16LE(1,22);
+  buffer.writeUInt32LE(8000,24);buffer.writeUInt32LE(8000,28);buffer.writeUInt16LE(1,32);
+  buffer.writeUInt16LE(8,34);buffer.write('data',36);buffer.writeUInt32LE(bytes,40);
+  await page.locator('.music-upload input').setInputFiles({name:'قطعه آزمایشی.wav',mimeType:'audio/wav',buffer});
+  await page.getByRole('button',{name:'ثبت فایل'}).click();
+  await page.getByRole('button',{name:'حذف فایل'}).waitFor();
+  const query=page.getByLabel('نام آهنگ یا نام خواننده');
+  await query.fill('قطعه آزمايشي');
+  await query.press('Enter');
+  const playing=()=>page.waitForFunction(()=>[...document.querySelectorAll('audio')].some(a=>a.currentSrc.includes('/songs/media/')&&!a.paused&&a.currentTime>0));
+  await playing();
+  const url=origin+'/api/songs/media/'+require('../server/songs').currentOf(id).audio_id;
+  const partial=await page.request.get(url,{headers:{Range:'bytes=0-43'}});
+  assert.equal(partial.status(),206);
+  assert.deepEqual(await partial.body(),buffer.subarray(0,44));
+  const other=await page.context().newPage();
+  other.setDefaultTimeout(7500);
+  await other.goto(origin+'/app/#/songs');
+  await other.getByText('پخش در تب دیگر',{exact:true}).waitFor();
+  assert.equal(await other.locator('audio[src]').count(),0);
+  await other.close();
+  await page.getByRole('button',{name:/پلی‌لیست‌ها/}).click();
+  await page.getByLabel('نام پلی‌لیست').fill('شروع استریم');
+  await page.locator('.music-body form button').click();
+  await page.getByRole('button',{name:'افزودن به فهرست'}).click();
+  const enqueue=page.getByRole('button',{name:'افزودن پلی‌لیست به صف'});
+  await enqueue.waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  const audio=await page.locator('audio[src*="/songs/media/"]').elementHandle();
+  await page.evaluate(()=>location.hash='/telegram');
+  await query.waitFor({state:'detached'});
+  assert.equal(await audio.evaluate(a=>a.isConnected&&!a.paused),true);
+  await page.evaluate(()=>location.hash='/songs');
+  await page.getByRole('button',{name:'آهنگ بعدی'}).click();
+  await page.locator('audio[src*="/songs/media/"]').waitFor({state:'detached'});
+  await page.reload();
+  await page.getByRole('button',{name:/پلی‌لیست‌ها/}).click();
+  await enqueue.click();
+  await playing();
+  assert.equal(require('../server/songs').currentOf(id).source,'playlist');
+  await page.locator('audio[src*="/songs/media/"]').evaluate(a=>{a.currentTime=a.duration-0.15});
+  await page.locator('audio[src*="/songs/media/"]').waitFor({state:'detached'});
+  assert.equal(require('../server/songs').currentOf(id),null);
+  assert.equal((await page.request.get(url)).status(),404);
 });

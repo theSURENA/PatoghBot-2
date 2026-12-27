@@ -1,15 +1,6 @@
-// YouTube song queue engine (batch 12).
-//
-// The server is the source of truth: queue rows in `songs`, playback
-// state in `song_state`. Players (OBS Browser Source page or the site
-// player) poll state, claim playback with a heartbeat, and ack track
-// end/skip. Exactly one player holds the claim at a time — a second
-// player is told it is on standby, so audio never doubles.
-//
-// Honesty rule: a request is queued only after YouTube really
-// answered with a video. Search failure = a clear Persian message,
-// never a fake queue entry.
-
+// Shared queue for chat, the dashboard, Telegram and saved playlists.
+// Server-owned metadata only. One site player holds a renewable lease.
+const library = require('./music-library');
 const db = require('./db');
 const youtube = require('./youtube');
 const { getSettings, isFeatureEnabled } = require('./channels');
@@ -97,7 +88,7 @@ function view(channelId) {
   };
 }
 
-// Add a resolved YouTube item. Returns { ok, song, position } or
+// Add a resolved audio item. Returns { ok, song, position } or
 // { ok:false, message } with a chat-ready Persian reason.
 function addResolved(channelId, item, requestedBy, { source = 'chat', bypassLimits = false } = {}) {
   const settings = getSettings(channelId);
@@ -149,33 +140,54 @@ function addResolved(channelId, item, requestedBy, { source = 'chat', bypassLimi
     maxPos + 1, source, Date.now(),
   );
   const song = db.prepare(`SELECT ${SONG_COLUMNS} FROM songs WHERE id = ?`).get(info.lastInsertRowid);
+  // Stop leaves an empty, paused queue. The next fresh request may start it,
+  // but a request behind an intentionally paused track must never resume it.
+  if (!active.length) db.prepare('UPDATE song_state SET paused=0 WHERE channel_id=?').run(channelId);
   const current = ensureCurrent(channelId, settings);
   const position = current && current.id === song.id
     ? 0
     : queueOf(channelId).filter((s) => s.status === 'queued').findIndex((s) => s.id === song.id) + 1;
-  return { ok: true, song, position, now_playing: position === 0 };
+  return { ok: true, song: position === 0 ? current : song, position, now_playing: position === 0 };
 }
 
-// Relevance: a queued song must actually match what was asked for.
-// Audius ranking alone returned unrelated tracks (and Persian titles
-// often live there under Latin names), so identification goes through
-// YouTube's first relevant result first, then the playable audio must
-// score against that title. No confident match = honest error, never
-// a wrong song in the queue.
+// Rank titles and artist names together. A partial title can be useful,
+// but an unrelated one-token overlap on a multi-word request cannot win.
 const PENALTY = ['remix', 'ریمیکس', 'cover', 'کاور', 'live', 'زنده', 'karaoke', 'کارائوکه', 'slowed', 'reverb', 'nightcore', 'sped up', 'instrumental', 'بیکلام', 'بی کلام', 'mix', 'میکس', 'loop'];
-function relevance(query, item) {
-  const q = youtube.normalize(query);
-  const title = youtube.normalize(item.title);
-  const artist = youtube.normalize(item.channel_title);
-  if (!q || !title) return 0;
-  const tokens = [...new Set(q.split(' ').filter((t) => t.length > 1))];
-  if (!tokens.length) return 0;
-  const inTitle = tokens.filter((t) => title.includes(t)).length;
-  const inArtist = tokens.filter((t) => artist.includes(t)).length;
-  let score = (inTitle / tokens.length) * 100 + (inArtist / tokens.length) * 30;
-  if (title.includes(q)) score += 40;
-  for (const term of PENALTY) if (title.includes(term) && !q.includes(term)) score -= 25;
-  return Math.round(score);
+function clean(value){
+  return youtube.normalize(String(value||'').normalize('NFKC').replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16)))
+    .replace(/\b(official|lyrics?|video|audio|hd|4k)\b/g,' ').replace(/\s+/g,' ').trim();
+}
+function near(a,b){
+  if(Math.min(a.length,b.length)<4||Math.abs(a.length-b.length)>1)return false;
+  if(a.length>b.length)return near(b,a);
+  let i=0;
+  while(i<a.length&&a[i]===b[i])i++;
+  if(a.length!==b.length)return a.slice(i)===b.slice(i+1);
+  return a.slice(i+1)===b.slice(i+1) ||
+    (a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2));
+}
+function relevance(query,item){
+  const q=clean(query), title=clean(item.title), artist=clean(item.channel_title);
+  if(!q||!title)return 0;
+  const tokens=[...new Set(q.split(' '))], words=[...new Set((title+' '+artist).trim().split(' '))];
+  const joined=title+' '+artist, reversed=artist+' '+title;
+  const flat=x=>x.replaceAll(' ','');
+  const exact=flat(title)===flat(q)||flat(joined)===flat(q)||flat(reversed)===flat(q);
+  const matched=tokens.filter(t=>words.includes(t)).length;
+  const close=tokens.filter(t=>!words.includes(t)&&words.some(w=>near(t,w))).length;
+  let score=exact?150:Math.round(100*(matched+0.78*close)/tokens.length);
+  if(!exact && matched+close<Math.ceil(tokens.length*0.7))return 0;
+  if(title===q)score+=30;
+  else if(title.includes(q))score+=15;
+  if(artist===q)score+=8;
+  if(!exact)for(const term of PENALTY){
+    if((' '+title+' ').includes(' '+term+' ')&&!(' '+q+' ').includes(' '+term+' '))score-=12;
+  }
+  return score;
+}
+function ranked(term,items){
+  return items.map(item=>({...item,score:relevance(term,item)})).filter(item=>item.score>=65)
+    .sort((a,b)=>b.score-a.score);
 }
 async function audiusSearch(term, maxSeconds, fetchImpl) {
   const url = new URL('https://api.audius.co/v1/tracks/search');
@@ -188,7 +200,7 @@ async function audiusSearch(term, maxSeconds, fetchImpl) {
     && /^[a-zA-Z0-9_-]{3,40}$/.test(t.id || '') && t.title && t.duration > 0 && t.duration <= maxSeconds)
     .map((t) => ({ audio_id: t.id, title: String(t.title).slice(0, 200), duration_sec: Math.round(t.duration), channel_title: t.user?.name || '' }));
 }
-async function searchAudio(query, maxSeconds, fetchImpl = globalThis.fetch) {
+async function searchAudio(query, maxSeconds, fetchImpl = globalThis.fetch, channelId) {
   let term = String(query || '').trim().slice(0, 200);
   if (!term) return { ok: false, message: 'نام آهنگ را وارد کنید.' };
   const video = /^https?:/.test(term) && youtube.parseVideoId(term);
@@ -197,54 +209,78 @@ async function searchAudio(query, maxSeconds, fetchImpl = globalThis.fetch) {
     if (!info?.item?.title) return { ok: false, message: 'عنوان پیدا نشد. نام آهنگ را وارد کنید.' };
     term = info.item.title;
   }
-  let identified = '';
-  if (!video) {
-    const yt = await youtube.search(term, { fetchImpl, maxDurationSec: maxSeconds, limit: 5 }).catch(() => null);
-    if (yt?.ok && yt.items?.length) identified = [yt.items[0].title, yt.items[0].channel_title].filter(Boolean).join(' ');
-  }
-  try {
-    const seen = new Map();
-    for (const q of [identified, term].filter(Boolean)) {
-      for (const item of await audiusSearch(q, maxSeconds, fetchImpl)) {
-        if (!seen.has(item.audio_id)) seen.set(item.audio_id, item);
-      }
-      if (seen.size && q === identified) break;
+  const own=channelId ? library.files(channelId).filter(t=>t.duration_sec<=maxSeconds) : [];
+  const local=ranked(term,own);
+  if(local.length)return {ok:true,items:local};
+  // Always try the actual text before any title identification. An empty
+  // or irrelevant search is different from a provider outage.
+  let tracks;
+  try { tracks=await audiusSearch(term,maxSeconds,fetchImpl); }
+  catch { return {ok:false,message:'ارتباط با سرویس صوتی برقرار نشد. صف تغییر نکرد.'}; }
+  const first=ranked(term,tracks);
+  if(first.length)return {ok:true,items:first};
+  if(!video){
+    const yt=await youtube.search(term,{fetchImpl,maxDurationSec:maxSeconds,limit:5}).catch(()=>null);
+    const match=yt?.ok && yt.items?.find(t=>relevance(term,t)>=65);
+    const identified=match && clean(match.title);
+    if(identified&&identified!==clean(term)){
+      const retry=await audiusSearch(identified,maxSeconds,fetchImpl).catch(()=>[]);
+      const results=ranked(term,retry);
+      if(results.length)return {ok:true,items:results};
     }
-    const scored = [...seen.values()]
-      .map((item) => ({ ...item, score: Math.max(relevance(term, item), identified ? relevance(identified, item) : 0) }))
-      .sort((a, b) => b.score - a.score);
-    const confident = scored.filter((item) => item.score >= 50);
-    if (confident.length) return { ok: true, items: confident, identified: identified || null };
-    if (scored.length) return { ok: false, message: identified
-      ? `«${identified}» پیدا شد ولی نسخهٔ صوتی مطمئنی از آن نبود؛ آهنگ اشتباه وارد صف نشد. نام خواننده را هم بنویسید.`
-      : 'نسخهٔ مطمئنی از این آهنگ پیدا نشد؛ آهنگ اشتباه وارد صف نشد. نام خواننده را هم بنویسید.' };
-    return { ok: false, message: 'نسخه صوتی قابل پخش در محدودهٔ زمانی کانال پیدا نشد.' };
-  } catch { return { ok: false, message: 'ارتباط با سرویس صوتی برقرار نشد. صف تغییر نکرد.' }; }
+  }
+  return {ok:false,message:tracks.length?
+    'نسخهٔ مطمئنی پیدا نشد. آهنگ اشتباه وارد صف نشد. نام خواننده را هم بنویسید.':
+    'نسخهٔ صوتی قابل پخش در محدودهٔ زمانی کانال پیدا نشد.'};
 }
 
 async function requestSong(channelId, query, requestedBy, { source = 'chat', bypassLimits = false, fetchImpl } = {}) {
   const settings = getSettings(channelId);
   if (!isFeatureEnabled(settings, 'song_queue')) return { ok: false, message: 'صف آهنگ در این کانال غیرفعال است.' };
-  const found = await searchAudio(query, settings.song.max_duration_sec, fetchImpl);
+  const found = await searchAudio(query, settings.song.max_duration_sec, fetchImpl, channelId);
   if (!found.ok) return found;
-  return addResolved(channelId, found.items[0], requestedBy, { source, bypassLimits });
+  const item=found.items[0];
+  return addResolved(channelId, item, requestedBy, { source, bypassLimits });
 }
 
 // Site search lets the streamer pick the exact result; the pick is
 // re-verified against the audio service, never trusted from the client.
 async function addByAudioId(channelId, audioId, requestedBy, { fetchImpl = globalThis.fetch } = {}) {
   if (!/^[a-zA-Z0-9_-]{3,40}$/.test(String(audioId || ''))) return { ok: false, message: 'شناسه آهنگ معتبر نیست.' };
+  if(library.local(audioId)){
+    const item=library.file(channelId,audioId);
+    return item ? addResolved(channelId,item,requestedBy,{source:'dashboard',bypassLimits:true})
+      : {ok:false,message:'فایل آهنگ در این کانال پیدا نشد.'};
+  }
   try {
     const res = await fetchImpl(`https://api.audius.co/v1/tracks/${encodeURIComponent(audioId)}?app_name=Patogh`,
       { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw Error('audius');
     const { data: t } = await res.json();
-    if (!t?.is_streamable || t.is_stream_gated || t.is_unlisted || t.is_delete || !t.title || !(t.duration > 0))
+    if (t?.id!==audioId || !t.is_streamable || t.is_stream_gated || t.is_unlisted || t.is_delete || !t.title || !(t.duration > 0))
       return { ok: false, message: 'این نسخه قابل پخش نیست.' };
     return addResolved(channelId,
       { audio_id: t.id, title: String(t.title).slice(0, 200), duration_sec: Math.round(t.duration), channel_title: t.user?.name || '' },
       requestedBy, { source: 'dashboard', bypassLimits: true });
   } catch { return { ok: false, message: 'ارتباط با سرویس صوتی برقرار نشد. صف تغییر نکرد.' }; }
+}
+
+function enqueuePlaylist(id,key,revision,requestedBy){
+  const {httpError}=require('./errors');
+  const playlist=library.list(id,key);
+  if(playlist.revision!==revision)throw httpError(409,'فهرست تغییر کرده است. دوباره بررسی کنید.');
+  const active=queueOf(id);
+  const items=playlist.items.filter(item=>!active.some(t=>t.audio_id===item.audio_id));
+  if(!items.length)throw httpError(409,'فهرست خالی است یا همهٔ آهنگ‌ها در صف هستند.');
+  const cfg=getSettings(id).song;
+  if(items.length+active.length>cfg.queue_cap)throw httpError(409,'ظرفیت صف برای کل پلی‌لیست کافی نیست.');
+  if(items.some(t=>t.duration_sec>cfg.max_duration_sec || (library.local(t.audio_id)&&!library.file(id,t.audio_id))))
+    throw httpError(422,'زمان یا دسترسی یکی از قطعه‌ها مجاز نیست. صف تغییر نکرد.');
+  return db.transaction(()=>items.map(item=>{
+    const added=addResolved(id,item,requestedBy,{source:'playlist',bypassLimits:true});
+    if(!added.ok)throw httpError(422,added.message);
+    return added.song.id;
+  }))();
 }
 
 function finishCurrent(channelId, status = 'done') {
@@ -325,7 +361,7 @@ function release(channelId, playerId) {
 // may advance the queue, and only for the song it was playing.
 function playerEnded(channelId, playerId, songId, errored = false) {
   const st = stateRow(channelId);
-  if (!st.player_id || st.player_id !== playerId || st.claim_expires_at <= Date.now() || !isFeatureEnabled(getSettings(channelId),'song_queue')) return { ok: false, reason: 'not_claimed', view: view(channelId) };
+  if (getSettings(channelId).song.mode==='off' || !st.player_id || st.player_id !== playerId || st.claim_expires_at <= Date.now() || !isFeatureEnabled(getSettings(channelId),'song_queue')) return { ok: false, reason: 'not_claimed', view: view(channelId) };
   const current = currentOf(channelId);
   if (!current || current.id !== Number(songId)) return { ok: false, reason: 'stale', view: view(channelId) };
   finishCurrent(channelId, errored ? 'skipped' : 'done');
@@ -366,7 +402,7 @@ function wrongSong(channelId, username) {
 }
 
 module.exports = {
-  view, queueOf, historyOf, currentOf, ensureCurrent, addResolved, requestSong, searchAudio, addByAudioId, relevance,
+  enqueuePlaylist, view, queueOf, historyOf, currentOf, ensureCurrent, addResolved, requestSong, searchAudio, addByAudioId, relevance,
   finishCurrent, control, removeSong, reorder, claim, release, playerEnded,
   voteSkip, wrongSong, CLAIM_TTL_MS,
 };

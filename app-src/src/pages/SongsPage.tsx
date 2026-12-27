@@ -22,72 +22,10 @@ import { usePatogh } from '../context/PatoghContext';
 import { requestApi } from '../api/client';
 import { AmberButton, GlassButton, SegmentedTabs, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SurfaceState } from '../components/ui/SurfaceState';
-import { playerId as sharedPlayerId } from '../components/MiniPlayer';
-
-type Track = {
-  id: number;
-  audio_id: string | null;
-  channel_title: string | null;
-  title: string;
-  requested_by: string | null;
-  duration_sec: number | null;
-  status: string;
-};
-type Board = {
-  enabled: boolean;
-  settings: {
-    mode: string;
-    queue_cap: number;
-    per_user_limit: number;
-    user_cooldown_sec: number;
-    max_duration_sec: number;
-    skip_votes_needed: number;
-  };
-  current: Track | null;
-  queue: Track[];
-  history: Track[];
-  volume: number;
-  paused: boolean;
-  skip_votes: number;
-  player: { active: boolean; kind: string };
-};
+import { normalizeBoard, usePlayer, type Track, type Board } from '../components/MiniPlayer';
+import { MusicLibrary } from './MusicLibrary';
 const modes = { site: 'پخش در سایت', off: 'فقط صف' };
 const fa = (n: number) => n.toLocaleString('fa-IR');
-// دادهٔ ناقص/قدیمی سرور نباید صفحه را کرش کند: هر فیلد گمشده مقدار امن می‌گیرد.
-function normalizeBoard(raw: any): Board | null {
-  if (!raw || typeof raw !== 'object' || !raw.settings || typeof raw.settings !== 'object') return null;
-  const track = (t: any): Track | null =>
-    t && typeof t === 'object' && Number.isFinite(Number(t.id))
-      ? {
-          id: Number(t.id),
-          audio_id: typeof t.audio_id === 'string' ? t.audio_id : null,
-          channel_title: typeof t.channel_title === 'string' ? t.channel_title : null,
-          title: String(t.title || 'بدون عنوان'),
-          requested_by: typeof t.requested_by === 'string' && t.requested_by ? t.requested_by : null,
-          duration_sec: Number.isFinite(Number(t.duration_sec)) ? Number(t.duration_sec) : null,
-          status: String(t.status || ''),
-        }
-      : null;
-  const list = (v: any) => (Array.isArray(v) ? (v.map(track).filter(Boolean) as Track[]) : []);
-  return {
-    enabled: raw.enabled !== false,
-    settings: {
-      mode: String(raw.settings.mode || 'site'),
-      queue_cap: Number(raw.settings.queue_cap) || 50,
-      per_user_limit: Number(raw.settings.per_user_limit) || 3,
-      user_cooldown_sec: Number(raw.settings.user_cooldown_sec) || 0,
-      max_duration_sec: Number(raw.settings.max_duration_sec) || 600,
-      skip_votes_needed: Number(raw.settings.skip_votes_needed) || 3,
-    },
-    current: track(raw.current),
-    queue: list(raw.queue),
-    history: list(raw.history),
-    volume: Number.isFinite(Number(raw.volume)) ? Number(raw.volume) : 80,
-    paused: !!raw.paused,
-    skip_votes: Number(raw.skip_votes) || 0,
-    player: raw.player && typeof raw.player === 'object' ? raw.player : { active: false, kind: '' },
-  };
-}
 function TrackInfo({ track }: { track: Track }) {
   return (
     <div className="min-w-0 flex-1 break-words">
@@ -193,7 +131,11 @@ function updateDemo(b: Board, path: string, data: Record<string, unknown>): Boar
 
 export function SongsPage() {
   const { session, showToast } = usePatogh();
-  const [board, set] = useState<Board | undefined>(() => (session.isDemo ? demoBoard() : undefined));
+  const engine = usePlayer();
+  const [demo, setDemo] = useState(() => (session.isDemo ? demoBoard() : undefined));
+  const board = session.isDemo ? demo : engine.board;
+  const { audio, source, claimed, play, message, time, duration, error, reload, accept } = engine;
+  const audioId = board?.current?.audio_id;
   const [history, showHistory] = useState(false);
   const [level, setLevel] = useState<number>();
   const volume = level ?? board?.volume ?? 80;
@@ -203,112 +145,20 @@ export function SongsPage() {
     Array<{ audio_id: string; title: string; channel_title: string; duration_sec: number }>
   >([]);
   const [searching, setSearching] = useState(false);
-  const [error, fail] = useState('');
   const [busy, wait] = useState(false);
-  const [playerId] = useState(sharedPlayerId);
-  const [claimed, claim] = useState(false);
-  const [message, status] = useState('');
-  const [time, clock] = useState(0);
-  const [duration, length] = useState(0);
-  const audio = useRef<HTMLAudioElement>(null);
-  const channel = session.channel;
-  const currentId = board?.current?.id;
-  const audioId = board?.current?.audio_id;
-  const source =
-    claimed && audioId && board?.settings.mode !== 'off'
-      ? 'https://api.audius.co/v1/tracks/' + encodeURIComponent(audioId) + '/stream?app_name=Patogh'
-      : undefined;
-  const play = () => {
-    const el = audio.current;
-    if (!el?.getAttribute('src')) return;
-    void el.play().catch((e) => {
-      if (e.name !== 'AbortError')
-        status(
-          e.name === 'NotAllowedError'
-            ? 'برای اجازهٔ مرورگر، شروع پخش را بزنید.'
-            : 'بارگیری صدا انجام نشد. اتصال یا دسترسی به قطعه را بررسی کنید.',
-        );
-    });
-  };
-  useEffect(() => {
-    clock(0);
-    length(0);
-    status('');
-  }, [currentId, source]);
-  useEffect(() => {
-    if (!source || board?.paused) audio.current?.pause();
-    else play();
-  }, [source, board?.paused, currentId]);
   useEffect(() => {
     if (audio.current) audio.current.volume = volume / 100;
-  }, [volume, source, currentId]);
-  useEffect(() => {
-    if (session.isDemo) return;
-    const release = () =>
-      fetch('/api/songs/player/release', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ channel, player_id: playerId }),
-        keepalive: true,
-      }).catch(() => {});
-    window.addEventListener('pagehide', release);
-    return () => {
-      window.removeEventListener('pagehide', release);
-      void release();
-    };
-  }, [channel, playerId, session.isDemo]);
-  const [revision, reload] = useState(0);
-  const seq = useRef(0);
-  const expiry = useRef(0);
-  useEffect(() => () => window.clearTimeout(expiry.current), []);
-  useEffect(() => {
-    if (session.isDemo) return;
-    let pending = false;
-    async function read() {
-      if (pending) return;
-      pending = true;
-      const id = ++seq.current;
-      const r = await requestApi<{ view: Board; claimed: boolean }>('/api/songs/player/claim', {
-        method: 'POST',
-        body: JSON.stringify({ channel, player_id: playerId }),
-      });
-      pending = false;
-      if (id !== seq.current) return;
-      const view = normalizeBoard(r.data?.view);
-      if (!r.ok || !view) {
-        claim(false);
-        return fail(r.error || 'دریافت صف انجام نشد.');
-      }
-      window.clearTimeout(expiry.current);
-      if (r.data.claimed)
-        expiry.current = window.setTimeout(() => {
-          audio.current?.pause();
-          claim(false);
-          fail('ارتباط پخش‌کننده قطع شد.');
-        }, 13500);
-      claim(r.data.claimed);
-      set(view);
-      fail('');
-    }
-    void read();
-    const timer = setInterval(() => {
-      void read();
-    }, 3500);
-    return () => {
-      clearInterval(timer);
-      seq.current++;
-    };
-  }, [channel, playerId, revision, session.isDemo]);
+  }, [volume, audio, source]);
 
   async function write(path: string, body: Record<string, unknown>) {
     if (busy) return false;
     if (session.isDemo) {
-      set((b) => b && updateDemo(b, path, body));
+      setDemo((b) => b && updateDemo(b, path, body));
       return true;
     }
     wait(true);
     try {
-      const r = await requestApi<{ view?: Board }>('/api/songs' + path, {
+      const r = await requestApi<{ view?: Board; song?: Track; inserted?: number[] }>('/api/songs' + path, {
         method: path === '/settings' ? 'PUT' : 'POST',
         body: JSON.stringify(body),
       });
@@ -317,6 +167,26 @@ export function SongsPage() {
         return false;
       }
       let view = normalizeBoard(r.data.view);
+      if (path === '' || path === '/library/queue') {
+        const ids = r.data.inserted ?? [r.data.song?.id];
+        const check = await requestApi<Board>('/api/songs', { cache: 'no-store' });
+        const saved = normalizeBoard(check.data);
+        if (
+          !check.ok ||
+          !saved ||
+          !ids.length ||
+          !ids.every((id) => id && [saved.current, ...saved.queue].some((t) => t?.id === id))
+        ) {
+          showToast('ثبت در صف تأیید نشد. پیش از تکرار، صف را بررسی کن.', 'error');
+          reload();
+          return false;
+        }
+        view = saved;
+        showToast(
+          r.data.song ? 'به صف اضافه شد · ' + r.data.song.title : fa(ids.length) + ' قطعه به صف اضافه شد.',
+          'success',
+        );
+      }
       if (path === '/settings') {
         const check = await requestApi<Board>('/api/songs', { cache: 'no-store' });
         view = normalizeBoard(check.data);
@@ -328,14 +198,13 @@ export function SongsPage() {
           )
         ) {
           showToast(check.error || 'تنظیمات صف پس از خواندن دوباره تأیید نشد.', 'error');
-          reload((n) => n + 1);
+          reload();
           return false;
         }
         showToast('تنظیمات صف ذخیره شد.', 'success');
       }
       if (view) {
-        seq.current++;
-        set(view);
+        accept(view);
       }
       return true;
     } finally {
@@ -379,7 +248,7 @@ export function SongsPage() {
       <SurfaceState
         kind={error ? 'error' : 'loading'}
         title={error || 'در حال دریافت صف آهنگ…'}
-        onAction={error ? () => reload((n) => n + 1) : undefined}
+        onAction={error ? () => reload() : undefined}
       />
     );
   if (!board.enabled) return <SurfaceState title="صف آهنگ برای این کانال غیرفعال است." />;
@@ -412,7 +281,7 @@ export function SongsPage() {
   const total = queue.reduce((sum, t) => sum + (t.duration_sec || 0), 0);
   return (
     <div className="song-desk space-y-4">
-      {error && <SurfaceState kind="error" title={error} onAction={() => reload((n) => n + 1)} />}
+      {error && <SurfaceState kind="error" title={error} onAction={() => reload()} />}
       <div className="pb-toolbar">
         <p className="pb-intro">
           {session.isDemo
@@ -454,34 +323,6 @@ export function SongsPage() {
               {current ? <TrackInfo track={current} /> : <p>منتظر اولین درخواست</p>}
             </div>
           </div>
-          {source && (
-            <audio
-              ref={audio}
-              key={currentId}
-              src={source}
-              preload="metadata"
-              onPlaying={() => status('در حال پخش')}
-              onWaiting={() => status('در حال دریافت صدا…')}
-              onTimeUpdate={(e) => clock(e.currentTarget.currentTime)}
-              onLoadedMetadata={(e) =>
-                length(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)
-              }
-              onError={() => {
-                if (source) status('صدا دریافت نشد. دوباره تلاش کنید یا آهنگ بعدی را بزنید.');
-              }}
-              onEnded={async () => {
-                const r = await requestApi<{ view: Board }>('/api/songs/player/ended', {
-                  method: 'POST',
-                  body: JSON.stringify({ channel, player_id: playerId, song_id: currentId }),
-                });
-                const view = normalizeBoard(r.data?.view);
-                if (r.ok && view) {
-                  seq.current++;
-                  set(view);
-                } else fail(r.error || 'پایان آهنگ ثبت نشد.');
-              }}
-            />
-          )}
           {!session.isDemo && site && current && !audioId && (
             <GlassButton disabled={busy} onClick={() => write('/' + current.id + '/audio', {})}>
               یافتن نسخهٔ صوتی با همین نام
@@ -511,15 +352,12 @@ export function SongsPage() {
               </div>
               {!paused && (
                 <div className="flex flex-wrap gap-2">
-                  <GlassButton
-                    onClick={() => {
-                      if (audio.current?.error) audio.current.load();
-                      play();
-                    }}
-                  >
-                    <Play size={16} />
-                    شروع پخش
-                  </GlassButton>
+                  {!playing && (
+                    <GlassButton onClick={play}>
+                      <Play size={16} />
+                      شروع پخش
+                    </GlassButton>
+                  )}
                   <GlassButton
                     onClick={() => {
                       if (audio.current) audio.current.currentTime = 0;
@@ -663,7 +501,7 @@ export function SongsPage() {
                 className="flex flex-wrap gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  void find();
+                  if (!busy && !searching) void add({ query });
                 }}
               >
                 <input
@@ -681,13 +519,13 @@ export function SongsPage() {
                     setResults([]);
                   }}
                 />
-                <AmberButton disabled={searching || !query.trim()} type="submit">
-                  <Search size={16} />
-                  {searching ? 'در حال جست‌وجو…' : 'جست‌وجو'}
-                </AmberButton>
-                <GlassButton disabled={busy || !query.trim()} onClick={() => add({ query })}>
+                <AmberButton disabled={busy || searching || !query.trim()} type="submit">
                   <Plus size={16} />
-                  افزودن مستقیم
+                  افزودن به صف
+                </AmberButton>
+                <GlassButton disabled={busy || searching || !query.trim()} onClick={find}>
+                  <Search size={16} />
+                  {searching ? 'در حال جست‌وجو…' : 'دیدن نسخه‌ها'}
                 </GlassButton>
               </form>
               {!!results.length && (
@@ -726,6 +564,27 @@ export function SongsPage() {
                 </div>
               )}
             </>
+          )}
+          <p className="pb-card-sub">
+            با Enter نزدیک‌ترین نتیجه به صف می‌رود. برای انتخاب دستی «دیدن نسخه‌ها» را بزن.
+          </p>
+          {session.role !== 'moderator' && (
+            <MusicLibrary
+              board={board}
+              demo={session.isDemo}
+              busy={busy}
+              add={add}
+              enqueue={async (list) => {
+                if (session.isDemo) {
+                  setDemo((b) => list.items.reduce((v, t) => updateDemo(v, '', { query: t.title }), b!));
+                  showHistory(false);
+                  return true;
+                }
+                const ok = await write('/library/queue', { id: list.id, revision: list.revision });
+                if (ok) showHistory(false);
+                return ok;
+              }}
+            />
           )}
           <div className="song-tabs">
             <div className="pb-segmented" role="group" aria-label="نمایش درخواست‌ها">

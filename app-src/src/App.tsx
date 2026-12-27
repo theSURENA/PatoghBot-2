@@ -11,7 +11,7 @@ import { CommandPalette } from './components/ui/CommandPalette';
 import { SupportChatWidget } from './components/ui/SupportChatWidget';
 import { YaldaAtmosphere } from './components/ui/YaldaAtmosphere';
 import { LayoutShell } from './components/LayoutShell';
-import { MiniPlayer } from './components/MiniPlayer';
+import { MiniPlayer, SongPlayer } from './components/MiniPlayer';
 import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 const SongsPage = React.lazy(() => import('./pages/SongsPage'));
@@ -164,7 +164,6 @@ function AppRouter() {
       <YaldaAtmosphere />
       <CommandPalette />
       <ToastViewport />
-      <MiniPlayer />
       {!isStandaloneOverlay &&
         page !== 'not-found' &&
         page !== 'admin' && <SupportChatWidget />}
@@ -178,6 +177,8 @@ function AppRouter() {
       {page === 'raffle-overlay' && <Suspense fallback={<Loading />}><RaffleOverlayPage /></Suspense>}
       {page === 'not-found' && <Suspense fallback={<Loading />}><NotFoundPage /></Suspense>}
       {!isChromeless && (
+        <SongPlayer key={session.channel}>
+          <MiniPlayer/>
         <LayoutShell>
           <AnimatePresence mode="wait">
             <motion.div
@@ -191,6 +192,7 @@ function AppRouter() {
             </motion.div>
           </AnimatePresence>
         </LayoutShell>
+        </SongPlayer>
       )}
     </>
   );

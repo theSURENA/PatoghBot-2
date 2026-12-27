@@ -14,6 +14,7 @@ import { ChannelPointsPage } from '../src/pages/ChannelPointsPage';
 import { ConnectionsPage } from '../src/pages/ConnectionsPage';
 import { ObsMonitorDockPage } from '../src/pages/ObsMonitorDockPage';
 import { WidgetsPage } from '../src/pages/WidgetsPage';
+import { SongPlayer } from '../src/components/MiniPlayer';
 import { SongsPage } from '../src/pages/SongsPage';
 import { TelegramMiniAppPage } from '../src/pages/TelegramMiniAppPage';
 
@@ -49,7 +50,10 @@ const pages = {
 
 for (const [name, Page] of Object.entries(pages)) {
   test(name + ' renders inside the Studio provider', () => {
-    const markup = renderToStaticMarkup(createElement(PatoghProvider, { children: createElement(Page) }));
+    const child = createElement(Page);
+    const children = Page === SongsPage ? createElement(SongPlayer, {children: child}) : child;
+    const markup = renderToStaticMarkup(createElement(PatoghProvider, {children}));
+    if (Page === SongsPage) assert.equal(markup.match(/<audio\b/g)?.length, 1);
     assert.match(markup, /[آ-ی]/u);
   });
 }
