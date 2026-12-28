@@ -24,3 +24,7 @@ jobs:
           name: chat-screens
           path: screens/Chat-*.png
           retention-days: 1
+      - run: npm install
+      - name: Verify the full gallery navigation and saving in Chrome
+        run: |
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME_BIN="$(command -v google-chrome)" timeout 120 node --require ./test-support/offline.cjs --test --test-force-exit test-support/widget-browser.cjs

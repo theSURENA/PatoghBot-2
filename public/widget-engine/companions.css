@@ -129,3 +129,20 @@ main:not(.static) .chat-line[data-arrived]{
 @keyframes chat-open{from{opacity:0;clip-path:inset(0 48%)}to{clip-path:inset(0)}}
 @keyframes chat-step{0%{opacity:0;transform:translateY(.6em)}35%{opacity:1;transform:translateY(.32em)}70%{transform:translateY(-.1em)}}
 @keyframes chat-slash{from{clip-path:polygon(110% 0,100% 0,100% 100%,100% 100%)}to{clip-path:polygon(0 0,100% 0,100% 100%,-10% 100%)}}
+/* Clip overspill at each sprite boundary, leaving the artwork's alpha intact. */
+main[data-companion=luna]{--cut:polygon(5% 0,100% 0,100% 50%,91% 73%,90% 100%,6% 100%)}
+main[data-companion=frost]{--cut:polygon(14% 0,100% 0,100% 100%,0 100%,0 72%,10% 47%)}
+main[data-companion=jelly]{--cut:inset(1% 3% 1% 0)}
+main[data-companion=arcade]{--cut:inset(0 5% 0 0)}
+main[data-companion=kitsune]{--cut:inset(0 3% 0 0)}
+main[data-companion=orbitx]{--cut:polygon(0 0,94% 0,94% 50%,98% 73%,96% 100%,1% 100%)}
+main[data-companion=blaze]{--cut:inset(2% 0 1% 0)}
+main[data-companion=rewind]{--cut:inset(0 1% 0 6%)}
+main[data-companion=twin]{--cut:inset(0 6% 0 0)}
+main[data-companion=royal]{--cut:inset(0 2% 1% 0)}
+main[data-companion]:not([data-companion=""]) strong::before,
+main[data-companion]:not([data-companion=""]) #card::after{clip-path:var(--cut,none)}
+main[data-companion]:not([data-companion=""]) .chat-line{unicode-bidi:isolate}
+main:is([data-companion=frost],[data-companion=blaze],[data-companion=arcade],[data-companion=rewind]):is([data-kind=W09],[data-kind=W38]) #card strong{margin-inline:0 auto;border-radius:.2em;box-shadow:inset 0 -.13em var(--accent)}
+main:is([data-companion=luna],[data-companion=hex],[data-companion=royal],[data-companion=toranj]):is([data-kind=W09],[data-kind=W38]) #card strong{border-radius:1.2em .22em;box-shadow:inset 0 -1px var(--accent),inset 0 1px var(--accent)}
+main:is([data-companion=crush],[data-companion=boba],[data-companion=twin]):is([data-kind=W09],[data-kind=W38]) #card strong{flex-direction:row-reverse;padding-inline:1em 0;margin-inline:auto 0}
