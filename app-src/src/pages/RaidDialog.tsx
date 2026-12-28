@@ -1,171 +1,218 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Check, Copy, ExternalLink, ShieldAlert, X } from 'lucide-react';
 import { requestApi } from '../api/client';
-import { ArrowUpLeft, Download } from 'lucide-react';
+import { AmberButton, GlassButton } from '../components/ui/GlassPrimitives';
+
+type Board = { owner: string | null; stale: boolean; items: { slug: string }[] };
+type Phase = 'counting' | 'checking' | 'blocked' | 'chat';
+const valid = (slug: string) => /^[a-z0-9_-]{1,60}$/i.test(slug);
 
 export function RaidDialog({
   owner,
   target,
-  close,
-  manual,
   ready,
+  close,
+  children,
 }: {
   owner: string;
   target: string;
-  close: () => void;
-  manual: () => void;
   ready: boolean;
+  close: () => void;
+  children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [seconds, setSeconds] = useState(5),
-    [status, setStatus] = useState(''),
-    [sent, lock] = useState(false);
   const pending = useRef(true);
-  const enabled = document.documentElement.dataset.patoghRaid === '1';
+  const [seconds, setSeconds] = useState(5);
+  const [phase, setPhase] = useState<Phase>('counting');
+  const [copy, setCopy] = useState<'busy' | 'done' | 'manual'>('busy');
+  const [history, setHistory] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const command = '/raid ' + target;
+  const chat = 'https://kick.com/popout/' + encodeURIComponent(owner) + '/chat';
+
   const cancel = () => {
     pending.current = false;
-    window.dispatchEvent(new Event('patogh-raid-cancel'));
     close();
   };
+
+  async function copyCommand() {
+    setCopy('busy');
+    try {
+      await navigator.clipboard.writeText(command);
+      setCopy('done');
+    } catch {
+      // Some browsers require a fresh click after the grace period.
+      setCopy('manual');
+    }
+  }
+
   useEffect(() => {
     const node = dialog.current!;
     node.showModal();
     const start = performance.now();
     let task = 0,
-      timeout = 0;
+      stopped = false;
     pending.current = true;
-    const finish = (e: Event) => {
-      window.clearTimeout(timeout);
-      const state = (e as CustomEvent).detail;
-      setStatus(
-        state === 'submitted'
-          ? 'فرمان در چت وارد شد. نتیجه و تأیید نهایی را در پنجرهٔ سرویس پخش ببین.'
-          : state === 'manual'
-            ? 'چت رسمی باز شد. اگر دستور در کادر مانده، آن را بررسی کن و Enter بزن.'
-            : 'وضعیت ارسال مشخص نیست. قبل از تلاش دوباره چت را بررسی کن.',
-      );
-      lock(false);
-    };
     const run = async () => {
-      if (!pending.current) return;
-      const elapsed = performance.now() - start;
-      if (elapsed < 5000) {
-        setSeconds(Math.ceil((5000 - elapsed) / 1000));
-        task = window.setTimeout(run, 90);
+      if (stopped || !pending.current) return;
+      const left = 5000 - (performance.now() - start);
+      if (left > 0) {
+        setSeconds(Math.ceil(left / 1000));
+        task = window.setTimeout(run, Math.min(100, left));
         return;
       }
-      setSeconds(0);
-      if (!enabled) return;
-      setStatus('بررسی دوبارهٔ کانال و مقصد…');
-      const result = await requestApi<any>('/api/raids', { cache: 'no-store' });
-      if (!pending.current) return;
+      setPhase('checking');
+      const result = await requestApi<Board>('/api/raids', { cache: 'no-store' });
+      if (stopped || !pending.current) return;
+      pending.current = false;
       if (
         !result.ok ||
         result.data?.owner !== owner ||
-        result.data?.stale ||
-        !result.data?.items?.some((x: any) => x.slug === target) ||
-        performance.now() - start > 25000 ||
-        document.hidden
+        result.data.stale !== false ||
+        !Array.isArray(result.data.items) ||
+        !result.data.items.some((item) => item.slug === target) ||
+        !valid(owner) ||
+        !valid(target) ||
+        owner.toLowerCase() === target.toLowerCase() ||
+        performance.now() - start > 20000 ||
+        document.hidden ||
+        !document.hasFocus()
       ) {
-        setStatus('حساب یا پخش زندهٔ مقصد تأیید نشد. فرمانی ارسال نشد.');
+        setPhase('blocked');
         return;
       }
-      lock(true);
-      pending.current = false;
-      setStatus('در حال باز کردن چت رسمی…');
-      timeout = window.setTimeout(() => finish(new Event('timeout')), 14500);
-      window.dispatchEvent(new Event('patogh-raid-run'));
+      // Never send a slash command through ordinary chat or infer a raid from a copy.
+      void copyCommand();
+      setPhase('chat');
     };
     const hide = () => {
       if (document.hidden && pending.current) cancel();
     };
     document.addEventListener('visibilitychange', hide);
-    window.addEventListener('patogh-raid-result', finish);
     task = window.setTimeout(run, 100);
     return () => {
+      stopped = true;
       pending.current = false;
       window.clearTimeout(task);
-      window.clearTimeout(timeout);
-      window.removeEventListener('patogh-raid-result', finish);
       document.removeEventListener('visibilitychange', hide);
       node.close();
     };
-  }, [target, owner, enabled]);
+  }, [owner, target]);
+
   useEffect(() => {
-    if (!ready && pending.current) cancel();
+    if (!ready) {
+      pending.current = false;
+      setPhase('blocked');
+    }
   }, [ready]);
+
+  const record = async () => {
+    if (history === 'busy' || history === 'done') return;
+    setHistory('busy');
+    const result = await requestApi('/api/assistant', {
+      method: 'POST',
+      body: JSON.stringify({ op: 'add', kind: 'raid', title: target }),
+    });
+    setHistory(result.ok ? 'done' : 'error');
+  };
+
   return createPortal(
     <dialog
       ref={dialog}
-      className="pb-raid-dialog"
       dir="rtl"
-      data-raid-destination={target}
-      data-raid-owner={owner}
       aria-labelledby="raid-target"
+      className="pb-raid-dialog"
+      data-phase={phase}
       onCancel={(e) => {
         e.preventDefault();
-        if (!sent) cancel();
+        cancel();
       }}
       onClick={(e) => {
-        if (e.target === dialog.current && !sent) cancel();
+        if (e.target === dialog.current) cancel();
       }}
     >
       <section>
-        <span
-          className="pb-raid-tick"
-          style={{ background: 'conic-gradient(var(--accent-ink) ' + seconds * 20 + '%,#ffffff18 0)' }}
-        >
-          <b>{seconds ? seconds.toLocaleString('fa-IR') : <ArrowUpLeft />}</b>
-        </span>
+        {phase === 'counting' && (
+          <span
+            className="pb-raid-tick"
+            style={{ background: 'conic-gradient(var(--accent-ink) ' + seconds * 20 + '%,#ffffff18 0)' }}
+          >
+            <b>{seconds.toLocaleString('fa-IR')}</b>
+          </span>
+        )}
+        {phase === 'blocked' && <ShieldAlert className="mx-auto" size={30} />}
         <h2 id="raid-target">
           رید به <bdi dir="ltr">@{target}</bdi>
         </h2>
-        <p>
-          از کانال <bdi dir="ltr">@{owner}</bdi>
-        </p>
-        <p role="status">
-          {status ||
-            (enabled
-              ? 'تا پایان شمارش فرصت داری منصرف بشی. بعد، فرمان در چت رسمی اجرا می‌شه.'
-              : 'برای ارسال بدون کپی، افزونهٔ پاتوق رو یک بار نصب کن. بدون افزونه چیزی ارسال نمی‌شه.')}
-        </p>
-        <button className="amber-cta rounded-xl w-full py-3" autoFocus disabled={sent} onClick={cancel}>
-          {seconds || status.startsWith('بررسی') ? 'انصراف از رید' : 'بستن'}
-        </button>
-        {!enabled && <RaidInstall />}
-        {!seconds && !sent && (
-          <button
-            className="glass-btn rounded-xl w-full py-3"
-            onClick={() => {
-              pending.current = false;
-              manual();
-            }}
-          >
-            نمایش چت و فرمان دستی
-          </button>
+        {phase === 'chat' ? (
+          <>
+            <button type="button" className="pb-raid-close" onClick={cancel} aria-label="بازگشت به فهرست">
+              <X size={20} />
+            </button>
+            <div className="pb-raid-handoff">
+              <div className="pb-raid-instructions">
+                <div className="pb-raid-preview">{children}</div>
+                <p role="status">
+                  {copy === 'done'
+                    ? 'فرمان کپی شد. در کادر چت جای‌گذاری کن و Enter بزن.'
+                    : copy === 'busy'
+                      ? 'در حال کپی فرمان…'
+                      : 'مرورگر اجازهٔ کپی نداد. دکمهٔ کپی را بزن یا متن فرمان را انتخاب کن.'}
+                </p>
+                <div className="pb-raid-command">
+                  <code dir="ltr" className="select-all">
+                    {command}
+                  </code>
+                  <GlassButton disabled={copy === 'busy'} onClick={copyCommand}>
+                    {copy === 'done' ? <Check size={16} /> : <Copy size={16} />}{' '}
+                    {copy === 'done' ? 'کپی دوباره' : 'کپی فرمان'}
+                  </GlassButton>
+                </div>
+                <p>
+                  با حساب <bdi dir="ltr">@{owner}</bdi> وارد چت شو و رید را آنجا تأیید کن.
+                </p>
+                <a
+                  href={chat}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 underline"
+                >
+                  چت در پنجرهٔ جدا <ExternalLink size={15} />
+                </a>
+              </div>
+              <iframe title="چت رسمی کانال برای رید" referrerPolicy="no-referrer" src={chat} />
+            </div>
+            <div className="pb-raid-actions">
+              <GlassButton onClick={cancel}>بستن</GlassButton>
+              <GlassButton disabled={history === 'busy' || history === 'done'} onClick={record}>
+                {history === 'done'
+                  ? 'در سابقه ثبت شد'
+                  : history === 'busy'
+                    ? 'در حال ثبت…'
+                    : 'ثبت رید انجام‌شده در سابقه'}
+              </GlassButton>
+            </div>
+            {history === 'error' && <p role="alert">ثبت در سابقه انجام نشد. دوباره تلاش کن.</p>}
+          </>
+        ) : (
+          <>
+            <p>
+              از کانال <bdi dir="ltr">@{owner}</bdi>
+            </p>
+            <p role="status">
+              {phase === 'blocked'
+                ? 'کانال یا پخش زندهٔ مقصد تأیید نشد. از فهرست به‌روز دوباره انتخاب کن.'
+                : phase === 'checking'
+                  ? 'در حال بررسی کانال و مقصد…'
+                  : 'بعد از ۵ ثانیه فرمان کپی می‌شه و چت همین‌جا باز می‌شه. ارسال و تأیید با خودته.'}
+            </p>
+            <AmberButton autoFocus onClick={cancel}>
+              {phase === 'blocked' ? 'بازگشت به فهرست' : 'انصراف از رید'}
+            </AmberButton>
+          </>
         )}
       </section>
     </dialog>,
     document.body,
-  );
-}
-export function RaidInstall() {
-  return (
-    <details className="text-sm text-right leading-7">
-      <summary className="cursor-pointer">راه‌اندازی رید بدون کپی در کروم و اج</summary>
-      <a className="flex items-center gap-1 underline" download href="/patogh-raid.zip">
-        <Download size={15} />
-        دریافت افزونهٔ پاتوق
-      </a>
-      <p>
-        فایل رو از حالت فشرده خارج کن. در <bdi>chrome://extensions</bdi> یا <bdi>edge://extensions</bdi> گزینهٔ
-        Developer mode رو روشن کن و با Load unpacked پوشهٔ افزونه رو انتخاب کن. صفحهٔ پاتوق رو تازه کن و در سایت
-        پخش با حساب همین کانال وارد شو.
-      </p>
-      <p>
-        افزونه فقط روی پاتوق و پنجرهٔ چت رسمی اجرا می‌شه و مجوز خواندن کوکی نداره. ممکنه خود سرویس تأیید نهایی
-        بخواد.
-      </p>
-    </details>
   );
 }

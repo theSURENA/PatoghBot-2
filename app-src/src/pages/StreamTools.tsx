@@ -1,4 +1,4 @@
-import {RaidDialog,RaidInstall} from './RaidDialog';
+import {RaidDialog} from './RaidDialog';
 import {
   ArrowUpLeft,
   LayoutGrid,
@@ -17,7 +17,7 @@ import {
 import React, { useEffect, useState } from 'react';
 import { requestApi } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
-import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
+import { GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SurfaceState } from '../components/ui/SurfaceState';
 
 type Destination = {
@@ -32,7 +32,7 @@ type Destination = {
   viewers: number;
   pro: boolean;
 };
-type Board = { items: Destination[]; stale: boolean; checked_at: number | null };
+type Board = { owner?: string | null; items: Destination[]; stale: boolean; checked_at: number | null };
 const fa = (n: number) => n.toLocaleString('fa-IR');
 const date = (n: number) => new Date(n).toLocaleString('fa-IR', { timeZone: 'Asia/Tehran' });
 
@@ -154,15 +154,13 @@ function RaidPreview({ stream }: { stream: Destination }) {
 }
 
 export function Raids() {
-  const { session, showToast } = usePatogh();
+  const { session } = usePatogh();
   const { data, state, read, refreshing } = useBoard();
   const [term, findCategory]=useState('');
   const [category, setCategory] = useState('');
   const [sort, setSort] = useState<'smart'|'most' | 'least' | 'category'>('most');
-  const [selected, choose] = useState('');
   const [destination,setDestination]=useState('');
   const [search, filter] = useState('');
-  const [copied, copy] = useState(false);
   useEffect(() => {
     if (
       data &&
@@ -201,19 +199,8 @@ export function Raids() {
           ? (a.viewers || 0) - (b.viewers || 0)
           : (b.viewers || 0) - (a.viewers || 0),
     );
-  const chat = 'https://kick.com/popout/' + encodeURIComponent(session.channel) + '/chat';
-  const current = data.items.find((d) => d.slug === selected);
-  const command = '/raid ' + selected;
-  const copyCommand = async () => {
-    try {
-      await navigator.clipboard.writeText(command);
-      copy(true);
-      return true;
-    } catch {
-      showToast('کپی خودکار انجام نشد. فرمان را دستی کپی کنید.', 'error');
-      return false;
-    }
-  };
+  const current = data.items.find(d => d.slug === destination);
+  const canRaid = !data.stale && !session.isDemo && session.role==='streamer' && data.owner===session.channel;
   return (
     <div className="raid-board">
       <div className="raid-head">
@@ -257,54 +244,9 @@ export function Raids() {
         )}
       </div>
       {destination && <RaidDialog owner={session.channel} target={destination}
-        ready={!data.stale && data.items.some(x=>x.slug===destination) && !session.isDemo && session.role==='streamer'}
-        close={()=>setDestination('')} manual={()=>{choose(destination);setDestination('');document.querySelector('.raid-board')?.scrollIntoView({block:'start'})}}/>}
-      {!session.isDemo && session.role==='streamer' && <GlassCard padding="p-3">
-        <strong>{document.documentElement.dataset.patoghRaid==='1'?'رید سریع فعال است · ۵ ثانیه فرصت لغو':'رید سریع با افزونهٔ پاتوق'}</strong>
-        {document.documentElement.dataset.patoghRaid!=='1'&&<RaidInstall/>}
-      </GlassCard>}
-      {selected && (
-        <GlassCard className="grid md:grid-cols-2 gap-4 sm:gap-5">
-          <div className="space-y-3">
-            <div className="pb-card-head">
-              <h2>
-                رید به <bdi>{selected}</bdi>
-              </h2>
-            </div>
-            {current && <RaidPreview stream={current} />}
-            {(!current || data.stale) && (
-              <SurfaceState compact kind="error" title="زنده بودن این مقصد دیگر تأیید نمی‌شود." />
-            )}
-            <code dir="ltr" className="block glass-panel px-3.5 py-2.5 text-left select-all">
-              {command}
-            </code>
-            <div className="flex gap-2 flex-wrap">
-              <AmberButton
-                disabled={session.isDemo || !current || data.stale}
-                onClick={async () => {
-                  if (await copyCommand()) window.open(chat, '_blank', 'noopener,noreferrer');
-                }}
-              >
-                {copied ? 'کپی شد؛ در چت پیست کنید' : 'کپی فرمان و باز کردن چت'}
-              </AmberButton>
-              <GlassButton disabled={session.isDemo || !current || data.stale} onClick={copyCommand}>
-                فقط کپی فرمان
-              </GlassButton>
-              {!session.isDemo&&<GlassButton onClick={async()=>{const r=await requestApi<any>('/api/assistant',{method:'POST',body:JSON.stringify({op:'add',kind:'raid',title:selected})});showToast(r.ok?'رید در سابقه ثبت شد.':r.error||'ثبت انجام نشد.',r.ok?'success':'error')}}>ثبت رید انجام‌شده</GlassButton>}
-              <GlassButton onClick={() => choose('')}>بازگشت به فهرست</GlassButton>
-            </div>
-            <p className="pb-card-sub">یا همین‌جا در چت رسمی کانال پیست کنید و تأیید رید را بزنید.</p>
-          </div>
-          {!session.isDemo && (
-            <iframe
-              title="چت رسمی کانال برای رید"
-              className="w-full rounded-[14px] h-[48dvh] min-h-72 bg-black"
-              referrerPolicy="no-referrer"
-              src={chat}
-            />
-          )}
-        </GlassCard>
-      )}
+        ready={canRaid && !!current} close={()=>setDestination('')}>
+        {current && <RaidPreview stream={current} />}
+      </RaidDialog>}
       {data.stale && (
         <SurfaceState
           compact
@@ -370,7 +312,7 @@ export function Raids() {
             <details>
               <summary>راهنمای رید</summary>
               <p>
-                روی مقصد بزن. برای لغو تا پنج ثانیه فرصت داری. با افزونه، فرمان در چت خودت وارد می‌شود. نتیجه و تأیید نهایی را در پنجرهٔ سرویس پخش ببین.
+                مقصد را انتخاب کن. ۵ ثانیه فرصت لغو داری. بعد از بررسی مقصد، پاتوق فرمان را کپی می‌کند و چت کانالت را باز می‌کند. فرمان را در چت جای‌گذاری کن و رید را تأیید کن.
               </p>
             </details>
           </div>
@@ -421,11 +363,8 @@ export function Raids() {
                   <bdi>{d.title || 'بدون عنوان'}</bdi>
                 </p>
                 <GlassButton
-                  disabled={data.stale || session.isDemo || session.role!=='streamer'}
-                  data-raid-go={d.slug} data-raid-from={session.channel}
-                  onClick={() => {
-                    choose(''); copy(false); setDestination(d.slug);
-                  }}
+                  disabled={!canRaid}
+                  onClick={() => setDestination(d.slug)}
                 >
                   انتخاب مقصد رید <ArrowUpLeft size={17} />
                 </GlassButton>

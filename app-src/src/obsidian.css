@@ -245,3 +245,23 @@ html body .studio-shell .studio-content :is(.glass-panel,.glass-card):has(>butto
 .pb-raid-dialog p{color:#c3ceca;font-size:14px}
 .pb-raid-tick{margin:auto;border-radius:100%;padding:4px;width:86px;height:86px}
 .pb-raid-tick b{background:#191c20;color:var(--accent-ink);display:grid;place-items:center;font-size:34px;width:100%;height:100%;border-radius:100%}
+.pb-raid-dialog[data-phase=chat]{width:min(820px,96vw);max-height:96dvh}
+.pb-raid-dialog[data-phase=chat] h2{margin-inline:32px}
+.pb-raid-close{position:absolute;inset:18px 18px auto auto;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#ffffff0e}
+.pb-raid-handoff{display:grid;grid-template-columns:1fr 1.15fr;gap:20px;align-items:center;text-align:start}
+.pb-raid-instructions{display:grid;gap:14px;min-width:0}
+.pb-raid-command,.pb-raid-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pb-raid-command{padding:8px 12px;border-radius:14px;background:#0004;color:var(--accent-ink)}
+.pb-raid-command code{font:600 14px/1.6 monospace;overflow-wrap:anywhere;flex:1}
+.pb-raid-instructions a{color:var(--accent-ink);font-size:14px}
+.pb-raid-handoff iframe{border:0;border-radius:15px;width:100%;height:clamp(320px,57dvh,520px);background:#090b0b}
+@media(max-width:700px){
+ .pb-raid-dialog[data-phase=chat] section{padding:14px;gap:10px}
+ .pb-raid-dialog[data-phase=chat] h2{font-size:17px}
+ .pb-raid-close{inset:10px 8px auto auto}
+ .pb-raid-handoff{grid-template-columns:1fr;gap:10px}
+ .pb-raid-instructions{gap:6px}
+ .pb-raid-preview{display:none}
+ .pb-raid-handoff iframe{height:clamp(240px,44dvh,440px)}
+ .pb-raid-command{padding:6px}
+}

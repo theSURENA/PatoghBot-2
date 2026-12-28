@@ -875,7 +875,7 @@ test('raid destination opens official owner chat inside the page without crediti
     // signed shell also acknowledges the tour and renews its player lease.
     if(req.method!=='GET' && !['/songs/player/claim','/songs/player/release','/onboarding-tour/seen'].includes(req.path))writes.push(req.path);
     if(req.path==='/me')return res.json({authenticated:true,channel:{slug:owner},account_connected:true,settings:{bot_mod_status:'verified'}});
-    if(req.path==='/raids')return res.json({days:3,history:[],checked_at:Date.now(),stale:false,items:[
+    if(req.path==='/raids')return res.json({owner,days:3,history:[],checked_at:Date.now(),stale:false,items:[
       {slug:'test-long',title:'نمونهٔ دوم',category:'Sports and Racing SuperLongCategoryWithoutWordBreaks مسابقات',viewers:0},
       {slug:target,title:'عنوان پخش آزمایشی',category:'بازی نمونه',thumbnail:'https://example.invalid/preview',viewers:23,pro:true}]});
     res.json({items:[],widgets:[],counters:{},chat:[],status:{}});
@@ -887,6 +887,10 @@ test('raid destination opens official owner chat inside the page without crediti
   for (const width of [390,1360]) {
     const page=await browser.newPage({viewport:{width,height:850}});
     page.setDefaultTimeout(5000);
+    await page.addInitScript(() => {
+      window.copies = [];
+      Object.defineProperty(navigator, 'clipboard', {value: {writeText: async text => { window.copies.push(text); }}});
+    });
     await page.route('**/*',r=>{
       const url=r.request().url();
       if(url==='https://kick.com/popout/'+owner+'/chat')return r.fulfill({body:'<meta charset="utf-8"><p>چت آزمایشی</p>',contentType:'text/html; charset=utf-8'});
@@ -923,10 +927,13 @@ test('raid destination opens official owner chat inside the page without crediti
     assert.equal(await page.locator('iframe').count(),0);
     await page.getByRole('button',{name:'انتخاب مقصد'}).first().click();
     const begin=Date.now();
-    await modal.getByText('نمایش چت و فرمان دستی').click({timeout:8000});
+    await modal.getByText(/فرمان کپی شد/).waitFor({timeout:9000});
+    assert.deepEqual(await page.evaluate(()=>window.copies),['/raid '+target]);
     assert.ok(Date.now()-begin>=4900);
     await page.frameLocator('iframe[title="چت رسمی کانال برای رید"]').getByText('چت آزمایشی').waitFor();
     await page.getByText('/raid '+target,{exact:true}).waitFor();
+    assert.ok(await modal.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    if(process.env.PB_SCREEN_DIR) await page.screenshot({path:process.env.PB_SCREEN_DIR+'/chat-'+width+'.png'});
     await page.getByRole('button',{name:'بازگشت به فهرست'}).click();
     assert.equal(await page.locator('iframe').count(),0);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
