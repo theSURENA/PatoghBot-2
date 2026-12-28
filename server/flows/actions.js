@@ -8,7 +8,7 @@ const controls = ['scene', 'source', 'filter', 'volume', 'mute', 'record', 'hotk
 const external = (a) =>
   [...controls, 'tts', 'chat', 'telegram', 'title', 'game', 'queue', 'webhook'].includes(a.type);
 const handles = (a) =>
-  ['sound', 'image', 'gif', 'text', 'raffle', 'poll', 'flow', 'skip', 'pause'].includes(a.type);
+  ['sound', 'image', 'gif', 'text', 'raffle', 'poll', 'flow', 'skip', 'pause','resume'].includes(a.type);
 db.exec(`CREATE TABLE IF NOT EXISTS flow_audio(id TEXT PRIMARY KEY,channel INT,created INT,data BLOB);
 CREATE INDEX IF NOT EXISTS flow_audio_age ON flow_audio(created);`);
 function validate(a) {
@@ -118,6 +118,7 @@ function local(row, p, a) {
       }
       break;
     }
+    case 'resume':
     case 'skip':
     case 'pause': {
       allowed(c, 'song_queue');
@@ -158,7 +159,7 @@ async function speech(c, text, e, a) {
       'فاصلهٔ گفتار فارسی حداقل ۱۵ ثانیه است.',
     );
   free();
-  const data = await synthesize(text);
+  const data = await synthesize(require('../assistant/store').speak(c,text));
   return db.transaction(() => {
     free();
     const id = randomBytes(16).toString('hex');

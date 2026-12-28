@@ -104,7 +104,13 @@ const dispatchChat = db.transaction(() => {
   return true;
 });
 function emit(channel, kind, key, data = {}, now = Date.now()) {
-  if (kind !== 'chat') require('../widget-events').capture(channel,kind,key,data,now);
+  const original=data;
+  if(kind==='donation'||kind==='chat'){
+    const a=require('../assistant/store'),{prefs}=a.read(channel);
+    if(kind==='donation'&&prefs.review)data={...data,message:''};
+    if(prefs.privacy)data={...data,name:a.clean(data.name),message:a.clean(data.message)};
+  }
+  if (kind !== 'chat') require('../widget-events').capture(channel,kind,key,original,now);
   const query = 'SELECT * FROM flows WHERE channel=? AND enabled=1 AND kind ';
   const rows =
     kind === 'chat'

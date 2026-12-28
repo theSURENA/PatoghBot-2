@@ -115,6 +115,8 @@ function CategoryCoverArt({ cat }: { cat: CategoryOption }) {
   );
 }
 
+import {Quick} from './assistant/shared';
+import {ViewerButton} from './assistant/Story';
 export function LiveCockpitPage() {
   const {
     session,
@@ -334,6 +336,7 @@ export function LiveCockpitPage() {
   return (
     <div className="studio-room pb-live" data-focus={focus} data-order={swap?'left':'right'} data-panel={mobileView}>
       <div className="pb-room-bar">
+        <Quick key={session.channel}/>
         <div className="pb-room-switch">
           <button aria-pressed={mobileView==='chat'} onClick={()=>view('chat')}>چت زنده</button>
           <button aria-pressed={mobileView==='tools'} onClick={()=>{view('tools');focusChat(false)}}>رویدادها و ابزارها</button>
@@ -639,7 +642,7 @@ export function LiveCockpitPage() {
                     )}
                     <div className="text-xs sm:text-sm leading-6 flex flex-wrap items-center gap-1.5">
                       <Badges items={msg.badges} hidden={obsDockConfig.hiddenBadges} level={msg.level} endorsed={msg.guestEndorsed}/>
-                      <bdi className="font-bold" style={{color:msg.nameColor}}>{msg.displayName || msg.username}</bdi>
+                      <bdi className="font-bold" style={{color:msg.nameColor}}>{msg.senderId&&session.role==='streamer'&&!session.isDemo?<ViewerButton uid={msg.senderId} name={msg.displayName||msg.username}/>:msg.displayName || msg.username}</bdi>
                       <span className="text-[var(--text-primary)] break-words">
                         <bdi dir="auto"><ChatMessageText text={msg.text} /></bdi>
                       </span>

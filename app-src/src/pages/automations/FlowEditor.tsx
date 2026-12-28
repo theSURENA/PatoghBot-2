@@ -40,6 +40,7 @@ export const steps: Record<string, string> = {
   game: 'تغییر بازی',
   skip: 'آهنگ بعدی',
   pause: 'مکث آهنگ',
+  resume:'ادامهٔ آهنگ',
   queue: 'افزودن آهنگ',
   telegram: 'پیام تلگرام',
   webhook: 'وب‌هوک خروجی',

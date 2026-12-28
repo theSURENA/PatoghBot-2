@@ -272,17 +272,19 @@ async function botUsername() {
 
 // Night report, sent automatically when a stream ends: the last finished session only.
 function nightReport(id) {
+  const assistant=require('./assistant/store');
   const s = db.prepare('SELECT * FROM stream_sessions WHERE channel_id = ? AND ended_at IS NOT NULL ORDER BY id DESC LIMIT 1').get(id);
   if (!s) return null;
-  const from = s.started_at;
+  const merged=db.prepare('SELECT * FROM assistant_links WHERE session=? AND channel=?').get(s.id,id);
+  const from = merged?.root||s.started_at;
   const to = s.ended_at;
-  const mins = Math.max(1, Math.round((to - from) / 60000));
+  const mins = Math.max(1, Math.round((to - from - (merged?.gap||0)) / 60000));
   const q = (sql, ...args) => db.prepare(sql).get(id, ...args);
   const chats = q('SELECT COUNT(*) AS n FROM chat_messages WHERE channel_id = ? AND created_at >= ? AND created_at <= ?', from, to).n;
   const follows = q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type = 'follow' AND created_at >= ? AND created_at <= ?", from, to).n;
   const subs = q("SELECT COUNT(*) AS n FROM events WHERE channel_id = ? AND type IN ('sub', 'gift') AND created_at >= ? AND created_at <= ?", from, to).n;
   const dons = q('SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS s FROM donations WHERE channel_id = ? AND created_at >= ? AND created_at <= ?', from, to);
-  const people = db.prepare('SELECT COUNT(DISTINCT kick_user_id) AS n FROM session_participants WHERE session_id = ?').get(s.id).n;
+  const people = db.prepare('SELECT COUNT(DISTINCT kick_user_id) AS n FROM session_participants WHERE session_id IN (SELECT id FROM stream_sessions WHERE channel_id=? AND started_at BETWEEN ? AND ?)').get(id,from,to).n;
   return [
     'گزارش پایان استریم',
     `مدت: ${mins} دقیقه | اوج بیننده: ${s.peak_viewers}`,
@@ -290,6 +292,8 @@ function nightReport(id) {
     `پیام‌های چت: ${chats}`,
     `فالو: ${follows} | ساب: ${subs}`,
     `دونیت: ${dons.n} مورد، جمعاً ${dons.s} تومان`,
+    ...(merged?['وقفهٔ پخش · '+Math.round(merged.gap/1000)+' ثانیه']:[]),
+    ...(assistant.read(id).prefs.coach?require('./assistant/insights').insights(id).coach:[]),
   ].join('\n');
 }
 

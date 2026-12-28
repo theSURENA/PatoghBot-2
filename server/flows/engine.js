@@ -278,6 +278,7 @@ const step = db.transaction((now, adapter) => {
     a = p.actions[p.i];
   try {
     if (!isBotEnabled(getSettings(row.channel))) throw httpError(409, 'ربات متوقف شده است.');
+    if(require('../assistant/store').read(row.channel).state.panic)throw httpError(409,'حالت نجات فعال است.');
     if (adapter?.external(a)) {
       finish(run, 'sending', now);
       return { run, a };

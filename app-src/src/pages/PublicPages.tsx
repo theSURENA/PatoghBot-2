@@ -24,8 +24,10 @@ import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { PublicChrome } from '../components/ui/PublicChrome';
 
+import {Calendar} from './assistant/Planner';
 const PUBLIC_TABS: Array<{ id: PublicTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'pricing', label: 'تعرفه‌ها', icon: Crown },
+  { id: 'calendar', label:'تقویم پخش',icon:Activity },
   { id: 'guide', label: 'راهنما و قالب‌ها', icon: BookOpen },
   { id: 'docs', label: 'مستندات', icon: Code2 },
   { id: 'leaderboard', label: 'لیدربورد', icon: Trophy },
@@ -134,6 +136,7 @@ export function PublicPages() {
           {PUBLIC_TABS.map(({id,label})=><option key={id} value={id}>{label}</option>)}
         </select>
         <div className="public-sheet" key={publicTab}>
+        {publicTab==='calendar'&&<Calendar/>}
         {/* PRICING (ONLY Free and Pro — Pro highlighted, price = به‌زودی) */}
         {publicTab === 'pricing' && (
           <div className="space-y-8">

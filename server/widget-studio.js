@@ -185,6 +185,7 @@ bus.on('event', (channel, event) => {
   }
   if (!queue) queue = createQueue(db, { gap: displayMs + intervalMs });
   const chat = event.kind === 'chat';
+  const reviewDonation = event.kind === 'donation' && require('./assistant/store').read(channel).prefs.review;
   const rows = db
     .prepare(
       "SELECT id,kind,config,channel_id FROM widget_sources WHERE channel_id=? AND deleted_at IS NULL AND kind!='W00' AND (?=0 OR kind IN ('W08','W09','W10','W11','W16','W19','W20','W27','W34','W38','scene'))",
@@ -201,6 +202,7 @@ bus.on('event', (channel, event) => {
       windows.set(id, now + c.options.cooldown * 1000);
     }
     let safe = filtered(c, event);
+    if (reviewDonation && !queued.has(kind) && kind !== 'scene') safe = { ...safe, message: '' };
     if (kind === 'scene')
       for (const layer of c.layers)
         if (!layer.hidden && accepts(layer.kind, layer.config, event)) safe = filtered(layer.config, safe);
@@ -256,7 +258,7 @@ bus.on('event', (channel, event) => {
         if (recent.length >= c.options.rateLimit) continue;
         windows.set(id, [...recent, Date.now()]);
       }
-      const review =
+      const review = reviewDonation ||
         c.rules?.[safe.kind]?.review ||
         c.layers?.some((l) => !l.hidden && l.config.rules?.[safe.kind]?.review);
       if (!queue.enqueue(id, safe, { review }).duplicate) {
@@ -605,8 +607,8 @@ studio.post('/:kind/rotate', (req, res) => {
 function pump(id, only) {
   const clients = listeners.get(id);
   if (!clients?.size) return;
-  const row = db.prepare('SELECT config FROM widget_sources WHERE id=? AND deleted_at IS NULL').get(id);
-  if (!row || !JSON.parse(row.config).enabled) return;
+  const row = db.prepare('SELECT config,channel_id FROM widget_sources WHERE id=? AND deleted_at IS NULL').get(id);
+  if (!row || !JSON.parse(row.config).enabled || require('./assistant/store').read(row.channel_id).state.panic) return;
   const filters = [...clients].map((r) => r.filterKind);
   const item = queue.next(id, filters.every(Boolean) ? filters : null);
   if (!item) return;

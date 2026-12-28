@@ -5,6 +5,7 @@ export type AppPage =
   | 'login'
   | 'public'
   | 'cockpit'
+  | 'assistant'
   | 'dashboard'
   | 'obs'
   | 'commands'
@@ -33,6 +34,7 @@ export type AppPage =
   | 'not-found';
 
 export type PublicTab =
+  | 'calendar'
   | 'pricing'
   | 'docs'
   | 'status'

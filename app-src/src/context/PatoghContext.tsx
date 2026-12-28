@@ -347,6 +347,7 @@ const VALID_PAGES: AppPage[] = [
   'commands',
   'timers',
   'automations',
+  'assistant',
   'raids',
   'points',
   'channel-points',
@@ -448,7 +449,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [page, setPageState] = useState<AppPage>(getInitialPage);
   const [publicTab, setPublicTab] = useState<PublicTab>(() => {
     const tab = new URLSearchParams(typeof location === 'undefined' ? '' : location.hash.split('?')[1]).get('tab');
-    return tab && ['status','leaderboard','docs','guide','terms','privacy'].includes(tab) ? tab as PublicTab : 'pricing';
+    return tab && ['calendar','status','leaderboard','docs','guide','terms','privacy'].includes(tab) ? tab as PublicTab : 'pricing';
   });
   useEffect(() => {
     if (page !== 'public') return;

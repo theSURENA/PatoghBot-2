@@ -92,6 +92,7 @@ async function action(call:Call,a:any) {
 export function connect(key:string,port:number,password:string,report:(status:string,call?:Call)=>void) {
   const obs=new WebSocket('ws://127.0.0.1:'+port,'obswebsocket.json');
   let cloud:WebSocket,closed=false,busy=false,interval:number,attempts=0,reconnectTimer:number;
+  const meters=new Map<string,number>();
   const replies=new Map<string,(reply?:any)=>void>();
   const timeout=window.setTimeout(()=>stop('زمان اتصال تمام شد. درگاه و رمز OBS را بررسی کنید.'),12000);
   function stop(message='اتصال متوقف شد.') {
@@ -120,7 +121,13 @@ export function connect(key:string,port:number,password:string,report:(status:st
     busy=true;
     try {
       const [s,r,g,v]=await Promise.all([call('GetStreamStatus'),call('GetRecordStatus'),call('GetStats'),call('GetVideoSettings').catch(()=>null)]);
+      const scene=await call('GetCurrentProgramScene').catch(()=>null);
+      const inputs=await Promise.all([...meters].slice(0,48).map(async ([inputName,last])=>{
+        const m=await call('GetInputMute',{inputName}).catch(()=>null);
+        return {name:inputName,muted:m?.inputMuted,silent:Date.now()-last>6000};
+      }));
       if(!closed && cloud?.readyState===1)cloud.send(JSON.stringify({type:'health',data:{
+        scene:scene?.currentProgramSceneName,inputs,
         live:s.outputActive,reconnecting:s.outputReconnecting,bytes:s.outputBytes,duration:s.outputDuration,
         frames:s.outputTotalFrames,dropped:s.outputSkippedFrames,congestion:s.outputCongestion,record:r.outputActive,paused:r.outputPaused,
         cpu:g.cpuUsage,fps:g.activeFps,target:v?.fpsDenominator?v.fpsNumerator/v.fpsDenominator:undefined,
@@ -134,7 +141,7 @@ export function connect(key:string,port:number,password:string,report:(status:st
       const {op,d}=JSON.parse(e.data);
       if(op===0){
         const a=d.authentication;
-        send(1,{rpcVersion:1,eventSubscriptions:68,authentication:a?await digest(await digest(password+a.salt)+a.challenge):undefined});
+        send(1,{rpcVersion:1,eventSubscriptions:68|65536,authentication:a?await digest(await digest(password+a.salt)+a.challenge):undefined});
         password='';
       } else if(op===2) {
         // The OBS socket stays up across site hiccups: only the cloud
@@ -170,6 +177,13 @@ export function connect(key:string,port:number,password:string,report:(status:st
         connectCloud();
       } else if(op===7) replies.get(d.requestId)?.(d);
       else if(op===5 && cloud?.readyState===1) {
+        if(d.eventType==='InputVolumeMeters'){
+          for(const input of d.eventData.inputs||[]) {
+            if(!meters.has(input.inputName))meters.set(input.inputName,0);
+            if(input.inputLevelsMul?.some((values:number[])=>values[0]>0.001))meters.set(input.inputName,Date.now());
+          }
+          return;
+        }
         const scene=d.eventType==='CurrentProgramSceneChanged';
         if(scene || ['StreamStateChanged','RecordStateChanged'].includes(d.eventType)){
           cloud.send(JSON.stringify({type:scene?'scene':'obs',id:crypto.randomUUID(),value:scene?d.eventData.sceneName:d.eventType+':'+d.eventData.outputState}));

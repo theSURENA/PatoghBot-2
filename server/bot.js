@@ -107,6 +107,7 @@ const BUILTIN_CATALOG = [
   { key: 'status', name: 'وضعیت', aliases: ['status'], role: 'all', category: 'استریم', description: 'خلاصه وضعیت آنلاین/آفلاین، عنوان، کتگوری و بینندگان', example: '!وضعیت' },
   { key: 'goal', name: 'هدف', aliases: ['goal'], role: 'all', category: 'استریم', description: 'پیشرفت فعلی هدف دونیت کانال', example: '!هدف' },
   { key: 'donate', name: 'دونیت', aliases: ['donate', 'حمایت'], role: 'all', category: 'استریم', description: 'لینک‌های ثبت‌شدهٔ دونوفا و ریمیت', example: '!دونیت' },
+  { key: 'promise',name:'قول',aliases:['ghol','promise'],role:'all',category:'استریم',description:'ثبت پیشنهاد با تأیید تیم پخش',example:'!قول بازی بعدی' },
   { key: 'clip', name: 'کلیپ', aliases: ['clip'], role: 'all', category: 'استریم', description: 'نشانی کانال و ثبت لحظه برای ساخت کلیپ', example: '!کلیپ' },
   { key: 'title', name: 'عنوان', aliases: ['title'], role: 'all', category: 'استریم', description: 'نمایش عنوان فعلی استریم', example: '!عنوان' },
   { key: 'category', name: 'کتگوری', aliases: ['category', 'game','بازی','دسته'], role: 'all', category: 'استریم', description: 'نمایش کتگوری فعلی استریم', example: '!کتگوری' },
@@ -925,6 +926,7 @@ async function builtinReply(channelId, sender, command, settings, args, invoked 
     const pct = Math.min(100, Math.round((g.current / g.target) * 100));
     return `${g.title}: ${formatToman(g.current)} از ${formatToman(g.target)} تومان (${pct}٪)${sourceNote}`;
   }
+  if(command==='promise')return require('./assistant/store').proposal(channelId,sender.id,args);
   if (command === 'clip') {
     // Kick's official API has no clip-creation endpoint, so !کلیپ records
     // the exact moment (offset from stream start) for cutting the clip
@@ -1229,7 +1231,9 @@ async function runCommandInner(channelId, sender, content) {
   }
   if (!content.startsWith(settings.prefix)) return;
   const parts = content.slice(settings.prefix.length).trim().split(/\s+/);
-  const name = (parts.shift() || '').toLowerCase();
+  const rawName = (parts.shift() || '').toLowerCase();
+  const translated=require('./assistant/store').command(channelId,rawName);
+  const name=BUILTIN_COMMANDS.has(rawName)||!BUILTIN_COMMANDS.has(translated)?rawName:translated;
   for (let i=0;i<parts.length;i++) {
     if (/^[۰-۹٠-٩]+$/.test(parts[i])) parts[i]=parts[i].replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16));
   }

@@ -1,3 +1,4 @@
+import {ImportCommands} from './assistant/Import';
 import {NetworkIcon} from '../components/NetworkIcon';
 import { PrivateInput } from '../components/PrivateInput';
 import React, { useState } from 'react';
@@ -287,6 +288,7 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
                       بازیابی تنظیمات (JSON)
                     </h2>
                   </div>
+                  {!session.isDemo&&session.role==="streamer"&&<ImportCommands/>}
                   <GlassButton onClick={() => setJsonModal((v) => !v)} aria-expanded={jsonModal}>
                     <Upload className="w-4 h-4" />
                     بازیابی از JSON

@@ -134,7 +134,17 @@ function routes(api,owner,audit) {
       const state=directory.syncState('kick');
       const stale=!!state.last_error || !state.last_success_at || Date.now()-state.last_success_at>90000;
       res.set('Cache-Control','private, no-store');
-      res.json({items:destinations(req.channel),checked_at:state.last_success_at,stale});
+      const assistant=require('./assistant/store'),c=req.channel.id;
+      const profiles=new Map(assistant.publicBoard().profiles.map(r=>[r.slug.toLowerCase(),r]));
+      const past=new Set(assistant.all("SELECT title FROM assistant_cards WHERE channel=? AND kind='raid'",c).map(r=>r.title));
+      const incoming=new Set(assistant.all("SELECT username FROM events WHERE channel_id=? AND type='raid'",c).map(r=>r.username?.toLowerCase()));
+      const current=require('./stream').snapshot(c);
+      const items=destinations(req.channel).map(d=>{
+        const profile=profiles.get(d.slug);
+        const reasons=[profile?.availability,current.category_name&&current.category_name===d.category&&'بازی مشترک',incoming.has(d.slug)&&'قبلاً به ما رید داده',!past.has(d.slug)&&'بدون رید ثبت‌شده',d.viewers<20&&'کانال کوچک'].filter(Boolean);
+        return {...d,reasons,mood:profile?.mood,language:profile?.language};
+      });
+      res.json({items,checked_at:state.last_success_at,stale});
     } catch(error){next(error)}
   });
 }

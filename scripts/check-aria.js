@@ -12,7 +12,7 @@ const known = new Set(features.map((f) => f.id));
 const failures = [];
 
 // OBS browser-source pages render overlays only; guardSoon/common.js do not apply.
-const OVERLAY_PAGES = new Set(['overlay.html', 'redeem-overlay.html', 'song-player.html']);
+const OVERLAY_PAGES = new Set(['assistant-sponsor.html', 'overlay.html', 'redeem-overlay.html', 'song-player.html']);
 // Batch 15: public/widgets/index.html is the React SPA shell (gallery /
 // editor behind session auth, OBS renderer at /widget/<type>). It is not
 // a features.json page and must not load common.js/guardSoon; it lives in

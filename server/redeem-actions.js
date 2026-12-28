@@ -393,7 +393,8 @@ function queueRun(channelId, { config, ctx, redemptionId = '', rewardId = '', re
   }
   const title = rewardTitle || ctx.reward || 'جایزه';
   const user = username || ctx.user || 'ناشناس';
-  const paused = !isBotEnabled(getSettings(channelId));
+  const {prefs,state}=require('./assistant/store').read(channelId);
+  const paused = state.panic || !isBotEnabled(getSettings(channelId)) || (prefs.review && ctx.event==='donation.gif');
   const steps = config.steps.filter((s) => s.enabled).map((s) => ({
     ...s,
     text: ['text', 'tts', 'chat'].includes(s.type) ? renderTemplate(s.template, ctx) : '',
@@ -455,8 +456,9 @@ function recentRuns(channelId, limit = 20) {
 
 // Overlay poll slice: fresh queued runs after cursor (old backfill never pops).
 function runsAfter(channelId, cursor, freshSince) {
+  const {state}=require('./assistant/store').read(channelId);
   const max = db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM redeem_action_runs WHERE channel_id = ?').get(channelId).id;
-  if (cursor === null) return { runs: [], cursor: max };
+  if (state.panic || cursor === null) return { runs: [], cursor: max };
   const rows = db.prepare(`SELECT id, payload_json, created_at FROM redeem_action_runs
     WHERE channel_id = ? AND id > ? AND status = 'queued' ORDER BY id LIMIT 20`).all(channelId, cursor);
   const runs = rows.filter((r) => r.created_at >= freshSince).map((r) => {

@@ -1,0 +1,233 @@
+.assistant {
+  color: var(--text-primary, #f2f5f4);
+  font-size: 15px;
+  line-height: 1.75;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.assistant :is(h1, h2, h3, p, fieldset) {
+  margin: 0;
+  min-width: 0;
+}
+.assistant h1 {
+  font-size: 27px;
+  font-weight: 800;
+}
+.assistant h2 {
+  font-size: 19px;
+  font-weight: 750;
+}
+.assistant h3 {
+  font-weight: 700;
+}
+.assistant small,
+.assistant p {
+  color: var(--text-muted, #a2a9a8);
+  font-size: 14px;
+  display: block;
+}
+.assistant :is(button, input, select, textarea):not([role='tab']),
+.assistant .as-link {
+  background: var(--ob-inner, #212425);
+  border: 1px solid var(--border-subtle, #ffffff17);
+  border-radius: 13px;
+  min-height: 40px;
+  padding: 7px 13px;
+  color: inherit;
+  max-width: 100%;
+  font: inherit;
+}
+.assistant button:not([role='tab']),
+.assistant .as-link {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 0.16s;
+}
+.assistant button:hover:not(:disabled),
+.assistant .as-link:hover {
+  border-color: var(--accent-ink, #acf3db);
+}
+.assistant button.as-primary {
+  background: var(--ob-primary, #acf3db);
+  color: #0e251e;
+  font-weight: 700;
+}
+.assistant button.as-danger,
+.assistant [role='alert'] {
+  color: var(--danger, #ff8d8d);
+  border-color: #ff848447;
+}
+.assistant :is(input, textarea, select):not([type='checkbox']) {
+  background: var(--ob-input, #171a1a);
+  width: 100%;
+  flex: 1 1 155px;
+  min-width: 0;
+}
+.assistant select option {
+  background: var(--bg-elevated, #212425);
+}
+.assistant input[type='checkbox'] {
+  accent-color: #5ac8a7;
+  min-height: auto;
+  width: 17px;
+  height: 17px;
+}
+.assistant :focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 3px;
+}
+.as-panel,
+.assistant fieldset,
+.as-stack {
+  display: grid;
+  align-content: start;
+  gap: 13px;
+  min-width: 0;
+}
+.as-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.as-tools,
+.as-line,
+.as-row,
+.as-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.as-line,
+.as-row {
+  justify-content: space-between;
+}
+.as-row {
+  border-top: 1px solid var(--border-subtle, #ffffff16);
+  padding-top: 12px;
+}
+.as-row > div:first-child {
+  min-width: 0;
+  flex: 1 1 165px;
+}
+.as-row strong {
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.assistant .as-row button {
+  font-size: 14px;
+  min-height: 34px;
+  padding: 4px 10px;
+}
+.as-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+  gap: 7px;
+}
+.as-numbers > div {
+  background: var(--ob-inner, #212425);
+  padding: 11px 12px;
+  border-radius: 15px;
+}
+.as-numbers b {
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-ink);
+}
+.as-modal {
+  position: fixed;
+  inset: 0;
+  background: #010403ba;
+  z-index: 5000;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  padding: 12px;
+}
+.as-modal > div {
+  width: min(650px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+  background: var(--bg-elevated, #141617);
+  padding: 21px;
+  border-radius: 22px;
+  display: grid;
+  gap: 14px;
+}
+.as-modal > div > button:first-child {
+  justify-self: end;
+}
+.as-hero {
+  position: relative;
+  background: radial-gradient(ellipse at 2% 20%, #74edc417, transparent 58%), var(--ob-card, #141617);
+  padding: 20px;
+  border-radius: 22px;
+  display: grid;
+  gap: 14px;
+}
+.assistant .as-scroll {
+  display: flex;
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: thin;
+}
+.assistant .as-scroll button {
+  white-space: nowrap;
+}
+.assistant fieldset:disabled {
+  opacity: 0.64;
+  cursor: progress;
+}
+.assistant [role='status'] {
+  color: var(--accent-ink);
+}
+.assistant .as-feedback {
+  position: sticky;
+  top: 8px;
+  background: var(--bg-elevated, #212425);
+  padding: 10px 16px;
+  border-radius: 14px;
+  z-index: 3;
+  box-shadow: 0 6px 24px #0002;
+}
+.as-check {
+  height: 9px;
+  width: 9px;
+  border-radius: 100%;
+  background: #a2a9a8;
+  display: inline-block;
+  margin-left: 8px;
+}
+.as-check.good {
+  background: #67d8af;
+}
+.as-check.bad {
+  background: #ff986b;
+}
+@media (max-width: 950px) {
+  .as-grid {
+    grid-template-columns: 1fr;
+  }
+  .assistant {
+    font-size: 14px;
+  }
+  .as-modal > div {
+    padding: 14px;
+  }
+  .as-numbers > div {
+    padding: 9px;
+  }
+  .as-hero {
+    padding: 15px;
+  }
+  .as-numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

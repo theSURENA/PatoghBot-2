@@ -22,7 +22,7 @@ app.use((req, res, next) => {
   const miniPage = require('./mini-entry').paths.includes(req.path);
   const scriptSrc = miniPage ? "script-src 'self' https://telegram.org" : "script-src 'self'";
   const isWidgetPage = req.path === '/widgets' || req.path.startsWith('/widgets/') || req.path.startsWith('/widget/');
-  const isAppPage = miniPage || ['/monitor.html','/obs-monitor','/raffle-overlay'].includes(req.path) || req.path === app.locals.managementEntry || req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
+  const isAppPage = req.path==='/assistant-sponsor.html' || miniPage || ['/monitor.html','/obs-monitor','/raffle-overlay'].includes(req.path) || req.path === app.locals.managementEntry || req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
   const styleSrc = (isWidgetPage || isAppPage) ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
   const fontSrc = (isWidgetPage || isAppPage) ? "font-src 'self' data: https://fonts.gstatic.com" : "font-src 'self'";
   const chatFrame = isAppPage ? "frame-src 'self' https://kick.com; " : '';
@@ -372,6 +372,7 @@ try {
   });
   app.use('/auth', routes.auth);
   app.use('/qr', qr.router);
+  app.get('/api/calendar',rateLimit({windowMs:60000,max:90}),(_req,res)=>res.set('Cache-Control','no-store').json(require('./assistant/store').publicBoard()));
   app.get('/api/public-stats', routes.publicStats);
   app.get('/api/watch/:channel', rateLimit({ windowMs: 60e3, max: 120 }), require('./watchtime').handler);
   app.get('/api/public-categories', routes.publicCategories);
@@ -503,6 +504,7 @@ try {
     try { require('./session').pruneExpiredSessions(); } catch { /* db not ready */ }
     setInterval(() => { try { require('./session').pruneExpiredSessions(); } catch { /* ignore */ } }, DAY).unref();
     require('./flows/worker').start();
+    require('./assistant/control').start();
     donofa.start();
     require('./reymit').start();
     telegram.start();

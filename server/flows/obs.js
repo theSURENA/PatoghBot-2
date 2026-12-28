@@ -53,7 +53,13 @@ function upgrade(req, socket, head) {
       try {
         const m = JSON.parse(data);
         if (m.reply) pending.get(m.reply)?.(m.ok === true, m.data);
-        else if(m.type==='health' && key) client.metrics=require('./health').sample(m.data,client.metrics);
+        else if(m.type==='health' && key) {
+          const metrics=require('./health').sample(m.data,client.metrics);
+          metrics.scene=String(m.data.scene||'').slice(0,200);
+          metrics.inputs=Array.isArray(m.data.inputs)?m.data.inputs.slice(0,48).map(x=>({name:String(x.name).slice(0,200),silent:x.silent===true,zero:x.zero===true,muted:x.muted===true})):[];
+          require('../assistant/control').health(c,metrics,client.metrics);
+          client.metrics=metrics;
+        }
         else if (['scene', 'obs'].includes(m.type) && typeof m.value === 'string' && typeof m.id === 'string')
           require('./triggers').emit(c, m.type, m.id, { message: m.value.slice(0, 150) });
       } catch {

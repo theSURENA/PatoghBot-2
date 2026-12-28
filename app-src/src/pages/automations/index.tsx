@@ -15,6 +15,7 @@ import { FlowEditor, Flow, action, events, fa, steps } from './FlowEditor';
 import { FlowList, Guide, ListAction, Notices, Recipes } from './FlowLibrary';
 import { RunHistory, TestPanel } from './FlowRun';
 import { Library, Recipe, api, config, download, getLibrary, needsHook, root, verify } from './catalog';
+import {Builder} from '../assistant/Builder';
 import { ManualFlows } from './ManualFlows';
 import { SegmentedTabs } from '../../components/ui/GlassPrimitives';
 import './flows.css';
@@ -344,6 +345,7 @@ function Workspace() {
                   <RefreshCw size={17} />
                 </button>
               </div>
+              <Builder items={lib.items} edit={edit} notify={notify}/>
               {screen === 'items' ? (
                 filtered.length ? (
                   <FlowList lib={lib} items={filtered} act={act} edit={edit} />

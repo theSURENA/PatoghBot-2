@@ -238,6 +238,8 @@ async function onChat(channel, p) {
       .get(channel.id, s.user_id, createdAt - 15000, createdAt);
     if (previous && normalize(previous.content).trim().split(' ').filter(Boolean).join(' ') === normalize(content).trim().split(' ').filter(Boolean).join(' ')) reasons.push('پیام تکراری');
   }
+  const assistant=require('./assistant/store');
+  if(assistant.spoiler(assistant.read(channel.id).prefs,content))reasons.push('اسپویل');
   const flagged = reasons.length ? 1 : 0;
   const flagReason = reasons.length ? [...new Set(reasons)].join('، ') : null;
   const isEntry = !isExternalBot && content.length <= 34 && settings.features?.raffles_polls !== false &&
@@ -413,13 +415,14 @@ async function onMetadata(channel, p) {
 async function onStatus(channel, p) {
   const live = !!p.is_live;
   const wasLive = !!db.prepare('SELECT is_live FROM live_state WHERE channel_id = ?').get(channel.id)?.is_live;
-  stream.setState(channel.id, {
+  const resumed=stream.setState(channel.id, {
     is_live: live,
     title: p.title || null,
     started_at: live ? parseKickTime(p.started_at) || Date.now() : null,
     viewers: live ? undefined : 0,
   });
   const settings = getSettings(channel.id);
+  if(resumed)return;
   const greeting = settings.greeting;
   if (live && !wasLive && greeting && isFeatureEnabled(settings, 'greeting')) {
     await bot.say(channel.id, greeting).catch((e) => log('warn', 'bot', e.message, channel.id));

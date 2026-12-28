@@ -32,6 +32,7 @@ const DonationsPage = React.lazy(() => import('./pages/DonationsPage').then(m =>
 const WidgetStudioPage = React.lazy(() => import('./pages/widgetStudio/WidgetStudioPage'));
 const DockBuilder = React.lazy(() => import('./pages/DockBuilder').then(m => ({ default: m.DockBuilder })));
 const ConnectionsPage = React.lazy(() => import('./pages/ConnectionsPage').then(m => ({ default: m.ConnectionsPage })));
+const Assistant=React.lazy(()=>import('./pages/assistant/Studio'));
 const ReportsPage = React.lazy(() => import('./pages/ReportsPage').then(m => ({ default: m.ReportsPage })));
 const TelegramPage = React.lazy(() => import('./pages/TelegramPage').then(m => ({ default: m.TelegramPage })));
 const SettingsPage = React.lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
@@ -117,6 +118,7 @@ function AppRouter() {
       return <SurfaceState kind="error" title="دریافت آمار انجام نشد." onAction={()=>location.reload()}/>;
     }
     switch (page) {
+      case 'assistant': return <Assistant key={session.channel}/>;
       case 'cockpit':
         return <LiveCockpitPage />;
       case 'dashboard':

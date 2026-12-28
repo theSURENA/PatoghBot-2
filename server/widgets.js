@@ -670,7 +670,7 @@ async function collectRenderEvents(token, type, cursorRaw) {
   return {
     enabled: Boolean(row.enabled),
     config_version: row.updated_at,
-    events: row.enabled ? events : [],
+    events: row.enabled ? require('./assistant/protect').events(channelId,events) : [],
     cursor: encodeCursor({ ...maxima, s: stateHash, raffle: lastDrawn?.id || 0 }, row.token_hash),
   };
 }

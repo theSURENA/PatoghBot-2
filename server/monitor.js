@@ -109,7 +109,7 @@ async function data(token) {
     : (pub?.donations?.[0] || null);
   return {
     channel: { slug: ch.slug, username: ch.username },
-    obsWarning: require('./flows/obs').status(channelId).warning,
+    obsWarning: [...new Set([require('./flows/obs').status(channelId).warning,...require('./assistant/routes').alerts(channelId)].filter(Boolean))].join(' · ') || null,
     live: !!st.is_live,
     title: st.title || null,
     category_name: st.category_name || null,

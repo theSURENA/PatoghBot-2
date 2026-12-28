@@ -35,6 +35,8 @@ async function data(token, eventCursorValue, donationCursorValue, redeemCursorVa
   const channelId = db.prepare('SELECT channel_id FROM overlay_tokens WHERE token_hash = ?').get(hashToken(token))?.channel_id;
   if (!channelId) return null;
 
+  const assistant=require('./assistant/store'),{state,prefs}=assistant.read(channelId);
+  const protect=d=>({...d,donor:prefs.privacy?assistant.clean(d.donor):d.donor,message:prefs.review?'':prefs.privacy?assistant.clean(d.message):d.message});
   const eventCursor = cursor(eventCursorValue);
   const donationCursor = cursor(donationCursorValue);
   const eventMax = db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM events WHERE channel_id = ?').get(channelId).id;
@@ -71,10 +73,10 @@ async function data(token, eventCursorValue, donationCursorValue, redeemCursorVa
       source: goal.source, configured: goal.configured, custom: goal.custom,
       fetched_at: goal.fetched_at, stale: goal.stale,
     },
-    recent_donations: recentDonations,
-    events,
-    donations,
-    redeem_runs: redeemSlice.runs,
+    recent_donations: state.panic?[]:recentDonations.map(protect),
+    events:state.panic?[]:events,
+    donations:state.panic?[]:donations.map(protect),
+    redeem_runs: state.panic?[]:redeemSlice.runs,
     redeem_cursor: redeemSlice.cursor,
     event_cursor: eventScan.at(-1)?.id ?? (eventCursor === null ? eventMax : eventCursor),
     donation_cursor: (donations.length===10 ? donations.at(-1).id : donationScan.at(-1)?.id) ?? (donationCursor === null ? donationMax : donationCursor),

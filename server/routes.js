@@ -381,6 +381,7 @@ function requireChannel(req, res, next) {
 const moderatorAccess=require('./moderator-access');
 const moderatorLimits=moderatorAccess.guard;
 api.use(requireChannel, moderatorLimits);
+require('./assistant/routes').routes(api,wrap,auditReq);
 api.use('/widget-studio', require('./widget-studio').studio);
 
 // Owner-only is now a SHORT list (item G): moderators have near-owner
@@ -2668,6 +2669,7 @@ function requireTgChannel(req, res, next) {
   next();
 }
 tg.use(requireTgChannel, moderatorLimits);
+require('./assistant/routes').routes(tg,wrap,auditTg);
 require('./flows/inputs').manual(tg);
 
 // Item G: linked moderators use the Mini App operationally (title,

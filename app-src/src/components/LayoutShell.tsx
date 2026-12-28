@@ -4,6 +4,7 @@ import { OnboardingTour, SectionHelpButton } from './OnboardingTour';
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  AudioLines,
   AlertTriangle,
   BarChart3,
   Bell,
@@ -61,6 +62,7 @@ export const SIDEBAR_NAV_GROUPS: NavGroup[] = [
     label: 'اصلی',
     items: [
       { id: 'cockpit', label: 'اتاق کنترل', icon: Radio },
+      { id: 'assistant',label:'دستیار استریم',icon:AudioLines },
       { id: 'dashboard', label: 'داشبورد', icon: LayoutDashboard },
       { id: 'obs', label: 'کنترل OBS', icon: MonitorPlay },
     ],

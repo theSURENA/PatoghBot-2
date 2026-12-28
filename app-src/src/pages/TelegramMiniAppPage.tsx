@@ -1,6 +1,7 @@
 import {TelegramPreferences} from '../components/TelegramPreferences';
 import {channelPost} from '../api/client';
 import {miniSession} from '../api/miniSession';
+import {Quick} from './assistant/shared';
 import { ManualFlows } from './automations/ManualFlows';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -418,6 +419,7 @@ export function TelegramMiniAppPage() {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {tgPalette.initData && <Quick key={miniSession.channel} mini/>}
           {tgPalette.initData && <ManualFlows initData={tgPalette.initData} />}
           {!session.isDemo && <button
             type="button"

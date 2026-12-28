@@ -2,7 +2,7 @@ const db=require('./db');
 const {httpError}=require('./errors');
 const keys=['commands','draws','chat','stream','settings','music','points','donations','automation','obs'];
 const sections={
-  commands:'commands',timers:'commands',automations:'automation',
+  assistant:'chat',commands:'commands',timers:'commands',automations:'automation',
   raffles:'draws',polls:'draws',engagement:'draws',
   chat:'chat',moderation:'chat',stream:'stream',categories:'stream',
   songs:'music',points:'points',rewards:'points','channel-points':'points',

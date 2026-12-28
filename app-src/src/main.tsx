@@ -6,6 +6,7 @@ import './index.css';
 import './control.css';
 import './ui-system.css';
 import './jade-snow.css';
+import './pages/assistant/style.css';
 import './obsidian.css';
 import './workspace.css';
 import './pages/dock.css';

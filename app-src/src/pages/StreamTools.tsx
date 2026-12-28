@@ -20,6 +20,9 @@ import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../components/
 import { SurfaceState } from '../components/ui/SurfaceState';
 
 type Destination = {
+  reasons?:string[];
+  mood?:string;
+  language?:string;
   slug: string;
   category: string | null;
   title: string | null;
@@ -154,7 +157,7 @@ export function Raids() {
   const { data, state, read, refreshing } = useBoard();
   const [term, findCategory]=useState('');
   const [category, setCategory] = useState('');
-  const [sort, setSort] = useState<'most' | 'least' | 'category'>('most');
+  const [sort, setSort] = useState<'smart'|'most' | 'least' | 'category'>('most');
   const [selected, choose] = useState('');
   const [search, filter] = useState('');
   const [copied, copy] = useState(false);
@@ -185,11 +188,11 @@ export function Raids() {
     .filter(
       (d) =>
         (!active || normalize(categoryOf(d)) === active) &&
-        normalize([d.slug, d.title, d.category].join(' ')).includes(query),
+        normalize([d.slug,d.title,d.category,d.language,d.mood,...(d.reasons||[])].join(' ')).includes(query),
     )
     .slice()
     .sort((a, b) =>
-      sort === 'category'
+      sort==='smart'? (b.reasons?.length||0)-(a.reasons?.length||0)||a.viewers-b.viewers :sort === 'category'
         ? String(a.category || '').localeCompare(String(b.category || ''), 'fa') ||
           (b.viewers || 0) - (a.viewers || 0)
         : sort === 'least'
@@ -278,6 +281,7 @@ export function Raids() {
               <GlassButton disabled={session.isDemo || !current || data.stale} onClick={copyCommand}>
                 فقط کپی فرمان
               </GlassButton>
+              {!session.isDemo&&<GlassButton onClick={async()=>{const r=await requestApi<any>('/api/assistant',{method:'POST',body:JSON.stringify({op:'add',kind:'raid',title:selected})});showToast(r.ok?'رید در سابقه ثبت شد.':r.error||'ثبت انجام نشد.',r.ok?'success':'error')}}>ثبت رید انجام‌شده</GlassButton>}
               <GlassButton onClick={() => choose('')}>بازگشت به فهرست</GlassButton>
             </div>
             <p className="pb-card-sub">یا همین‌جا در چت رسمی کانال پیست کنید و تأیید رید را بزنید.</p>
@@ -344,6 +348,7 @@ export function Raids() {
               value={sort}
               onChange={(e) => setSort(e.target.value as typeof sort)}
             >
+              <option value="smart">امشب کی رو خوشحال کنیم؟</option>
               <option value="most">بیشترین بیننده</option>
               <option value="least">کمترین بیننده</option>
               <option value="category">دسته‌بندی</option>
@@ -403,6 +408,7 @@ export function Raids() {
                     </p>
                   </div>
                 </div>
+                {sort==='smart'&&<small>{[...(d.reasons||[]),d.language,d.mood].filter(Boolean).join(' · ')||'پخش زنده'}</small>}
                 <p title={d.title || ''} className="line-clamp-2">
                   <bdi>{d.title || 'بدون عنوان'}</bdi>
                 </p>

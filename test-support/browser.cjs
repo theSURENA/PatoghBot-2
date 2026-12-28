@@ -255,7 +255,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   app.use('/app', express.static('public/app'));
   app.get('/', (_, res) => res.sendFile('public/app/index.html', { root: process.cwd() }));
   app.get('/api/watch/fixture-pb', (_, res) => res.json({channel:'fixture-pb', top:[{username:'pb_demo_04',minutes:73,streak:3,points:42}]}));
-  app.use('/api', (_, res) => res.json({ authenticated: false, enabled: false, items: [] }));
+  app.use('/api', (_, res) => res.json({ authenticated: false, enabled: false, items: [], profiles: [] }));
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -304,7 +304,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
     await page.locator('.lp-faq-answer').first().waitFor();
     await snapshot('FAQ answer '+i);
   }
-  for (const [route, group, count] of [['login', 'روش ورود', 2], ['public', 'بخش‌های عمومی', 7]]) {
+  for (const [route, group, count] of [['login', 'روش ورود', 2], ['public', 'بخش‌های عمومی', 8]]) {
     await page.goto(origin + '/#/' + route);
     const login = route === 'login';
     const choices = login ? page.getByRole('tablist', {name:group}).getByRole('tab') :
@@ -1645,3 +1645,4 @@ test('music playback by title survives navigation and a saved playlist survives 
   assert.equal(require('../server/songs').currentOf(id),null);
   assert.equal((await page.request.get(url)).status(),404);
 });
+require('./assistant-browser.cjs');
