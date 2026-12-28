@@ -1,0 +1,26 @@
+name: Chat rendering checks
+on:
+  push:
+    branches: ['codex/widget-chrome-preview-20']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/browser" playwright-core@1.55.0 express@4
+      - run: |
+          mkdir -p screens
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME_BIN="$(command -v google-chrome)" node shot.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chat-screens
+          path: screens/Chat-*.png
+          retention-days: 1
