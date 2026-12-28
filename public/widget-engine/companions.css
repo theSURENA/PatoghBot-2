@@ -1,0 +1,131 @@
+/* Only companion designs request the transparent sprite sheet. */
+main[data-companion=cherry]{--emblem:0% 0.0%;--arrival:chat-pop}
+main[data-companion=luna]{--emblem:25% 0.0%;--arrival:chat-drift}
+main[data-companion=crush]{--emblem:50% 0.0%;--arrival:chat-pulse}
+main[data-companion=frost]{--emblem:75% 0.0%;--arrival:chat-dash}
+main[data-companion=boba]{--emblem:100% 0.0%;--arrival:chat-hop}
+main[data-companion=sakura]{--emblem:0% 33.33333%;--arrival:chat-bloom}
+main[data-companion=hex]{--emblem:25% 33.33333%;--arrival:chat-orbit}
+main[data-companion=jelly]{--emblem:50% 33.33333%;--arrival:chat-rise}
+main[data-companion=ribbon]{--emblem:75% 33.33333%;--arrival:chat-open}
+main[data-companion=jade]{--emblem:100% 33.33333%;--arrival:chat-dash}
+main[data-companion=moss]{--emblem:0% 66.66667%;--arrival:chat-hop}
+main[data-companion=arcade]{--emblem:25% 66.66667%;--arrival:chat-step}
+main[data-companion=kitsune]{--emblem:50% 66.66667%;--arrival:chat-slash}
+main[data-companion=orbitx]{--emblem:75% 66.66667%;--arrival:chat-orbit}
+main[data-companion=blaze]{--emblem:100% 66.66667%;--arrival:chat-rise}
+main[data-companion=summit]{--emblem:0% 100.0%;--arrival:chat-drift}
+main[data-companion=rewind]{--emblem:25% 100.0%;--arrival:chat-step}
+main[data-companion=twin]{--emblem:50% 100.0%;--arrival:chat-pop}
+main[data-companion=royal]{--emblem:75% 100.0%;--arrival:chat-open}
+main[data-companion=toranj]{--emblem:100% 100.0%;--arrival:chat-bloom}
+
+/* Each illustration has a fixed safe box. An uploaded alert takes priority. */
+main[data-companion]:not([data-companion=""]) #card{background:var(--surface);gap:.45em}
+main[data-companion]:not([data-companion=""]) #card>svg,
+main[data-companion]:not([data-companion=""]) .mark:not(:has(.alert-file)){display:none}
+main[data-companion]:not([data-companion=""]):not(:is([data-kind=W09],[data-kind=W38])) #card:not(:has(.alert-file))::after,
+main[data-companion]:not([data-companion=""]):is([data-kind=W09],[data-kind=W38]) strong::before{
+ content:"";display:inline-block;flex:none;order:-1;width:calc(3.8em * var(--media-size));aspect-ratio:1;
+ background:url('./companions.webp') var(--emblem) / 500% 400% no-repeat;
+ filter:drop-shadow(0 .08em .06em #05031244);vertical-align:middle;pointer-events:none
+}
+main[data-companion]:not([data-companion=""])[data-placement=end] #card::after{order:2}
+main[data-companion]:not([data-companion=""])[data-kind^=W05] #card::after{max-width:16%}
+main[data-companion]:not([data-companion=""])[data-kind^=W05] #copy:has(.goal-art){display:flex;flex-direction:column;align-items:stretch}
+main[data-companion]:not([data-companion=""]) .goal-art{height:.86em;width:100%}
+main[data-companion]:not([data-companion=""])[data-kind^=W05] strong{font-size:.87em;line-height:1.28}
+main[data-companion=cherry] #card{border-radius:1.7em .8em 1.7em .8em;outline:2px dashed var(--tint);outline-offset:-6px}
+main[data-companion=luna] #card{outline:1px solid var(--accent);outline-offset:-6px;background-image:radial-gradient(ellipse at 75% 0%,#a56dfa44,transparent 58%)}
+main[data-companion=crush] #card{border-radius:2em .5em 2em .5em;box-shadow:inset 0 2px var(--second),inset 0 -3px var(--accent)}
+main[data-companion=frost] #card{border-radius:0;clip-path:polygon(5% 0,100% 0,100% 80%,96% 100%,0 100%,0 22%);box-shadow:inset -.22em 0 var(--accent);padding-inline:.84em}
+
+main[data-companion]:not([data-companion=""]):is([data-kind=W09],[data-kind=W38]) #card{
+ overflow:hidden;box-shadow:none;background:transparent;outline:0;clip-path:none;border-radius:0;
+ padding:.35em .4em .5em;filter:drop-shadow(0 .08em .08em #0003)
+}
+main[data-companion]:not([data-companion=""]):is([data-kind=W09],[data-kind=W38]) strong{
+ display:flex;align-items:center;width:fit-content;max-width:100%;margin:0 auto .5em;
+ font-size:1.03em;line-height:1.32;padding-inline-end:1em;border-radius:2em;color:var(--accent);
+ background:var(--surface);gap:.36em;box-shadow:inset 0 0 0 1.5px var(--accent)
+}
+main[data-companion]:not([data-companion=""]):is([data-kind=W09],[data-kind=W38]) strong::before{
+ width:calc(3.25em * var(--media-size));margin-block:-.26em;max-width:52%
+}
+main[data-companion]:not([data-companion=""]) .chat-line{
+ position:relative;background:var(--surface);margin-block:.65em;padding:.5em .78em;
+ line-height:1.55;border:0;border-radius:.72em;isolation:isolate
+}
+main[data-companion]:not([data-companion=""]) .chat-author{font-size:.93em;margin-inline-end:.28em}
+main[data-companion]:not([data-companion=""]) .chat-time{opacity:.78;font: .7em monospace}
+main[data-companion]:not([data-companion=""]) .chat-role{font-size:.75em}
+main[data-companion]:not([data-companion=""]) .chat-prefix{font-size:.8em}
+main[data-companion]:not([data-companion=""])[data-spacing=compact] .chat-line{padding-block:.16em;margin-block:.32em}
+main[data-companion]:not([data-companion=""])[data-spacing=roomy] .chat-line{padding-block:.82em;margin-block:1.05em}
+
+/* Different silhouettes, author treatments, cadence and reading order. */
+main[data-companion=cherry] .entry.chat-line{width:fit-content;max-width:96%;border-radius:1.26em .24em 1.26em 1.26em;box-shadow:0 .14em var(--accent);padding-block:.46em}
+main[data-companion=cherry] .chat-author::before{content:'♥ ';color:#e94274}
+main[data-companion=luna] .entry.chat-line{border-block:1px solid var(--accent);border-radius:1.25em .15em;text-align:center;background:radial-gradient(at top,#ab72ff33,transparent),var(--surface)}
+main[data-companion=luna] .chat-author{display:block;letter-spacing:0}
+main[data-companion=luna] .chat-author::before,main[data-companion=luna] .chat-author::after{content:' ✧ ';color:var(--second)}
+main[data-companion=crush] .entry.chat-line{border-radius:.5em 1.35em .5em 1.35em;box-shadow:inset 0 2px var(--second),0 .14em var(--accent);background:linear-gradient(120deg,#ff249740,transparent),var(--surface)}
+main[data-companion=crush] .chat-author{display:inline-block;border:1px solid;border-radius:1em;padding:0 .5em}
+main[data-companion=frost] .entry.chat-line{border-radius:0;clip-path:polygon(6% 0,100% 0,100% 72%,94% 100%,0 100%,0 28%);box-shadow:inset -.2em 0 var(--accent);padding-inline:1.12em;background:linear-gradient(110deg,var(--tint),transparent 40%),var(--surface)}
+main[data-companion=frost] .chat-author::before{content:'/// ';font:italic 900 .78em monospace;color:var(--second)}
+main[data-companion=boba] .entry.chat-line{width:fit-content;max-width:91%;border-radius:1.8em;box-shadow:.17em .18em var(--second);padding-inline:1em}
+main[data-companion=boba] .entry:nth-child(even){margin-inline-start:auto}
+main[data-companion=boba] .chat-author::after{content:' •°';color:var(--second)}
+main[data-companion=sakura] .entry.chat-line{border-radius:0;border-inline-start:.26em double var(--accent);background:linear-gradient(90deg,#ff94b15e,transparent 40%),var(--surface)}
+main[data-companion=sakura] .chat-author::before{content:'✿ ';color:#d24475}
+main[data-companion=hex] .entry.chat-line{background:radial-gradient(circle at 8% 12%,#953ce333,transparent 55%),var(--surface);border:1px dashed var(--second);border-radius:.3em .3em 1.4em}
+main[data-companion=hex] .chat-author::before{content:'☾ ';color:var(--second)}
+main[data-companion=jelly] .entry.chat-line{box-shadow:inset .1em .14em .14em #fff5,inset 0 -.16em .5em var(--tint);border-radius:1.45em 1.45em .35em 1.45em;width:fit-content;max-width:100%;background:linear-gradient(145deg,#68ceff29,#c291ff22),var(--surface)}
+main[data-companion=jelly] .chat-author{border-bottom:1px dotted currentColor}
+main[data-companion=ribbon] .entry.chat-line{border-radius:.18em 1.4em .18em 1.4em;outline:.13em dotted var(--accent);outline-offset:-.3em;padding:.72em .95em}
+main[data-companion=ribbon] .chat-author{display:block;text-align:center}
+main[data-companion=ribbon] .chat-author::before,main[data-companion=ribbon] .chat-author::after{content:' ✦ ';color:var(--accent)}
+main[data-companion=jade] .entry.chat-line{border-radius:1.5em .1em;border-inline:3px solid var(--second);background:repeating-radial-gradient(circle at 0 0,transparent 0 9px,#66edbf10 9px 10px),var(--surface)}
+main[data-companion=jade] .chat-author::before{content:'◈ ';color:var(--second)}
+main[data-companion=moss] .entry.chat-line{border-radius:1.65em .16em;box-shadow:0 .2em #477d31}
+main[data-companion=moss] .entry:nth-child(even){border-radius:.16em 1.65em}
+main[data-companion=moss] .chat-author::before{content:'❧ '}
+main[data-companion=arcade] .entry.chat-line{border-radius:0;border:.12em solid var(--accent);box-shadow:.18em .18em 0 var(--second);margin-inline-end:.24em}
+main[data-companion=arcade] .chat-author::before{content:'▸ ';color:var(--second)}
+main[data-companion=kitsune] .entry.chat-line{border-radius:0;background:linear-gradient(125deg,#aa142d77,transparent 35%),var(--surface);clip-path:polygon(0 0,97% 0,100% 14%,97% 92%,8% 100%,0 88%,2% 54%);padding-inline:1.17em}
+main[data-companion=kitsune] .chat-author{border-inline-start:.32em solid var(--second);padding-inline-start:.36em}
+main[data-companion=orbitx] .entry.chat-line{border-radius:1em;border:1px solid var(--tint);margin-inline-start:1.2em}
+main[data-companion=orbitx] .entry.chat-line::before{content:"";position:absolute;inset-inline-start:-1.1em;top:calc(50% - .24em);width:.48em;height:.48em;border-radius:50%;background:var(--second);box-shadow:0 0 0 .18em var(--tint)}
+main[data-companion=orbitx] .visual{background:linear-gradient(var(--accent),var(--second)) right .34em top / 1px 100% no-repeat}
+main[data-companion=blaze] .entry.chat-line{border-radius:.18em;border-bottom:.12em solid var(--accent);background:linear-gradient(30deg,#d62c074f,transparent 65%),var(--surface)}
+main[data-companion=blaze] .chat-author{display:block;color:var(--second);font-weight:900}
+main[data-companion=blaze] .chat-author::after{content:' ◂◂';color:var(--accent)}
+main[data-companion=summit] .entry.chat-line{border-radius:0;background:linear-gradient(90deg,transparent 0,var(--surface) 30%);border-inline-start:2px solid var(--accent);text-shadow:0 1px 3px #000}
+main[data-companion=summit] .chat-author::after{content:' / '}
+main[data-companion=rewind] .entry.chat-line{border-radius:.32em;box-shadow:inset .18em 0 var(--second),inset .36em 0 var(--accent);padding-inline-end:1.15em}
+main[data-companion=rewind] .chat-author::before{content:'▂▅▃▆ ';font-size:.8em;color:var(--second)}
+main[data-companion=twin] .entry.chat-line{width:fit-content;max-width:97%;border-radius:.8em .8em .08em .8em;border-bottom:.16em solid var(--accent)}
+main[data-companion=twin] .entry:nth-child(even){margin-inline-start:auto;border-radius:.8em .8em .8em .08em;border-color:var(--second)}
+main[data-companion=twin] .entry:nth-child(even) .chat-author{color:var(--second)}
+main[data-companion=royal] .entry.chat-line{border-radius:0;outline:1px solid var(--accent);outline-offset:-.24em;text-align:center;padding-block:.68em}
+main[data-companion=royal] .chat-author{display:block;font-weight:900}
+main[data-companion=royal] .chat-author::before{content:'♛ '}
+main[data-companion=toranj] .entry.chat-line{border-radius:.28em;border-inline:.25em double var(--accent);background:conic-gradient(from 45deg at 0 50%,#52e1bd22 0 90deg,transparent 90deg),var(--surface)}
+main[data-companion=toranj] .chat-author::before{content:'✥ ';color:var(--second)}
+main:is([data-companion=luna],[data-companion=ribbon],[data-companion=blaze],[data-companion=royal]) .chat-author + br{display:none}
+
+/* Bounded, once per inserted row. Never animate the full live feed. */
+main:not(.static) .chat-line[data-arrived]{
+ animation:var(--arrival,chat-rise) min(var(--duration),.48s) cubic-bezier(.16,.86,.27,1) both
+}
+@keyframes chat-pop{from{opacity:0;transform:scale(.8)}68%{transform:scale(1.025)}}
+@keyframes chat-drift{from{opacity:0;transform:translateY(-.46em);filter:brightness(1.6)}}
+@keyframes chat-pulse{from{opacity:.25;transform:scaleX(.88)}60%{filter:brightness(1.35);transform:scaleX(1.02)}}
+@keyframes chat-dash{from{opacity:0;transform:translateX(1.7em) skew(-7deg)}}
+@keyframes chat-hop{from{opacity:.2;transform:translateY(1.2em) scaleY(.85)}68%{transform:translateY(-.2em)}}
+@keyframes chat-bloom{from{opacity:0;transform:translate(.6em,-.45em) rotate(3deg)}}
+@keyframes chat-orbit{from{opacity:0;transform:translate(-1em,.36em) rotate(-4deg)}}
+@keyframes chat-rise{from{opacity:0;transform:translateY(.82em)}}
+@keyframes chat-open{from{opacity:0;clip-path:inset(0 48%)}to{clip-path:inset(0)}}
+@keyframes chat-step{0%{opacity:0;transform:translateY(.6em)}35%{opacity:1;transform:translateY(.32em)}70%{transform:translateY(-.1em)}}
+@keyframes chat-slash{from{clip-path:polygon(110% 0,100% 0,100% 100%,100% 100%)}to{clip-path:polygon(0 0,100% 0,100% 100%,-10% 100%)}}

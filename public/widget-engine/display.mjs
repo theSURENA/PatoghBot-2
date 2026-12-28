@@ -1,3 +1,4 @@
+import { goalArt, flipTime } from './illustrations.mjs';
 import { goal, thresholds } from './goals.mjs';
 import { inkSurface } from './ink.mjs';
 import { familyOf, playbackRule, keyframes } from './catalog.mjs';
@@ -89,6 +90,11 @@ export function createDisplay(stage, card, copy) {
     delay,
     muted = false,
     preview = false;
+  let scenario='', expiry, chatConfig;
+  let chatNodes = new Map();
+  const samples = ['چه شروع خوبی!','اون حرکت آخر عالی بود','GG ✨','این دست رو هم بریم؟','صدا عالیه، تصویر هم واضحه','درود به همه'];
+  let previewLines=[];
+  const chatIds=new Set();
   let lastGoal = '',
     highest = 0;
   const row = (text, cls = 'entry') => extra.append(node('div', cls, text));
@@ -248,10 +254,22 @@ export function createDisplay(stage, card, copy) {
       fmt = (t) => digits(String(t), c.numerals);
     clearInterval(tick);
     clearTimeout(delay);
+    clearTimeout(expiry);
+    const design=stage.dataset.design;
+    delete stage.dataset.score;
+    delete stage.dataset.completed;
+    delete stage.dataset.playing;
     copy.getAnimations().forEach((a) => a.cancel());
     card.querySelector('.gold-dust')?.remove();
     delete card.dataset.gold;
-    extra.replaceChildren();
+    if (kind!=='W09' && kind!=='W38') {
+      extra.replaceChildren();
+      chatNodes.clear();
+    } else if (chatConfig!==c) {
+      chatConfig=c;
+      chatNodes.clear();
+      extra.replaceChildren();
+    }
     extra.className = 'visual';
     glyph.style.display = kind === 'W00' ? '' : 'none';
     mark.hidden = true;
@@ -260,7 +278,7 @@ export function createDisplay(stage, card, copy) {
     if (kind !== 'W31') disposeCanvas();
     stage.dataset.kind = kind;
     kind = familyOf(kind);
-    if (!c.theme.startsWith('studio-')) card.style.borderWidth = '';
+    if (!c.theme.startsWith('studio-') && !design && !c.skin.startsWith('finish-')) card.style.borderWidth = '';
     card.dataset.layout = '';
     if (kind === 'scene') {
       compose(c);
@@ -274,10 +292,22 @@ export function createDisplay(stage, card, copy) {
     const rows = list(o.list);
     const demo = preview || event?.source === 'test';
     const events =
-      event?.source === 'test' ? [event, ...recent] : recent.length ? recent : demo ? [sample()] : [];
-    if (preview && ['W09','W38'].includes(kind) && !recent.length && !event) {
-      events.splice(0, events.length, ...[chatText || 'چه شروع خوبی!', 'صدا عالیه، تصویر هم واضحه', 'درود به همه'].map((message, i) =>
-        ({ ...sample(), message, actor: { displayName: 'بینندهٔ ' + num(3-i) } })));
+      event?.source === 'test' && !['W09','W38'].includes(kind) ? [event, ...recent] : recent.length ? [...recent] : demo ? [sample()] : [];
+    if (preview && ['W09','W38'].includes(kind) && !recent.length) {
+      if (!previewLines.length) previewLines=samples.slice(0,3).map((message,i)=>({
+        ...sample(),operator:i===0,message:!i && chatText ? chatText : message,
+        actor:{displayName:'بینندهٔ '+num(3-i)}
+      }));
+      events.splice(0,events.length,...previewLines);
+    }
+    if (preview && !event && !recent.length) {
+
+      if (kind==='W23') events[0].message=rows[0] || 'قطعهٔ نمونه · هنرمند';
+      if (['W06','W07','W25','W24'].includes(kind)) {
+        events.splice(0,events.length,...['donation','sub','follow','raid'].map((type,i)=>({
+          ...sample(type),actor:{displayName:'همراه '+num(i+1)}
+        })));
+      }
     }
     const first = events[0];
     const value = Math.max(
@@ -289,7 +319,9 @@ export function createDisplay(stage, card, copy) {
       tick = setInterval(callback, ms);
     };
     const dynamic = (text) => {
-      document.querySelector('#sub').textContent = fmt(text);
+      const el=copy.querySelector('#sub');
+      if(design==='station')flipTime(el,fmt(text),reduced);
+      else el.textContent = fmt(text);
     };
     const empty = (label = 'هنوز رویدادی ثبت نشده') => {
       model.empty = true;
@@ -403,7 +435,15 @@ export function createDisplay(stage, card, copy) {
           (o.remaining ? ' · ' + num(Math.max(0, target - amount)) + ' تا هدف' : '');
         const modelShape = { ring: 'حلقه', thermo: 'دماسنج', blocks: 'جان', segmented: 'نوار', bar: 'نوار', 'top-banner': 'نوار' };
         const ring = c.theme === 'studio-orbit' && !c.layout.model && o.shape === 'نوار';
-        meter(pct, modelShape[c.layout.model] || (ring ? 'حلقه' : o.shape));
+        const picture=goalArt(extra,design,pct);
+        if (!picture) meter(pct, modelShape[c.layout.model] || (ring ? 'حلقه' : o.shape));
+        else {
+          stage.dataset.completed=String(pct>=100);
+          const unit={'حمایت':'تومان','فالو':'فالو','ساب':'ساب','امتیاز':'امتیاز','ارز پلتفرم':'KICKs'}[o.source]||'';
+          model.subtitle=num(amount)+' از '+num(target)+' '+unit+
+            (o.percent?' · '+num(pct)+'٪':'')+
+            (pct>=100?' · تکمیل شد':o.remaining?' · '+num(target-amount)+' مانده':'');
+        }
         const bar = extra.lastElementChild;
         if (c.theme.startsWith('studio-')) {
           const dial = bar.classList.contains('ring') && !bar.firstElementChild.textContent && o.percent;
@@ -413,13 +453,13 @@ export function createDisplay(stage, card, copy) {
             + (o.remaining ? ' · ' + num(Math.max(0, target - amount)) + ' مانده' : '');
         }
         const marks = thresholds(o);
-        for (const n of marks) {
+        for (const n of picture ? [] : marks) {
           const mark = node('i', 'milestone');
           mark.style.right = n + '%';
           mark.style.background = o.markColor || 'var(--accent)';
           bar.append(mark);
         }
-        if (preview || demo) break;
+        if (demo) break;
         const id = [o.source, o.baseline, o.resetAt, target].join('/');
         if (lastGoal !== id) {
           highest = pct;
@@ -457,7 +497,7 @@ export function createDisplay(stage, card, copy) {
       case 'W24': {
         if (kind === 'W06' && o.label !== 'رویدادهای اخیر') {
           const entries = demo
-            ? [{ name: 'حامی نمونه', count: 3, amount: 120000 }]
+            ? [250000,120000,80000].slice(0,o.limit).map((amount,i)=>({name:'حامی '+num(i+1),count:3-i,amount}))
             : Array.isArray(state)
               ? state
               : [];
@@ -500,18 +540,53 @@ export function createDisplay(stage, card, copy) {
         break;
       case 'W09':
       case 'W38': {
-        const messages=events.filter(v=>!o.hideCommands||!String(v.message).trimStart().startsWith('!')).slice(0,o.limit);
+        const ttl=Math.max(0,Math.min(600,Number(c.layout.lifetime)||0))*1000;
+        const now=Date.now();
+        let wake=Infinity;
+        const messages=events.filter(v=>{
+          const message=String(v.message);
+          if(o.hideCommands&&message.trimStart().startsWith('!'))return false;
+          if(c.layout.hideLinks&&/(?:https?:\/\/|www\.)/i.test(message))return false;
+          if(c.layout.hideBot&&String(v.actor?.displayName).toLowerCase()==='patoghbot')return false;
+          if(ttl && v.at && Number.isFinite(Date.parse(v.at))){
+            const left=Date.parse(v.at)+ttl-now;
+            if(left<=0)return false;
+            wake=Math.min(wake,left);
+          }
+          return true;
+        }).slice(0,o.limit);
+        if(wake<Infinity)expiry=setTimeout(()=>stage.dispatchEvent(new Event('chat-expire')),wake+1);
         if (!messages.length) empty('منتظر نخستین پیام');
         if(!c.layout.newestFirst) messages.reverse();
+        const visible=new Set(messages);
+        for(const [item,line] of chatNodes) {
+          if(!visible.has(item)) {line.remove();chatNodes.delete(item)}
+        }
+        let previous=null;
         for(const v of messages){
+          if (chatNodes.has(v)) {
+            const kept=chatNodes.get(v);
+            if(!kept.parentNode) extra.insertBefore(kept,previous?previous.nextSibling:extra.firstChild);
+            previous=kept;
+            continue;
+          }
           const line=node('div','entry chat-line');
+          if(!reduced && c.animIn!=='none' && (event===v || v.arrived))line.dataset.arrived='true';
+          chatNodes.set(v,line);
+          if(v.operator && c.layout.roles) line.append(node('span','chat-role','مدیر '));
+          if(c.layout.timestamps && (preview||v.at)){
+            const at=preview ? new Date() : new Date(v.at);
+            if(Number.isFinite(+at))line.append(node('bdi','chat-time',fmt(at.toLocaleTimeString('en-GB',{timeZone:c.timeZone,hour:'2-digit',minute:'2-digit'}))+' '));
+          }
           if(o.prefix) line.append(node('span','chat-prefix',fmt(o.prefix)+' · '));
           if(!c.layout.hideAuthor){
             line.append(node('bdi','chat-author',fmt(v.actor?.displayName || 'بیننده')));
             line.append(c.layout.separateLine?document.createElement('br'):'  ');
           }
           line.append(node('bdi','chat-message',fmt(v.message)));
-          extra.append(line);
+          if (extra.insertBefore) extra.insertBefore(line,previous?previous.nextSibling:extra.firstChild);
+          else extra.append(line);
+          previous=line;
         }
         break;
       }
@@ -605,7 +680,7 @@ export function createDisplay(stage, card, copy) {
         if (o.timer === 'کارها') linesOf(rows);
         else
           loop(() => {
-            const next = timerText(c, Date.now(), total, opened);
+            const next = preview && scenario==='end' ? o.finish : timerText(c, Date.now(), total, opened);
             dynamic(next);
             if (next === o.finish && o.start && !ended && !muted && !preview) chime(o.zeroSound, o.volume);
             ended = next === o.finish;
@@ -614,12 +689,23 @@ export function createDisplay(stage, card, copy) {
       case 'W18':
       case 'W23': {
         const items = kind === 'W23' && first ? [first.message] : rows;
+        stage.dataset.playing=String(!!items.length);
         if (!items.length) empty('فهرست خالی است');
         else
           loop(() => dynamic(items[Math.floor(Date.now() / 1000 / o.speed) % items.length]), o.speed * 1000);
         break;
       }
       case 'W19': {
+        if (preview && rows.length) {
+          const values=rows.slice(0,o.limit).map((_,i)=>Math.max(1,6-i*2));
+          const sum=values.reduce((a,b)=>a+b,0);
+          rows.slice(0,o.limit).forEach((label,i)=>{
+            const pct=scenario==='start'?0:Math.round(100*values[i]/sum);
+            row(fmt(label+' · '+pct+'٪'));meter(pct);
+          });
+          model.subtitle=scenario==='end'?'پایان رأی‌گیری':'رأی‌گیری آزمایشی';
+          break;
+        }
         if (state && !demo) {
           model.title = state.question;
           model.subtitle = state.status === 'closed' ? 'پایان رأی‌گیری' : 'رأی‌گیری باز است';
@@ -670,11 +756,15 @@ export function createDisplay(stage, card, copy) {
         break;
       }
       case 'W21':
-        row(o.symbol.repeat(Math.min(60, Math.ceil((60 * value) / o.target))), 'jar');
+        if(!goalArt(extra,design,100*value/o.target)) row(o.symbol.repeat(Math.min(60, Math.ceil((60 * value) / o.target))), 'jar');
         model.subtitle = num(value);
         break;
       case 'W26':
-        if (o.modeLabel === 'نتیجه')
+        if (design==='derby' && o.modeLabel==='نتیجه') {
+          stage.dataset.score='true';
+          extra.append(node('bdi','team',o.home),node('bdi','result',num(o.left)+' : '+num(o.right)),node('bdi','team',o.away));
+          model.subtitle='';
+        } else if (o.modeLabel === 'نتیجه')
           model.subtitle = o.home + ' ' + num(o.left) + ' — ' + num(o.right) + ' ' + o.away;
         if (o.modeLabel === 'نوار خبر') {
           row(c.subtitle);
@@ -714,7 +804,7 @@ export function createDisplay(stage, card, copy) {
         for (let i = 0; i < 256; i++) extra.append(node('i', o.pixels[i] === '1' ? 'lit' : ''));
         break;
       case 'W30':
-        model.title = o.caption || c.subtitle;
+        model.title = o.caption || c.subtitle || (preview ? 'زیرنویس آزمایشی' : '');
         model.subtitle = '';
         break;
       case 'W33':
@@ -796,10 +886,35 @@ export function createDisplay(stage, card, copy) {
     updateTotal: (k, v) => setTotals({ ...totals, [k]: v }),
     setRecent: (items) => (recent = items),
     setTotal: (n) => (total = n),
-    setSample(type, percent, text) {
+    clearChatTest() { recent=recent.filter(item=>item.source!=='test') },
+    chat(next,sequence=0) {
+      if (preview && next.source==='test') {
+        const sampleLine={...next,arrived:true,operator:sequence%4===0,
+          message:chatText || samples[sequence%samples.length]};
+        previewLines.unshift(sampleLine);
+        previewLines.length=Math.min(30,previewLines.length);
+        return true;
+      }
+      if(next.source==='test') {
+        recent=recent.filter(item=>item.source!=='test');
+        recent.unshift({...next, source:'test', arrived:true});
+        return true;
+      }
+      if(next.id && chatIds.has(next.id))return false;
+      if(next.id) {
+        chatIds.add(next.id);
+        if(chatIds.size>160)chatIds.delete(chatIds.values().next().value);
+      }
+      recent.unshift(next);
+      recent.length=Math.min(30,recent.length);
+      return true;
+    },
+    setSample(type, percent, text, phase, keep=false) {
+      if(!keep)previewLines=[];
+      scenario=phase;
       chatText=typeof text==='string'?text.trim().slice(0,180):'';
       exampleType = Object.hasOwn(alerts, type) ? type : 'follow';
-      examplePercent = Number.isFinite(percent) ? Math.max(0, Math.min(percent, 100)) : null;
+      examplePercent = Number.isFinite(percent) ? Math.max(0, Math.min(percent, 150)) : null;
     },
     setPreview: (v) => (preview = v),
     setMute: (v) => {
@@ -811,10 +926,15 @@ export function createDisplay(stage, card, copy) {
       silence();
       clearInterval(tick);
       clearTimeout(delay);
+      clearTimeout(expiry);
       scene.replaceChildren();
       lastScene = null;
       frames = [];
       recent = [];
+      previewLines=[];
+      chatNodes.clear();
+      chatIds.clear();
+      chatConfig=null;
       total = 0;
     },
   };

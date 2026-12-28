@@ -1,0 +1,108 @@
+/* Overlay details stay separate from the dashboard. No remote assets. */
+main[data-design]:not([data-design=""]) #highlight{display:none}
+main[data-design]:not([data-design=""]) #card{width:94%;isolation:isolate}
+main[data-design]:not([data-design=""]) #copy{position:relative}
+main[data-design]:not([data-design=""]) #sub{unicode-bidi:plaintext}
+main[data-kind^=W05] #copy:has(.goal-art){display:grid;grid-template-columns: minmax(0,1fr) 36%;column-gap:.6em;align-items:center}
+main[data-kind^=W05] #copy:has(.goal-art) .visual{grid-area:1/2/3/3}
+.goal-art{display:block;width:100%;height:2.9em;filter:none;overflow:visible}
+main[data-kind=W21] .goal-art{height:9em}
+main[data-design=elixir][data-kind^=W05] #copy{grid-template-columns:1fr 22%}
+main[data-kind^=W05] #copy:has(.goal-art) #sub{font-size:.64em;line-height:1.55}
+main[data-completed=true] strong:before{content:'✓ ';color:var(--accent)}
+main:not(.static)[data-completed=true] .goal-art{animation:harvest var(--duration) ease-out}
+@keyframes harvest{50%{transform:translateY(-4px) scale(1.05)}}
+main[data-design=orchard] #card{border-radius:1.8em .22em 1.8em .22em;box-shadow:inset 0 -3px var(--accent)}
+main[data-design=constellation] #card{background:radial-gradient(at 15% 50%,#353161aa,transparent 58%),var(--surface);outline:1px solid var(--tint);outline-offset:-5px}
+main[data-design=girih] #card{outline:2px solid var(--accent);outline-offset:-6px;padding-inline:.75em}
+main[data-design=railway] #card{border-radius:.4em;box-shadow:inset 0 -.16em var(--second)}
+main[data-design=elixir] #card{border-radius:1.9em .5em .5em 1.9em;background:linear-gradient(100deg,var(--tint),transparent 40%),var(--surface)}
+main[data-design=voice] #card,main[data-design=post] #card{background:transparent;box-shadow:none;border:0;text-shadow:0 2px 6px #000b}
+main[data-design=post] .entry{width:fit-content;max-width:95%;border:none;padding:.38em .75em;margin:.48em 0;border-radius:1em 1em .14em 1em;background:var(--surface);box-shadow:0 .2em .5em #09032226}
+main[data-design=post] .entry:nth-child(even){margin-inline-start:auto;border-radius:1em 1em 1em .14em;background:color-mix(in srgb,var(--second) 17%,var(--surface))}
+main[data-design=post] .chat-author{display:block;font-size:.86em}
+main[data-design=post] .entry:nth-child(even) .chat-author{color:var(--second)}
+main[data-design=post] .chat-author + br{display:none}
+main[data-design=voice] .entry{border:none;background:none;text-shadow:0 1px 3px #000,0 0 7px #000;padding:.08em}
+main[data-design=voice] .chat-author:after{content:' ‹ '}
+main[data-spacing=compact] .chat-line{margin-block:.08em;padding-block:.08em}
+main[data-spacing=roomy] .chat-line{margin-block:.72em}
+.chat-line{overflow-wrap:anywhere;white-space:pre-wrap}
+.chat-time,.chat-role{font-size:.76em;opacity:.85}
+.chat-role{color:var(--second)}
+main:not(.static)[data-design=post][data-newest-first=false] .entry:last-child,
+main:not(.static)[data-design=post][data-newest-first=true] .entry:first-child{animation:message-in var(--duration) ease-out}
+@keyframes message-in{from{transform:translateY(.6em);opacity:0}}
+main[data-design=desktop] #card{border-radius:0;box-shadow:inset 3px 3px #fff,inset -3px -3px #7869a2,5px 5px #17112b;padding-top:calc(1.35em + var(--pad))}
+main[data-design=desktop] #card:before{content:'×  □  –';font:900 .66em/1.7 monospace;white-space:pre;position:absolute;inset:5px 5px auto;direction:ltr;color:#26203c;text-align:right;padding-inline:.45em;background:linear-gradient(90deg,var(--second),var(--accent))}
+main[data-design=desktop] .entry{border-radius:0;background:#ffffff0b}
+main[data-design=burst] #card{clip-path:polygon(0 15%,17% 19%,14% 0,40% 12%,56% 0,58% 10%,87% 1%,83% 18%,100% 11%,93% 48%,100% 85%,81% 79%,84% 100%,61% 90%,46% 100%,38% 89%,8% 99%,13% 83%,0 87%,7% 55%);padding:1.25em 2.7em;background:radial-gradient(circle,var(--tint) 1.5px,transparent 1.8px) 0 0/7px 7px,var(--surface);text-align:center}
+main[data-design=burst] strong{color:var(--accent);text-shadow:.07em .07em #8a2557}
+main[data-design=burst] .mark{color:var(--second);transform:rotate(-12deg)}
+main[data-design=slip] #card{border-radius:0;box-shadow:none;padding-block:.6em 1em;mask:conic-gradient(from 135deg at top,#000 90deg,transparent 0) top/16px 9px repeat-x,linear-gradient(black,black) center/100% calc(100% - 16px) no-repeat,conic-gradient(from -45deg at bottom,#000 90deg,transparent 0) bottom/16px 9px repeat-x}
+main[data-design=slip] #card:after{content:'';position:absolute;inset:auto 12% .5em;height:.3em;background:repeating-linear-gradient(90deg,currentColor 0 2px,transparent 2px 4px,currentColor 4px 5px,transparent 5px 9px,currentColor 9px 13px,transparent 13px 15px)}
+main[data-design=slip] :is(strong,.entry){background:none;border:0;border-bottom:1px dashed currentColor}
+main[data-design=patch] #card{width:fit-content;max-width:88%;border-radius:1.6em .5em 1.4em .55em;outline:.15em solid white;box-shadow:0 .27em 0 var(--second);transform:rotate(-2deg);max-height:80%}
+main[data-design=patch] :is(.mark,svg){transform:rotate(12deg);filter:drop-shadow(.08em .06em 0 #fff)}
+main[data-design=hello] #card{width:fit-content;max-width:96%;border-radius:9em;padding-inline:.55em 1.25em}
+main[data-design=hello] :is(.mark,svg){padding:.14em;background:var(--tint);border-radius:50%;aspect-ratio:1;text-align:center;min-width:1.44em}
+main[data-design=station] #card{background:transparent;box-shadow:none;text-shadow:0 2px 6px #000}
+main[data-design=station] #copy{text-align:center!important}
+main[data-design=station] #sub{opacity:1;font-size:1.85em;font-weight:900;line-height:1.28;color:var(--accent);vertical-align:middle}
+.flap{display:inline-block;min-width:1em;margin:.04em;border-radius:.14em;box-shadow:inset 0 .04em #fff3,0 .08em #0009;background:linear-gradient(#fff1 48%,#000a 48% 51%,transparent 51%),var(--surface)}
+.turn{animation:flap var(--duration) ease-out}
+@keyframes flap{from{transform:perspective(4em) rotateX(-80deg)}}
+main[data-design=record][data-playing=true] #card{border-radius:.3em 3em 3em .3em;padding-inline-start:.26em}
+main[data-design=record][data-playing=true] #card:before{content:'';height:3.15em;aspect-ratio:1;flex:none;border-radius:50%;background:radial-gradient(circle,#111 5%,var(--accent) 6% 27%,transparent 28%),conic-gradient(transparent 8%,#fff5 16%,transparent 25% 60%,#fff3 69%,transparent 76%),repeating-radial-gradient(#131216 0 3px,#39353f 3px 4px);outline:2px solid #fff3}
+main[data-design=record][data-playing=true] #card:after{content:'';position:absolute;width:.4em;height:1.84em;border-left:3px solid var(--second);border-bottom:6px solid var(--second);right:.73em;top:.2em;transform:rotate(-22deg)}
+main:not(.static)[data-design=record] #card:before{animation:spin-record 2s ease-out}
+@keyframes spin-record{to{transform:rotate(1turn)}}
+main[data-design=curtain] #card{width:100%;border-radius:0;background:radial-gradient(ellipse at 50% 0%,var(--tint),transparent 70%),var(--surface)}
+main[data-design=curtain] #copy{padding-inline:19%;text-align:center!important;font-size:1.6em}
+main[data-design=curtain] #card:before,main[data-design=curtain] #card:after{content:'';position:absolute;inset:0 auto 0 0;width:19%;background:repeating-linear-gradient(92deg,#0006 0%,transparent 14%,#fff2 17%,#0006 26%),var(--second);clip-path:polygon(0 0,100% 0,92% 20%,52% 62%,78% 100%,0 100%);transform-origin:left}
+main[data-design=curtain] #card:after{left:auto;right:0;scale:-1 1;transform-origin:center}
+main:not(.static)[data-design=curtain] #card:before,main:not(.static)[data-design=curtain] #card:after{animation:open-house .9s ease-out}
+@keyframes open-house{from{width:51%}}
+main[data-design=deck] .entry{background:linear-gradient(120deg,var(--tint),#ffffff0d);border-radius:.6em;border:1px solid var(--tint);padding:.6em}
+main[data-design=deck] .entry:nth-child(n+2){transform:scale(.94);opacity:.83}
+main[data-design=deck] .entry:nth-child(n+3){transform:scale(.88);opacity:.68}
+main[data-design=stand] .visual{display:flex;align-items:end;flex-wrap:wrap;gap:.22em;padding-top:.45em}
+main[data-design=stand] .entry{flex:1 1 28%;font-size:.68em;border:0;border-top:.22em solid var(--second);text-align:center;overflow-wrap:anywhere;padding-block:1em .6em;margin:0;background:linear-gradient(var(--tint),transparent)}
+main[data-design=stand] .entry:first-child{padding-top:2.6em;border-color:var(--accent)}
+main[data-design=stand] .entry:nth-child(2){order:-1;padding-top:1.8em}
+main[data-design=stand] .entry:nth-child(n+4){flex-basis:100%;padding:.28em}
+main[data-design=ballot] .entry{border:none;background:none;margin:.45em 0 .1em;padding:0}
+main[data-design=ballot] .meter{height:.46em;margin:0}
+main[data-design=ballot] .meter:nth-child(4n) .fill{background:var(--second)}
+main[data-design=derby] #card,main[data-design=signal] #card{clip-path:polygon(3% 0,100% 0,97% 100%,0 100%);padding-inline:1.32em;box-shadow:inset -.5em 0 var(--accent);border-radius:0}
+main[data-design=derby][data-score=true] strong{text-align:center;font-size:.65em}
+main[data-design=derby] .visual{display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800}
+.team{flex:1;background:var(--tint);padding:.2em}
+.result{direction:ltr;font-size:1.42em;background:var(--accent);color:#0e151d;padding-inline:.55em}
+main[data-design=signal] strong:before{content:'▎▍';color:var(--accent);margin-inline-end:.4em}
+main[data-design=aperture] #card{background:linear-gradient(var(--accent),var(--accent)) top left/15% 4px,linear-gradient(var(--accent),var(--accent)) bottom right/15% 4px,linear-gradient(var(--accent),var(--accent)) left top/4px 26%,linear-gradient(var(--accent),var(--accent)) right bottom/4px 26%;background-repeat:no-repeat;outline:1px solid var(--tint);outline-offset:-6px}
+main[data-placement=end] .mark{order:2}
+main[data-placement=top] #card:has(.mark:not([hidden])){flex-direction:column}
+main .mark{font-size:calc(2em * var(--media-size,1))}
+main[data-finish=prism] #card{filter:drop-shadow(0 0 .16em var(--accent))}
+main[data-finish=satin] #card{box-shadow:inset 0 2px #ffffff80,inset 0 -.35em 1.3em var(--tint)}
+main[data-finish=linen] #copy,main[data-finish=print] #copy{position:relative}
+main:is([data-finish=linen],[data-finish=print]) #copy:after{content:'';pointer-events:none;position:absolute;inset:0;opacity:.13;background:radial-gradient(circle,currentColor 1px,transparent 1.5px) 0 0/5px 5px}
+main[data-finish=linen] #copy:after{background:repeating-linear-gradient(0deg,#fff3 0 1px,#0003 1px 3px),repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 4px)}
+main.static *,main.static *:before,main.static *:after{animation:none!important;transition:none!important}
+#copy[dir=ltr] .chat-line{direction:ltr}
+main[data-frame=neon] #card{box-shadow:inset 0 0 .45em var(--accent)}
+main[data-frame=double] #card{outline:2px solid var(--accent)}
+main[data-frame=hud] #card{outline:2px dashed var(--accent)}
+main[data-corners=true] #card{border-radius:0}
+main[data-lit=true] #card{animation:lit-frame 1s ease-in-out 2 alternate}
+@keyframes lit-frame{to{outline-color:var(--accent);border-color:var(--second)}}
+main[data-texture=halftone] #card:before{background:radial-gradient(var(--accent) 22%,transparent 24%) 0 0/var(--texture-scale) var(--texture-scale)}
+main:is([data-texture=stars],[data-texture=snow]) #card:before{background:radial-gradient(white 1px,transparent 2px) 0 0/var(--grain) var(--grain)}
+main[data-texture=stars] #card:before{background-image:radial-gradient(var(--accent) 2px,transparent 3px)}
+main[data-flow=true] #card:before{animation:flow-grain var(--flow-time) linear 2}
+@keyframes flow-grain{to{background-position:0 6em}}
+main[data-kind=W02][data-model=badge] .mark{padding:.2em .3em;border-radius:50%;background:var(--tint)}
+main[data-kind=W02][data-model=center-big] #copy{text-align:center!important;font-size:1.28em}
+main[data-kind=W02][data-model=center-big] .mark:not(:has(.alert-file)){display:none}
+main[data-kind=W12][data-design=aperture] #card{width:96%}

@@ -1331,3 +1331,48 @@ html body .studio-shell .widget-studio button.ws-toggle[role=switch]{background:
 .widget-studio .ws-miniature[data-chat=true]{height:125px}
 .widget-studio .ws-miniature[data-chat=true] iframe{height:165%}
 @media(min-width:1450px){.widget-studio .ws-editions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Widget discovery and the single, kind-scoped gallery */
+.wh-head,.wh-tools,.wh-switch,.wh-search,.wh-keep{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.wh-head{justify-content:space-between}
+.wh-head h2{font-size:clamp(18px,2vw,24px);letter-spacing:-.4px;margin:0}
+.wh-head p,.wh-head small,.wh-switch small,.wh-caption small,.wh-material small{color:var(--text-muted,#b8b2c1);font-size:13px;font-weight:450}
+.wh-hub,.wh-browser{display:grid;gap:18px;min-width:0;scroll-margin-top:88px}
+.wh-tools select,.wh-head select,.wh-search,.widget-studio input[type=search]{border:1px solid var(--line,#ffffff20);background:var(--fill,#191622);border-radius:13px;min-height:44px;padding:7px 14px;color:inherit;font:inherit;width:auto}
+.wh-search{flex:1 1 270px;flex-wrap:nowrap}
+.widget-studio .wh-search input{border:0;box-shadow:none;background:none;min-width:0;width:100%;padding:0}
+.wh-search:focus-within,.wh-card:focus-visible,.wh-match{outline:2px solid #f5b544;outline-offset:2px}
+.wh-switch{gap:6px}
+.wh-switch button{border-radius:10px;padding:7px 13px;color:var(--muted);font-size:14px}
+.wh-switch button[aria-pressed=true],.wh-side[aria-pressed=true]{color:var(--gold,#f5b544);background:#f5b54419}
+.wh-switch small{margin-inline-start:auto}
+.wh-keep input[type=checkbox]{width:17px;accent-color:#f5b544}
+.wh-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,274px),1fr))}
+.wh-grid article{min-width:0;position:relative;background:var(--fill,#1b1721);border:1px solid var(--line,#ffffff1c);border-radius:19px;transition:border-color .16s}
+.wh-grid article:hover,.wh-grid article[data-selected=true]{border-color:#f5b544a3}
+.widget-studio .wh-card{display:block;width:100%;text-align:start;border-radius:inherit;padding:6px;position:relative}
+.wh-caption{display:grid;gap:3px;padding:13px 10px 9px 48px;line-height:1.55}
+.wh-caption strong{font-weight:750;font-size:16px}
+.wh-caption small{overflow-wrap:anywhere}
+.widget-studio .wh-side{position:absolute;bottom:22px;left:14px;justify-content:center;width:34px;height:34px;border-radius:11px;border:1px solid var(--line,#ffffff24)}
+.wh-side:hover,.wh-switch button:hover{background:#ffffff12}
+.wh-side svg,.wh-search svg{width:17px;height:17px;flex:none}
+.wh-canvas{display:grid;place-items:center;overflow:hidden;width:100%;height:clamp(155px,14vw,205px);position:relative;border-radius:14px;background:radial-gradient(ellipse at 30% 110%,#57406555,transparent 58%),linear-gradient(125deg,#262532,#12121c 75%)}
+.wh-canvas iframe{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border:0;width:100%;height:100%;background:transparent;pointer-events:none;color-scheme:normal}
+.wh-canvas[data-tall=true] iframe{height:166%}
+.wh-label{position:absolute;left:14px;top:14px;background:#15101ccd;color:#ffe1a0;font:600 10px/1.5 system-ui;border-radius:6px;padding:2px 7px;letter-spacing:.5px}
+.widget-studio dialog.wh-modal{max-width:96vw;background:#110f19;color:#f4f1ea;border:1px solid #ffffff20;border-radius:22px;padding:24px;width:min(1120px,96vw);max-height:88dvh;margin:auto;overscroll-behavior:contain}
+.wh-modal::backdrop{background:#05030acc;backdrop-filter:blur(8px)}
+.wh-more{margin:auto}
+.wh-material{display:grid;gap:10px;margin-bottom:12px}
+.wh-material small{font-size:12px}
+.widget-studio .ws-screen{touch-action:none;cursor:grab}
+.widget-studio .ws-screen:active{cursor:grabbing}
+[data-bg=night] .wh-canvas{background:linear-gradient(#0b0b1c56,#100f2070),url('/app/widget-twilight.svg') center/cover}
+[data-bg=grid] .wh-canvas{background:repeating-conic-gradient(#323039 0 25%,#26252c 0 50%) 0/24px 24px}
+[data-bg=light] .wh-canvas,.widget-studio .ws-view-2{background:linear-gradient(150deg,#fff3d4c9,#c4d5e0bb),url('/app/widget-twilight.svg') center/cover}
+[data-bg=game] .wh-canvas,.widget-studio .ws-view-0{background:#18182b url('/app/widget-arena.svg') center/cover}
+@media(max-width:620px){
+ .wh-grid{gap:12px}.wh-tools,.wh-head{gap:8px}.wh-switch button{font-size:13px;padding:7px}
+ .wh-modal{padding:12px}.wh-tools select{flex:1;min-width:0}.wh-caption strong{font-size:15px}
+}

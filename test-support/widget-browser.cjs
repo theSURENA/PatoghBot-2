@@ -87,6 +87,16 @@ test(
       return page.evaluate(() => navigator.clipboard.readText());
     };
     await page.goto(origin + '/app/#/widgets');
+    const open = async id => {
+      await studio.locator('[data-widget="'+id+'"]').click();
+      if (!['scene','W31','W16'].includes(id)) await button('باز کردن تنظیمات فعلی').click();
+    };
+    const theme = async id => {
+      await studio.getByRole('button',{name:/تغییر تم/}).click();
+      await studio.locator('.wh-modal input[type=search],.wh-modal .wh-search input').first().fill(id);
+      await studio.locator('[data-theme="'+id+'"]').click();
+    };
+    await open('W00');
     await preview.waitFor();
     await shot('desktop');
     await button('تست در پیش‌نمایش').click();
@@ -101,6 +111,7 @@ test(
     await source.goto(first);
     await source.locator('strong').waitFor();
     assert.equal(await source.locator('b').isVisible(), false);
+    page.once('dialog', d=>d.accept());
     await button('تست روی استریم').click();
     await source.locator('b').waitFor();
     assert.equal(await source.locator('b').innerText(), 'TEST');
@@ -121,6 +132,7 @@ test(
     await shot('mobile');
     await button('تست در پیش‌نمایش').click();
     await studio.frameLocator('.ws-screen iframe').locator('b').waitFor();
+    page.once('dialog', d=>d.accept());
     await button('تست روی استریم').click();
     await source.locator('b').waitFor();
     await mode('تست').click();
@@ -175,36 +187,38 @@ test(
     await source.reload();
     await source.locator('strong').filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
     await page.setViewportSize({ width: 390, height: 844 });
-    await button('کاتالوگ ویجت‌ها').click();
-    const available = await studio.locator('[data-widget]').evaluateAll(nodes=>nodes.map(el=>el.dataset.widget));
+    await button('همهٔ ویجت‌ها').click();
+    const available = await studio.locator('[data-widget]:enabled').evaluateAll(nodes=>nodes.map(el=>el.dataset.widget));
     assert.equal(available.length,57);
     assert.equal(new Set(available).size,57);
     assert.ok(!available.includes('W17e')); // Retired, existing URLs remain readable.
     for (const id of ['W00','W01','W05','W09','W17a','scene']) assert.ok(available.includes(id));
-    await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('الات');
+    await studio.getByPlaceholder('جست‌وجوی ویجت، مثلاً چت یا Goal').fill('alert');
     assert(await studio.locator('[data-widget=W01]').isVisible());
-    await studio.getByPlaceholder('جست‌وجو در ویجت‌ها…').fill('');
+    await studio.getByPlaceholder('جست‌وجوی ویجت، مثلاً چت یا Goal').fill('');
     await shot('catalog');
-    await button('تست محلی هدف حمایت').click();
-    const sample = studio.frameLocator('.ws-library iframe');
-    await sample.locator('.meter').waitFor();
-    await studio.getByLabel('تم نمونه').selectOption('T6');
-    await sample.locator('main[data-pattern=seeds]').waitFor();
+    await studio.locator('[data-widget=W09]').click();
+    await button('تصویری جدید').click();
+    await studio.locator('.wh-more').click();
+    assert.equal(await studio.locator('[data-theme]').count(),20);
+    await button('دخترونه').click();
+    const sample=studio.frameLocator('[data-theme=art-cherry] iframe');
+    await sample.locator('main[data-companion=cherry] .chat-line').first().waitFor();
     await shot('quick');
-    await button('بازگشت به فهرست').click();
-    await studio.locator('[data-widget=W05]').click();
+    await button('بازگشت').click();
+    await open('W05');
     // A simulated goal is local to the preview and never changes the source total.
     const goalFrame = studio.frameLocator('.ws-screen iframe');
-    await button('مهتاب').click();
+    await theme('studio-moon');
     await goalFrame.locator('main[data-art=moon] .landscape svg').waitFor();
-    await button('کلاسیک').click();
-    await button('مدار').click();
+    await theme('amber');
+    await theme('studio-orbit');
     await studio.getByLabel('درصد آزمایشی').fill('73');
     await goalFrame.locator('.ring .fill').filter({hasText: '۷۳٪'}).waitFor();
     await button('مقایسه').click();
     await goalFrame.locator('.meter:not(.ring)').waitFor();
     await button('بازگشت به ویرایش').click();
-    await button('آرکید').click();
+    await theme('studio-pixel');
     await goalFrame.locator('main[data-edition=pixel] .meter').waitFor();
     const target = studio.getByLabel('هدف', { exact: true });
     await target.fill('2500000');
@@ -215,10 +229,11 @@ test(
     await target.waitFor();
     assert.equal(await target.inputValue(), '2500000');
     await goalFrame.locator('main[data-edition=pixel] .meter').waitFor();
-    assert.equal(await button('آرکید').getAttribute('aria-pressed'),'true');
+    await studio.getByRole('button',{name:/آرکید .*تغییر تم/}).waitFor();
     await studio.frameLocator('.ws-stage iframe').locator('#sub').filter({ hasText: '۲۵٪' }).waitFor();
     await shot('goal');
-    await button('ویرایش صحنه').click();
+    await button('همهٔ ویجت‌ها').click();
+    await open('scene');
     await button('افزودن لایه از تنظیمات ذخیره‌شده').click();
     await studio.locator('.ws-canvas button').first().waitFor();
     await studio.getByLabel('ویجت لایه').selectOption('W01');
@@ -245,6 +260,7 @@ test(
     await page.waitForFunction((old) => navigator.clipboard.readText().then((s) => s !== old), second);
     await source.goto(await link());
     await source.frameLocator('iframe').first().locator('.meter').waitFor();
+    page.once('dialog', d=>d.accept());
     await button('تست روی استریم').click();
     await source.frameLocator('iframe').nth(1).locator('b').waitFor();
     assert.equal(await source.locator('iframe').count(), 2);
@@ -291,7 +307,7 @@ test(
     assert.match(trajectory[1][1], /-332px/);
     assert.deepEqual(await frame.locator('#copy').evaluate(motion), trajectory);
     await shot('motion');
-    await button('کاتالوگ ویجت‌ها').click();
+    await button('همهٔ ویجت‌ها').click();
     await studio.locator('[data-widget=W31]').click();
     const surface = studio.locator('.ws-ink');
     await surface.waitFor();
@@ -342,8 +358,8 @@ test(
     await guest.getByText(/زمان آن تمام شده/).waitFor();
     await guest.close();
     await shot('draw');
-    await button('کاتالوگ ویجت‌ها').click();
-    await studio.locator('[data-widget=W42]').click();
+    await button('همهٔ ویجت‌ها').click();
+    await open('W42');
     await button('فالو').click();
     await button('علاقه به قطره آرام').click();
     await button('قطره آرام').click();

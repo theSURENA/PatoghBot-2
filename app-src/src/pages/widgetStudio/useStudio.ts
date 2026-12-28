@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { artFor } from '../../../../public/widget-engine/collection.mjs';
+import { applyThemeToConfig } from './design/themes.mjs';
 import { requestApi } from '../../api/client';
 import { usePatogh } from '../../context/PatoghContext';
 import {
@@ -33,7 +35,7 @@ const canonical = (config:Config) => JSON.stringify(config,(_key,value)=>
 const same = (a:Config,b:Config) => canonical(a)===canonical(b);
 const message = (reason: string, fallback: string) => (/[آ-ی]/.test(reason || '') ? reason : fallback);
 
-function readDemoStore(): Record<string, Config> {
+export function readDemoStore(): Record<string, Config> {
   try {
     const v2 = localStorage.getItem(STORAGE_V2_KEY);
     if (v2) return JSON.parse(v2) || {};
@@ -72,8 +74,10 @@ export function loadCustomThemes(): CustomTheme[] {
 
 export function saveCustomThemes(list: CustomTheme[]) {
   try {
-    localStorage.setItem(CUSTOM_THEMES_KEY, JSON.stringify(list));
-  } catch {}
+    const payload=JSON.stringify(list);
+    localStorage.setItem(CUSTOM_THEMES_KEY, payload);
+    return localStorage.getItem(CUSTOM_THEMES_KEY)===payload;
+  } catch {return false}
 }
 
 export function loadFavoriteSkins(): string[] {
@@ -227,7 +231,7 @@ export function useStudio(kind: string) {
     const style = stripGeometry(draft);
     let count = 0;
     for (const [id, meta] of registry.entries() as any) {
-      if (id === 'scene') continue;
+      if (id === 'scene' || id==='W17e' || (draft.theme.startsWith('art-')&&!artFor(id,draft.theme))) continue;
       if (sameCategoryOnly && meta.category !== widget.category) continue;
       const existing = store[id] ? settings(id, store[id]) : settings(id);
       store[id] = { ...existing, ...style };
@@ -238,29 +242,33 @@ export function useStudio(kind: string) {
   }
 
   async function copyStyleFrom(sourceKind: string) {
+    const copy=(cfg:Config)=>{
+      if(cfg.theme.startsWith('art-')&&!artFor(kind,cfg.theme))return showToast('این تم با ویجت فعلی سازگار نیست.', 'error');
+      edit(stripGeometry(cfg));
+    };
     if (!demo) {
       const response=await apiFor(sourceKind)<Snapshot>();
       if (!response.data?.config || response.data.deletedAt)
         return showToast('این ویجت هنوز تنظیمات ذخیره‌شده ندارد.', 'error');
-      edit(stripGeometry(settings(sourceKind,response.data.config)));
+      copy(settings(sourceKind,response.data.config));
       return;
     }
     const store = readDemoStore();
     const sourceCfg = store[sourceKind] ? settings(sourceKind, store[sourceKind]) : settings(sourceKind);
-    edit(stripGeometry(sourceCfg));
-    showToast('استایل از ویجت انتخابی کپی شد.', 'success');
+    copy(sourceCfg);
   }
 
   function addCustomTheme(nameFa: string) {
     const clean = nameFa.trim().slice(0, 40);
     if (!clean) return;
-    const id = 'custom-' + Date.now();
+    const id = 'custom-' + crypto.randomUUID();
     const c = draft.colors;
     const bg = c?.background || draft.bgColor || '#14101C';
     const text = c?.text || draft.textColor || '#F4F1EA';
     const accent = c?.accent || draft.accent || '#2A5C42';
     const secondary = c?.secondary || accent;
     const entry: CustomTheme = {
+      kind,baseTheme:draft.theme,
       id,
       slug: id,
       name: clean,
@@ -279,6 +287,7 @@ export function useStudio(kind: string) {
       preview: { bg, surface: bg, accent, text, secondary },
       decor: { ...(draft.decor || {}) },
       design: {
+        model:draft.layout.model,typography:draft.typography,textSize:draft.textSize,
         mode: draft.mode,
         style: draft.style,
         font: draft.font,
@@ -294,22 +303,22 @@ export function useStudio(kind: string) {
       },
     };
     const next = [entry, ...customThemes];
+    if(!saveCustomThemes(next))return showToast('ذخیره در این مرورگر ممکن نشد.','error');
     setCustomThemes(next);
-    saveCustomThemes(next);
-    edit({ theme: id });
+
     showToast(`تم «${clean}» ذخیره شد.`, 'success');
   }
 
   function deleteCustomTheme(id: string) {
     const next = customThemes.filter((t) => t.id !== id);
+    if(!saveCustomThemes(next))return showToast('ذخیره در این مرورگر ممکن نشد.','error');
     setCustomThemes(next);
-    saveCustomThemes(next);
     showToast('تم شخصی حذف شد.', 'info');
   }
 
   function importCustomTheme(raw: any): boolean {
     if (!raw || typeof raw !== 'object' || !(raw.nameFa || raw.name)) return false;
-    const id = 'custom-' + Date.now();
+    const id = 'custom-' + crypto.randomUUID();
     const item: CustomTheme = {
       ...raw,
       id,
@@ -319,9 +328,16 @@ export function useStudio(kind: string) {
       name: String(raw.name || raw.nameFa).slice(0, 40),
       tags: Array.isArray(raw.tags) ? raw.tags : ['شخصی'],
     };
-    const next = [item, ...customThemes];
+    if(typeof item.baseTheme!=='undefined'&&typeof item.baseTheme!=='string')return false;
+    item.descriptionFa=String(raw.descriptionFa||'تم شخصی').slice(0,120);
+    item.tags=item.tags.map(String).slice(0,10);
+    if(!item.dark || typeof item.dark!=='object' || !item.dark.bg || !item.dark.accent || !item.dark.text)return false;
+    const target=item.kind || kind;
+    if(!registry.has(target)|| (item.baseTheme?.startsWith('art-')&&!artFor(target,item.baseTheme)))return false;
+    try{settings(target,applyThemeToConfig(settings(target),item),true)}catch{return false}
+    const next=[item,...loadCustomThemes()];
+    if(!saveCustomThemes(next))return false;
     setCustomThemes(next);
-    saveCustomThemes(next);
     showToast(`تم «${item.nameFa}» وارد شد.`, 'success');
     return true;
   }
@@ -421,6 +437,7 @@ export function useStudio(kind: string) {
   const canTest=!!document?.config.enabled && !demo && !offline && !dirty && !conflict && !busy && !testing;
   async function test(){
     if(!canTest || sending.current)return;
+    if(!confirm('این آزمایش در خروجی واقعی OBS برای بینندگان نمایش داده می‌شود. ارسال شود؟'))return;
     sending.current=true;
     setTesting(true);
     note('در حال ارسال نمونه به صف پخش…');

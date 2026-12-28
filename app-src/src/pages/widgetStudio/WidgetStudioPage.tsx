@@ -39,7 +39,7 @@ import {
   type Config,
 } from './registry';
 import { useStudio } from './useStudio';
-import { applyLook, type SampleLook } from './Gallery';
+import { Hub, applyLook, type SampleLook } from './Gallery';
 import { Gallery, Special, Transfer } from './Catalog';
 import { AppearancePanel } from './AppearancePanel';
 import { Scene } from './Scene';
@@ -224,14 +224,14 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
         {select('کاهش حرکت', 'reducedMotion', { auto: 'مطابق تنظیم دستگاه', on: 'روشن', off: 'خاموش' })}
         <div className="ws-pair">
           <label>
-            انیمیشن ورود ({digits(ENTER_ANIMS.length, c.numerals)})
+            انیمیشن ورود
             <select
               value={anim.enter}
               onChange={(e) =>
                 edit({ animIn: e.target.value, animation: { ...anim, enter: e.target.value } })
               }
             >
-              {ENTER_ANIMS.map((a) => (
+              {ENTER_ANIMS.filter(a=>!['letter-wave','glitch','pixel-in','lightning'].includes(a.id)||a.id===anim.enter).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.nameFa}
                 </option>
@@ -255,9 +255,9 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
           </label>
         </div>
         <label>
-          انیمیشن در حالت انتظار (Idle)
+          حرکت نشانگر کناری
           <select value={anim.idle} onChange={(e) => edit({ animation: { ...anim, idle: e.target.value } })}>
-            {IDLE_ANIMS.map((a) => (
+            {IDLE_ANIMS.filter(a=>['none','shine',anim.idle].includes(a.id)).map((a) => (
               <option key={a.id} value={a.id}>
                 {a.nameFa}
               </option>
@@ -461,7 +461,7 @@ export default function WidgetStudioPage() {
   const initial = () => {
     const hash = location.hash.split('?')[1];
     const id = new URLSearchParams(hash).get('source');
-    return registry.has(id) ? id : 'W00';
+    return registry.has(id) ? id : '';
   };
   const [kind, choose] = useState(initial);
 
@@ -470,10 +470,11 @@ export default function WidgetStudioPage() {
   function select(id: string,look?:SampleLook) {
     pending.current=id==='scene'?undefined:look;
     const u = new URL(location.href);
-    u.hash = '/widgets?source=' + id;
+    u.hash = id ? '/widgets?source=' + id : '/widgets';
     history.replaceState(history.state, '', u);
     choose(id);
   }
+  if (!kind) return <Hub key={session.channel} select={select}/>;
   return <Editor key={session.channel + ':' + kind} kind={kind} select={select} pending={pending} />;
 }
 function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:SampleLook)=>void; pending:{current:SampleLook|undefined} }) {
@@ -484,9 +485,25 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
     if(!pending.current || (!s.document&&!s.demo))return;
     const look=pending.current;
     pending.current=undefined;
-    if(!s.document?.deletedAt && !s.conflict)s.edit(applyLook(s.draft,look));
+    if(!s.document?.deletedAt && !s.conflict && (!s.dirty || confirm('تم انتخابی روی پیش‌نویس بازیابی‌شده اعمال شود؟')))s.edit(applyLook(kind,s.draft,look));
   },[s.document,s.demo]);
   const [tab, setTab] = useState(-1);
+  const fields=useRef<HTMLFieldSetElement>(null);
+  const [query,find]=useState('');
+  useEffect(()=>{
+    const clean=(x:string)=>x.replace(/[‌ ]/g,'').toLowerCase();
+    const needle=clean(query);
+    const controls=Array.from(fields.current?.querySelectorAll<HTMLElement>('label,summary,button[role=switch]')||[]);
+    for(const element of controls){
+      const match=!!needle && clean(element.textContent||'').includes(needle);
+      element.classList.toggle('wh-match',match);
+      if(match){
+        let parent=element.closest('details');
+        while(parent){parent.open=true;parent=parent.parentElement?.closest('details')}
+      }
+    }
+    if(needle)fields.current?.querySelector('.wh-match')?.scrollIntoView({block:'nearest'});
+  },[query,tab]);
   const [dialog, setDialog] = useState('');
   const close = () => setDialog('');
   const c = s.draft,
@@ -665,7 +682,8 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
               ...tabs.map(([name, Icon], i) => ({ id: String(i), label: name, icon: Icon })),
             ]}
           />
-          <fieldset disabled={s.busy} className="ws-fields">
+          <input type="search" value={query} onChange={e=>find(e.target.value)} placeholder="جست‌وجو در تنظیمات این زبانه" aria-label="جست‌وجو در تنظیمات این زبانه"/>
+          <fieldset ref={fields} disabled={s.busy} className="ws-fields">
             {tab !== -1 ? (
               <Controls studio={s} tab={tab} />
             ) : kind === 'scene' ? (

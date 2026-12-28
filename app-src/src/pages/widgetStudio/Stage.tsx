@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Check,
   Columns2,
   Expand,
   Image,
@@ -13,13 +12,13 @@ import {
   Scan,
   X,
 } from 'lucide-react';
-import { EDITIONS } from './design/themes.mjs';
-import { alerts, applyThemeToConfig, settings, digits, type Config } from './registry';
+
+import { alerts, digits, type Config } from './registry';
 import type { useStudio } from './useStudio';
 type Studio = ReturnType<typeof useStudio>;
 export const supportsQuickSetup = (kind: string) =>
   ['W00', 'W01', 'W05', 'W05b', 'W05c', 'W05d', 'W05e', 'W09', 'W17a', 'W38'].includes(kind);
-const backgrounds = ['دریاچه', 'شطرنجی', 'روشن', 'تیره', 'غروب'];
+const backgrounds = ['بازی', 'شفاف', 'روشن', 'تیره', 'غروب'];
 const events = {
   follow: 'دنبال‌کننده',
   donation: 'دونیت',
@@ -27,80 +26,6 @@ const events = {
   giftsub: 'اشتراک هدیه',
   raid: 'رید',
 };
-
-// Miniatures stay muted and never copy media, custom code or account data.
-function Miniature({ kind, theme, eventType }: { kind: string; theme: any; eventType: string }) {
-  const frame = useRef<HTMLIFrameElement>(null);
-  const send = () => {
-    const config = applyThemeToConfig(settings(kind), theme);
-    frame.current?.contentWindow?.postMessage(
-      {
-        kind,
-        config: { ...config, reducedMotion: 'on' },
-        muted: true,
-        eventType,
-        goalPercent: 68,
-      },
-      location.origin,
-    );
-  };
-  useEffect(send, [kind, theme, eventType]);
-  return (
-    <iframe
-      loading="lazy"
-      aria-hidden="true"
-      tabIndex={-1}
-      title={theme.nameFa}
-      ref={frame}
-      onLoad={send}
-      src="/widget-engine/?sandbox=demo"
-    />
-  );
-}
-export function EditionPicker({ studio: s }: { studio: Studio }) {
-  const [page, change] = useState(
-    Math.max(0, Math.floor(EDITIONS.findIndex((t) => t.id === s.draft.theme) / 6)),
-  );
-  useEffect(() => {
-    const index = EDITIONS.findIndex((t) => t.id === s.draft.theme);
-    if (index >= 0) change(Math.floor(index / 6));
-  }, [s.draft.theme]);
-  return (
-    <div className="ws-collections">
-      <div className="ws-line">
-        <strong>تم‌های استودیو</strong>
-        <div className="pb-segmented" role="group" aria-label="مجموعهٔ تم">
-          {['تصویری', 'کلاسیک', 'گرافیکی'].map((name, i) => (
-            <button type="button" key={name} onClick={() => change(i)} aria-pressed={page === i}>
-              {name}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="ws-editions" role="group" aria-label="تم‌های استودیو">
-        {EDITIONS.slice(6 * page, 6 * page + 6).map((t) => (
-          <button
-            type="button"
-            key={t.id}
-            title={t.descriptionFa}
-            aria-label={t.nameFa}
-            aria-pressed={s.draft.theme === t.id}
-            onClick={() => s.edit(applyThemeToConfig(s.draft, t))}
-          >
-            <span className="ws-miniature" data-chat={s.widget.id === 'W09' || s.widget.id === 'W38'}>
-              <Miniature theme={t} kind={s.widget.id} eventType={s.eventType} />
-            </span>
-            <span>
-              {t.nameFa}
-              {s.draft.theme === t.id && <Check size={14} />}
-            </span>
-            <small className="ws-art-desc">{t.descriptionFa}</small>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export function Preview({ studio: s }: { studio: Studio }) {
   const [loop, repeat] = useState(false);
@@ -112,36 +37,48 @@ export function Preview({ studio: s }: { studio: Studio }) {
   const [full, setFull] = useState(false);
   const [scene, setScene] = useState(false);
   const [compare, setCompare] = useState(false);
-  const [percent, setPercent] = useState<number | null>(s.demo ? 68 : null);
-  const count = s.draft.options?.count;
-  const previousCount = useRef(count);
-  useEffect(() => {
-    if (previousCount.current !== count) setPercent(null);
-    previousCount.current = count;
-  }, [count]);
+  const [samplePercent,setPercent]=useState<number|null>(null);
+  const [scenario,phase]=useState('mid');
+  const [zoom,scale]=useState(1);
+  const [pos,position]=useState({x:50,y:50});
+  const queue=useRef<number>(0);
+  const [remaining,left]=useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const original: Config = s.document?.config || s.defaults;
   const config = compare ? original : s.draft;
   const kind = s.widget.id;
   const goal = kind.startsWith('W05');
-  const send = (test = false) =>
+  const chat = kind === 'W09' || kind === 'W38';
+  const percent=samplePercent??(goal && +config.options.count>0
+    ? Math.min(150,Math.floor(+config.options.count*100/Math.max(1,+config.options.target))) : 65);
+  const send = (test = false,sequence=0) =>
     frame.current?.contentWindow?.postMessage(
       {
         kind,
         config,
-        total: s.status?.total,
-        actualGoal: goal && percent === null && !test,
+        scenario:test?'mid':scenario, sequence,
         goalPercent: percent,
         test,
-        inherited: s.document?.inherited,
+
         eventType: s.eventType,
         muted: !test || !audible,
         chatText,
       },
       location.origin,
     );
+  function burst(){
+    stop();
+    let n=0;
+    const next=()=>{
+      send(true,++n);left(10-n);play(true);
+      if(n<10) queue.current=window.setTimeout(next,chat?360:3300);
+      else end.current=window.setTimeout(()=>play(false),3100);
+    };
+    next();
+  }
   const start = () => {
+    window.clearTimeout(queue.current);left(0);
     if (!config.enabled) return;
     send(true);
     play(true);
@@ -149,6 +86,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
     end.current = window.setTimeout(() => play(false), 3100);
   };
   const stop = () => {
+    window.clearTimeout(queue.current);left(0);
     window.clearTimeout(end.current);
     play(false);
     repeat(false);
@@ -156,12 +94,12 @@ export function Preview({ studio: s }: { studio: Studio }) {
   };
   useEffect(
     () => () => {
-      window.clearTimeout(end.current);
+      window.clearTimeout(queue.current);window.clearTimeout(end.current);
     },
     [],
   );
   useEffect(() => {
-    send();
+    window.clearTimeout(queue.current);left(0);send();
     play(false);
     window.clearTimeout(end.current);
     if (!config.enabled) repeat(false);
@@ -171,7 +109,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
       }, 3600);
       return () => window.clearInterval(id);
     }
-  }, [config, s.eventType, s.status?.total, s.document?.inherited, percent, full, chatText, loop, audible]);
+  }, [config, s.eventType, scenario, percent, full, chatText, loop, audible]);
 
   useEffect(() => {
     if (full) dialog.current?.showModal();
@@ -180,7 +118,6 @@ export function Preview({ studio: s }: { studio: Studio }) {
   useEffect(() => {
     setCompare(false);
   }, [s.draft]);
-  const chat = kind === 'W09' || kind === 'W38';
   const size = scene
     ? { width: config.width / 19.2 + '%', height: config.height / 10.8 + '%' }
     : chat
@@ -191,7 +128,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
       <div className="ws-line ws-stage-title">
         <h3>
           <span className="ws-lamp" />
-          {compare ? (s.demo ? 'پیش‌فرض' : 'نسخهٔ ذخیره‌شده') : 'پیش‌نمایش'}{' '}
+          {compare ? (s.demo ? 'پیش‌فرض' : 'نسخهٔ ذخیره‌شده') : 'آزمایش محلی'}{' '}
           <bdi dir="ltr">{digits(config.width + ' × ' + config.height)}</bdi>
         </h3>
         <div className="ws-actions">
@@ -213,12 +150,17 @@ export function Preview({ studio: s }: { studio: Studio }) {
           </button>
         </div>
       </div>
-      <div className={'ws-stage ws-screen ws-view-' + background} data-scene={scene}>
+      <div className={'ws-stage ws-screen ws-view-' + background} data-scene={scene} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId)}}
+        onPointerMove={e=>{
+          if(!e.currentTarget.hasPointerCapture(e.pointerId))return;
+          const box=e.currentTarget.getBoundingClientRect();
+          position({x:Math.min(95,Math.max(5,100*(e.clientX-box.left)/box.width)),y:Math.min(95,Math.max(5,100*(e.clientY-box.top)/box.height))});
+        }}>
         <iframe
           title="پیش‌نمایش ویجت"
           src="/widget-engine/?sandbox=demo"
           ref={frame}
-          style={size}
+          style={{...size,left:pos.x+'%',top:pos.y+'%',transform:'translate(-50%,-50%) scale('+zoom+')',pointerEvents:'none'}}
           onLoad={() => send()}
         />
         {!config.enabled && <span>ویجت خاموش است</span>}
@@ -285,6 +227,18 @@ export function Preview({ studio: s }: { studio: Studio }) {
           </button>
         </div>
       </div>
+      <div className="ws-line ws-scenario">
+        <label>بزرگ‌نمایی<input type="range" min=".5" max="2.5" step=".1" value={zoom} onChange={e=>scale(+e.target.value)}/></label>
+        <button className="ws-link" onClick={()=>{scale(1);position({x:50,y:50})}}>وسط صحنه</button>
+        {!goal&&<select value={scenario} aria-label="وضعیت آزمایشی" onChange={e=>phase(e.target.value)}>
+          <option value="mid">دادهٔ نمونه</option><option value="empty">بدون رویداد</option>
+          {kind==='W19'&&<option value="start">آغاز رأی‌گیری</option>}
+          {(kind==='W19'||(kind.startsWith('W17')&&kind!=='W17g'))&&<option value="end">پایان</option>}
+        </select>}
+        {(chat||['W01','W02','W04'].includes(kind))&&<button disabled={!config.enabled||loop} className="ws-link" onClick={burst}>{remaining?digits(remaining)+' در صف':chat?'۱۰ پیام سریع':'۱۰ رویداد پیاپی'}</button>}
+      </div>
+      {config.theme==='art-derby'&&config.options?.modeLabel!=='نتیجه'&&<button className="ws-button" disabled={compare} onClick={()=>s.edit({options:{...config.options,modeLabel:'نتیجه'}})}>استفاده از دادهٔ نتیجهٔ مسابقه</button>}
+      {config.theme==='art-stand'&&config.options?.label!=='برترین حامیان'&&<button className="ws-button" disabled={compare} onClick={()=>s.edit({options:{...config.options,label:'برترین حامیان'}})}>استفاده از رتبهٔ حامیان</button>}
       {goal && (
         <div className="ws-line ws-scenario">
           <label>
@@ -293,19 +247,13 @@ export function Preview({ studio: s }: { studio: Studio }) {
               type="range"
               aria-label="درصد آزمایشی"
               min="0"
-              max="100"
+              max="150"
               value={percent ?? 0}
               onChange={(e) => setPercent(+e.target.value)}
             />
-            <output>{percent === null ? 'خاموش' : digits(percent) + '٪'}</output>
+            <output>{digits(percent) + '٪'}</output>
           </label>
-          <button
-            className="ws-link"
-            aria-pressed={percent === null}
-            onClick={() => setPercent(percent === null ? 68 : null)}
-          >
-            {percent === null ? 'استفاده از نمونه' : 'مقدار ویجت'}
-          </button>
+          {[0,65,100,125].map(n=><button key={n} className="ws-link" aria-pressed={percent===n} onClick={()=>setPercent(n)}>{digits(n)}٪</button>)}
         </div>
       )}
       {chat && (

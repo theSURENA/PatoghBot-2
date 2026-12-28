@@ -5,7 +5,7 @@ import type { ScenePack } from './scenePacks';
 import type { useStudio } from './useStudio';
 
 type Studio = ReturnType<typeof useStudio>;
-import { EditionPicker } from './Stage';
+
 // A pack is a draft of ONE source. Never write to the channel's individual sources.
 export function packDraft(pack: ScenePack): Partial<Config> {
   return {
@@ -34,7 +34,7 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
   const fields = isGoal ? ['target', 'count'] : id === 'W09' || id === 'W38' ? ['limit'] : [];
   return (
     <div className="quick-setup">
-      <EditionPicker studio={s} />
+
       {id !== 'W01' && (
         <label>
           عنوان روی تصویر
@@ -67,7 +67,7 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
       {(id === 'W09' || id === 'W38') && (
         <>
           <div className="ws-pair">
-            <label>
+            {!c.theme.startsWith('art-')&&<label>
               قالب پیام‌ها
               <select
                 value={c.layout.model}
@@ -80,7 +80,7 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
                   </option>
                 ))}
               </select>
-            </label>
+            </label>}
             <label>
               پیشوند پیام
               <input
@@ -90,6 +90,10 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
               />
             </label>
           </div>
+          <label>ماندگاری پیام به ثانیه (صفر یعنی بدون محدودیت)
+            <input type="number" min={0} max={600} value={c.layout.lifetime||0}
+              onChange={e=>s.edit({layout:{...c.layout,lifetime:Math.min(600,Math.max(0,+e.target.value))}})}/>
+          </label>
           <button
             type="button"
             className="ws-toggle"
@@ -102,6 +106,10 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
           </button>
           {(
             [
+              ['hideBot','پنهان کردن پیام پاتوق‌بات'],
+              ['hideLinks','پنهان کردن پیام‌های دارای لینک'],
+              ['timestamps','ساعت پیام'],
+              ['roles','نشان مدیر'],
               ['hideAuthor', 'پنهان کردن نام فرستنده'],
               ['newestFirst', 'پیام تازه در بالا'],
               ['separateLine', 'نام و پیام در دو سطر'],
@@ -135,7 +143,7 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
           />
         </label>
       )}
-      {isGoal && (
+      {isGoal && !c.theme.startsWith('art-') && (
         <label>
           نمودار هدف
           <select

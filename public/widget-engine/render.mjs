@@ -1,3 +1,4 @@
+import { artFor, finishFor } from './collection.mjs';
 import {illustrate} from './landscapes.mjs';
 import { cssFontStack } from './fonts.mjs';
 import { isHexColor } from './format.mjs';
@@ -37,7 +38,7 @@ function updatePulse() {
   clearInterval(pulse);
   const highlight = $('#highlight');
   highlight.style.opacity = '';
-  if (document.hidden || stage.hidden || reduced || config?.style === 'bare') return;
+  if (document.hidden || stage.hidden || reduced || stage.dataset.edition || stage.dataset.design || config?.style === 'bare') return;
   let step = 0;
   pulse = setInterval(() => {
     step = (step + 1) % 4;
@@ -63,7 +64,16 @@ function fit() {
     'translate(-50%,-50%) scale(' + scale + ') translate(' + offsetX + 'px,' + offsetY + 'px)';
   for (let size = textSize; size >= 10; size -= 2) {
     stage.style.fontSize = size + 'px';
+    if (isChat() && size<=18) break;
     if (card.scrollHeight <= card.clientHeight + 1 && card.scrollWidth <= card.clientWidth + 1) break;
+  }
+  // With a tall queue, keep whole newest messages instead of clipping the newest line.
+  if (kind==='W09'||kind==='W38') {
+    const list=card.querySelector('.visual');
+    while(list.childElementCount>1 && card.scrollHeight>card.clientHeight+1)
+      (config.layout.newestFirst ? list.lastElementChild : list.firstElementChild).remove();
+    while (list.childElementCount===1 && card.scrollHeight>card.clientHeight+1 && parseFloat(stage.style.fontSize)>10)
+      stage.style.fontSize=(parseFloat(stage.style.fontSize)-1)+'px';
   }
 }
 function animate(enter) {
@@ -74,12 +84,16 @@ function animate(enter) {
     transform: ({
       scale:'scale(.94)',slide:'translateY(-12px)','slide-up':'translateY(25px)','slide-down':'translateY(-25px)',
       'slide-left':'translateX(44px)','slide-right':'translateX(-44px)',pop:'scale(.78)', zoom:'scale(1.14)',
-      tilt:'rotate(5deg)',flip:'perspective(600px) rotateX(55deg)',drop:'translateY(-55px)',bounce:'translateY(34px)',
+      shrink:'scale(.64)',tilt:'rotate(5deg)',flip:'perspective(600px) rotateX(55deg)',drop:'translateY(-55px)',bounce:'translateY(34px)',
       elastic:'scale(.82)',swing:'rotate(-12deg)',unfold:'scaleY(.4)'
     })[effect] || 'none',
     filter:effect.startsWith('blur')?'blur(12px)':'none',
   };
   const to = { opacity: 1, transform: 'none' };
+  if(effect.startsWith('wipe')||effect==='typewriter'||effect==='ink-reveal'){
+    from.clipPath=effect==='wipe-left'?'inset(0 100% 0 0)':'inset(0 0 0 100%)';
+    to.clipPath='inset(0)';
+  }
   return card.animate(enter ? [from, to] : [to, from], {
     duration: (enter ? family?.enter || theme.motion.enter : theme.motion.exit) / config.animSpeed,
     easing: theme.motion.easing,
@@ -178,12 +192,20 @@ function apply(input, enter) {
   const f = c.frame, t=c.typography, layout=c.layout;
   const outline = f.style !== 'none' && c.style!=='bare';
   stage.dataset.frame = f.style;
-  stage.dataset.texture = c.texture.style;
-  stage.dataset.model = layout.model;
+  stage.dataset.texture = ['desktop','curtain','record','slip'].includes(artFor(kind,c.theme)?.key) ? 'none' : c.texture.style;
+  const design = artFor(kind,c.theme);
+  stage.dataset.design = design?.key || '';
+  stage.dataset.companion = design?.companion ? design.key : '';
+  stage.dataset.finish = finishFor(c);
+  stage.dataset.model = stage.dataset.design ? '' : layout.model;
+  stage.dataset.spacing = layout.density;
+  stage.style.setProperty('--media-size', String(Math.min(2,Math.max(.6,+layout.mediaSize||1))));
+  stage.dataset.placement = ['end','top'].includes(layout.mediaPosition) ? layout.mediaPosition : '';
+  stage.style.setProperty('--duration', (380/c.animSpeed)+'ms');
   stage.dataset.newestFirst = String(!!layout.newestFirst);
   stage.dataset.edition = c.theme.startsWith('studio-') ? c.theme.slice(7) : '';
   illustrate(stage,card,stage.dataset.edition,kind);
-  if (stage.dataset.edition && isHexColor(c.colors.secondary))
+  if ((stage.dataset.edition || stage.dataset.design) && isHexColor(c.colors.secondary))
     stage.style.setProperty('--second', c.colors.secondary);
   stage.dataset.idle = reduced ? 'none' : c.animation.idle;
   stage.style.setProperty('--progress',grad(c.progressGradient)||accent);
@@ -196,6 +218,26 @@ function apply(input, enter) {
   card.style.flexDirection = layout.flip ? 'row-reverse' : '';
   card.style.gap = layout.density==='compact'?'.25em':layout.density==='roomy'?'1em':'';
   const copy=$('#copy');
+  const bounded=(n,max)=>Math.min(max,Math.max(0,Number(n)||0));
+  const title=copy.querySelector('strong');
+  title.style.backgroundImage=grad(t.fill);
+  title.style.backgroundClip=grad(t.fill)?'text':'';
+  title.style.webkitTextFillColor=grad(t.fill)?'transparent':'';
+  title.style.textShadow=t.glow && isHexColor(t.glow.color)?'0 0 '+bounded(t.glow.blur,24)+'px '+t.glow.color:'';
+  copy.style.backgroundColor=t.textBg?'#0007':'';
+  copy.dir=['ltr','rtl'].includes(layout.direction)?layout.direction:'rtl';
+  const cut=bounded(c.shape.clip,48)+'px';
+  card.style.clipPath=!stage.dataset.design && +c.shape.clip>0 ?
+    'polygon('+cut+' 0,100% 0,100% calc(100% - '+cut+'),calc(100% - '+cut+') 100%,0 100%,0 '+cut+')':'';
+  card.style.borderRadius=!stage.dataset.design && Array.isArray(c.shape.corners)?
+    c.shape.corners.slice(0,4).map(n=>bounded(n,48)+'px').join(' '):'';
+  card.style.boxShadow=c.shape.hardShadow?'5px 5px 0 #0009':'';
+  card.style.outlineOffset=outline?(-bounded(f.inset,24))+'px':'';
+  stage.dataset.corners=String(outline && !!f.corners);
+  stage.dataset.lit=String(outline && !reduced && !!f.animated);
+  stage.dataset.flow=String(!reduced && !!c.texture.animated);
+  stage.style.setProperty('--flow-time',(5/Math.max(.2,bounded(c.texture.speed,3)))+'s');
+  stage.style.setProperty('--grain',(24-3*bounded(c.texture.amount,6))+'px');
   copy.style.textAlign = ['center','end','start'].includes(t.align)?t.align:'';
   copy.style.lineHeight = String(Math.max(1, Math.min(2.5,Number(t.lineHeight)||1.5)));
   copy.style.letterSpacing = (Number(t.letterSpacing)||0)+'px';
@@ -227,12 +269,31 @@ function apply(input, enter) {
 }
 function stop() {
   if (event) display.silence();
+  if(isChat())display.clearChatTest();
   clearTimeout(timer);
   event = null;
   card.getAnimations().forEach((a) => a.cancel());
   paint();
 }
-function play(next) {
+const isChat=()=>kind==='W09'||kind==='W38';
+let chatFrame=0;
+function play(next,sequence=0) {
+  if(isChat()) {
+    if(!display.chat(next,sequence))return;
+    if(next.source==='test'){
+      clearTimeout(timer);
+      timer=setTimeout(()=>{if(isChat()&&!revoked){display.clearChatTest();stop()}},2900);
+    }
+    box?.emit(next,next.message);
+    event=next;
+    if(!chatFrame) chatFrame=requestAnimationFrame(()=>{
+      chatFrame=0;
+      if(!isChat() || revoked || !event)return;
+      paint();
+      event=null;
+    });
+    return;
+  }
   stop();
   event = next;
   const rule = playbackRule(kind, config, next);
@@ -249,6 +310,7 @@ function play(next) {
     next.source === 'test' ? 2760 : Math.max(500, ((rule?.duration || 3) + (rule?.delay || 0)) * 1000 - 240),
   );
 }
+stage.addEventListener('chat-expire',paint);
 window.addEventListener('resize', fit);
 document.fonts.ready.then(fit);
 
@@ -294,9 +356,9 @@ if (demo) {
     }
     if (data.layer && data.kind === 'scene') return;
     display.setMute(!!data.muted);
-    display.setSample(data.eventType, data.goalPercent, data.chatText);
-    display.setPreview(data.layer ? data.preview : !data.actualGoal);
-    if (data.actualGoal) display.setMute(true);
+    display.setSample(data.eventType, data.goalPercent, data.chatText, data.scenario, !!data.test);
+    display.setPreview(data.layer ? data.preview : data.scenario !== 'empty');
+
     if (kind && kind !== data.kind) {
       clearTimeout(timer);
       event = null;
@@ -304,16 +366,18 @@ if (demo) {
     }
     inherited = data.inherited || 'inherit';
     kind = data.kind;
-    display.setTotal(data.total || 0);
-    display.setState(data.interaction);
+    display.setTotal(data.layer ? data.total || 0 : 0);
+    display.setState(data.layer ? data.interaction : null);
     error = '';
     offline = data.offline;
     if (!data.test && event?.source === 'test') stop();
-    apply(data.config, !config);
+    if(!(data.test && isChat() && config && data.sequence>1))apply(data.config, !config);
     if (data.test) {
       const fixture=sample(data.eventType);
+      if (kind==='W23') fixture.message='قطعهٔ نمونه · هنرمند';
+      if (data.sequence) fixture.actor.displayName='همراه '+String(data.sequence).slice(0,2);
       if ((kind==='W09'||kind==='W38') && typeof data.chatText==='string' && data.chatText.trim()) fixture.message=data.chatText.slice(0,180);
-      play(fixture);
+      play(fixture,Number.isInteger(data.sequence)?data.sequence:0);
     }
   });
 } else {
@@ -345,15 +409,15 @@ if (demo) {
     if (data.stream) offline = data.stream.live === false;
     if (data.type === 'snapshot') {
       inherited = data.inherited || inherited;
+      const resumed = kind===data.kind && revision===data.revision;
       kind = data.kind;
       revision = data.revision;
       error = '';
       display.setTotal(data.total || 0);
       display.setState(data.interaction);
       display.setTotals(data.totals || {});
-      if (data.recent?.length) display.setRecent(data.recent);
-      apply(data.config, true);
-      attempt = 0;
+      if (Array.isArray(data.recent) && !(resumed && isChat())) display.setRecent(data.recent);
+      apply(data.config, !resumed);
     } else if (data.type === 'patch' && data.revision === revision + 1) {
       revision = data.revision;
       apply({ ...config, ...data.patch }, false);
@@ -396,6 +460,7 @@ if (demo) {
         headers: { ...headers, 'Content-Type': 'application/json' },
         body: JSON.stringify({ seq: data.seq }),
       });
+      if(signal.aborted)return;
       if (ack.status === 401) return revoke();
       if (!ack.ok) throw Error('ack');
     }
@@ -413,18 +478,20 @@ if (demo) {
     if (!/^[a-zA-Z0-9_-]{43}$/.test(token)) return revoke();
     const current = (controller = new AbortController());
     const signal = current.signal;
-    const arm = () => {
+    const started=Date.now();
+    const arm = (ms=23000) => {
       clearTimeout(watchdog);
-      watchdog = setTimeout(() => current.abort(), 35000);
+      watchdog = setTimeout(() => current.abort(), ms);
     };
     try {
-      arm();
+      arm(9000);
       const response = await fetch('/api/widget-source/events', {
         signal,
         credentials: 'omit',
         headers: { ...headers, 'Last-Event-ID': String(lastSeq) },
         cache: 'no-store',
       });
+      if (signal.aborted) throw Error('aborted');
       if (response.status === 401) return revoke();
       if (!response.ok) throw Error('network');
       const reader = response.body.getReader();
@@ -433,13 +500,18 @@ if (demo) {
       while (!signal.aborted) {
         const { value, done } = await reader.read();
         if (done || signal.aborted) break;
-        arm();
         buffer += decoder.decode(value, { stream: true });
-        const frames = buffer.split('\n\n');
+        const frames = buffer.split(/\r?\n\r?\n/);
         buffer = frames.pop();
+        if (buffer.length>2_000_000) throw Error('frame too large');
         for (const frame of frames) {
           if (signal.aborted) break;
-          if (frame.startsWith('data:')) await receive(JSON.parse(frame.slice(5)), signal);
+          if (frame.startsWith('data:')) {
+            arm();
+            const packet=JSON.parse(frame.slice(5));
+            if(packet.type==='heartbeat')attempt=0;
+            await receive(packet,signal);
+          }
         }
       }
     } catch {
@@ -449,9 +521,21 @@ if (demo) {
     pause();
     error = 'اتصال قطع است. در حال اتصال دوباره…';
     showStatus();
-    retry = setTimeout(connect, Math.min(30000, 1000 * 2 ** attempt++));
+    if(Date.now()-started>30000)attempt=0;
+    const wait=Math.min(12000,500*2**Math.min(5,attempt++));
+    retry=setTimeout(connect,wait*(.85+.3*Math.random()));
   }
-  addEventListener('online', connect);
+  addEventListener('offline',()=>{
+    if(revoked)return;
+    pause();
+    error='شبکه قطع است. منتظر اتصال…';
+    showStatus();
+    // Embedded sources may never dispatch online. Keep a bounded fallback.
+    retry=setTimeout(connect,3000);
+  });
+  addEventListener('online',()=>{attempt=0;connect()});
+  addEventListener('pagehide', pause);
+  addEventListener('pageshow',e=>{if(e.persisted)connect()});
   document.addEventListener('visibilitychange', connect);
   connect();
 }

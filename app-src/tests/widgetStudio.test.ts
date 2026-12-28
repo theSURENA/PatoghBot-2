@@ -85,3 +85,77 @@ test('chat-specific controls round trip independently of other widgets',()=>{
     }
   }
 });
+
+import { collectionFor, chooseDesign, SPECIALS, applySkinToConfig, ALL_SKINS } from '../src/pages/widgetStudio/design/themes.mjs';
+import { artFor, finishFor, finishesFor } from '../../public/widget-engine/collection.mjs';
+import { goal } from '../../public/widget-engine/goals.mjs';
+
+test('gallery contracts survive a strict save, preserve data and refuse incompatible designs',()=>{
+  const seen=new Set<string>();
+  for (const kind of registry.keys()) {
+    const choices=collectionFor(kind);
+    assert.equal(choices.length===0,['W17e','scene','W31','W16'].includes(kind));
+    assert.equal(new Set(choices.map(t=>t.id)).size,choices.length);
+    const original=settings(kind);
+    for(const t of choices){
+      const draft=chooseDesign(kind,original,t);
+      const saved=settings(kind,JSON.parse(JSON.stringify(draft)),true);
+      assert.equal(saved.theme,t.id);
+      assert.deepEqual(saved.options,original.options);
+      assert.deepEqual(saved.rules,original.rules);
+      assert.deepEqual(saved.sound,original.sound);
+      assert.deepEqual([saved.width,saved.height],[original.width,original.height]);
+      for (const key of finishesFor(t.id)) {
+        const manual={...saved,accent:'#123456',radius:19};
+        const styled=applySkinToConfig(manual,key);
+        assert.equal(finishFor(styled),key);
+        assert.deepEqual(styled,{...manual,skin:'finish-'+key});
+        assert.equal(finishFor(settings(kind,styled,true)),key);
+      }
+      if(t.family==='art'){
+        seen.add(t.id);
+        assert.ok(artFor(kind,t.id));
+      }
+    }
+    for (const t of SPECIALS)if(!artFor(kind,t.id))assert.equal(chooseDesign(kind,original,t),original);
+    assert.deepEqual(settings(kind),original);
+  }
+  assert.equal(seen.size,SPECIALS.length);
+});
+
+test('legacy finishes and manual colors survive reload, optional palette retention and reset',()=>{
+  for(const old of ALL_SKINS){
+    const c=settings('W05',{skin:old.id,theme:'studio-tide',accent:'#998877',layout:{model:'ring'}});
+    assert.deepEqual(settings('W05',JSON.parse(JSON.stringify(c)),true),c);
+    assert.equal(finishFor(c),'original');
+    assert.equal(applySkinToConfig(c,'invalid'),c);
+    const fresh=chooseDesign('W05',c,collectionFor('W05')[0],true);
+    assert.equal(fresh.accent,c.accent);
+    assert.equal(fresh.layout.model,'');
+    assert.equal(c.layout.model,'ring');
+  }
+});
+
+test('progress reports the full amount independently of the bounded illustration',()=>{
+  const c=settings('W05');
+  for(const pct of [0,65,100,125]){
+    const amount=c.options.target*pct/100;
+    assert.equal(goal(c.options,amount).pct,pct);
+    assert.deepEqual(goal({...c.options,count:amount},0),goal(c.options,amount));
+  }
+});
+
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { PatoghProvider } from '../src/context/PatoghContext';
+import { Hub } from '../src/pages/widgetStudio/Gallery';
+
+test('widget hub lists the whole registry and creates no account sources or frames on initial render',()=>{
+  const html=renderToStaticMarkup(createElement(PatoghProvider,{
+    children:createElement(Hub,{select:()=>assert.fail('automatic selection')})
+  }));
+  assert.equal(html.match(/<article\b/g)?.length,registry.size);
+  assert.match(html,/بازنشسته/);
+  assert.match(html,/چت زنده/);
+  assert.doesNotMatch(html,/<iframe|\/widget-engine\/#/);
+});

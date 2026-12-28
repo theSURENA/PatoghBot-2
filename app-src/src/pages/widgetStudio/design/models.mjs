@@ -203,7 +203,10 @@ function modelSet(kind) {
 }
 
 export function modelsFor(kind) {
-  return modelSet(kind).models;
+  const supported=['pill','ribbon','minimal','card','badge','center-big','hud-side','comic','speech','bar','segmented','ring','blocks','thermo','top-banner','podium','cards','dock','timeline','split','flip','big','eye','subtitle','raw','hud','hud-cam','arch','bubbles','terminal','hud-lines','dialogue','spotlight','cloud','counter','chip','odometer','framed','cinematic'];
+  const hasModels=MODELS[kind]||kind==='W09'||/^W05[b-e]$|^W17[a-f]$/.test(kind);
+  if(!hasModels)return [];
+  return modelSet(kind).models.filter(m=>supported.includes(m.id));
 }
 
 export function defaultModelFor(kind) {

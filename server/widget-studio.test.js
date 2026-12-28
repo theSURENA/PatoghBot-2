@@ -669,3 +669,27 @@ test('season schedules accept Jalali leap days and respect both midnight boundar
   assert.ok(inSeason(saved, start + 2 * 86400000 - 1));
   assert.ok(!inSeason(saved, start + 2 * 86400000));
 });
+
+test('gallery save → reload → browser source snapshot retains its URL and isolates other goals', async (t) => {
+  const {client,events}=await fixture(t);
+  const channelId=channel('gallery-'+randomUUID());
+  const primary=client(channelId,'owner','W05'),other=client(channelId,'owner','W05b');
+  const before=await primary('/open',{}),untouched=await other('/open',{});
+  const first=(await primary('/link',{})).url;
+  const {chooseDesign,collectionFor,applySkinToConfig}=require('../app-src/src/pages/widgetStudio/design/themes.mjs');
+  const t1=collectionFor('W05').find(v=>v.id==='art-orchard');
+  const config=applySkinToConfig(chooseDesign('W05',before.config,t1),'linen');
+  config.options.count=650000;
+  await primary('/save',{config,revision:before.revision});
+  const loaded=await client(channelId,'owner','W05')();
+  assert.deepEqual(loaded.config,config);
+  assert.deepEqual((await other()).config,untouched.config);
+  assert.ok((await primary('/link',{})).url===first);
+  for(let i=0;i<2;i++){
+    const read=await events(first);
+    const snapshot=await read('snapshot');
+    assert.deepEqual(snapshot.config,loaded.config);
+    assert.equal(snapshot.total,0);
+    assert.equal(snapshot.config.options.count,650000);
+  }
+});

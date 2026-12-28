@@ -1,4 +1,4 @@
-// ۲۱ تم کامل (۱۲ تم مرجع مگاپرامپت + ۹ تم تکمیلی) و ۸۴ اسکین در ۲۰ خانواده سبک
+// Existing identifiers are retained for saved sources. Curated choices are resolved by collectionFor.
 
 import { hexToRgba } from '../../../../../public/widget-engine/format.mjs';
 
@@ -706,7 +706,7 @@ export const families = ALL_THEMES;
 
 export function getTheme(id) {
   if (!id || id === 'inherit' || id === 'amber') return theme;
-  return ALL_THEMES.find((t) => t.id === id || t.slug === id);
+  return [...ALL_THEMES,...SPECIALS].find((t) => t.id === id || t.slug === id);
 }
 
 export function getSkin(id) {
@@ -761,20 +761,44 @@ export function applyThemeToConfig(current, themeObjOrId) {
 }
 
 export function applySkinToConfig(current, skinId) {
-  const s = getSkin(skinId);
-  const sd = s.design || {};
-  return {
-    ...current,
-    skin: s.id,
-    mode: sd.mode || s.mode || 'dark',
-    accent: s.accent,
-    textColor: s.textColor,
-    bgColor: s.bgColor,
-    radius: sd.radius ?? current.radius ?? 14,
-    colors: { ...(current.colors || {}), ...(sd.colors || {}) },
-    frame: { ...(current.frame || {}), ...(sd.frame || {}) },
-    texture: { ...(current.texture || {}), ...(sd.texture || {}) },
-    shape: { ...(current.shape || {}), ...(sd.shape || {}) },
-    decor: { ...(current.decor || {}), ...(s.decor || {}) },
-  };
+  // The legacy config already contains its resolved palette and geometry.
+  const key=String(skinId).replace(/^finish-/, '');
+  if (!finishesFor(current.theme).includes(key)) return current;
+  return { ...current, skin:'finish-'+key };
+}
+
+import { artworks, artFor, finishesFor } from '../../../../../public/widget-engine/collection.mjs';
+export const SPECIALS = artworks.map(t=>({...t,family:'art',tags:[t.group,...t.tags],skin:'finish-original',
+  design:{style:t.key==='voice'?'bare':'clean',font:'inherit',padding:12,radius:14,bgOpacity:.95,
+    frame:{...theme.design.frame}, texture:{...theme.design.texture,style:'none',opacity:0},
+    shape:{...theme.design.shape,borderWidth:0}, animation:{enter:t.enter,exit:'fade',speed:1,idle:'none'}}}));
+const groups = {
+  آرام:'moon camp tide bloom',رقابتی:'vector rpm broadcast',رترو:'pixel tape console',
+  ایرانی:'ruby tile',هنری:'folio paper ticket',مینیمال:'line',موسیقی:'spectrum',فانتزی:'orbit',
+};
+export function collectionFor(kind, personal=[]) {
+  if(kind==='W17e'||kind==='scene')return [];
+  // The drawing surface and emote rain are transparent canvases, not cards.
+  if(['W16','W31'].includes(kind))return [];
+  const studio = EDITIONS.map(t=>({...t,
+    group:Object.keys(groups).find(k=>groups[k].split(' ').includes(t.id.slice(7))),
+    motion:t.design.animation.enter==='fade'?'quiet':/pop|tilt|flip/.test(t.design.animation.enter)?'bold':'soft'}));
+  const classic = [theme,...ALL_THEMES.filter(t=>t.family!=='studio')].map(t=>({...t,group:'پالت‌های قدیمی',
+    motion:['fade','none'].includes(t.design?.animation?.enter)?'quiet':'soft'}));
+  return [...SPECIALS.filter(t=>artFor(kind,t.id)),...studio,
+    ...personal.filter(t=>(!t.kind||t.kind===kind)&&(!t.baseTheme?.startsWith('art-')||artFor(kind,t.baseTheme))).map(t=>({...t,group:'شخصی',motion:'soft'})),...classic];
+}
+export function chooseDesign(kind,current,t,keep=false) {
+  if (!t || !collectionFor(kind,t.isCustom?[t]:[]).some(v=>v.id===t.id)) return current;
+  const next=applyThemeToConfig(current,t);
+  next.theme=t.isCustom && t.baseTheme && getTheme(t.baseTheme) ? t.baseTheme : t.id;
+  next.layout={...current.layout,model:t.isCustom ? t.design?.model || '' : ''};
+  next.skin=t.isCustom ? t.skin || 'finish-original' : 'finish-original';
+  // Never bring sound, events, sources, dimensions, or private scripts from a theme.
+  next.sound=current.sound;
+  if (t.isCustom && t.design?.typography)next.typography=t.design.typography;
+  if (t.isCustom && t.design?.textSize)next.textSize=t.design.textSize;
+  if (keep) for (const k of ['colors','accent','textColor','bgColor','backgroundGradient','progressGradient','bgOpacity'])
+    next[k]=current[k];
+  return next;
 }

@@ -99,6 +99,12 @@ export type TextureConfig = {
 };
 
 export type LayoutConfig = {
+  lifetime?: number;
+  hideLinks?: boolean;
+  hideBot?: boolean;
+  roles?: boolean;
+  timestamps?: boolean;
+  direction?:'rtl'|'ltr';
   hideAuthor?: boolean;
   newestFirst?: boolean;
   separateLine?: boolean;
@@ -191,6 +197,8 @@ export type Config = {
 };
 
 export type CustomTheme = {
+  kind?:string;
+  baseTheme?:string;
   id: string;
   slug: string;
   name: string;

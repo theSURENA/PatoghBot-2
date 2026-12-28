@@ -1,34 +1,21 @@
-// پنل حرفه‌ای ظاهر ویجت‌ها: ۲۱ تم، ۸۴ اسکین، مدل چیدمان، قاب/بافت/ذرات، رنگ و کنتراست، تایپوگرافی و ابزارهای کپی/اعمال
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertTriangle,
   Copy,
   Download,
-  Heart,
   Layers,
   Palette,
   RefreshCw,
-  Search,
-  Shuffle,
   Sparkles,
   Type,
   Upload,
 } from 'lucide-react';
 import {
-  ALL_SKINS,
-  ALL_THEMES,
-  EDGES,
   FONT_GROUPS,
   FONTS,
   FRAMES,
-  GLOWS,
-  PATTERNS,
   PARTICLE_TEXTURES,
-  RAIL_EDGES,
-  RAILS,
-  STYLE_FAMILIES,
   TEXTURES,
-  applySkinToConfig,
   applyThemeToConfig,
   contrastRatio,
   defaultModelFor,
@@ -39,8 +26,7 @@ import {
   getTheme,
   type Config,
 } from './registry';
-import { EditionPicker } from './Stage';
-import { SkinPreview, ThemePreview } from './Previews';
+import { Materials } from './Gallery';
 import type { useStudio } from './useStudio';
 
 type Studio = ReturnType<typeof useStudio>;
@@ -61,11 +47,6 @@ const COLOR_ROLES = [
 
 export function AppearancePanel({ studio: s }: { studio: Studio }) {
   const { draft: c, edit, widget } = s;
-  const [themeQuery, setThemeQuery] = useState('');
-  const [themeFamily, setThemeFamily] = useState('');
-  const [skinQuery, setSkinQuery] = useState('');
-  const [skinFamily, setSkinFamily] = useState('');
-  const [skinTab, setSkinTab] = useState<'all' | 'fav'>('all');
   const [newThemeName, setNewThemeName] = useState('');
   const [copySource, setCopySource] = useState('W01');
   const [themeError, setThemeError] = useState('');
@@ -86,40 +67,14 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
   };
   const frame = c.frame || { style: 'none', color: null, thickness: 2, inset: 0, corners: false, animated: false };
   const texture = c.texture || { style: 'none', opacity: 0.14, scale: 1, color: null, animated: false, speed: 1, amount: 0 };
-  const layout = c.layout || { model: defaultModelFor(widget.id), density: 'normal' as const, flip: false, mediaPosition: 'start' as const, mediaSize: 1 };
+  const layout = c.layout || { direction:'rtl' as const, model: defaultModelFor(widget.id), density: 'normal' as const, flip: false, mediaPosition: 'start' as const, mediaSize: 1 };
   const shape = c.shape || { borderStyle: 'solid' as const, borderWidth: 1, corners: null, clip: 0, hardShadow: null };
   const typography = c.typography || { weight: 700, lineHeight: 1.5, letterSpacing: 0, align: 'start' as const, transform: 'none' as const, outline: false, shadow: true, textBg: false, fill: null, glow: null };
-  const decor = c.decor || { pattern: 'none', edge: 'none', rail: 'none', railEdge: 'start', glow: 'soft', backdropBlur: 12 };
+
   const bgGrad = c.backgroundGradient || { enabled: false, angle: 135, from: colors.background, to: colors.secondary };
   const progGrad = c.progressGradient || { enabled: false, angle: 90, from: colors.accent, to: colors.secondary };
 
-  const allThemes = useMemo(() => [...s.customThemes, getTheme('amber'), ...ALL_THEMES.filter(t=>t.family!=='studio')], [s.customThemes, widget.id]);
-  const filteredThemes = useMemo(
-    () =>
-      allThemes.filter(
-        (t: any) =>
-          (!themeFamily || t.family === themeFamily) &&
-          (!themeQuery.trim() ||
-            `${t.nameFa || t.name} ${(t.tags || []).join(' ')} ${t.family}`
-              .toLowerCase()
-              .includes(themeQuery.trim().toLowerCase())),
-      ),
-    [allThemes, themeFamily, themeQuery],
-  );
-
-  const filteredSkins = useMemo(
-    () =>
-      ALL_SKINS.filter((sk: any) => {
-        if (skinTab === 'fav' && !s.favoriteSkins.includes(sk.id)) return false;
-        if (skinFamily && sk.family !== skinFamily) return false;
-        if (skinQuery.trim() && !`${sk.nameFa} ${sk.family}`.toLowerCase().includes(skinQuery.trim().toLowerCase()))
-          return false;
-        return true;
-      }),
-    [skinTab, skinFamily, skinQuery, s.favoriteSkins],
-  );
-
-  const widgetModels = modelsFor(widget.id);
+  const widgetModels = c.theme.startsWith('art-')?[]:modelsFor(widget.id);
   const bgContrast = contrastRatio(colors.background, colors.text);
   const accentContrast = contrastRatio(colors.accent, colors.onAccent);
   const num = (v: number) => digits(String(v), c.numerals);
@@ -132,12 +87,6 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
       textColor: next.text,
       accent: next.accent,
     });
-  };
-
-  const applyRandomSkin = () => {
-    const pool = filteredSkins.length ? filteredSkins : ALL_SKINS;
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    if (pick) edit(applySkinToConfig(c, pick.id));
   };
 
   const exportCustomThemes = () => {
@@ -156,6 +105,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
     if (!file) return;
     setThemeError('');
     try {
+      if(file.size>1048576)throw Error();
       const parsed = JSON.parse(await file.text());
       const list = Array.isArray(parsed.themes) ? parsed.themes : [parsed];
       let added = 0;
@@ -170,57 +120,9 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
 
   return (
     <div className="ws-pro-appearance">
-      {widget.id!=='scene' && <EditionPicker studio={s}/>}
-      <details className="ws-acc">
-        <summary>
-          <Sparkles size={15} />
-          کتابخانهٔ تم‌ها ({num(allThemes.length)})
-        </summary>
+      {widget.id!=='scene'&&<Materials studio={s}/>}
+      <details className="ws-acc"><summary><Sparkles/>نسخه‌های شخصی این مرورگر</summary>
         <div className="ws-acc-body">
-          <div className="ws-search-sm">
-            <Search size={14} />
-            <input
-              value={themeQuery}
-              onChange={(e) => setThemeQuery(e.target.value)}
-              placeholder="جست‌وجوی تم (تاکتیکال، ووکسل، ایرانی…)"
-            />
-          </div>
-          <div className="pb-segmented ws-filter-strip" role="group">
-            <button
-              type="button"
-              className="ws-chip"
-              aria-pressed={!themeFamily}
-              onClick={() => setThemeFamily('')}
-            >
-              همه
-            </button>
-            {STYLE_FAMILIES.slice(0, 12).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                className="ws-chip"
-                aria-pressed={themeFamily === f.id}
-                onClick={() => setThemeFamily(themeFamily === f.id ? '' : f.id)}
-              >
-                {f.nameFa}
-              </button>
-            ))}
-          </div>
-          <div className="ws-mini-grid">
-            {filteredThemes.map((t: any) => (
-              <ThemePreview
-                key={t.id || t.slug}
-                item={t}
-                active={c.theme === (t.id || t.slug)}
-                onSelect={() => {
-                  const next = applyThemeToConfig(c, t);
-                  if (t.design?.font) ensureFont(t.design.font);
-                  edit(next);
-                }}
-                onDelete={t.isCustom ? () => s.deleteCustomTheme(t.id) : undefined}
-              />
-            ))}
-          </div>
 
           <div className="ws-save-theme">
             <input
@@ -270,99 +172,14 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
         </div>
       </details>
 
-      {/* ===== ۲. کتابخانه ۸۴ اسکین ===== */}
-      <details className="ws-acc">
-        <summary>
-          <Palette size={15} />
-          اسکین‌ها ({num(ALL_SKINS.length)})
-        </summary>
-        <div className="ws-acc-body">
-          <div className="ws-line">
-            <div className="pb-segmented ws-filter-strip" role="group">
-              <button
-                type="button"
-                className="ws-chip"
-                aria-pressed={skinTab === 'all'}
-                onClick={() => setSkinTab('all')}
-              >
-                همه ({num(ALL_SKINS.length)})
-              </button>
-              <button
-                type="button"
-                className="ws-chip"
-                aria-pressed={skinTab === 'fav'}
-                onClick={() => setSkinTab('fav')}
-              >
-                <Heart size={12} /> علاقه‌مندی‌ها ({num(s.favoriteSkins.length)})
-              </button>
-            </div>
-            <div className="ws-actions">
-              <button type="button" className="ws-chip" onClick={applyRandomSkin} title="اسکین تصادفی">
-                <Shuffle size={12} /> تصادفی
-              </button>
-              <button
-                type="button"
-                className="ws-chip"
-                onClick={() => edit(applySkinToConfig(c, c.skin || 'glass-amber'))}
-                title="بازگشت به ظاهر اسکین"
-              >
-                <RefreshCw size={12} /> بازنشانی
-              </button>
-            </div>
-          </div>
-          <div className="ws-search-sm">
-            <Search size={14} />
-            <input
-              value={skinQuery}
-              onChange={(e) => setSkinQuery(e.target.value)}
-              placeholder="جست‌وجوی اسکین…"
-            />
-          </div>
-          <div className="pb-segmented ws-filter-strip" role="group">
-            <button
-              type="button"
-              className="ws-chip"
-              aria-pressed={!skinFamily}
-              onClick={() => setSkinFamily('')}
-            >
-              همه خانواده‌ها
-            </button>
-            {STYLE_FAMILIES.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                className="ws-chip"
-                aria-pressed={skinFamily === f.id}
-                onClick={() => setSkinFamily(skinFamily === f.id ? '' : f.id)}
-              >
-                {f.nameFa}
-              </button>
-            ))}
-          </div>
-          <div className="ws-mini-grid ws-mini-grid--skins">
-            {filteredSkins.map((sk: any) => (
-              <SkinPreview
-                key={sk.id}
-                skin={sk}
-                active={c.skin === sk.id}
-                favorite={s.favoriteSkins.includes(sk.id)}
-                onSelect={() => edit(applySkinToConfig(c, sk.id))}
-                onToggleFavorite={() => s.toggleFavoriteSkin(sk.id)}
-              />
-            ))}
-          </div>
-          {!filteredSkins.length && <small>اسکینی با این فیلتر پیدا نشد.</small>}
-        </div>
-      </details>
-
       {/* ===== ۳. مدل چیدمان ===== */}
       <details className="ws-acc">
         <summary>
           <Layers size={15} />
-          مدل چیدمان ({num(widgetModels.length)} مدل)
+          چیدمان و فاصله‌ها
         </summary>
         <div className="ws-acc-body">
-          <div className="ws-model-grid">
+          {widgetModels.length>0&&<div className="ws-model-grid">
             <button type="button" className="ws-model-card" aria-pressed={!c.layout?.model} onClick={()=>edit({layout:{...layout,model:''}})}>چیدمان خود تم</button>
             {widgetModels.map((m: any) => (
               <button
@@ -376,7 +193,12 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
                 <small>{m.hint}</small>
               </button>
             ))}
-          </div>
+          </div>}
+          <label>جهت نوشته
+            <select value={layout.direction||'rtl'} onChange={e=>edit({layout:{...layout,direction:e.target.value as 'rtl'|'ltr'}})}>
+              <option value="rtl">راست به چپ</option><option value="ltr">چپ به راست</option>
+            </select>
+          </label>
           <div className="ws-pair">
             <label>
               تراکم
@@ -425,7 +247,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
             <button
               type="button"
               className="ws-link"
-              onClick={() => edit({ layout: { ...layout, model: defaultModelFor(widget.id) } })}
+              onClick={() => edit({ layout: { ...layout, model: '' } })}
             >
               بازگشت به پیش‌فرض
             </button>
@@ -444,7 +266,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
                 value={frame.style}
                 onChange={(e) => edit({ frame: { ...frame, style: e.target.value } })}
               >
-                {FRAMES.map((f) => (
+                {FRAMES.filter(f=>['none','double','neon','hud',frame.style].includes(f.id)).map((f) => (
                   <option key={f.id} value={f.id}>{f.nameFa}</option>
                 ))}
               </select>
@@ -452,10 +274,11 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
             <label>
               بافت (Texture)
               <select
+                disabled={['art-desktop','art-curtain','art-record','art-slip'].includes(c.theme)}
                 value={texture.style}
                 onChange={(e) => edit({ texture: { ...texture, style: e.target.value } })}
               >
-                {TEXTURES.map((t) => (
+                {TEXTURES.filter(t=>['none','grain','scanlines','halftone','stars','snow',texture.style].includes(t.id)).map((t) => (
                   <option key={t.id} value={t.id}>{t.nameFa}</option>
                 ))}
               </select>
@@ -567,67 +390,6 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
               </button>
             </>
           )}
-          <div className="ws-pair">
-            <label>
-              الگوی سطح (Pattern)
-              <select
-                value={decor.pattern}
-                onChange={(e) => edit({ decor: { ...decor, pattern: e.target.value } })}
-              >
-                {PATTERNS.map((p) => (
-                  <option key={p.id} value={p.id}>{p.nameFa}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              لبه بیرونی (Edge)
-              <select
-                value={decor.edge}
-                onChange={(e) => edit({ decor: { ...decor, edge: e.target.value } })}
-              >
-                {EDGES.map((ed) => (
-                  <option key={ed.id} value={ed.id}>{ed.nameFa}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="ws-pair">
-            <label>
-              هاله (Glow)
-              <select
-                value={decor.glow}
-                onChange={(e) => edit({ decor: { ...decor, glow: e.target.value } })}
-              >
-                {GLOWS.map((g) => (
-                  <option key={g.id} value={g.id}>{g.nameFa}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              ریل کناری
-              <select
-                value={decor.rail}
-                onChange={(e) => edit({ decor: { ...decor, rail: e.target.value } })}
-              >
-                {RAILS.map((r) => (
-                  <option key={r.id} value={r.id}>{r.nameFa}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          {decor.rail !== 'none' && (
-            <label>
-              جایگاه ریل
-              <select
-                value={decor.railEdge || 'start'}
-                onChange={(e) => edit({ decor: { ...decor, railEdge: e.target.value } })}
-              >
-                {RAIL_EDGES.map((re) => (
-                  <option key={re.id} value={re.id}>{re.nameFa}</option>
-                ))}
-              </select>
-            </label>
-          )}
         </div>
       </details>
 
@@ -666,7 +428,8 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
             <button
               type="button"
               className="ws-button"
-              onClick={() => edit(applyThemeToConfig(c, c.theme || 'amber'))}
+              disabled={!getTheme(c.theme)}
+              onClick={() => updateColors(applyThemeToConfig(c,c.theme).colors)}
             >
               هماهنگ با تم
             </button>
