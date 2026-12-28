@@ -1,10 +1,10 @@
 import {miniRoute,miniSession,signedLaunch} from '../api/miniSession';
-import { discoverRoom, saveRoom, fetchBrowserModerators } from '../api/chatroom';
+import { discoverRoom, saveRoom } from '../api/chatroom';
 import { useStudioCommands } from './useStudioCommands';
 import { spaStepsToServer, serverStepsToSpa } from '../api/rewardSteps';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { miniAppApi } from '../api/miniapp';
-import { channelPost, patoghApi, requestApi } from '../api/client';
+import { bindWebChannel, channelPost, patoghApi, requestApi } from '../api/client';
 import { reconnectDelayMs } from '../lib/reconnect';
 import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, withLiveCounters, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
 import {
@@ -134,7 +134,7 @@ interface PatoghContextValue {
   logout: () => void;
 
   onboarding: OnboardingState;
-  verifyBotModOnboarding: () => void;
+  verifyBotModOnboarding: (mode?:'check'|'test'|'status') => Promise<string>;
   dismissOnboarding: () => void;
 
   streamMeta: StreamMeta;
@@ -881,6 +881,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         setHasActiveSession(true);
+        bindWebChannel(full.data.channel.id);
         setAdminViewingChannel(full.data.role === 'admin' ? slug : null);
         if (Array.isArray(builtin.data?.items)) setBuiltinCommands(mapBuiltins(builtin.data.items));
         const planId = full.data?.plan?.id || meRes.data.channel?.plan || 'free';
@@ -997,8 +998,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         if (ovlRes.data?.token) setRaffle((prev) => ({ ...prev, obsOverlayToken: ovlRes.data.token }));
         setOnboarding(prev => ({ ...prev, firstWidgetCreated: !!widRes.data?.widgets?.length,
           donationConnected: !!full.data?.donofa_ready || !!dash?.reymit_status?.configured,
-          modVerified: !!setupRes.data?.steps?.find((step: any) => step.id === 'bot_mod')?.done
-            || full.data?.settings?.bot_mod_status === 'verified' }));
+          modVerified: (cock?.bot_mod_status ?? setupRes.data?.steps?.find((step: any) => step.id === 'bot_mod')?.mod_status ?? full.data?.settings?.bot_mod_status) === 'verified' }));
       }
     }
     void bootstrap().catch(() => {
@@ -1264,6 +1264,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     if (!result.ok || !result.data?.role) return showToast(result.error || 'تغییر کانال انجام نشد.', 'error');
     setLoadingSession(true);
     setHasActiveSession(false);
+    bindWebChannel();
     setWebChannel(null);
     setSession({ ...DEMO_SESSION, authenticated: false, isDemo: false, channel: '' });
     setPage(result.data.role === 'owner' ? 'dashboard' : 'cockpit');
@@ -1289,23 +1290,27 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     showToast('از حساب کاربری خارج شدید.', 'info');
   }, [session.isDemo, setPage, showToast]);
 
-  const verifyBotModOnboarding = useCallback(async () => {
-    if (!session.isDemo) {
-      const browser_moderators = session.channel ? await fetchBrowserModerators(session.channel).catch(() => []) : [];
-      const result = await channelPost('/connection/verify', { force: true, browser_moderators });
-      if (!result.ok || result.data?.mod_status !== 'verified') {
-        if (result.data?.mod_status === 'not_mod') {
-          setConnections(prev => ({ ...prev, botIsMod: false }));
-          setOnboarding(prev => ({ ...prev, modVerified: false }));
-        }
-        showToast(result.error || 'دسترسی مدیریت ربات هنوز تأیید نشده است.', 'error');
-        return;
-      }
+  const verifyBotModOnboarding = useCallback(async (mode:'check'|'test'|'status'='check') => {
+    const id=webChannel?.id;
+    if (session.isDemo || !id || !webChannel?.owner) return 'بررسی دسترسی فقط از حساب صاحب کانال انجام می‌شود.';
+    let hint = '';
+    if (mode!=='status') {
+      const result = await channelPost(mode==='test'?'/chat/test':'/connection/verify',{channel_id:id,force:true});
+      if (!result.ok) return result.error || 'بررسی انجام نشد. دوباره تلاش کن.';
+      if (result.data?.channel_id !== id || activeRevision.current !== revision) return 'کانال عوض شده. صفحه را تازه کن.';
+      if(result.data.bot_identity_ok===false) hint='اتصال حساب ربات در پاتوق نیاز به بررسی دارد. با پشتیبانی تماس بگیر.';
+      else if (mode==='test') hint='پیام آزمایشی فرستاده شد. منتظر دریافت نشان مدیریت از چت هستیم.';
+      else if (!result.data.fresh) hint='فهرست مدیران از سرویس پخش دریافت نشد. چند لحظه بعد دوباره بررسی کن یا پیام آزمایشی بفرست.';
     }
-    setOnboarding((prev) => ({ ...prev, modVerified: true }));
-    setConnections((prev) => ({ ...prev, botIsMod: true }));
-    showToast('دسترسی مدیر PATOGHbot در چت کانال تایید شد.', 'success');
-  }, [session.isDemo, session.channel, showToast]);
+    const read=await requestApi<any>('/api/chat/status',{cache:'no-store'});
+    if (activeRevision.current!==revision || !read.ok || read.data?.channel_id!==id)
+      return read.error || 'وضعیت این کانال تأیید نشد. صفحه را تازه کن.';
+    const verified=read.data.mod_status==='verified';
+    setConnections(prev=>({...prev,botIsMod:verified,botConnected:!!read.data.bot_connected, chatroomId:String(read.data.chatroom_id || prev.chatroomId || '')}));
+    setOnboarding(prev=>({...prev,modVerified:verified}));
+    if (verified) return hint || 'مدیریت پاتوق‌بات تأیید شد.';
+    return hint || (read.data.mod_status==='not_mod'?'پاتوق‌بات هنوز در فهرست مدیران نیست. دستور را در چت همین کانال بفرست.':'هنوز تأیید نگرفتیم. بعد از اجرای دستور، دوباره بررسی کن.');
+  },[webChannel,session.isDemo,revision]);
 
   const dismissOnboarding = useCallback(() => {
     setOnboarding((prev) => ({ ...prev, dismissed: true }));
@@ -2647,6 +2652,27 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
 
   const liveWeb = !loadingSession && session.authenticated && !session.isDemo &&
     webChannel?.slug === session.channel && !['admin', 'obs-monitor', 'raffle-overlay', 'miniapp'].includes(page);
+  useEffect(() => {
+    if (!liveWeb || page !== 'dashboard') return;
+    let stopped = false;
+    let busy = false;
+    const refresh = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      const result = await requestApi<Pick<ConnectionStatus, 'card'>>('/api/dashboard/connections', { cache: 'no-store' });
+      busy = false;
+      const card = result.data?.card;
+      if (!stopped && result.ok && Array.isArray(card)) setConnections(prev => ({ ...prev, card }));
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [liveWeb, page, session.channel]);
   // These views include data outside the cockpit stream. Keep the live
   // counters when refreshing historical charts and skip hidden tabs.
   useEffect(() => {

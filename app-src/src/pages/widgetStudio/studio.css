@@ -1320,3 +1320,14 @@ html body .studio-shell .widget-studio button.ws-toggle[role=switch]{background:
   .widget-studio .ws-stage-bar>.ws-actions{width:100%;justify-content:space-between}
   .widget-studio .ws-transport button{width:40px}
 }
+
+.widget-studio .ws-collections .ws-line{flex-wrap:wrap;gap:6px}
+.widget-studio .ws-collections .pb-segmented{max-width:100%;flex-wrap:wrap}
+.widget-studio .ws-collections .pb-segmented button{padding-inline:10px}
+.widget-studio .ws-editions{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.widget-studio .ws-editions button{padding:5px 5px 9px;min-width:0;gap:6px;white-space:normal}
+.widget-studio .ws-art-desc{color:var(--text-secondary);font-size:11px;line-height:1.5}
+.widget-studio .ws-miniature{height:82px;background:radial-gradient(ellipse at 60% 0,#424958,#242931 65%,#1c1e24)}
+.widget-studio .ws-miniature[data-chat=true]{height:125px}
+.widget-studio .ws-miniature[data-chat=true] iframe{height:165%}
+@media(min-width:1450px){.widget-studio .ws-editions{grid-template-columns:repeat(3,minmax(0,1fr))}}

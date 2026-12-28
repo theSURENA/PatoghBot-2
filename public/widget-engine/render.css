@@ -655,3 +655,80 @@ main[data-model=dialogue] .chat-line:nth-child(even){margin-inline-start:auto;bo
 main[data-model=spotlight] .chat-line{opacity:.64;background:none;border-color:transparent}
 main[data-model=spotlight][data-newest-first=true] .chat-line:first-child,
 main[data-model=spotlight][data-newest-first=false] .chat-line:last-child{opacity:1;font-size:1.13em;background:var(--tint);border-inline-start:.18em solid var(--accent)}
+
+/* Illustrated collection. The art sits beyond the readable text column. */
+main[data-art]{--land:31%;--sky:#5540a2}
+main[data-art=tide]{--sky:#ffd094}
+main[data-art=rpm]{--sky:#e64b24}
+main[data-art=tape]{--sky:#883a82}
+main[data-art=ruby]{--sky:#902444}
+main[data-art=camp]{--sky:#ffae68}
+main[data-art]:not([data-art=""],.bare) #card{
+  isolation:isolate;padding-inline:1.04em var(--land);
+  background:linear-gradient(to right,transparent 0%,var(--surface) 44%),linear-gradient(150deg,var(--sky),var(--surface) 45%);
+  border-color:var(--tint);box-shadow:inset 0 1px 0 #ffffff20,0 6px 12px #0807182e;
+  min-height:min(4.35em,88%);
+}
+.landscape{position:absolute;inset:0 auto 0 0;width:38%;overflow:hidden;mask-image:linear-gradient(90deg,black 54%,transparent 99%);z-index:-1;pointer-events:none}
+.landscape svg{height:100%;width:100%;display:block;filter:none}
+main.bare .landscape,main[data-model=minimal] .landscape{display:none}
+main[data-art]:not([data-art=""]) #card>svg,
+main[data-art]:not([data-art=""]):is([data-kind=W01],[data-kind=W02],[data-kind=W04]) .mark:not(:has(.alert-file)){display:none}
+main[data-art]:not([data-art=""]) #copy{min-width:0;max-width:100%}
+main[data-art]:not([data-art=""]) strong{font-size:1.06em;line-height:1.5}
+main[data-art]:not([data-art=""]) #sub{opacity:.94;line-height:1.58}
+main[data-art]:not([data-art=""]) .meter:not(.ring,.vertical){
+  height:.34em;margin-top:.32em;box-shadow:0 0 0 1px #ffffff18;background:var(--tint)
+}
+main[data-art]:not([data-art=""])[data-kind^=W17] #sub{text-align:right;font-size:1.48em;letter-spacing:.05em}
+main[data-art=tide]:not(.bare) #card {border:0;box-shadow:inset 0 -.16em #18849a;}
+main[data-art=tide] #copy strong{color:var(--accent)}
+main[data-art=rpm]:not(.bare) #card {clip-path:polygon(0 0,95% 0,100% 24%,100% 100%,4% 100%,0 80%);box-shadow:inset 0 -3px var(--accent)}
+main[data-art=rpm] #copy strong{padding-inline-start:.55em;border-inline-start:.21em solid var(--accent)}
+main[data-art=rpm] .meter:not(.ring,.vertical){border-radius:0;height:.5em;mask:repeating-linear-gradient(110deg,#000 0 4%,transparent 4% 5%)}
+main[data-art=tape]:not(.bare) #card{box-shadow:inset 0 -.16em var(--accent),inset 0 -.29em var(--second);padding-bottom:.67em}
+main[data-art=tape] strong{color:var(--second)}
+main[data-art=ruby]:not(.bare) #card{outline:1px solid #ffc46973;outline-offset:-.23em;border-color:#ffc469ab;border-radius:1.65em .34em}
+main[data-art=ruby] strong{color:var(--accent)}
+main[data-art=camp]:not(.bare) #card{border-radius:1.4em .45em .45em 1.4em;box-shadow:inset -.24em 0 var(--accent)}
+main[data-art=camp] strong{color:var(--accent)}
+/* Chat needs its entire width. Keep a small illustrated masthead and give the rows real space. */
+main[data-art]:not([data-art=""]):is([data-kind=W09],[data-kind=W38]) #card{padding:.75em;background:var(--surface);clip-path:none}
+main:is([data-kind=W09],[data-kind=W38]) .landscape{height:3.3em;width:56%;background:linear-gradient(120deg,var(--sky),transparent);mask-image:linear-gradient(90deg,black 50%,transparent)}
+main:where([data-art]:not([data-art=""])) .chat-line{padding:.45em .6em;border:0;background:#ffffff0b;line-height:1.55;border-radius:.7em}
+main[data-art]:not([data-art=""]) .chat-author{margin-inline-end:.4em;font-size:.95em}
+main[data-art]:not([data-art=""]):is([data-kind=W09],[data-kind=W38]) .visual{margin-top:1.25em}
+main[data-art=moon] .chat-line{background:linear-gradient(110deg,#8b70ff10,#9386fa32);border-inline-start:2px solid #adbafc}
+main[data-art=tide] .chat-line{background:#08728a14;border-radius:.9em .2em .9em .9em}
+main[data-art=rpm] .chat-line{border-radius:0;border-bottom:1px solid var(--tint)}
+main[data-art=tape] .chat-line:nth-child(odd){background:#f693891f}
+main[data-art=ruby] .chat-line{background:none;border-bottom:1px solid #edc27650}
+main[data-art=camp] .chat-line{background:#09282a}
+main:not(.static) .landscape .float{animation:land-drift 5s ease-in-out infinite alternate}
+main:not(.static) .landscape .spark{animation:land-star 2s ease-in-out infinite alternate}
+main:not(.static) .landscape .spark:nth-child(odd){animation-delay:-1.6s}
+main:not(.static) .landscape .spool{transform-box:fill-box;transform-origin:center;animation:land-spin 5s linear infinite}
+main:not(.static) .landscape .swell{animation:land-swell 4s ease-in-out infinite alternate}
+main:not(.static) .landscape .swell:nth-child(even){animation-direction:alternate-reverse}
+main:not(.static) .landscape .needle{transform-origin:89px 80px;animation:land-needle 3s ease-in-out infinite}
+main:not(.static) .landscape .flame{transform-origin:88px 127px;animation:land-flame .65s ease-in-out infinite alternate}
+@keyframes land-drift{to{transform:translateY(-5px)}}
+@keyframes land-star{to{opacity:.2}}
+@keyframes land-swell{to{translate:-12px 3px}}
+@keyframes land-needle{0%,100%{transform:rotate(-30deg)}55%{transform:rotate(22deg)}75%{transform:rotate(12deg)}}
+@keyframes land-spin{to{transform:rotate(360deg)}}
+@keyframes land-flame{to{transform:scale(.88,.7) skewX(-1deg)}}
+
+main[data-art=tape]:not(.bare) #card{padding-inline:var(--land) 1em;text-align:center}
+main[data-art=tape] .landscape{inset:0 0 0 auto;direction:ltr;mask-image:linear-gradient(270deg,black 55%,transparent)}
+main[data-art=tape] .landscape svg{transform:scaleX(-1)}
+main[data-art=tape]:is([data-kind=W09],[data-kind=W38]) .landscape{inset:0 auto 0 0;mask-image:linear-gradient(90deg,black 55%,transparent)}
+main[data-art=tape]:is([data-kind=W09],[data-kind=W38]) .landscape svg{transform:none}
+main[data-art=tape]:is([data-kind=W09],[data-kind=W38]) #card{padding:.75em;text-align:start}
+main[data-art=tape][data-kind^=W17] #sub{text-align:center}
+main[data-art=moon] .meter:not(.ring,.vertical){overflow:visible}
+main[data-art=moon] .meter:not(.ring,.vertical) .fill{position:relative;border-radius:inherit}
+main[data-art=moon] .meter:not(.ring,.vertical) .fill:after{content:'';position:absolute;inset:50% auto auto 0;transform:translate(-50%,-50%);width:.46em;height:.46em;background:white;box-shadow:0 0 .45em var(--second);border-radius:50%}
+main[data-art]:not([data-art=""])[data-kind=W01] #sub{text-wrap:balance}
+main[data-art]:not([data-art=""])[data-kind=W01] strong{text-wrap:balance}
+main[data-art]:not([data-art=""]):not(.bare)[data-model=minimal] #card{padding-inline:1em;background:transparent;box-shadow:none}

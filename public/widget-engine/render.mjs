@@ -1,3 +1,4 @@
+import {illustrate} from './landscapes.mjs';
 import { cssFontStack } from './fonts.mjs';
 import { isHexColor } from './format.mjs';
 import { inSeason } from './timers.mjs';
@@ -62,7 +63,7 @@ function fit() {
     'translate(-50%,-50%) scale(' + scale + ') translate(' + offsetX + 'px,' + offsetY + 'px)';
   for (let size = textSize; size >= 10; size -= 2) {
     stage.style.fontSize = size + 'px';
-    if (card.scrollHeight <= card.clientHeight + 1) break;
+    if (card.scrollHeight <= card.clientHeight + 1 && card.scrollWidth <= card.clientWidth + 1) break;
   }
 }
 function animate(enter) {
@@ -181,6 +182,7 @@ function apply(input, enter) {
   stage.dataset.model = layout.model;
   stage.dataset.newestFirst = String(!!layout.newestFirst);
   stage.dataset.edition = c.theme.startsWith('studio-') ? c.theme.slice(7) : '';
+  illustrate(stage,card,stage.dataset.edition,kind);
   if (stage.dataset.edition && isHexColor(c.colors.secondary))
     stage.style.setProperty('--second', c.colors.secondary);
   stage.dataset.idle = reduced ? 'none' : c.animation.idle;

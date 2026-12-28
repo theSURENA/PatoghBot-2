@@ -104,13 +104,14 @@ test('کد درست از فرستنده عادی تایید نمی‌کند و �
   assert.equal(chatCalls.length, before, 'کد جفت‌سازی هرگز جواب عمومی در چت نمی‌دهد');
 });
 
-test('کد درست از صاحب کانال تایید می‌کند و یک‌بارمصرف است', async () => {
+test('کد صاحب کانال فقط دریافت چت را تایید می‌کند و یک‌بارمصرف است', async () => {
   const { code } = modPairCode.createModPairCode(C_PAIR);
   const channel = getChannel(C_PAIR);
   const before = chatCalls.length;
   await webhooks.onChat(channel, chatPayload(C_PAIR, C_PAIR, 'pairchan', code, ['broadcaster']));
-  assert.equal(getSettings(C_PAIR).bot_mod_status, 'verified');
-  assert.equal(getSettings(C_PAIR).bot_mod_method, 'code');
+  assert.equal(getSettings(C_PAIR).bot_mod_status, 'unknown');
+  assert.ok(getSettings(C_PAIR).chat_paired_at);
+  assert.notEqual(getSettings(C_PAIR).bot_mod_method, 'code');
   assert.equal(modPairCode.getModPairCode(C_PAIR).code, null);
   assert.equal(chatCalls.length, before, 'تایید کد هرگز جواب عمومی در چت نمی‌دهد');
   // Same code again: already consumed, status stays but nothing re-verifies.
@@ -120,12 +121,13 @@ test('کد درست از صاحب کانال تایید می‌کند و یک‌
   assert.equal(getSettings(C_PAIR).bot_mod_status, 'unknown');
 });
 
-test('کد درست از مادریتور (بج مادریتور) تایید می‌کند', async () => {
+test('کد مادریتور دسترسی مدیریت ربات را تایید نمی‌کند', async () => {
   const { code } = modPairCode.createModPairCode(C_PAIR);
   const channel = getChannel(C_PAIR);
   await webhooks.onChat(channel, chatPayload(C_PAIR, 1234, 'somemod', `سلام ${code}`, ['moderator']));
-  assert.equal(getSettings(C_PAIR).bot_mod_status, 'verified');
-  assert.equal(getSettings(C_PAIR).bot_mod_method, 'code');
+  assert.equal(getSettings(C_PAIR).bot_mod_status, 'unknown');
+  assert.ok(getSettings(C_PAIR).chat_paired_at);
+  assert.notEqual(getSettings(C_PAIR).bot_mod_method, 'code');
 });
 
 test('کد میان چند کلمه دیگر هم پیدا می‌شود؛ کلمه کوتاه ۱۲ کاراکتریِ اشتباه مصرف نمی‌کند', async () => {
@@ -133,7 +135,8 @@ test('کد میان چند کلمه دیگر هم پیدا می‌شود؛ کل�
   const channel = getChannel(C_PAIR);
   // A different 12-char token first, the real code second: only the real one verifies.
   await webhooks.onChat(channel, chatPayload(C_PAIR, C_PAIR, 'pairchan', `AAAAAAAAAAAA ${code} سلام`, ['broadcaster']));
-  assert.equal(getSettings(C_PAIR).bot_mod_status, 'verified');
+  assert.equal(getSettings(C_PAIR).bot_mod_status, 'unknown');
+  assert.ok(getSettings(C_PAIR).chat_paired_at);
   assert.deepEqual(modPairCode.extractCodes('hello world'), []);
   assert.equal(modPairCode.extractCode('کد من Ab3xK9mQ2wErT است'), 'Ab3xK9mQ2wErT');
 });

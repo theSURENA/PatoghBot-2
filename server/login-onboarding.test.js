@@ -52,10 +52,10 @@ test('QR دسکتاپ: کد خودکار می‌چرخد و خطای موقت ک
 
 test('تأیید /mod PATOGHbot در اولین ورود: مستقیم، بدون پیام آزمایشی چت', () => {
   const gate = read('app-src/src/components/SetupGate.tsx');
-  assert.match(gate, /دستور را زدم؛ تأیید و بررسی کن/);
-  assert.match(gate, /verifyBotModOnboarding\(\)/);
+  assert.match(gate, /بررسی دسترسی ربات/);
+  assert.match(gate, /verifyBotModOnboarding\(mode\)/);
   assert.doesNotMatch(gate, /chat\/test/);
-  assert.doesNotMatch(gate, /ارسال پیام آزمایشی/);
+  assert.match(gate, /onClick=\{\(\)\s*=>\s*check\('test'\)/);
 });
 
 test('در UI هیچ «کیک» فارسیِ مستقلی نمانده (تفکیک دست نخورده)', () => {

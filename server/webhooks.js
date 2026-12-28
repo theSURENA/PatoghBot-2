@@ -180,7 +180,7 @@ function upsertUser(channelId, kickId, username, color, now) {
   return db.prepare('SELECT * FROM users WHERE channel_id = ? AND kick_user_id = ?').get(channelId, kickId);
 }
 
-async function onChat(channel, p) {
+async function onChat(channel, p, sourceRoom = null) {
   const s = p.sender || {};
   const botRowRaw = db.prepare('SELECT kick_user_id, username, access_token FROM bot_account WHERE id = 1').get();
   // Only a genuine PATOGHbot account counts as "the bot". When the
@@ -201,16 +201,14 @@ async function onChat(channel, p) {
     }
   }
   const rawBadges = Array.isArray(s.identity?.badges) ? s.identity.badges.filter(Boolean) : [];
-  const senderLower = String(s.username || '').trim().toLowerCase();
-  const isPatoghBot = (botRow && Number(s.user_id) === Number(botRow.kick_user_id))
-    || senderLower === 'patoghbot'
-    || senderLower === 'patoghkickbot';
+  const isPatoghBot = botRow?.access_token && Number(s.user_id) === Number(botRow.kick_user_id);
   if (isPatoghBot && rawBadges.some((b) => String(b.type || '').toLowerCase() === 'moderator')) {
     const cur = getSettings(channel.id);
-    if (cur.bot_mod_status !== 'verified') {
-      const at = Date.now();
-      const updated = updateSettings(channel.id, { bot_mod_status: 'verified', bot_verified_at: at });
-      realtime.publish(channel.id, 'settings', updated);
+    const at = Date.parse(p.created_at) || Date.now();
+    const channelConfirmed = sourceRoom === null || (sourceRoom === cur.bot_confirmed_room && sourceRoom === channel.chatroom_id);
+    if (channelConfirmed && at >= Date.now()-120000 && at <= Date.now()+30000 && at >= (cur.bot_verified_at || 0)
+      && (cur.bot_mod_status !== 'verified' || cur.bot_mod_id !== Number(s.user_id) || cur.bot_mod_method !== 'badge')) {
+      updateSettings(channel.id, { bot_mod_status: 'verified', bot_verified_at: at, bot_mod_id: Number(s.user_id), bot_setup_pending:false, bot_mod_method:'badge' });
       realtime.publish(channel.id, 'mod_state', { status: 'verified', source: 'webhook_chat', at });
     }
   }
@@ -225,7 +223,7 @@ async function onChat(channel, p) {
   const settings = getSettings(channel.id);
   const fullContent = String(p.content || '');
   // Pairing code (§1 v2): a one-time code typed in chat by the broadcaster or a
-  // moderator proves PATOGHbot is a moderator. Wrong/expired codes and codes
+  // moderator proves delivery of chat, not the bot role. Wrong/expired codes and codes
   // from ordinary chatters are silently ignored — never a chat reply.
   const paired = modPairCode.tryVerifyWithCode(channel.id, fullContent, s);
   const content = fullContent.slice(0, 500);

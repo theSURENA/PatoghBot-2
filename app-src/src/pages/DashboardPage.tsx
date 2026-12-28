@@ -63,6 +63,9 @@ export function DashboardPage() {
 
   const donationMissing = !reports.today.donationsTotal && ['unconfigured', 'public'].includes(reports.donationSource || '');
   const [tab, setTab] = useState<DashTab>('overview');
+  const connectionIssues=(connections.card || []).filter(c=>
+    c.state==='down' || (c.state==='warn' && (c.id==='donofa' || (c.id==='kick' && !session.missingScopes))) ||
+    (c.id==='kick' && c.state==='off'));
   const [topDonorCount, setTopDonorCount] = useState<3 | 5 | 10>(3);
   // Honest split: sums over the recent-donations list actually held,
   // labelled as such — not dressed up as a daily total.
@@ -120,10 +123,10 @@ export function DashboardPage() {
         <ActivityPlot series={reports.dailySeries}/>
         <SupportMix/>
       </div>
-      {!session.isDemo && !!connections.card?.length && <GlassCard className="space-y-3" aria-label="وضعیت اتصال">
-        <h3 className="text-sm font-extrabold">وضعیت اتصال</h3>
-        <div className="grid sm:grid-cols-3 gap-3">
-          {connections.card.map((c) => <button key={c.id} type="button" disabled={c.id!=='telegram'&&lockedPage(session,'connections')} data-locked={c.id!=='telegram'&&lockedPage(session,'connections')} onClick={() => setPage(c.id === 'telegram' ? 'telegram' : 'connections')}
+      {!session.isDemo && connectionIssues.length>0 && <GlassCard className="space-y-3" aria-label="وضعیت اتصال">
+        <h3 className="text-sm font-extrabold">اتصال‌هایی که به بررسی نیاز دارند</h3>
+        <div className="grid gap-3">
+          {connectionIssues.map((c) => <button key={c.id} type="button" disabled={c.id!=='telegram'&&lockedPage(session,'connections')} data-locked={c.id!=='telegram'&&lockedPage(session,'connections')} onClick={() => setPage(c.id === 'telegram' ? 'telegram' : 'connections')}
             className="glass-panel rounded-2xl p-3 text-right space-y-1">
             <span className="flex items-center gap-2 text-xs font-bold">
               <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full ${c.state === 'ok' ? 'bg-[var(--success)]' : c.state === 'warn' ? 'bg-[var(--accent)]' : c.state === 'down' ? 'bg-[var(--danger)]' : 'bg-[var(--text-muted)]'}`} />
@@ -178,17 +181,14 @@ export function DashboardPage() {
         <GlassCard className="lg:col-span-6 space-y-3.5">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-[var(--text-primary)]">
-              رویدادهای اخیر و وضعیت اتصال
+              رویدادهای اخیر
             </h3>
-            <span className="text-[11px] text-[var(--text-muted)]">
-              ربات · {!connections.botConnected ? 'قطع' : connections.botIsMod ? 'متصل و مدیر' : 'نیاز به /mod'}
-            </span>
+            {(!connections.botConnected || !connections.botIsMod) && <span className="text-[11px] text-[var(--text-muted)]">
+              ربات · {!connections.botConnected ? 'قطع' : 'نیاز به /mod'}
+            </span>}
           </div>
 
           <div className="space-y-2">
-            <div className="text-xs text-[var(--text-secondary)] leading-7">
-              {backendReachable ? 'اتصال به سرور برقرار است' : 'ارتباط با سرور قطع است'} · {connections.lastChecked}
-            </div>
             {!events.length && <SurfaceState title="هنوز رویدادی نداری">اولین رویداد کانال اینجا نمایش داده می‌شود.</SurfaceState>}
             {events.slice(0, 4).map((ev) => (
               <div

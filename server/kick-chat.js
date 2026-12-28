@@ -301,7 +301,7 @@ function handlePush(frame) {
   if (!channel) return;
   const payload = normalizePusherChat(channel, extracted.payload);
   if (!payload) return;
-  webhooks.onChat(channel, payload).catch((e) => log('warn', 'kick-chat', e.message, channel.id));
+  webhooks.onChat(channel, payload, chatroomId).catch((e) => log('warn', 'kick-chat', e.message, channel.id));
 }
 
 function handleFrame(line) {

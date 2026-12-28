@@ -19,8 +19,8 @@ const KICK_HEADERS = {
 // the bot (it would mark their own messages as bot messages and report
 // a moderator status the bot never had).
 function candidateBotNames(botRow) {
-  const names = [...knownBots.BOT_ACCOUNT_USERNAMES];
   const valid = knownBots.validBotRow(botRow);
+  const names = valid ? [] : [...knownBots.BOT_ACCOUNT_USERNAMES];
   if (valid?.username) names.push(String(valid.username).trim().toLowerCase());
   return [...new Set(names.filter(Boolean))];
 }
@@ -30,7 +30,7 @@ function moderatorNameMatches(entry, candidates, botKickId) {
   if (typeof entry === 'string') return candidates.includes(entry.trim().toLowerCase());
   if (typeof entry !== 'object') return false;
   const uid = Number(entry.user_id ?? entry.id ?? entry.user?.id ?? entry.user?.user_id);
-  if (botKickId && Number.isSafeInteger(uid) && uid === Number(botKickId)) return true;
+  if (botKickId && Number.isSafeInteger(uid) && uid > 0) return uid === Number(botKickId);
   const names = [entry.username, entry.slug, entry.user?.username, entry.user?.slug]
     .filter(Boolean)
     .map((n) => String(n).trim().toLowerCase());
@@ -51,31 +51,17 @@ function inspectModeratorsPayload(payload, candidates, botKickId) {
   return 'not_mod';
 }
 
-function checkLocalBotMessages(channelId, candidates, botKickId) {
-  const rows = db.prepare(`SELECT sender_id, username, badges FROM chat_messages
-    WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 250`).all(channelId);
-  for (const r of rows) {
-    const uname = String(r.username || '').trim().toLowerCase();
-    const isBot = (botKickId && Number(r.sender_id) === Number(botKickId)) || candidates.includes(uname);
-    if (!isBot) continue;
-    let badges = [];
-    try { badges = JSON.parse(r.badges || '[]'); } catch { badges = []; }
-    if (Array.isArray(badges) && badges.some((b) => String(b?.type || b || '').toLowerCase() === 'moderator')) {
-      return 'verified';
-    }
-  }
-  return null;
-}
-
 function persistChatroomId(channelId, rawId) {
-  return setChatroomId(channelId, rawId);
+  const room=setChatroomId(channelId,rawId);
+  if(room && getSettings(channelId).bot_confirmed_room!==room)updateSettings(channelId,{bot_confirmed_room:room});
+  return room;
 }
 
 async function fetchKickJson(url) {
   let res;
   try {
     res = await fetch(url, {
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(3800),
       headers: KICK_HEADERS,
     });
   } catch (e) {
@@ -116,7 +102,15 @@ async function resolveChatroomId(channelId, slugHint = null) {
   return null;
 }
 
-async function verifyModerator(channelId, { force = false, browserModerators = null, proofVerified = false } = {}) {
+const checking = new Map();
+function verifyModerator(channelId) {
+  if (!checking.has(channelId)) {
+    checking.set(channelId, probe(channelId).finally(() => checking.delete(channelId)));
+  }
+  return checking.get(channelId);
+}
+async function probe(channelId) {
+  const started = Date.now();
   const channel = getChannel(channelId);
   if (!channel) {
     return {
@@ -145,29 +139,21 @@ async function verifyModerator(channelId, { force = false, browserModerators = n
   const candidates = candidateBotNames(botRow);
   const botKickId = knownBots.validBotRow(botRow)?.kick_user_id || null;
 
-  let subscriptionsOk = false;
-  try {
-    const existing = await kick.api('/public/v1/events/subscriptions', { channelId, query: { broadcaster_user_id: channelId } });
-    const have = new Set((existing.data || []).map((s) => s.event));
-    subscriptionsOk = kick.EVENTS.every((e) => have.has(e));
-  } catch (e) {
-    log('warn', 'connection', `بررسی اشتراک وب‌هوک: ${e.message}`, channelId);
-  }
-
+  const subscription = kick.api('/public/v1/events/subscriptions', { channelId, query: { broadcaster_user_id: channelId } })
+    .then(existing => {
+      const have = new Set((existing.data || []).map(s => s.event));
+      return kick.EVENTS.every(e => have.has(e));
+    }).catch(() => false);
   let modStatus = 'unknown';
   let chatroomId = channel.chatroom_id ? Number(channel.chatroom_id) : null;
 
-  // Kick's website API 403s datacenter IPs, so the streamer's
-  // own browser reads the moderator list and sends only names/ids here.
-  if (Array.isArray(browserModerators) && browserModerators.length) {
-    const detected = inspectModeratorsPayload({ moderators: browserModerators.slice(0, 500) }, candidates, botKickId);
-    if (detected) modStatus = detected;
-  }
-
+  let confirmedRoom = false;
   try {
     const v2 = await fetchKickJson(`https://kick.com/api/v2/channels/${encodeURIComponent(channel.slug)}`);
     if (v2) {
-      chatroomId = persistChatroomId(channelId, v2?.chatroom?.id ?? v2?.chatroom_id) || chatroomId;
+      const resolved = persistChatroomId(channelId, v2?.chatroom?.id ?? v2?.chatroom_id);
+      confirmedRoom = !!resolved;
+      chatroomId = resolved || chatroomId;
       const detected = inspectModeratorsPayload(v2, candidates, botKickId);
       if (detected && modStatus === 'unknown') modStatus = detected;
     }
@@ -179,14 +165,16 @@ async function verifyModerator(channelId, { force = false, browserModerators = n
     try {
       const room = await fetchKickJson(`https://kick.com/api/v2/channels/${encodeURIComponent(channel.slug)}/chatroom`);
       if (room) {
-        chatroomId = persistChatroomId(channelId, room?.id ?? room?.chatroom_id ?? room?.data?.id) || chatroomId;
+        const resolved = persistChatroomId(channelId, room?.id ?? room?.chatroom_id ?? room?.data?.id);
+        confirmedRoom = confirmedRoom || !!resolved;
+        chatroomId = resolved || chatroomId;
         const detected = inspectModeratorsPayload(room, candidates, botKickId);
         if (detected) modStatus = detected;
       }
     } catch {}
   }
 
-  if (modStatus === 'unknown' && chatroomId) {
+  if (modStatus === 'unknown' && confirmedRoom && chatroomId) {
     try {
       const mods = await fetchKickJson(`https://kick.com/api/v2/chatrooms/${chatroomId}/moderators`);
       if (mods) {
@@ -196,22 +184,30 @@ async function verifyModerator(channelId, { force = false, browserModerators = n
     } catch {}
   }
 
-  if (modStatus === 'unknown') {
-    const localMatch = checkLocalBotMessages(channelId, candidates, botKickId);
-    if (localMatch) modStatus = localMatch;
-  }
-
+  const subscriptionsOk = await Promise.race([subscription, new Promise(resolve=>setTimeout(()=>resolve(false),1500).unref())]);
   const prev = getSettings(channelId);
-  if (modStatus === 'unknown' && (prev.bot_mod_status === 'verified' || proofVerified)) {
-    modStatus = 'verified';
-  }
-
   const checkedAt = Date.now();
-  const updated = updateSettings(channelId, { bot_mod_status: modStatus, bot_verified_at: checkedAt });
-  realtime.publish(channelId, 'settings', updated);
-
+  const actual = botAccount.getRow(db);
+  const sameBot = botIdentityOk && !!botKickId && !knownBots.botIdentityProblem(actual,channelId)
+    && Number(actual.kick_user_id) === Number(botKickId);
+  if (!sameBot) modStatus = 'unknown';
+  const fresh = modStatus !== 'unknown';
+  // A verified, newer chat event takes precedence over an older in-flight request.
+  if (prev.bot_verified_at >= started && prev.bot_mod_method === 'badge' && sameBot) {
+    modStatus = prev.bot_mod_status;
+  } else if (fresh) {
+    updateSettings(channelId, {
+      bot_mod_status: modStatus, bot_verified_at: checkedAt,
+      bot_setup_pending:modStatus !== 'verified', bot_mod_method: 'server', bot_mod_id: Number(botKickId),
+    });
+    realtime.publish(channelId, 'mod_state', { status: modStatus, at: checkedAt });
+  } else if (!prev.bot_mod_id || Number(prev.bot_mod_id) === Number(botKickId)) {
+    modStatus = prev.bot_mod_status || 'unknown';
+  }
   return {
     ok: true,
+    fresh,
+    channel_id: channelId,
     bot_connected: botConnected,
     bot_username: botRow?.username || 'PATOGHbot',
     target_bot: 'PATOGHbot',

@@ -5,7 +5,7 @@ const { log } = require('./log');
 
 // Pairing code (§1 v2, hardened 2026-12-10): a one-time code the connections
 // page shows and the streamer (or one of their moderators) types into Kick
-// chat. The bot watches chat for it and marks the channel verified. This
+// chat. The bot watches chat for it and confirms only that chat is reaching the channel. This
 // does NOT trust Kick's moderator list or the sender's badge the way the
 // API/badge checks do — the proof is that a privileged person typed a
 // secret only the site knew. The API check (mod-verify.js) and the badge
@@ -83,7 +83,7 @@ function createModPairCode(channelId) {
 
 // Called for every chat message (webhook + Pusher, via webhooks.onChat).
 // Returns { matched: true } only when a live code was typed by the broadcaster
-// or a moderator — that consumes the code and marks the channel verified.
+// or a moderator — that consumes the code and confirms only that chat is reaching the channel.
 // Everything else is silently ignored: a wrong or expired code, or the right
 // code from an ordinary chatter, never consumes the code and never gets a
 // chat reply — the pairing state is only visible on the site.
@@ -94,15 +94,10 @@ function tryVerifyWithCode(channelId, content, sender) {
   if (!current.code) return { matched: false, reason: current.expired ? 'expired' : 'no_code' };
   if (!typed.includes(current.code)) return { matched: false, reason: 'wrong_code' };
   if (!isPrivilegedSender(channelId, sender)) return { matched: false, reason: 'not_privileged' };
-  const updated = updateSettings(channelId, {
-    bot_mod_status: 'verified',
-    bot_verified_at: Date.now(),
-    bot_mod_method: 'code',
-    mod_pair_code: null,
-  });
-  realtime.publish(channelId, 'settings', updated);
-  log('info', 'connection', 'مادریتور با کد جفت‌سازی تایید شد', channelId);
-  return { matched: true, verified: true };
+  updateSettings(channelId, { chat_paired_at: Date.now(), mod_pair_code: null });
+  realtime.publish(channelId, 'chat_paired', { paired: true });
+  log('info', 'connection', 'دریافت چت کانال بررسی شد', channelId);
+  return { matched: true, paired: true };
 }
 
 module.exports = {

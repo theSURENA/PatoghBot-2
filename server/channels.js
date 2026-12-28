@@ -163,6 +163,13 @@ function readSettings(id) {
   }
   try {
     const stored = JSON.parse(row.settings || '{}');
+    // A pairing code proves chat delivery, never the role of the bot.
+    if (stored?.bot_mod_method === 'code') {
+      stored.bot_mod_status = 'unknown';
+      stored.bot_setup_pending = true;
+      delete stored.bot_mod_method;
+      delete stored.bot_verified_at;
+    }
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) {
       return {
         settings: {
@@ -174,6 +181,13 @@ function readSettings(id) {
         },
         error: 'ساختار تنظیمات ذخیره شده معتبر نیست',
       };
+    }
+    if (stored.bot_mod_id && stored.bot_mod_status === 'verified') {
+      const current = db.prepare('SELECT kick_user_id,username,access_token FROM bot_account WHERE id=1').get();
+      if (current && (knownBots.botIdentityProblem(current,id) || Number(current.kick_user_id)!==stored.bot_mod_id)) {
+        stored.bot_mod_status = 'unknown';
+        stored.bot_setup_pending = true;
+      }
     }
     const merged = {
       ...DEFAULT_SETTINGS,

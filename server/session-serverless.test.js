@@ -4,10 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-// Serverless: OAuth callback and /api/me can land on different
-// instances with separate ephemeral SQLite files. The signed session token
-// must validate without the local sessions row, or login bounces back to
-// the login page right after granting Kick access.
+// Production uses persistent SQLite. A signed cookie never restores a revoked grant.
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-session-sl-'));
 process.env.DB_PATH = path.join(dir, 'test.db');
 process.env.OAUTH_STATE_SECRET = 'test-secret-for-serverless-session';
@@ -21,15 +18,22 @@ const fakeReq = (token) => ({
   secure: true,
 });
 
-test('سشن امضاشده بدون ردیف محلی هم معتبر است (نمونه دیگر سرورلس)', () => {
-  const token = session.createSession(777, 'owner', null, 'somechannel');
-  // Simulate landing on another instance: local row gone.
-  db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
-  const row = session.sessionOf(fakeReq(token));
-  assert.ok(row, 'sealed session must validate cross-instance');
-  assert.equal(row.channel_id, 777);
-  assert.equal(row.role, 'owner');
-  assert.equal(row.slug, 'somechannel');
+test('نشست استریمر و مادریتور بعد از خروج یا حذف دسترسی برنمی‌گردد', () => {
+  for (const role of ['owner','moderator']) {
+    const req = fakeReq(session.createSession(777, role, role==='moderator'?9100:null));
+    assert.equal(session.sessionOf(req).role,role);
+    session.deleteSession(req);
+    assert.equal(session.sessionOf(req),null);
+    assert.equal(session.sessionOf(req),null);
+  }
+  assert.equal(session.sessionOf(fakeReq('%')),null);
+});
+
+test('مرورگر فقط از مبدأ پنل تغییرات را ثبت می‌کند',()=>{
+  const check=origin=>session.sameSite({headers:{origin,host:'studio.test'},secure:true});
+  assert.equal(check('https://studio.test'),true);
+  assert.equal(check('https://other.test'),false);
+  assert.equal(check('http://studio.test'),false);
 });
 
 test('توکن دستکاری‌شده رد می‌شود', () => {

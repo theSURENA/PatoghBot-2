@@ -39,6 +39,7 @@ import {
   type Config,
 } from './registry';
 import { useStudio } from './useStudio';
+import { applyLook, type SampleLook } from './Gallery';
 import { Gallery, Special, Transfer } from './Catalog';
 import { AppearancePanel } from './AppearancePanel';
 import { Scene } from './Scene';
@@ -465,18 +466,26 @@ export default function WidgetStudioPage() {
   const [kind, choose] = useState(initial);
 
   const { session } = usePatogh();
-  function select(id: string) {
+  const pending=useRef<SampleLook|undefined>(undefined);
+  function select(id: string,look?:SampleLook) {
+    pending.current=id==='scene'?undefined:look;
     const u = new URL(location.href);
     u.hash = '/widgets?source=' + id;
     history.replaceState(history.state, '', u);
     choose(id);
   }
-  return <Editor key={session.channel + ':' + kind} kind={kind} select={select} />;
+  return <Editor key={session.channel + ':' + kind} kind={kind} select={select} pending={pending} />;
 }
-function Editor({ kind, select }: { kind: string; select: (id: string) => void }) {
+function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:SampleLook)=>void; pending:{current:SampleLook|undefined} }) {
   const s = useStudio(kind),
     { widget, defaults } = s,
     { showToast } = usePatogh();
+  useEffect(()=>{
+    if(!pending.current || (!s.document&&!s.demo))return;
+    const look=pending.current;
+    pending.current=undefined;
+    if(!s.document?.deletedAt && !s.conflict)s.edit(applyLook(s.draft,look));
+  },[s.document,s.demo]);
   const [tab, setTab] = useState(-1);
   const [dialog, setDialog] = useState('');
   const close = () => setDialog('');

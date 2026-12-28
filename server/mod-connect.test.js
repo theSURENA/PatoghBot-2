@@ -192,3 +192,20 @@ test('POST /api/chat/test برای صاحب کانال و مادریتور با�
   const asMod = await request('POST', '/api/chat/test', modToken, {});
   assert.equal(asMod.status, 200);
 });
+
+test('only server evidence for the configured bot changes mod status', async () => {
+  const prior=v2Moderators;
+  try {
+    v2Moderators=[{user_id:BOT_KICK_ID+500,username:'PATOGHbot'}];
+    const verify = await request('POST','/api/connection/verify',ownerToken,{channel_id:C_ROUTE,browser_moderators:[{user_id:BOT_KICK_ID}]});
+    assert.equal(verify.body.mod_status,'not_mod');
+    assert.equal((await request('GET','/api/chat/status',ownerToken)).body.mod_status,'not_mod');
+    assert.equal((await request('POST','/api/connection/verify',ownerToken,{channel_id:C_VERIFIED})).status,409);
+    assert.equal((await request('POST','/api/bot/mute',ownerToken,{muted:true})).status,403);
+    v2Moderators=[{user_id:BOT_KICK_ID}];
+    const check=await request('POST','/api/connection/verify',ownerToken,{channel_id:C_ROUTE});
+    assert.equal(check.body.mod_status,'verified');
+    assert.equal((await request('GET','/api/chat/status',ownerToken)).body.mod_status,'verified');
+    assert.equal(getSettings(C_ROUTE).bot_setup_pending,false);
+  } finally { v2Moderators=prior }
+});

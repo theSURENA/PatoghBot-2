@@ -195,6 +195,9 @@ test(
     await studio.locator('[data-widget=W05]').click();
     // A simulated goal is local to the preview and never changes the source total.
     const goalFrame = studio.frameLocator('.ws-screen iframe');
+    await button('مهتاب').click();
+    await goalFrame.locator('main[data-art=moon] .landscape svg').waitFor();
+    await button('کلاسیک').click();
     await button('مدار').click();
     await studio.getByLabel('درصد آزمایشی').fill('73');
     await goalFrame.locator('.ring .fill').filter({hasText: '۷۳٪'}).waitFor();

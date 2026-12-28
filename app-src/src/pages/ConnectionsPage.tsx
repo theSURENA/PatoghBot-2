@@ -17,7 +17,7 @@ import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../components/
 export function ConnectionsPage() {
   const {
     connections,
-    saveChatroomSetup,
+    saveChatroomSetup, verifyBotModOnboarding,
     session,
     setPage,
     showToast,
@@ -25,6 +25,7 @@ export function ConnectionsPage() {
 
   const [checking,checkingNow]=useState(false);
   const [revision,reset]=useState(0);
+  const [verifying,verify]=useState(false);
   const [saving,setSaving]=useState(false);
   const [listening, setListening] = useState<boolean | null>(null);
   React.useEffect(() => {
@@ -95,7 +96,7 @@ export function ConnectionsPage() {
               {connections.botIsMod ? 'ربات مدیر است' : 'در انتظار /mod'}
             </StatusBadge>
           </div>
-          <p className="pb-card-sub">این دستور را در چت کانال خودتان بفرستید تا ربات بتواند پاسخ بدهد.</p>
+          {!connections.botIsMod && <><p className="pb-card-sub">این دستور را در چت کانال خودتان بفرستید تا ربات بتواند پاسخ بدهد.</p>
           <button
             type="button"
             onClick={copyModCmd}
@@ -109,6 +110,11 @@ export function ConnectionsPage() {
               {copiedMod ? 'کپی شد' : 'کپی دستور'}
             </span>
           </button>
+          </>}
+          {!mod && !session.isDemo && <GlassButton disabled={verifying} onClick={async()=>{
+            verify(true);
+            try{showToast(await verifyBotModOnboarding(),'info');reset(n=>n+1)}finally{verify(false)}
+          }}>{verifying?'در حال بررسی…':'بررسی دوبارهٔ دسترسی ربات'}</GlassButton>}
           {!connections.chatroomId && !session.isDemo && session.channel && (
             <a className="block text-xs underline" target="_blank" rel="noopener noreferrer"
               href={`https://kick.com/api/v2/channels/${encodeURIComponent(session.channel)}`}>

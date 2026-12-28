@@ -11,15 +11,10 @@ const TTL_MS = 30 * 86400e3;
 // every time. The cookie is re-issued with the same 30-day Max-Age by
 // refreshCookie() wherever the session is checked per request (routes.js).
 //
-// Serverless/multi-instance: the session token itself is a signed payload
-// (same idea as oauth-state.js). SQLite is a per-instance local file on
-// an ephemeral host, so a session row written by the OAuth callback instance does not
-// exist on the instance serving /api/me — login appeared to succeed, then
-// the dashboard bounced back to the login page. The HMAC-signed token is
-// verifiable on ANY instance with the stable env secret; the SQLite row is
-// still written and, when present, stays authoritative for expiry/revoke.
+// Only the persistent session row grants access. Existing signed cookies
+// still identify their original row, including after a rolling upgrade.
 const isHttps = (req) => req.secure || String(req.get('x-forwarded-proto') || '').split(',')[0].trim() === 'https';
-const cookieAttrs = (req) => (isHttps(req) ? 'SameSite=None; Secure' : 'SameSite=Lax');
+const cookieAttrs = (req) => (isHttps(req) ? 'SameSite=Lax; Secure' : 'SameSite=Lax');
 
 function sessionSecret() {
   return (
@@ -69,7 +64,9 @@ function readToken(req) {
   const header = req.headers.cookie || '';
   for (const part of header.split(';')) {
     const i = part.indexOf('=');
-    if (i > 0 && part.slice(0, i).trim() === COOKIE) return decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0 && part.slice(0, i).trim() === COOKIE) {
+      try { return decodeURIComponent(part.slice(i + 1).trim()); } catch { return null; }
+    }
   }
   return null;
 }
@@ -89,27 +86,14 @@ function sessionOf(req) {
   if (!token) return null;
   const sealed = unsealSession(token);
   const row = db.prepare('SELECT channel_id, role, kick_user_id, expires_at FROM sessions WHERE token = ?').get(token);
-  // No local row: another instance created this session (serverless). The
-  // signed payload is enough; materialize the row so the rest of the app
-  // (refresh, revoke, cleanup) sees a normal session.
-  if (!row && sealed) {
-    // Temporary view-as access ends with the local grant, including on exit.
-    if (sealed.role === "admin") return null;
-    if (sealed.expires_at < Date.now()) return null;
-    try {
-      db.prepare('INSERT OR IGNORE INTO sessions (token, channel_id, role, kick_user_id, expires_at) VALUES (?, ?, ?, ?, ?)')
-        .run(token, sealed.channel_id, sealed.role, sealed.kick_user_id, sealed.expires_at);
-    } catch { /* read-only/ephemeral DB: sealed payload still valid */ }
-    return sealed;
-  }
   if (!row) return null;
-  if (row.expires_at < Date.now()) {
+  if (row.expires_at <= Date.now()) {
     // Repo-3 §4: an expired row is deleted the moment it is seen, so dead
     // sessions never accumulate or resurrect.
     db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
     return null;
   }
-  if (row.expires_at - Date.now() < TTL_MS / 2) {
+  if (row.role !== 'admin' && row.expires_at - Date.now() < TTL_MS / 2) {
     db.prepare('UPDATE sessions SET expires_at = ? WHERE token = ?').run(Date.now() + TTL_MS, token);
     req._sessionRefreshed = token;
   }
@@ -132,7 +116,10 @@ function roleOf(req) {
 
 function deleteSession(req) {
   const token = readToken(req);
-  if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+  if (token) {
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    require('./realtime').revokeSession(token);
+  }
 }
 
 const setCookie = (req, token) => `${COOKIE}=${token}; Path=/; HttpOnly; ${cookieAttrs(req)}; Max-Age=${TTL_MS / 1000}`;
@@ -144,4 +131,15 @@ function pruneExpiredSessions(now = Date.now()) {
   return db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now).changes;
 }
 
-module.exports = { createSession, pruneExpiredSessions, channelIdOf, roleOf, sessionOf, deleteSession, setCookie, clearCookie, refreshCookie, cookieAttrs, TTL_MS };
+function sameSite(req) {
+  const origin = req.headers.origin;
+  if (req.headers['sec-fetch-site'] === 'cross-site') return false;
+  if (!origin) return true;
+  try {
+    const url = new URL(origin);
+    return url.host === req.headers.host?.toLowerCase() &&
+      (url.protocol === 'https:' || (url.protocol === 'http:' && !req.secure && req.headers['x-forwarded-proto'] !== 'https'));
+  } catch { return false; }
+}
+
+module.exports = { sameSite, readToken, createSession, pruneExpiredSessions, channelIdOf, roleOf, sessionOf, deleteSession, setCookie, clearCookie, refreshCookie, cookieAttrs, TTL_MS };

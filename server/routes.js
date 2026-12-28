@@ -43,7 +43,7 @@ const social = require('./social');
 const monitor = require('./monitor');
 const botConnect = require('./bot-connect');
 const botAccount = require('./bot-account');
-const modProof = require('./mod-proof');
+
 const socialStats = require('./social-stats');
 const songs = require('./songs');
 const dashboardStats = require('./dashboard-stats'); // repo-3 §8
@@ -316,6 +316,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
     // tick — known-streamer status needs live evidence (poller/webhook).
     audit.record(kickId, me.slug, 'owner', 'login', 'ورود صاحب کانال با حساب استریم');
     kick.ensureSubscriptions(kickId).catch((e) => log('warn', 'kick', `اشتراک وب‌هوک: ${e.message}`, kickId));
+    if (getSettings(kickId).bot_mod_status !== 'verified') updateSettings(kickId,{bot_setup_pending:true});
     modVerify.verifyModerator(kickId).catch((e) => log('warn', 'connection', `بررسی مادریتور هنگام ورود: ${e.message}`, kickId));
     kickChat.syncChannel(kickId).catch(() => {});
 
@@ -362,25 +363,30 @@ function requireChannel(req, res, next) {
     return res.status(401).json({ error: 'unauthorized', message: 'اول با حساب استریم وارد شوید' });
   }
   session.refreshCookie(req, res);
-  let channel = getChannel(sess.channel_id);
-  // Serverless: the OAuth callback may have created the channel row on a
-  // different instance with its own ephemeral SQLite. A signed owner
-  // session carrying the slug can safely materialize the row here so the
-  // dashboard opens instead of bouncing back to the login page.
-  if (!channel && sess.role === 'owner' && sess.slug) {
-    db.prepare(`INSERT OR IGNORE INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)`)
-      .run(sess.channel_id, sess.slug, sess.slug, Date.now());
-    channel = getChannel(sess.channel_id);
-  }
+  const channel = getChannel(sess.channel_id);
   if (!channel) return res.status(401).json({ error: 'unauthorized', message: 'اول با حساب استریم وارد شوید' });
   req.channel = channel;
+  if (req.headers['x-patogh-channel'] && req.headers['x-patogh-channel'] !== String(channel.id))
+    return res.status(409).json({message:'کانال فعال عوض شده است. صفحه را تازه کن.'});
   req.role = sess.role || 'owner';
   req.moderatorId = sess.role === 'moderator' ? sess.kick_user_id : null;
   next();
 }
 const moderatorAccess=require('./moderator-access');
 const moderatorLimits=moderatorAccess.guard;
-api.use(requireChannel, moderatorLimits);
+api.use((req,res,next)=>{
+  res.set('Cache-Control', 'private, no-store');
+  if (!['GET','HEAD','OPTIONS'].includes(req.method) && !session.sameSite(req))
+    return res.status(403).json({message:'این درخواست باید از داخل پاتوق انجام شود.'});
+  next();
+}, requireChannel, moderatorLimits, (req,res,next)=>{
+  if (req.role !== 'owner' || ['GET','HEAD','OPTIONS'].includes(req.method) ||
+    ['/logout','/connection/verify','/chat/test','/chat/chatroom','/chat/followers','/mod-code','/onboarding/claim'].includes(req.path.toLowerCase().replace(/\/$/,''))) return next();
+  const status=getSettings(req.channel.id);
+  if ((status.bot_setup_pending || status.bot_mod_status === 'not_mod') && status.bot_mod_status !== 'verified')
+    return res.status(403).json({message:'ابتدا دسترسی مدیریت پاتوق‌بات را در چت کانال تأیید کن.'});
+  next();
+});
 require('./assistant/routes').routes(api,wrap,auditReq);
 api.use('/widget-studio', require('./widget-studio').studio);
 
@@ -637,7 +643,7 @@ api.get('/me', (req, res) => {
   // Moderators get the full operational payload (item G); only the plan
   // catalog (billing) stays owner/admin-only.
   const settingsRes = readSettings(c.id);
-  if (modProof.has(req, c.id) && settingsRes.settings) settingsRes.settings.bot_mod_status = 'verified';
+  if (settingsRes.settings) delete settingsRes.settings.mod_pair_code;
   res.json({
     ...identity,
     permissions:req.grants,
@@ -763,7 +769,7 @@ api.delete('/moderators/:kick_user_id', requireOwner, (req, res) => {
 api.get('/moderator/channels', (req, res) => {
   const sess = session.sessionOf(req);
   session.refreshCookie(req, res);
-  const kickUserId = sess?.role === 'moderator' ? sess.kick_user_id : sess?.channel_id;
+  const kickUserId = sess?.role === 'moderator' ? sess.kick_user_id : sess?.role === 'owner' ? sess.channel_id : null;
   if (!sess || !kickUserId) {
     return res.status(401).json({ error: 'unauthorized', message: 'اول به‌عنوان مادریتور وارد شوید' });
   }
@@ -793,7 +799,7 @@ api.get('/moderator/channels', (req, res) => {
 // moderator mode. Anything else is refused.
 api.post('/moderator/switch', (req, res) => {
   const sess = session.sessionOf(req);
-  const kickUserId = sess?.role === 'moderator' ? sess.kick_user_id : sess?.channel_id;
+  const kickUserId = sess?.role === 'moderator' ? sess.kick_user_id : sess?.role === 'owner' ? sess.channel_id : null;
   if (!sess || !kickUserId) {
     return res.status(401).json({ error: 'unauthorized', message: 'اول وارد شوید' });
   }
@@ -915,7 +921,7 @@ function setupWizardFor(channel, req = null) {
   const settings = getSettings(id);
   const tgInfo = telegram.linkInfo(id);
   const kickOk = !!channel.access_token;
-  const modOk = settings.bot_mod_status === 'verified' || modProof.has(req, id);
+  const modOk = settings.bot_mod_status === 'verified';
   const tgOk = !!tgInfo;
   const donofaOk = donofa.hasKey(id);
   const steps = [
@@ -1451,6 +1457,24 @@ api.post('/setup', wrap(async (req, res) => {
   return res.json(out);
 }));
 
+function currentConnections(req) {
+  const id = req.channel.id;
+  return dashboardStats.connectionCard({
+    kick: { connected: !!req.channel.access_token, heartbeat_status: heartbeat.statusOf(id).status,
+      scopes_complete: req.role === 'moderator' ? undefined : config.kick.fullScopes.split(/\s+/).every((sc) => typeof req.channel.scopes === 'string' && req.channel.scopes.split(/\s+/).includes(sc)),
+      checked_at: heartbeat.statusOf(id).checkedAt },
+    telegram: { enabled: !!config.telegram.token, linked: !!telegram.linkInfo(id),
+      linked_at: telegram.linkInfo(id)?.linked_at || null },
+    donofa: donofa.statusOf(id),
+    owner: req.role === 'owner',
+  });
+}
+
+// Keep the dashboard warning fresh without fetching reports and donations.
+api.get('/dashboard/connections', (req, res) => {
+  res.set('Cache-Control', 'no-store').json({ card: currentConnections(req) });
+});
+
 api.get('/dashboard', wrap(async (req, res) => {
   const id = req.channel.id;
   const now = Date.now();
@@ -1496,15 +1520,7 @@ api.get('/dashboard', wrap(async (req, res) => {
     social: social.socialStats(getSettings(id)),
     monitor: monitor.status(id),
     // Repo-3 §8: honest connection card (Kick/Telegram/Donofa + last sync).
-    connection_card: dashboardStats.connectionCard({
-      kick: { connected: !!req.channel.access_token, heartbeat_status: heartbeat.statusOf(id).status,
-        scopes_complete: req.role === 'moderator' ? undefined : config.kick.fullScopes.split(/\s+/).every((sc) => typeof req.channel.scopes === 'string' && req.channel.scopes.split(/\s+/).includes(sc)),
-        checked_at: heartbeat.statusOf(id).checkedAt },
-      telegram: { enabled: !!config.telegram.token, linked: !!telegram.linkInfo(id),
-        linked_at: telegram.linkInfo(id)?.linked_at || null },
-      donofa: donofa.statusOf(id),
-      owner: req.role === 'owner',
-    }),
+    connection_card: currentConnections(req),
   });
 }));
 
@@ -1634,7 +1650,7 @@ async function buildCockpitPayload(channel, role, moderatorId = null, req = null
     },
     // Drives the cockpit warning bar: commands stay silent until
     // PATOGHbot is a moderator in this channel.
-    bot_mod_status: modProof.has(req, id) ? 'verified' : (settings.bot_mod_status || 'unknown'),
+    bot_mod_status: settings.bot_mod_status || 'unknown',
     bot_connected: botAccount.connected(db),
     // A moderator who also has their own channel can jump back to it.
     own_channel: role === 'moderator' && moderatorId ? channelIdentity(getChannel(moderatorId)) : null,
@@ -2386,22 +2402,18 @@ api.put('/donations/settings', (req, res) => {
 // moderator check is best-effort: the bot account + webhook subscriptions are verified
 // exactly, and the moderator list is read from Kick's own site data when it is reachable.
 // An inconclusive moderator check returns 'unknown' — never a false yes.
-api.post('/connection/verify', wrap(async (req, res) => {
-  const browserModerators = Array.isArray(req.body?.browser_moderators)
-    ? req.body.browser_moderators.slice(0, 500).map((m) => typeof m === 'string' ? m.slice(0, 64)
-      : { username: String(m?.username || '').slice(0, 64), user_id: Number(m?.user_id) || null })
-    : null;
-  const result = await modVerify.verifyModerator(req.channel.id, { force: req.body?.force === true, browserModerators, proofVerified: modProof.has(req, req.channel.id) });
-  if (result.mod_status === 'verified') modProof.issue(res, req, req.channel.id);
-  res.json(result);
+const checkLimit = rateLimit({ windowMs:60000, max:8, key:req=>req.channel.id });
+function checkChannel(req) {
+  if(req.body?.channel_id !== undefined && req.body.channel_id !== req.channel.id)
+    throw httpError(409,'کانال فعال تغییر کرده است. صفحه را تازه کن.');
+}
+api.post('/connection/verify',checkLimit,wrap(async (req,res)=>{
+  checkChannel(req);
+  const result = await modVerify.verifyModerator(req.channel.id);
+  res.json({...result, bot_username:result.target_bot});
 }));
 
-// §1 v2 — pairing code: the connections page shows a one-time random code;
-// the streamer or a moderator types it in Kick chat, PATOGHbot sees it in
-// chat (webhooks.onChat → mod-pair-code.tryVerifyWithCode) and the channel
-// is marked verified. Owner-only: the code is only ever shown to the owner.
-// GET also reports verified/method so the page can poll this one endpoint
-// and flip to «تایید شد» the moment the code lands in chat.
+// The one-time code only confirms chat delivery. Moderator status comes from Kick.
 const modCodeLimit = rateLimit({ windowMs: 60e3, max: 5 });
 api.get('/mod-code', requireOwner, (req, res) => {
   const settings = getSettings(req.channel.id);
@@ -2433,11 +2445,11 @@ api.get('/chat/status', (req, res) => {
     followers_count: req.channel.followers_updated_at ? Number(req.channel.followers_count) || 0 : null,
     followers_updated_at: req.channel.followers_updated_at || null,
     unresolved_channels: s.unresolved_channels,
-    mod_status: modProof.has(req, req.channel.id) ? 'verified' : (settings.bot_mod_status || 'unknown'),
+    mod_status: settings.bot_mod_status || 'unknown',
     mod_method: settings.bot_mod_method || null,
     // Owner connects the bot account once in the admin panel; streamers
     // only see whether it is connected, nothing more.
-    bot_connected: !!botRow?.access_token,
+    bot_connected: !knownBots.botIdentityProblem(botRow, req.channel.id),
   });
 });
 
@@ -2454,13 +2466,13 @@ api.post('/chat/chatroom', wrap(async (req, res) => {
   }
   if (req.body.channel_id !== undefined && req.body.channel_id !== req.channel.id)
     throw httpError(409, 'کانال فعال تغییر کرده است. صفحه را تازه کنید.');
+  if (db.prepare('SELECT 1 FROM channels WHERE chatroom_id = ? AND id <> ?').get(id, req.channel.id))
+    throw httpError(409, 'شناسهٔ اتاق چت با کانال مطابقت ندارد.');
   if (req.body.automatic === true) {
     if (req.role !== 'owner' || req.body.channel_id !== req.channel.id)
       throw httpError(403, 'اتصال خودکار فقط برای صاحب کانال است.');
     const saved = getChannel(req.channel.id).chatroom_id;
     if (saved && saved !== id) throw httpError(409, 'شناسهٔ دیگری قبلاً ثبت شده است.');
-    if (db.prepare('SELECT 1 FROM channels WHERE chatroom_id = ? AND id <> ?').get(id, req.channel.id))
-      throw httpError(409, 'شناسهٔ اتاق چت با کانال مطابقت ندارد.');
     if (saved) return res.json({ ok: true, chatroom_id: saved });
   }
   const cid = kickChat.setChatroomId(req.channel.id, id);
@@ -2497,14 +2509,12 @@ api.post('/chat/followers', wrap(async (req, res) => {
 // with its own account. Seeing it in chat proves the bot is connected; the bot's
 // own message coming back through the chat feed also self-verifies its moderator
 // badge, so the status is re-checked right after sending.
-api.post('/chat/test', wrap(async (req, res) => {
+api.post('/chat/test', rateLimit({windowMs:60000,max:2,key:req=>req.channel.id}), wrap(async (req, res) => {
+  checkChannel(req);
   const id = await bot.say(req.channel.id, 'درود! PatoghBot به چت وصل شد — اگر این پیام را می‌بینید، اتصال ربات به چت کار می‌کند.', { as: 'bot' });
-  // A successful send as the bot through Kick's official API is itself
-  // proof of moderator access (Kick answers 403 otherwise) — record it
-  // directly instead of re-checking via the datacenter-blocked website API.
-  updateSettings(req.channel.id, { bot_mod_status: 'verified', bot_verified_at: Date.now() });
-  modProof.issue(res, req, req.channel.id);
-  res.json({ ok: true, id, mod_status: 'verified' });
+  // Only a moderator list or incoming bot badge can confirm the role.
+  const result = await modVerify.verifyModerator(req.channel.id);
+  res.json({ ok: true, id, channel_id:req.channel.id, mod_status:result.mod_status, fresh:result.fresh });
 }));
 
 // ---------- change history (item D) + points management + admin view-as exit ----------

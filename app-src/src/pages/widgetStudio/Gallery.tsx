@@ -142,22 +142,20 @@ const palettes = [
   ...families.filter((f: any) => !ALL_THEMES.some((t: any) => t.id === f.slug)),
 ];
 
-function QuickView({ widget: w, open, close }: { widget: any; open: () => void; close: () => void }) {
-  const [palette, setPalette] = useState('studio-orbit');
+export type SampleLook={palette:string;model:string;style:string};
+export function applyLook(config:any,{palette,model,style}:SampleLook){
+  const next=ALL_THEMES.some((t:any)=>t.id===palette)?applyThemeToConfig(config,palette):{...config,theme:palette};
+  if(!palette.startsWith('studio-'))next.style=style;
+  return {...next,layout:{...next.layout,model}};
+}
+function QuickView({ widget: w, open, close }: { widget: any; open: (look:SampleLook) => void; close: () => void }) {
+  const [palette, setPalette] = useState('studio-moon');
   const [style, change] = useState('glass');
   const widgetModels = modelsFor(w.id);
   const [model, setModel] = useState('');
   const ref = useRef<HTMLIFrameElement>(null);
   const send = () => {
-    let config = settings(w.id);
-    config = ALL_THEMES.some((t: any) => t.id === palette)
-      ? applyThemeToConfig(config, palette)
-      : { ...config, theme: palette };
-    if (!palette.startsWith('studio-')) config.style = style;
-    config.layout = {
-      ...(config.layout || { density: 'normal', flip: false, mediaPosition: 'start', mediaSize: 1 }),
-      model,
-    };
+    const config=applyLook(settings(w.id),{palette,model,style});
     if (config.options?.sound) config.options.sound = 'خاموش';
     if (w.id === 'scene')
       config.layers = ['W05', 'W17c', 'W00'].map((kind, i) => ({
@@ -230,19 +228,19 @@ function QuickView({ widget: w, open, close }: { widget: any; open: () => void; 
           </select>
         </label>
       )}
-      <small>این نمونه محلی و بی‌صداست. تنظیمات ذخیره‌شدهٔ شما را تغییر نمی‌دهد.</small>
+      <small>این پیش‌نمایش بی‌صداست. تغییرات فقط بعد از ذخیره در ویرایشگر روی پخش اعمال می‌شن.</small>
       <div className="ws-pair">
         <GlassButton onClick={send}>
           <Play />
           پخش دوباره
         </GlassButton>
-        <AmberButton onClick={open}>باز کردن ویرایشگر</AmberButton>
+        <AmberButton onClick={()=>open({palette,style,model})}>{w.id==='scene'?'ویرایش صحنه':'ویرایش با همین ظاهر'}</AmberButton>
       </div>
     </div>
   );
 }
 
-export function Gallery({ studio: s, select }: { studio: Studio; select: (id: string) => void }) {
+export function Gallery({ studio: s, select }: { studio: Studio; select: (id: string,look?:SampleLook) => void }) {
   const modal = useRef<HTMLDialogElement>(null);
   const [query, find] = useState('');
   const [group, filter] = useState('');
@@ -252,12 +250,15 @@ export function Gallery({ studio: s, select }: { studio: Studio; select: (id: st
   const shown = widgets.filter(
     (w) => (!group || w.category === group) && norm(w.id + w.title + w.category).includes(norm(query)),
   );
-  function go(id: string) {
+  function go(id: string,look?:SampleLook) {
     if (s.busy) return;
-    if (id === s.widget.id) return modal.current?.close();
+    if (id === s.widget.id) {
+      if(look && id!=='scene')s.edit(applyLook(s.draft,look));
+      return modal.current?.close();
+    }
     if (!s.dirty || confirm('تغییرات ذخیره‌نشده کنار گذاشته شوند؟')) {
       modal.current?.close();
-      select(id);
+      select(id,look);
     }
   }
   return (
@@ -337,7 +338,7 @@ export function Gallery({ studio: s, select }: { studio: Studio; select: (id: st
           </button>
         </div>
         {sample ? (
-          <QuickView widget={sample} open={() => go(sample.id)} close={() => show(null)} />
+          <QuickView widget={sample} open={look=>go(sample.id,look)} close={() => show(null)} />
         ) : (
           <>
             <label className="ws-search">

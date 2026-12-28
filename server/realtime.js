@@ -51,6 +51,7 @@ function attach(server) {
   });
 
   server.on('upgrade', (req, socket, head) => {
+    if (!session.sameSite(req)) return socket.destroy();
     const url = String(req.url || '');
     if (url === '/ws-flow-obs') {
       const owner=session.sessionOf(req);
@@ -76,12 +77,12 @@ function attach(server) {
 
     if (!url.startsWith('/ws')) return socket.destroy();
     const sess = session.sessionOf(req);
-    if (!sess || !sess.channel_id) {
+    if (!sess || !sess.channel_id || (sess.role === 'moderator' && !require('./moderator-access').read(sess.channel_id,sess.kick_user_id))) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       return socket.destroy();
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
-      const client = { ws, channelId: sess.channel_id, role: sess.role || 'owner', moderatorId:sess.kick_user_id, alive: true };
+      const client = { ws, token:session.readToken(req), channelId: sess.channel_id, role: sess.role || 'owner', moderatorId:sess.kick_user_id, alive: true };
       clients.add(client);
       ws.on('pong', () => { client.alive = true; });
       ws.on('message', (raw) => { client.alive = true; onClientMessage(ws, raw); });
@@ -92,7 +93,7 @@ function attach(server) {
 
   setInterval(() => {
     for (const c of clients) {
-      if (!c.alive) { c.ws.terminate(); clients.delete(c); continue; }
+      if (!c.alive || (c.token && !require('./db').prepare("SELECT 1 FROM sessions WHERE token=? AND expires_at>?").get(c.token,Date.now()))) { c.ws.terminate(); clients.delete(c); continue; }
       c.alive = false;
       c.ws.ping();
     }
@@ -107,6 +108,10 @@ function publish(channelId, type, data) {
   if (type === 'donation' || type === 'event' || type === 'live' || type === 'offline') {
     const trigger = type === 'event' ? (data.type === 'reward' ? 'redeem' : data.type) : type;
     require('./stream-tools').fire(channelId,trigger,data).catch(() => console.warn('automation dispatch failed'));
+  }
+  if (type === 'settings' && data?.mod_pair_code) {
+    data = { ...data };
+    delete data.mod_pair_code;
   }
   const msg = JSON.stringify({ type, data, at: Date.now() });
   for (const c of clients) {
@@ -129,4 +134,10 @@ function revokeModerator(channelId,userId) {
     c.ws.terminate();
   }
 }
-module.exports = { attach, publish, revokeModerator, onClientMessage };
+function revokeSession(token) {
+  for (const c of clients) if (c.token === token) {
+    clients.delete(c);
+    c.ws.terminate();
+  }
+}
+module.exports = { revokeSession, attach, publish, revokeModerator, onClientMessage };

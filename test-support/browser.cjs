@@ -60,8 +60,16 @@ test('owner onboarding and saved settings survive reload in two independent chan
   const app = express();
   app.use('/app', express.static('public/app'));
   app.use(express.json());
+  let down = false;
+  const card = () => [
+    { id: 'kick', title: 'Kick', state: 'ok' },
+    { id: 'telegram', title: 'تلگرام', state: 'ok' },
+    { id: 'donofa', title: 'Donofa', state: down ? 'down' : 'ok' },
+  ];
+  app.get('/api/dashboard', (_, res) => res.json({ connection_card: card() }));
+  app.get('/api/dashboard/connections', (_, res) => res.json({ card: card() }));
   app.use('/api', (req, res, next) => {
-    if (['/me', '/setup', '/chat/chatroom', '/chat/status'].includes(req.path)) return next();
+    if (['/me', '/setup', '/chat/chatroom', '/chat/status','/connection/verify'].includes(req.path)) return next();
     res.json({ items: [], widgets: [], queue: [], chat: [], counters: {}, status: {} });
   }, api);
   const server = app.listen(0, '127.0.0.1');
@@ -89,6 +97,9 @@ test('owner onboarding and saved settings survive reload in two independent chan
     const confirmed = page.waitForResponse(r => r.url() === origin + '/api/chat/status');
     await page.goto(origin + '/app/#/dashboard');
     assert.equal((await (await confirmed).json()).chatroom_id, room);
+    await page.getByText('اتصال حساب استریم',{exact:true}).waitFor();
+    db.prepare('UPDATE channels SET access_token=? WHERE id=?').run('fixture',id);
+    await page.reload();
     await page.getByText('/mod PATOGHbot', { exact: true }).first().waitFor();
     await page.getByText('شناسه ثبت شده است.', { exact: false }).first().waitFor();
     if (process.env.PB_SCREEN_DIR) await page.waitForTimeout(650);
@@ -112,6 +123,15 @@ test('owner onboarding and saved settings survive reload in two independent chan
     await page.waitForFunction(expected => document.querySelectorAll('form input[type=text]')[1]?.value === expected, template);
     assert.equal(lookups, 1);
     assert.equal(db.prepare('SELECT chatroom_id FROM channels WHERE id = ?').get(id).chatroom_id, room);
+    down = true;
+    await page.goto(origin + '/app/#/dashboard');
+    const warning = page.locator('section.glass-card').filter({ has: page.getByRole('heading', { name: 'اتصال‌هایی که به بررسی نیاز دارند' }) });
+    await warning.getByText('Donofa', { exact: true }).waitFor();
+    assert.equal(await warning.locator('button').count(), 1);
+    down = false;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await warning.waitFor({ state: 'detached' });
+    await page.getByText('رویدادهای اخیر', { exact: true }).first().waitFor();
     await page.close();
   }
 });
@@ -896,6 +916,15 @@ test('raid destination opens official owner chat inside the page without crediti
     await page.getByLabel('جست‌وجوی پخش').fill('بدون نتیجه');
     await page.getByRole('button',{name:'حذف فیلترها'}).click();
     await page.getByRole('button',{name:'انتخاب مقصد'}).first().click();
+    const modal=page.getByRole('dialog',{name:'رید به @'+target});
+    await modal.waitFor();
+    assert.equal(await modal.locator('.pb-raid-tick').innerText(),'۵');
+    await modal.getByRole('button',{name:'انصراف از رید'}).click();
+    assert.equal(await page.locator('iframe').count(),0);
+    await page.getByRole('button',{name:'انتخاب مقصد'}).first().click();
+    const begin=Date.now();
+    await modal.getByText('نمایش چت و فرمان دستی').click({timeout:8000});
+    assert.ok(Date.now()-begin>=4900);
     await page.frameLocator('iframe[title="چت رسمی کانال برای رید"]').getByText('چت آزمایشی').waitFor();
     await page.getByText('/raid '+target,{exact:true}).waitFor();
     await page.getByRole('button',{name:'بازگشت به فهرست'}).click();
@@ -1646,3 +1675,4 @@ test('music playback by title survives navigation and a saved playlist survives 
   assert.equal((await page.request.get(url)).status(),404);
 });
 require('./assistant-browser.cjs');
+require('./raid-browser.cjs');

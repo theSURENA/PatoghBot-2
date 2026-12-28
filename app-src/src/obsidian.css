@@ -237,3 +237,11 @@ html body .studio-shell .studio-content :is(.glass-panel,.glass-card):has(>butto
   body:has(.studio-shell,.studio-admin,.studio-login,.studio-gate) .studio-light:is(*)::after{animation:none}
   .studio-shell button,.studio-shell .studio-sidebar,.studio-login a{transition:none!important}
 }
+
+.pb-raid-dialog{margin:auto;padding:0;width:min(410px,92vw);max-height:90dvh;color:#f6faf8;background:#191c20;border:1px solid #ffffff20;border-radius:26px;box-shadow:0 25px 85px #0009;overflow:auto}
+.pb-raid-dialog::backdrop{background:#050709c9;backdrop-filter:blur(8px)}
+.pb-raid-dialog section{padding:26px;display:grid;gap:14px;text-align:center;justify-items:stretch;overflow-wrap:anywhere;line-height:1.9}
+.pb-raid-dialog h2{font-size:22px;font-weight:850}
+.pb-raid-dialog p{color:#c3ceca;font-size:14px}
+.pb-raid-tick{margin:auto;border-radius:100%;padding:4px;width:86px;height:86px}
+.pb-raid-tick b{background:#191c20;color:var(--accent-ink);display:grid;place-items:center;font-size:34px;width:100%;height:100%;border-radius:100%}

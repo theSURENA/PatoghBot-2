@@ -1,3 +1,4 @@
+import {RaidDialog,RaidInstall} from './RaidDialog';
 import {
   ArrowUpLeft,
   LayoutGrid,
@@ -159,6 +160,7 @@ export function Raids() {
   const [category, setCategory] = useState('');
   const [sort, setSort] = useState<'smart'|'most' | 'least' | 'category'>('most');
   const [selected, choose] = useState('');
+  const [destination,setDestination]=useState('');
   const [search, filter] = useState('');
   const [copied, copy] = useState(false);
   useEffect(() => {
@@ -254,6 +256,13 @@ export function Raids() {
           </GlassButton>
         )}
       </div>
+      {destination && <RaidDialog owner={session.channel} target={destination}
+        ready={!data.stale && data.items.some(x=>x.slug===destination) && !session.isDemo && session.role==='streamer'}
+        close={()=>setDestination('')} manual={()=>{choose(destination);setDestination('');document.querySelector('.raid-board')?.scrollIntoView({block:'start'})}}/>}
+      {!session.isDemo && session.role==='streamer' && <GlassCard padding="p-3">
+        <strong>{document.documentElement.dataset.patoghRaid==='1'?'رید سریع فعال است · ۵ ثانیه فرصت لغو':'رید سریع با افزونهٔ پاتوق'}</strong>
+        {document.documentElement.dataset.patoghRaid!=='1'&&<RaidInstall/>}
+      </GlassCard>}
       {selected && (
         <GlassCard className="grid md:grid-cols-2 gap-4 sm:gap-5">
           <div className="space-y-3">
@@ -361,8 +370,7 @@ export function Raids() {
             <details>
               <summary>راهنمای رید</summary>
               <p>
-                حداقل ۵ بیننده لازم است. مقصد را انتخاب کنید، فرمان را کپی و در چت رسمی کانال خودتان ارسال
-                کنید. انتخاب مقصد به‌تنهایی رید را اجرا نمی‌کند.
+                روی مقصد بزن. برای لغو تا پنج ثانیه فرصت داری. با افزونه، فرمان در چت خودت وارد می‌شود. نتیجه و تأیید نهایی را در پنجرهٔ سرویس پخش ببین.
               </p>
             </details>
           </div>
@@ -413,11 +421,10 @@ export function Raids() {
                   <bdi>{d.title || 'بدون عنوان'}</bdi>
                 </p>
                 <GlassButton
-                  disabled={data.stale}
+                  disabled={data.stale || session.isDemo || session.role!=='streamer'}
+                  data-raid-go={d.slug} data-raid-from={session.channel}
                   onClick={() => {
-                    choose(d.slug);
-                    copy(false);
-                    document.querySelector('.raid-board')?.scrollIntoView({ block: 'start' });
+                    choose(''); copy(false); setDestination(d.slug);
                   }}
                 >
                   انتخاب مقصد رید <ArrowUpLeft size={17} />

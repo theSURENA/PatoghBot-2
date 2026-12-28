@@ -70,7 +70,7 @@ export function EditionPicker({ studio: s }: { studio: Studio }) {
       <div className="ws-line">
         <strong>تم‌های استودیو</strong>
         <div className="pb-segmented" role="group" aria-label="مجموعهٔ تم">
-          {['اصلی', 'تازه'].map((name, i) => (
+          {['تصویری', 'کلاسیک', 'گرافیکی'].map((name, i) => (
             <button type="button" key={name} onClick={() => change(i)} aria-pressed={page === i}>
               {name}
             </button>
@@ -94,6 +94,7 @@ export function EditionPicker({ studio: s }: { studio: Studio }) {
               {t.nameFa}
               {s.draft.theme === t.id && <Check size={14} />}
             </span>
+            <small className="ws-art-desc">{t.descriptionFa}</small>
           </button>
         ))}
       </div>

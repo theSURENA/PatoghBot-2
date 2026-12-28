@@ -35,6 +35,11 @@ export function channelPost(path: string, body: object = {}) {
   });
 }
 
+let activeWebChannel = '';
+export function bindWebChannel(id?:number) {
+  activeWebChannel = id ? String(id) : '';
+}
+
 const pendingWrites = new Set<string>();
 
 export async function requestApi<T>(path: string, options: RequestInit = {}): Promise<ApiResult<T>> {
@@ -79,6 +84,8 @@ async function performRequest<T>(
     const mini=path.startsWith('/api/tg/');
     if (miniSession.init && !mini && !['/api/status','/api/yalda/status','/api/announcement'].includes(path))
       return {ok:false,data:null,status:403,error:'این گزینه در مینی‌اپ در دسترس نیست.'};
+    if (!mini && activeWebChannel && path.startsWith('/api/') && !['GET','HEAD'].includes(options.method || 'GET'))
+      headers['X-Patogh-Channel']=activeWebChannel;
     if(mini && miniSession.channel) headers['X-Channel-Id']=String(miniSession.channel);
     const res = await fetch(`${API_BASE_URL}${path}`, {
       ...options,

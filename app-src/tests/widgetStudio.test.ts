@@ -58,7 +58,7 @@ test('a preset countdown starts on OBS open, not while being designed',()=>{
 
 test('studio themes preserve widget data across the entire catalogue',()=>{
   const studio=ALL_THEMES.filter(t=>t.id.startsWith('studio-'));
-  assert.equal(new Set(studio.map(t=>t.id)).size,12);
+  assert.equal(new Set(studio.map(t=>t.id)).size,18);
   for(const kind of registry.keys()){
     if(kind==='W17e')continue;
     const original=settings(kind);

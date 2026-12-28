@@ -58,6 +58,12 @@ export const theme = {
 /** ۱۲ تم مرجع (§۵.۲ مگاپرامپت) + ۹ تم تکمیلی = ۲۱ تم متمایز و مدرن */
 // New opt-in editions. Existing sources keep their previous theme and dimensions.
 export const EDITIONS = [
+  ['moon','مهتاب','ماه و کوهستان با ستاره‌های چشمک‌زن','#181737','#faf6ff','#c6b5ff','#74dff9','slide-up',24],
+  ['tide','دریا','موج‌های لایه‌لایه و آفتاب مرجانی','#f6ecd1','#132d3d','#096381','#ffb35b','unfold',12],
+  ['rpm','شتاب','سرعت‌سنج مسابقه با عقربهٔ متحرک','#111421','#ffffff','#ff7349','#ffcf4c','slide-left',2],
+  ['tape','کاست','نوار آنالوگ و قرقرهٔ متحرک','#301d42','#fff2da','#ff9aa1','#ffcb6b','tilt',18],
+  ['ruby','انار','دانه‌های درخشان و ترنج ایرانی','#350f24','#fff5dc','#ffdc8a','#ff6883','zoom',30],
+  ['camp','کمپ','چادر و آتش در دل جنگل','#102e30','#fffae7','#ffcf88','#6aebbb','fade',20],
   ['orbit', 'مدار', 'حلقهٔ شناور', '#0C1F22', '#ECFFFA', '#78F9D7', '#42B9FF', 'zoom', 46],
   ['pixel', 'آرکید', 'بلوک‌های پیکسلی', '#231547', '#FFF6E6', '#FFE561', '#FF7798', 'pop', 0],
   ['paper', 'کاغذ', 'یادداشت دست‌نویس', '#FFF1D5', '#342324', '#CA492F', '#E9AD39', 'tilt', 3],
@@ -80,7 +86,7 @@ export const EDITIONS = [
     frame:{...theme.design.frame}, texture:{...theme.design.texture,style:'none',opacity:0},
     shape:{...theme.design.shape,borderWidth:id==='pixel'?3:1},
     animation:{enter,exit:'fade',idle:'none',speed:1},
-    progressGradient:{enabled:['bloom','vector','spectrum'].includes(id),from:accent,to:secondary,angle:100},
+    progressGradient:{enabled:['moon','tide','rpm','ruby','camp','tape','bloom','vector','spectrum'].includes(id),from:accent,to:secondary,angle:100},
   }
 }));
 
