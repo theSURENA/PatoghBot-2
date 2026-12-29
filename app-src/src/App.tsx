@@ -4,45 +4,59 @@ import { SetupGate } from './components/SetupGate';
 import { SurfaceState } from './components/ui/SurfaceState';
 import React, { Suspense } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { PatoghProvider, usePatogh } from './context/PatoghContext';
+import { getInitialPage, PatoghProvider, usePatogh } from './context/PatoghContext';
 import { AuroraBackdrop } from './components/ui/AuroraBackdrop';
 import { ToastViewport } from './components/ui/ToastViewport';
-import { CommandPalette } from './components/ui/CommandPalette';
-import { SupportChatWidget } from './components/ui/SupportChatWidget';
 import { YaldaAtmosphere } from './components/ui/YaldaAtmosphere';
-import { LayoutShell } from './components/LayoutShell';
 import { lockedPage } from './access';
-import { MiniPlayer, SongPlayer } from './components/MiniPlayer';
-import { LandingPage } from './pages/LandingPage';
-import { LoginPage } from './pages/LoginPage';
-const SongsPage = React.lazy(() => import('./pages/SongsPage'));
-const Automations = React.lazy(() => import('./pages/automations'));
-const Raids = React.lazy(() => import('./pages/StreamTools').then(m => ({default:m.Raids})));
-const PublicPages = React.lazy(() => import('./pages/PublicPages').then(m => ({ default: m.PublicPages })));
-const LiveCockpitPage = React.lazy(() => import('./pages/LiveCockpitPage').then(m => ({ default: m.LiveCockpitPage })));
-const DashboardPage = React.lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
-const ObsPage = React.lazy(() => import('./pages/obs/Panel'));
-const CommandsPage = React.lazy(() => import('./pages/CommandsPage').then(m => ({ default: m.CommandsPage })));
-const TimersPage = React.lazy(() => import('./pages/TimersPage').then(m => ({ default: m.TimersPage })));
-const PointsShopPage = React.lazy(() => import('./pages/PointsShopPage').then(m => ({ default: m.PointsShopPage })));
-const ChannelPointsPage = React.lazy(() => import('./pages/ChannelPointsPage').then(m => ({ default: m.ChannelPointsPage })));
-const GifDonationsPage = React.lazy(() => import('./pages/GifDonationsPage').then(m => ({ default: m.GifDonationsPage })));
-const RafflePollPage = React.lazy(() => import('./pages/RafflePollPage').then(m => ({ default: m.RafflePollPage })));
-const DonationsPage = React.lazy(() => import('./pages/DonationsPage').then(m => ({ default: m.DonationsPage })));
-const WidgetStudioPage = React.lazy(() => import('./pages/widgetStudio/WidgetStudioPage'));
-const DockBuilder = React.lazy(() => import('./pages/DockBuilder').then(m => ({ default: m.DockBuilder })));
-const ConnectionsPage = React.lazy(() => import('./pages/ConnectionsPage').then(m => ({ default: m.ConnectionsPage })));
-const Assistant=React.lazy(()=>import('./pages/assistant/Studio'));
-const ReportsPage = React.lazy(() => import('./pages/ReportsPage').then(m => ({ default: m.ReportsPage })));
-const TelegramPage = React.lazy(() => import('./pages/TelegramPage').then(m => ({ default: m.TelegramPage })));
-const SettingsPage = React.lazy(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
-const BillingPage = React.lazy(() => import('./pages/BillingPage').then(m => ({ default: m.BillingPage })));
-const SupportGuidePage = React.lazy(() => import('./pages/SupportGuidePage').then(m => ({ default: m.SupportGuidePage })));
-const TelegramMiniAppPage = React.lazy(() => import('./pages/TelegramMiniAppPage').then(m => ({ default: m.TelegramMiniAppPage })));
-const AdminPanelPage = React.lazy(() => import('./pages/AdminPanelPage').then(m => ({ default: m.AdminPanelPage })));
-const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
-const ObsMonitorDockPage = React.lazy(() => import('./pages/ObsMonitorDockPage').then(m => ({ default: m.ObsMonitorDockPage })));
-const RaffleOverlayPage = React.lazy(() => import('./pages/RaffleOverlayPage').then(m => ({ default: m.RaffleOverlayPage })));
+// Start the initial route's chunks immediately rather than waiting for its
+// Suspense boundary. Other route code/styles stay off the cold entry path.
+function chunk<P extends object>(loader: () => Promise<{default: React.ComponentType<P>}>) {
+  let pending: ReturnType<typeof loader> | undefined;
+  const load = () => pending ??= loader().catch(error => { pending = undefined; throw error; });
+  return Object.assign(React.lazy(load), { preload: () => { void load().catch(() => {}); } });
+}
+const LandingPage = chunk(() => import('./pages/LandingPage').then(m => ({default:m.LandingPage})));
+const LoginPage = chunk(() => import('./pages/LoginPage').then(m => ({default:m.LoginPage})));
+const CommandPalette = chunk(() => import('./components/ui/CommandPalette').then(m => ({default:m.CommandPalette})));
+const SupportChatWidget = chunk(() => import('./components/ui/SupportChatWidget').then(m => ({default:m.SupportChatWidget})));
+const DashboardFrame = chunk(() => import('./components/DashboardFrame'));
+const SongsPage = chunk(() => Promise.all([import('./pages/SongsPage'), import('./pages/songs.css')]).then(([m])=>m));
+const Automations = chunk(() => Promise.all([import('./pages/automations'), import('./pages/assistant/style.css')]).then(([m])=>m));
+const Raids = chunk(() => import('./pages/StreamTools').then(m => ({default:m.Raids})));
+const PublicPages = chunk(() => import('./pages/PublicPages').then(m => ({ default: m.PublicPages })));
+const LiveCockpitPage = chunk(() => Promise.all([import('./pages/LiveCockpitPage'), import('./components/ui/live-pulse.css')]).then(([m]) => ({ default: m.LiveCockpitPage })));
+const DashboardPage = chunk(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
+const ObsPage = chunk(() => import('./pages/obs/Panel'));
+const CommandsPage = chunk(() => import('./pages/CommandsPage').then(m => ({ default: m.CommandsPage })));
+const TimersPage = chunk(() => import('./pages/TimersPage').then(m => ({ default: m.TimersPage })));
+const PointsShopPage = chunk(() => import('./pages/PointsShopPage').then(m => ({ default: m.PointsShopPage })));
+const ChannelPointsPage = chunk(() => Promise.all([import('./pages/ChannelPointsPage'), import('./components/action-chain/redeem-stage.css'), import('../../public/js/redeem-render.js')]).then(([m])=>({default:m.ChannelPointsPage})));
+const GifDonationsPage = chunk(() => Promise.all([import('./pages/GifDonationsPage'), import('./components/action-chain/redeem-stage.css'), import('../../public/js/redeem-render.js')]).then(([m])=>({default:m.GifDonationsPage})));
+const RafflePollPage = chunk(() => import('./pages/RafflePollPage').then(m => ({ default: m.RafflePollPage })));
+const DonationsPage = chunk(() => import('./pages/DonationsPage').then(m => ({ default: m.DonationsPage })));
+const WidgetStudioPage = chunk(() => import('./pages/widgetStudio/WidgetStudioPage'));
+const DockBuilder = chunk(() => Promise.all([import('./pages/DockBuilder'), import('./pages/dock.css')]).then(([m]) => ({ default: m.DockBuilder })));
+const ConnectionsPage = chunk(() => import('./pages/ConnectionsPage').then(m => ({ default: m.ConnectionsPage })));
+const Assistant=chunk(()=>Promise.all([import('./pages/assistant/Studio'), import('./pages/assistant/style.css')]).then(([m])=>m));
+const ReportsPage = chunk(() => import('./pages/ReportsPage').then(m => ({ default: m.ReportsPage })));
+const TelegramPage = chunk(() => import('./pages/TelegramPage').then(m => ({ default: m.TelegramPage })));
+const SettingsPage = chunk(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
+const BillingPage = chunk(() => import('./pages/BillingPage').then(m => ({ default: m.BillingPage })));
+const SupportGuidePage = chunk(() => import('./pages/SupportGuidePage').then(m => ({ default: m.SupportGuidePage })));
+const TelegramMiniAppPage = chunk(() => Promise.all([import('./pages/TelegramMiniAppPage'), import('./components/ui/live-pulse.css')]).then(([m])=>({ default: m.TelegramMiniAppPage })));
+const AdminPanelPage = chunk(() => import('./pages/AdminPanelPage').then(m => ({ default: m.AdminPanelPage })));
+const NotFoundPage = chunk(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
+const ObsMonitorDockPage = chunk(() => Promise.all([import('./pages/ObsMonitorDockPage'), import('./pages/dock.css')]).then(([m])=>({ default: m.ObsMonitorDockPage })));
+const RaffleOverlayPage = chunk(() => import('./pages/RaffleOverlayPage').then(m => ({ default: m.RaffleOverlayPage })));
+
+const entry = getInitialPage();
+const initialViews = {
+  landing: LandingPage, login: LoginPage, public: PublicPages,
+  'obs-monitor': ObsMonitorDockPage, 'raffle-overlay': RaffleOverlayPage,
+  miniapp: TelegramMiniAppPage, admin: AdminPanelPage, 'not-found': NotFoundPage,
+} as const;
+if (entry in initialViews) initialViews[entry as keyof typeof initialViews].preload();
 
 function Loading() {
   return <div className="studio-progress-view">
@@ -51,9 +65,22 @@ function Loading() {
 }
 
 function AppRouter() {
-  const { page, setPage, publicTab, loadingSession, sessionUnavailable, hasActiveSession, session, connections, onboarding, reportsUnavailable, boardUnavailable } = usePatogh();
+  const { page, setPage, publicTab, loadingSession, sessionUnavailable, hasActiveSession, session, connections, onboarding, reportsUnavailable, boardUnavailable, paletteOpen, supportChatOpen } = usePatogh();
 
   const isStandaloneOverlay = page === 'obs-monitor' || page === 'raffle-overlay';
+  React.useEffect(() => {
+    if (!session.authenticated || !hasActiveSession || isStandaloneOverlay || page==='miniapp' || page==='admin') return;
+    if (['landing','login','public','not-found'].includes(page)) return;
+    DashboardFrame.preload();
+    if (page==='cockpit') LiveCockpitPage.preload();
+    if (page==='dashboard') DashboardPage.preload();
+  },[session.authenticated, hasActiveSession, page, isStandaloneOverlay]);
+  const [paletteLoaded, setPaletteLoaded] = React.useState(false);
+  const [supportLoaded, setSupportLoaded] = React.useState(false);
+  React.useEffect(() => { if (paletteOpen) setPaletteLoaded(true); }, [paletteOpen]);
+  React.useEffect(() => {
+    if (supportChatOpen || (!isStandaloneOverlay && !['landing','admin','not-found'].includes(page))) setSupportLoaded(true);
+  }, [page, supportChatOpen, isStandaloneOverlay]);
   const isChromeless =
     page === 'landing' ||
     page === 'login' ||
@@ -104,8 +131,8 @@ function AppRouter() {
       <AuroraBackdrop/><ToastViewport/>
       {page === 'support' ? <PublicChrome>
         <Suspense fallback={<Loading />}><SupportGuidePage readOnly/></Suspense>
-        <SupportChatWidget/>
-      </PublicChrome> : setupRequired ? <SetupGate/> : <LoginPage/>}
+        <Suspense fallback={null}><SupportChatWidget/></Suspense>
+      </PublicChrome> : setupRequired ? <SetupGate/> : <Suspense fallback={<Loading/>}><LoginPage/></Suspense>}
     </>;
   }
 
@@ -169,14 +196,14 @@ function AppRouter() {
     <>
       {!isStandaloneOverlay && <AuroraBackdrop />}
       <YaldaAtmosphere />
-      <CommandPalette />
+      {(paletteOpen || paletteLoaded) && <Suspense fallback={null}><CommandPalette /></Suspense>}
       <ToastViewport />
       {!isStandaloneOverlay &&
         page !== 'not-found' &&
-        page !== 'admin' && <SupportChatWidget />}
+        page !== 'admin' && (page!=='landing' || supportChatOpen || supportLoaded) && <Suspense fallback={null}><SupportChatWidget /></Suspense>}
 
-      {page === 'landing' && <LandingPage />}
-      {page === 'login' && <LoginPage />}
+      {page === 'landing' && <Suspense fallback={<Loading/>}><LandingPage /></Suspense>}
+      {page === 'login' && <Suspense fallback={<Loading/>}><LoginPage /></Suspense>}
       {page === 'public' && <Suspense fallback={<Loading />}><PublicPages /></Suspense>}
 
       {page === 'admin' && <Suspense fallback={<Loading />}><AdminPanelPage /></Suspense>}
@@ -184,9 +211,7 @@ function AppRouter() {
       {page === 'raffle-overlay' && <Suspense fallback={<Loading />}><RaffleOverlayPage /></Suspense>}
       {page === 'not-found' && <Suspense fallback={<Loading />}><NotFoundPage /></Suspense>}
       {!isChromeless && (
-        <SongPlayer key={session.channel}>
-          <MiniPlayer/>
-        <LayoutShell>
+        <Suspense fallback={<Loading/>}><DashboardFrame key={session.channel}>
           <AnimatePresence mode="wait">
             <motion.div
               key={page}
@@ -198,14 +223,13 @@ function AppRouter() {
               <Suspense fallback={<Loading />}>{renderDashboardView()}</Suspense>
             </motion.div>
           </AnimatePresence>
-        </LayoutShell>
-        </SongPlayer>
+        </DashboardFrame></Suspense>
       )}
     </>
   );
 }
 
-const ObsLink=React.lazy(()=>import('./pages/obs/Link'));
+const ObsLink=chunk(()=>import('./pages/obs/Link'));
 const obsToken=location.hash.match(/^#obs-link=([\w-]{43})$/)?.[1];
 if(obsToken)history.replaceState(null,'',location.pathname);
 export default function App() {

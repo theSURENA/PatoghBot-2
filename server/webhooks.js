@@ -278,8 +278,8 @@ async function onChat(channel, p, sourceRoom = null) {
     }
   }
 
-  const inserted = db.prepare(`INSERT OR IGNORE INTO chat_messages (id, channel_id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, flagged, flag_reason, is_command, created_at)
-    VALUES (@id, @channel_id, @sender_id, @username, @color, @badges, @content, @reply_to_id, @reply_to_username, @reply_to_content, @flagged, @flag_reason, @is_command, @created_at)`).run({
+  const inserted = db.prepare(`INSERT OR IGNORE INTO chat_messages (id, channel_id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, flagged, flag_reason, is_command, created_at, widget_chat_public)
+    VALUES (@id, @channel_id, @sender_id, @username, @color, @badges, @content, @reply_to_id, @reply_to_username, @reply_to_content, @flagged, @flag_reason, @is_command, @created_at, @widget_chat_public)`).run({
     id: p.message_id,
     channel_id: channel.id,
     sender_id: s.user_id,
@@ -294,6 +294,7 @@ async function onChat(channel, p, sourceRoom = null) {
     flag_reason: flagReason,
     is_command: isCommand,
     created_at: createdAt,
+    widget_chat_public: paired.matched || paired.reason==='not_privileged' || flagged ? -1 : 0,
   });
   if (!inserted.changes) return;
 
@@ -381,7 +382,7 @@ async function onChat(channel, p, sourceRoom = null) {
     saveUserActivity();
   }
 
-  if (!flagged && !isPatoghBot && !paired.matched) require('./flows/triggers').capture(channel.id,p.message_id,{
+  if (!flagged && !isPatoghBot && !paired.matched && paired.reason!=='not_privileged') require('./flows/triggers').capture(channel.id,p.message_id,{
     uid:Number(s.user_id),name:s.username,message:content,badges:rawBadges.map(b=>String(b.type).toLowerCase())
   });
   realtime.publish(channel.id, 'chat', view);

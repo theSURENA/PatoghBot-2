@@ -5,13 +5,15 @@ test('batch30: live poll 5s, offline 30s', () => {
   assert.equal(poller.EVERY_MS, 5000);
   assert.equal(poller.OFFLINE_EVERY_MS, 30000);
 });
-test('batch30: SPA uses WS push and dock polls 2s', () => {
+test('batch30: SPA uses WS push and dock chat polls 1s independently of metadata', () => {
   const fs = require('fs');
   const ctx = fs.readFileSync('app-src/src/context/PatoghContext.tsx', 'utf8');
   assert.match(ctx, /new WebSocket/);
   assert.match(ctx, /msg\.type === 'viewers'/);
   const dock = fs.readFileSync('app-src/src/pages/ObsMonitorDockPage.tsx', 'utf8');
-  assert.match(dock, /loadDockData\(\), 2000\)/);
+  assert.match(dock, /\/api\/monitor\/chat/);
+  assert.match(dock, /void read\(\)\},1000\)/);
+  assert.match(dock, /void loadDockData\(\)\}, 6000\)/);
 });
 test('batch30: login alone grants no streamer tick; thesurena never streamer', () => {
   const fs = require('fs');

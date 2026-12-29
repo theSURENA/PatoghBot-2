@@ -44,7 +44,7 @@ function IconPicker({ value, onChange, disabled }: {
 
 export function ChannelPointsPage() {
   const {
-    rewardError, session, channelRewards,
+    rewardError, rewardLoading, retryRewards, session, channelRewards,
     addChannelReward,
     updateChannelReward,
     deleteChannelReward,
@@ -169,15 +169,15 @@ export function ChannelPointsPage() {
   return (
     <div className="space-y-5">
 
-      {!session.isDemo && rewardError && <SurfaceState kind="error" title={rewardError} />}
+      {!session.isDemo && rewardError && <SurfaceState kind="error" title={rewardError} onAction={retryRewards} />}
       <div className="space-y-2">
         <GlassCard className="space-y-4">
           <div className="flex flex-wrap justify-between items-center gap-3"><div className="space-y-1"><h2 className="text-xl font-bold">ایستگاه پاداش‌های استریم</h2><p className="pb-intro">صدا، تصویر، ویدیو و پیام را برای هر پاداش تنظیم و بدون مصرف امتیاز آزمایش کنید.</p></div><StatusBadge tone="accent">چنل‌پوینت</StatusBadge></div>
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {[[Layers,'همه پاداش‌ها',channelRewards.length],[CircleCheck,'فعال',channelRewards.filter(r=>r.enabled).length],[Volume2,'دارای اکشن',channelRewards.filter(r=>r.steps.some(s=>s.enabled!==false)).length]].map(([Icon,label,count])=>{const Glyph=Icon as typeof Layers;return <div key={String(label)} className="glass-panel p-3 min-w-0"><Glyph className="w-4 h-4 text-[var(--accent-ink)]"/><strong className="block text-2xl tabular-nums mt-1">{formatFaNumber(Number(count))}</strong><span className="text-xs text-[var(--text-secondary)]">{String(label)}</span></div>})}
+            {[[Layers,'همه پاداش‌ها',channelRewards.length],[CircleCheck,'فعال',channelRewards.filter(r=>r.enabled).length],[Volume2,'دارای اکشن',channelRewards.filter(r=>r.steps.some(s=>s.enabled!==false)).length]].map(([Icon,label,count])=>{const Glyph=Icon as typeof Layers;return <div key={String(label)} className="glass-panel p-3 min-w-0"><Glyph className="w-4 h-4 text-[var(--accent-ink)]"/><strong className="block text-2xl tabular-nums mt-1">{rewardLoading?'—':formatFaNumber(Number(count))}</strong><span className="text-xs text-[var(--text-secondary)]">{String(label)}</span></div>})}
           </div>
         </GlassCard>
-        <RedeemSource reward={selectedReward?.id}/>
+        <RedeemSource reward={rewardLoading?undefined:selectedReward?.id}/>
         <details className="glass-panel px-4 py-3 text-sm leading-7 text-[var(--text-secondary)]">
           <summary className="cursor-pointer font-bold text-[var(--text-primary)]">نشان کارت و جایزه‌های قفل‌شده یعنی چه؟</summary>
           <p className="pt-2">نشان روی هر ردیف (ستاره‌های درخشان، آتش، موسیقی، میکروفون، رعد) فقط برای پیدا کردن سریع پاداش در پاتوق است و روی هزینه یا پخش اثری ندارد. جایزه‌هایی که Kick اجازه‌ی تغییر مشخصاتشان را به پاتوق نمی‌دهد برچسب «قفل‌شده از طرف Kick» دارند؛ زنجیره‌ی اکشنشان اینجا قابل ویرایش است و می‌توانید نسخه‌ی پاتوقی‌شان را بسازید.</p>
@@ -189,6 +189,7 @@ export function ChannelPointsPage() {
           </div>
         </details>
       </div>
+      {rewardLoading ? <SurfaceState kind="loading" title="در حال دریافت پاداش‌های چنل‌پوینت از Kick…"/> : <>
       {/* Top Rewards Selector + Quick Add */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
         <GlassCard className="lg:col-span-4 space-y-3.5">
@@ -434,6 +435,7 @@ export function ChannelPointsPage() {
         </div>
         </div>
       )}
+      </>}
     </div>
   );
 }

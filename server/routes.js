@@ -1612,9 +1612,10 @@ async function buildCockpitPayload(channel, role, moderatorId = null, req = null
   // Moderators get the full cockpit incl. donations (batch-2 near-owner
   // policy, item G); only key management is owner-only.
   const topChatterId = bot.topChatterOf(id);
-  const chat = db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 150')
+  const chat = db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC, rowid DESC LIMIT 150')
     .all(id).reverse().map((row) => bot.toChatView(row, { topChatterId }));
   const pinned = db.prepare('SELECT * FROM chat_messages WHERE channel_id = ? AND pinned = 1 AND deleted = 0 ORDER BY created_at DESC LIMIT 1').get(id);
+  const chatSnapshotAt=Date.now();
   const self = db.prepare('SELECT points, streak_days FROM users WHERE channel_id = ? AND kick_user_id = ?').get(id, id);
   const donView = await donationView(id, 10);
   const counters = countersOf(id, donView);
@@ -1627,6 +1628,7 @@ async function buildCockpitPayload(channel, role, moderatorId = null, req = null
     status: stream.snapshot(id),
     counters,
     chat,
+    chat_snapshot_at: chatSnapshotAt,
     pinned: pinned ? bot.toChatView(pinned, { topChatterId }) : null,
     samples: db.prepare('SELECT at, viewers FROM viewer_samples WHERE channel_id = ? AND at >= ? ORDER BY at').all(id, Date.now() - 30 * 60e3),
     donations: donView.donations,

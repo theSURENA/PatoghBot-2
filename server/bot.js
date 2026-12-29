@@ -416,7 +416,25 @@ async function say(channelId, content, { as = 'bot', moderatorId = null, replyTo
     VALUES (@id, @channel_id, @sender_id, @username, @color, @badges, @content, @reply_to_id, @reply_to_username, @reply_to_content, @flagged, @pinned, @deleted, @is_command, @created_at)`).run(row);
   db.prepare(`INSERT INTO usage (channel_id, day, bot_messages) VALUES (?, ?, 1)
     ON CONFLICT(channel_id, day) DO UPDATE SET bot_messages = bot_messages + 1`).run(channelId, dayKey());
-  realtime.publish(channelId, 'chat', toChatView(row));
+  if(inserted.changes) {
+    realtime.publish(channelId, 'chat', toChatView(row));
+    // A real owner/moderator chat message sent through the dock or control
+    // room may be stored before its Kick echo. That echo is deduped, so
+    // relay eligible text to display-only widgets here as well.
+    if(as!=='bot' && !row.is_command) {
+      const pair=require('./mod-pair-code');
+      const code=pair.getModPairCode(channelId).code;
+      const isPair=code && pair.extractCodes(text).includes(code);
+      const blocked=isFeatureEnabled(settings,'filters') && require('./moderation-filter')
+        .moderationReasons(text,settings.banned_words,settings.moderation_filters).length>0;
+      const assistant=require('./assistant/store');
+      const spoiler=assistant.spoiler(assistant.read(channelId).prefs,text);
+      if(!isPair && !blocked && !spoiler) require('./widget-events').capture(channelId,'chat',row.id,{
+        uid:sender.id,name:sender.username,message:text,badges:JSON.parse(row.badges).map(b=>b.type),displayOnly:true,
+      },row.created_at);
+      else db.prepare('UPDATE chat_messages SET widget_chat_public=-1 WHERE channel_id=? AND id=?').run(channelId,row.id);
+    }
+  }
   // A command sent from the control room is stored here before Kick's
   // webhook/Pusher echo arrives. That echo is then correctly ignored as a
   // duplicate row, so it must not be the only path that runs the command.

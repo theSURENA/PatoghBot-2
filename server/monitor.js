@@ -70,6 +70,42 @@ function channelIdOfToken(token) {
   return db.prepare('SELECT channel_id FROM monitor_tokens WHERE token_hash = ?').get(hashToken(token))?.channel_id || null;
 }
 
+function chatRows(channelId,ch) {
+  const topId = require('./bot').topChatterOf(channelId);
+  const chat = db.prepare(`SELECT id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, created_at
+    FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC, rowid DESC LIMIT 40`)
+    .all(channelId).reverse().map((r) => {
+      let rawBadges = [];
+      try { rawBadges = JSON.parse(r.badges || '[]'); } catch { rawBadges = []; }
+      // Normalize like the control room so known bots (e.g. the owner's
+      // Khamseh account) carry the bot badge in the dock too, even on
+      // rows stored before they were classified as bots.
+      const guest = directory.guestFields(r.username, { senderId: r.sender_id, ownerId: channelId, ownerSlug: ch.slug, knownStreamer: isKnownStreamer(r.sender_id, r.username) });
+      const badges = knownBots.normalizeBadges(rawBadges, {
+        channelId, senderId: r.sender_id, username: r.username, isTopChatter: !!topId && Number(r.sender_id) === Number(topId),
+        knownStreamer: guest.guest_streamer ? false : isKnownStreamer(r.sender_id, r.username),
+      }).filter((b) => !(guest.guest_streamer && b.type === 'broadcaster'));
+      return { id: r.id, username: r.username, color: r.color, badges, ...knownBots.kickLevelFields(badges), content: r.content, reply_to_id: r.reply_to_id || null, reply_to_username: r.reply_to_username || null, reply_to_content: r.reply_to_content || null, created_at: r.created_at,
+        // «استریمر مهمان» guest-streamer badge fields (owner excluded).
+        ...guest };
+    });
+  return chat;
+}
+function chatData(token) {
+  const channelId=channelIdOfToken(token);
+  if(!channelId)return null;
+  const ch=db.prepare('SELECT slug,username FROM channels WHERE id=?').get(channelId);
+  return ch ? {chat:chatRows(channelId,ch),fetched_at:Date.now()} : null;
+}
+
+function chatHandler(req,res) {
+  const token=/^Bearer ([A-Za-z0-9_-]{43})$/.exec(req.get('authorization')||'')?.[1]||'';
+  const result=chatData(token);
+  res.setHeader('Cache-Control','no-store');
+  if(!result)return res.status(401).json({error:'not_authorized',message:'توکن مانیتور معتبر نیست'});
+  return res.json(result);
+}
+
 // Read-only snapshot for the dock. No tokens, keys or secrets in here.
 // Async: the emote list comes from categories.channelEmotes (cached 5 min
 // per slug on the server), so the 5s dock poll never hammers kick.com.
@@ -86,24 +122,8 @@ async function data(token) {
   const goal = donofa.goalFor(channelId);
   const donofaStatus = donofa.statusOf(channelId);
   const emotes = await categories.channelEmotes(ch.slug).catch(() => []);
-  const topId = require('./bot').topChatterOf(channelId);
-  const chat = db.prepare(`SELECT id, sender_id, username, color, badges, content, reply_to_id, reply_to_username, reply_to_content, created_at
-    FROM chat_messages WHERE channel_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT 30`)
-    .all(channelId).reverse().map((r) => {
-      let rawBadges = [];
-      try { rawBadges = JSON.parse(r.badges || '[]'); } catch { rawBadges = []; }
-      // Normalize like the control room so known bots (e.g. the owner's
-      // Khamseh account) carry the bot badge in the dock too, even on
-      // rows stored before they were classified as bots.
-      const guest = directory.guestFields(r.username, { senderId: r.sender_id, ownerId: channelId, ownerSlug: ch.slug, knownStreamer: isKnownStreamer(r.sender_id, r.username) });
-      const badges = knownBots.normalizeBadges(rawBadges, {
-        channelId, senderId: r.sender_id, username: r.username, isTopChatter: !!topId && Number(r.sender_id) === Number(topId),
-        knownStreamer: guest.guest_streamer ? false : isKnownStreamer(r.sender_id, r.username),
-      }).filter((b) => !(guest.guest_streamer && b.type === 'broadcaster'));
-      return { id: r.id, username: r.username, color: r.color, badges, ...knownBots.kickLevelFields(badges), content: r.content, reply_to_id: r.reply_to_id || null, reply_to_username: r.reply_to_username || null, reply_to_content: r.reply_to_content || null, created_at: r.created_at,
-        // «استریمر مهمان» guest-streamer badge fields (owner excluded).
-        ...guest };
-    });
+  if(channelIdOfToken(token)!==channelId)return null;
+  const chat = chatRows(channelId,ch);
   const lastDonation = storedDonations
     ? donofa.collapseDonations(db.prepare('SELECT id, source, donor, amount, message, created_at, time_known, original_amount, currency, rate_toman, rate_source, rate_at, goal_id FROM donations WHERE channel_id = ? ORDER BY time_known DESC, created_at DESC, id DESC LIMIT 30').all(channelId))[0] || null
     : (pub?.donations?.[0] || null);
@@ -131,4 +151,4 @@ async function data(token) {
   };
 }
 
-module.exports = { rotate, status, ensureToken, storedToken, revoke, data, channelIdOfToken };
+module.exports = { rotate, status, ensureToken, storedToken, revoke, data, chatData, chatHandler, channelIdOfToken };

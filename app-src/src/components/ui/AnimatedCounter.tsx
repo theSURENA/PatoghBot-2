@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { animate } from 'animejs';
 import { formatFaNumber } from '../../utils/formatters';
+import { counterValueAt } from './counterValue';
 
 interface AnimatedCounterProps {
   value: number;
@@ -10,35 +10,48 @@ interface AnimatedCounterProps {
 
 export function AnimatedCounter({ value, suffix = '', className = '' }: AnimatedCounterProps) {
   const [display, setDisplay] = useState(value);
-  const prevRef = useRef(value);
+  const current = useRef(value);
 
   useEffect(() => {
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReduced) {
-      prevRef.current = value;
-      setDisplay(value);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = 0;
+    let lastPaint = -Infinity;
+    const publish = (next: number) => {
+      if (current.current === next) return;
+      current.current = next;
+      setDisplay(next);
+    };
+    const finish = () => {
+      cancelAnimationFrame(frame);
+      publish(value);
+    };
+    if (reduce.matches || document.hidden || !Number.isFinite(value) || !Number.isFinite(current.current)) {
+      publish(value);
       return;
     }
-
-    const state = { current: prevRef.current };
-    const anim = animate(state, {
-      current: value,
-      duration: 650,
-      ease: 'outExpo',
-      onUpdate: () => {
-        setDisplay(Math.round(state.current));
-      },
-      onComplete: () => {
-        prevRef.current = value;
-        setDisplay(value);
-      },
-    });
-
+    const from = current.current;
+    if (from === value) return;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      if (elapsed >= 650 || reduce.matches || document.hidden) { finish(); return; }
+      // A 30 Hz counter reads naturally even in narrow OBS panels; avoid
+      // scheduling a React render for every high-refresh display frame.
+      if (now - lastPaint >= 33) {
+        publish(counterValueAt(from, value, elapsed));
+        lastPaint = now;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    const stopIfHidden = () => { if (document.hidden) finish(); };
+    const stopIfReduced = () => { if (reduce.matches) finish(); };
+    frame = requestAnimationFrame(tick);
+    document.addEventListener('visibilitychange', stopIfHidden);
+    reduce.addEventListener('change', stopIfReduced);
     return () => {
-      anim.pause();
+      cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange', stopIfHidden);
+      reduce.removeEventListener('change', stopIfReduced);
     };
   }, [value]);
 

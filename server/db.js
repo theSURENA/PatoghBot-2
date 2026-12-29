@@ -408,6 +408,7 @@ for (const [table, col] of [
   ['chat_messages', 'reply_to_username TEXT'],
   ['chat_messages', 'reply_to_content TEXT'],
   ['chat_messages', 'flag_reason TEXT'],
+  ['chat_messages', 'widget_chat_public INTEGER NOT NULL DEFAULT 0'],
   ['users', 'watch_minutes INTEGER NOT NULL DEFAULT 0'],
   ['users', 'watch_progress_ms INTEGER NOT NULL DEFAULT 0'],
   ['users', 'experience INTEGER NOT NULL DEFAULT 0'],

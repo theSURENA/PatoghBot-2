@@ -49,7 +49,8 @@ test('تور اولین ورود و راهنمای هر بخش در UI هست', 
 });
 
 test('مینی‌پلیر، اضافه‌کنندهٔ آهنگ و حذف بج فالوور', () => {
-  assert.match(read('app-src/src/App.tsx'), /MiniPlayer/);
+  assert.match(read('app-src/src/App.tsx'), /DashboardFrame/);
+  assert.match(read('app-src/src/components/DashboardFrame.tsx'), /<SongPlayer><MiniPlayer/);
   assert.match(read('app-src/src/components/MiniPlayer.tsx'), /اضافه‌شده توسط/);
   assert.match(read('app-src/src/pages/SongsPage.tsx'), /normalizeBoard/);
   assert.doesNotMatch(read('app-src/src/components/chat/Badges.tsx'), /follower:/);
