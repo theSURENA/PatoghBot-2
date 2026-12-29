@@ -1,5 +1,6 @@
+import {simpleBars} from '../widget-flow/presets.mjs';
 export const instruments={
-  W05:{arcgoal:'درجه‌شمار هلالی',thread:'خط مینیمال',wavegoal:'گوی مایع',seeds:'انار دانه‌دانه',orbital:'مدار کامل',ridge:'موج ارتفاع'},
+  W05:{...Object.fromEntries(Object.entries(simpleBars).map(([k,[name]])=>[k,name])),arcgoal:'درجه‌شمار هلالی',thread:'خط مینیمال',wavegoal:'گوی مایع',seeds:'انار دانه‌دانه',orbital:'مدار کامل',ridge:'موج ارتفاع'},
   W17:{countface:'حلقهٔ زمان',splits:'کرنومتر مسابقه',digits:'عدد بدون قاب',flipdigits:'رقم ورقی',marathon:'وقت اضافه'},
   W18:{crawl:'نوار پیوسته',flipper:'نمایش نوبتی',poster:'فقط تصویر'},
   W23:{deckmix:'دیسک متحرک',vinyl:'موج مینیمال',tapeplayer:'کاست'},
@@ -30,6 +31,7 @@ export function instrument(kind,c,design) {
 }
 
 export const instrumentThemes=[
+  ...Object.entries(simpleBars).map(([key,[name,label,color]])=>[key,name,'W05','ساده',label,'12171E',color,color,'fade']),
   ['arcgoal','هلال','W05','مینیمال','درجه‌شمار نیم‌دایره بدون قاب','0A202B','63F9D0','9BDBFF','scale'],
   ['thread','خط نازک','W05','مینیمال','مسیر پیوسته با یک نشان متحرک','151421','FFE897','FFAC88','fade'],
   ['wavegoal','موج آب','W05','عناصر','سطح آب در گوی شیشه‌ای','061C36','6AE5FF','83B4FF','slide-up'],

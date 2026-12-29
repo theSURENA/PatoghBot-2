@@ -1,3 +1,4 @@
+import {beginFlow} from '../widget-flow/motion.mjs';
 import {hasEmotes} from '../widget-gaming/instruments.mjs';
 import {configure} from '../widget-gaming/stage.mjs';
 import {emblem} from '../widget-gaming/graphics.mjs';
@@ -67,14 +68,13 @@ function fit() {
   stage.style.transform =
     'translate(-50%,-50%) scale(' + scale + ') translate(' + offsetX + 'px,' + offsetY + 'px)';
   // Fit the resting layout, not a crest or a wave still moving into frame.
-  const alertMotion=kind==='W01' && stage.dataset.game;
-  if (alertMotion) stage.dataset.measuring='true';
+  const measuring=isChat()||kind==='W01' && stage.dataset.game;
+  if (measuring) stage.dataset.measuring='true';
   for (let size = textSize; size >= 10; size -= 2) {
     stage.style.fontSize = size + 'px';
     if (isChat() && size<=18) break;
     if (card.scrollHeight <= card.clientHeight + 1 && card.scrollWidth <= card.clientWidth + 1) break;
   }
-  if (alertMotion) delete stage.dataset.measuring;
   // With a tall queue, keep whole newest messages instead of clipping the newest line.
   if (kind==='W09'||kind==='W38') {
     const list=card.querySelector('.visual');
@@ -83,10 +83,11 @@ function fit() {
     while (list.childElementCount===1 && card.scrollHeight>card.clientHeight+1 && parseFloat(stage.style.fontSize)>10)
       stage.style.fontSize=(parseFloat(stage.style.fontSize)-1)+'px';
   }
+  if(measuring)delete stage.dataset.measuring;
 }
 function animate(enter) {
   const effect = enter ? config.animIn : config.animOut;
-  if (reduced || effect === 'none' || isChat() || kind==='W16') return;
+  if (reduced || kind.startsWith('W05') || effect === 'none' || isChat() || kind==='W16') return;
   if (stage.dataset.game && kind==='W01') {
     const duration=enter?Math.min(600,Math.max(250,420/config.animSpeed)):Math.min(450,Math.max(200,265/config.animSpeed));
     return card.animate(enter?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{duration});
@@ -128,6 +129,7 @@ function paint() {
   }
   const model = registry.get(kind).render(config, event, (text) => digits(text, config.numerals));
   stage.hidden = !config.enabled || (model.empty && (config.autoHideWhenEmpty || !config.showEmptyState));
+  const finish=isChat()&&beginFlow(stage,event,reduced);
   display.paint(
     kind,
     kind === 'scene' && config.theme === 'inherit' ? { ...config, theme: inherited } : config,
@@ -148,6 +150,7 @@ function paint() {
   if (kind === 'W23' && model.empty) sub.textContent = '';
   if (box) box.setText(model.subtitle);
   fit();
+  if(finish)finish();
   updatePulse();
   showStatus();
 }
@@ -165,7 +168,7 @@ function apply(input, enter) {
   const accent = resolve(c.accent, palette.accent);
   const design = artFor(kind,c.theme);
   reduced =
-    c.lightMode || (design?.gaming && c.layout.intensity==='static') ||
+    c.lightMode || ((design?.gaming || isChat()) && c.layout.intensity==='static') ||
     c.reducedMotion === 'on' ||
     (c.reducedMotion === 'auto' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   stage.className = [c.style, c.shadow, reduced ? 'static' : ''].join(' ');

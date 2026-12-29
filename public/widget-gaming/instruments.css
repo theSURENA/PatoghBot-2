@@ -16,28 +16,6 @@ main[data-tool]:not([data-tool=""]) #card{
 main[data-tool]:not([data-tool=""]) #card #copy{margin:0;padding:0;max-width:100%;width:auto}
 main[data-tool]:not([data-tool=""]) #card strong{color:inherit;line-height:1.28}
 main[data-tool]:not([data-tool=""]) #card #sub{opacity:1;line-height:1.33}
-main[data-tool]:not([data-tool=""])[data-kind^=W05] #card #copy{display:grid;grid-template-columns:minmax(0,1fr) 29%;gap:.06em .4em;align-items:center}
-main[data-tool]:not([data-tool=""])[data-kind^=W05] #card .visual{grid-area:1/2/3/3}
-main[data-tool]:not([data-tool=""])[data-kind^=W05] #card #sub{font-size:.67em}
-.instrument-meter{position:relative;margin:auto;isolation:isolate;width:3.24em;height:3.24em;--pie:conic-gradient(var(--accent) var(--fill),color-mix(in srgb,currentColor 36%,var(--surface)) 0)}
-[data-tool=orbital] .instrument-meter,[data-tool=arcgoal] .instrument-meter{border-radius:100%;background:var(--pie);mask:radial-gradient(closest-side,transparent 70%,#000 72%)}
-[data-tool=arcgoal] .instrument-meter{width:4.3em;height:2.3em;border-radius:4em 4em 0 0;background:conic-gradient(from -90deg at 50% 100%,var(--accent) calc(var(--fill) * .5),var(--tint) 0);mask:radial-gradient(ellipse at center bottom,transparent 52%,black 53%)}
-[data-tool=wavegoal] .instrument-meter{border-radius:50%;border:.08em solid var(--accent);background:var(--surface);overflow:hidden}
-[data-tool=wavegoal] .instrument-meter:after{content:'';position:absolute;inset:auto 0 0;height:var(--fill);background:linear-gradient(170deg,var(--accent),var(--second));border-radius:40% 35% 0 0/9% 7% 0 0;animation:water-up .52s ease-out;transform-origin:bottom}
-@keyframes water-up{from{transform:scaleY(.1)}}
-main:is([data-tool=thread],[data-tool=ridge])[data-kind^=W05] #card #copy{display:flex;flex-wrap:wrap;justify-content:space-between}
-main:is([data-tool=thread],[data-tool=ridge])[data-kind^=W05] .visual{flex-basis:100%;width:100%}
-:is([data-tool=thread],[data-tool=ridge]) .instrument-meter{width:98%;display:flex;direction:ltr;align-items:center;gap:.1em;height:1.1em}
-[data-tool=thread] .instrument-meter{height:.17em;border-radius:.5em;background:linear-gradient(90deg,var(--accent) var(--fill),var(--tint) 0);margin-block:.31em}
-[data-tool=thread] .instrument-meter:after{content:'';position:absolute;left:var(--fill);width:.52em;height:.52em;background:var(--accent);transform:translateX(-50%);border-radius:50%;box-shadow:0 0 0 .08em var(--surface)}
-.piece{border-radius:2em;flex:1;background:linear-gradient(to right,var(--accent) var(--portion),var(--tint) 0)}
-[data-tool=seeds] .instrument-meter{display:grid;grid-template-columns:repeat(5,1fr);direction:ltr;gap:.08em;border-radius:50%;padding:.42em;box-shadow:inset 0 0 0 .11em #f86675,inset 0 0 0 .21em #fdbd93;background:#46132e;width:3em;height:3em;margin-top:.32em}
-[data-tool=seeds] .instrument-meter:before{content:'';position:absolute;width:1.2em;height:.58em;top:-.41em;left:.88em;clip-path:polygon(0 0,35% 37%,52% 0,70% 37%,100% 0,80% 100%,20% 100%);background:#f86675}
-[data-tool=seeds] .piece{border-radius:60% 44% 65% 30%;background:radial-gradient(circle at 28% 28%,#fff6 0 9%,transparent 16%),linear-gradient(to right,var(--second) var(--portion),#ffffff1a 0)}
-[data-tool=seeds] .piece:nth-child(odd){transform:rotate(35deg)}
-[data-tool=seeds] .piece:is(:first-child,:nth-child(5),:nth-child(21),:last-child){scale:.65}
-main[data-kind^=W05]:not(.static) :is(.game-meter,.instrument-meter){animation:measure-in .32s ease-out}
-@keyframes measure-in{from{opacity:.3;translate:0 5px}}
 main[data-kind^=W17][data-tool]:not([data-tool=""]) #card #copy{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:.7em;justify-items:center}
 main[data-kind^=W17][data-tool]:not([data-tool=""]) #card #sub{
   font-size:2.12em;font-weight:850;line-height:1.29;font-variant-numeric:tabular-nums;letter-spacing:.025em;
@@ -127,8 +105,6 @@ main[data-tool=poster][data-replace=custom] #card>.own-art{position:static;opaci
 main[data-replace=off][data-kind=W23] #card::before{display:none!important}
 main[data-tool=board] .grid .cross{color:var(--accent)}
 main[data-tool=board] .grid .nought{color:var(--second)}
-main[data-game]:not([data-game=""])[data-kind^=W05] .game-meter{max-height:2.75em}
-main[data-game]:not([data-game=""])[data-kind^=W05] #card{padding-block:.6em}
 main[data-game]:not([data-game=""])[data-power=cinematic] .chat-line[data-arrived] .chat-author{animation:promote .48s ease-out}
 main[data-tool]:not([data-tool=""]) #card #copy .visual:empty{display:none}
 .guess-row{display:flex;gap:.27em;justify-content:center;margin-block:.6em}
@@ -156,20 +132,5 @@ main[data-tool=marathon] #card #copy:after{content:'';height:.16em;display:block
 main[data-tool=marathon] .time-face{direction:ltr}
 main[data-tool=splits] #card #sub{border-bottom:.075em solid var(--accent)}
 main[data-tool=splits] #card strong:before{content:'';display:inline-block;width:1.7em;height:.53em;margin-inline-end:.53em;background:repeating-linear-gradient(115deg,var(--accent) 0 .19em,transparent .19em .29em)}
-main[data-kind=W05][data-game=zone] #card,main[data-game=solar][data-kind^=W05] #card{border-radius:4em 1em 1em 4em}
-main[data-kind^=W05]:is([data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card{
-  background:transparent!important;text-shadow:0 0 .12em var(--surface),0 1px .2em var(--surface),0 -1px .15em var(--surface);box-shadow:none;clip-path:none;
-}
-main[data-kind^=W05]:is([data-game=lab],[data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card #copy{
-  display:flex;flex-wrap:wrap;justify-content:space-between;gap:.05em .5em;
-}
-main[data-kind^=W05]:is([data-game=lab],[data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card .visual{width:100%}
-main[data-kind^=W05]:is([data-game=lab],[data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card .game-meter{height:.91em;background:var(--surface);border-radius:1em}
-main[data-game]:not([data-game=""])[data-kind^=W05] #card .game-meter.dial{max-height:2.8em}
 main[data-kind=W18] .own-art{flex-shrink:1}
-
 main[data-measuring] #card .mark,main[data-measuring] #card .mark *{transform:none!important;scale:none!important}
-main[data-kind^=W05][data-game=lab][data-tool=""] #card{
-  border-radius:1.55em .24em 1.55em .24em;
-  background:var(--face);box-shadow:inset .18em 0 var(--a);text-shadow:none
-}
