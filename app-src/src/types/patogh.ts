@@ -179,7 +179,9 @@ export type StagePosition =
   | 'bottom-center'
   | 'bottom-left';
 
-export type StageAnimation = 'fade' | 'slide' | 'pop' | 'glass-bloom';
+export type StageAnimation = 'fade' | 'slide' | 'pop' | 'bounce' | 'none' | 'glass-bloom';
+export type RedeemMediaSource = { kind: 'builtin' | 'url' | 'upload'; value: string };
+export type RedeemTextStyle = { font_size?: number; color?: string; outline_color?: string; outline_width?: number; bg?: string };
 
 export interface ActionStep {
   original?: Record<string, any>;
@@ -193,6 +195,13 @@ export interface ActionStep {
   position: StagePosition;
   scalePercent: number;
   animation: StageAnimation;
+  animationOut?: Exclude<StageAnimation, 'glass-bloom'>;
+  source?: RedeemMediaSource;
+  volume?: number;
+  size?: 'sm' | 'md' | 'lg' | 'full';
+  style?: RedeemTextStyle;
+  // Only for the offline demo, never sent to the server.
+  previewUrl?: string;
 }
 
 export interface ChannelPointReward {
@@ -204,6 +213,8 @@ export interface ChannelPointReward {
   enabled: boolean;
   description: string;
   steps: ActionStep[];
+  actionTrigger?: 'arrival' | 'accept';
+  actionGapMs?: number;
   // false = created in Kick's own dashboard; Kick refuses edits via API.
   canManage?: boolean | null;
   migratedToId?: string | null;

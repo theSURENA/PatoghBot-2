@@ -1,6 +1,6 @@
 import { RedeemSource } from '../components/RedeemSource';
 import React, { useEffect, useState } from 'react';
-import { Check, CopyPlus, Flame, Lock, Mic, Music2, Pencil, Plus, Sparkles, Trash2, X, Zap } from 'lucide-react';
+import { Check, CopyPlus, Flame, Lock, Mic, Music2, Pencil, Plus, Sparkles, Trash2, X, Zap, Search, Volume2, Layers, CircleCheck } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
 import type { ChannelPointReward } from '../types/patogh';
 import { formatFaNumber } from '../utils/formatters';
@@ -30,7 +30,7 @@ function IconPicker({ value, onChange, disabled }: {
   onChange: (key: ChannelPointReward['iconKey']) => void;
   disabled?: boolean;
 }) {
-  return <div className="pb-segmented max-w-full" role="radiogroup" aria-label="نشان کارت در پاتوق">
+  return <div className="pb-segmented max-w-full flex-wrap" role="radiogroup" aria-label="نشان کارت در پاتوق">
     {(Object.keys(REWARD_ICONS) as Array<ChannelPointReward['iconKey']>).map((key) => {
       const Icon = REWARD_ICONS[key];
       const active = value === key;
@@ -86,14 +86,20 @@ export function ChannelPointsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedIdRef]);
 
+  const [query,setQuery]=useState('');
+  const [filter,setFilter]=useState<'all'|'enabled'|'disabled'|'locked'>('all');
+  const filtered=channelRewards.filter(r=>(r.title+' '+r.description).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()) && (filter==='all'||filter==='enabled'&&r.enabled||filter==='disabled'&&!r.enabled||filter==='locked'&&r.canManage===false));
+  const [uploading,setUploading]=useState(false);
+  const [chainOptions,setChainOptions]=useState<Record<string,{trigger:'arrival'|'accept';gap_ms:number}>>({});
+  const options=selectedReward ? chainOptions[selectedReward.id] ?? {trigger:selectedReward.actionTrigger??'arrival',gap_ms:selectedReward.actionGapMs??800} : {trigger:'arrival' as const,gap_ms:800};
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState(false);
   useEffect(() => {
     if (!editing) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setEditing(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !uploading) setEditing(false); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editing]);
+  }, [editing,uploading]);
   const [saving, setSaving] = useState(false);
   const [drafts, setDrafts] = useState<Record<string,ChannelPointReward['steps']>>({});
   const handleCreate = async (e: React.FormEvent) => {
@@ -162,10 +168,15 @@ export function ChannelPointsPage() {
 
   return (
     <div className="space-y-5">
-      <RedeemSource reward={selectedReward?.id}/>
+
       {!session.isDemo && rewardError && <SurfaceState kind="error" title={rewardError} />}
       <div className="space-y-2">
-        <p className="pb-intro">هزینه از چنل‌پوینت بیننده کم می‌شود و چیزی که روی استریم دیده می‌شود را زنجیرهٔ اکشن هر پاداش تعیین می‌کند؛ روی «ویرایش» هر ردیف بزنید تا مشخصات و زنجیره‌اش باز شود.</p>
+        <GlassCard className="space-y-4">
+          <div className="flex flex-wrap justify-between items-center gap-3"><div className="space-y-1"><h2 className="text-xl font-bold">ایستگاه پاداش‌های استریم</h2><p className="pb-intro">صدا، تصویر، ویدیو و پیام را برای هر پاداش تنظیم و بدون مصرف امتیاز آزمایش کنید.</p></div><StatusBadge tone="accent">چنل‌پوینت</StatusBadge></div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            {[[Layers,'همه پاداش‌ها',channelRewards.length],[CircleCheck,'فعال',channelRewards.filter(r=>r.enabled).length],[Volume2,'دارای اکشن',channelRewards.filter(r=>r.steps.some(s=>s.enabled!==false)).length]].map(([Icon,label,count])=>{const Glyph=Icon as typeof Layers;return <div key={String(label)} className="glass-panel p-3 min-w-0"><Glyph className="w-4 h-4 text-[var(--accent-ink)]"/><strong className="block text-2xl tabular-nums mt-1">{formatFaNumber(Number(count))}</strong><span className="text-xs text-[var(--text-secondary)]">{String(label)}</span></div>})}
+          </div>
+        </GlassCard>
         <details className="glass-panel px-4 py-3 text-sm leading-7 text-[var(--text-secondary)]">
           <summary className="cursor-pointer font-bold text-[var(--text-primary)]">نشان کارت و جایزه‌های قفل‌شده یعنی چه؟</summary>
           <p className="pt-2">نشان روی هر ردیف (ستاره‌های درخشان، آتش، موسیقی، میکروفون، رعد) فقط برای پیدا کردن سریع پاداش در پاتوق است و روی هزینه یا پخش اثری ندارد. جایزه‌هایی که Kick اجازه‌ی تغییر مشخصاتشان را به پاتوق نمی‌دهد برچسب «قفل‌شده از طرف Kick» دارند؛ زنجیره‌ی اکشنشان اینجا قابل ویرایش است و می‌توانید نسخه‌ی پاتوقی‌شان را بسازید.</p>
@@ -184,7 +195,7 @@ export function ChannelPointsPage() {
             <h2><Plus className="w-4 h-4" />ساخت پاداش چنل‌پوینت</h2>
           </div>
           <form onSubmit={handleCreate} className="space-y-3 text-xs">
-            <input
+            <label className="block text-[var(--text-secondary)]">نام پاداش<input
               type="text"
               maxLength={50}
               disabled={isModerator}
@@ -192,8 +203,8 @@ export function ChannelPointsPage() {
               onChange={(e) => setTitle(e.target.value)}
               placeholder="نام پاداش (مثلاً تغییر نور استریم)"
               className="glass-input w-full min-h-[38px] px-3.5 py-2 text-xs sm:text-sm"
-            />
-            <input
+            /></label>
+            <label className="block text-[var(--text-secondary)]">توضیح برای بیننده<input
               type="text"
               maxLength={200}
               disabled={isModerator}
@@ -201,16 +212,16 @@ export function ChannelPointsPage() {
               onChange={(e) => setDesc(e.target.value)}
               placeholder="توضیح کوتاه برای بیننده"
               className="glass-input w-full min-h-[38px] px-3.5 py-2"
-            />
+            /></label>
             <div className="grid grid-cols-2 gap-2">
-              <input
+              <label className="col-span-2 block text-[var(--text-secondary)]">هزینهٔ پاداش<input
                 type="number"
-                min={1}
+                disabled={isModerator} min={1}
                 value={cost}
                 onChange={(e) => setCost(Number(e.target.value) || 500)}
                 placeholder="هزینه"
                 className="glass-input w-full min-h-[38px] px-2.5 py-2 tabular-nums"
-              />
+              /></label>
               <div className="col-span-2 space-y-1.5">
                 <span className="block text-[11px] text-[var(--text-muted)]">نشان کارت در پاتوق (فقط برای شناسایی سریع)</span>
                 <IconPicker value={iconKey} onChange={setIconKey} disabled={isModerator} />
@@ -230,8 +241,12 @@ export function ChannelPointsPage() {
             <h2>پاداش‌های چنل‌پوینت کانال</h2>
             <StatusBadge tone="accent">{formatFaNumber(channelRewards.length)} پاداش</StatusBadge>
           </div>
+          <div className="flex flex-wrap gap-2 items-center">
+            <label className="flex items-center gap-2 glass-panel px-3 py-1 flex-1 min-w-[180px]"><Search className="w-4 h-4 text-[var(--text-muted)]"/><input aria-label="جستجوی پاداش" className="glass-input w-full px-2 py-2" value={query} onChange={e=>setQuery(e.target.value)} placeholder="جستجوی نام یا توضیح پاداش"/></label>
+            <select aria-label="فیلتر پاداش" className="glass-input px-3 py-2" value={filter} onChange={e=>setFilter(e.target.value as typeof filter)}><option value="all">همه</option><option value="enabled">فعال</option><option value="disabled">غیرفعال</option><option value="locked">قفل‌شده</option></select>
+          </div>
           <div className="space-y-2">
-            {channelRewards.map((rw) => {
+            {filtered.map((rw) => {
               const Icon = REWARD_ICONS[rw.iconKey] ?? Flame;
               const isSelected = rw.id === selectedReward?.id;
               return (
@@ -267,17 +282,18 @@ export function ChannelPointsPage() {
                 </div>
               );
             })}
-            {!channelRewards.length && <SurfaceState compact title="هنوز پاداشی نیست." >از فرم کنار، اولین پاداش را بسازید.</SurfaceState>}
+            {!filtered.length && <SurfaceState compact title={channelRewards.length?"پاداش منطبق پیدا نشد.":"هنوز پاداشی نیست."}>{channelRewards.length?"فیلتر یا عبارت جستجو را تغییر دهید.":"از فرم کنار، اولین پاداش را بسازید."}</SurfaceState>}
           </div>
         </GlassCard>
       </div>
 
+      <RedeemSource reward={selectedReward?.id}/>
       {/* Reward editor popup: metadata + action chain */}
       {selectedReward && editing && (
         <div className="fixed inset-0 z-50 grid place-items-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm"
           role="dialog" aria-modal="true" aria-label={`ویرایش پاداش ${selectedReward.title}`}
-          onClick={() => setEditing(false)}>
-        <div className="w-full max-w-5xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl"
+          onClick={() => {if(!uploading)setEditing(false)}}>
+        <div className="w-full max-w-6xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl"
           onClick={(e) => e.stopPropagation()}>
         <GlassCard className="space-y-5">
           <form
@@ -287,11 +303,11 @@ export function ChannelPointsPage() {
             <div className="pb-card-head">
               <h3><Pencil className="w-4 h-4" />ویرایش مشخصات پاداش «{selectedReward.title}»</h3>
               <span className="inline-flex flex-wrap gap-2">
-              <GlassButton type="button" onClick={() => setEditing(false)}>
+              <GlassButton type="button" onClick={() => {if(!uploading)setEditing(false)}}>
                 <X className="w-3.5 h-3.5" /> بستن
               </GlassButton>
               <button
-                type="button" className="pb-btn-danger" disabled={isModerator || selectedReward.canManage === false || saving}
+                type="button" className="pb-btn-danger" disabled={isModerator || selectedReward.canManage === false || saving || uploading}
                 onClick={() => { if (confirm("این پاداش و زنجیرهٔ آن حذف شود؟")) deleteChannelReward(selectedReward.id); }}
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -384,29 +400,35 @@ export function ChannelPointsPage() {
             </div>
 
             <fieldset disabled={saving}>
+              <div className="glass-panel p-3 mb-4 grid sm:grid-cols-2 gap-3 text-xs">
+                <label>زمان شروع اکشن<select className="glass-input w-full p-2" aria-label="زمان شروع اکشن" value={options.trigger} onChange={e=>setChainOptions(prev=>({...prev,[selectedReward.id]:{...options,trigger:e.target.value as 'arrival'|'accept'}}))}><option value="arrival">به محض دریافت ریدیم</option><option value="accept">بعد از تأیید ریدیم</option></select></label>
+                <label>فاصلهٔ بین دو ریدیم: {formatFaNumber(options.gap_ms/1000)} ثانیه<input aria-label="فاصله بین دو ریدیم" type="range" min={0} max={10000} step={200} value={options.gap_ms} onChange={e=>setChainOptions(prev=>({...prev,[selectedReward.id]:{...options,gap_ms:Number(e.target.value)}}))} className="w-full accent-[var(--accent-ink)]"/></label>
+              </div>
               <ActionChainEditor key={selectedReward.id}
                 steps={drafts[selectedReward.id] ?? selectedReward.steps}
                 onChange={next => setDrafts(prev => ({...prev,[selectedReward.id]:next}))}
+                onUploadBusy={setUploading}
+                sampleVars={{"{user}":"بینندهٔ نمونه","{name}":"بینندهٔ نمونه","{reward}":editTitle || selectedReward.title,"{input}":"درخواست نمونه","{cost}":String(editCost),"{amount}":String(editCost),"{message}":"درخواست نمونه"}}
               />
-              {drafts[selectedReward.id] && <div className="mt-3 flex items-center flex-wrap gap-3 text-xs">
+              {(drafts[selectedReward.id]||chainOptions[selectedReward.id]) && <div className="sticky bottom-0 z-10 mt-3 flex items-center flex-wrap gap-3 text-xs glass-panel p-3" style={{background:"var(--ob-card, #141617)"}}>
                 <span role="status">{saving ? 'در حال تأیید' : 'تغییر ذخیره‌نشده'}</span>
-                <AmberButton onClick={async () => {
+                <AmberButton disabled={uploading||saving} aria-busy={saving} onClick={async () => {
                   const id=selectedReward.id;
-                  const draft=drafts[id];
+                  const draft=drafts[id] ?? selectedReward.steps;
                   setSaving(true);
-                  const ok=await updateChannelRewardSteps(id,draft);
+                  const ok=await updateChannelRewardSteps(id,draft,options);
                   setSaving(false);
-                  if(ok) setDrafts(prev => {
-                    if(prev[id]!==draft) return prev;
+                  if(ok) { setChainOptions(prev=>{const next={...prev};delete next[id];return next;});setDrafts(prev => {
+                    if(prev[id]&&prev[id]!==draft) return prev;
                     const next={...prev}; delete next[id]; return next;
-                  });
+                  }); }
                 }}>ذخیره زنجیره</AmberButton>
-                <GlassButton onClick={() => setDrafts(prev=>{const next={...prev};delete next[selectedReward.id];return next;})}>لغو تغییرات</GlassButton>
+                <GlassButton disabled={uploading||saving} onClick={() => {setDrafts(prev=>{const next={...prev};delete next[selectedReward.id];return next;});setChainOptions(prev=>{const next={...prev};delete next[selectedReward.id];return next;})}}>لغو تغییرات</GlassButton>
               </div>}
             </fieldset>
           </div>
           <div className="flex justify-end">
-            <GlassButton type="button" onClick={() => setEditing(false)}>بستن پنجره</GlassButton>
+            <GlassButton type="button" onClick={() => {if(!uploading)setEditing(false)}}>بستن پنجره</GlassButton>
           </div>
         </GlassCard>
         </div>

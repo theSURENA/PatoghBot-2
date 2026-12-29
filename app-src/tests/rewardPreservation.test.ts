@@ -8,3 +8,14 @@ test('editing an old step retains uploaded media, timing, styling and disabled s
   for(const [key,value] of Object.entries(step)) assert.deepEqual(result[key],value);
   assert.equal(result.title,'عنوان');
 });
+test('new local media, dynamics and text styling survive canonical mapping',()=>{
+  const stepped={type:'sound',id:'local-audio',source:{kind:'upload',value:'b'.repeat(32)},volume:.5,duration_ms:8200,delay_ms:1500,animation_in:'none',animation_out:'none',size:'lg'};
+  const [editor]=serverStepsToSpa({steps:[stepped]});
+  const [result]=spaStepsToServer([{...editor,volume:.15,durationSec:7,animationOut:'fade'}]);
+  assert.deepEqual(result.source,stepped.source);
+  assert.equal(result.volume,.15);
+  assert.equal(result.duration_ms,7000);
+  assert.equal(result.animation_out,'fade');
+  assert.equal(result.size,'lg');
+  assert.equal(result.animation_in,'none');
+});

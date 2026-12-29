@@ -72,7 +72,7 @@ async function performRequest<T>(
   options: RequestInit = {}
 ): Promise<ApiResult<T>> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.body instanceof Blob ? 180000 : 20000);
+  const timer = setTimeout(() => controller.abort(), options.body instanceof Blob || path === '/api/channel-points/media' ? 180000 : 20000);
 
   try {
     const hasBody = options.body !== undefined && options.body !== null;
@@ -164,7 +164,7 @@ export const patoghApi = {
   updateChannelReward: (id: string, payload: Record<string, unknown>) => requestApi<any>(`/api/channel-points/rewards/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   deleteChannelReward: (id: string) => requestApi<any>(`/api/channel-points/rewards/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   migrateChannelReward: (id: string, force = false) => requestApi<any>(`/api/channel-points/rewards/${encodeURIComponent(id)}/migrate`, { method: 'POST', body: JSON.stringify({ force }) }),
-  putChannelRewardActions: (id: string, steps: unknown[]) => requestApi<any>(`/api/channel-points/rewards/${encodeURIComponent(id)}/actions`, { method: 'PUT', body: JSON.stringify({ steps }) }),
+  putChannelRewardActions: (id: string, steps: unknown[], options?: {trigger?: 'arrival' | 'accept'; gap_ms?: number}) => requestApi<any>(`/api/channel-points/rewards/${encodeURIComponent(id)}/actions`, { method: 'PUT', body: JSON.stringify({ steps, ...options }) }),
   createGifRule: (payload: Record<string, unknown>) => requestApi<any>('/api/donation-gif/rules', { method: 'POST', body: JSON.stringify(payload) }),
   updateGifRule: (id: string, payload: Record<string, unknown>) => requestApi<any>(`/api/donation-gif/rules/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
   deleteGifRule: (id: string) => requestApi<any>(`/api/donation-gif/rules/${encodeURIComponent(id)}`, { method: 'DELETE' }),

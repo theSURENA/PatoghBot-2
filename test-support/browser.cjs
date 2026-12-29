@@ -1233,6 +1233,8 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   t.after(()=>points._setApiForTest(null));
   const app=express();
   app.get('/api/overlay/redeems',source.serve);
+  app.get('/api/redeem-media/:id',(req,res)=>{const media=actions.mediaById(req.params.id);if(!media)return res.sendStatus(404);res.type(media.mime).send(media.data)});
+  app.use('/api/channel-points/media',express.json({limit:'12mb'}));
   app.use(express.json());
   app.use('/api',(req,res,next)=>{
     if(req.path.startsWith('/channel-points'))return next();
@@ -1250,6 +1252,7 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   const page=await (await browser.newContext()).newPage();
   page.setDefaultTimeout(6500);
   await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await page.addInitScript(()=>{const Native=window.Audio;window.Audio=function(...args){const a=new Native(...args);window.__cpAudio=a;return a}});
   await page.context().route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   await page.goto(origin+'/#/channel-points');
   const wait=async(method,suffix,button)=>{
@@ -1260,7 +1263,7 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   const edit=page.getByRole('button',{name:'ویرایش',exact:true});
   const close=page.getByRole('button',{name:'بستن پنجره',exact:true});
   await edit.click();
-  await page.locator('input[value="قدیمی"]').fill('ویرایش');
+  await page.locator('input[maxlength="50"][value="قدیمی"]').fill('ویرایش');
   await wait('PATCH','/old',page.getByText('ذخیره مشخصات ریوارد'));
   await close.click();
   await wait('PATCH','/old',page.getByRole('switch',{name:'وضعیت ویرایش'}));
@@ -1271,6 +1274,7 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   await page.reload();
   await edit.click();
   await page.locator('fieldset input[value="پیام تازه {reward}"]').waitFor();
+  if(process.env.PATOGH_CP_TEXT_SCREENSHOT){await page.getByRole('button',{name:'تست همین اکشن'}).click();await page.locator('.cp-preview-stage .redeem-text').waitFor();await page.screenshot({path:process.env.PATOGH_CP_TEXT_SCREENSHOT});await page.getByRole('button',{name:'توقف پخش'}).click();}
   await close.click();
   assert.equal(await page.getByRole('switch',{name:'وضعیت ویرایش'}).getAttribute('aria-checked'),'false');
   await wait('PATCH','/old',page.getByRole('switch',{name:'وضعیت ویرایش'}));
@@ -1280,6 +1284,48 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   await ready;
   actions.runForRedemption(id,{id:'local-redemption',reward_id:'old',reward_title:'ویرایش'});
   await output.locator('#redeemStage .redeem-text').filter({hasText:'پیام تازه ویرایش'}).waitFor({timeout:7000});
+  // Upload an original, tiny inert PNG through the real authenticated API
+  // and use the exact OBS renderer in the draft preview.
+  await edit.click();
+  await page.getByRole('button',{name:'تصویر / گیف',exact:true}).click();
+  await page.getByRole('button',{name:'فایل از دستگاه',exact:true}).click();
+  const upload=page.waitForResponse(r=>r.url().endsWith('/channel-points/media')&&r.request().method()==='POST');
+  const file=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0+0AAAAASUVORK5CYII=','base64');
+  await page.locator('input[type=file]').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:file});
+  const response=await upload;assert.equal(response.status(),200);
+  const media=(await response.json()).media;
+  await page.getByText('فایل آماده است؛ زنجیره را ذخیره کنید.').waitFor();
+  await page.getByRole('button',{name:'صحنه آزمایشی',exact:true}).click();
+  assert.equal(await page.locator('.cp-preview-box').evaluate(el=>getComputedStyle(el).position),'relative');
+  await page.getByRole('button',{name:'تست همین اکشن'}).click();
+  await page.locator('.cp-preview-stage img').waitFor();
+  await page.waitForFunction(()=>document.querySelector('.cp-preview-stage img')?.naturalWidth>0);
+  if(process.env.PATOGH_CP_SCREENSHOT)await page.screenshot({path:process.env.PATOGH_CP_SCREENSHOT});
+  assert.ok(await page.locator('.cp-preview-stage img').getAttribute('src')=== '/api/redeem-media/'+media.id);
+  await page.getByRole('button',{name:'توقف پخش'}).click();
+  assert.equal(await page.locator('.cp-preview-stage img').count(),0);
+  await page.getByRole('button',{name:'پخش صدا',exact:true}).click();
+  await page.getByRole('button',{name:'فایل از دستگاه',exact:true}).click();
+  const voiceUpload=page.waitForResponse(r=>r.url().endsWith('/channel-points/media')&&r.request().method()==='POST');
+  // Valid original 4-second silent PCM WAV; no external media or copyrighted audio.
+  const pcm=Buffer.alloc(8000*2*4), wav=Buffer.alloc(44+pcm.length);
+  wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);
+  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
+  wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);
+  wav.write('data',36);wav.writeUInt32LE(pcm.length,40);pcm.copy(wav,44);
+  await page.locator('input[type=file]').setInputFiles({name:'fixture-voice.wav',mimeType:'audio/wav',buffer:wav});
+  const voice=(await (await voiceUpload).json()).media;
+  await page.getByText('فایل آماده است؛ زنجیره را ذخیره کنید.').waitFor();
+  await page.getByRole('button',{name:'تست همین اکشن'}).click();
+  await page.waitForFunction(()=>window.__cpAudio?.readyState>=2&&!window.__cpAudio.paused);
+  assert.ok((await page.evaluate(()=>window.__cpAudio.src)).endsWith('/api/redeem-media/'+voice.id));
+  await page.getByRole('button',{name:'توقف پخش'}).click();
+  await page.waitForFunction(()=>window.__cpAudio.paused);
+  await wait('PUT','/old/actions',page.getByText('ذخیره زنجیره'));
+  await page.getByText('ذخیره زنجیره').waitFor({state:'hidden'});
+  await page.reload();await edit.click();
+  const cfg=actions.getAction(id,'old');assert.equal(cfg.steps[1].source.kind,'upload');assert.equal(cfg.steps[1].source.value,media.id);assert.equal(cfg.steps[2].source.value,voice.id);
+  await close.click();
   await page.getByPlaceholder(/نام پاداش/).fill('دوم');
   await wait('POST','',page.getByText('افزودن پاداش جدید'));
   await page.getByText('ویرایش مشخصات پاداش «دوم»').waitFor();

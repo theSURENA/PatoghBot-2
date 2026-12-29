@@ -212,7 +212,7 @@ interface PatoghContextValue {
   deleteChannelReward: (id: string) => void;
   migrateChannelReward: (id: string, force?: boolean) => Promise<string>;
   toggleChannelReward: (id: string) => void;
-  updateChannelRewardSteps: (id: string, steps: ActionStep[]) => Promise<boolean>;
+  updateChannelRewardSteps: (id: string, steps: ActionStep[], options?: {trigger: 'arrival' | 'accept'; gap_ms: number}) => Promise<boolean>;
 
   gifTiers: GifDonationTier[];
   addGifTier: (title: string, minAmount: number, maxAmount?: number | null) => Promise<boolean>;
@@ -970,6 +970,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           id: String(r.id), title: r.title || '', iconKey: (['flame', 'music', 'sparkles', 'mic', 'zap'].includes(r.icon_key) ? r.icon_key : 'sparkles'), cost: r.cost || 0,
           cooldownSec: r.cooldown_sec || 0, enabled: r.enabled !== false,
           description: r.description || '', canManage: r.can_manage ?? null, migratedToId: r.migrated_to_id ?? null,
+          actionTrigger: cpRes.data?.actions?.[String(r.id)]?.trigger || 'arrival',
+          actionGapMs: cpRes.data?.actions?.[String(r.id)]?.gap_ms ?? 800,
           steps: serverStepsToSpa(cpRes.data?.actions?.[String(r.id)]) })));
         const rules = gifRes.data?.rules || gifRes.data?.items || [];
         if (Array.isArray(rules)) setGifTiers(rules.map(gifFromServer));
@@ -1714,15 +1716,16 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   }, [gameAction, session.isDemo, showToast]);
 
   const stepsSaveRef = useRef(new Set<string>());
-  const persistChain = useCallback(async (id: string, steps: ActionStep[]) => {
+  const persistChain = useCallback(async (id: string, steps: ActionStep[], options?: {trigger: 'arrival' | 'accept'; gap_ms: number}) => {
     if (session.isDemo) return steps;
     if (stepsSaveRef.current.has(id)) return null;
     stepsSaveRef.current.add(id);
     try {
-      const saved = await patoghApi.putChannelRewardActions(id, spaStepsToServer(steps));
+      const saved = await patoghApi.putChannelRewardActions(id, spaStepsToServer(steps), options);
       if (!saved.ok) throw Error(saved.error);
       const read = await requestApi<any>('/api/channel-points/rewards/'+encodeURIComponent(id)+'/actions',{cache:'no-store'});
-      if (!read.ok || !read.data || JSON.stringify(saved.data?.action?.steps)!==JSON.stringify(read.data.action?.steps ?? []))
+      if (!read.ok || !read.data || JSON.stringify(saved.data?.action?.steps)!==JSON.stringify(read.data.action?.steps ?? []) ||
+          (options && steps.length > 0 && (read.data.action?.trigger !== options.trigger || read.data.action?.gap_ms !== options.gap_ms)))
         throw Error(read.error || 'بازخوانی زنجیره با ذخیره مطابقت ندارد.');
       return serverStepsToSpa(read.data.action);
     } catch (error) {
@@ -1865,10 +1868,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }
   }, [channelRewards, realCall]);
 
-  const updateChannelRewardSteps = useCallback(async (id: string, steps: ActionStep[]) => {
-    const checked = await persistChain(id, steps);
+  const updateChannelRewardSteps = useCallback(async (id: string, steps: ActionStep[], options?: {trigger: 'arrival' | 'accept'; gap_ms: number}) => {
+    const checked = await persistChain(id, steps, options);
     if (!checked || activeRevision.current!==revision) return false;
-    setChannelRewards(prev => prev.map(r => r.id===id ? {...r,steps:checked} : r));
+    setChannelRewards(prev => prev.map(r => r.id===id ? {...r,steps:checked, ...(options ? {actionTrigger: options.trigger, actionGapMs: options.gap_ms} : {})} : r));
     if (!session.isDemo) showToast('زنجیره پس از ذخیره بازخوانی و تأیید شد.', 'success');
     return true;
   }, [persistChain, revision, session.isDemo, showToast]);

@@ -21,10 +21,14 @@ export function spaStepsToServer(steps: ActionStep[]) {
       duration_ms: Math.round((st.durationSec || 4) * 1000),
       position: SERVER_POS[st.position] || 'center',
       animation_in: st.animation === 'glass-bloom' ? (st.original?.animation_in || 'pop') : st.animation,
-      animation_out: st.original?.animation_out || 'fade',
+      animation_out: st.animationOut ?? st.original?.animation_out ?? 'fade',
+      ...(st.volume !== undefined ? { volume: st.volume } : {}),
+      ...(st.size !== undefined ? { size: st.size } : {}),
+      ...(st.style !== undefined ? { style: st.style } : {}),
     };
     if (['text', 'tts', 'chat'].includes(type)) base.template = st.content;
     else if (type === 'webhook') base.url = st.content;
+    else if (st.source) base.source = st.source;
     else if (st.original?.source?.value === st.content) base.source = st.original.source;
     else if (type === 'sound' && !/^https:\/\//.test(st.content || '')) {
       base.source = { kind: 'builtin', value: st.content };
@@ -44,6 +48,7 @@ export function serverStepsToSpa(action: any): ActionStep[] {
     durationSec: (st.duration_ms || 4000) / 1000,
     position: SPA_POS[st.position] || 'center',
     scalePercent: 100,
-    animation: (['fade','slide','pop'].includes(st.animation_in) ? st.animation_in : 'glass-bloom') as ActionStep['animation'],
+    animation: (['fade','slide','pop','bounce','none'].includes(st.animation_in) ? st.animation_in : 'glass-bloom') as ActionStep['animation'],
+    animationOut: st.animation_out, source: st.source ?? undefined, volume: st.volume, size: st.size, style: st.style,
   }));
 }

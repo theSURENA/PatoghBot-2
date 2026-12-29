@@ -1,0 +1,33 @@
+/* Batch 11: redeem action overlay + preview stage (shared classes). */
+.redeem-stage{position:relative;width:100%;height:100%;overflow:hidden}
+.redeem-layer{position:absolute;inset:0;display:flex;padding:4%;pointer-events:none}
+.redeem-text{max-width:92%;padding:.35em .7em;border-radius:18px;font-weight:900;line-height:1.5;text-align:center;overflow-wrap:anywhere;font-family:Vazirmatn,"Geeza Pro","SF Arabic",Tahoma,system-ui,sans-serif}
+.redeem-media{border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.5);object-fit:contain}
+.redeem-anim-fade{animation:redeem-fade .35s ease both}
+.redeem-anim-slide{animation:redeem-slide .4s cubic-bezier(.16,1,.3,1) both}
+.redeem-anim-pop{animation:redeem-pop .42s cubic-bezier(.34,1.56,.64,1) both}
+.redeem-anim-bounce{animation:redeem-bounce .6s cubic-bezier(.28,.84,.42,1) both}
+.redeem-anim-out-fade{animation:redeem-fade-out .32s ease both}
+.redeem-anim-out-slide{animation:redeem-slide-out .32s ease both}
+.redeem-anim-out-pop{animation:redeem-pop-out .32s ease both}
+.redeem-anim-out-bounce{animation:redeem-fade-out .32s ease both}
+@keyframes redeem-fade{from{opacity:0}to{opacity:1}}
+@keyframes redeem-slide{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
+@keyframes redeem-pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+@keyframes redeem-bounce{0%{opacity:0;transform:translateY(-70px)}55%{opacity:1;transform:translateY(10px)}75%{transform:translateY(-6px)}100%{transform:none}}
+@keyframes redeem-fade-out{to{opacity:0}}
+@keyframes redeem-slide-out{to{opacity:0;transform:translateY(36px)}}
+@keyframes redeem-pop-out{to{opacity:0;transform:scale(.78)}}
+@media (prefers-reduced-motion: reduce){.redeem-layer *{animation:none!important}}
+
+.cp-preview-box{position:relative;aspect-ratio:16/9;overflow:hidden;border:1px solid var(--border-strong);border-radius:16px;isolation:isolate;direction:ltr;pointer-events:none}
+.cp-preview-dark{background:#12171a}.cp-preview-light{background:#e2e8e5}
+.cp-preview-transparent{background-color:#494d4c;background-image:conic-gradient(#343938 25%,#494d4c 0 50%,#343938 0 75%,#494d4c 0);background-size:20px 20px}
+.cp-preview-art{position:absolute;inset:0;background:linear-gradient(160deg,#5b8277,#334c50 52%,#202c31 53%,#12191e);overflow:hidden}
+.cp-preview-art div{position:absolute;bottom:0;background:#738c86;opacity:.5;width:22%;height:44%;clip-path:polygon(0 100%,0 35%,75% 0,100% 100%)}
+.cp-preview-art div:nth-child(2){left:30%;height:57%;background:#9eaf9e}
+.cp-preview-art div:nth-child(3){left:64%;height:34%;background:#182f39}
+.cp-preview-art span{position:absolute;bottom:6%;right:5%;font-size:11px;color:#fff}
+.cp-preview-stage{position:absolute;left:0;top:0;pointer-events:none;direction:rtl}
+.cp-preview-idle{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;color:#fff;direction:rtl;background:#0004;font-size:12px;padding:12px;text-align:center}
+.cp-preview-light .cp-preview-idle{color:#15221e;background:#fff2}
