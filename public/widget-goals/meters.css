@@ -141,14 +141,14 @@ main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy{
   background:none;box-shadow:none;border:0;padding:.1em .3em;column-gap:.6em;row-gap:.22em;
   grid-template-columns:auto minmax(0,1fr);text-shadow:0 1px 3px #070914,0 0 5px #070914;
 }
-main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy:has([data-percent]){padding-left:3.26em!important}
+main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy:has([data-percent]){padding-left:.3em!important}
 main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy strong{font-size:.84em;max-width:11em}
 main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy #sub{font-size:.6em;max-width:none;line-height:1.38}
 main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy .visual{
- height:.94em;margin:0;filter:drop-shadow(0 1px 2px #0009);background:var(--surface);border-radius:1em;
+ height:.94em;margin:0;background:var(--surface);border-radius:1em;
 }
 main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy .visual[data-percent]::before{
- top:.12em;left:.22em;font-size:.95em;transform:none;
+ top:.14em;left:.3em;font-size:.9em;transform:none;
 }
 main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy .visual::after{display:none}
 main[data-kind^=W05][data-simple=flat] #card #copy .visual,
@@ -156,6 +156,8 @@ main[data-kind^=W05][data-simple=ribbonbar] #card #copy .visual{border-radius:0;
 main[data-kind^=W05][data-simple=slim] #card #copy .visual{height:.54em}
 main[data-kind^=W05][data-simple=splitbar] #card #copy .visual{height:.64em;background:transparent;border-radius:0}
 main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy .visual svg{overflow:hidden}
-main[data-kind^=W05][data-simple]:not([data-simple=""])[data-narrow=false] #card #copy:has([data-percent]) .visual{
- margin-left:-3em
-}
+main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy:has([data-percent]) #sub{padding-left:5em}
+main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy #sub{font-size:.66em}
+main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy #sub:empty{display:block}
+main[data-kind^=W05][data-simple]:not([data-simple=""])[data-narrow=true] #card #copy:has([data-percent]) strong{padding-left:4em}
+main[data-kind^=W05][data-simple]:not([data-simple=""])[data-narrow=true] #card #copy:has([data-percent]) #sub{padding-left:0}

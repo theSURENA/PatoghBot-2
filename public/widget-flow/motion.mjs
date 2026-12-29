@@ -29,6 +29,7 @@ export function beginFlow(stage,event,reduced){
     const scale=stage.getBoundingClientRect().width/stage.offsetWidth;
     if(!scale)return;
     const moved=[];
+    for(const row of rows)row.shiftEffect?.cancel();
     for(const row of rows){
       const before=old.get(row);
       if(!before)continue;
@@ -37,7 +38,6 @@ export function beginFlow(stage,event,reduced){
       if(Math.abs(dx)+Math.abs(dy)>1)moved.push([row,dx,dy]);
     }
     for(const [row,x,y] of moved){
-      row.shiftEffect?.cancel();
       row.shiftEffect=row.animate([{translate:x+'px '+y+'px'},{translate:'0px 0px'}],
         {duration:mode==='strip'?335:195,easing:'cubic-bezier(.2,.7,.25,1)'});
     }

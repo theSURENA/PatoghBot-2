@@ -677,14 +677,14 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
             layoutId="widget-studio-mode"
             className="ws-mode-tabs"
             value={String(tab)}
-            onChange={(id) => {find('');setTab(Number(id));if(fields.current)fields.current.scrollTop=0}}
+            onChange={(id) => {find('');setTab(Number(id));if(fields.current?.parentElement)fields.current.parentElement.scrollTop=0}}
             items={[
               { id: '-1', label: kind === 'scene' ? 'لایه‌ها' : supportsQuickSetup(kind) ? 'ساده' : 'ویجت' },
               ...tabs.map(([name, Icon], i) => ({ id: String(i), label: name, icon: Icon })),
             ]}
           />
           {tab!==-1&&<input type="search" value={query} onChange={e=>find(e.target.value)} placeholder="جست‌وجو در تنظیمات این زبانه" aria-label="جست‌وجو در تنظیمات این زبانه"/>}
-          <fieldset ref={fields} disabled={s.busy} className="ws-fields">
+          <div className="wh-scroll"><fieldset ref={fields} disabled={s.busy} className="ws-fields">
             {tab===-1 && !['W09','W38'].includes(kind)&&<InstrumentControls studio={s}/>}
             {tab !== -1 ? (
               <Controls studio={s} tab={tab} />
@@ -696,7 +696,7 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
               <Special studio={s} />
             )}
             {tab===-1&&['W09','W38'].includes(kind)&&<InstrumentControls studio={s}/>}
-          </fieldset>
+          </fieldset></div>
           <div className="ws-bottom">
             <Toggle
               label="فعال بودن ویجت"

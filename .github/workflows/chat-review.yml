@@ -1,7 +1,7 @@
 name: Review studio
 on:
   push:
-    branches: ['codex/chat-flow-review-42']
+    branches: ['codex/chat-flow-review-43']
 permissions:
   contents: read
 jobs:
@@ -24,8 +24,17 @@ jobs:
           npm run release:build
           git ls-files -mo --exclude-standard public/app public/widgets | xargs -r cp --parents -t proof/
           npm --prefix app-src run lint > proof/check.log || head -20 proof/check.log
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/browser" @babel/core@7 @babel/plugin-transform-modules-commonjs@7
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          export CHROME_BIN="$(command -v google-chrome)"
+          node make-flow.cjs
+          cp Patogh-Flow.html proof/
+          node verify-flow.cjs
 
-      - run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME_BIN="$(command -v google-chrome)" node test-support/chat-review.cjs
+        # below
+      - if: always()
+        run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME_BIN="$(command -v google-chrome)" node test-support/chat-review.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

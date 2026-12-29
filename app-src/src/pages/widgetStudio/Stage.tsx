@@ -33,6 +33,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
   const [playing, play] = useState(false);
   const [chatText, setChatText] = useState('');
   const end = useRef<number>(0);
+  const serial=useRef(0);
   const [background, setBackground] = useState(3);
   const [full, setFull] = useState(false);
   const [scene, setScene] = useState(false);
@@ -80,7 +81,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
   const start = () => {
     window.clearTimeout(queue.current);left(0);
     if (!config.enabled) return;
-    send(true);
+    send(true,chat?++serial.current:0);
     play(true);
     window.clearTimeout(end.current);
     end.current = window.setTimeout(() => play(false), 3100);
@@ -91,6 +92,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
     play(false);
     repeat(false);
     frame.current?.contentWindow?.postMessage({ kind, relay: true, muted: true }, location.origin);
+    if(chat){serial.current=0;send()}
   };
   useEffect(
     () => () => {
@@ -99,6 +101,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
     [],
   );
   useEffect(() => {
+    serial.current=0;
     window.clearTimeout(queue.current);left(0);send();
     play(false);
     window.clearTimeout(end.current);

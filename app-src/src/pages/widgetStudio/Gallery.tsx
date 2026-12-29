@@ -78,8 +78,8 @@ function Tile({kind,t,active=false}:{kind:string;t:any;active?:boolean}){
     const timers=[1,2,3,4].map(n=>window.setTimeout(()=>send(n),120+(n-1)*850));
     return ()=>timers.forEach(id=>window.clearTimeout(id));
   },[kind,t?.id,active,visible,loaded]);
-  return <span className="wh-canvas" ref={host} data-tall={['W09','W38','W06','W07'].includes(kind)}>
-    {visible&&<iframe ref={frame} title={'نمونهٔ '+(t?.nameFa||kind)} tabIndex={-1} aria-hidden="true" src="/widget-engine/?sandbox=demo" onLoad={()=>ready(true)}/>}
+  return <span className="wh-canvas" ref={host} data-goal={goal&&t?.group==='ساده'} data-tall={['W09','W38','W06','W07'].includes(kind)}>
+    {visible&&<iframe ref={frame} data-running={active} title={'نمونهٔ '+(t?.nameFa||kind)} tabIndex={-1} aria-hidden="true" src="/widget-engine/?sandbox=demo" onLoad={()=>ready(true)}/>}
   </span>;
 }
 
@@ -143,7 +143,7 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
       {[['','همه'],...(goal?[['ساده','نوارهای ساده']]:[]),...(gaming?[['گیمینگ','گیمینگ'],['مینیمال','مینیمال'],['انیمه','انیمه'],['ایرانی','ایرانی']]:[]),...(featured?[['companions','تصویری جدید'],['girls','دخترونه']]:[])].map(([key,title])=>
         <button type="button" key={key} aria-pressed={filter===key} onClick={()=>{setFilter(filter===key?'':key);search('');setMotion('');layout('')}}>{title}</button>)}
     </div>}
-    <div className="wh-head wh-hint"><small>با مکث روی طرح یا دکمهٔ پخش، حرکت را ببین. انتخاب طرح وارد ویرایشگر می‌شود.</small>
+    <div className="wh-head wh-hint"><small>برای دیدن حرکت، پخش را بزن. برای مقایسه، کنار دو طرح دکمهٔ دو ستون را بزن.</small>
       <label className="wh-keep"><input type="checkbox" checked={keep} onChange={e=>preserve(e.target.checked)}/>رنگ‌های خودم بمانند</label>
     </div>
     {pins.length>0&&<div className="wh-pins" role="group" aria-label="مقایسهٔ طرح‌ها">
@@ -188,7 +188,7 @@ export function Hub({select}:{select:(id:string,look?:SampleLook)=>void}){
   const [stars,star]=useState(()=>read(key+':stars')),[recent]=useState(()=>read(key+':recent'));
   const [mine,owned]=useState<string[]>([]),[error,note]=useState('');
   const [kind,pick]=useState(''),[q,search]=useState(''),[group,filter]=useState(''),[view,setView]=useState('');
-  const [bg,setBg]=useState('night');
+  const [bg,setBg]=useState('grid');
   useEffect(()=>{
     if(session.isDemo){owned(Object.keys(readDemoStore()));return}
     let active=true;
