@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Columns2, Square, ArrowRight, Heart, Play, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
+import { Columns2, Square, ArrowRight, Heart, Play, Search, SlidersHorizontal, Sparkles, Bell, Target, MessageCircle, ChartNoAxesCombined, Clock3, Music, Monitor, Gamepad2, Wrench, ChevronLeft, Filter, LayoutGrid } from 'lucide-react';
 import { usePatogh } from '../../context/PatoghContext';
 import { requestApi } from '../../api/client';
 import { digits, registry, settings, applySkinToConfig, getTheme } from './registry';
@@ -7,6 +7,7 @@ import { collectionFor, chooseDesign } from './design/themes.mjs';
 import { finishesFor, finishes, finishFor } from '../../../../public/widget-engine/collection.mjs';
 import { loadCustomThemes, readDemoStore, type useStudio } from './useStudio';
 
+import { themeCollections,themeCollection,collectionThemes,recommendedThemes,type ThemeCollection } from './libraryGroups';
 import { flowFor, flows } from '../../../../public/widget-flow/presets.mjs';
 
 type Studio = ReturnType<typeof useStudio>;
@@ -41,7 +42,7 @@ function preferred(kind:string){
 }
 
 // Only mount visible sources. No copied settings, link, actor, custom code or media.
-function Tile({kind,t,active=false}:{kind:string;t:any;active?:boolean}){
+function Tile({kind,t,active=false,compact=true}:{kind:string;t:any;active?:boolean;compact?:boolean}){
   const host=useRef<HTMLSpanElement>(null),frame=useRef<HTMLIFrameElement>(null);
   const [visible,show]=useState(false);
   useEffect(()=>{
@@ -56,6 +57,8 @@ function Tile({kind,t,active=false}:{kind:string;t:any;active?:boolean}){
     if(!frame.current)return;
     const c=chooseDesign(kind,settings(kind),t);
     c.reducedMotion=active?'auto':'on';
+    // Gallery thumbnails show a readable sample viewport; actual editor and comparison keep configured dimensions.
+    if(chat&&compact){c.width=420;c.height=460;c.options.limit=4;}
     if(kind==='W26'&&t?.key==='derby')Object.assign(c.options,{modeLabel:'نتیجه',left:2,right:1});
     if(kind==='W06'&&t?.key==='stand')c.options.label='برترین حامیان';
     if(kind==='W03')c.options.badge=true;
@@ -77,7 +80,7 @@ function Tile({kind,t,active=false}:{kind:string;t:any;active?:boolean}){
     if(!active||(!chat&&!goal))return;
     const timers=[1,2,3,4].map(n=>window.setTimeout(()=>send(n),120+(n-1)*850));
     return ()=>timers.forEach(id=>window.clearTimeout(id));
-  },[kind,t?.id,active,visible,loaded]);
+  },[kind,t?.id,active,visible,loaded,compact]);
   return <span className="wh-canvas" ref={host} data-goal={goal&&t?.group==='ساده'} data-tall={['W09','W38','W06','W07'].includes(kind)}>
     {visible&&<iframe ref={frame} data-running={active} title={'نمونهٔ '+(t?.nameFa||kind)} tabIndex={-1} aria-hidden="true" src="/widget-engine/?sandbox=demo" onLoad={()=>ready(true)}/>}
   </span>;
@@ -85,7 +88,7 @@ function Tile({kind,t,active=false}:{kind:string;t:any;active?:boolean}){
 
 function Backdrop({value,set}){
   return <select aria-label="زمینهٔ نمونه‌ها" value={value} onChange={e=>set(e.target.value)}>
-    <option value="game">بازی</option><option value="night">شب</option><option value="light">روشن</option><option value="grid">شفاف</option>
+    <option value="neutral">استودیو</option><option value="game">بازی</option><option value="night">شب</option><option value="light">روشن</option><option value="grid">شفاف</option>
   </select>;
 }
 function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
@@ -104,46 +107,44 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
   const groupOf=(t:any)=>chat?flows[flowFor(t.id)]:null;
   const togglePin=(t:any)=>pin(list=>list.some(v=>v.id===t.id)?list.filter(v=>v.id!==t.id):[...list.slice(-1),t]);
 
-  const [filter,setFilter]=useState(''),[motion,setMotion]=useState(''),[query,search]=useState('');
-  const [bg,setBg]=useState('grid'),[count,limit]=useState(9),[keep,preserve]=useState(false);
+  const [collection,setCollection]=useState<ThemeCollection>('recommended'),[style,setStyle]=useState(''),[motion,setMotion]=useState(''),[query,search]=useState('');
+  const [bg,setBg]=useState('neutral'),[count,limit]=useState(12),[keep,preserve]=useState(false);
   const [playing,play]=useState('');
-  const [palettes,expand]=useState(false);
-  const gaming=themes.some(t=>t.gaming);
-  const byForm=['W17','W18','W23','W25','W34','W21'].includes(kind.slice(0,3)) && !['W17g','W17e'].includes(kind);
-  const styles=Array.from(new Set<string>(themes.map(t=>t.group)));
-  const filters=gaming?['گیمینگ','ورزش الکترونیک','دارک','اکشن','انیمه','فانتزی','عناصر','رترو','هنری','تکنولوژیک','مینیمال','ایرانی','موسیقی']:[];
-  const featured=themes.some(t=>t.companion);
-  const list=themes.filter(t=>(!flow||flowFor(t.id)===flow)&&(palettes||filter||query||flow||
-    (byForm ? (t.isCustom || ['station','countface','clockwork','splits','marathon','flipdigits','digits','trail','deck','slip','record','deckmix','vinyl','tapeplayer','crawl','flipper','goblet','flask','elixir','stack','board','chalk','ledger','podium'].includes(t.key)) : t.group!=='پالت‌های قدیمی'))&&(!filter || t.group===filter || t.tags?.includes(filter) ||
-    (filter==='girls' && t.tags?.includes('دخترونه')) || (filter==='companions' && t.companion) || (filter==='studio'&&['studio','art'].includes(t.family)))&&
-    (!motion || t.motion===motion)&&norm([t.nameFa,t.id,t.descriptionFa,t.group,...(groupOf(t)||[]),...(t.tags||[])].join(' ')).includes(norm(query)));
-  useEffect(()=>{limit(9);play('')},[filter,motion,query,flow]);
+  const base=collectionThemes(kind,themes,collection,!!query.trim()||!!motion||!!flow||!!style);
+  const styles=Array.from(new Set<string>(base.map(t=>t.group).filter(Boolean)));
+  const list=base.filter(t=>(!flow||flowFor(t.id)===flow)&&(!style||t.group===style)&&(!motion||t.motion===motion)&&
+    norm([t.nameFa,t.id,t.descriptionFa,t.group,...(groupOf(t)||[]),...(t.tags||[])].join(' ')).includes(norm(query)));
+  const clear=()=>{search('');setMotion('');layout('');setStyle('')};
+  useEffect(()=>{limit(12);play('')},[collection,style,motion,query,flow]);
   useEffect(()=>{if(playing){const timer=setTimeout(()=>play(''),4500);return ()=>clearTimeout(timer)}},[playing]);
-  return <section className="wh-browser" data-bg={bg}>
-    <div className="wh-head wh-top"><button className="ws-link" onClick={back}><ArrowRight/>بازگشت</button>
-      <h2>{names[kind]||registry.get(kind).title} ‌ / ‌ {digits(list.length)} تم</h2>
+  return <section className="wh-browser wh-library" data-bg={bg}>
+    <header className="wh-library-heading">
+      <div className="wh-library-title"><button className="pb-icon-btn" title="بازگشت" aria-label="بازگشت" onClick={back}><ArrowRight/></button>
+      <div><small>کتابخانهٔ ویجت‌ها / {category(kind)}</small><h2>{names[kind]||registry.get(kind).title}</h2><p>تمی انتخاب کن و تمام جزئیاتش را در استودیو شخصی‌سازی کن.</p></div></div>
       {edit&&<button className="ws-button" onClick={edit}><SlidersHorizontal/>باز کردن تنظیمات فعلی</button>}
-      <Backdrop value={bg} set={setBg}/></div>
-    <div className="wh-tools">
+    </header>
+    <div className="wh-library-toolbar">
       <label className="wh-search"><Search/><input placeholder={chat?'نام تم، سبک یا حرکت پیام':'جست‌وجوی تم'} value={query} onChange={e=>search(e.target.value)}/></label>
-      <select aria-label="سبک طراحی" value={filter} onChange={e=>setFilter(e.target.value)}>
-        <option value="">همهٔ سبک‌ها</option><option value="studio">استودیو</option>
-        {featured&&<><option value="girls">دخترونه</option><option value="companions">تصویری جدید</option></>}
-        {Array.from(new Set([...filters,...styles])).map(g=><option key={g}>{g}</option>)}
-      </select>
-      {chat&&<select aria-label="مدل ورود پیام" value={flow} onChange={e=>layout(e.target.value)}>
-        <option value="">همهٔ مدل‌های چت</option>
-        {Object.entries(flows).map(([k,v])=><option key={k} value={k}>{String(v[0])}</option>)}
-      </select>}
-      <select aria-label="میزان حرکت" value={motion} onChange={e=>setMotion(e.target.value)}>
-        <option value="">همهٔ حرکت‌ها</option><option value="quiet">کم‌حرکت</option><option value="soft">نرم</option><option value="bold">پرانرژی</option>
-      </select>
+      <Backdrop value={bg} set={setBg}/>
+      <details className="wh-filter"><summary><Filter size={16}/> فیلترهای بیشتر{(style||flow||motion)&&<span> • </span>}</summary>
+        <div className="wh-filter-panel">
+          <label>زیرسبک<select aria-label="زیرسبک" value={style} onChange={e=>setStyle(e.target.value)}><option value="">همه</option>{styles.map(g=><option key={g}>{g}</option>)}</select></label>
+          {chat&&<label>مدل ورود پیام<select aria-label="مدل ورود پیام" value={flow} onChange={e=>layout(e.target.value)}>
+            <option value="">همهٔ مدل‌ها</option>{Object.entries(flows).map(([k,v])=><option key={k} value={k}>{String(v[0])}</option>)}</select></label>}
+          <label>میزان حرکت<select aria-label="میزان حرکت" value={motion} onChange={e=>setMotion(e.target.value)}>
+            <option value="">همهٔ حرکت‌ها</option><option value="quiet">کم‌حرکت</option><option value="soft">نرم</option><option value="bold">پرانرژی</option></select></label>
+          <button type="button" className="ws-link" onClick={clear}>پاک کردن فیلترها</button>
+        </div>
+      </details>
     </div>
-    {(featured||gaming)&&<div className="wh-switch" aria-label="سبک‌های تازه">
-      {[['','همه'],...(goal?[['ساده','نوارهای ساده']]:[]),...(gaming?[['گیمینگ','گیمینگ'],['مینیمال','مینیمال'],['انیمه','انیمه'],['ایرانی','ایرانی']]:[]),...(featured?[['companions','تصویری جدید'],['girls','دخترونه']]:[])].map(([key,title])=>
-        <button type="button" key={key} aria-pressed={filter===key} onClick={()=>{setFilter(filter===key?'':key);search('');setMotion('');layout('')}}>{title}</button>)}
-    </div>}
-    <div className="wh-head wh-hint"><small>برای دیدن حرکت، پخش را بزن. برای مقایسه، کنار دو طرح دکمهٔ دو ستون را بزن.</small>
+    <nav className="wh-collection-tabs" aria-label="دسته‌بندی تم‌ها">
+      {themeCollections.map(([key,title])=>{
+        const length=key==='recommended'?recommendedThemes(kind,themes).length:key==='all'?themes.filter(t=>themeCollection(t)!=='legacy').length:themes.filter(t=>themeCollection(t)===key).length;
+        if(!length&&key!=='personal')return null;
+        return <button type="button" key={key} aria-label={title} aria-pressed={collection===key} onClick={()=>{setCollection(key);clear()}}>{title}<span>{digits(length)}</span></button>
+      })}
+    </nav>
+    <div className="wh-library-meta"><span>{digits(list.length)} {collection==='recommended'&&!query?'طرح منتخب':'تم'}</span>
       <label className="wh-keep"><input type="checkbox" checked={keep} onChange={e=>preserve(e.target.checked)}/>رنگ‌های خودم بمانند</label>
     </div>
     {pins.length>0&&<div className="wh-pins" role="group" aria-label="مقایسهٔ طرح‌ها">
@@ -156,29 +157,30 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
         <div className="wh-head"><button className="ws-link" onClick={()=>sheet.current?.close()}><ArrowRight/>بازگشت به طرح‌ها</button>
           <button className="ws-button" onClick={()=>again(i=>i+1)}><Play/>پخش هم‌زمان</button></div>
         <div className="wh-pair" key={replay}>{pins.map(t=><section key={t.id}>
-          <Tile kind={kind} t={t} active/>
+          <Tile kind={kind} t={t} active compact={false}/>
           <strong>{t.nameFa}</strong><small>{groupOf(t)?.[1]||t.descriptionFa}</small>
           <button className="ws-button" onClick={()=>{sheet.current?.close();onChoose({theme:t,keep})}}>انتخاب و ویرایش {t.nameFa}</button>
         </section>)}</div>
       </>}
     </dialog>
-    <div className="wh-grid">
+    <div className="wh-grid wh-theme-grid">
       {list.slice(0,count).map(t=><article key={t.id} data-selected={current===t.id}
         onMouseEnter={()=>over(t.id)} onMouseLeave={()=>over('')}>
-
         <button className="wh-card" data-theme={t.id} onFocus={e=>{if(e.target.matches(':focus-visible'))over(t.id)}} onBlur={()=>over('')} aria-pressed={current===t.id} onClick={()=>onChoose({theme:t,keep})}>
           <Tile kind={kind} t={t} active={!view&&(playing||hover)===t.id}/>
-          <span className="wh-caption"><strong>{t.nameFa}</strong><small>{groupOf(t)?.join(' · ')||t.descriptionFa||t.group}</small></span>
-          {['studio','art'].includes(t.family)&&<span className="wh-label">{t.group}</span>}
+          <span className="wh-caption"><span className="wh-theme-title"><strong>{t.nameFa}</strong><span>{t.group}</span></span><small>{groupOf(t)?.join(' · ')||t.descriptionFa||t.group}</small><span className="wh-choose">{current===t.id?'تم فعلی':'انتخاب تم'} <ChevronLeft size={14}/></span></span>
         </button>
-        <button className="wh-side wh-pin" aria-label={'مقایسهٔ '+t.nameFa} title="افزودن به مقایسه" aria-pressed={pins.some(v=>v.id===t.id)} onClick={()=>togglePin(t)}><Columns2/></button>
-        <button className="wh-side" aria-label={'پخش نمونهٔ '+t.nameFa} aria-pressed={playing===t.id} onClick={()=>{over('');play(playing===t.id?'':t.id)}}>{playing===t.id?<Square/>:<Play/>}</button>
+        <div className="wh-theme-actions">
+          <small>پیش‌نمایش و مقایسه</small>
+          <button className="wh-tool-icon" aria-label={'مقایسهٔ '+t.nameFa} title="افزودن به مقایسه" aria-pressed={pins.some(v=>v.id===t.id)} onClick={()=>togglePin(t)}><Columns2/></button>
+          <button className="wh-tool-icon" aria-label={'پخش نمونهٔ '+t.nameFa} title="پخش نمونه" aria-pressed={playing===t.id} onClick={()=>{over('');play(playing===t.id?'':t.id)}}>{playing===t.id?<Square/>:<Play/>}</button>
+        </div>
         {t.isCustom&&remove&&<button className="ws-link" onClick={()=>remove(t.id)}>حذف تم شخصی</button>}
       </article>)}
     </div>
-    {!list.length&&<p role="status">تمی با این مشخصات پیدا نشد. <button className="ws-link" onClick={()=>{search('');setMotion('');layout('');setFilter('')}}>پاک کردن فیلترها</button></p>}
+    {!list.length&&<p className="wh-empty" role="status">تمی با این مشخصات پیدا نشد. <button className="ws-link" onClick={()=>{clear();setCollection('all')}}>نمایش همهٔ تم‌ها</button></p>}
     {count<list.length&&<button className="ws-button wh-more" onClick={()=>limit(list.length)}>نمایش همه ({digits(list.length)})</button>}
-    {!filter&&!query&&<button className="ws-link" onClick={()=>expand(!palettes)}>{byForm?(palettes?'فقط طرح‌های اختصاصی':'همهٔ تم‌ها و رنگ‌بندی‌ها'):(palettes?'پنهان کردن پالت‌های قدیمی':'افزودن پالت‌های قدیمی به فهرست')}</button>}
+    {collection==='recommended'&&!query&&<button className="ws-button wh-more" onClick={()=>setCollection('all')}>مشاهدهٔ همهٔ تم‌های این ویجت</button>}
   </section>;
 }
 
@@ -188,7 +190,6 @@ export function Hub({select}:{select:(id:string,look?:SampleLook)=>void}){
   const [stars,star]=useState(()=>read(key+':stars')),[recent]=useState(()=>read(key+':recent'));
   const [mine,owned]=useState<string[]>([]),[error,note]=useState('');
   const [kind,pick]=useState(''),[q,search]=useState(''),[group,filter]=useState(''),[view,setView]=useState('');
-  const [bg,setBg]=useState('grid');
   useEffect(()=>{
     if(session.isDemo){owned(Object.keys(readDemoStore()));return}
     let active=true;
@@ -209,36 +210,54 @@ export function Hub({select}:{select:(id:string,look?:SampleLook)=>void}){
   if(view==='recent')shown.sort((a,b)=>recent.indexOf(a.id)-recent.indexOf(b.id));
   const top=useRef<HTMLDivElement>(null);
   const move=(id:string)=>{pick(id);top.current?.scrollIntoView({block:'start'})};
-  return <div dir="rtl" className="widget-studio wh-hub" ref={top} data-bg={kind?undefined:bg}>
-    {kind?<><ThemeGrid edit={()=>open(kind)} kind={kind} themes={collectionFor(kind,loadCustomThemes())} onChoose={look=>open(kind,look)} back={()=>move('')}/></>:
+  const groupIcons={'پیام و آلرت':Bell,'حمایت و هدف':Target,'چت':MessageCircle,'آمار':ChartNoAxesCombined,
+    'زمان و شمارنده':Clock3,'موسیقی':Music,'صحنه و قاب':Monitor,'تعامل و بازی':Gamepad2,'ابزار':Wrench,'قدیمی':LayoutGrid};
+  const order=['چت','پیام و آلرت','حمایت و هدف','زمان و شمارنده','صحنه و قاب','آمار','موسیقی','تعامل و بازی','ابزار'];
+  const groups=group?[group]:order;
+  const renderWidget=(w:any)=>{
+    const soon=soonWidgets.has(w.id),retired=w.id==='W17e'||soon,fav=stars.includes(w.id);
+    const Icon=groupIcons[category(w.id)]||LayoutGrid;
+    const themes=collectionFor(w.id).filter(t=>themeCollection(t)!=='legacy').length;
+    return <article className="wh-widget-row" key={w.id} data-unavailable={retired}>
+      <button className="wh-widget-main" data-widget={w.id} disabled={retired} onClick={()=>!themes?open(w.id):move(w.id)}>
+        <span className="wh-widget-icon"><Icon size={20}/></span><span className="wh-widget-copy"><strong>{names[w.id]||w.title}</strong>
+          <small>{retired?'به زودی':themes?digits(themes)+' تم قابل انتخاب':'تنظیم و تست مستقیم'}</small></span>
+        {!retired&&<ChevronLeft className="wh-widget-arrow" size={17}/>}
+      </button>
+      {!retired&&<div className="wh-widget-actions">
+        {themes>0&&<button className="wh-tool-icon" type="button" title="ویرایش تنظیمات فعلی" aria-label={'تنظیمات فعلی '+w.title} onClick={()=>open(w.id)}><SlidersHorizontal/></button>}
+        <button className="wh-tool-icon" type="button" title="علاقه‌مندی" aria-label={'علاقه‌مندی '+w.title} aria-pressed={fav} onClick={()=>{const next=fav?stars.filter(v=>v!==w.id):[...stars,w.id];star(next);store(key+':stars',next)}}><Heart fill={fav?'currentColor':'none'}/></button>
+      </div>}
+    </article>
+  };
+  return <div dir="rtl" className="widget-studio wh-hub wh-library-hub" ref={top}>
+    {kind?<ThemeGrid edit={()=>open(kind)} kind={kind} themes={collectionFor(kind,loadCustomThemes())} onChoose={look=>open(kind,look)} back={()=>move('')}/>:
     <>
-      <div className="wh-head"><div><h2>انتخاب ویجت</h2><p>برای شروع، طرح‌ها را ببین یا مستقیم سراغ تنظیمات فعلی برو.</p></div>
-        <Backdrop value={bg} set={setBg}/></div>
-      <div className="wh-tools">
+      <header className="wh-library-heading"><div><small>ابزار استریم</small><h2>کتابخانهٔ ویجت‌ها</h2><p>ویجت را انتخاب کن، تم مناسبش را پیدا کن و برای OBS آماده‌اش کن.</p></div></header>
+      <div className="wh-library-toolbar">
         <label className="wh-search"><Search/><input placeholder="جست‌وجوی ویجت، مثلاً چت یا Goal" value={q} onChange={e=>search(e.target.value)}/></label>
-        <select aria-label="دستهٔ ویجت" value={group} onChange={e=>filter(e.target.value)}>
-          <option value="">همهٔ دسته‌ها</option>{Object.keys(categories).map(g=><option key={g}>{g}</option>)}
-        </select>
+        <nav className="wh-view-tabs" aria-label="نمای کتابخانه">{Object.entries({'':'همه',mine:'ویجت‌های من',stars:'علاقه‌مندی‌ها',recent:'اخیر'}).map(([v,label])=><button type="button" key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{label}</button>)}</nav>
       </div>
-      <div className="wh-switch">{Object.entries({'':'همه',mine:'ویجت‌های من',stars:'علاقه‌مندی‌ها',recent:'اخیر'}).map(([v,label])=>
-        <button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{label}</button>)}<small>{digits(shown.length)} مورد</small></div>
-      <div className="wh-grid">{shown.map(w=>{
-        const soon=soonWidgets.has(w.id),retired=w.id==='W17e'||soon,fav=stars.includes(w.id);
-        return <article key={w.id}>
-          <button className="wh-card" data-widget={w.id} disabled={retired} onClick={()=>!collectionFor(w.id).length?open(w.id):move(w.id)}>
-            {retired?<span className="wh-canvas">{soon?'به زودی':'بازنشسته · لینک‌های قبلی محفوظ‌اند'}</span>:<Tile kind={w.id} t={preferred(w.id)}/>}
-            <span className="wh-caption"><strong>{names[w.id]||w.title}</strong><small>{category(w.id)} · {w.fields.title[0]}</small></span>
-          </button>
-          {!retired&&collectionFor(w.id).length>0&&<div className="wh-shortcuts">
-            <button type="button" onClick={()=>move(w.id)}>دیدن طرح‌ها</button>
-            <button type="button" onClick={()=>open(w.id)}><SlidersHorizontal/>ویرایش و تست</button>
-          </div>}
-          {!retired&&<button className="wh-side" aria-pressed={fav} aria-label={'علاقه‌مندی '+w.title} onClick={()=>{
-            const next=fav?stars.filter(v=>v!==w.id):[...stars,w.id];star(next);store(key+':stars',next);
-          }}><Heart fill={fav?'currentColor':'none'}/></button>}
-        </article>;
-      })}</div>
-      {view==='mine'&&error?<p role="alert">{error}</p>:!shown.length&&<p role="status">موردی پیدا نشد.</p>}
+      <div className="wh-library-layout">
+        <nav className="wh-category-nav" aria-label="دستهٔ ویجت">
+          <button type="button" aria-pressed={!group} onClick={()=>filter('')}><LayoutGrid/>همهٔ دسته‌ها<span>{digits(widgets.filter(w=>!hiddenWidgets.has(w.id)&&w.id!=='W17e').length)}</span></button>
+          {order.map(k=>{const Icon=groupIcons[k];return <button key={k} type="button" aria-pressed={group===k} onClick={()=>filter(k)}><Icon/>{k}<span>{digits(widgets.filter(w=>!hiddenWidgets.has(w.id)&&category(w.id)===k).length)}</span></button>})}
+        </nav>
+        <div className="wh-widget-sections">
+          <div className="wh-library-meta"><span>{digits(shown.filter(w=>w.id!=='W17e').length)} ویجت</span>{(group||q)&&<button className="ws-link" onClick={()=>{filter('');search('')}}>پاک کردن فیلتر</button>}</div>
+          {groups.map(key=>{
+            const entries=shown.filter(w=>category(w.id)===key);
+            if(!entries.length)return null;
+            const extra=key==='حمایت و هدف'&&!q&&!view?entries.filter(w=>/^W05[b-e]$/.test(w.id)):[];
+            const primary=entries.filter(w=>!extra.includes(w));
+            return <section key={key} className="wh-widget-section"><h3>{key}<span>{digits(entries.length)}</span></h3>
+              <div className="wh-widget-grid">{primary.map(renderWidget)}</div>
+              {extra.length>0&&<details className="wh-variants"><summary>هدف‌های دیگر <span>{digits(extra.length)} منبع مستقل</span></summary><div className="wh-widget-grid">{extra.map(renderWidget)}</div></details>}
+            </section>
+          })}
+          {view==='mine'&&error?<p role="alert">{error}</p>:!shown.filter(w=>w.id!=='W17e').length&&<p role="status" className="wh-empty">موردی پیدا نشد.</p>}
+        </div>
+      </div>
     </>}
   </div>;
 }

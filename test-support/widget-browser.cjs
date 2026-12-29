@@ -192,6 +192,8 @@ test(
     const available = await studio.locator('[data-widget]:enabled').evaluateAll(nodes=>nodes.map(el=>el.dataset.widget));
     assert.equal(available.length,54);
     assert.equal(new Set(available).size,54);
+    assert.ok(await studio.getByRole('navigation',{name:'دستهٔ ویجت'}).isVisible());
+    assert.equal(await studio.locator('.wh-widget-main[data-widget=W09]').count(),1);
     assert.ok(!available.includes('W17e')); // Retired, existing URLs remain readable.
     for (const id of ['W00','W01','W05','W09','W17a']) assert.ok(available.includes(id));
     await studio.getByPlaceholder('جست‌وجوی ویجت، مثلاً چت یا Goal').fill('alert');
@@ -205,10 +207,10 @@ test(
     // Previews mount only near the viewport. Expanding the gallery scrolls to the bottom.
     await studio.locator('[data-theme=art-game-clutch]').scrollIntoViewIfNeeded();
     await studio.frameLocator('[data-theme=art-game-clutch] iframe').locator('main[data-game=clutch] .chat-line').first().waitFor();
-    await button('تصویری جدید').click();
+    await button('تصویری و کاراکتری').click();
     await studio.locator('.wh-more').click();
     assert.equal(await studio.locator('[data-theme]').count(),20);
-    await button('دخترونه').click();
+    await studio.locator('.wh-search input').fill('دخترونه');
     await studio.locator('[data-theme=art-cherry]').scrollIntoViewIfNeeded();
     const sample=studio.frameLocator('[data-theme=art-cherry] iframe');
     await sample.locator('main[data-companion=cherry] .chat-line').first().waitFor();
