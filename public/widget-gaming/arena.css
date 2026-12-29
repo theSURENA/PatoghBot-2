@@ -20,13 +20,6 @@ main[data-game]:not([data-game=""])[data-placement=end] .mark{order:2}
 main[data-game]:not([data-game=""]) #sub{opacity:1}
 main[data-game]:not([data-game=""]) strong{color:var(--a)}
 main[data-game]:not([data-game=""])[data-kind^=W17] #sub{font-weight:800;line-height:1.26;font-size:1.48em;font-variant-numeric:tabular-nums;letter-spacing:.04em}
-main[data-game]:not([data-game=""])[data-kind^=W05] #card{padding-block:.32em}
-main[data-game]:not([data-game=""])[data-kind^=W05] #copy{display:grid;grid-template-columns:1fr 40%;align-items:center;gap:.12em .65em}
-main[data-game]:not([data-game=""])[data-kind^=W05] .visual{grid-area:1/2/3/3}
-main[data-game]:not([data-game=""])[data-kind^=W05] strong{font-size:.92em}
-main[data-game]:not([data-game=""])[data-kind^=W05] #sub{font-size:.66em;line-height:1.38}
-.game-meter{display:block;width:100%;height:auto;filter:none}
-.game-meter.dial{height:2.9em}
 main[data-game]:not([data-game=""]):is([data-kind=W09],[data-kind=W38]) #card{
   background:none;border:0;box-shadow:none;clip-path:none;border-radius:0;padding:var(--pad) .18em;
 }
