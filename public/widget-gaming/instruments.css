@@ -157,7 +157,7 @@ main[data-tool=marathon] .time-face{direction:ltr}
 main[data-tool=splits] #card #sub{border-bottom:.075em solid var(--accent)}
 main[data-tool=splits] #card strong:before{content:'';display:inline-block;width:1.7em;height:.53em;margin-inline-end:.53em;background:repeating-linear-gradient(115deg,var(--accent) 0 .19em,transparent .19em .29em)}
 main[data-kind=W05][data-game=zone] #card,main[data-game=solar][data-kind^=W05] #card{border-radius:4em 1em 1em 4em}
-main[data-kind^=W05]:is([data-game=lab],[data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card{
+main[data-kind^=W05]:is([data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card{
   background:transparent!important;text-shadow:0 0 .12em var(--surface),0 1px .2em var(--surface),0 -1px .15em var(--surface);box-shadow:none;clip-path:none;
 }
 main[data-kind^=W05]:is([data-game=lab],[data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card #copy{
@@ -167,3 +167,9 @@ main[data-kind^=W05]:is([data-game=lab],[data-game=ops],[data-game=clutch],[data
 main[data-kind^=W05]:is([data-game=lab],[data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card .game-meter{height:.91em;background:var(--surface);border-radius:1em}
 main[data-game]:not([data-game=""])[data-kind^=W05] #card .game-meter.dial{max-height:2.8em}
 main[data-kind=W18] .own-art{flex-shrink:1}
+
+main[data-measuring] #card .mark,main[data-measuring] #card .mark *{transform:none!important;scale:none!important}
+main[data-kind^=W05][data-game=lab][data-tool=""] #card{
+  border-radius:1.55em .24em 1.55em .24em;
+  background:var(--face);box-shadow:inset .18em 0 var(--a);text-shadow:none
+}

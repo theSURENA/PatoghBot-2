@@ -66,11 +66,15 @@ function fit() {
   const scale = Math.min(innerWidth / width, innerHeight / height);
   stage.style.transform =
     'translate(-50%,-50%) scale(' + scale + ') translate(' + offsetX + 'px,' + offsetY + 'px)';
+  // Fit the resting layout, not a crest or a wave still moving into frame.
+  const alertMotion=kind==='W01' && stage.dataset.game;
+  if (alertMotion) stage.dataset.measuring='true';
   for (let size = textSize; size >= 10; size -= 2) {
     stage.style.fontSize = size + 'px';
     if (isChat() && size<=18) break;
     if (card.scrollHeight <= card.clientHeight + 1 && card.scrollWidth <= card.clientWidth + 1) break;
   }
+  if (alertMotion) delete stage.dataset.measuring;
   // With a tall queue, keep whole newest messages instead of clipping the newest line.
   if (kind==='W09'||kind==='W38') {
     const list=card.querySelector('.visual');
