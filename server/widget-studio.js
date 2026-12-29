@@ -201,7 +201,10 @@ bus.on('event', (channel, event) => {
       if ((windows.get(id) || 0) > now) continue;
       windows.set(id, now + c.options.cooldown * 1000);
     }
-    let safe = filtered(c, event);
+    // Never relay a supporter's private note to a chat source or skip review.
+    const tipInChat = !chat && ['W09','W38'].includes(kind);
+    if (tipInChat && reviewDonation) continue;
+    let safe = filtered(c, tipInChat ? {...event,message:''} : event);
     if (reviewDonation && !queued.has(kind) && kind !== 'scene') safe = { ...safe, message: '' };
     if (kind === 'scene')
       for (const layer of c.layers)
@@ -345,6 +348,7 @@ function portable(kind, config) {
   const clean = settings(kind, config, true);
   clean.customJs = '';
   clean.customCss = '';
+  delete clean.layout.artwork;
   for (const rule of [...Object.values(clean.rules || {}), ...(clean.options?.variants || [])]) {
     rule.media = '';
     rule.audio = '';
@@ -464,6 +468,11 @@ studio.post('/:kind/save', (req, res) => {
     throw httpError(400, 'مقدار تنظیمات معتبر نیست. متن و اندازه‌ها را بررسی کنید.');
   }
   const checkMedia = (cfg) => {
+    const artwork = cfg.layout?.artwork;
+    if (artwork && artwork!=='none' && !db
+        .prepare("SELECT 1 FROM redeem_media WHERE id=? AND channel_id=? AND kind='image'")
+        .get(artwork.slice(6),req.channel.id))
+      throw httpError(400, 'تصویر به این حساب تعلق ندارد. آن را دوباره انتخاب کنید.');
     for (const rule of [...Object.values(cfg.rules || {}), ...(cfg.options?.variants || [])]) {
       const [kind, id] = rule.media.split(':');
       for (const [media, type] of [

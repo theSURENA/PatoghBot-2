@@ -11,7 +11,7 @@ const session = require('../server/session');
 const { api } = require('../server/routes');
 
 test(
-  'W00 recovery and rotation, 45 catalog previews, saved goal and composite source',
+  'W00 recovery and rotation, 45 catalog previews, saved goal, retired entries and countdown',
   { timeout: process.env.WIDGET_CHECK_CATALOG ? 300000 : 100000 },
   async (t) => {
     const name = 'DemoStreamer';
@@ -189,19 +189,26 @@ test(
     await page.setViewportSize({ width: 390, height: 844 });
     await button('همهٔ ویجت‌ها').click();
     const available = await studio.locator('[data-widget]:enabled').evaluateAll(nodes=>nodes.map(el=>el.dataset.widget));
-    assert.equal(available.length,57);
-    assert.equal(new Set(available).size,57);
+    assert.equal(available.length,54);
+    assert.equal(new Set(available).size,54);
     assert.ok(!available.includes('W17e')); // Retired, existing URLs remain readable.
-    for (const id of ['W00','W01','W05','W09','W17a','scene']) assert.ok(available.includes(id));
+    for (const id of ['W00','W01','W05','W09','W17a']) assert.ok(available.includes(id));
     await studio.getByPlaceholder('جست‌وجوی ویجت، مثلاً چت یا Goal').fill('alert');
     assert(await studio.locator('[data-widget=W01]').isVisible());
     await studio.getByPlaceholder('جست‌وجوی ویجت، مثلاً چت یا Goal').fill('');
     await shot('catalog');
     await studio.locator('[data-widget=W09]').click();
+    await button('گیمینگ').click();
+    await studio.locator('.wh-more').click();
+    assert.equal(await studio.locator('[data-theme^="art-game-"]').count(),27);
+    // Previews mount only near the viewport. Expanding the gallery scrolls to the bottom.
+    await studio.locator('[data-theme=art-game-clutch]').scrollIntoViewIfNeeded();
+    await studio.frameLocator('[data-theme=art-game-clutch] iframe').locator('main[data-game=clutch] .chat-line').first().waitFor();
     await button('تصویری جدید').click();
     await studio.locator('.wh-more').click();
     assert.equal(await studio.locator('[data-theme]').count(),20);
     await button('دخترونه').click();
+    await studio.locator('[data-theme=art-cherry]').scrollIntoViewIfNeeded();
     const sample=studio.frameLocator('[data-theme=art-cherry] iframe');
     await sample.locator('main[data-companion=cherry] .chat-line').first().waitFor();
     await shot('quick');
@@ -233,40 +240,17 @@ test(
     await studio.frameLocator('.ws-stage iframe').locator('#sub').filter({ hasText: '۲۵٪' }).waitFor();
     await shot('goal');
     await button('همهٔ ویجت‌ها').click();
-    await open('scene');
-    await button('افزودن لایه از تنظیمات ذخیره‌شده').click();
-    await studio.locator('.ws-canvas button').first().waitFor();
-    await studio.getByLabel('ویجت لایه').selectOption('W01');
-    await button('افزودن لایه از تنظیمات ذخیره‌شده').click();
-    await studio.locator('.ws-canvas button').nth(1).waitFor();
-    const horizontal = studio.getByLabel('افقی', { exact: true });
-    await horizontal.fill('140');
-    await button('چیدمان عمودی').click();
-    await horizontal.fill('310');
-    await studio.getByLabel('زاویه', { exact: true }).fill('15');
-    await button('چیدمان افقی').click();
-    assert.equal(await horizontal.inputValue(), '140');
+    for (const id of ['scene','W24']) assert.equal(await studio.locator('[data-widget="'+id+'"]').count(),0);
+    assert.ok(await studio.locator('[data-widget=W26]').isDisabled());
+    await open('W17a');
+    await theme('art-countface');
+    await studio.frameLocator('.ws-stage iframe').locator('.time-face').waitFor();
     await button('ذخیرهٔ تغییرات').click();
     await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
     await page.reload();
-    await studio.locator('.ws-canvas button').nth(1).waitFor();
-    await studio.getByRole('combobox', { name: 'لایه‌ها', exact: true }).selectOption('1');
-    assert.equal(await horizontal.inputValue(), '140');
-    await button('چیدمان عمودی').click();
-    assert.equal(await horizontal.inputValue(), '310');
-    assert.equal(await studio.getByLabel('زاویه', { exact: true }).inputValue(), '15');
-    await button('چیدمان افقی').click();
-    await button('کپی لینک خصوصی').click();
-    await page.waitForFunction((old) => navigator.clipboard.readText().then((s) => s !== old), second);
-    await source.goto(await link());
-    await source.frameLocator('iframe').first().locator('.meter').waitFor();
-    page.once('dialog', d=>d.accept());
-    await button('تست روی استریم').click();
-    await source.frameLocator('iframe').nth(1).locator('b').waitFor();
-    assert.equal(await source.locator('iframe').count(), 2);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await studio.frameLocator('.ws-stage iframe').locator('.time-face').waitFor();
     await page.setViewportSize({ width: 1440, height: 940 });
-    await shot('scene');
+    await shot('timer');
     const frame = studio.frameLocator('.ws-stage iframe');
     for (let i = 1; i <= 45; i++) {
       const kind = 'W' + String(i).padStart(2, '0');
@@ -409,6 +393,15 @@ test(
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(originPath + kind);
         await page.reload();
+        if (kind === 'W24' || kind === 'W26') {
+          await studio.locator('[data-widget=W09]').waitFor();
+          assert.equal(await studio.locator('.ws-stage').count(), 0);
+          assert.equal(await studio.locator('[data-widget=W24]').count(), 0);
+          assert.ok(await studio.locator('[data-widget=W26]').isDisabled());
+          assert.deepEqual(errors, [], kind);
+          console.log(kind, 'legacy source reload OK, editor blocked');
+          continue;
+        }
         await mode('داده').click();
         assert.equal(await studio.getByLabel('عنوان پیام').inputValue(), config.title, kind);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);

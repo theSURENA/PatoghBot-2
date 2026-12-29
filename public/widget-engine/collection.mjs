@@ -1,3 +1,4 @@
+import {instrumentThemes} from '../widget-gaming/instruments.mjs';
 // Stable ids only. No account data or DOM dependencies in the compatibility contract.
 import { familyOf } from './catalog.mjs';
 
@@ -44,6 +45,7 @@ export const artworks = [
   ['ballot','رأی زنده','W19','گفت‌وگو','نوار جدا برای هر پاسخ','171933','BAABFF','77DFDC','slide-right'],
   ['derby','دربی','W26','رقابتی','دو سمت زمین و نتیجهٔ مرکزی در حالت نتیجه','121928','65E4C1','FF9F85','slide-left'],
   ['signal','خط پخش','W26 W18 W30 W10 W23 W08 W00 W15','مینیمال','نشان سیگنال و تیتر باریک','191D25','FF805C','F8D38F','slide-right'],
+  ...instrumentThemes,
   ['aperture','فوکوس','W12','رقابتی','چهار گوشهٔ فوکوس و مرکز شفاف','171C22','A4FADC','FFFFF0','fade'],
 ].map(([key,nameFa,kinds,group,descriptionFa,bg,a,b,enter,text='FFF9EF',search=''])=>({
   key,id:'art-'+key,companion:!!search,tags:search.split(' '),nameFa,kinds:kinds.split(' '),group,descriptionFa,enter,
@@ -51,9 +53,19 @@ export const artworks = [
   motion:enter==='fade'?'quiet':/pop|tilt/.test(enter)?'bold':'soft',
 }));
 
+const clocks = new Set(['clutch','zone','beacon','ops','rank','pit','lab','abyss','solar','lan']);
+export const gameEditions = (
+  'clutch protocol zone beacon ops rank impact vault duel pit ember blizzard storm obsidian lab mirage abyss solar ronin shonen noir spirit rune guild zur santur lan'
+).split(' ').map(key=>({
+  key, id:'art-game-'+key, gaming:true,
+  kinds:['W09','W38','W01','W05',...(clocks.has(key)?['W17']:[]),...(key==='santur'?['W23']:[])],
+}));
+
 export function artFor(kind,id) {
+  const dedicated={'art-countface':['W17','W17a','W17f'],'art-splits':['W17','W17c'],'art-clockwork':['W17','W17d'],'art-marathon':['W17','W17b']};
+  if(Object.hasOwn(dedicated,id) && !dedicated[id].includes(kind))return;
   if (kind==='W17g' || kind==='W17e') return;
-  return artworks.find(t=>t.id===id && t.kinds.includes(familyOf(kind)));
+  return (id?.startsWith?.('art-game-') ? gameEditions : artworks).find(t=>t.id===id && t.kinds.includes(familyOf(kind)));
 }
 
 export const finishes = {

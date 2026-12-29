@@ -30,7 +30,7 @@ import {
   Radio,
   Send,
   Settings,
-  ShieldAlert, LockKeyhole, Crown, ShieldCheck,
+  ShieldAlert, LockKeyhole, ShieldCheck,
   Smartphone,
   Sparkles,
   Sun,
@@ -181,7 +181,6 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const roleName=session.role==='moderator'?'مادریتور':session.role==='admin'?'مدیر سایت':'استریمر';
-  const RoleIcon=session.role==='moderator'?ShieldCheck:Crown;
   const destination=page==='moderators'?'settings':page;
   const currentNav = SIDEBAR_NAV_ITEMS.find((n) => n.id === destination);
   const currentGroup = SIDEBAR_NAV_GROUPS.find((g) => g.items.some((i) => i.id === destination));
@@ -206,9 +205,6 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
   },[page,collapsed]);
 
   const channelCard=(compact:boolean)=><div className="channel-base" data-compact={compact}>
-    <div title={roleName+' · '+session.channel}>
-      <RoleIcon size={18}/>{!compact&&<><bdi dir="ltr">@{session.channel}</bdi><small>{session.plan==='pro'?'Pro':'رایگان'}</small></>}
-    </div>
     {!compact&&<div className="channel-actions">
       <button disabled={lockedPage(session,'settings')} onClick={()=>{setMobileMenuOpen(false);setPage('settings')}}>
         {lockedPage(session,'settings')?<LockKeyhole size={15}/>:<Settings size={15}/>}تنظیمات
@@ -228,7 +224,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
             <div className="studio-sidebar-group-label">{group.label}</div>
           )}
           <div className="space-y-0.5">
-            {group.items.map((item) => {
+            {group.items.filter(item=>item.id!=='settings').map((item) => {
               const Icon = item.icon;
               const locked=lockedPage(session,item.id);
               const active = !locked && destination === item.id;
@@ -601,6 +597,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                       <span aria-label="کانال">◉</span>
                     )}
                   </span>
+                  <bdi dir="ltr" className="account-channel">@{session.channel}</bdi>
                   <span className="role-flag" data-role={session.role}>
                     {roleName}
                   </span>
@@ -618,9 +615,9 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                       <div className="px-3 py-2 border-b border-[var(--border-subtle)] mb-1">
                         <div className="font-bold text-[var(--text-primary)]">
                           {roleName} · <bdi>{session.displayName}</bdi>
+                          <bdi dir="ltr" className="account-channel-menu">@{session.channel}</bdi>
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)]">
-                          <Bdi>{session.channel}</Bdi> ·{' '}
                           {session.plan === 'pro' ? 'طرح Pro' : 'طرح رایگان'}
                         </div>
                       </div>

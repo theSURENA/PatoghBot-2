@@ -768,7 +768,8 @@ export function applySkinToConfig(current, skinId) {
 }
 
 import { artworks, artFor, finishesFor } from '../../../../../public/widget-engine/collection.mjs';
-export const SPECIALS = artworks.map(t=>({...t,family:'art',tags:[t.group,...t.tags],skin:'finish-original',
+import { gaming } from './gaming.mjs';
+export const SPECIALS = [...gaming,...artworks].map(t=>({...t,family:'art',tags:[t.group,...t.tags],skin:'finish-original',
   design:{style:t.key==='voice'?'bare':'clean',font:'inherit',padding:12,radius:14,bgOpacity:.95,
     frame:{...theme.design.frame}, texture:{...theme.design.texture,style:'none',opacity:0},
     shape:{...theme.design.shape,borderWidth:0}, animation:{enter:t.enter,exit:'fade',speed:1,idle:'none'}}}));
@@ -785,7 +786,10 @@ export function collectionFor(kind, personal=[]) {
     motion:t.design.animation.enter==='fade'?'quiet':/pop|tilt|flip/.test(t.design.animation.enter)?'bold':'soft'}));
   const classic = [theme,...ALL_THEMES.filter(t=>t.family!=='studio')].map(t=>({...t,group:'پالت‌های قدیمی',
     motion:['fade','none'].includes(t.design?.animation?.enter)?'quiet':'soft'}));
-  return [...SPECIALS.filter(t=>artFor(kind,t.id)),...studio,
+  const picks=SPECIALS.filter(t=>artFor(kind,t.id));
+  const preferred=['arcgoal','thread','wavegoal','countface','splits','clockwork','marathon','deckmix','vinyl','crawl','flipper','goblet','trail','board'];
+  picks.sort((a,b)=>Number(preferred.includes(b.key))-Number(preferred.includes(a.key)));
+  return [...picks,...studio,
     ...personal.filter(t=>(!t.kind||t.kind===kind)&&(!t.baseTheme?.startsWith('art-')||artFor(kind,t.baseTheme))).map(t=>({...t,group:'شخصی',motion:'soft'})),...classic];
 }
 export function chooseDesign(kind,current,t,keep=false) {
@@ -793,6 +797,12 @@ export function chooseDesign(kind,current,t,keep=false) {
   const next=applyThemeToConfig(current,t);
   next.theme=t.isCustom && t.baseTheme && getTheme(t.baseTheme) ? t.baseTheme : t.id;
   next.layout={...current.layout,model:t.isCustom ? t.design?.model || '' : ''};
+  delete next.layout.instrument;
+  if (t.gaming && ['W09','W38'].includes(kind)) {
+    next.layout.roles ??= true;
+    next.layout.highlightRole ??= true;
+    if (['pit','clutch','ops'].includes(t.key)) next.layout.timestamps ??= true;
+  }
   next.skin=t.isCustom ? t.skin || 'finish-original' : 'finish-original';
   // Never bring sound, events, sources, dimensions, or private scripts from a theme.
   next.sound=current.sound;

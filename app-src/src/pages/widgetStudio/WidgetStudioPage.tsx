@@ -39,8 +39,8 @@ import {
   type Config,
 } from './registry';
 import { useStudio } from './useStudio';
-import { Hub, applyLook, type SampleLook } from './Gallery';
-import { Gallery, Special, Transfer } from './Catalog';
+import { Hub, hiddenWidgets, soonWidgets, applyLook, type SampleLook } from './Gallery';
+import { Gallery, InstrumentControls, Special, Transfer } from './Catalog';
 import { AppearancePanel } from './AppearancePanel';
 import { Scene } from './Scene';
 import './studio.css';
@@ -461,7 +461,7 @@ export default function WidgetStudioPage() {
   const initial = () => {
     const hash = location.hash.split('?')[1];
     const id = new URLSearchParams(hash).get('source');
-    return registry.has(id) ? id : '';
+    return registry.has(id) && !hiddenWidgets.has(id) && !soonWidgets.has(id) ? id : '';
   };
   const [kind, choose] = useState(initial);
 
@@ -684,6 +684,7 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
           />
           <input type="search" value={query} onChange={e=>find(e.target.value)} placeholder="جست‌وجو در تنظیمات این زبانه" aria-label="جست‌وجو در تنظیمات این زبانه"/>
           <fieldset ref={fields} disabled={s.busy} className="ws-fields">
+            {tab===-1 && <InstrumentControls studio={s}/>}
             {tab !== -1 ? (
               <Controls studio={s} tab={tab} />
             ) : kind === 'scene' ? (

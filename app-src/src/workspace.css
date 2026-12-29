@@ -122,3 +122,16 @@
 @media(max-width:1120px){.rank-layout,.draw-grid,.poll-desk{grid-template-columns:minmax(0,1fr)}.draw-stage{position:static}}
 @media(max-width:680px){.draw-summary{grid-template-columns:1fr 1fr}.broadcast-line{grid-template-columns:repeat(2,minmax(0,1fr))}.rank-podium li{font-size:13px}.rank-list small{display:none}.rank-list>div{grid-template-columns:24px 1fr auto}.role-flag{display:none}}
 .studio-shell button.pop-player{display:grid;place-items:center;min-width:36px;min-height:36px;padding:8px;flex-shrink:0}
+
+.studio-shell .pb-popover.glass-card{background:#15141f!important;backdrop-filter:none!important;box-shadow:0 12px 40px #0006;isolation:isolate}
+.studio-light .studio-shell .pb-popover.glass-card,.studio-light.studio-shell .pb-popover.glass-card{background:#fff!important}
+.account-channel{max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.channel-base[data-compact=true]{display:none}
+.channel-base .channel-actions{margin-top:0}
+@media(max-width:720px){.account-channel{max-width:10ch;font-size:12px}}
+
+.account-channel-menu{display:none}
+@media(max-width:540px){
+  .studio-bar .account-channel{display:none}
+  .studio-bar .account-channel-menu{display:block;overflow-wrap:anywhere;width:fit-content;max-width:100%}
+}

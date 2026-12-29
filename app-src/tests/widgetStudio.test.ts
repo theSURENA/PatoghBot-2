@@ -150,11 +150,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { PatoghProvider } from '../src/context/PatoghContext';
 import { Hub } from '../src/pages/widgetStudio/Gallery';
 
-test('widget hub lists the whole registry and creates no account sources or frames on initial render',()=>{
+test('widget hub lists all public entries, marks W26 as coming soon and creates no account sources or frames on initial render',()=>{
   const html=renderToStaticMarkup(createElement(PatoghProvider,{
     children:createElement(Hub,{select:()=>assert.fail('automatic selection')})
   }));
-  assert.equal(html.match(/<article\b/g)?.length,registry.size);
+  const ids=Array.from(html.matchAll(/data-widget="([^"]+)"/g),m=>m[1]).sort();
+  assert.deepEqual(ids,Array.from(registry.keys()).filter(id=>id!=='scene'&&id!=='W24').sort());
+  assert.match(html,/<button[^>]*data-widget="W26"[^>]*disabled[^>]*>[^]*?به زودی/);
   assert.match(html,/بازنشسته/);
   assert.match(html,/چت زنده/);
   assert.doesNotMatch(html,/<iframe|\/widget-engine\/#/);

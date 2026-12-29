@@ -1,3 +1,6 @@
+import {rotateText,timeFace,rain,vessel,feedRows,instrumentMeter,chatContent} from '../widget-gaming/stage.mjs';
+import { gameMeter } from '../widget-gaming/graphics.mjs';
+import { userRole, suppress, leave, insignia } from '../widget-gaming/effects.mjs';
 import { goalArt, flipTime } from './illustrations.mjs';
 import { goal, thresholds } from './goals.mjs';
 import { inkSurface } from './ink.mjs';
@@ -174,6 +177,7 @@ export function createDisplay(stage, card, copy) {
   function forward(event) {
     for (const frame of frames) {
       const { layer } = frame;
+      if (event?.kind==='donation' && ['W09','W38'].includes(layer.kind))continue;
       if (event && !accepts(layer.kind, layer.config, event)) continue;
       let safe = event;
       if (event) {
@@ -194,6 +198,7 @@ export function createDisplay(stage, card, copy) {
       forward(e);
       return;
     }
+    if(e.source==='test' && preview && familyOf(kind)==='W17')opened=Date.now();
     if (e.source !== 'test') {
       if (kind === 'W34') {
         round = chatMove(round || c.options.board, e.message);
@@ -255,6 +260,7 @@ export function createDisplay(stage, card, copy) {
     clearInterval(tick);
     clearTimeout(delay);
     clearTimeout(expiry);
+    const game=stage.dataset.game, tool=stage.dataset.tool;
     const design=stage.dataset.design;
     delete stage.dataset.score;
     delete stage.dataset.completed;
@@ -295,8 +301,8 @@ export function createDisplay(stage, card, copy) {
       event?.source === 'test' && !['W09','W38'].includes(kind) ? [event, ...recent] : recent.length ? [...recent] : demo ? [sample()] : [];
     if (preview && ['W09','W38'].includes(kind) && !recent.length) {
       if (!previewLines.length) previewLines=samples.slice(0,3).map((message,i)=>({
-        ...sample(),operator:i===0,message:!i && chatText ? chatText : message,
-        actor:{displayName:'بینندهٔ '+num(3-i)}
+        ...sample('chat'),operator:i===0,message:!i && chatText ? chatText : message,
+        actor:{displayName:game && i===1?'Player · '+num(2):'بینندهٔ '+num(3-i),badges:i===0?['moderator']:[]}
       }));
       events.splice(0,events.length,...previewLines);
     }
@@ -373,6 +379,7 @@ export function createDisplay(stage, card, copy) {
           mark.replaceChildren(file);
           file.style.width = (rule.mediaScale || 1) * 1.6 + 'em';
         }
+        if(game)insignia(stage,mark,e,rule,c);
         card.dataset.layout = rule?.layout || 'کارت';
         if (kind === 'W02') {
           [model.title, model.subtitle] = lines(e, {
@@ -401,7 +408,7 @@ export function createDisplay(stage, card, copy) {
             }
           }
         }
-        if (rule && !reduced) {
+        if (rule && !reduced && !game) {
           const frames = {
             محو: { opacity: 0 },
             جهش: { transform: 'scale(.7)' },
@@ -435,7 +442,7 @@ export function createDisplay(stage, card, copy) {
           (o.remaining ? ' · ' + num(Math.max(0, target - amount)) + ' تا هدف' : '');
         const modelShape = { ring: 'حلقه', thermo: 'دماسنج', blocks: 'جان', segmented: 'نوار', bar: 'نوار', 'top-banner': 'نوار' };
         const ring = c.theme === 'studio-orbit' && !c.layout.model && o.shape === 'نوار';
-        const picture=goalArt(extra,design,pct);
+        const picture=tool?instrumentMeter(extra,tool,pct):game?gameMeter(extra,game,pct):goalArt(extra,design,pct);
         if (!picture) meter(pct, modelShape[c.layout.model] || (ring ? 'حلقه' : o.shape));
         else {
           stage.dataset.completed=String(pct>=100);
@@ -445,7 +452,7 @@ export function createDisplay(stage, card, copy) {
             (pct>=100?' · تکمیل شد':o.remaining?' · '+num(target-amount)+' مانده':'');
         }
         const bar = extra.lastElementChild;
-        if (c.theme.startsWith('studio-')) {
+        if (!picture && c.theme.startsWith('studio-')) {
           const dial = bar.classList.contains('ring') && !bar.firstElementChild.textContent && o.percent;
           if (dial) bar.firstElementChild.textContent = num(pct) + '٪';
           model.subtitle = (pct >= 100 ? 'هدف رد شد! ' : '') + num(amount) + ' از ' + num(target)
@@ -524,6 +531,9 @@ export function createDisplay(stage, card, copy) {
           break;
         }
         if (o.order === 'بیشترین') events.sort((a, b) => (b.amount?.value || 0) - (a.amount?.value || 0));
+        if(tool && events.length && o.display!=='نوار روان'){
+          feedRows(extra,events,c,lines,alerts);break;
+        }
         const text = events.map((v) => lines(v, c).join(' · '));
         if (!text.length && !rows.length) empty();
         linesOf([...rows, ...text].slice(0, o.limit || 30));
@@ -547,7 +557,7 @@ export function createDisplay(stage, card, copy) {
           const message=String(v.message);
           if(o.hideCommands&&message.trimStart().startsWith('!'))return false;
           if(c.layout.hideLinks&&/(?:https?:\/\/|www\.)/i.test(message))return false;
-          if(c.layout.hideBot&&String(v.actor?.displayName).toLowerCase()==='patoghbot')return false;
+          if(suppress(v,c.layout))return false;
           if(ttl && v.at && Number.isFinite(Date.parse(v.at))){
             const left=Date.parse(v.at)+ttl-now;
             if(left<=0)return false;
@@ -558,9 +568,14 @@ export function createDisplay(stage, card, copy) {
         if(wake<Infinity)expiry=setTimeout(()=>stage.dispatchEvent(new Event('chat-expire')),wake+1);
         if (!messages.length) empty('منتظر نخستین پیام');
         if(!c.layout.newestFirst) messages.reverse();
+        // A whole new viewport in one frame should never sit behind departing rows.
+        if (game && chatNodes.size && messages.length>1 && !messages.some(v=>chatNodes.has(v))) {
+          extra.replaceChildren();
+          chatNodes.clear();
+        }
         const visible=new Set(messages);
         for(const [item,line] of chatNodes) {
-          if(!visible.has(item)) {line.remove();chatNodes.delete(item)}
+          if(!visible.has(item)) {if(!leave(line,stage,reduced,c))line.remove();chatNodes.delete(item)}
         }
         let previous=null;
         for(const v of messages){
@@ -573,7 +588,9 @@ export function createDisplay(stage, card, copy) {
           const line=node('div','entry chat-line');
           if(!reduced && c.animIn!=='none' && (event===v || v.arrived))line.dataset.arrived='true';
           chatNodes.set(v,line);
-          if(v.operator && c.layout.roles) line.append(node('span','chat-role','مدیر '));
+          const role=userRole(v);
+          if(role && c.layout.highlightRole)line.dataset.special='true';
+          if(role && c.layout.roles)line.append(node('span','chat-role',role+' '));
           if(c.layout.timestamps && (preview||v.at)){
             const at=preview ? new Date() : new Date(v.at);
             if(Number.isFinite(+at))line.append(node('bdi','chat-time',fmt(at.toLocaleTimeString('en-GB',{timeZone:c.timeZone,hour:'2-digit',minute:'2-digit'}))+' '));
@@ -583,7 +600,11 @@ export function createDisplay(stage, card, copy) {
             line.append(node('bdi','chat-author',fmt(v.actor?.displayName || 'بیننده')));
             line.append(c.layout.separateLine?document.createElement('br'):'  ');
           }
-          line.append(node('bdi','chat-message',fmt(v.message)));
+          const text=v.kind==='donation' && v.amount && v.source!=='test'
+            ? formatAmount(v.amount,c.numerals)+' حمایت کرد' : fmt(v.message);
+          const body=node('bdi','chat-message',text);
+          if(v.kind==='chat')chatContent(body,String(v.message),fmt);
+          line.append(body);
           if (extra.insertBefore) extra.insertBefore(line,previous?previous.nextSibling:extra.firstChild);
           else extra.append(line);
           previous=line;
@@ -658,41 +679,54 @@ export function createDisplay(stage, card, copy) {
           stage.hidden = true;
           break;
         }
-        const icons =
-          first.message.match(/\p{Extended_Pictographic}/gu) || o.emoji.split(' ').filter(Boolean);
-        model.title = '';
-        extra.classList.add('rain');
-        for (let i = 0; i < (reduced ? 4 : o.particles); i++) {
-          const el = node('span', 'drop', icons[i % icons.length] || '✦');
-          el.style.left = ((i * 37) % 95) + '%';
-          el.style.top = ((i * 19) % 80) + '%';
-          if (!reduced)
-            el.animate([{ transform: 'translateY(-1100px)' }, { transform: 'translateY(1100px)' }], {
-              duration: 2800,
-              delay: -((i * 173) % 2800),
-              iterations: 2,
-            });
-          extra.append(el);
-        }
+        rain(extra,String(first.message||''),c,tool,reduced,demo);
+        if(!extra.childElementCount)stage.hidden=true;
         break;
       }
       case 'W17':
         if (o.timer === 'کارها') linesOf(rows);
         else
           loop(() => {
-            const next = preview && scenario==='end' ? o.finish : timerText(c, Date.now(), total, opened);
-            dynamic(next);
+            const run=preview && event?.source==='test' && !o.start && o.trigger==='دستی';
+            const next = preview && scenario==='end' ? o.finish : timerText(run?{...c,options:{...o,start:opened}}:c, Date.now(), total, opened);
+            if(tool)timeFace(extra,copy.querySelector('#sub'),fmt(next),tool,c,total,reduced);
+            else dynamic(next);
             if (next === o.finish && o.start && !ended && !muted && !preview) chime(o.zeroSound, o.volume);
             ended = next === o.finish;
           });
         break;
       case 'W18':
       case 'W23': {
-        const items = kind === 'W23' && first ? [first.message] : rows;
+        const image=stage.dataset.replace==='custom';
+        if(kind==='W18'&&image&&!rows.length&&tool==='crawl'&&!reduced)rows.push('');
+        if(kind==='W18' && (tool==='poster'||!rows.length) && image) {
+          model.title='';dynamic('');stage.dataset.playing='true';break;
+        }
+        const items = kind === 'W23' && first?.message && (first.source!=='test'||!rows.length) ? [first.message] : rows;
+        if(kind==='W18' && tool==='poster' && !image){
+          empty('تصویر انتخاب نشده');dynamic('');break;
+        }
+        if(kind==='W23' && tool && items.length) {
+          const meter=node('div','equalizer');
+          for(let i=0;i<22;i++){
+            const bar=node('i','');
+            bar.style.setProperty('--beat',400+i*127%490+'ms');
+            bar.style.height=20+(i*43)%80+'%';
+            meter.append(bar);
+          }
+          extra.append(meter);
+        }
         stage.dataset.playing=String(!!items.length);
         if (!items.length) empty('فهرست خالی است');
         else
-          loop(() => dynamic(items[Math.floor(Date.now() / 1000 / o.speed) % items.length]), o.speed * 1000);
+          {
+            let i=0;
+            loop(()=>{
+              const sub=copy.querySelector('#sub');
+              dynamic(items[i++%items.length]);
+              if(kind==='W18'&&tool)rotateText(sub,card.querySelector('.own-art'),tool,o.speed,reduced);
+            },o.speed*1000);
+          }
         break;
       }
       case 'W19': {
@@ -756,8 +790,9 @@ export function createDisplay(stage, card, copy) {
         break;
       }
       case 'W21':
-        if(!goalArt(extra,design,100*value/o.target)) row(o.symbol.repeat(Math.min(60, Math.ceil((60 * value) / o.target))), 'jar');
-        model.subtitle = num(value);
+        if(tool)vessel(extra,o,value);
+        else if(!goalArt(extra,design,100*value/o.target)) row(o.symbol.repeat(Math.min(60, Math.ceil((60 * value) / o.target))), 'jar');
+        model.subtitle = num(value)+(tool?' / '+num(o.target):'');
         break;
       case 'W26':
         if (design==='derby' && o.modeLabel==='نتیجه') {
@@ -823,12 +858,14 @@ export function createDisplay(stage, card, copy) {
             round = lastBoard = o.board;
           }
           extra.classList.add('grid');
-          for (const cell of round) row(cell === '-' ? '·' : cell);
-          const won = winner(round);
+          const board=preview && round==='---------'?'XO--X-O--':round;
+          for (const cell of board) row(cell === '-' ? '·' : cell,cell==='X'?'cross':cell==='O'?'nought':'free');
+          const won = winner(board);
           model.subtitle = won ? (won === 'مساوی' ? won : 'برنده ' + won) : 'حرکت با فرمان ‎!move a1';
         } else {
           model.title = o.game;
           const letters = guess || o.guess;
+          extra.classList.add('guess-row');
           const result = wordResult(o.word, letters);
           Array.from(letters).forEach((v, i) => row(v, result[i]));
           model.subtitle = letters === o.word ? 'برنده شدی' : 'فرمان ‎!guess و کلمهٔ پنج‌حرفی';
@@ -889,7 +926,7 @@ export function createDisplay(stage, card, copy) {
     clearChatTest() { recent=recent.filter(item=>item.source!=='test') },
     chat(next,sequence=0) {
       if (preview && next.source==='test') {
-        const sampleLine={...next,arrived:true,operator:sequence%4===0,
+        const sampleLine={...next,kind:'chat',arrived:true,operator:sequence%4===0,
           message:chatText || samples[sequence%samples.length]};
         previewLines.unshift(sampleLine);
         previewLines.length=Math.min(30,previewLines.length);
@@ -905,7 +942,7 @@ export function createDisplay(stage, card, copy) {
         chatIds.add(next.id);
         if(chatIds.size>160)chatIds.delete(chatIds.values().next().value);
       }
-      recent.unshift(next);
+      recent.unshift({...next,arrived:true});
       recent.length=Math.min(30,recent.length);
       return true;
     },

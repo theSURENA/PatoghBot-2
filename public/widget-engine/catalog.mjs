@@ -1,3 +1,4 @@
+import {hasEmotes} from '../widget-gaming/instruments.mjs';
 import { brushes } from './ink.mjs';
 import { digits } from './format.mjs';
 import { cities, validDay } from './timers.mjs';
@@ -472,12 +473,15 @@ export function accepts(id, c, e) {
   id = familyOf(id);
   if (!c.enabled) return false;
   if (e.source === 'test') return true;
-  if (id === 'scene') return c.layers.some((l) => !l.hidden && accepts(l.kind, l.config, e));
+  if (id === 'scene') return c.layers.some((l) => !l.hidden && !(e.kind==='donation' && ['W09','W38'].includes(l.kind)) && accepts(l.kind, l.config, e));
   if (id === 'W08' && e.kind === 'chat')
     return e.operator && !!c.options.command && e.message.trim() === c.options.command;
   if (id === 'W11' && e.kind === 'chat')
     return e.operator && ['!brb', '!starting', '!ending'].includes(e.message.trim());
   if (id === 'W34') return e.kind === 'chat' && /^!(play|move|guess)( |$)/.test(e.message);
+  if (id==='W16' && !hasEmotes(e.message))return false;
+  if (['W09','W38'].includes(id) && e.kind==='donation' && e.amount)
+    return c.layout?.showTips===true;
   if (['W09', 'W10', 'W16', 'W19', 'W20', 'W27', 'W38'].includes(id))
     return (
       e.kind === 'chat' &&

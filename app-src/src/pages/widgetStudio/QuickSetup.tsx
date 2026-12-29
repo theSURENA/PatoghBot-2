@@ -35,6 +35,21 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
   return (
     <div className="quick-setup">
 
+      {c.theme.startsWith('art-game-') && (
+        <label>شدت حرکت
+          <select value={c.layout.intensity||'standard'}
+            onChange={e=>s.edit({layout:{...c.layout,intensity:e.target.value as NonNullable<Config['layout']>['intensity']}})}>
+            <option value="clean">ساده</option><option value="standard">استاندارد</option>
+            <option value="cinematic">سینمایی</option><option value="low">کم‌حرکت</option>
+            <option value="static">ثابت</option>
+          </select>
+        </label>
+      )}
+      {id==='W01' && c.theme.startsWith('art-game-') && s.eventType==='donation' &&
+        <label>تأکید بیشتر از مبلغ (هزار تومان)
+          <input type="number" min={1} max={10000} value={c.layout.bigTip??500}
+            onChange={e=>s.edit({layout:{...c.layout,bigTip:Math.min(10000,Math.max(1,+e.target.value))}})}/>
+        </label>}
       {id !== 'W01' && (
         <label>
           عنوان روی تصویر
@@ -90,6 +105,21 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
               />
             </label>
           </div>
+          {c.theme.startsWith('art-game-') && <>
+            <div className="ws-pair">
+              {(['nameColor','badgeColor'] as const).map(field=><label key={field}>
+                {field==='nameColor'?'رنگ نام':'رنگ نشان'}
+                <input type="color" value={c.layout[field]||(field==='nameColor'?c.accent:c.colors.secondary)}
+                  onChange={e=>s.edit({layout:{...c.layout,[field]:e.target.value}})}/>
+              </label>)}
+            </div>
+            <label>فاصلهٔ پیام‌ها (پیکسل)
+              <input type="range" min={0} max={32} value={c.layout.chatGap??10}
+                onChange={e=>s.edit({layout:{...c.layout,chatGap:+e.target.value}})}/>
+            </label>
+            <button type="button" className="ws-toggle" role="switch" aria-checked={!!c.layout.noBubble}
+              onClick={()=>s.edit({layout:{...c.layout,noBubble:!c.layout.noBubble}})}>بدون قاب پیام<i/></button>
+          </>}
           <label>ماندگاری پیام به ثانیه (صفر یعنی بدون محدودیت)
             <input type="number" min={0} max={600} value={c.layout.lifetime||0}
               onChange={e=>s.edit({layout:{...c.layout,lifetime:Math.min(600,Math.max(0,+e.target.value))}})}/>
@@ -106,10 +136,13 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
           </button>
           {(
             [
-              ['hideBot','پنهان کردن پیام پاتوق‌بات'],
+              ['hideBot','پنهان کردن ربات‌ها'],
+              ['hideSystem','پنهان کردن پیام‌های سیستمی'],
+              ['showTips','نمایش نام و مبلغ حمایت در چت مستقل'],
               ['hideLinks','پنهان کردن پیام‌های دارای لینک'],
               ['timestamps','ساعت پیام'],
-              ['roles','نشان مدیر'],
+              ['roles','نشان نقش‌ها'],
+              ['highlightRole','برجسته کردن نقش ویژه'],
               ['hideAuthor', 'پنهان کردن نام فرستنده'],
               ['newestFirst', 'پیام تازه در بالا'],
               ['separateLine', 'نام و پیام در دو سطر'],

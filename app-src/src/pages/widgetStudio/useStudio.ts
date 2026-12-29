@@ -231,7 +231,7 @@ export function useStudio(kind: string) {
     const style = stripGeometry(draft);
     let count = 0;
     for (const [id, meta] of registry.entries() as any) {
-      if (id === 'scene' || id==='W17e' || (draft.theme.startsWith('art-')&&!artFor(id,draft.theme))) continue;
+      if (['W24','W26','scene','W17e'].includes(id) || (draft.theme.startsWith('art-')&&!artFor(id,draft.theme))) continue;
       if (sameCategoryOnly && meta.category !== widget.category) continue;
       const existing = store[id] ? settings(id, store[id]) : settings(id);
       store[id] = { ...existing, ...style };
