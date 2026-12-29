@@ -177,6 +177,7 @@ export function ChannelPointsPage() {
             {[[Layers,'همه پاداش‌ها',channelRewards.length],[CircleCheck,'فعال',channelRewards.filter(r=>r.enabled).length],[Volume2,'دارای اکشن',channelRewards.filter(r=>r.steps.some(s=>s.enabled!==false)).length]].map(([Icon,label,count])=>{const Glyph=Icon as typeof Layers;return <div key={String(label)} className="glass-panel p-3 min-w-0"><Glyph className="w-4 h-4 text-[var(--accent-ink)]"/><strong className="block text-2xl tabular-nums mt-1">{formatFaNumber(Number(count))}</strong><span className="text-xs text-[var(--text-secondary)]">{String(label)}</span></div>})}
           </div>
         </GlassCard>
+        <RedeemSource reward={selectedReward?.id}/>
         <details className="glass-panel px-4 py-3 text-sm leading-7 text-[var(--text-secondary)]">
           <summary className="cursor-pointer font-bold text-[var(--text-primary)]">نشان کارت و جایزه‌های قفل‌شده یعنی چه؟</summary>
           <p className="pt-2">نشان روی هر ردیف (ستاره‌های درخشان، آتش، موسیقی، میکروفون، رعد) فقط برای پیدا کردن سریع پاداش در پاتوق است و روی هزینه یا پخش اثری ندارد. جایزه‌هایی که Kick اجازه‌ی تغییر مشخصاتشان را به پاتوق نمی‌دهد برچسب «قفل‌شده از طرف Kick» دارند؛ زنجیره‌ی اکشنشان اینجا قابل ویرایش است و می‌توانید نسخه‌ی پاتوقی‌شان را بسازید.</p>
@@ -287,7 +288,6 @@ export function ChannelPointsPage() {
         </GlassCard>
       </div>
 
-      <RedeemSource reward={selectedReward?.id}/>
       {/* Reward editor popup: metadata + action chain */}
       {selectedReward && editing && (
         <div className="fixed inset-0 z-50 grid place-items-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm"

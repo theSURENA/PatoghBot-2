@@ -1,20 +1,36 @@
 import { SurfaceState } from '../components/ui/SurfaceState';
 import React from 'react';
+import { Copy,MonitorPlay,RefreshCw,ShieldCheck,FlaskConical } from 'lucide-react';
 import { requestApi } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
-import { GlassButton, GlassCard } from './ui/GlassPrimitives';
+import { AmberButton,GlassButton,GlassCard,StatusBadge } from './ui/GlassPrimitives';
 import { PrivateInput } from './PrivateInput';
 
 type Summary = {username:string;title:string;total:number;rejected:number};
+type PrivateLink = {channel:string;url:string};
 export function RedeemSource({reward, tier}:{reward?:string;tier?:string}) {
   const {session,showToast} = usePatogh();
-  const [link,setLink] = React.useState('');
+  const [link,setLink] = React.useState<PrivateLink|null>(null);
   const [rows,setRows] = React.useState<Summary[]>();
   const [error,setError] = React.useState('');
+  const [sourceError,setSourceError] = React.useState('');
+  const [busy,setBusy] = React.useState(false);
+  const [testing,setTesting] = React.useState(false);
   const [query,filter] = React.useState('');
+  const requestId=React.useRef(0);
+  const sourceLock=React.useRef(false);
   const gif = tier !== undefined;
+  const owner=session.authenticated&&!session.isDemo&&session.role==='streamer';
+  // Never retain a private token across an account/role or channel switch.
   React.useEffect(()=>{
-    if (session.isDemo || gif) return;
+    requestId.current++;
+    sourceLock.current=false;
+    setLink(null);setBusy(false);setTesting(false);setSourceError('');
+    return ()=>{requestId.current++};
+  },[session.channel,session.role,session.isDemo,session.authenticated]);
+  React.useEffect(()=>{
+    setRows(undefined);setError('');filter('');
+    if (session.isDemo || gif || !session.authenticated) return;
     let stopped = false;
     async function load() {
       const res = await requestApi<{items:Summary[]}>('/api/channel-points/summary',{cache:'no-store'});
@@ -25,32 +41,62 @@ export function RedeemSource({reward, tier}:{reward?:string;tier?:string}) {
     void load();
     const tick = setInterval(()=>{if(!document.hidden) void load()},15000);
     return ()=>{stopped=true;clearInterval(tick)};
-  },[gif,session.isDemo,session.channel]);
-  if(session.isDemo) return null;
+  },[gif,session.isDemo,session.authenticated,session.channel]);
   async function copy(rotate=false) {
+    if(!owner||busy||sourceLock.current)return;
     if(rotate && !confirm('لینک قبلی مخصوص ریدیم و گیف دونیت قطع می‌شود. ادامه می‌دهید؟')) return;
+    const id=requestId.current;
+    sourceLock.current=true;
+    const channel=session.channel;
+    setBusy(true);setSourceError('');
     const res = await requestApi<{url:string}>('/api/channel-points/source',{method:'POST',body:JSON.stringify({rotate})});
-    if(!res.ok || !res.data?.url) return showToast(res.error || 'ساخت لینک انجام نشد.','error');
+    if(id!==requestId.current)return;
+    if(!res.ok || !res.data?.url || !/^\/redeem-overlay\.html#r\.[A-Za-z0-9_-]{43}$/.test(res.data.url)){
+      const message=res.error||'دریافت لینک انجام نشد. دوباره تلاش کنید.';
+      setSourceError(message);setBusy(false);sourceLock.current=false;showToast(message,'error');return;
+    }
     const url = location.origin+res.data.url;
-    try {await navigator.clipboard.writeText(url);setLink('');showToast('لینک خصوصی کپی شد.','success')}
-    catch {setLink(url);showToast('کپی خودکار انجام نشد. لینک را دستی کپی کنید.','error')}
+    // Keep the masked copy visible even when clipboard succeeds. The existing token is reused.
+    setLink({channel,url});
+    try {
+      await navigator.clipboard.writeText(url);
+      if(id===requestId.current)showToast('لینک خصوصی OBS کپی شد.','success');
+    }catch{
+      if(id===requestId.current)showToast('کپی خودکار انجام نشد؛ لینک را از کادر امن زیر کپی کنید.','error');
+    }finally{
+      if(id===requestId.current){setBusy(false);sourceLock.current=false;}
+    }
   }
   async function test() {
-    const path = gif ? '/api/donation-gif/rules/'+tier+'/test' : '/api/channel-points/rewards/'+encodeURIComponent(reward! )+'/actions/test';
+    if(session.isDemo||!session.authenticated||testing||!(reward||tier))return;
+    const id=requestId.current;
+    setTesting(true);
+    const path = gif ? '/api/donation-gif/rules/'+encodeURIComponent(tier!)+'/test' : '/api/channel-points/rewards/'+encodeURIComponent(reward! )+'/actions/test';
     const res = await requestApi<{ok:boolean;run?:{status:string}}>(path,{method:'POST',body:'{}'});
+    if(id!==requestId.current)return;
+    setTesting(false);
     if(res.data?.run?.status==='skipped_paused') return showToast('ربات متوقف است. آزمون پخش نشد.','error');
     if(res.ok && res.data?.run?.status==='queued') showToast('آزمون به صف پخش فرستاده شد. خروجی را در OBS ببینید.','info');
     else showToast(res.error || 'آزمون ارسال نشد.','error');
   }
-  return <GlassCard className="space-y-3 leading-7 text-sm">
-    <h2>پخش ریدیم و گیف دونیت روی استریم</h2>
-    <p>این لینک خصوصی را یک بار در OBS در Sources ← Browser بگذارید. منبع را روشن نگه دارید و صدای آن را در میکسر باز کنید. برای تصویر، گیف، ویدیو و صدا، فایل را از دستگاه انتخاب کنید یا لینک مستقیم HTTPS بدهید. متن و فایل‌ها به ترتیب زنجیره پخش می‌شوند.</p>
-    <div className="flex flex-wrap gap-2">
-      {session.role==='streamer' && <><GlassButton onClick={()=>copy()}>کپی لینک OBS</GlassButton><GlassButton onClick={()=>copy(true)}>تعویض لینک خصوصی</GlassButton></>}
-      {(reward || tier) && <GlassButton onClick={test}>پخش آزمایشی نسخهٔ ذخیره‌شده</GlassButton>}
+  const visibleLink=owner&&link?.channel===session.channel?link.url:'';
+  return <GlassCard className="redeem-source-card space-y-3" padding="p-4 sm:p-5">
+    <div className="redeem-source-head">
+      <span className="redeem-source-icon"><MonitorPlay size={22}/></span>
+      <div className="redeem-source-title"><h2>لینک پخش در OBS</h2><p>منبع مشترک چنل‌پوینت و گیف دونیت · برای همهٔ پاداش‌ها یک بار اضافه کنید.</p></div>
+      <StatusBadge tone={owner?'success':'muted'}>{owner?'خصوصی · صاحب کانال':session.isDemo?'نمایشی':'فقط صاحب کانال'}</StatusBadge>
     </div>
-    {link && <PrivateInput dir="ltr" readOnly className="glass-input w-full" value={link}/>}
-    {!gif && <details><summary className="cursor-pointer">ریز ریدیم‌ها به تفکیک بیننده و جایزه</summary>
+    <div className="redeem-source-actions">
+      <AmberButton disabled={!owner||busy} aria-busy={busy} onClick={()=>copy()}><Copy size={16}/>کپی لینک OBS</AmberButton>
+      {(reward||tier)&&<GlassButton disabled={session.isDemo||!session.authenticated||testing} aria-busy={testing} onClick={test}><FlaskConical size={16}/>پخش آزمایشی نسخهٔ ذخیره‌شده</GlassButton>}
+      {owner&&<details className="redeem-source-advanced"><summary>مدیریت لینک</summary><p>تعویض لینک، منبع قبلی چنل‌پوینت و گیف دونیت را قطع می‌کند.</p><GlassButton disabled={busy} onClick={()=>copy(true)}><RefreshCw size={15}/>تعویض لینک خصوصی</GlassButton></details>}
+    </div>
+    {session.isDemo?<p className="redeem-source-help">لینک واقعی فقط پس از ورود با حساب صاحب کانال در دسترس است. در حالت نمایشی هیچ لینکی ساخته نمی‌شود.</p>:
+      !owner?<p className="redeem-source-help">دریافت لینک خصوصی OBS فقط برای صاحب کانال است. مادریتور می‌تواند پاداش‌ها و اکشن‌ها را طبق دسترسی خود تنظیم کند.</p>:
+      <p className="redeem-source-help"><ShieldCheck size={15}/>در OBS به Sources ← Browser برو و لینک کپی‌شده را در URL قرار بده. این لینک محرمانه است و برای همهٔ ریدیم‌ها و گیف دونیت‌ها مشترک است.</p>}
+    {sourceError&&<p role="alert" className="redeem-source-error">{sourceError}</p>}
+    {visibleLink&&<div className="redeem-source-link"><label htmlFor="redeem-private-link">لینک خصوصی آماده است</label><PrivateInput id="redeem-private-link" dir="ltr" readOnly className="glass-input w-full" value={visibleLink}/></div>}
+    {!gif&&!session.isDemo&&session.authenticated&&<details className="redeem-source-summary"><summary>ریز ریدیم‌ها به تفکیک بیننده و جایزه</summary>
       <input className="glass-input rounded-xl p-2 my-3" placeholder="جست‌وجوی بیننده یا جایزه" value={query} onChange={e=>filter(e.target.value)}/>
       {error ? <p role="alert">{error}</p> : !rows ? <SurfaceState compact kind="loading" title="در حال دریافت…"/> : !rows.length ? 'هنوز ریدیمی ثبت نشده' :
       <div className="max-h-64 overflow-auto">{rows.filter(r=>(r.username+' '+r.title).toLowerCase().includes(query.toLowerCase())).map((r,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-b border-white/10 py-2"><bdi>{r.username}</bdi><span>{r.title}</span><strong>{r.total.toLocaleString('fa')} بار · {r.rejected.toLocaleString('fa')} رد شده</strong></div>)}</div>}

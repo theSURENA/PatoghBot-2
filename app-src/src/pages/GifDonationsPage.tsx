@@ -97,12 +97,12 @@ export function GifDonationsPage() {
             { id: 'both', label: 'هر دو هم‌زمان' },
           ]} />
       </div>
-      <GlassCard className="space-y-4">
+      {(showDonofa || showReymit) && <GlassCard className="space-y-4">
         <div className="pb-card-head">
           <h2><HeartHandshake className="w-4 h-4" /> اتصال درگاه گیف دونیت</h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className={'grid grid-cols-1 gap-4' + (showDonofa && showReymit ? ' md:grid-cols-2' : '')}>
           {showDonofa && (
             <div className="glass-panel p-4 space-y-2.5">
               <div className="flex items-center justify-between text-xs">
@@ -164,7 +164,7 @@ export function GifDonationsPage() {
             </div>
           )}
         </div>
-      </GlassCard>
+      </GlassCard>}
 
       {/* Tiers + Add Tier with Min & Max bounds + Simulator */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

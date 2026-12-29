@@ -135,6 +135,7 @@ export function RaidDialog({
         {phase === 'counting' && (
           <span
             className="pb-raid-tick"
+            aria-label={seconds.toLocaleString('fa-IR')+' ثانیه تا آماده‌سازی رید'}
             style={{ background: 'conic-gradient(var(--accent-ink) ' + seconds * 20 + '%,#ffffff18 0)' }}
           >
             <b>{seconds.toLocaleString('fa-IR')}</b>
@@ -196,6 +197,7 @@ export function RaidDialog({
           </>
         ) : (
           <>
+            {phase==='counting'&&<div className="pb-raid-count-preview">{children}</div>}
             <p>
               از کانال <bdi dir="ltr">@{owner}</bdi>
             </p>

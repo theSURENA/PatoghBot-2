@@ -13,11 +13,14 @@ import {
   MessagesSquare,
   Palette,
   Globe,
+  Tv,
+  CircleHelp,
+  AlertCircle,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { requestApi } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
-import { GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SurfaceState } from '../components/ui/SurfaceState';
 
 type Destination = {
@@ -75,9 +78,15 @@ function useBoard() {
     if (res.ok && res.data) {
       set(res.data);
       fail('');
-    } else fail(res.error || 'دریافت اطلاعات انجام نشد.');
-  }, [session.isDemo]);
+    } else {
+      fail(res.error || 'دریافت اطلاعات انجام نشد.');
+      // Keep the last known directory visible, but never offer an action from stale data.
+      set(previous=>previous ? {...previous,stale:true} : previous);
+    }
+  }, [session.isDemo,session.channel]);
   useEffect(() => {
+    set(undefined);
+    fail('');
     void read();
     if (session.isDemo) return;
     const timer = setInterval(() => {
@@ -95,12 +104,12 @@ function useBoard() {
       seq.current++;
     };
   }, [read, session.isDemo]);
-  const state = error ? (
+  const state = error && !data ? (
     <SurfaceState kind="error" title={error} onAction={read} />
   ) : !data ? (
     <SurfaceState kind="loading" title="در حال دریافت…" />
   ) : null;
-  return { data, state, read, refreshing };
+  return { data, state, read, refreshing, error };
 }
 
 function normalize(text: string) {
@@ -109,19 +118,21 @@ function normalize(text: string) {
     .toLowerCase()
     .replace(/ي/g, 'ی')
     .replace(/ك/g, 'ک')
-    .replace(/[\s‌]+/g, ' ');
+    .normalize('NFKC')
+    .replace(/[يى]/g,'ی')
+    .replace(/ك/g,'ک')
+    .replace(/[\u064b-\u065f\u0670]/g,'')
+    .replace(/[\s‌ـ]+/g, '');
 }
 const categoryIcons = new Map<string,typeof Radio>([
   ['بازی',Gamepad2],['گفت‌وگو',MessagesSquare],['موسیقی',Headphones],['هنر',Palette],['گردش',Globe],
 ]);
 
-function RaidPreview({ stream }: { stream: Destination }) {
+function RaidPreview({ stream, stale=false }: { stream: Destination; stale?:boolean }) {
   const [failed, setFailed] = useState('');
   const Icon = categoryIcons.get(stream.category || '') || Radio;
-  const hue = Array.from(stream.slug).reduce((v, c) => (v * 31 + c.charCodeAt(0) * 83) % 360, 0);
   return (
     <div
-      style={{ '--hue': hue } as React.CSSProperties}
       className="raid-screen relative aspect-video overflow-hidden bg-[var(--bg-elevated)] rounded-[14px] grid place-items-center"
     >
       {stream.thumbnail && failed !== stream.thumbnail ? (
@@ -136,26 +147,23 @@ function RaidPreview({ stream }: { stream: Destination }) {
         />
       ) : (
         <div className="raid-fallback" aria-label="تصویر پخش در دسترس نیست">
-          <Icon size={36} />
-          <bdi>{stream.category || stream.slug}</bdi>
+          <span className="raid-placeholder-icon"><Icon size={27}/></span>
+          <bdi>{stream.category || 'پخش زنده'}</bdi>
+          <small>تصویر پخش در دسترس نیست</small>
         </div>
       )}
       <span className="raid-eye">
         <Eye size={14} />
         {fa(stream.viewers)} بیننده
       </span>
-      {stream.pro && (
-        <StatusBadge tone="accent" className="absolute top-2 left-2">
-          Pro
-        </StatusBadge>
-      )}
+      <span className="raid-live-badge" data-stale={stale}><i/> {stale?'آخرین وضعیت':'زنده'}</span>
     </div>
   );
 }
 
 export function Raids() {
   const { session } = usePatogh();
-  const { data, state, read, refreshing } = useBoard();
+  const { data, state, read, refreshing, error } = useBoard();
   const [term, findCategory]=useState('');
   const [category, setCategory] = useState('');
   const [sort, setSort] = useState<'smart'|'most' | 'least' | 'category'>('most');
@@ -200,63 +208,39 @@ export function Raids() {
           : (b.viewers || 0) - (a.viewers || 0),
     );
   const current = data.items.find(d => d.slug === destination);
-  const canRaid = !data.stale && !session.isDemo && session.role==='streamer' && data.owner===session.channel;
+  const canRaid = !error && !data.stale && !session.isDemo && session.role==='streamer' && data.owner===session.channel;
   return (
     <div className="raid-board">
-      <div className="raid-head">
-        <div>
-          <h2>
-            <Radio size={20} />
-            پخش‌های فارسی زنده
-          </h2>
-          <p>
-            {session.isDemo ? (
-              'پیش‌نمایش با کانال‌های ساختگی · رید اجرا نمی‌شود'
-            ) : data.stale ? (
-              'داده‌ها به‌روز نیستند'
-            ) : (
-              <>
-                به‌روزرسانی هر ۱۵ ثانیه{' '}
-                {data.checked_at && (
-                  <time title={date(data.checked_at)}>
-                    {' '}
-                    ·{' '}
-                    {new Date(data.checked_at).toLocaleTimeString('fa-IR', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      second: '2-digit',
-                      timeZone: 'Asia/Tehran',
-                    })}
-                  </time>
-                )}
-              </>
-            )}
-          </p>
+      <header className="raid-head raid-directory-head">
+        <div className="raid-heading-title">
+          <div className="raid-heading-icon"><Radio size={23}/></div>
+          <div><small>استریم و جامعهٔ پاتوق</small>
+            <h2>پخش‌های فارسی زنده</h2>
+            <p>{session.isDemo?'کانال‌ها نمونه‌اند؛ رید واقعی در حالت نمایشی انجام نمی‌شود.':
+              data.stale?'فهرست قبلی · در انتظار دریافت تازه':'یک مقصد زنده انتخاب کن و در پایان پخش به او رید بده.'}</p>
+          </div>
         </div>
-        <div className="raid-totals">
-          <strong>{fa(data.items.length)}</strong> پخش <i />{' '}
-          <strong>{fa(data.items.reduce((n, d) => n + d.viewers, 0))}</strong> بینندهٔ زنده
+        <div className="raid-head-actions">
+          {!session.isDemo&&<StatusBadge tone={data.stale?'accent':'success'}>{data.stale?'نیاز به به‌روزرسانی':'به‌روز'}</StatusBadge>}
+          {!session.isDemo&&<GlassButton aria-label="به‌روزرسانی فهرست زنده" disabled={refreshing} onClick={read}>
+            <RefreshCw size={16} className={refreshing?'animate-spin':''}/> تازه‌سازی
+          </GlassButton>}
         </div>
-        {!session.isDemo && (
-          <GlassButton aria-label="به‌روزرسانی فهرست زنده" disabled={refreshing} onClick={read}>
-            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
-          </GlassButton>
-        )}
+      </header>
+      <div className="raid-stat-grid">
+        <GlassCard padding="p-3" className="raid-stat"><div><span>پخش‌های زنده</span><strong>{fa(data.items.length)}</strong></div><Tv size={21}/></GlassCard>
+        <GlassCard padding="p-3" className="raid-stat"><div><span>بینندهٔ زنده</span><strong>{fa(data.items.reduce((n,d)=>n+(Number(d.viewers)||0),0))}</strong></div><Eye size={21}/></GlassCard>
+        <GlassCard padding="p-3" className="raid-stat"><div><span>دسته‌های فعال</span><strong>{fa(categories.length)}</strong></div><Layers size={21}/></GlassCard>
       </div>
       {destination && <RaidDialog owner={session.channel} target={destination}
         ready={canRaid && !!current} close={()=>setDestination('')}>
         {current && <RaidPreview stream={current} />}
       </RaidDialog>}
       {data.stale && (
-        <SurfaceState
-          compact
-          kind="error"
-          title="تا دریافت اطلاعات تازه، انتخاب مقصد متوقف است."
-          onAction={read}
-        />
+        <div className="raid-stale" role="alert"><AlertCircle size={19}/><span>فهرست آخرین دریافت نمایش داده می‌شود. تا دریافت اطلاعات تازه، انتخاب مقصد متوقف است.{error?' '+error:''}</span><GlassButton onClick={read} disabled={refreshing}>تلاش مجدد</GlassButton></div>
       )}
       <div className="raid-layout">
-        <aside className="raid-rail">
+        <aside className="raid-rail raid-category-panel">
           <h3>
             <Layers size={17} />
             دسته‌بندی‌ها
@@ -299,22 +283,20 @@ export function Raids() {
               value={sort}
               onChange={(e) => setSort(e.target.value as typeof sort)}
             >
-              <option value="smart">امشب کی رو خوشحال کنیم؟</option>
+              <option value="smart">پیشنهادی برای رید</option>
               <option value="most">بیشترین بیننده</option>
               <option value="least">کمترین بیننده</option>
               <option value="category">دسته‌بندی</option>
             </select>
           </div>
           <div className="raid-meta">
-            <span role="status">
-              {fa(visible.length)} پخش · <bdi>{names.get(active) || 'همهٔ دسته‌ها'}</bdi>
+            <span role="status">{fa(visible.length)} پخش · <bdi>{names.get(active)||'همهٔ دسته‌ها'}</bdi>
+              {!session.isDemo&&data.checked_at&&<time title={date(data.checked_at)}> · {new Date(data.checked_at).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tehran'})}</time>}
             </span>
-            <details>
-              <summary>راهنمای رید</summary>
-              <p>
-                مقصد را انتخاب کن. ۵ ثانیه فرصت لغو داری. بعد از بررسی مقصد، پاتوق فرمان را کپی می‌کند و چت کانالت را باز می‌کند. فرمان را در چت جای‌گذاری کن و رید را تأیید کن.
-              </p>
-            </details>
+            {visible.length>0&&(query||active)&&<button type="button" className="raid-clear" onClick={()=>{setCategory('');findCategory('');filter('')}}>پاک کردن فیلترها</button>}
+            <details className="raid-guide"><summary><CircleHelp size={15}/> راهنمای رید</summary><p>
+              مقصد را انتخاب کن. ۵ ثانیه فرصت لغو داری. بعد از بررسی مقصد، پاتوق فرمان را کپی می‌کند و چت کانالت را باز می‌کند. فرمان را در چت جای‌گذاری کن و رید را تأیید کن.
+            </p></details>
           </div>
           {!visible.length && !data.stale && (
             <SurfaceState
@@ -333,7 +315,7 @@ export function Raids() {
           <div className="raid-grid" aria-label="فهرست پخش‌های زنده">
             {visible.map((d) => (
               <GlassCard key={d.slug} padding="p-2" className="raid-tile">
-                <RaidPreview stream={d} />
+                <RaidPreview stream={d} stale={data.stale} />
                 <div className="raid-id">
                   <span>
                     {d.slug[0]?.toUpperCase()}
@@ -350,24 +332,26 @@ export function Raids() {
                     )}
                   </span>
                   <div className="min-w-0">
-                    <h3 className="truncate">
-                      <bdi>{d.slug}</bdi>
+                    <h3 className="raid-handle">
+                      <bdi dir="ltr">{d.slug}</bdi>
+                      {d.pro&&<StatusBadge tone="accent">Pro</StatusBadge>}
                     </h3>
                     <p className="truncate">
                       <bdi>{categoryOf(d)}</bdi>
                     </p>
                   </div>
                 </div>
-                {sort==='smart'&&<small>{[...(d.reasons||[]),d.language,d.mood].filter(Boolean).join(' · ')||'پخش زنده'}</small>}
+                {sort==='smart'&&(d.reasons?.length||d.language||d.mood)&&<small className="raid-reasons">{[...(d.reasons||[]),d.language,d.mood].filter(Boolean).join(' · ')}</small>}
                 <p title={d.title || ''} className="line-clamp-2">
                   <bdi>{d.title || 'بدون عنوان'}</bdi>
                 </p>
-                <GlassButton
+                <AmberButton className="raid-action"
                   disabled={!canRaid}
                   onClick={() => setDestination(d.slug)}
+                  title={!canRaid?(session.isDemo?'رید در حالت نمایشی انجام نمی‌شود':data.stale?'فهرست را به‌روز کن':'فقط صاحب کانال می‌تواند رید کند'):undefined}
                 >
                   انتخاب مقصد رید <ArrowUpLeft size={17} />
-                </GlassButton>
+                </AmberButton>
               </GlassCard>
             ))}
           </div>

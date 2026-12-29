@@ -578,3 +578,15 @@
   .fl .fl-header button { font-size: 12.5px; }
   .fl-recipe .fl-bottom button { flex: 1; padding-inline: 6px; }
 }
+
+/* Saved flows use the dashboard's compact card rhythm, while retaining every action. */
+.fl .fl-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));align-items:stretch;gap:14px}
+.fl .fl-item{padding:16px;gap:10px;min-width:0;background:var(--ob-card,var(--glass-bg));border-radius:16px}
+.fl .fl-item .fl-tools{margin-top:auto;padding-top:10px;flex-wrap:wrap}
+.fl .fl-item .fl-tools button{padding-inline:10px;white-space:nowrap;min-width:0}
+.fl .fl-item .fl-path{min-height:44px}
+@media(max-width:620px){.fl .fl-list{grid-template-columns:minmax(0,1fr)}}
+.fl .fl-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
+.fl .fl-item .fl-tools{gap:5px}
+.fl .fl-item .fl-tools button{padding-inline:7px;font-size:12px}
+.fl .fl-item .fl-tools button svg{width:14px;height:14px}
