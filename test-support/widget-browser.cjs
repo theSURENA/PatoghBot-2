@@ -201,11 +201,14 @@ test(
     await button('گیمینگ').click();
     await studio.locator('.wh-more').click();
     assert.equal(await studio.locator('[data-theme^="art-game-"]').count(),27);
+    // Previews mount only near the viewport. Expanding the gallery scrolls to the bottom.
+    await studio.locator('[data-theme=art-game-clutch]').scrollIntoViewIfNeeded();
     await studio.frameLocator('[data-theme=art-game-clutch] iframe').locator('main[data-game=clutch] .chat-line').first().waitFor();
     await button('تصویری جدید').click();
     await studio.locator('.wh-more').click();
     assert.equal(await studio.locator('[data-theme]').count(),20);
     await button('دخترونه').click();
+    await studio.locator('[data-theme=art-cherry]').scrollIntoViewIfNeeded();
     const sample=studio.frameLocator('[data-theme=art-cherry] iframe');
     await sample.locator('main[data-companion=cherry] .chat-line').first().waitFor();
     await shot('quick');

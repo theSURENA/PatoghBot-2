@@ -129,3 +129,9 @@
 .channel-base[data-compact=true]{display:none}
 .channel-base .channel-actions{margin-top:0}
 @media(max-width:720px){.account-channel{max-width:10ch;font-size:12px}}
+
+.account-channel-menu{display:none}
+@media(max-width:540px){
+  .studio-bar .account-channel{display:none}
+  .studio-bar .account-channel-menu{display:block;overflow-wrap:anywhere;width:fit-content;max-width:100%}
+}

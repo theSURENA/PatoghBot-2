@@ -615,6 +615,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                       <div className="px-3 py-2 border-b border-[var(--border-subtle)] mb-1">
                         <div className="font-bold text-[var(--text-primary)]">
                           {roleName} · <bdi>{session.displayName}</bdi>
+                          <bdi dir="ltr" className="account-channel-menu">@{session.channel}</bdi>
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)]">
                           {session.plan === 'pro' ? 'طرح Pro' : 'طرح رایگان'}
