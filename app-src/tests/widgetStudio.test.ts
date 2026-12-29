@@ -155,9 +155,9 @@ test('widget hub lists all public entries, marks W26 as coming soon and creates 
     children:createElement(Hub,{select:()=>assert.fail('automatic selection')})
   }));
   const ids=Array.from(html.matchAll(/data-widget="([^"]+)"/g),m=>m[1]).sort();
-  assert.deepEqual(ids,Array.from(registry.keys()).filter(id=>id!=='scene'&&id!=='W24').sort());
+  assert.deepEqual(ids,Array.from(registry.keys()).filter(id=>id!=='scene'&&id!=='W24'&&id!=='W17e').sort());
   assert.match(html,/<button[^>]*data-widget="W26"[^>]*disabled[^>]*>[^]*?به زودی/);
-  assert.match(html,/بازنشسته/);
+  assert.doesNotMatch(html,/data-widget="W17e"/); // retired direct URLs remain valid; no clutter in picker
   assert.match(html,/چت زنده/);
   assert.doesNotMatch(html,/<iframe|\/widget-engine\/#/);
 });
