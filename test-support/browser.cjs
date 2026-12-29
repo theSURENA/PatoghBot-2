@@ -558,7 +558,7 @@ test('real control pages persist automations, mask inputs and open each dock gui
   app.use(express.json());
   app.use('/api',(req,res,next)=>{
     if(req.path.startsWith('/automations/'))return next();
-    if(['/me','/automations','/raids','/engagement','/engagement/queue','/raffles','/channel-points/summary','/rewards'].includes(req.path))return next();
+    if(['/me','/automations','/raids','/engagement','/engagement/queue','/raffles','/channel-points/summary','/channel-points/source','/rewards'].includes(req.path))return next();
     res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
   },api);
   const server=app.listen(0,'127.0.0.1');
@@ -589,9 +589,25 @@ test('real control pages persist automations, mask inputs and open each dock gui
   await key.waitFor();
   assert.equal(await key.getAttribute('type'),'password');
   await visit('channel-points');
-  await page.getByText('کپی لینک OBS',{exact:true}).waitFor();
+  const sourceButton=page.getByRole('button',{name:'کپی لینک OBS',exact:true});
+  await sourceButton.waitFor();
+  assert.ok(await page.locator('.redeem-source-card').evaluate(el=>el.getBoundingClientRect().top<innerHeight),'OBS link discoverable at top of page');
+  await sourceButton.click();
+  const privateLink=page.locator('#redeem-private-link');
+  await privateLink.waitFor();
+  assert.equal(await privateLink.getAttribute('type'),'password');
+  const original=await privateLink.inputValue();
+  assert.match(original,/\/redeem-overlay\.html#r\.[A-Za-z0-9_-]{43}$/);
   await visit('gif-donations');
-  await page.getByText('کپی لینک OBS',{exact:true}).waitFor();
+  await sourceButton.click();
+  await privateLink.waitFor();
+  assert.equal(await privateLink.inputValue(),original,'both pages reuse the same private source');
+  await page.reload();
+  await sourceButton.waitFor();
+  assert.equal(await privateLink.count(),0,'private link must not reappear until owner requests it');
+  await sourceButton.click();
+  await privateLink.waitFor();
+  assert.equal(await privateLink.inputValue(),original,'reading the link does not rotate it');
   await visit('points');
   await page.getByText('باز کردن صف بازی',{exact:true}).click();
   await page.getByText('بستن ورودی صف',{exact:true}).waitFor();
@@ -869,12 +885,13 @@ test('private management shell restores a verified session and reads back a new 
 test('raid destination opens official owner chat inside the page without crediting a preview', {timeout:30000},async t=>{
   const app=express(),owner='fixture-'+crypto.randomUUID().slice(0,8),target='fixture-'+crypto.randomUUID().slice(0,8);
   app.use('/app',express.static('public/app'));
-  const writes=[];
+  const writes=[];let failRaids=false;
   app.use('/api',(req,res)=>{
     // Chat, raid and credit writes are forbidden during the preview. The
     // signed shell also acknowledges the tour and renews its player lease.
     if(req.method!=='GET' && !['/songs/player/claim','/songs/player/release','/onboarding-tour/seen'].includes(req.path))writes.push(req.path);
     if(req.path==='/me')return res.json({authenticated:true,channel:{slug:owner},account_connected:true,settings:{bot_mod_status:'verified'}});
+    if(req.path==='/raids'&&failRaids)return res.status(503).json({message:'ارتباط آزمایشی قطع شد'});
     if(req.path==='/raids')return res.json({owner,days:3,history:[],checked_at:Date.now(),stale:false,items:[
       {slug:'test-long',title:'نمونهٔ دوم',category:'Sports and Racing SuperLongCategoryWithoutWordBreaks مسابقات',viewers:0},
       {slug:target,title:'عنوان پخش آزمایشی',category:'بازی نمونه',thumbnail:'https://example.invalid/preview',viewers:23,pro:true}]});
@@ -901,6 +918,17 @@ test('raid destination opens official owner chat inside the page without crediti
     await page.getByText('عنوان پخش آزمایشی',{exact:true}).waitFor();
     await page.getByText('۲۳ بیننده',{exact:true}).waitFor();
     await page.getByRole('button',{name:'بازی نمونه',exact:true}).waitFor();
+    if(width>960){
+      failRaids=true;
+      await page.getByRole('button',{name:'به‌روزرسانی فهرست زنده'}).click();
+      await page.getByRole('alert').filter({hasText:'فهرست آخرین دریافت'}).waitFor();
+      assert.ok(await page.getByText('عنوان پخش آزمایشی',{exact:true}).isVisible());
+      assert.equal(await page.getByRole('button',{name:'انتخاب مقصد رید'}).first().isDisabled(),true);
+      failRaids=false;
+      await page.getByRole('button',{name:'تلاش مجدد',exact:true}).click();
+      await page.getByRole('alert').filter({hasText:'فهرست آخرین دریافت'}).waitFor({state:'hidden'});
+      assert.equal(await page.getByRole('button',{name:'انتخاب مقصد رید'}).first().isDisabled(),false);
+    }
     if(process.env.PB_SCREEN_DIR)await page.screenshot({path:process.env.PB_SCREEN_DIR+'/raids-'+width+'.png'});
     if(width>960){
       const search=page.getByLabel('جستجوی دسته‌ها');
@@ -915,7 +943,7 @@ test('raid destination opens official owner chat inside the page without crediti
     assert.equal(await category.getAttribute('aria-pressed'),'true');
     const rail=await page.locator('.raid-rail').boundingBox();
     const grid=await page.locator('.raid-grid').boundingBox();
-    assert.ok(width>960?rail.x+rail.width<=grid.x:rail.y+rail.height<=grid.y);
+    assert.ok(width>960?grid.x+grid.width<=rail.x+1:rail.y+rail.height<=grid.y);
     assert.ok(grid.x>=0 && grid.x+grid.width<=width);
     await page.getByLabel('جست‌وجوی پخش').fill('بدون نتیجه');
     await page.getByRole('button',{name:'حذف فیلترها'}).click();

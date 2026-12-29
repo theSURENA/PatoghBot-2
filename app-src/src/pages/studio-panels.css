@@ -1035,3 +1035,104 @@ html body .studio-admin .pb-admin-nav .studio-tabs > button[aria-selected='true'
  .ledger-stats,.ledger-row{grid-template-columns:repeat(2,minmax(0,1fr))}
  .ledger-stats>div:first-child{grid-column:1/-1}
 }
+
+/* Live discovery uses the same visual language as the widget library and dashboard. */
+.raid-board{gap:14px}
+.raid-board .raid-directory-head{padding:16px 20px;justify-content:space-between;background:var(--ob-card);border:1px solid var(--glass-border);border-radius:18px}
+.raid-heading-title,.raid-head-actions{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
+.raid-heading-icon{display:grid;place-items:center;flex:0 0 49px;height:49px;background:var(--accent-soft);border:1px solid var(--accent-border);border-radius:14px}
+.raid-heading-title>div:last-child{min-width:0}
+.raid-heading-title small{font-size:12px;color:var(--text-muted)}
+.raid-heading-title h2{margin:2px 0 3px;font-size:21px}
+.raid-heading-title p{margin:0;line-height:1.75;color:var(--text-secondary)}
+.raid-head-actions{margin-inline-start:auto}
+.raid-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-width:0}
+.raid-board .raid-stat{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px;border-radius:15px;min-width:0}
+.raid-stat>div{display:grid;gap:3px;min-width:0}
+.raid-stat span{font-size:12px;color:var(--text-muted)}
+.raid-stat strong{font-size:26px;font-weight:850;font-variant-numeric:tabular-nums;color:var(--text-primary)}
+.raid-stat svg{color:var(--accent-ink);flex:none}
+.raid-board .raid-category-panel{padding:9px;border-radius:16px}
+.raid-board .raid-category-panel h3{font-size:14px;padding:5px 5px 3px;margin:0}
+.raid-board .raid-category-panel .category-search{padding:7px 8px;min-height:40px;border-radius:10px}
+.raid-board .raid-category-panel>div.overflow-y-auto{padding:0;gap:4px}
+.raid-board .raid-category-panel button{border-radius:10px;min-height:41px;padding:7px 8px;color:var(--text-secondary);font-size:13px}
+.raid-board .raid-category-panel button span{font-size:11px;color:var(--text-muted);background:none;padding:0;min-width:16px}
+.raid-board .raid-category-panel button[aria-pressed=true]{color:var(--accent-ink);background:var(--ob-selected);border-color:var(--accent-border)}
+.raid-board .raid-category-panel button[aria-pressed=true] span{background:none;color:var(--accent-ink)}
+.raid-board .raid-filters{gap:10px}
+.raid-board .raid-filters label,.raid-board .raid-filters select{border-radius:12px;min-height:44px;background:var(--ob-input);border:1px solid var(--glass-border-strong);color:var(--text-primary);margin:0}
+.raid-board .raid-meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:12px 0;font-size:12px;color:var(--text-muted)}
+.raid-board .raid-meta>span{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.raid-board .raid-clear{margin-inline-start:auto;color:var(--accent-ink);font-size:12px}
+.raid-board .raid-guide{position:relative;text-align:start;max-width:none;margin-inline-start:auto}
+.raid-board .raid-guide summary{display:flex;align-items:center;gap:5px;list-style:none;padding:5px 7px;border-radius:7px;color:var(--text-secondary)}
+.raid-board .raid-guide[open] p{position:absolute;z-index:10;inset-inline-end:0;top:calc(100% + 4px);width:min(300px,80vw);border:1px solid var(--glass-border-strong);padding:10px 12px;border-radius:12px;background:var(--bg-surface-solid);box-shadow:0 12px 35px #0005}
+.raid-board .raid-stale{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 15px;border:1px solid var(--glass-border-strong);border-radius:13px;background:var(--ob-card);color:var(--text-secondary);font-size:13px}
+.raid-board .raid-stale>span{flex:1;min-width:0}
+.raid-board .raid-stale>svg{color:var(--accent-ink);flex:none}
+.raid-board .raid-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:13px}
+.raid-board .raid-tile{padding:8px;gap:9px;background:var(--ob-card);border-radius:16px;border:1px solid var(--glass-border)}
+html body .studio-content .raid-board .raid-tile:hover{transform:none;border-color:var(--accent-border)}
+.raid-board .raid-screen{border-radius:11px;background:var(--ob-inner)}
+.raid-fallback{color:var(--text-secondary);background:radial-gradient(ellipse at 50% 20%,rgba(180,237,221,.09),transparent 62%),linear-gradient(145deg,#24292b,#171c1e)}
+.raid-fallback::before{display:none}
+.raid-fallback .raid-placeholder-icon{width:53px;height:53px;display:grid;place-items:center;border:1px solid #ffffff20;background:#ffffff0b;border-radius:14px;color:#b9e8d8}
+.raid-fallback svg{filter:none}
+.raid-fallback bdi{font-size:13px;font-weight:700;color:#e5efeb;max-width:90%;white-space:normal;overflow-wrap:anywhere;line-height:1.5;text-align:center}
+.raid-fallback small{font-size:10px;color:#a6b0ad}
+.raid-eye{bottom:8px;right:8px;padding:4px 8px;border-radius:7px;color:#e8f5f0;background:#111719d9;font-size:11px}
+.raid-live-badge{display:flex;align-items:center;gap:5px;position:absolute;top:8px;left:8px;color:#d4f5e8;background:#111719d9;border:1px solid #ffffff20;padding:3px 7px;border-radius:6px;font-size:11px}
+.raid-live-badge i{width:6px;height:6px;border-radius:50%;background:#79dbc0}
+.raid-board .raid-id{padding:3px 4px;gap:8px}
+.raid-board .raid-id>span{width:36px;height:36px;border-radius:11px}
+.raid-board .raid-id>div{flex:1;min-width:0}
+.raid-handle{display:flex;align-items:center;gap:5px;min-width:0}
+.raid-handle>bdi{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:right;font-size:14px}
+.raid-board .raid-id p{font-size:11px;margin:2px 0 0}
+.raid-board .raid-tile>p{min-height:38px;line-height:1.7;font-size:13px;margin:0 2px auto}
+.raid-board .raid-reasons{color:var(--text-muted);font-size:11px;padding:0 5px;line-height:1.65}
+.raid-board .raid-action{width:100%;border-radius:10px!important;min-height:39px;font-size:13px}
+.raid-board .raid-action:disabled{background:var(--ob-inner)!important;color:var(--text-muted)!important;border:1px solid var(--glass-border);opacity:.7}
+@container raids (min-width:747px){
+ .raid-board .raid-layout{grid-template-columns:198px minmax(0,1fr);gap:17px}
+ .raid-board .raid-category-panel{grid-column:1;grid-row:1}
+ .raid-board .raid-layout>section{grid-column:2;grid-row:1}
+}
+@container raids (max-width:746px){
+ .raid-board .raid-category-panel{padding:6px;background:var(--ob-card);border:1px solid var(--glass-border);max-height:none}
+ .raid-board .raid-category-panel button{grid-template-columns:16px auto auto;white-space:nowrap}
+ .raid-board .raid-stat strong{font-size:20px}
+ .raid-board .raid-stat{padding:9px;gap:5px}
+ .raid-board .raid-stat svg{width:16px}
+ .raid-board .raid-stat span{font-size:10px}
+ .raid-head-actions{margin-inline-start:0}
+ .raid-heading-icon{flex-basis:40px;height:40px}
+}
+@container raids (max-width:425px){.raid-board .raid-stat svg{display:none}.raid-board .raid-stat{justify-content:center;text-align:center}.raid-board .raid-directory-head{padding:12px}.raid-board .raid-heading-title h2{font-size:17px}.raid-board .raid-grid{grid-template-columns:1fr}}
+.raid-live-badge[data-stale=true] i{background:#aeb8b7}
+.raid-board .raid-stat{padding-block:10px}
+.raid-stat strong{font-size:24px}
+.raid-fallback{gap:4px;padding:8px 10px 24px}
+.raid-fallback .raid-placeholder-icon{width:43px;height:43px}
+.raid-fallback .raid-placeholder-icon svg{width:23px;height:23px}
+.raid-fallback small{padding-inline:5px;text-align:center;line-height:1.55}
+
+/* A visible shared OBS Browser Source setup, distinct from individual reward editing. */
+.redeem-source-card{border:1px solid var(--accent-border)}
+.redeem-source-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.redeem-source-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:12px;background:var(--accent-soft);border:1px solid var(--accent-border);color:var(--accent-ink)}
+.redeem-source-title{flex:1;min-width:180px}
+.redeem-source-title h2{font-size:17px;font-weight:800;margin:0 0 4px;color:var(--text-primary)}
+.redeem-source-title p,.redeem-source-help{font-size:12px;line-height:1.75;color:var(--text-secondary)}
+.redeem-source-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.redeem-source-help{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
+.redeem-source-help svg{color:var(--accent-ink);flex:none}
+.redeem-source-advanced{position:relative;margin-inline-start:auto}
+.redeem-source-advanced>summary,.redeem-source-summary>summary{cursor:pointer;color:var(--text-secondary);font-size:13px;padding:5px 0}
+.redeem-source-advanced p{font-size:12px;color:var(--text-muted);padding:5px 0}
+.redeem-source-link{display:grid;gap:6px;padding:10px;border:1px solid var(--glass-border);background:var(--ob-inner);border-radius:11px}
+.redeem-source-link label{font-size:12px;color:var(--accent-ink)}
+.redeem-source-link input{min-width:0;margin:0}
+.redeem-source-error{color:#fca5a5;font-size:13px}
+.redeem-source-summary{border-top:1px solid var(--glass-border);padding-top:7px}

@@ -265,3 +265,9 @@ html body .studio-shell .studio-content :is(.glass-panel,.glass-card):has(>butto
  .pb-raid-handoff iframe{height:clamp(240px,44dvh,440px)}
  .pb-raid-command{padding:6px}
 }
+.pb-raid-count-preview{width:100%;max-width:245px;margin:0 auto}
+.pb-raid-count-preview .raid-screen{aspect-ratio:16/7}
+.pb-raid-count-preview .raid-placeholder-icon{width:35px;height:35px}
+.pb-raid-count-preview .raid-placeholder-icon svg{width:20px;height:20px}
+@media(max-height:650px){.pb-raid-count-preview{display:none}}
+.pb-raid-count-preview .raid-fallback small{display:none}

@@ -77,3 +77,36 @@ test(
     assert.deepEqual(await page.evaluate(() => window.attempts), ['/raid ' + target, '/raid ' + target]);
   },
 );
+
+test('OBS source setup stays visible but never requests a private redeem link in demo or moderator mode',{timeout:30000},async t=>{
+  const app=express();let calls=0;
+  app.use('/app',express.static('public/app'));app.use('/api',(req,res)=>{
+    if(req.path==='/channel-points/source')calls++;
+    if(req.path==='/me')return res.json({authenticated:true,role:'moderator',permissions:{points:true},channel:{id:1234,slug:'fixture_source_channel'},account_connected:true,settings:{bot_mod_status:'verified'}});
+    res.json({items:[],widgets:[],counters:{},chat:[],status:{}});
+  });
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const moderator=await browser.newPage({viewport:{width:1360,height:850}});
+  await moderator.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await moderator.goto(origin+'/app/#/channel-points');
+  const button=moderator.getByRole('button',{name:'کپی لینک OBS',exact:true});
+  await button.waitFor();
+  assert.ok(await button.isDisabled());
+  await moderator.getByText('دریافت لینک خصوصی OBS فقط برای صاحب کانال است.',{exact:false}).waitFor();
+  assert.equal(await moderator.locator('#redeem-private-link').count(),0);
+  const demo=await browser.newPage({viewport:{width:1360,height:850}});
+  await demo.addInitScript(()=>localStorage.setItem('patogh_demo_session','1'));
+  await demo.route('**/*',r=>{
+    const url=new URL(r.request().url());
+    if(url.pathname==='/api/me')return r.fulfill({json:{authenticated:false}});
+    return url.origin===origin?r.continue():r.abort();
+  });
+  await demo.goto(origin+'/app/#/channel-points');
+  const demoButton=demo.getByRole('button',{name:'کپی لینک OBS',exact:true});
+  await demoButton.waitFor();
+  assert.ok(await demoButton.isDisabled());
+  await demo.getByText('در حالت نمایشی هیچ لینکی ساخته نمی‌شود.',{exact:false}).waitFor();
+  assert.equal(calls,0);
+});
