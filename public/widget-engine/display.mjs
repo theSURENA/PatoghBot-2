@@ -568,6 +568,11 @@ export function createDisplay(stage, card, copy) {
         if(wake<Infinity)expiry=setTimeout(()=>stage.dispatchEvent(new Event('chat-expire')),wake+1);
         if (!messages.length) empty('منتظر نخستین پیام');
         if(!c.layout.newestFirst) messages.reverse();
+        // A whole new viewport in one frame should never sit behind departing rows.
+        if (game && chatNodes.size && messages.length>1 && !messages.some(v=>chatNodes.has(v))) {
+          extra.replaceChildren();
+          chatNodes.clear();
+        }
         const visible=new Set(messages);
         for(const [item,line] of chatNodes) {
           if(!visible.has(item)) {if(!leave(line,stage,reduced,c))line.remove();chatNodes.delete(item)}
