@@ -148,3 +148,8 @@ main.static #card #copy .visual .entry.chat-line{animation:none!important;transi
 @keyframes flow-tag{from{opacity:0;transform:translateY(-.74em)}}
 @keyframes flow-up{from{opacity:0;transform:translateY(.45em)}}
 @keyframes flow-paper{from{clip-path:inset(0 0 100% 0);transform:perspective(18em) rotateX(-62deg)}to{clip-path:inset(0)}}
+/* Read the resting size even on the first frame of a stamp, bounce or reflow. */
+main[data-measuring=true] #card #copy .chat-line{
+  transform:none!important;translate:none!important;rotate:none!important;scale:none!important
+}
+main[data-chat-flow]:not([data-chat-flow=""]) #card #copy .chat-line:not([data-arrived]){animation:none}

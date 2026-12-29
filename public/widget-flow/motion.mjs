@@ -33,7 +33,7 @@ export function beginFlow(stage,event,reduced){
   if(moving)for(const row of list.children)old.set(row,row.getBoundingClientRect());
   return ()=>{
     const rows=[...list.children].filter(row=>!row.classList.contains('leaving'));
-    let last=side.get(list)||0;
+    let last=rows.some(row=>row.dataset.side!==undefined)?side.get(list)||0:0;
     for(const row of rows){
       if(!row.dataset.side){row.dataset.side=String(last);last=1-last}
     }
