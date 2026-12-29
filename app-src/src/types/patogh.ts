@@ -181,7 +181,7 @@ export type StagePosition =
 
 export type StageAnimation = 'fade' | 'slide' | 'pop' | 'bounce' | 'none' | 'glass-bloom';
 export type RedeemMediaSource = { kind: 'builtin' | 'url' | 'upload'; value: string };
-export type RedeemTextStyle = { font_size?: number; color?: string; outline_color?: string; outline_width?: number; bg?: string };
+export type RedeemTextStyle = { font_size?: number; color?: string; outline_color?: string; outline_width?: number; bg?: string; font?: string; weight?: number; line_height?: number; align?: string; transparent?: boolean; alert?: {version: number; volume?:number; config: Record<string, any>} };
 
 export interface ActionStep {
   original?: Record<string, any>;

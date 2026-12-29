@@ -239,3 +239,37 @@ test('dashboard: donation GIF section in, OBS alerts out, donation cards', () =>
   assert.match(html, /id="cpOverlayCreate"/);
   assert.match(js, /redeem-overlay\.html/);
 });
+
+test('donation alert snapshot reuses W01 safely, preserves typography and owns media',()=>{
+  const {normalizeDonationAlert,donationAlertConfig}=require('../public/js/donation-alert.mjs');
+  const snapshot={version:1,config:{theme:'art-game-ember',font:'Vazirmatn',width:720,height:280,customJs:'alert(1)',customCss:'body{}',sourceToken:'secret',rules:{donation:{line1:'{name}',line2:'{amount} · {message}',nameSize:56,messageSize:30,line1Color:'#FFEEDD',line2Color:'#FFFFFF',sound:'خاموش',media:'image:'+'a'.repeat(32)},chat:{}}}};
+  const clean=normalizeDonationAlert(snapshot);
+  assert.equal(clean.config.theme,'art-game-ember');
+  assert.equal(clean.config.rules.donation.nameSize,56);
+  assert.equal(clean.config.customJs,undefined);
+  assert.equal(clean.config.sourceToken,undefined);
+  assert.deepEqual(Object.keys(clean.config.rules),['donation']);
+  const cfg=donationAlertConfig(clean,7000);
+  assert.equal(cfg.rules.donation.duration,7);
+  assert.equal(cfg.rules.donation.hideMessage,true);
+  assert.equal(cfg.customCss,'');
+  const id=18050;
+  db.prepare('INSERT INTO channels(id,slug,username,created_at) VALUES(?,?,?,?)').run(id,'fictional-50','fictional-50',now);
+  const step={type:'text',template:'{name} {amount}',style:{alert:snapshot,font:'Dastkhat',weight:700,line_height:1.6,align:'start',transparent:true}};
+  assert.throws(()=>donationGif.create(id,{min_amount:100,config:{steps:[step]}}),/فایل آلرت/);
+  const media=actions.saveMedia(id,{kind:'image',mime:'image/gif',name:'sample.gif',data_base64:'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'});
+  snapshot.config.rules.donation.media='image:'+media.id;
+  const item=donationGif.create(id,{min_amount:100,config:{steps:[step]}});
+  const persisted=donationGif.get(id,item.id).config.steps[0].style;
+  assert.equal(persisted.alert.config.rules.donation.media,'image:'+media.id);
+  assert.equal(persisted.font,'Dastkhat');
+  assert.equal(persisted.weight,700);
+  assert.equal(persisted.line_height,1.6);
+  assert.equal(persisted.transparent,true);
+  const run=donationGif.runForDonation(id,{donor:'حامی نمونه',amount:250000,message:'آزمون',externalId:'local-only',source:'donofa'});
+  const payload=JSON.parse(db.prepare('SELECT payload_json FROM redeem_action_runs WHERE id=?').get(run.run_id).payload_json);
+  assert.equal(payload.steps.length,1);
+  assert.equal(payload.steps[0].style.alert.config.theme,'art-game-ember');
+  assert.equal(payload.amount,250000);
+  assert.equal(donationGif.runForDonation(id,{donor:'حامی نمونه',amount:250000,externalId:'local-only'}),null);
+});

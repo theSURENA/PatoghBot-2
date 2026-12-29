@@ -105,6 +105,42 @@
         await wait(dur, signal);
         return;
       }
+      if (step.type === 'text' && step.style?.alert && Number.isFinite(ctx.amount)) {
+        // This is the existing W01 visual renderer in its local relay mode.
+        // No real widget source token, stream subscription or network event.
+        const started=Date.now();
+        const module=await import(/* @vite-ignore */ '/js/donation-alert.mjs').catch(()=>null);
+        const config=module?.donationAlertConfig(step.style.alert,dur);
+        if(config && !signal?.aborted) {
+          layer=layerFor(stage,step);
+          const frame=document.createElement('iframe');
+          frame.title='آلرت حمایت';frame.referrerPolicy='no-referrer';
+          frame.allow='autoplay';
+          const width={sm:'32%',md:'58%',lg:'80%',full:'100%'}[step.size]||'58%';
+          Object.assign(frame.style,{width,height:step.size==='full'?'100%':'48%',border:'0',background:'transparent',colorScheme:'normal'});
+          const ready=new Promise(resolve=>{
+            frame.addEventListener('load',()=>resolve(true),{once:true});
+            frame.addEventListener('error',()=>resolve(false),{once:true});
+          });
+          frame.src='/widget-engine/?sandbox=demo';
+          layer.append(frame);
+          const loaded=await Promise.race([ready,wait(2500,signal).then(()=>false)]);
+          if(signal?.aborted)return;
+          if(loaded && frame.contentWindow && frame.contentDocument?.querySelector('#card')){
+            const post=data=>frame.contentWindow?.postMessage(data,location.origin);
+            post({kind:'W01',config,scenario:'empty',muted:true,eventType:'donation'});
+            post({kind:'W01',relay:true,muted:false,event:{
+              kind:'donation',source:'donation-gif',at:Date.now(),actor:{displayName:String(ctx.name||ctx.user||'ناشناس').slice(0,120)},
+              amount:{value:ctx.amount,currency:'IRT'},message:String(ctx.message||'').slice(0,300),
+            }});
+            await wait(Math.max(0,dur-(Date.now()-started)),signal);
+            await animateOut(frame,step.animation_out,signal);
+            return;
+          }
+          layer.remove();layer=null;
+          error('تم حمایت بارگیری نشد؛ متن جایگزین نمایش داده می‌شود.');
+        }
+      }
       if (step.type === 'tts' || step.type === 'text') {
         const text = step.text || renderText(step.template, ctx);
         if (step.type === 'tts') {
@@ -160,7 +196,12 @@
     card.style.textShadow = w > 0
       ? `${w}px 0 0 ${st.outline_color || '#0B0D10'}, -${w}px 0 0 ${st.outline_color || '#0B0D10'}, 0 ${w}px 0 ${st.outline_color || '#0B0D10'}, 0 -${w}px 0 ${st.outline_color || '#0B0D10'}, 0 10px 34px rgba(0,0,0,.55)`
       : '0 10px 34px rgba(0,0,0,.55)';
-    if (st.bg) card.style.background = `${st.bg}E6`;
+    if(st.font) card.style.fontFamily={Vazirmatn:'Vazirmatn',Dastkhat:'Dastkhat',Anton:'Anton',Tahoma:'Tahoma'}[st.font]+',Vazirmatn,Tahoma,sans-serif';
+    if(st.weight)card.style.fontWeight=String(st.weight);
+    if(st.line_height)card.style.lineHeight=String(st.line_height);
+    if(['start','center','end'].includes(st.align))card.style.textAlign=st.align;
+    if(st.transparent)card.style.background='transparent';
+    else if (st.bg) card.style.background = `${st.bg}E6`;
   }
 
   // Steps with delay run as a timeline: each starts after previous delay;
