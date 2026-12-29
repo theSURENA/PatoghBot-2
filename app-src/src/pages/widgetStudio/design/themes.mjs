@@ -787,8 +787,11 @@ export function collectionFor(kind, personal=[]) {
   const classic = [theme,...ALL_THEMES.filter(t=>t.family!=='studio')].map(t=>({...t,group:'پالت‌های قدیمی',
     motion:['fade','none'].includes(t.design?.animation?.enter)?'quiet':'soft'}));
   const picks=SPECIALS.filter(t=>artFor(kind,t.id));
+  const first=kind.startsWith('W05')?['slim','capsule','flat','ribbonbar','splitbar','arcgoal','wavegoal','game-ember','game-solar']:
+    ['W09','W38'].includes(kind)?['post','game-beacon','game-ops','game-impact','game-clutch','game-pit','game-vault','voice','game-ronin']:[];
+  const rank=t=>first.indexOf(t.id.slice(4))+1||100;
   const preferred=['arcgoal','thread','wavegoal','countface','splits','clockwork','marathon','deckmix','vinyl','crawl','flipper','goblet','trail','board'];
-  picks.sort((a,b)=>Number(preferred.includes(b.key))-Number(preferred.includes(a.key)));
+  picks.sort((a,b)=>rank(a)-rank(b)||Number(preferred.includes(b.key))-Number(preferred.includes(a.key)));
   return [...picks,...studio,
     ...personal.filter(t=>(!t.kind||t.kind===kind)&&(!t.baseTheme?.startsWith('art-')||artFor(kind,t.baseTheme))).map(t=>({...t,group:'شخصی',motion:'soft'})),...classic];
 }
@@ -798,6 +801,7 @@ export function chooseDesign(kind,current,t,keep=false) {
   next.theme=t.isCustom && t.baseTheme && getTheme(t.baseTheme) ? t.baseTheme : t.id;
   next.layout={...current.layout,model:t.isCustom ? t.design?.model || '' : ''};
   delete next.layout.instrument;
+  if(['W09','W38'].includes(kind))delete next.layout.chatFlow;
   if (t.gaming && ['W09','W38'].includes(kind)) {
     next.layout.roles ??= true;
     next.layout.highlightRole ??= true;

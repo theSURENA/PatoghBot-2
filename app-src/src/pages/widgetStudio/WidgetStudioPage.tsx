@@ -473,6 +473,7 @@ export default function WidgetStudioPage() {
     u.hash = id ? '/widgets?source=' + id : '/widgets';
     history.replaceState(history.state, '', u);
     choose(id);
+    window.scrollTo({top:0,behavior:'instant'});
   }
   if (!kind) return <Hub key={session.channel} select={select}/>;
   return <Editor key={session.channel + ':' + kind} kind={kind} select={select} pending={pending} />;
@@ -565,7 +566,7 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
       </div>
     );
   return (
-    <div dir="rtl" className="widget-studio space-y-5">
+    <div dir="rtl" className="widget-studio wh-editor space-y-5">
       <Gallery studio={s} select={select} />
       <div className="ws-layout">
         <div className="ws-monitor">
@@ -676,15 +677,15 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
             layoutId="widget-studio-mode"
             className="ws-mode-tabs"
             value={String(tab)}
-            onChange={(id) => setTab(Number(id))}
+            onChange={(id) => {find('');setTab(Number(id));if(fields.current?.parentElement)fields.current.parentElement.scrollTop=0}}
             items={[
               { id: '-1', label: kind === 'scene' ? 'لایه‌ها' : supportsQuickSetup(kind) ? 'ساده' : 'ویجت' },
               ...tabs.map(([name, Icon], i) => ({ id: String(i), label: name, icon: Icon })),
             ]}
           />
-          <input type="search" value={query} onChange={e=>find(e.target.value)} placeholder="جست‌وجو در تنظیمات این زبانه" aria-label="جست‌وجو در تنظیمات این زبانه"/>
-          <fieldset ref={fields} disabled={s.busy} className="ws-fields">
-            {tab===-1 && <InstrumentControls studio={s}/>}
+          {tab!==-1&&<input type="search" value={query} onChange={e=>find(e.target.value)} placeholder="جست‌وجو در تنظیمات این زبانه" aria-label="جست‌وجو در تنظیمات این زبانه"/>}
+          <div className="wh-scroll"><fieldset ref={fields} disabled={s.busy} className="ws-fields">
+            {tab===-1 && !['W09','W38'].includes(kind)&&<InstrumentControls studio={s}/>}
             {tab !== -1 ? (
               <Controls studio={s} tab={tab} />
             ) : kind === 'scene' ? (
@@ -694,7 +695,8 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
             ) : (
               <Special studio={s} />
             )}
-          </fieldset>
+            {tab===-1&&['W09','W38'].includes(kind)&&<InstrumentControls studio={s}/>}
+          </fieldset></div>
           <div className="ws-bottom">
             <Toggle
               label="فعال بودن ویجت"

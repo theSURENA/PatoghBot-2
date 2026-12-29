@@ -1,3 +1,4 @@
+import {beginFlow} from '../widget-flow/motion.mjs';
 import {hasEmotes} from '../widget-gaming/instruments.mjs';
 import {configure} from '../widget-gaming/stage.mjs';
 import {emblem} from '../widget-gaming/graphics.mjs';
@@ -128,6 +129,7 @@ function paint() {
   }
   const model = registry.get(kind).render(config, event, (text) => digits(text, config.numerals));
   stage.hidden = !config.enabled || (model.empty && (config.autoHideWhenEmpty || !config.showEmptyState));
+  const finish=isChat()&&beginFlow(stage,event,reduced);
   display.paint(
     kind,
     kind === 'scene' && config.theme === 'inherit' ? { ...config, theme: inherited } : config,
@@ -148,6 +150,7 @@ function paint() {
   if (kind === 'W23' && model.empty) sub.textContent = '';
   if (box) box.setText(model.subtitle);
   fit();
+  if(finish)finish();
   updatePulse();
   showStatus();
 }
@@ -165,7 +168,7 @@ function apply(input, enter) {
   const accent = resolve(c.accent, palette.accent);
   const design = artFor(kind,c.theme);
   reduced =
-    c.lightMode || (design?.gaming && c.layout.intensity==='static') ||
+    c.lightMode || ((design?.gaming || isChat()) && c.layout.intensity==='static') ||
     c.reducedMotion === 'on' ||
     (c.reducedMotion === 'auto' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   stage.className = [c.style, c.shadow, reduced ? 'static' : ''].join(' ');
