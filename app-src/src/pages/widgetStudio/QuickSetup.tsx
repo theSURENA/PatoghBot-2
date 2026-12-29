@@ -1,3 +1,4 @@
+import { flows,flowFor } from '../../../../public/widget-flow/presets.mjs';
 import React from 'react';
 import { Palette } from 'lucide-react';
 import { applyThemeToConfig, modelsFor, settings, type Config } from './registry';
@@ -35,7 +36,19 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
   return (
     <div className="quick-setup">
 
-      {c.theme.startsWith('art-game-') && (
+      {(id==='W09'||id==='W38')&&<section className="wh-flow">
+        <div className="wh-head"><strong>چیدمان و ورود پیام</strong>
+          <button type="button" className="ws-link" aria-pressed={!c.layout.chatFlow} onClick={()=>s.edit({layout:{...c.layout,chatFlow:''}})}>خودکار</button>
+        </div>
+        <div role="group" aria-label="چیدمان و ورود پیام">
+          {[...Object.keys(flows),'original'].map(k=><button type="button" key={k}
+            aria-pressed={k==='original'?c.layout.chatFlow==='original':flowFor(c.theme,c.layout.chatFlow)===k}
+            onClick={()=>s.edit({layout:{...c.layout,chatFlow:k}})}>
+            {k==='original'?'حالت قبلی':flows[k][0]}</button>)}
+        </div>
+        <small>{flows[flowFor(c.theme,c.layout.chatFlow)]?.[1]||'چیدمان اصلی تم'}</small>
+      </section>}
+      {(c.theme.startsWith('art-game-')||id==='W09'||id==='W38') && (
         <label>شدت حرکت
           <select value={c.layout.intensity||'standard'}
             onChange={e=>s.edit({layout:{...c.layout,intensity:e.target.value as NonNullable<Config['layout']>['intensity']}})}>
@@ -82,7 +95,7 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
       {(id === 'W09' || id === 'W38') && (
         <>
           <div className="ws-pair">
-            {!c.theme.startsWith('art-')&&<label>
+            {!c.theme.startsWith('art-')&&!c.layout.chatFlow&&<label>
               قالب پیام‌ها
               <select
                 value={c.layout.model}
@@ -105,7 +118,7 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
               />
             </label>
           </div>
-          {c.theme.startsWith('art-game-') && <>
+          {<>
             <div className="ws-pair">
               {(['nameColor','badgeColor'] as const).map(field=><label key={field}>
                 {field==='nameColor'?'رنگ نام':'رنگ نشان'}
@@ -176,7 +189,13 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
           />
         </label>
       )}
-      {isGoal && !c.theme.startsWith('art-') && (
+      {isGoal&&<div className="ws-pair">
+        <button type="button" className="ws-toggle" role="switch" aria-checked={!!c.options.percent}
+          onClick={()=>s.edit({options:{...c.options,percent:!c.options.percent}})}>درصد<i/></button>
+        <button type="button" className="ws-toggle" role="switch" aria-checked={!!c.options.remaining}
+          onClick={()=>s.edit({options:{...c.options,remaining:!c.options.remaining}})}>باقی‌مانده<i/></button>
+      </div>}
+      {isGoal && !c.theme.startsWith('art-') && !c.layout.instrument && (
         <label>
           نمودار هدف
           <select

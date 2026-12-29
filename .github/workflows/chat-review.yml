@@ -1,0 +1,34 @@
+name: Review studio
+on:
+  push:
+    branches: ['codex/chat-flow-review-42']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          mkdir -p proof
+          npm install
+          npm install --prefix "$RUNNER_TEMP/browser" playwright-core@1.55.0
+      - run: |
+          npm --prefix app-src install --legacy-peer-deps
+          npm --prefix widgets-src install --legacy-peer-deps
+          npm run release:build
+          git ls-files -mo --exclude-standard public/app public/widgets | xargs -r cp --parents -t proof/
+          npm --prefix app-src run lint > proof/check.log || head -20 proof/check.log
+
+      - run: NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME_BIN="$(command -v google-chrome)" node test-support/chat-review.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proof
+          path: proof/
+          retention-days: 1

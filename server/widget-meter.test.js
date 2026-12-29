@@ -22,7 +22,7 @@ test('each goal has a different profile, bounded progress and one active reveal 
     assert.equal(new Set(layouts).size,3);
     shapes.add(layouts[1]);
   }
-  assert.equal(shapes.size,33);
+  assert.equal(shapes.size,38);
 });
 test('a new tip interrupts the current fill without resetting, and reduced motion settles immediately',t=>{
   const originals=[global.document,global.requestAnimationFrame,global.cancelAnimationFrame];

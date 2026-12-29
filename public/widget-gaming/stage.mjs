@@ -1,3 +1,4 @@
+import {setupFlow} from '../widget-flow/motion.mjs';
 import {instrument} from '../widget-gaming/instruments.mjs';
 
 const node=(tag,cls,text='')=>{
@@ -6,6 +7,7 @@ const node=(tag,cls,text='')=>{
   return n;
 };
 export function configure(stage,kind,c,design,card) {
+  setupFlow(stage,kind,c);
   const tool=instrument(kind,c,design);
   stage.dataset.tool=tool;
   stage.dataset.timer=c.options?.timer||'';

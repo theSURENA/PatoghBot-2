@@ -99,6 +99,7 @@ export type TextureConfig = {
 };
 
 export type LayoutConfig = {
+  chatFlow?: string;
   intensity?: 'standard'|'clean'|'cinematic'|'low'|'static';
   highlightRole?: boolean;
   hideSystem?: boolean;

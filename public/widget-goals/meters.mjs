@@ -1,3 +1,4 @@
+import {simpleBars} from '../widget-flow/presets.mjs';
 // SVG coordinates are fixed design units. Only bounded numeric progress enters the SVG.
 const many=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
 const clip=p=>Math.max(0,Math.min(100,Number(p)||0));
@@ -19,6 +20,11 @@ const sound=(n,h,w)=>many(n,i=>{
 });
 // Each track has a different rhythm and edge profile, with a continuous clip for fractional donations.
 const tracks={
+  slim:()=>'<rect y="16" width="480" height="14" rx="7" fill="'+a+'"/>',
+  capsule:()=>'<rect y="4" width="480" height="38" rx="19" fill="'+a+'"/>',
+  flat:()=>path('M0 4H480V42H0Z',a),
+  ribbonbar:()=>'<rect y="6" width="480" height="34" rx="6" fill="'+a+'"/>'+many(25,i=>path('M'+(i*20-10)+' 6h9l-12 34h-9Z','#fff3')),
+  splitbar:()=>path('M0 0H480V10H0ZM0 36H480V46H0Z',a),
   clutch:()=>path('M0 32L11 12H480L469 32Z')+many(19,i=>line('M'+(24+i*24)+' 10l-12 24',3,'var(--surface)'))+line('M18 7H152M327 38H462',2,a),
   protocol:()=>caps(12,'M0 37L15 9H37L22 37ZM14 5H32V7H14Z')+line('M0 42H480',1,b),
   beacon:()=>line('M0 23H480',4)+many(9,i=>at(12+57*i,23,dot(0,0,i%2?7:12,a)+dot(0,0,4,b)+line('M-16 -5q-5 5 0 10M16 -5q5 5 0 10',2,b))),
@@ -79,6 +85,14 @@ function reservoir(key){
 }
 function horizontal(key,marks){
  const form=tracks[key]();
+ if(Object.hasOwn(simpleBars,key)){
+   const r=key==='capsule'?19:key==='slim'?7:key==='ribbonbar'?6:0;
+   return {view:'0 0 480 46',body:
+    '<defs><clipPath id="fund-window"><rect class="fund-width" x="-4" height="46" rx="'+r+'"/></clipPath>'+
+    '<clipPath id="fund-form"><rect width="480" height="46" rx="'+r+'"/></clipPath></defs>'+
+    '<g opacity=".26">'+(key==='ribbonbar'?form.slice(0,form.indexOf('<path')):form)+'</g>'+
+    '<g clip-path="url(#fund-form)"><g clip-path="url(#fund-window)">'+form+'</g></g><g class="fund-head"/>'};
+ }
  const symbol=key==='ember'||key==='storm'||key==='impact'||key==='spirit'?star:
   key==='pit'||key==='protocol'||key==='clutch'?path('M-8 -14L5 0L-8 14L-3 0Z','#fff',a,1.8):
   dot(0,0,8,'var(--surface)')+dot(0,0,6,b)+dot(0,0,3,'#fff');
@@ -118,7 +132,7 @@ export function goalLabel(o,amount,target,pct,num,ownPercent){
   const base=num(amount)+' از '+num(target)+(unit?' '+unit:'');
   const percent=o.percent&&!ownPercent?' · '+num(pct)+'٪':'';
   const rest=pct>=100?' · تکمیل شد':o.remaining?' · '+num(target-amount)+' مانده':'';
-  if(rest&&Object.hasOwn(tracks,ownPercent))return base+'\n'+rest.slice(3);
+  if(rest&&Object.hasOwn(tracks,ownPercent)&&!Object.hasOwn(simpleBars,ownPercent))return base+'\n'+rest.slice(3);
   return base+percent+rest;
 }
 
@@ -149,6 +163,8 @@ export function moveGoal(stage,host,bar,key,config,goal,marks,reduced,format,rep
   const art=bar.classList?.contains?.('goal-art')||bar.classList?.has?.('goal-art');
   const plot=ring?'dial':tank?'tank':custom?'rail':art?'art':'base';
   stage.dataset.plot=plot;
+  const simple=Object.hasOwn(simpleBars,key);
+  stage.dataset.simple=simple?key:'';
   stage.dataset.fund=key||config.theme;
   stage.dataset.narrow=config.width<405?'true':'false';
   stage.style.setProperty('--fund-mark',opts.markColor||'var(--accent)');
@@ -177,12 +193,12 @@ export function moveGoal(stage,host,bar,key,config,goal,marks,reduced,format,rep
     }else if(plot==='base')bar.style.setProperty('--pct',p+'%');
   };
   if(quiet||typeof requestAnimationFrame!=='function'){draw(end);return}
-  if(rising&&!low && !recent && stage.dataset.power!=='clean'){
+  if(!simple&&rising&&!low && !recent && stage.dataset.power!=='clean'){
     const glow=milestone?'1.54':String(1.12+Math.min(.26,delta*1.35));
     bar.animate([{filter:'brightness(1)'},{filter:'brightness('+glow+')'},{filter:'brightness(1)'}],
       {duration:ms,easing:'ease-out'});
   }
-  if (rising && !low && stage.dataset.power!=='clean' && (milestone||!recent)){
+  if (!simple && rising && !low && stage.dataset.power!=='clean' && (milestone||!recent)){
     const cursor=head||hand||level;
     if(cursor){
       const effect=document.createElementNS('http://www.w3.org/2000/svg','circle');

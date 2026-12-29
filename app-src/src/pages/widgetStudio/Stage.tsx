@@ -33,7 +33,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
   const [playing, play] = useState(false);
   const [chatText, setChatText] = useState('');
   const end = useRef<number>(0);
-  const [background, setBackground] = useState(0);
+  const [background, setBackground] = useState(3);
   const [full, setFull] = useState(false);
   const [scene, setScene] = useState(false);
   const [compare, setCompare] = useState(false);
@@ -61,18 +61,18 @@ export function Preview({ studio: s }: { studio: Studio }) {
         goalPercent: percent,
         test,
 
-        eventType: s.eventType,
+        eventType: chat?'chat':s.eventType,
         muted: !test || !audible,
         chatText,
       },
       location.origin,
     );
-  function burst(){
+  function burst(delay=360){
     stop();
     let n=0;
     const next=()=>{
       send(true,++n);left(10-n);play(true);
-      if(n<10) queue.current=window.setTimeout(next,chat?360:3300);
+      if(n<10) queue.current=window.setTimeout(next,chat?delay:3300);
       else end.current=window.setTimeout(()=>play(false),3100);
     };
     next();
@@ -109,7 +109,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
       }, 3600);
       return () => window.clearInterval(id);
     }
-  }, [config, s.eventType, scenario, percent, full, chatText, loop, audible]);
+  }, [config, s.eventType, scenario, percent, full, loop, audible]);
 
   useEffect(() => {
     if (full) dialog.current?.showModal();
@@ -121,7 +121,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
   const size = scene
     ? { width: config.width / 19.2 + '%', height: config.height / 10.8 + '%' }
     : chat
-      ? { height: chatText.length > 50 || config.layout.separateLine ? '124%' : '170%' }
+      ? { height: '100%' }
       : undefined;
   const content = (
     <>
@@ -150,7 +150,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
           </button>
         </div>
       </div>
-      <div className={'ws-stage ws-screen ws-view-' + background} data-scene={scene} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId)}}
+      <div data-chat={chat} className={'ws-stage ws-screen ws-view-' + background} data-scene={scene} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId)}}
         onPointerMove={e=>{
           if(!e.currentTarget.hasPointerCapture(e.pointerId))return;
           const box=e.currentTarget.getBoundingClientRect();
@@ -174,7 +174,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
           onClick={start}
         >
           <Play />
-          {playing ? 'پخش دوباره' : 'پخش نمونه'}
+          {chat?'فرستادن پیام':playing?'پخش دوباره':'پخش نمونه'}
         </button>
         <div className="ws-transport">
           <button
@@ -196,7 +196,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
           >
             <Repeat />
           </button>
-          <button
+          {!chat&&!goal&&<button
             className="pb-icon-btn"
             aria-label="صدای نمونه"
             title="صدای نمونه"
@@ -204,7 +204,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
             onClick={() => sound(!audible)}
           >
             {audible ? <Volume2 /> : <VolumeX />}
-          </button>
+          </button>}
         </div>
         <div className="ws-actions">
           <label>
@@ -227,6 +227,13 @@ export function Preview({ studio: s }: { studio: Studio }) {
           </button>
         </div>
       </div>
+      {chat&&<div className="wh-compose">
+        <input aria-label="پیام آزمایشی" maxLength={180} value={chatText} placeholder="پیام دلخواه را بنویس و Enter بزن"
+          onKeyDown={e=>{if(e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();start()}}}
+          onChange={e=>setChatText(e.target.value)}/>
+        <button className="ws-button" disabled={!config.enabled||loop} onClick={()=>burst(1150)}>چت عادی</button>
+        <button className="ws-button" disabled={!config.enabled||loop} onClick={()=>burst()}>{remaining?digits(remaining)+' در صف':'۱۰ پیام سریع'}</button>
+      </div>}
       <div className="ws-line ws-scenario">
         <label>بزرگ‌نمایی<input type="range" min=".5" max="2.5" step=".1" value={zoom} onChange={e=>scale(+e.target.value)}/></label>
         <button className="ws-link" onClick={()=>{scale(1);position({x:50,y:50})}}>وسط صحنه</button>
@@ -235,7 +242,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
           {kind==='W19'&&<option value="start">آغاز رأی‌گیری</option>}
           {(kind==='W19'||(kind.startsWith('W17')&&kind!=='W17g'))&&<option value="end">پایان</option>}
         </select>}
-        {(chat||['W01','W02','W04'].includes(kind))&&<button disabled={!config.enabled||loop} className="ws-link" onClick={burst}>{remaining?digits(remaining)+' در صف':chat?'۱۰ پیام سریع':'۱۰ رویداد پیاپی'}</button>}
+        {(['W01','W02','W04'].includes(kind))&&<button disabled={!config.enabled||loop} className="ws-link" onClick={()=>burst()}>{remaining?digits(remaining)+' در صف':chat?'۱۰ پیام سریع':'۱۰ رویداد پیاپی'}</button>}
       </div>
       {config.theme==='art-derby'&&config.options?.modeLabel!=='نتیجه'&&<button className="ws-button" disabled={compare} onClick={()=>s.edit({options:{...config.options,modeLabel:'نتیجه'}})}>استفاده از دادهٔ نتیجهٔ مسابقه</button>}
       {config.theme==='art-stand'&&config.options?.label!=='برترین حامیان'&&<button className="ws-button" disabled={compare} onClick={()=>s.edit({options:{...config.options,label:'برترین حامیان'}})}>استفاده از رتبهٔ حامیان</button>}
@@ -253,19 +260,9 @@ export function Preview({ studio: s }: { studio: Studio }) {
             />
             <output>{digits(percent) + '٪'}</output>
           </label>
+          <button className="ws-button" onClick={()=>setPercent(percent>=150?10:Math.min(150,percent+10))}>حمایت ۱۰٪+</button>
           {[0,65,100,125].map(n=><button key={n} className="ws-link" aria-pressed={percent===n} onClick={()=>setPercent(n)}>{digits(n)}٪</button>)}
         </div>
-      )}
-      {chat && (
-        <label className="ws-demo-text">
-          پیام آزمایشی · فقط در این پیش‌نمایش
-          <input
-            maxLength={180}
-            value={chatText}
-            placeholder="یک پیام کوتاه یا بلند را امتحان کن"
-            onChange={(e) => setChatText(e.target.value)}
-          />
-        </label>
       )}
       {kind === 'W01' && (
         <div role="group" aria-label="رویداد آزمایشی" className="ws-scenario ws-events">
