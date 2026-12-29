@@ -592,6 +592,19 @@ test('real control pages persist automations, mask inputs and open each dock gui
   const sourceButton=page.getByRole('button',{name:'کپی لینک OBS',exact:true});
   await sourceButton.waitFor();
   assert.ok(await page.locator('.redeem-source-card').evaluate(el=>el.getBoundingClientRect().top<innerHeight),'OBS link discoverable at top of page');
+  const sourceCard=page.locator('.redeem-source-card');
+  assert.ok((await sourceCard.boundingBox()).height<=180,'mobile owner source is compact before copying');
+  await page.setViewportSize({width:1360,height:850});
+  assert.ok((await sourceCard.boundingBox()).height<=120,'desktop owner source is compact before copying');
+  const sourceSettings=sourceCard.locator('.redeem-source-advanced > summary');
+  const rotateButton=sourceCard.getByRole('button',{name:'تعویض لینک خصوصی',exact:true});
+  assert.equal(await rotateButton.isVisible(),false,'dangerous link rotation is behind disclosure');
+  await sourceSettings.click();
+  await rotateButton.waitFor({state:'visible'});
+  await sourceSettings.click();
+  assert.equal(await rotateButton.isVisible(),false);
+  await page.setViewportSize({width:390,height:844});
+
   await sourceButton.click();
   const privateLink=page.locator('#redeem-private-link');
   await privateLink.waitFor();
@@ -1042,8 +1055,15 @@ test(
     try {
       await login(id);
       await recipe('صدای هایپ').waitFor();
-      assert.equal(await panel.locator('.fl-recipe').count(), 17);
+      assert.equal(await panel.locator('.fl-recipe').count(), 18);
       await shot('recipes');
+      await btn('فعال‌سازی', recipe('تشکر دونیت در چت')).click();
+      await item('تشکر دونیت در چت').waitFor();
+      await page.reload();
+      await btn('توقف', item('تشکر دونیت در چت')).click();
+      await btn('فعال‌سازی', item('تشکر دونیت در چت')).waitFor();
+      await btn('قالب‌های آماده').click();
+      await recipe('تشکر دونیت در چت').getByRole('button', { name: 'ویرایش فلو · متوقف' }).waitFor();
       await btn('فعال‌سازی', recipe('صدای هایپ')).click();
       await item('صدای هایپ').waitFor();
       await page.reload();

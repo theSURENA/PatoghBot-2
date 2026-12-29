@@ -225,10 +225,11 @@
   align-items: center;
 }
 .studio-dock .pb-dock-strip[data-live='true'] svg {
-  color: #38bb86;
+  color: var(--success);
 }
 .studio-dock .pb-dock-strip button {
-  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border: 1px solid var(--dock-border);
+  background: var(--dock-card);
   border-radius: 9px;
   padding: 4px 11px;
   font-weight: 700;
@@ -242,7 +243,7 @@
   padding: 7px;
 }
 .studio-dock .dock-feed > div {
-  border-bottom: 1px solid color-mix(in srgb, currentColor 6%, transparent);
+  border-bottom: 1px solid var(--dock-border);
   border-radius: 8px;
   padding: 7px 5px;
   margin: 0;
@@ -258,7 +259,7 @@
   border-radius: 13px;
 }
 .studio-dock .dock-goal > div:nth-child(2) {
-  height: 6px;
+  height: 8px;
 }
 .studio-dock .dock-composer {
   position: relative;
@@ -278,17 +279,83 @@
   border-inline-start: 2px solid var(--accent-ink);
   border-radius: 0;
 }
-.studio-dock[data-theme='sakura'] .dock-feed > div {
+.studio-dock[data-theme='sakura'] .dock-feed > .dock-message {
   margin: 4px 0;
-  background: #ffffff0b;
+  background: var(--dock-raised);
   border-radius: 18px 4px 18px 18px;
 }
 .studio-dock[data-theme='paper'] .dock-feed > div {
-  border-bottom: 1px dashed #14457833;
+  border-bottom-style: dashed;
 }
-.studio-dock[data-theme='minimal-dark'] :is(.dock-chat, .dock-goal, .dock-events, .dock-head) {
-  border-color: transparent;
-  background: transparent;
+
+/* Local dock palette is independent of the dashboard light/dark setting. */
+.studio-dock.dock-palette-shell {
+  color: var(--dock-fg);
+  background: var(--dock-shell);
+  border-color: var(--dock-border);
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.studio-dock .dock-palette-card {
+  color: var(--dock-fg);
+  background: var(--dock-card);
+  border-color: var(--dock-border);
+}
+.studio-dock .dock-palette-text { color: var(--dock-fg) }
+.studio-dock .dock-palette-muted { color: var(--dock-muted) }
+.studio-dock .dock-palette-input {
+  background: var(--dock-input);
+  color: var(--dock-fg);
+  border-color: var(--dock-border);
+  font-size: 13px;
+}
+.studio-dock .dock-palette-input::placeholder { color: var(--dock-muted); opacity: 1 }
+.studio-dock .dock-pinned,
+.studio-dock .dock-fresh {
+  background: var(--dock-raised);
+  border-color: var(--accent-ink);
+  border-inline-start: 2px solid var(--accent-ink);
+}
+.studio-dock .dock-raised,
+.studio-dock .dock-message:hover { background: var(--dock-raised) }
+.studio-dock .dock-notice {
+  background: var(--dock-success-bg);
+  border-color: var(--success);
+  border-inline-start: 2px solid var(--success);
+}
+.studio-dock .dock-goal-track {
+  background: var(--dock-input);
+  outline: 1px solid var(--dock-border);
+}
+.studio-dock .dock-action {
+  background: var(--dock-input);
+  border: 1px solid var(--dock-border);
+  color: var(--accent-ink);
+}
+.studio-dock .dock-action:hover:not(:disabled) {
+  background: var(--dock-raised);
+  border-color: var(--accent-ink);
+}
+.studio-dock .pb-dock-strip { font-size: 13px; font-weight: 650 }
+.studio-dock .pb-dock-strip span { font-size: inherit; }
+.studio-dock .pb-dock-strip button[aria-pressed='true'] {
+  border-color: var(--accent-ink);
+  background: var(--dock-raised);
+}
+.studio-dock .dock-chat { overflow-wrap: anywhere }
+.studio-dock .dock-feed {
+  scrollbar-color: var(--dock-border) var(--dock-card);
+}
+.studio-dock .dock-composer form button:disabled {
+  /* Clearly inactive without the low-contrast washout of generic opacity. */
+  background: var(--dock-raised) !important;
+  color: var(--dock-muted) !important;
+  border: 1px dashed var(--dock-border);
+  opacity: 1;
+}
+.studio-dock :is(button,input,select,textarea,a):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
 }
 @container (max-width:850px) {
   .db-grid {

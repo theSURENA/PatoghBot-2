@@ -1119,20 +1119,27 @@ html body .studio-content .raid-board .raid-tile:hover{transform:none;border-col
 .raid-fallback small{padding-inline:5px;text-align:center;line-height:1.55}
 
 /* A visible shared OBS Browser Source setup, distinct from individual reward editing. */
-.redeem-source-card{border:1px solid var(--accent-border)}
-.redeem-source-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.redeem-source-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:12px;background:var(--accent-soft);border:1px solid var(--accent-border);color:var(--accent-ink)}
-.redeem-source-title{flex:1;min-width:180px}
-.redeem-source-title h2{font-size:17px;font-weight:800;margin:0 0 4px;color:var(--text-primary)}
-.redeem-source-title p,.redeem-source-help{font-size:12px;line-height:1.75;color:var(--text-secondary)}
-.redeem-source-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.redeem-source-help{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
-.redeem-source-help svg{color:var(--accent-ink);flex:none}
-.redeem-source-advanced{position:relative;margin-inline-start:auto}
-.redeem-source-advanced>summary,.redeem-source-summary>summary{cursor:pointer;color:var(--text-secondary);font-size:13px;padding:5px 0}
-.redeem-source-advanced p{font-size:12px;color:var(--text-muted);padding:5px 0}
-.redeem-source-link{display:grid;gap:6px;padding:10px;border:1px solid var(--glass-border);background:var(--ob-inner);border-radius:11px}
+.redeem-source-card{border:1px solid var(--accent-border);display:grid;gap:7px;min-width:0}
+.redeem-source-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.redeem-source-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent-border);color:var(--accent-ink)}
+.redeem-source-title{flex:1 1 205px;min-width:0}
+.redeem-source-heading{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.redeem-source-title h2{font-size:15px;font-weight:800;margin:0;color:var(--text-primary)}
+.redeem-source-title p,.redeem-source-help{font-size:12px;line-height:1.55;color:var(--text-secondary);margin:2px 0 0}
+.redeem-source-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:100%}
+.redeem-source-actions>button{padding:5px 10px;min-height:34px;font-size:12px;white-space:normal;line-height:1.4}
+.redeem-source-actions>button svg{flex:none}
+.redeem-source-tools{display:flex;gap:3px 16px;flex-wrap:wrap;border-top:1px solid var(--glass-border);padding-top:2px}
+.redeem-source-tools>details{min-width:0}
+.redeem-source-tools>details[open]{flex:1 0 100%;max-width:100%;padding-bottom:4px}
+.redeem-source-advanced>summary,.redeem-source-summary>summary{cursor:pointer;color:var(--text-secondary);font-size:12px;padding:4px 0;line-height:1.5}
+.redeem-source-advanced .redeem-source-help{margin:4px 0 6px}
+.redeem-source-help svg{color:var(--accent-ink);vertical-align:middle;margin-inline-end:4px}
+.redeem-source-link{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--glass-border);background:var(--ob-inner);border-radius:8px}
 .redeem-source-link label{font-size:12px;color:var(--accent-ink)}
 .redeem-source-link input{min-width:0;margin:0}
-.redeem-source-error{color:#fca5a5;font-size:13px}
-.redeem-source-summary{border-top:1px solid var(--glass-border);padding-top:7px}
+.redeem-source-error{color:#fca5a5;font-size:13px;margin:0}
+@media(max-width:600px){
+  .redeem-source-title{flex-basis:calc(100% - 44px)}
+  .redeem-source-link{grid-template-columns:minmax(0,1fr)}
+}

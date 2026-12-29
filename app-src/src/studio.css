@@ -167,12 +167,6 @@ html.dark {
 .studio-chat .surface-state { margin-block:clamp(4px,4vh,36px) }
 .studio-tools { min-width:0 }
 .studio-tools .glass-card:first-child { border-top-color:var(--accent-border) }
-.studio-dock[data-theme=amber-glass] {
-  background: radial-gradient(ellipse 100% 38% at 80% -16%,#2A5C4224,transparent),#0c0a12;
-  box-shadow:inset 0 1px #2A5C4288; backdrop-filter:none;
-}
-.studio-dock[data-theme=amber-glass] > .dock-head { background:linear-gradient(155deg,#382c31,#1c1823 72%); box-shadow:inset 0 1px #ffe3bd46 }
-.studio-dock[data-theme=amber-glass] .dock-chat { background:#17141d; border-color:#fff1d621 }
 .studio-dock .dock-head button { min-height:28px; min-width:28px }
 .studio-dock .dock-head .text-xs { font-size:14px }
 .studio-dock .dock-chat { overflow-wrap:anywhere }
@@ -448,10 +442,6 @@ html.dark {
 .studio-dock:is([data-theme=contrast],[data-theme=terminal]) :is(.dock-head,.dock-chat,input,button) {border-radius:4px;box-shadow:none}
 .studio-dock[data-theme=contrast] :is(.dock-head,.dock-chat,button,input) {border:1px solid currentColor}
 .studio-dock[data-theme=contrast] * {animation:none!important;transition:none!important}
-.studio-dock[data-theme=ocean] {background-image:radial-gradient(ellipse at top right,#0a466b,transparent 60%)}
-.studio-dock[data-theme=sakura] {background-image:linear-gradient(130deg,#46203a88,transparent 55%)}
-.studio-dock[data-theme=forest] .dock-head {background:linear-gradient(130deg,#16473b,#112720)}
-.studio-dock:is([data-theme=paper],[data-theme=warm-light]) button[type=submit] {color:white}
 .studio-dock:is([data-theme=paper],[data-theme=warm-light]) .dock-chat {color-scheme:light}
 .studio-dock button:focus-visible {outline:2px solid var(--accent-ink);outline-offset:2px}
 

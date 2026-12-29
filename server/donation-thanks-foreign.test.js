@@ -154,3 +154,55 @@ test('صفحه عمومی دونوفا دونیت دلاری را با ارز و
   assert.equal(parsed.donations[0].currency, 'USD');
   assert.equal(parsed.donations[0].original_amount, '2.5');
 });
+
+test('قالب تشکر دونیت در چت با فعال‌سازی، بازخوانی و تکرار رویداد فقط یک پیام می‌فرستد', async (t) => {
+  const id = mk(7110);
+  const second = mk(7111);
+  const express = require('express');
+  const app = express().use(express.json());
+  app.use('/api', require('./routes').api);
+  app.use((err, req, res, next) => res.status(err.httpStatus || 500).json({ message: err.message }));
+  const server = app.listen(0, '127.0.0.1');
+  await require('node:events').once(server, 'listening');
+  t.after(() => server.close());
+  const request = async (channel, path, body) => {
+    const r = await fetch('http://127.0.0.1:' + server.address().port + '/api/automations/flows' + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { Cookie: 'pb_session=' + require('./session').createSession(channel), 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    assert.equal(r.status, 200);
+    return r.json();
+  };
+  const initial = await request(id, '');
+  const recipe = initial.recipes.find((r) => r.key === 'welcome-donation');
+  assert.ok(recipe);
+  assert.equal(initial.items.filter((f) => f.recipe === recipe.key).length, 0);
+  const install = () => request(id, '/recipes/' + recipe.key, {});
+  const first = await install();
+  const again = await install();
+  assert.equal(first.id, again.id);
+  const reread = (await request(id, '')).items.filter((f) => f.recipe === recipe.key);
+  assert.equal(reread.length, 1);
+  const saved = reread[0];
+  assert.equal(saved.enabled, true);
+  assert.deepEqual(saved.trigger, { type: 'donation', provider: 'all' });
+  assert.equal(saved.actions[0].type, 'chat');
+  assert.equal((await request(second, '')).items.some((f) => f.recipe === recipe.key), false);
+  const preview = await request(id, '/preview', { draft: saved, sample: { amount: 50000, viewers: 0 } });
+  assert.match(preview.trace.find((v) => v.label === 'chat').note, /بیننده.*۵۰٬۰۰۰/);
+  assert.deepEqual(replies(id), []);
+  const d = { id: 'template-donofa', name: 'حامی', amount: 50000 };
+  donofa.ingest(id, d, true);
+  donofa.ingest(id, d, true);
+  reymit.ingest(id, { id: 'template-reymit', name: 'حامی', amount: 60000 }, true);
+  await foreign.record(id, { id: 'template-foreign', currency: 'USD', amount: '2', donor: 'حامی' });
+  await drain();
+  assert.deepEqual(replies(id), [
+    'حامی عزیز، ممنون بابت حمایت ۵۰٬۰۰۰ تومانی‌ات! 💚',
+    'حامی عزیز، ممنون بابت حمایت ۶۰٬۰۰۰ تومانی‌ات! 💚',
+    'حامی عزیز، ممنون بابت حمایت حدود ۱۸۰٬۰۰۰ تومانی‌ات! 💚',
+  ]);
+  assert.equal((await request(id, '/' + saved.id + '/log')).items.filter((x) => x.status === 'done').length, 3);
+  assert.deepEqual(replies(second), []);
+});

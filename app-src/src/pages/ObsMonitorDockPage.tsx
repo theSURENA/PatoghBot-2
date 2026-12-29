@@ -45,80 +45,14 @@ interface ObsMonitorDockPreviewProps {
   maxWidthPx?: number;
 }
 
-const THEME_STYLES: Record<
-  ObsDockConfig['theme'],
-  {
-    shell: string;
-    card: string;
-    textPrimary: string;
-    textMuted: string;
-    inputBg: string;
-  }
-> = {
-  'ocean': {
-    shell:'bg-[#061827] border-[#63D7FF]/45 text-[#E6F8FF]',
-    card:'bg-[#0E2D44] border-[#63D7FF]/30',
-    textPrimary:'text-[#E6F8FF]',textMuted:'text-[#AFD5EE]',
-    inputBg:'bg-[#061827] text-[#E6F8FF] border-[#63D7FF]/50',
-  },
-  'forest': {
-    shell:'bg-[#071D19] border-[#80EBB4]/45 text-[#ECFFF4]',
-    card:'bg-[#12362E] border-[#80EBB4]/30',
-    textPrimary:'text-[#ECFFF4]',textMuted:'text-[#A4D4BC]',
-    inputBg:'bg-[#071D19] text-[#ECFFF4] border-[#80EBB4]/50',
-  },
-  'sakura': {
-    shell:'bg-[#221221] border-[#FFA2CC]/45 text-[#FFF0FA]',
-    card:'bg-[#402037] border-[#FFA2CC]/30',
-    textPrimary:'text-[#FFF0FA]',textMuted:'text-[#E6BBD6]',
-    inputBg:'bg-[#221221] text-[#FFF0FA] border-[#FFA2CC]/50',
-  },
-  'contrast': {
-    shell:'bg-[#000000] border-[#FFEA36]/45 text-[#FFFFFF]',
-    card:'bg-[#0E0E0E] border-[#FFEA36]/30',
-    textPrimary:'text-[#FFFFFF]',textMuted:'text-[#EEEEEE]',
-    inputBg:'bg-[#000000] text-[#FFFFFF] border-[#FFEA36]/50',
-  },
-  'paper': {
-    shell:'bg-[#ECF4FF] border-[#084B8C]/45 text-[#102748]',
-    card:'bg-[#FFFFFF] border-[#084B8C]/30',
-    textPrimary:'text-[#102748]',textMuted:'text-[#344F70]',
-    inputBg:'bg-[#ECF4FF] text-[#102748] border-[#084B8C]/50',
-  },
-  'terminal': {
-    shell:'bg-[#090F08] border-[#A9FF76]/45 text-[#DBFFCB]',
-    card:'bg-[#101D11] border-[#A9FF76]/30',
-    textPrimary:'text-[#DBFFCB]',textMuted:'text-[#A6CC99]',
-    inputBg:'bg-[#090F08] text-[#DBFFCB] border-[#A9FF76]/50',
-  },
-  'amber-glass': {
-    shell: 'bg-[#0e0b14]/92 border-[#2A5C42]/30 text-[#F7F3EB]',
-    card: 'bg-[#1b1525]/78 border-[#2A5C42]/22',
-    textPrimary: 'text-[#F7F3EB]',
-    textMuted: 'text-[#BDB3A3]',
-    inputBg: 'bg-[#120e1a]/90 border-[#2A5C42]/25 text-[#F7F3EB]',
-  },
-  'purple-glass': {
-    shell: 'bg-[#0f0b1a]/94 border-[#8B7CF6]/35 text-[#F4F1FF]',
-    card: 'bg-[#1d1732]/78 border-[#8B7CF6]/25',
-    textPrimary: 'text-[#F4F1FF]',
-    textMuted: 'text-[#B9B0D8]',
-    inputBg: 'bg-[#130f22]/90 border-[#8B7CF6]/30 text-[#F4F1FF]',
-  },
-  'minimal-dark': {
-    shell: 'bg-[#09090d]/96 border-white/12 text-[#F5F5F5]',
-    card: 'bg-white/[0.04] border-white/10',
-    textPrimary: 'text-[#F5F5F5]',
-    textMuted: 'text-[#A1A1AA]',
-    inputBg: 'bg-white/[0.06] border-white/15 text-[#F5F5F5]',
-  },
-  'warm-light': {
-    shell: 'bg-[#FAF6EE]/95 border-[#D69E2E]/35 text-[#1E160A]',
-    card: 'bg-white/85 border-[#D69E2E]/25',
-    textPrimary: 'text-[#1E160A]',
-    textMuted: 'text-[#6B5A40]',
-    inputBg: 'bg-white border-[#D69E2E]/30 text-[#1E160A]',
-  },
+import { DOCK_PALETTES, dockTheme, readableDockColor } from './dockPalette';
+
+const palette = {
+  shell: 'dock-palette-shell',
+  card: 'dock-palette-card',
+  textPrimary: 'dock-palette-text',
+  textMuted: 'dock-palette-muted',
+  inputBg: 'dock-palette-input',
 };
 
 function resolveConfigFromQuery(fallback: ObsDockConfig): ObsDockConfig {
@@ -138,7 +72,7 @@ function resolveConfigFromQuery(fallback: ObsDockConfig): ObsDockConfig {
     family: params.get('family') === 'system' ? 'system' : params.get('family') === 'serif' ? 'serif' : 'dastkhat',
     lineHeight: Math.min(2.4,Math.max(1.25,Number(params.get('spacing'))||1.75)),
     bold: params.get('bold')==='1',
-    theme: theme && Object.hasOwn(THEME_STYLES,theme) ? theme : fallback.theme,
+    theme: theme && Object.hasOwn(DOCK_PALETTES,theme) ? theme : fallback.theme,
     accentColor: accent && /^#[0-9a-f]{6}$/i.test(accent) ? accent : fallback.accentColor,
     fontSize: Number.isFinite(font) && font >= 11 && font <= 18 ? font : fallback.fontSize,
     layout:
@@ -238,12 +172,11 @@ export function ObsMonitorDockPreview({
     [config, obsDockConfig]
   );
 
-  const lightDock = effective.theme === 'paper' || effective.theme === 'warm-light';
-  // Keep the chosen hue visible against both dark and paper surfaces.
-  const readableColor = (color:string) => /^#[0-9a-f]{6}$/i.test(color)
-    ? 'color-mix(in srgb,' + color + (lightDock ? ' 67%,black)' : ' 65%,white)') : 'currentColor';
-  const ink = readableColor(effective.accentColor);
-  const palette = THEME_STYLES[effective.theme] ?? THEME_STYLES['amber-glass'];
+  const { p: themePalette, ink, fg, success, variables } = useMemo(
+    () => dockTheme(effective.theme, effective.accentColor),
+    [effective.theme, effective.accentColor]
+  );
+  const readableColor = (color:string) => readableDockColor(color, themePalette);
 
   const [focusChat, setFocusChat] = useState(false);
   useEffect(()=>setFocusChat(false),[effective.layout]);
@@ -599,7 +532,7 @@ export function ObsMonitorDockPreview({
     if (!effective.showGoal || effective.layout === 'chat-only') return null;
     return (
       <div className={`dock-goal rounded-2xl border p-2.5 shrink-0 ${palette.card}`}>
-        <div className="flex items-center justify-between gap-2 text-[11px] mb-1.5">
+        <div className="flex items-center justify-between gap-2 text-xs mb-1.5">
           <span className="inline-flex items-center gap-1.5 font-bold truncate">
             <HeartHandshake className="w-3.5 h-3.5 shrink-0" style={{ color: ink }} />
             <span className="truncate">{effectiveGoal.title}</span>
@@ -608,16 +541,16 @@ export function ObsMonitorDockPreview({
             {formatFaNumber(goalPercent)}٪
           </span>
         </div>
-        <div className="h-2 rounded-full bg-black/25 overflow-hidden">
+        <div className="dock-goal-track h-2 rounded-full overflow-hidden">
           <div
             className="h-full rounded-full transition-all duration-500"
             style={{
               width: `${goalPercent}%`,
-              background: `linear-gradient(90deg, ${effective.accentColor}, #F3EBD6)`,
+              background: ink,
             }}
           />
         </div>
-        <div className={`flex items-center justify-between text-[10px] mt-1 tabular-nums ${palette.textMuted}`}>
+        <div className={`flex items-center justify-between text-xs mt-1 tabular-nums ${palette.textMuted}`}>
           <span>{formatToman(effectiveGoal.currentAmount)}</span>
           <span>هدف: {formatToman(effectiveGoal.targetAmount)}</span>
         </div>
@@ -630,14 +563,14 @@ export function ObsMonitorDockPreview({
     return (
       <div className={`dock-events rounded-2xl border p-2.5 shrink-0 ${palette.card}`}>
         <div className="flex items-center justify-between mb-1.5">
-          <span className="text-[11px] font-bold inline-flex items-center gap-1.5">
+          <span className="text-xs font-bold inline-flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5" style={{ color: ink }} />
             آخرین رویدادها ({formatFaNumber(effectiveEvents.length)})
           </span>
           <button
             type="button"
             onClick={() => setEventsExpanded((v) => !v)}
-            className={`text-[10px] inline-flex items-center gap-1 hover:opacity-100 ${palette.textMuted}`}
+            className={`text-xs inline-flex items-center gap-1 hover:opacity-100 ${palette.textMuted}`}
           >
             <span>{eventsExpanded ? 'جمع‌کردن' : 'بازکردن'}</span>
             {eventsExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
@@ -646,7 +579,7 @@ export function ObsMonitorDockPreview({
 
         <div className={`space-y-1.5 overflow-y-auto ${eventsExpanded ? 'max-h-36' : 'max-h-20'}`}>
           {sortedEvents.length === 0 && (
-            <div className={`text-[11px] px-1 py-1 ${palette.textMuted}`}>
+            <div className={`text-xs px-1 py-1 ${palette.textMuted}`}>
               {isMonitor && !dockData ? (dockError || 'در حال بارگذاری…') : 'رویدادی ثبت نشده است.'}
             </div>
           )}
@@ -656,25 +589,25 @@ export function ObsMonitorDockPreview({
             return (
               <div
                 key={ev.id}
-                className={`flex items-center justify-between gap-2 text-[11px] rounded-xl px-2.5 py-1.5 transition-colors ${
+                className={`flex items-center justify-between gap-2 text-xs rounded-xl px-2.5 py-1.5 transition-colors ${
                   isDonationEv && isLatest
-                    ? 'border bg-[#2A5C42]/16 border-[#2A5C42]/45'
-                    : 'bg-black/15'
+                    ? 'dock-notice'
+                    : 'dock-raised'
                 }`}
               >
                 <div className="min-w-0 flex items-center gap-1.5">
                   <Gift
                     className="w-3 h-3 shrink-0"
-                    style={{ color: isDonationEv && !lightDock ? '#F3EBD6' : ink }}
+                    style={{ color: isDonationEv ? success : ink }}
                   />
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{ev.title}</div>
                     {eventsExpanded && ev.detail && (
-                      <div className={`text-[10px] truncate ${palette.textMuted}`}>{ev.detail}</div>
+                      <div className={`text-xs truncate ${palette.textMuted}`}>{ev.detail}</div>
                     )}
                   </div>
                 </div>
-                <span className={`text-[10px] shrink-0 ${palette.textMuted}`}>{ev.timestamp}</span>
+                <span className={`text-xs shrink-0 ${palette.textMuted}`}>{ev.timestamp}</span>
               </div>
             );
           })}
@@ -689,11 +622,7 @@ export function ObsMonitorDockPreview({
     >
       {effective.showPinned && pinnedMessage && (
         <div
-          className="rounded-xl px-2.5 py-1.5 text-[11px] flex items-start gap-2 border shrink-0"
-          style={{
-            borderColor: `${effective.accentColor}44`,
-            backgroundColor: `${effective.accentColor}16`,
-          }}
+          className="dock-pinned rounded-xl px-2.5 py-1.5 text-xs flex items-start gap-2 border shrink-0"
         >
           <Pin className="w-3.5 h-3.5 shrink-0 mt-0.5" style={{ color: ink }} />
           <p className="leading-5 line-clamp-2">
@@ -717,16 +646,16 @@ export function ObsMonitorDockPreview({
               key={msg.id}
               className={`group rounded-xl px-2 py-1.5 transition-colors flex items-start justify-between gap-1.5 ${
                 msg.isDonationNotice
-                  ? 'bg-[#2A5C42]/16 border border-[#2A5C42]/40'
+                  ? 'dock-notice'
                   : isFresh
-                  ? 'bg-[#2A5C42]/14 border border-[#2A5C42]/30'
-                  : 'hover:bg-black/15'
+                  ? 'dock-fresh'
+                  : 'dock-message'
               }`}
               style={{fontSize:effective.fontSize,lineHeight:effective.lineHeight,fontWeight:effective.bold?700:400,fontFamily:effective.family==='system'?'system-ui':effective.family==='serif'?'serif':'Dastkhat'}}
             >
               <div className="min-w-0 break-words flex-1">
                 {msg.replyTo && (
-                  <div className={`text-[10px] flex items-center gap-1 mb-0.5 ${palette.textMuted}`}>
+                  <div className={`text-xs flex items-center gap-1 mb-0.5 ${palette.textMuted}`}>
                     <Reply className="w-2.5 h-2.5 shrink-0" />
                     <span>پاسخ به</span>
                     <Bdi className="font-bold">{msg.replyTo.username}</Bdi>:
@@ -734,7 +663,7 @@ export function ObsMonitorDockPreview({
                   </div>
                 )}
 
-                <span className={`text-[10px] ml-1.5 tabular-nums ${palette.textMuted}`}>
+                <span className={`text-xs ml-1.5 tabular-nums ${palette.textMuted}`}>
                   {formatLocalTimeFa(msg.timestampMs)}
                 </span>
                 {effective.showBadges && <Badges items={msg.badges} hidden={effective.hiddenBadges} level={msg.level} endorsed={msg.guestEndorsed}/>}
@@ -746,12 +675,12 @@ export function ObsMonitorDockPreview({
                 </span>
               </div>
 
-              <div className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 shrink-0 transition-opacity">
+              <div className="flex items-center gap-0.5 shrink-0 transition-opacity">
                 <button
                   type="button"
                   disabled={!effective.showComposer} hidden={!effective.showComposer}
                   onClick={() => setReplyingTo({ username: msg.username, text: msg.text, id: msg.id })}
-                  className="p-1 rounded-lg hover:bg-black/25 text-[var(--accent-ink)]"
+                  className="p-1 rounded-lg dock-action text-[var(--accent-ink)]"
                   title="پاسخ به پیام"
                   aria-label={`پاسخ به ${msg.displayName}`}
                 >
@@ -780,8 +709,8 @@ export function ObsMonitorDockPreview({
           <button
             type="button"
             onClick={jumpToBottom}
-            className="px-3.5 py-1 rounded-full text-[11px] font-extrabold text-[#1A1206] inline-flex items-center gap-1.5 shadow-lg animate-bounce"
-            style={{ backgroundColor: ink, color: lightDock ? '#fff' : '#101114' }}
+            className="px-3.5 py-1 rounded-full text-xs font-extrabold text-[#1A1206] inline-flex items-center gap-1.5 shadow-lg animate-bounce"
+            style={{ backgroundColor: ink, color: fg }}
           >
             <ArrowDown className="w-3 h-3" />
             پیام جدید
@@ -805,7 +734,7 @@ export function ObsMonitorDockPreview({
     return ()=>document.removeEventListener('keydown',back);
   },[editingHeader,emotesOpen,replyingTo,focusChat]);
   if (isMonitor && !dockData) {
-    return <div className="studio-wait dark" dir="rtl">
+    return <div className="studio-wait studio-dock dock-palette-shell" style={{...variables, colorScheme:themePalette.light ? 'light' : 'dark'} as React.CSSProperties} dir="rtl">
       <SurfaceState kind={dockError ? 'error' : 'loading'} title={dockError || 'در حال اتصال به اتاق کنترل…'}
         onAction={dockError ? loadDockData : undefined}/>
     </div>;
@@ -818,14 +747,14 @@ export function ObsMonitorDockPreview({
       className={`studio-dock flex flex-col gap-2.5 p-3 rounded-[22px] border backdrop-blur-2xl shadow-2xl overflow-hidden ${palette.shell} ${
         embedded ? 'h-[620px] w-full' : 'h-screen w-full rounded-none border-0'
       }`}
-      style={{maxWidth:maxWidthPx, '--accent-ink':ink} as React.CSSProperties}
+      style={{maxWidth:maxWidthPx, colorScheme:themePalette.light ? 'light' : 'dark', ...variables} as React.CSSProperties}
     >
       {alert && <button key={alert.id} role="status" onClick={()=>queue(old=>old.slice(1))}
-        className="absolute inset-x-3 top-[22%] z-50 p-6 rounded-3xl text-center bg-[#191423] text-white border-2 shadow-2xl break-words"
-        style={{borderColor:effective.accentColor}}>
+        className="absolute inset-x-3 top-[22%] z-50 p-6 rounded-3xl text-center dock-raised border-2 shadow-2xl break-words"
+        style={{borderColor:ink}}>
         <strong className="block text-2xl" style={{color:ink}}>{alert.title}</strong>
         <span className="text-lg">{alert.detail}</span><small className="block mt-3">بستن ×</small></button>}
-      {isMonitor && dockData?.obsWarning && <div role="alert" className="rounded-xl bg-black p-2 text-[var(--accent-ink)]">{dockData.obsWarning}</div>}
+      {isMonitor && dockData?.obsWarning && <div role="alert" className="dock-raised rounded-xl p-2 text-[var(--accent-ink)]">{dockData.obsWarning}</div>}
       {isMonitor && dockError && dockData &&
         <SurfaceState compact kind="error" title="ارتباط قطع شده؛ داده‌ها مربوط به آخرین دریافت است." onAction={loadDockData}/>}
       {/* Header with Live Stream Title, Editable Category, Peak Viewers & Refresh */}
@@ -844,8 +773,7 @@ export function ObsMonitorDockPreview({
               <span
                 className="w-2.5 h-2.5 rounded-full shrink-0 mt-1.5"
                 style={{
-                  backgroundColor: headerIsLive ? '#34D399' : effective.accentColor,
-                  boxShadow: headerIsLive ? '0 0 10px #34D399' : undefined,
+                  backgroundColor: headerIsLive ? success : ink,
                 }}
               />
               <div className="min-w-0 flex-1">
@@ -855,14 +783,14 @@ export function ObsMonitorDockPreview({
                   <button
                     type="button"
                     onClick={() => setEditingHeader((v) => !v)}
-                    className="p-1 rounded-lg hover:bg-black/20 text-[var(--accent-ink)] shrink-0"
+                    className="p-1 rounded-lg dock-action text-[var(--accent-ink)] shrink-0"
                     title="ویرایش عنوان و دسته استریم"
                     aria-label="ویرایش عنوان و دسته"
                   >
                     {editingHeader ? <X className="w-3 h-3" /> : <Pencil className="w-3 h-3" />}
                   </button>
                 </div>
-                <div className={`text-[10px] truncate flex items-center gap-1.5 ${palette.textMuted}`}>
+                <div className={`text-xs truncate flex items-center gap-1.5 ${palette.textMuted}`}>
                   <span className="font-semibold text-[var(--accent-ink)]">{headerCategory}</span>
                   <span>·</span>
                   <Bdi>{headerChannel}</Bdi>
@@ -872,17 +800,17 @@ export function ObsMonitorDockPreview({
 
             <div className="flex items-center gap-1 shrink-0">
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 tabular-nums border ${
+                className={`px-2 py-0.5 rounded-full text-xs font-bold inline-flex items-center gap-1 tabular-nums border ${
                   isAtPeak
                     ? 'bg-[var(--success-soft)] border-[var(--success-border)] text-[var(--success)] shadow-[0_0_12px_rgba(52,211,153,0.3)]'
-                    : 'bg-black/20 border-transparent'
+                    : 'dock-raised border-[var(--dock-border)]'
                 }`}
                 title={`اوج بیننده ثبت‌شده: ${formatFaNumber(effectivePeakViewers)}`}
               >
-                <Users className="w-3 h-3" style={{ color: isAtPeak ? '#34D399' : effective.accentColor }} />
+                <Users className="w-3 h-3" style={{ color: isAtPeak ? success : ink }} />
                 اوج {formatFaNumber(effectivePeakViewers)}
                 {isAtPeak && (
-                  <span className="inline-flex items-center gap-0.5 text-[9px] font-extrabold text-[var(--success)] mr-0.5">
+                  <span className="inline-flex items-center gap-0.5 text-xs font-extrabold text-[var(--success)] mr-0.5">
                     <TrendingUp className="w-2.5 h-2.5" />
 
                   </span>
@@ -893,7 +821,7 @@ export function ObsMonitorDockPreview({
               <button
                 type="button"
                 onClick={() => void handleRefresh()}
-                className="p-1.5 rounded-full bg-black/20 hover:bg-black/35 text-[var(--accent-ink)]"
+                className="p-1.5 rounded-full dock-action text-[var(--accent-ink)]"
                 title="تازه‌سازی وضعیت استریم و بینندگان"
                 aria-label="تازه‌سازی"
               >
@@ -905,13 +833,13 @@ export function ObsMonitorDockPreview({
 
           {/* Inline quick edit for Stream Title & Category */}
           {editingHeader && (
-            <form onSubmit={handleSaveHeader} className="pt-2 border-t border-white/10 space-y-1.5 text-[11px]">
+            <form onSubmit={handleSaveHeader} className="pt-2 border-t border-[var(--dock-border)] space-y-1.5 text-xs">
               <input
                 type="text"
                 value={titleDraft}
                 onChange={(e) => setTitleDraft(e.target.value)}
                 placeholder="عنوان زنده استریم..."
-                className={`w-full rounded-xl border px-2.5 py-1.5 text-[11px] focus:outline-none ${palette.inputBg}`}
+                className={`w-full rounded-xl border px-2.5 py-1.5 text-xs focus:outline-none ${palette.inputBg}`}
               />
               <div className="flex items-center gap-1.5">
                 <input
@@ -919,12 +847,12 @@ export function ObsMonitorDockPreview({
                   value={catDraft}
                   onChange={(e) => setCatDraft(e.target.value)}
                   placeholder="جست‌وجو دسته بازی..."
-                  className={`flex-1 min-w-0 rounded-xl border px-2.5 py-1.5 text-[11px] focus:outline-none ${palette.inputBg}`}
+                  className={`flex-1 min-w-0 rounded-xl border px-2.5 py-1.5 text-xs focus:outline-none ${palette.inputBg}`}
                 />
                 <button
                   type="submit"
                   className="px-2.5 py-1.5 rounded-xl font-extrabold text-[#1A1206] inline-flex items-center gap-1 shrink-0"
-                  style={{ backgroundColor: ink, color: lightDock ? '#fff' : '#101114' }}
+                  style={{ backgroundColor: ink, color: fg }}
                 >
                   <Check className="w-3 h-3" />
                   اعمال
@@ -932,7 +860,7 @@ export function ObsMonitorDockPreview({
               </div>
               <button type="button" className="text-xs underline" onClick={() => {setEditingHeader(false); setHeaderError(null);}}>لغو و بازگشت</button>
               {headerError && (
-                <div className="rounded-xl px-2.5 py-1.5 bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[var(--danger)] text-[10px] font-semibold">
+                <div className="rounded-xl px-2.5 py-1.5 bg-[var(--danger-soft)] border border-[var(--danger-border)] text-[var(--danger)] text-xs font-semibold">
                   {headerError}
                 </div>
               )}
@@ -943,7 +871,7 @@ export function ObsMonitorDockPreview({
                       key={c.id}
                       type="button"
                       onClick={() => setCatDraft(c.name)}
-                      className="px-2 py-0.5 rounded-full bg-black/25 hover:bg-black/40 text-[10px]"
+                      className="px-2 py-0.5 rounded-full dock-action text-xs"
                     >
                       {c.thumb && <img width="24" className="inline rounded" src={c.thumb} alt=""/>} {c.faName}
                     </button>
@@ -957,20 +885,20 @@ export function ObsMonitorDockPreview({
 
       {/* Highlighted Fresh Donation Banner */}
       {freshDonation && (
-        <div className="rounded-2xl border border-[#2A5C42] bg-[#2A5C42]/20 px-3 py-2 flex items-center justify-between gap-2 shrink-0 animate-pulse">
+        <div className="dock-notice rounded-2xl border px-3 py-2 flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0">
-            <div className="text-[11px] font-black text-[#F3EBD6] flex items-center gap-1.5">
+            <div className="text-xs font-black text-[var(--success)] flex items-center gap-1.5">
               <Gift className="w-3.5 h-3.5 shrink-0" />
               دونیت جدید از {freshDonation.donorName} · {formatToman(freshDonation.amount)}
             </div>
             {freshDonation.message && (
-              <div className="text-[10px] truncate opacity-90">{freshDonation.message}</div>
+              <div className="text-xs truncate text-[var(--text-secondary)]">{freshDonation.message}</div>
             )}
           </div>
           <button
             type="button"
             onClick={() => setFreshDonation(null)}
-            className="p-1 rounded-lg hover:bg-black/20 shrink-0"
+            className="p-1 rounded-lg dock-action shrink-0"
             aria-label="بستن اعلان دونیت"
           >
             <X className="w-3 h-3" />
@@ -1005,7 +933,7 @@ export function ObsMonitorDockPreview({
       {effective.showComposer && (
         <div className="dock-composer space-y-1.5 shrink-0 relative">
           {replyingTo && (
-            <div className="flex items-center justify-between rounded-xl px-2.5 py-1 bg-[#2A5C42]/15 border border-[#2A5C42]/35 text-[10px]">
+            <div className="dock-pinned flex items-center justify-between rounded-xl px-2.5 py-1 border text-xs">
               <span className="truncate">
                 پاسخ به <Bdi className="font-bold">{replyingTo.username}</Bdi>: {replyingTo.text}
               </span>
@@ -1035,7 +963,7 @@ export function ObsMonitorDockPreview({
             <button
               type="button"
               onClick={() => setEmotesOpen((v) => !v)}
-              className="p-2 rounded-xl bg-black/25 hover:bg-black/40 shrink-0"
+              className="p-2 rounded-xl dock-action shrink-0"
               title="ایموت‌های چت"
               aria-label="ایموت‌ها"
             >
@@ -1051,7 +979,7 @@ export function ObsMonitorDockPreview({
             <button
               type="submit"
               className="px-3 py-2 rounded-xl text-xs font-extrabold text-[#1A1206] inline-flex items-center gap-1 shrink-0"
-              style={{ backgroundColor: ink, color: lightDock ? '#fff' : '#101114' }}
+              style={{ backgroundColor: ink, color: fg }}
               aria-label="ارسال در چت" disabled={sending || !draft.trim()}
             >
               <Send className="w-3.5 h-3.5" />
@@ -1061,7 +989,7 @@ export function ObsMonitorDockPreview({
       )}
 
       {!effective.showHeader && !embedded && (
-        <div className="flex items-center justify-between text-[10px] opacity-70 px-1 shrink-0">
+        <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] px-1 shrink-0">
           <span className="inline-flex items-center gap-1">
             <Radio className="w-3 h-3" />
             <ShieldCheck className="w-3 h-3" />
