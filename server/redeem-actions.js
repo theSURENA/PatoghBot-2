@@ -72,7 +72,7 @@ const MAX_STEPS = 12;
 const MEDIA_CAPS = { image: 2 * 1024 * 1024, sound: 2 * 1024 * 1024, video: 8 * 1024 * 1024 };
 const MEDIA_MIMES = {
   image: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
-  sound: ['audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/mp4'],
+  sound: ['audio/mpeg', 'audio/ogg', 'audio/wav', 'audio/x-wav', 'audio/mp4', 'audio/webm', 'audio/x-m4a'],
   video: ['video/mp4', 'video/webm'],
 };
 
@@ -275,6 +275,7 @@ function setAction(channelId, rewardId, body) {
   if (!Array.isArray(body?.steps)) throw httpError(400, 'فهرست اکشن‌ها لازم است');
   const old = getAction(channelId, rid);
   const config = validateConfig({ trigger: old?.trigger, gap_ms: old?.gap_ms, ...body });
+  assertOwnedMedia(channelId, config);
   if (!config.steps.length) {
     db.prepare('DELETE FROM channel_points_actions WHERE channel_id = ? AND reward_id = ?').run(channelId, rid);
     db.prepare('DELETE FROM channel_points_sounds WHERE channel_id = ? AND reward_id = ?').run(channelId, rid);
@@ -309,7 +310,7 @@ function saveMedia(channelId, body) {
   const mime = String(body?.mime || '').toLowerCase().trim();
   if (!MEDIA_MIMES[kind].includes(mime)) {
     throw httpError(400, kind === 'image' ? 'فقط عکس PNG/JPG/GIF/WebP قبول می‌شود'
-      : kind === 'sound' ? 'فقط صدای MP3/OGG/WAV قبول می‌شود' : 'فقط ویدئوی MP4/WebM قبول می‌شود');
+      : kind === 'sound' ? 'فقط صدای MP3/OGG/WAV/M4A/WebM قبول می‌شود' : 'فقط ویدئوی MP4/WebM قبول می‌شود');
   }
   const b64 = String(body?.data_base64 || '');
   if (!b64) throw httpError(400, 'فایلی فرستاده نشده است');
@@ -323,7 +324,17 @@ function saveMedia(channelId, body) {
   const id = crypto.randomBytes(16).toString('hex');
   db.prepare('INSERT INTO redeem_media (id, channel_id, kind, mime, name, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(id, channelId, kind, mime, String(body?.name || '').slice(0, 120), data.length, data, Date.now());
-  return { id, kind, mime, size: data.length, url: `/api/redeem-media/${id}` };
+  return { id, kind, mime, name: String(body?.name || '').slice(0, 120), size: data.length, url: `/api/redeem-media/${id}` };
+}
+function listMedia(channelId) {
+  return db.prepare('SELECT id, kind, mime, name, size, created_at FROM redeem_media WHERE channel_id = ? ORDER BY created_at DESC, id').all(channelId);
+}
+function assertOwnedMedia(channelId, config) {
+  for (const step of config.steps || []) {
+    if (step.source?.kind !== 'upload') continue;
+    const row = db.prepare('SELECT kind FROM redeem_media WHERE channel_id = ? AND id = ?').get(channelId, step.source.value);
+    if (!row || row.kind !== step.type) throw httpError(400, 'فایل با این اکشن یا کانال سازگار نیست؛ دوباره انتخاب کنید.');
+  }
 }
 function mediaById(id) {
   if (!/^[a-f0-9]{32}$/.test(String(id || ''))) return null;
@@ -360,7 +371,7 @@ function scheduleSideEffects(channelId, steps, ctx, runId) {
   let at = 0;
   for (const step of steps) {
     at += step.delay_ms;
-    if (!['chat', 'webhook'].includes(step.type)) { at += Math.min(step.duration_ms, 15000); continue; }
+    if (!['chat', 'webhook'].includes(step.type)) { at += step.duration_ms + (step.type !== 'sound' && step.animation_out !== 'none' ? 320 : 0); continue; }
     const wait = at;
     setTimeout(() => {
       (async () => {
@@ -473,7 +484,7 @@ module.exports = {
   TYPES, POSITIONS, SIZES, ANIMS, BUILTIN_SOUNDS, MAX_STEPS, MEDIA_CAPS,
   validateConfig, validateWebhookUrl, isPrivateIp, renderTemplate,
   migrateLegacySound, getAction, actionsOf, setAction, deleteAction,
-  saveMedia, mediaById, runForRedemption, testRun, recentRuns, runsAfter,
+  saveMedia, listMedia, assertOwnedMedia, mediaById, runForRedemption, testRun, recentRuns, runsAfter,
   queueRun, scheduleSideEffects,
   _setFetchForTest, _setLookupForTest, _setSayForTest,
 };

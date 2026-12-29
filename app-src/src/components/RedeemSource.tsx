@@ -44,7 +44,7 @@ export function RedeemSource({reward, tier}:{reward?:string;tier?:string}) {
   }
   return <GlassCard className="space-y-3 leading-7 text-sm">
     <h2>پخش ریدیم و گیف دونیت روی استریم</h2>
-    <p>این لینک خصوصی را یک بار در OBS در Sources ← Browser بگذارید. منبع را روشن نگه دارید و صدای آن را در میکسر باز کنید. برای تصویر، گیف، ویدیو و صدا از لینک مستقیم HTTPS استفاده کنید. متن و فایل‌ها به ترتیب زنجیره پخش می‌شوند.</p>
+    <p>این لینک خصوصی را یک بار در OBS در Sources ← Browser بگذارید. منبع را روشن نگه دارید و صدای آن را در میکسر باز کنید. برای تصویر، گیف، ویدیو و صدا، فایل را از دستگاه انتخاب کنید یا لینک مستقیم HTTPS بدهید. متن و فایل‌ها به ترتیب زنجیره پخش می‌شوند.</p>
     <div className="flex flex-wrap gap-2">
       {session.role==='streamer' && <><GlassButton onClick={()=>copy()}>کپی لینک OBS</GlassButton><GlassButton onClick={()=>copy(true)}>تعویض لینک خصوصی</GlassButton></>}
       {(reward || tier) && <GlassButton onClick={test}>پخش آزمایشی نسخهٔ ذخیره‌شده</GlassButton>}

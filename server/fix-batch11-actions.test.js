@@ -249,7 +249,7 @@ test('UI: chat-like list, builder, preview, redeem overlay page wired', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'dashboard.js'), 'utf8');
   assert.match(html, /id="cpEditor"/);
   assert.match(html, /id="cpPreviewStage"/);
-  assert.match(html, /redeem-render\.js\?v=1/);
+  assert.match(html, /redeem-render\.js\?v=2/);
   assert.match(html, /app\.css\?v=29/);
   assert.match(html, /dashboard\.js\?v=27/);
   assert.match(js, /cp-chat-row/);
@@ -257,5 +257,27 @@ test('UI: chat-like list, builder, preview, redeem overlay page wired', () => {
   assert.match(js, /previewCpActions/);
   const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'redeem-overlay.html'), 'utf8');
   assert.match(page, /redeem-overlay\.js\?v=3/);
-  assert.match(page, /overlay\.css\?v=7/);
+  assert.match(page, /overlay\.css\?v=8/);
+});
+
+test('uploaded voice can be listed, saved, reloaded and queued; cross-channel and wrong-type references fail', async () => {
+  const local = Buffer.from('local-audio-test').toString('base64');
+  const upload = await request('POST', '/api/channel-points/media', {kind:'sound',mime:'audio/webm',name:'sample.webm',data_base64:local});
+  assert.equal(upload.status,200);
+  const mid=upload.body.media.id;
+  const list=await request('GET','/api/channel-points/media');
+  assert.ok(list.body.items.some(m=>m.id===mid && m.name==='sample.webm' && m.size===Buffer.from(local,'base64').length));
+  assert.equal(actions.listMedia(C+99).some(m=>m.id===mid),false);
+  assert.throws(()=>actions.setAction(C+99,'foreign-media',{steps:[{type:'sound',source:{kind:'upload',value:mid}}]}),/کانال/);
+  const wrong=await request('PUT','/api/channel-points/rewards/local-media/actions',{steps:[{type:'image',source:{kind:'upload',value:mid}}]});
+  assert.equal(wrong.status,400);
+  const saved=await request('PUT','/api/channel-points/rewards/local-media/actions',{trigger:'accept',gap_ms:1200,steps:[{type:'sound',source:{kind:'upload',value:mid},volume:.3,duration_ms:6200}]});
+  assert.equal(saved.status,200);
+  const read=await request('GET','/api/channel-points/rewards/local-media/actions');
+  assert.deepEqual(read.body.action,saved.body.action);
+  const run=actions.runForRedemption(C,{id:'local-media-01',reward_id:'local-media',username:'fixture-viewer'},'accept');
+  assert.equal(run.status,'queued');
+  const queued=actions.runsAfter(C,0,Date.now()-60000).runs.find(x=>x.run_id===run.run_id);
+  assert.equal(queued.steps[0].media_url,'/api/redeem-media/'+mid);
+  assert.equal(queued.steps[0].volume,.3);
 });

@@ -18,6 +18,8 @@
 
   // Built-in sounds are synthesized — no audio files to host or break.
   function builtinSound(key, volume) {
+    const oscillators = [];
+    if (volume === 0) return () => {};
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -37,14 +39,23 @@
         gain.gain.setValueAtTime(Math.max(0.001, volume * 0.5), t + at);
         gain.gain.exponentialRampToValueAtTime(0.001, t + at + dur);
         osc.connect(gain).connect(audioCtx.destination);
-        osc.start(t + at); osc.stop(t + at + dur + 0.02);
+        osc.start(t + at); osc.stop(t + at + dur + 0.02); oscillators.push(osc);
       }
     } catch { /* audio blocked until user gesture in preview; overlay is fine */ }
+    return () => { for (const osc of oscillators) { try { osc.stop(); } catch {} } };
   }
 
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const wait = (ms, signal) => new Promise((resolve) => {
+    if (signal?.aborted) return resolve();
+    const done = () => { clearTimeout(timer); signal?.removeEventListener('abort', done); resolve(); };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener('abort', done, { once: true });
+  });
   const renderText = (tpl, ctx) => String(tpl || '')
     .replaceAll('{user}', ctx.user || 'ناشناس')
+    .replaceAll('{name}', ctx.name || ctx.user || 'ناشناس')
+    .replaceAll('{amount}', ctx.amount != null ? String(ctx.amount) : (ctx.cost != null ? String(ctx.cost) : ''))
+    .replaceAll('{message}', ctx.message ?? ctx.input ?? '')
     .replaceAll('{reward}', ctx.reward || 'جایزه')
     .replaceAll('{input}', ctx.input || '')
     .replaceAll('{cost}', ctx.cost != null ? String(ctx.cost) : '')
@@ -60,6 +71,7 @@
   function layerFor(stage, step) {
     const layer = document.createElement('div');
     layer.className = 'redeem-layer';
+    layer.style.direction = 'ltr';
     Object.assign(layer.style, POS[step.position] || POS.center);
     stage.append(layer);
     return layer;
@@ -67,71 +79,77 @@
   function animateIn(node, anim) {
     node.classList.add(`redeem-anim-${anim || 'pop'}`);
   }
-  async function animateOut(node, anim) {
+  async function animateOut(node, anim, signal) {
+    if (signal?.aborted) return;
     node.classList.add(`redeem-anim-out-${anim || 'fade'}`);
-    await wait(anim === 'none' ? 0 : 320);
-    node.remove();
+    await wait(anim === 'none' ? 0 : 320, signal);
   }
-
-  async function playStep(stage, step, ctx) {
-    await wait(step.delay_ms || 0);
+  async function playStep(stage, step, ctx, options) {
+    const { signal, onError } = options;
+    await wait(step.delay_ms || 0, signal);
+    if (signal?.aborted) return;
     const dur = step.duration_ms || 5000;
-    if (step.type === 'sound') {
-      if (step.source?.kind === 'builtin') builtinSound(step.source.value, step.volume ?? 0.9);
-      else {
-        const url = mediaUrl(step);
-        if (url) { const a = new Audio(url); a.volume = step.volume ?? 0.9; a.play().catch(() => {}); }
+    let layer, media, stopSound, utterance;
+    const error = (msg) => { if (!signal?.aborted) onError?.(msg); };
+    try {
+      if (step.type === 'sound') {
+        if (step.source?.kind === 'builtin') stopSound = builtinSound(step.source.value, step.volume ?? 0.9);
+        else {
+          const url = mediaUrl(step);
+          if (!url) { error('فایل صدا انتخاب نشده است.'); return; }
+          media = new Audio(url);
+          media.volume = step.volume ?? 0.9;
+          media.addEventListener('error', () => error('فایل صدا قابل پخش نیست.'), {once:true});
+          media.play().catch(() => error('پخش صدا انجام نشد؛ فایل و تنظیمات مرورگر را بررسی کنید.'));
+        }
+        await wait(dur, signal);
+        return;
       }
-      await wait(Math.min(dur, 15000));
-      return;
+      if (step.type === 'tts' || step.type === 'text') {
+        const text = step.text || renderText(step.template, ctx);
+        if (step.type === 'tts') {
+          try {
+            utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = /[\u0600-\u06FF]/.test(text) ? 'fa-IR' : 'en-US';
+            utterance.volume = step.volume ?? 0.9;
+            utterance.onerror = () => error('خوانش صوتی در این مرورگر در دسترس نیست یا پخش نشد.');
+            speechSynthesis.speak(utterance);
+          } catch { error('خوانش صوتی در این مرورگر در دسترس نیست.'); }
+        }
+        layer = layerFor(stage, step);
+        const card = document.createElement('div');
+        card.className = 'redeem-text'; card.dir = 'auto'; card.textContent = text;
+        styleText(card, step);
+        layer.append(card); animateIn(card, step.animation_in);
+        await wait(dur, signal);
+        await animateOut(card, step.animation_out, signal);
+        return;
+      }
+      if (step.type === 'image' || step.type === 'video') {
+        const url = mediaUrl(step);
+        if (!url) { error('فایل تصویر یا ویدیو انتخاب نشده است.'); return; }
+        layer = layerFor(stage, step);
+        const node = document.createElement(step.type === 'video' ? 'video' : 'img');
+        node.className = 'redeem-media';
+        node.style.width = SIZE[step.size] || SIZE.md;
+        node.style.maxWidth = '100%';
+        node.style.maxHeight = step.size === 'full' ? '96%' : '80%';
+        node.addEventListener('error', () => error('رسانه بارگیری یا پخش نشد.'), {once:true});
+        if (step.type === 'video') {
+          media = node;
+          node.src = url; node.playsInline = true; node.volume = step.volume ?? 0.9;
+          node.play().catch(() => { if (signal?.aborted) return; node.muted = true; node.play().catch(() => error('ویدیو قابل پخش نیست.')); });
+        } else { node.src = url; node.alt = ''; }
+        layer.append(node); animateIn(node, step.animation_in);
+        await wait(dur, signal);
+        await animateOut(node, step.animation_out, signal);
+      }
+    } finally {
+      if (media) { media.pause(); media.removeAttribute('src'); media.load(); }
+      if (utterance) { try { speechSynthesis.cancel(); } catch {} }
+      stopSound?.();
+      layer?.remove();
     }
-    if (step.type === 'tts') {
-      const text = step.text || renderText(step.template, ctx);
-      try {
-        const u = new SpeechSynthesisUtterance(text);
-        u.lang = /[\u0600-\u06FF]/.test(text) ? 'fa-IR' : 'en-US';
-        u.volume = step.volume ?? 0.9;
-        speechSynthesis.speak(u);
-      } catch { /* no TTS voice in this browser */ }
-      const layer = layerFor(stage, step);
-      const card = document.createElement('div');
-      card.className = 'redeem-text';
-      card.textContent = text;
-      styleText(card, step);
-      layer.append(card); animateIn(card, step.animation_in);
-      await wait(dur);
-      await animateOut(card, step.animation_out); layer.remove();
-      return;
-    }
-    if (step.type === 'text') {
-      const layer = layerFor(stage, step);
-      const card = document.createElement('div');
-      card.className = 'redeem-text';
-      card.textContent = step.text || renderText(step.template, ctx);
-      styleText(card, step);
-      layer.append(card); animateIn(card, step.animation_in);
-      await wait(dur);
-      await animateOut(card, step.animation_out); layer.remove();
-      return;
-    }
-    if (step.type === 'image' || step.type === 'video') {
-      const url = mediaUrl(step);
-      if (!url) return;
-      const layer = layerFor(stage, step);
-      const node = document.createElement(step.type === 'video' ? 'video' : 'img');
-      node.className = 'redeem-media';
-      node.style.maxWidth = SIZE[step.size] || SIZE.md;
-      node.style.maxHeight = step.size === 'full' ? '96%' : '80%';
-      if (step.type === 'video') {
-        node.src = url; node.autoplay = true; node.playsInline = true;
-        node.volume = step.volume ?? 0.9;
-        node.play?.().catch(() => { node.muted = true; node.play?.().catch(() => {}); });
-      } else { node.src = url; node.alt = ''; }
-      layer.append(node); animateIn(node, step.animation_in);
-      await wait(dur);
-      await animateOut(node, step.animation_out); layer.remove();
-    }
-    // chat/webhook steps are server-side; nothing to render.
   }
 
   function styleText(card, step) {
@@ -147,14 +165,16 @@
 
   // Steps with delay run as a timeline: each starts after previous delay;
   // visual steps hold for their duration before the next begins (chain).
-  async function playChain(stage, payload) {
+  async function playChain(stage, payload, options = {}) {
     const ctx = {
       user: payload.username, reward: payload.reward_title,
-      input: payload.input, cost: payload.cost,
+      input: payload.input, cost: payload.cost, name: payload.donor, amount: payload.amount, message: payload.message,
     };
-    for (const step of payload.steps || []) {
+    for (const [index, step] of (payload.steps || []).entries()) {
+      if (options.signal?.aborted) break;
       if (step.enabled === false) continue;
-      await playStep(stage, step, ctx);
+      options.onStep?.(index);
+      await playStep(stage, step, ctx, options);
     }
   }
 

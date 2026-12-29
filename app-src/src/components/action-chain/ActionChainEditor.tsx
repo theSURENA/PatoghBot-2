@@ -7,9 +7,7 @@ import {
   MessageSquare,
   Mic,
   Copy,
-  Play,
   Plus,
-  Square,
   Trash2,
   Type,
   Volume2,
@@ -17,7 +15,9 @@ import {
 } from 'lucide-react';
 import type { ActionStep, ActionStepKind, StageAnimation, StagePosition } from '../../types/patogh';
 import { formatFaNumber, reorderActionSteps } from '../../utils/formatters';
-import { AmberButton, GlassButton } from '../ui/GlassPrimitives';
+import { usePatogh } from '../../context/PatoghContext';
+import { RedeemMediaInput, mediaKind } from './RedeemMediaInput';
+import { RedeemPreview } from './RedeemPreview';
 
 const KIND_META: Record<
   ActionStepKind,
@@ -38,6 +38,8 @@ const PRESETS: Array<{ label: string; kinds: ActionStepKind[] }> = [
   { label: 'تصویر + متن', kinds: ['image', 'text'] },
   { label: 'خوانش + پیام چت', kinds: ['tts', 'chat'] },
   { label: 'ویدیو + متن + چت', kinds: ['video', 'text', 'chat'] },
+  { label: 'صدای اختصاصی', kinds: ['audio'] },
+  { label: 'گیف + صدا', kinds: ['image', 'audio'] },
 ];
 
 const POSITIONS: Array<{ id: StagePosition; label: string; cls: string }> = [
@@ -51,32 +53,40 @@ const POSITIONS: Array<{ id: StagePosition; label: string; cls: string }> = [
 ];
 
 const ANIMATIONS: Array<{ id: StageAnimation; label: string }> = [
-  { id: 'glass-bloom', label: 'شکوفه‌ی شیشه‌ای' },
+  { id: 'glass-bloom', label: 'شکوفه (سازگار با نسخه قبل)' },
   { id: 'fade', label: 'محو نرم' },
   { id: 'slide', label: 'اسلاید ورود' },
   { id: 'pop', label: 'پاپ ناگهانی' },
+  { id: 'bounce', label: 'جهش' },
+  { id: 'none', label: 'بدون انیمیشن' },
 ];
 
 interface ActionChainEditorProps {
   steps: ActionStep[];
   onChange: (next: ActionStep[]) => void;
   sampleVars?: Record<string, string>;
+  onUploadBusy?: (busy:boolean)=>void;
 }
 
 export function ActionChainEditor({
   steps,
   onChange,
+  onUploadBusy,
   sampleVars = {
     '{user}': 'pb_demo_01',
     '{name}': 'بیننده',
     '{amount}': '۲۵۰٬۰۰۰',
     '{message}': 'درود! استریم امشب عالیه',
+    '{reward}': 'پاداش نمونه', '{input}':'درخواست نمونه', '{cost}':'۱۰۰۰',
   },
 }: ActionChainEditorProps) {
   const [selectedId, setSelectedId] = useState<string>(steps[0]?.id ?? '');
   const [dragIndex, setDragIndex] = useState<number | null>(null);
-  const [runningStepIndex, setRunningStepIndex] = useState<number | null>(null);
-  const timerRef = useRef<number | null>(null);
+  const {session} = usePatogh();
+  const [runningId,setRunningId] = useState<string|null>(null);
+  const [uploading,setUploading] = useState(false);
+  const stepsRef=useRef(steps);stepsRef.current=steps;
+  function uploadBusy(busy:boolean){setUploading(busy);onUploadBusy?.(busy)}
 
   useEffect(() => {
     if (!steps.some((s) => s.id === selectedId)) {
@@ -84,20 +94,14 @@ export function ActionChainEditor({
     }
   }, [selectedId, steps]);
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) window.clearTimeout(timerRef.current);
-    };
-  }, []);
-
   const selectedStep = steps.find((s) => s.id === selectedId) ?? steps[0] ?? null;
 
   const updateStep = (id: string, patch: Partial<ActionStep>) => {
-    onChange(steps.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+    onChange(stepsRef.current.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   };
 
-  const makeStep = (kind: ActionStepKind, offset = 0): ActionStep => ({
-      id: `st-${Date.now()}-${offset}`,
+  const makeStep = (kind: ActionStepKind): ActionStep => ({
+      id: 'st-' + crypto.randomUUID().slice(0,32),
       kind,
       title: KIND_META[kind].label,
       content:
@@ -110,20 +114,24 @@ export function ActionChainEditor({
       durationSec: 4,
       position: 'center',
       scalePercent: 100,
-      animation: 'glass-bloom',
+      animation: 'pop', animationOut:'fade', volume:.9, size:'md',
+      ...(['text','tts'].includes(kind)?{style:{font_size:64}}:{}),
   });
   const addStep = (kind: ActionStepKind) => {
+    if(steps.length>=12||uploading)return;
     const newStep = makeStep(kind);
     onChange([...steps, newStep]);
     setSelectedId(newStep.id);
   };
   const addPreset = (kinds: ActionStepKind[]) => {
-    const added = kinds.map((kind, i) => makeStep(kind, i));
+    if(steps.length+kinds.length>12||uploading)return;
+    const added = kinds.map(kind => makeStep(kind));
     onChange([...steps, ...added]);
     setSelectedId(added[0].id);
   };
   const duplicateStep = (step: ActionStep) => {
-    const copy = { ...step, id: `st-${Date.now()}`, title: step.title + ' (کپی)' };
+    if(steps.length>=12||uploading)return;
+    const copy = { ...step, id: 'st-' + crypto.randomUUID().slice(0,32), title: step.title + ' (کپی)' };
     const at = steps.findIndex((s) => s.id === step.id);
     onChange([...steps.slice(0, at + 1), copy, ...steps.slice(at + 1)]);
     setSelectedId(copy.id);
@@ -133,55 +141,15 @@ export function ActionChainEditor({
     onChange(steps.filter((s) => s.id !== id));
   };
 
-  const stopQueueTest = () => {
-    if (timerRef.current) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    setRunningStepIndex(null);
-  };
-
-  // Sequential non-overlapping step queue simulation
-  const runQueueTest = () => {
-    stopQueueTest();
-    if (steps.length === 0) return;
-    let index = 0;
-    const advance = () => {
-      if (index >= steps.length) {
-        setRunningStepIndex(null);
-        return;
-      }
-      setRunningStepIndex(index);
-      const step = steps[index];
-      const holdMs = Math.max(900, Math.min(2400, Math.round((step.delaySec + step.durationSec) * 320)));
-      index += 1;
-      timerRef.current = window.setTimeout(advance, holdMs);
-    };
-    advance();
-  };
-
-  const activePreviewStep =
-    runningStepIndex !== null ? steps[runningStepIndex] ?? selectedStep : selectedStep;
-
-  const resolvedPreviewText = activePreviewStep
-    ? Object.entries(sampleVars).reduce(
-        (acc, [k, v]) => acc.split(k).join(v),
-        activePreviewStep.content
-      )
-    : '';
-
-  const posCls =
-    POSITIONS.find((p) => p.id === activePreviewStep?.position)?.cls ?? POSITIONS[3].cls;
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left: Step Sequence + Inspector */}
-      <div className="lg:col-span-6 space-y-4">
+      <div className="lg:col-span-6 space-y-4 min-w-0">
         <div className="space-y-2">
           <p className="text-[11px] text-[var(--text-secondary)]">ترکیب آماده را با یک کلیک اضافه کنید، یا اکشن‌ها را یکی‌یکی بچینید؛ ترتیب اجرا از بالا به پایین است و با کشیدن یا فلش‌ها عوض می‌شود.</p>
           <div className="flex flex-wrap items-center gap-1.5">
             {PRESETS.map((preset) => (
-              <button key={preset.label} type="button" onClick={() => addPreset(preset.kinds)}
+              <button key={preset.label} type="button" disabled={uploading||steps.length+preset.kinds.length>12} onClick={() => addPreset(preset.kinds)}
                 className="px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-[var(--accent-soft)] border border-[var(--accent-border)] text-[var(--accent-ink)] inline-flex items-center gap-1">
                 <Plus className="w-3 h-3" />{preset.label}
               </button>
@@ -195,7 +163,7 @@ export function ActionChainEditor({
               <button
                 key={kind}
                 type="button"
-                onClick={() => addStep(kind)}
+                disabled={uploading||steps.length>=12} onClick={() => addStep(kind)}
                 title={KIND_META[kind].hint}
                 className="glass-btn px-2.5 py-1.5 rounded-full text-[11px] font-semibold inline-flex items-center gap-1"
               >
@@ -212,11 +180,11 @@ export function ActionChainEditor({
           {steps.map((step, idx) => {
             const Icon = KIND_META[step.kind].icon;
             const isSelected = step.id === selectedStep?.id;
-            const isRunning = runningStepIndex === idx;
+            const isRunning = runningId === step.id;
             return (
               <div
                 key={step.id}
-                draggable
+                draggable={!uploading}
                 onDragStart={() => setDragIndex(idx)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => {
@@ -225,7 +193,8 @@ export function ActionChainEditor({
                   }
                   setDragIndex(null);
                 }}
-                onClick={() => setSelectedId(step.id)}
+                onClick={() => {if(!uploading)setSelectedId(step.id)}}
+                tabIndex={0} role="group" aria-label={step.title} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(!uploading)setSelectedId(step.id)}}}
                 className={`cursor-pointer rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors border ${
                   isRunning
                     ? 'bg-[#2A5C42]/20 border-[#F3EBD6]'
@@ -241,7 +210,7 @@ export function ActionChainEditor({
                   <Icon className="w-4 h-4 text-[var(--accent-ink)] shrink-0" />
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[var(--text-primary)] truncate">
-                      {step.title}
+                      {step.enabled===false?'(غیرفعال) ':''}{step.title}
                     </div>
                     <div className="text-[10px] text-[var(--text-muted)] truncate">
                       {KIND_META[step.kind].label} · تاخیر {formatFaNumber(step.delaySec)}ث · مدت{' '}
@@ -257,7 +226,7 @@ export function ActionChainEditor({
                       e.stopPropagation();
                       onChange(reorderActionSteps(steps, idx, idx - 1));
                     }}
-                    disabled={idx === 0}
+                    disabled={uploading||idx === 0}
                     className="p-1 rounded-lg hover:bg-[var(--bg-elevated)] disabled:opacity-30"
                     title="انتقال به بالا"
                   >
@@ -269,7 +238,7 @@ export function ActionChainEditor({
                       e.stopPropagation();
                       onChange(reorderActionSteps(steps, idx, idx + 1));
                     }}
-                    disabled={idx === steps.length - 1}
+                    disabled={uploading||idx === steps.length - 1}
                     className="p-1 rounded-lg hover:bg-[var(--bg-elevated)] disabled:opacity-30"
                     title="انتقال به پایین"
                   >
@@ -282,7 +251,7 @@ export function ActionChainEditor({
                       duplicateStep(step);
                     }}
                     className="p-1 rounded-lg hover:bg-[var(--bg-elevated)]"
-                    title="تکثیر مرحله"
+                    disabled={uploading||steps.length>=12} title="تکثیر مرحله"
                   >
                     <Copy className="w-3.5 h-3.5" />
                   </button>
@@ -293,7 +262,7 @@ export function ActionChainEditor({
                       removeStep(step.id);
                     }}
                     className="p-1 rounded-lg hover:bg-[var(--danger-soft)] text-[var(--text-muted)] hover:text-[var(--danger)]"
-                    title="حذف مرحله"
+                    disabled={uploading} title="حذف مرحله"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -321,19 +290,21 @@ export function ActionChainEditor({
                   className="glass-input w-full rounded-xl px-3 py-2 text-xs"
                 />
               </div>
-              <div>
-                <label className="block text-[11px] text-[var(--text-muted)] mb-1">
-                  محتوا / آدرس فایل یا متن
-                  {selectedStep.kind === 'audio' && ' · ding / pop / coin / fanfare / alert / chime یا HTTPS'}
-                </label>
-                <input
-                  type="text"
-                  value={selectedStep.content}
-                  onChange={(e) => updateStep(selectedStep.id, { content: e.target.value })}
-                  className="glass-input w-full rounded-xl px-3 py-2 text-xs"
-                />
-              </div>
-
+              {mediaKind(selectedStep) ? <RedeemMediaInput key={selectedStep.id} step={selectedStep} demo={session.isDemo} onPatch={patch=>updateStep(selectedStep.id,patch)} onBusy={uploadBusy}/> : <div className="sm:col-span-2">
+                <label className="block text-[11px] text-[var(--text-muted)] mb-1">{selectedStep.kind==='webhook'?'آدرس HTTPS وب‌هوک':'متن اکشن'}
+                <input type="text" maxLength={selectedStep.kind==='webhook'?600:300} value={selectedStep.content} dir={selectedStep.kind==='webhook'?'ltr':undefined}
+                  onChange={e=>updateStep(selectedStep.id,{content:e.target.value})} className="glass-input w-full rounded-xl px-3 py-2 text-xs"/></label>
+                {selectedStep.kind!=='webhook'&&<div className="flex flex-wrap gap-1 mt-2">{['{user}','{reward}','{input}','{cost}','{name}','{amount}','{message}'].map(v=><button type="button" className="glass-btn px-2 py-1 text-[10px]" key={v} onClick={()=>updateStep(selectedStep.id,{content:(selectedStep.content+' '+v).trim().slice(0,300)})}>{v}</button>)}</div>}
+              </div>}
+              {['audio','video','tts'].includes(selectedStep.kind)&&<label className="sm:col-span-2">بلندی صدا: {formatFaNumber(Math.round((selectedStep.volume??.9)*100))}٪
+                <input type="range" min={0} max={100} step={5} value={Math.round((selectedStep.volume??.9)*100)} onChange={e=>updateStep(selectedStep.id,{volume:Number(e.target.value)/100})} className="w-full accent-[var(--accent-ink)]"/></label>}
+              {['video','image'].includes(selectedStep.kind)&&<label>اندازه روی صحنه<select className="glass-input w-full p-2" value={selectedStep.size??'md'} onChange={e=>updateStep(selectedStep.id,{size:e.target.value as ActionStep['size']})}>{[['sm','کوچک'],['md','متوسط'],['lg','بزرگ'],['full','تمام‌صفحه']].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>}
+              {['text','tts'].includes(selectedStep.kind)&&<div className="sm:col-span-2 grid grid-cols-2 gap-3 glass-panel p-3">
+                <label>اندازه نوشته<input type="range" min={14} max={120} value={selectedStep.style?.font_size??40} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,font_size:Number(e.target.value)}})} className="w-full accent-[var(--accent-ink)]"/><span>{formatFaNumber(selectedStep.style?.font_size??40)} px</span></label>
+                <label>ضخامت حاشیه<input type="range" min={0} max={12} value={selectedStep.style?.outline_width??3} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,outline_width:Number(e.target.value)}})} className="w-full accent-[var(--accent-ink)]"/></label>
+                {([['color','رنگ نوشته','#FFFFFF'],['outline_color','رنگ حاشیه','#0B0D10'],['bg','پس‌زمینه نوشته','#0B0D10']] as const).map(([field,label,dflt])=><label key={field} className="flex items-center justify-between gap-2">{label}<input type="color" value={selectedStep.style?.[field]??dflt} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,[field]:e.target.value}})}/></label>)}
+              </div>}
+              {['text','tts','video','image'].includes(selectedStep.kind)&&<>
               <div>
                 <label className="block text-[11px] text-[var(--text-muted)] mb-1">
                   موقعیت روی صحنه
@@ -372,6 +343,8 @@ export function ActionChainEditor({
                 </select>
               </div>
 
+              <label>انیمیشن خروج<select className="glass-input w-full rounded-xl p-2" value={selectedStep.animationOut??'fade'} onChange={e=>updateStep(selectedStep.id,{animationOut:e.target.value as ActionStep['animationOut']})}>{ANIMATIONS.filter(a=>a.id!=='glass-bloom').map(a=><option key={a.id} value={a.id}>{a.label}</option>)}</select></label>
+              </>}
               <div>
                 <label className="block text-[11px] text-[var(--text-muted)] mb-1">
                   تاخیر شروع (ثانیه): {formatFaNumber(selectedStep.delaySec)}
@@ -379,13 +352,13 @@ export function ActionChainEditor({
                 <input
                   type="range"
                   min={0}
-                  max={5}
+                  max={30}
                   step={0.5}
                   value={selectedStep.delaySec}
                   onChange={(e) =>
                     updateStep(selectedStep.id, { delaySec: Number(e.target.value) })
                   }
-                  className="w-full accent-[#2A5C42]"
+                  className="w-full accent-[var(--accent-ink)]"
                 />
               </div>
 
@@ -395,14 +368,14 @@ export function ActionChainEditor({
                 </label>
                 <input
                   type="range"
-                  min={1}
-                  max={15}
-                  step={1}
+                  min={0.5}
+                  max={60}
+                  step={0.5}
                   value={selectedStep.durationSec}
                   onChange={(e) =>
                     updateStep(selectedStep.id, { durationSec: Number(e.target.value) })
                   }
-                  className="w-full accent-[#2A5C42]"
+                  className="w-full accent-[var(--accent-ink)]"
                 />
               </div>
             </div>
@@ -410,68 +383,9 @@ export function ActionChainEditor({
         )}
       </div>
 
-      {/* Right: Live 16:9 Stage Preview & Queue Tester */}
-      <div className="lg:col-span-6 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-xs font-bold text-[var(--text-primary)]">
-            پیش‌نمایش صحنه‌ی زنده (صف اجرای بدون تداخل)
-          </div>
-          {runningStepIndex !== null ? (
-            <GlassButton onClick={stopQueueTest} className="min-h-[34px] px-3 py-1 text-xs">
-              <Square className="w-3.5 h-3.5" />
-              توقف تست
-            </GlassButton>
-          ) : (
-            <AmberButton onClick={runQueueTest} className="min-h-[34px] px-3.5 py-1 text-xs">
-              <Play className="w-3.5 h-3.5" />
-              تست نوبتی کل زنجیره
-            </AmberButton>
-          )}
-        </div>
-
-        <div
-          className="relative aspect-video rounded-[22px] overflow-hidden border border-[var(--border-strong)]"
-          style={{
-            background:
-              'radial-gradient(circle at 25% 25%, rgba(19,138,99,0.16), transparent 48%), radial-gradient(circle at 80% 80%, rgba(139,124,246,0.18), transparent 50%), #100D18',
-          }}
-        >
-          <div className="absolute top-3 left-3 text-[10px] text-white/45 font-mono" dir="ltr">
-            1920 × 1080 OBS STAGE
-          </div>
-
-          {activePreviewStep ? (
-            <div
-              className={`absolute ${posCls} max-w-[82%] glass-card px-4 py-3 text-xs text-[#F4F1EA] border-[#2A5C42]/50 transition-all`}
-              style={{
-                transform: `${
-                  activePreviewStep.position === 'center'
-                    ? 'translate(-50%, -50%) '
-                    : activePreviewStep.position.includes('center')
-                    ? 'translateX(-50%) '
-                    : ''
-                }scale(${activePreviewStep.scalePercent / 100})`,
-              }}
-            >
-              <div className="flex items-center gap-2 text-[11px] text-[#F3EBD6] font-bold mb-1">
-                {React.createElement(KIND_META[activePreviewStep.kind].icon, {
-                  className: 'w-3.5 h-3.5',
-                })}
-                <span>{activePreviewStep.title}</span>
-                {runningStepIndex !== null && (
-                  <span className="px-1.5 py-0.5 rounded bg-[#2A5C42] text-[#1A1206] text-[10px]">
-                    در حال اجرا
-                  </span>
-                )}
-              </div>
-              <div className="text-xs leading-6">{resolvedPreviewText}</div>
-            </div>
-          ) : (
-            <div className="h-full flex items-center justify-center text-xs text-white/50">
-              یک مرحله به زنجیره اضافه کنید تا پیش‌نمایش نمایش داده شود.
-            </div>
-          )}
-        </div>
+      <div className="lg:col-span-6 space-y-3 min-w-0 lg:sticky lg:top-3">
+        <RedeemPreview steps={steps} selectedStep={selectedStep} sampleVars={sampleVars} onRunning={setRunningId}/>
+        <div className="glass-panel p-3 text-xs flex items-center justify-between"><span>اکشن‌های فعال</span><strong>{formatFaNumber(steps.filter(s=>s.enabled!==false).length)} / {formatFaNumber(12)}</strong></div>
       </div>
     </div>
   );

@@ -1182,6 +1182,10 @@ api.post('/channel-points/rewards/:id/actions/test', (req, res) => {
   auditReq(req, 'channel_reward_action_test', `تست اکشن جایزه چنل‌پوینت ${str(req.params.id, 40)}`);
   res.json({ ok: true, run });
 });
+api.get('/channel-points/media', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ ok: true, items: redeemActions.listMedia(req.channel.id) });
+});
 api.post('/channel-points/media', (req, res) => {
   const media = redeemActions.saveMedia(req.channel.id, req.body || {});
   auditReq(req, 'channel_reward_media', `آپلود فایل اکشن چنل‌پوینت (${media.kind}، ${media.size} بایت)`);

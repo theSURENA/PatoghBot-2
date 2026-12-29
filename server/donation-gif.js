@@ -111,6 +111,7 @@ function get(channelId, id) {
 
 function create(channelId, body) {
   const rule = validateRuleInput(body);
+  redeemActions.assertOwnedMedia(channelId, rule.config);
   const count = db.prepare('SELECT COUNT(*) AS n FROM donation_gif_rules WHERE channel_id = ?')
     .get(channelId).n;
   if (count >= MAX_RULES) throw httpError(400, `حداکثر ${MAX_RULES} قانون گیف دونیت می‌شود ساخت`);
@@ -127,6 +128,7 @@ function update(channelId, id, body) {
   const existing = get(channelId, id);
   if (!existing) throw httpError(404, 'قانون گیف دونیت پیدا نشد');
   const rule = validateRuleInput(body, existing);
+  if (body.steps !== undefined || body.config !== undefined) redeemActions.assertOwnedMedia(channelId, rule.config);
   db.prepare(`UPDATE donation_gif_rules
     SET min_amount = ?, max_amount = ?, enabled = ?, config_json = ?, updated_at = ?
     WHERE channel_id = ? AND id = ?`)
