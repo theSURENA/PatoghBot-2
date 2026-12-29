@@ -1,3 +1,4 @@
+import { hasTimeZone, emptyVisible, emptyStatePatch, eventControls } from './controlPolicy';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -30,8 +31,8 @@ import {
   ENTER_ANIMS,
   EXIT_ANIMS,
   IDLE_ANIMS,
-  SOUND_DEFS,
-  SOUND_PACKS,
+  options,
+  getTheme,
   digits,
   formatDateTime,
   playSound,
@@ -162,13 +163,13 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
     idle: 'none',
     speed: c.animSpeed || 1,
   };
-  const soundCfg = c.sound || { pack: 'patogh', enabled: true, volume: 0.6 };
+  const eventSettings = eventControls(widget.id,c.options);
+  const soundOptions = options(widget.id).sound?.[1] as string[] | undefined;
   if (tab === 0)
     return (
       <>
-        <AppearancePanel studio={s} />
-        <details className="ws-acc">
-          <summary>تنظیمات سریع ظاهر</summary>
+        <details className="ws-acc" open>
+          <summary>اندازه، سطح و پس‌زمینه</summary>
           <div className="ws-acc-body">
             <div className="ws-pair">
               {select('سبک نمایش', 'style', {
@@ -178,32 +179,47 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
                 block: 'بلوکی',
                 pill: 'قرصی',
               })}
-              {select('حالت رنگ', 'mode', { dark: 'تیره', light: 'روشن' })}
+              <label>حالت رنگ تم
+                <select value={c.mode} onChange={e=>{
+                  const mode=e.target.value;
+                  const t=getTheme(c.theme);
+                  const pal=t?.[mode];
+                  edit({mode,...(pal?{
+                    accent:pal.accent,textColor:pal.text,bgColor:pal.bg,
+                    colors:{...c.colors,accent:pal.accent,text:pal.text,background:pal.bg,
+                      secondary:pal.secondary||pal.accent,progress:pal.progress||pal.accent},
+                  }: {})});
+                }}><option value="dark">تیره</option><option value="light">روشن</option></select>
+              </label>
             </div>
             {range('textSize', 'اندازهٔ متن', 12, 72)}
-            {range('radius', 'گردی گوشه‌ها', 0, 48)}
+            {c.style==='clean'&&!c.theme.startsWith('art-')&&!c.shape?.corners&&range('radius', 'گردی گوشه‌ها', 0, 48)}
             {range('padding', 'فاصلهٔ داخلی', 0, 48)}
-            {range('bgOpacity', 'کدری زمینه', 0, 1, 0.01)}
-            {select('سایه', 'shadow', { soft: 'ملایم', strong: 'پررنگ', none: 'بدون سایه' })}
+            {c.style==='clean'&&c.mode!=='light'&&range('bgOpacity', 'کدری زمینه', 0, 1, 0.01)}
+            {!c.shape?.hardShadow&&select('سایه', 'shadow', { soft: 'ملایم', strong: 'پررنگ', none: 'بدون سایه' })}
           </div>
         </details>
+        <AppearancePanel studio={s} />
       </>
     );
   if (tab === 1)
     return (
       <>
-        <label>
-          عنوان پیام
+        {(!supportsQuickSetup(widget.id)||widget.id==='W01')&&<label>
+          عنوان پیش‌فرض
           <input maxLength={64} value={c.title} onChange={(e) => edit({ title: e.target.value })} />
-        </label>
-        <label>
-          زیرنویس
+        </label>}
+        {widget.id!=='W00'&&<label>
+          زیرنویس پیش‌فرض
           <input maxLength={100} value={c.subtitle} onChange={(e) => edit({ subtitle: e.target.value })} />
-        </label>
+        </label>}
         {supportsQuickSetup(widget.id) && widget.id !== 'W00' && <Special studio={s} />}
+        {eventSettings.event&&typeof c.options?.filter==='string'&&<label>واژه‌های ممنوع همهٔ رویدادها (با ویرگول)
+          <input value={c.options.filter} maxLength={320} onChange={e=>edit({options:{...c.options,filter:e.target.value}})}/>
+        </label>}
         <Transfer studio={s} />
         {select('اعداد', 'numerals', { fa: 'فارسی', en: 'لاتین' })}
-        <label>
+        {hasTimeZone(widget.id,c.options?.timer,c.options?.trigger,!!c.layout?.timestamps)&&<label>
           منطقهٔ زمانی
           <select dir="ltr" value={c.timeZone} onChange={(e) => edit({ timeZone: e.target.value })}>
             {[
@@ -212,9 +228,8 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
               <option key={zone}>{zone}</option>
             ))}
           </select>
-        </label>
-        {toggle('showEmptyState', 'نمایش پیام در حالت خالی')}
-        {toggle('autoHideWhenEmpty', 'پنهان کردن در حالت خالی')}
+        </label>}
+        <Toggle value={emptyVisible(c)} label="نمایش ویجت در حالت خالی" onChange={visible=>edit(emptyStatePatch(visible))}/>
       </>
     );
   if (tab === 2)
@@ -273,41 +288,22 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
           step={0.1}
           set={(v) => edit({ animSpeed: v, animation: { ...anim, speed: v } })}
         />
-        <details className="ws-acc">
-          <summary>پک صدای تم و پیش‌شنیدن</summary>
+        {soundOptions&&eventSettings.volume&&<details className="ws-acc">
+          <summary>صدا و پیش‌شنیدن</summary>
           <div className="ws-acc-body">
-            <label>
-              پک صدا
-              <select
-                value={soundCfg.pack}
-                onChange={(e) => edit({ sound: { ...soundCfg, pack: e.target.value } })}
-              >
-                {Object.entries(SOUND_PACKS).map(([id, pack]: [string, any]) => (
-                  <option key={id} value={id}>
-                    {pack.nameFa}
-                  </option>
-                ))}
+            {eventSettings.event&&<label>صدای پیش‌فرض رویداد
+              <select value={c.options.sound} onChange={e=>edit({options:{...c.options,sound:e.target.value}})}>
+                {soundOptions.map(name=><option key={name}>{name}</option>)}
               </select>
-            </label>
-            <div className="ws-chip-row">
-              {SOUND_DEFS.map((sd) => (
-                <button
-                  key={sd.id}
-                  type="button"
-                  className="ws-chip"
-                  aria-pressed={(soundCfg as any).cue === sd.id}
-                  title={sd.feeling}
-                  onClick={() => {
-                    playSound(sd.id, soundCfg.volume ?? 0.6);
-                    edit({ sound: { ...soundCfg, pack: soundCfg.pack, cue: sd.id } as Config['sound'] });
-                  }}
-                >
-                  <Volume2 size={12} /> {sd.nameFa}
-                </button>
-              ))}
-            </div>
+            </label>}
+            <Slider numerals={c.numerals} label="بلندی صدا" value={Number(c.options.volume)}
+              min={0} max={1} step={0.05} set={volume=>edit({options:{...c.options,volume}})}/>
+            {eventSettings.event&&<button type="button" className="ws-button" disabled={c.options.sound==='خاموش'||!c.options.volume}
+              onClick={()=>playSound(c.options.sound,Number(c.options.volume))}><Volume2 size={14}/> پیش‌شنیدن صدای انتخاب‌شده</button>}
+            {widget.id==='W01'&&<small>صدای اختصاصی هر آلرت از زبانهٔ داده تنظیم می‌شود.</small>}
+            {widget.id==='W42'&&<small>انتخاب و پخش صدا از زبانهٔ ویجت انجام می‌شود.</small>}
           </div>
-        </details>
+        </details>}
         <details className="ws-acc">
           <summary>اندازه و جایگاه</summary>
           <div className="ws-acc-body">

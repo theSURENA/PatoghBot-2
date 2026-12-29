@@ -1,3 +1,4 @@
+import { quickOptionKeys } from './controlPolicy';
 import { SeasonDates, SoundLibrary, Screens } from './Library';
 import { goal, resetGoal, restoreGoal } from '../../../../public/widget-engine/goals.mjs';
 import { Draw } from './Draw';
@@ -471,6 +472,10 @@ export function Special({ studio: s }: { studio: Studio }) {
   const type = s.eventType,
     rule = c.rules?.[type];
   const { sound, volume, filter, ...specific } = options(k);
+  // Quick setup owns these fields; every config key has one editable home.
+  for (const key of quickOptionKeys(k)) delete specific[key];
+  // Legacy goal shape is a fallback; a selected model/instrument takes precedence.
+  if (k.startsWith('W05') && (c.layout.instrument || c.layout.model || c.theme.startsWith('art-'))) delete specific.shape;
   for (const key of ['baseline', 'priorBaseline', 'priorCount', 'resetAt']) delete specific[key];
   if (k === 'W06') {
     const hidden =
@@ -537,7 +542,7 @@ export function Special({ studio: s }: { studio: Studio }) {
           <details>
             <summary>تنظیمات {alerts[type][0]}</summary>
             <Fields
-              schema={ruleFields(type)}
+              schema={Object.fromEntries(Object.entries(ruleFields(type)).filter(([key])=>key!=='line1'))}
               values={rule}
               patch={(p) => s.edit({ rules: { ...c.rules, [type]: { ...rule, ...p } } })}
             />
@@ -716,14 +721,6 @@ export function Special({ studio: s }: { studio: Studio }) {
           فایل آن را بگیرید و در همان ویجت روی پروفایل مقصد وارد کنید.
         </p>
       )}
-      <details open={k === 'W42'}>
-        <summary>صدا و پالایش پیام</summary>
-        <Fields schema={{ sound, volume, filter }} values={o} patch={patch} />
-        <button className="ws-button" disabled={o.sound === 'خاموش'} onClick={() => chime(o.sound, o.volume)}>
-          <Play />
-          پیش‌شنیدن
-        </button>
-      </details>
     </>
   );
 }

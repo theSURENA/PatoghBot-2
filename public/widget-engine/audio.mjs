@@ -1,7 +1,4 @@
-// موتور سنتز صدای WebAudio — بدون هیچ فایل خارجی
-
 export const SOUND_DEFS = [
-  // کلاسیک
   { id: 'bell', nameFa: 'زنگ شفاف', feeling: 'آرام و تمیز' },
   { id: 'chime', nameFa: 'چایم کهربایی', feeling: 'گرم و خوشایند' },
   { id: 'coin', nameFa: 'سکه امتیاز', feeling: 'کوتاه و شاد' },
@@ -14,7 +11,6 @@ export const SOUND_DEFS = [
   { id: 'air', nameFa: 'وزش باد', feeling: 'لطیف و آرام' },
   { id: 'swoosh', nameFa: 'سوییش سریع', feeling: 'سینمایی و مدرن' },
 
-  // ۱۲ صدای جدید مگاپرامپت
   { id: 'gong', nameFa: 'گونگ آسیایی', feeling: 'عمیق و ژاپنی' },
   { id: 'koto', nameFa: 'کوتو (سیم ژاپنی)', feeling: 'هنری و ظریف' },
   { id: 'taiko', nameFa: 'تایکو کوبنده', feeling: 'قدرتمند و رزمی' },
@@ -93,11 +89,20 @@ function noiseBurst(ctx, start, dur, freq = 1200, peak = 0.12, q = 1.4) {
   src.stop(t0 + dur + 0.02);
 }
 
+const groups=['قطره','بلور','زنگ','جرقه','ستاره','جشن'], variations=['آرام','بالا','پژواک','پرش'];
+const cues='pop coin chime insert-coin koto bell-high gong bitcoin bell levelup heartbeat click air synth-up glitch swoosh sparkle cheer whoosh-long victory soft-tap drum taiko sword'.split(' ');
+export function resolveSoundId(name) {
+  const [group,variant]=String(name).split(' ');
+  const a=groups.indexOf(group), b=variations.indexOf(variant);
+  return a>=0&&b>=0?cues[a*4+b]:NAME_TO_ID[name]||name;
+}
+
 export function playSound(soundId = 'chime', volume = 0.5) {
   if (typeof window === 'undefined' || !soundId || soundId === 'خاموش' || soundId === 'none') return;
-  const v = Math.max(0, Math.min(1, Number(volume) || 0.5)) * 0.28;
+  const gain = Number(volume);
+  const v = Math.max(0, Math.min(1, Number.isFinite(gain) ? gain : 0.5)) * 0.28;
   if (v <= 0.001) return;
-  const id = NAME_TO_ID[soundId] || soundId;
+  const id = resolveSoundId(soundId);
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
@@ -173,6 +178,9 @@ export function playSound(soundId = 'chime', volume = 0.5) {
       case 'pop':
         tone(ctx, 320, 0, 0.09, 'sine', v * 0.7, 740);
         break;
+      case 'soft-tap':
+        tone(ctx, 420, 0, 0.11, 'triangle', v * 0.4, 230);
+        break;
       case 'drum':
         tone(ctx, 145, 0, 0.2, 'sine', v * 0.85, 55);
         break;
@@ -203,7 +211,6 @@ export function playSound(soundId = 'chime', volume = 0.5) {
     }
     setTimeout(() => ctx.close().catch(() => {}), Math.ceil(maxDur * 1000) + 120);
   } catch {
-    // WebAudio ممکن است در مرورگر بدون تعامل کاربر غیرفعال باشد
   }
 }
 

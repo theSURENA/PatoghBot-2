@@ -1,3 +1,4 @@
+import { matchPaletteSearch } from './paletteSearch';
 import {lockedPage} from '../../access';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -116,14 +117,11 @@ export function CommandPalette() {
 
     const all = [...quickActions.filter(a=>a.id!=='act-alert'||!lockedPage(session,'widgets')), ...pages,
       ...(lockedPage(session,'commands')?[]:cmdEntries), ...(lockedPage(session,'widgets')?[]:widgetEntries)];
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return all.slice(0, 14);
     return all
       .filter(
-        (item) =>
-          item.label.toLowerCase().includes(q) ||
-          item.sublabel.toLowerCase().includes(q) ||
-          item.group.toLowerCase().includes(q)
+        (item) => matchPaletteSearch(q,item)
       )
       .slice(0, 14);
   }, [

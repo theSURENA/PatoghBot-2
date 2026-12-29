@@ -1,6 +1,5 @@
 import { flows,flowFor } from '../../../../public/widget-flow/presets.mjs';
 import React from 'react';
-import { Palette } from 'lucide-react';
 import { applyThemeToConfig, modelsFor, settings, type Config } from './registry';
 import type { ScenePack } from './scenePacks';
 import type { useStudio } from './useStudio';
@@ -32,7 +31,9 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
   const c = s.draft,
     id = s.widget.id;
   const isGoal = id.startsWith('W05');
-  const chatFlow=flowFor(c.theme,c.layout.chatFlow||(!c.theme.startsWith('art-')&&c.layout.model?'original':''));
+  const effectiveFlow = c.layout.chatFlow || (!c.theme.startsWith('art-') && c.layout.model ? 'original' : '');
+  const chatFlow=flowFor(c.theme,effectiveFlow);
+  const automatic = !effectiveFlow;
 
   const fields = isGoal ? ['target', 'count'] : id === 'W09' || id === 'W38' ? ['limit'] : [];
   return (
@@ -40,11 +41,11 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
 
       {(id==='W09'||id==='W38')&&<section className="wh-flow">
         <div className="wh-head"><strong>چیدمان و ورود پیام</strong>
-          <button type="button" className="ws-link" aria-pressed={!c.layout.chatFlow} onClick={()=>s.edit({layout:{...c.layout,chatFlow:''}})}>خودکار</button>
+          <button type="button" className="ws-link" aria-pressed={automatic} onClick={()=>s.edit({layout:{...c.layout,chatFlow:'',model:''}})}>خودکار</button>
         </div>
         <div role="group" aria-label="چیدمان و ورود پیام">
           {[...Object.keys(flows),'original'].map(k=><button type="button" key={k}
-            aria-pressed={k==='original'?c.layout.chatFlow==='original':chatFlow===k}
+            aria-pressed={k==='original'?effectiveFlow==='original':!automatic&&chatFlow===k}
             onClick={()=>s.edit({layout:{...c.layout,chatFlow:k}})}>
             {k==='original'?'حالت قبلی':flows[k][0]}</button>)}
         </div>
@@ -102,7 +103,7 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
       {(id === 'W09' || id === 'W38') && (
         <>
           <div className="ws-pair">
-            {!c.theme.startsWith('art-')&&!c.layout.chatFlow&&<label>
+            {!c.theme.startsWith('art-')&&effectiveFlow==='original'&&<label>
               قالب پیام‌ها
               <select
                 value={c.layout.model}
@@ -240,7 +241,7 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
                 aria-pressed={c.options.seconds === seconds}
                 onClick={() =>
                   s.edit({
-                    options: { ...c.options, seconds, start: 0, elapsed: 0, trigger: 'باز شدن منبع' },
+                    options: { ...c.options, seconds, start: 0, elapsed: 0 },
                   })
                 }
               >
@@ -258,17 +259,23 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
             >
               <option>باز شدن منبع</option>
               <option>دستی</option>
-              {c.options.trigger === 'ساعت هدف' && <option>ساعت هدف</option>}
+              <option>ساعت هدف</option>
             </select>
           </label>
+          {c.options.trigger === 'ساعت هدف' && (
+            <label>ساعت هدف (۲۴ ساعته)
+              <input value={c.options.clock} maxLength={5} placeholder="20:00"
+                onChange={e=>s.edit({options:{...c.options,clock:e.target.value}})}/>
+            </label>
+          )}
           {c.options.trigger === 'دستی' && (
-            <button
-              className="ws-button"
-              type="button"
-              onClick={() => s.edit({ options: { ...c.options, start: Date.now(), elapsed: 0 } })}
-            >
-              شروع مجدد از الان
-            </button>
+            <div className="ws-pair">
+              <button className="ws-button" type="button" onClick={()=>s.edit({options:{...c.options,
+                ...(c.options.start ? {elapsed:c.options.elapsed+Math.max(0,Math.floor((Date.now()-c.options.start)/1000)),start:0} : {start:Date.now()})}})}>
+                {c.options.start?'مکث زمان‌سنج':c.options.elapsed?'ادامهٔ زمان‌سنج':'شروع زمان‌سنج'}
+              </button>
+              <button className="ws-button" type="button" onClick={()=>s.edit({options:{...c.options,start:0,elapsed:0}})}>بازنشانی زمان</button>
+            </div>
           )}
           <label>
             پایان شمارش
@@ -280,33 +287,6 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
           </label>
         </>
       )}
-      <div className="ws-line ws-color-size">
-        <label>
-          <Palette />
-          رنگ اصلی
-          <input
-            type="color"
-            value={c.accent === 'inherit' ? c.colors?.accent || '#F5B544' : c.accent}
-            onChange={(e) =>
-              s.edit({
-                accent: e.target.value,
-                colors: { ...c.colors!, accent: e.target.value, progress: e.target.value },
-                progressGradient: { ...c.progressGradient!, from: e.target.value },
-              })
-            }
-          />
-        </label>
-        <label>
-          اندازهٔ متن
-          <input
-            type="range"
-            min={12}
-            max={72}
-            value={c.textSize}
-            onChange={(e) => s.edit({ textSize: +e.target.value })}
-          />
-        </label>
-      </div>
     </div>
   );
 }

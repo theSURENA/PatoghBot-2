@@ -199,7 +199,7 @@ function apply(input, enter) {
       Math.round(255 * alpha)
         .toString(16)
         .padStart(2, '0'),
-    radius: ({ glass: 18, pill: 999, block: 4, bare: 0 }[c.style] ?? family?.radius ?? c.radius) + 'px',
+    radius: ({ glass: 18, pill: 999, block: 4, bare: 0 }[c.style] ?? c.radius) + 'px',
     pad: c.padding + 'px',
   }))
     stage.style.setProperty('--' + key, value);
@@ -226,7 +226,7 @@ function apply(input, enter) {
   if ((stage.dataset.edition || stage.dataset.design) && isHexColor(c.colors.secondary))
     stage.style.setProperty('--second', c.colors.secondary);
   stage.dataset.idle = reduced ? 'none' : c.animation.idle;
-  stage.style.setProperty('--progress',grad(c.progressGradient)||accent);
+  stage.style.setProperty('--progress',grad(c.progressGradient)||(isHexColor(c.colors.progress)&&!(c.colors.progress===c.colors.accent&&c.colors.accent!==c.accent)?c.colors.progress:accent));
   stage.style.setProperty('--texture-opacity',String(c.texture.opacity));
   stage.style.setProperty('--texture-scale',Math.max(3,Number(c.texture.scale)*9||9)+'px');
   card.style.backgroundImage = c.style==='bare'?'':grad(c.backgroundGradient);
