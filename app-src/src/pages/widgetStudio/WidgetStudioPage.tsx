@@ -1,4 +1,4 @@
-import { hasTimeZone, emptyVisible, emptyStatePatch } from './controlPolicy';
+import { hasTimeZone, emptyVisible, emptyStatePatch, eventControls } from './controlPolicy';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -163,6 +163,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
     idle: 'none',
     speed: c.animSpeed || 1,
   };
+  const eventSettings = eventControls(widget.id,c.options);
   const soundOptions = options(widget.id).sound?.[1] as string[] | undefined;
   if (tab === 0)
     return (
@@ -213,7 +214,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
           <input maxLength={100} value={c.subtitle} onChange={(e) => edit({ subtitle: e.target.value })} />
         </label>}
         {supportsQuickSetup(widget.id) && widget.id !== 'W00' && <Special studio={s} />}
-        {typeof c.options?.filter==='string'&&<label>واژه‌های ممنوع همهٔ رویدادها (با ویرگول)
+        {eventSettings.event&&typeof c.options?.filter==='string'&&<label>واژه‌های ممنوع همهٔ رویدادها (با ویرگول)
           <input value={c.options.filter} maxLength={320} onChange={e=>edit({options:{...c.options,filter:e.target.value}})}/>
         </label>}
         <Transfer studio={s} />
@@ -287,19 +288,20 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
           step={0.1}
           set={(v) => edit({ animSpeed: v, animation: { ...anim, speed: v } })}
         />
-        {soundOptions&&<details className="ws-acc">
+        {soundOptions&&eventSettings.volume&&<details className="ws-acc">
           <summary>صدا و پیش‌شنیدن</summary>
           <div className="ws-acc-body">
-            <label>صدای پیش‌فرض رویداد
+            {eventSettings.event&&<label>صدای پیش‌فرض رویداد
               <select value={c.options.sound} onChange={e=>edit({options:{...c.options,sound:e.target.value}})}>
                 {soundOptions.map(name=><option key={name}>{name}</option>)}
               </select>
-            </label>
+            </label>}
             <Slider numerals={c.numerals} label="بلندی صدا" value={Number(c.options.volume)}
               min={0} max={1} step={0.05} set={volume=>edit({options:{...c.options,volume}})}/>
-            <button type="button" className="ws-button" disabled={c.options.sound==='خاموش'||!c.options.volume}
-              onClick={()=>playSound(c.options.sound,Number(c.options.volume))}><Volume2 size={14}/> پیش‌شنیدن صدای انتخاب‌شده</button>
+            {eventSettings.event&&<button type="button" className="ws-button" disabled={c.options.sound==='خاموش'||!c.options.volume}
+              onClick={()=>playSound(c.options.sound,Number(c.options.volume))}><Volume2 size={14}/> پیش‌شنیدن صدای انتخاب‌شده</button>}
             {widget.id==='W01'&&<small>صدای اختصاصی هر آلرت از زبانهٔ داده تنظیم می‌شود.</small>}
+            {widget.id==='W42'&&<small>انتخاب و پخش صدا از زبانهٔ ویجت انجام می‌شود.</small>}
           </div>
         </details>}
         <details className="ws-acc">

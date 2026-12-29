@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {quickOptionKeys,hasTimeZone,emptyVisible,emptyStatePatch} from '../src/pages/widgetStudio/controlPolicy';
+import {quickOptionKeys,hasTimeZone,emptyVisible,emptyStatePatch,eventControls} from '../src/pages/widgetStudio/controlPolicy';
 import {normalizeSearch,matchPaletteSearch} from '../src/components/ui/paletteSearch';
 import {options} from '../src/pages/widgetStudio/registry';
 test('quick setup owns only fields that exist in the actual widget schema',()=>{
@@ -29,4 +29,13 @@ test('quick search handles Persian variants and English route aliases',()=>{
   for(const input of ['چنل پوینت','چنل‌پوینت','چنل پوينت','channel points','CHANNEL-POINTS'])assert.ok(matchPaletteSearch(input,entry),input);
   assert.equal(matchPaletteSearch('ویجت',entry),false);
   assert.equal(normalizeSearch('كِيك'),'کیک');
+});
+
+test('default event sound and message filter only appear for event-driven widgets',()=>{
+  assert.deepEqual(eventControls('W42',{}),{event:false,volume:true});
+  assert.deepEqual(eventControls('W00',undefined),{event:false,volume:false});
+  assert.deepEqual(eventControls('W12',{}),{event:false,volume:false});
+  assert.deepEqual(eventControls('W09',{}),{event:true,volume:true});
+  assert.deepEqual(eventControls('W05',{source:'دستی'}),{event:false,volume:true});
+  assert.deepEqual(eventControls('W17a',{timer:'شمارش معکوس'}),{event:false,volume:true});
 });

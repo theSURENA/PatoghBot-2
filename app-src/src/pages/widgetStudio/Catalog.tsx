@@ -721,14 +721,6 @@ export function Special({ studio: s }: { studio: Studio }) {
           فایل آن را بگیرید و در همان ویجت روی پروفایل مقصد وارد کنید.
         </p>
       )}
-      <details open={k === 'W42'}>
-        <summary>صدا و پالایش پیام</summary>
-        <Fields schema={{ sound, volume, filter }} values={o} patch={patch} />
-        <button className="ws-button" disabled={o.sound === 'خاموش'} onClick={() => chime(o.sound, o.volume)}>
-          <Play />
-          پیش‌شنیدن
-        </button>
-      </details>
     </>
   );
 }

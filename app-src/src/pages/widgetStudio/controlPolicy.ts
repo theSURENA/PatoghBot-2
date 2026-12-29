@@ -15,3 +15,13 @@ export function emptyVisible(c:{showEmptyState:boolean;autoHideWhenEmpty:boolean
 export function emptyStatePatch(visible:boolean) {
   return {showEmptyState:visible,autoHideWhenEmpty:!visible};
 }
+
+// Mirrors catalog.accepts: static sources do not receive ordinary events.
+export function eventControls(id:string,o:Record<string,any>|undefined) {
+  const goal=id.startsWith('W05');
+  const timer=id.startsWith('W17');
+  const event=goal ? o?.source!=='دستی' : timer ? o?.timer==='دوناتون' :
+    ['W01','W02','W04','W06','W07','W08','W09','W10','W11','W16','W19','W20','W21','W22',
+     'W23','W24','W25','W27','W28','W32','W34','W35','W38'].includes(id);
+  return {event, volume:event||goal||id==='W42'||(timer&&o?.timer==='شمارش معکوس')};
+}

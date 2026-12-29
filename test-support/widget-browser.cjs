@@ -258,6 +258,11 @@ test(
     await mode('داده').click();
     assert.equal(await studio.getByLabel('پیشوند',{exact:true}).count(),0);
     assert.equal(await studio.getByRole('switch',{name:/پنهان کردن فرمان/}).count(),0);
+    assert.equal(await studio.getByLabel('صدای پیش‌فرض رویداد').count(),0);
+    assert.equal(await studio.getByText('صدا و پالایش پیام',{exact:true}).count(),0);
+    await mode('رفتار').click();
+    await studio.getByText('صدا و پیش‌شنیدن',{exact:true}).click();
+    assert.equal(await studio.getByLabel('صدای پیش‌فرض رویداد').count(),1);
     await mode('ساده').click();
     await button('خودکار').click();
     assert.equal(await button('خودکار').getAttribute('aria-pressed'),'true');
