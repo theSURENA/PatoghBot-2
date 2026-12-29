@@ -30,7 +30,7 @@ function routes(api,wrap) {
   api.use('/obs',(req,res,next)=>{
     res.set('Cache-Control','no-store');
     if(req.method==='POST' && !req.is('application/json'))return res.sendStatus(415);
-    if(req.role!=='owner') return res.status(403).json({message:'فقط صاحب کانال'});
+    if(req.role!=='owner'&&req.role!=='admin') return res.status(403).json({message:'فقط صاحب کانال'});
     next();
   });
   api.post('/obs/link',(req,res)=>res.json({key:obs.rotate(req.channel.id,true)}));

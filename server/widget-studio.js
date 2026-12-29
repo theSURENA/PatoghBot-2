@@ -337,7 +337,7 @@ function view(row) {
 const read = (channel, kind) =>
   db.prepare('SELECT * FROM widget_sources WHERE channel_id=? AND kind=?').get(channel, kind);
 studio.use((req, res, next) => {
-  if (req.role !== 'owner') throw httpError(403, 'این بخش فقط برای صاحب کانال است.');
+  if (req.role !== 'owner' && req.role !== 'admin') throw httpError(403, 'این بخش فقط برای صاحب کانال است.');
   if (req.method !== 'GET' && (!req.is('application/json') || req.get('X-Patogh-Widget') !== '1'))
     throw httpError(400, 'درخواست معتبر نیست.');
   next();

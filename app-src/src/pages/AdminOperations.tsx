@@ -211,6 +211,7 @@ export function ChannelOperations(){
   const [q,search]=useState(''),[page,go]=useState(1),[filter,select]=useState(''),[days,period]=useState(30);
   const {adminSessionToken,showToast,refreshAdminData}=usePatogh();
   const [planPending,setPlanPending]=useState(false);
+  const [full,setFull]=useState<Record<number,unknown>>({});
   const {data,state,busy,save,read:reload}=usePanel<Page<Streamer>>('streamers',{q,page:String(page),plan:filter,live:filter==='live'?'1':'',issues:filter==='issues'?'1':''});
   return <GlassCard className="space-y-4 text-sm"><div className="pb-card-head"><h2>کانال‌ها و اشتراک‌ها</h2>{data&&<span>{n(data.total)} کانال</span>}</div>
     <div className="grid sm:grid-cols-3 gap-3 items-end">
@@ -244,11 +245,22 @@ export function ChannelOperations(){
         <GlassButton disabled={busy} onClick={()=>void save('streamers/'+c.id+'/bot','PATCH',{enabled:!c.bot_enabled},
           fresh=>fresh.items.some(i=>i.id===c.id && i.bot_enabled!==c.bot_enabled))}>{c.bot_enabled?'توقف ربات':'فعال کردن ربات'}</GlassButton>
         <GlassButton onClick={async()=>{
+          if(full[c.id]){setFull({...full,[c.id]:undefined});return}
+          const r=await requestAdmin('/admin/api/streamers/'+c.id+'/full',{},adminSessionToken);
+          if(!r.ok)return showToast(r.error||'جزئیات کامل دریافت نشد.','error');
+          setFull({...full,[c.id]:r.data});
+        }}>{full[c.id]?'بستن جزئیات':'جزئیات کامل'}</GlassButton>
+        <GlassButton onClick={async()=>{
           const r=await requestAdmin<{ok:boolean;slug:string}>('/admin/api/streamers/'+c.id+'/view-as',{method:'POST',body:'{}'},adminSessionToken);
           if(!r.ok||!r.data?.ok||r.data.slug!==c.slug)return showToast(r.error||'ورود به کانال تأیید نشد.','error');
           window.history.replaceState(null,'','/app/#/dashboard');window.location.reload();
         }}>ورود به داشبورد</GlassButton>
       </div>
+      {!!full[c.id] && <div className="space-y-2">{Object.entries((full[c.id] as {sections?:Record<string,{count:number;rows:unknown[]}>}).sections||{}).map(([name,s])=>
+        <details key={name} className="glass-panel p-3"><summary className="cursor-pointer font-bold"><bdi>{name}</bdi> · {n(s.count)}</summary>
+        <pre dir="ltr" className="text-[11px] overflow-auto max-h-80 whitespace-pre-wrap">{JSON.stringify(s.rows,null,1)}</pre></details>)}
+        <details className="glass-panel p-3"><summary className="cursor-pointer font-bold">تنظیمات</summary>
+        <pre dir="ltr" className="text-[11px] overflow-auto max-h-80 whitespace-pre-wrap">{JSON.stringify((full[c.id] as {settings?:unknown}).settings,null,1)}</pre></details></div>}
     </div>)}
     <Pages data={data} select={go}/>
   </GlassCard>

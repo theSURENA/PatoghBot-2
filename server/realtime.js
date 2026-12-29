@@ -55,7 +55,7 @@ function attach(server) {
     const url = String(req.url || '');
     if (url === '/ws-flow-obs') {
       const owner=session.sessionOf(req);
-      if(owner?.role==='owner') req.pbOwner=owner.channel_id;
+      if(owner?.role==='owner'||owner?.role==='admin') req.pbOwner=owner.channel_id;
       return require('./flows/obs').upgrade(req,socket,head);
     }
     if (url.startsWith('/ws-tg')) {

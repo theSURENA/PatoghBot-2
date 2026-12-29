@@ -374,6 +374,49 @@ router.get('/api/streamers', (req, res) => {
   res.json({ items, total, page: curPage, limit, pages, counts: directory.registeredStats() });
 });
 
+
+// Full streamer detail for the site owner: every channel-scoped record,
+// with secret-shaped fields stripped. View is audit-logged.
+const SECRET_KEY = /(token|secret|password|api[_-]?key|refresh|authorization|cookie|sealed|hash)/i;
+function stripSecrets(value) {
+  if (Array.isArray(value)) return value.map(stripSecrets);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (SECRET_KEY.test(k)) { out[k] = v ? '[set]' : v; continue; }
+      out[k] = stripSecrets(v);
+    }
+    return out;
+  }
+  if (typeof value === 'string' && (value.startsWith('{') || value.startsWith('['))) {
+    try { return stripSecrets(JSON.parse(value)); } catch { return value; }
+  }
+  return value;
+}
+router.get('/api/streamers/:id/full', (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const ch = getChannel(id);
+  if (!ch) throw httpError(404, 'استریمر پیدا نشد');
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((r) => r.name);
+  const sections = {};
+  for (const table of tables) {
+    if (!/^[a-z_]+$/.test(table)) continue;
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    const scope = cols.includes('channel_id') ? 'channel_id' : table === 'channels' ? 'id' : null;
+    if (!scope) continue;
+    try {
+      const count = db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${scope} = ?`).get(id).n;
+      if (!count) continue;
+      const order = cols.includes('created_at') ? ' ORDER BY created_at DESC' : cols.includes('id') ? ' ORDER BY id DESC' : '';
+      const rows = db.prepare(`SELECT * FROM ${table} WHERE ${scope} = ?${order} LIMIT 100`).all(id);
+      sections[table] = { count, rows: stripSecrets(rows) };
+    } catch { /* table shape differs; skip */ }
+  }
+  adminStore.recordAudit(req.adminActor, 'streamer_full_view', `${ch.slug} (#${id})`, 'مشاهده جزئیات کامل استریمر', clientIp(req));
+  audit.record(id, 'ادمین سایت', 'admin', 'admin_full_view', 'مشاهده جزئیات کامل کانال در پنل ادمین');
+  res.json({ ok: true, channel_id: id, slug: ch.slug, settings: stripSecrets(getSettings(id)), sections });
+});
+
 router.patch('/api/streamers/:id/plan', (req, res) => {
   const id = Number(req.params.id) || 0;
   const plan = str(req.body?.plan, 20);

@@ -144,7 +144,7 @@ function routes(api,owner,audit) {
         const reasons=[profile?.availability,current.category_name&&current.category_name===d.category&&'بازی مشترک',incoming.has(d.slug)&&'قبلاً به ما رید داده',!past.has(d.slug)&&'بدون رید ثبت‌شده',d.viewers<20&&'کانال کوچک'].filter(Boolean);
         return {...d,reasons,mood:profile?.mood,language:profile?.language};
       });
-      res.json({items,owner:req.role==='owner'?req.channel.slug:null,checked_at:state.last_success_at,stale});
+      res.json({items,owner:(req.role==='owner'||req.role==='admin')?req.channel.slug:null,checked_at:state.last_success_at,stale});
     } catch(error){next(error)}
   });
 }

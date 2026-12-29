@@ -22,7 +22,7 @@ const polls = require('../raffles-polls');
 const { httpError } = require('../errors');
 const { rateLimit } = require('../ratelimit');
 const limit = rateLimit({ windowMs: 60000, max: 12, key: (req) => req.channel.id });
-const owner = (req) => req.role === 'owner';
+const owner = (req) => req.role === 'owner' || req.role === 'admin';
 const alerts = (c) => {
   const { state: s } = read(c);
   const rows = all(

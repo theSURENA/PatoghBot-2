@@ -122,7 +122,7 @@ const actionLimit = rateLimit({ windowMs: 60e3, max: 20 });
 function requireOwner(req, res, next) {
   const sess = session.sessionOf(req);
   if (!sess || !sess.channel_id) return res.status(401).json({ error: 'unauthorized', message: 'اول با حساب استریم وارد شوید' });
-  if (sess.role !== 'owner') return res.status(403).json({ error: 'forbidden', message: 'فقط صاحب کانال می‌تواند ورود با QR را تأیید یا لغو کند' });
+  if (sess.role !== 'owner' && sess.role !== 'admin') return res.status(403).json({ error: 'forbidden', message: 'فقط صاحب کانال می‌تواند ورود با QR را تأیید یا لغو کند' });
   req.channelId = sess.channel_id;
   next();
 }

@@ -683,7 +683,7 @@ api.get('/me', (req, res) => {
 // after clearing browser storage. Only the owner claims — a moderator or an
 // admin view-as session must not burn the streamer's first-login tour.
 api.post('/onboarding-tour/seen', (req, res) => {
-  if (req.role !== 'owner') return res.json({ seen: true, claimed: false });
+  if (req.role !== 'owner' && req.role !== 'admin') return res.json({ seen: true, claimed: false });
   res.json(onboardingTour.claimTour(req.channel.id));
 });
 
@@ -1466,7 +1466,7 @@ function currentConnections(req) {
     telegram: { enabled: !!config.telegram.token, linked: !!telegram.linkInfo(id),
       linked_at: telegram.linkInfo(id)?.linked_at || null },
     donofa: donofa.statusOf(id),
-    owner: req.role === 'owner',
+    owner: req.role === 'owner' || req.role === 'admin',
   });
 }
 
@@ -2469,7 +2469,7 @@ api.post('/chat/chatroom', wrap(async (req, res) => {
   if (db.prepare('SELECT 1 FROM channels WHERE chatroom_id = ? AND id <> ?').get(id, req.channel.id))
     throw httpError(409, 'شناسهٔ اتاق چت با کانال مطابقت ندارد.');
   if (req.body.automatic === true) {
-    if (req.role !== 'owner' || req.body.channel_id !== req.channel.id)
+    if ((req.role !== 'owner' && req.role !== 'admin') || req.body.channel_id !== req.channel.id)
       throw httpError(403, 'اتصال خودکار فقط برای صاحب کانال است.');
     const saved = getChannel(req.channel.id).chatroom_id;
     if (saved && saved !== id) throw httpError(409, 'شناسهٔ دیگری قبلاً ثبت شده است.');
@@ -2522,7 +2522,7 @@ api.post('/chat/test', rateLimit({windowMs:60000,max:2,key:req=>req.channel.id})
 // Keep the support inbox separate from channel chat and admin view-as.
 // A moderator's requests belong to their own account across channel switches.
 function ticketOwner(req) {
-  const id = req.role === 'owner' ? req.channel.id : req.moderatorId;
+  const id = req.role === 'moderator' ? req.moderatorId : req.channel.id;
   if (!id) throw httpError(403, 'با حساب شخصی خود وارد شوید.');
   return id;
 }
@@ -2744,7 +2744,7 @@ tg.post('/quick-settings', (req, res) => {
 
 tg.get('/cockpit', wrap(async (req, res) => {
   const payload = await buildCockpitPayload(req.channel, req.role, req.moderatorId, req);
-  const owner = req.role === 'owner';
+  const owner = req.role === 'owner' || req.role === 'admin';
   res.json({
     ...payload,
     quick_settings: quickSettings(getSettings(req.channel.id)),
