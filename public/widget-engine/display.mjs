@@ -1,5 +1,5 @@
-import {rotateText,timeFace,rain,vessel,feedRows,instrumentMeter,chatContent} from '../widget-gaming/stage.mjs';
-import { gameMeter } from '../widget-gaming/graphics.mjs';
+import {rotateText,timeFace,rain,vessel,feedRows,chatContent} from '../widget-gaming/stage.mjs';
+import { gameMeter,moveGoal,clearGoal } from '../widget-goals/meters.mjs';
 import { userRole, suppress, leave, insignia } from '../widget-gaming/effects.mjs';
 import { goalArt, flipTime } from './illustrations.mjs';
 import { goal, thresholds } from './goals.mjs';
@@ -282,6 +282,12 @@ export function createDisplay(stage, card, copy) {
     card.hidden = kind === 'scene';
     scene.hidden = !card.hidden;
     if (kind !== 'W31') disposeCanvas();
+    if (familyOf(kind)!=='W05' && stage.dataset.plot) {
+      clearGoal(extra);
+      delete stage.dataset.plot;
+      delete stage.dataset.fund;
+      delete extra.dataset.percent;
+    }
     stage.dataset.kind = kind;
     kind = familyOf(kind);
     if (!c.theme.startsWith('studio-') && !design && !c.skin.startsWith('finish-')) card.style.borderWidth = '';
@@ -442,13 +448,15 @@ export function createDisplay(stage, card, copy) {
           (o.remaining ? ' · ' + num(Math.max(0, target - amount)) + ' تا هدف' : '');
         const modelShape = { ring: 'حلقه', thermo: 'دماسنج', blocks: 'جان', segmented: 'نوار', bar: 'نوار', 'top-banner': 'نوار' };
         const ring = c.theme === 'studio-orbit' && !c.layout.model && o.shape === 'نوار';
-        const picture=tool?instrumentMeter(extra,tool,pct):game?gameMeter(extra,game,pct):goalArt(extra,design,pct);
+        const marks=thresholds(o);
+        const key=tool||game||'';
+        const picture=key?gameMeter(extra,key,pct,marks):goalArt(extra,design,pct);
         if (!picture) meter(pct, modelShape[c.layout.model] || (ring ? 'حلقه' : o.shape));
         else {
           stage.dataset.completed=String(pct>=100);
           const unit={'حمایت':'تومان','فالو':'فالو','ساب':'ساب','امتیاز':'امتیاز','ارز پلتفرم':'KICKs'}[o.source]||'';
           model.subtitle=num(amount)+' از '+num(target)+' '+unit+
-            (o.percent?' · '+num(pct)+'٪':'')+
+            (o.percent&&!key?' · '+num(pct)+'٪':'')+
             (pct>=100?' · تکمیل شد':o.remaining?' · '+num(target-amount)+' مانده':'');
         }
         const bar = extra.lastElementChild;
@@ -459,7 +467,7 @@ export function createDisplay(stage, card, copy) {
             + (o.percent && !dial ? ' · ' + num(pct) + '٪' : '')
             + (o.remaining ? ' · ' + num(Math.max(0, target - amount)) + ' مانده' : '');
         }
-        const marks = thresholds(o);
+        moveGoal(stage,extra,bar,key,c,{amount,target,pct},marks,reduced,num,event?.source==='test');
         for (const n of picture ? [] : marks) {
           const mark = node('i', 'milestone');
           mark.style.right = n + '%';
@@ -959,6 +967,7 @@ export function createDisplay(stage, card, copy) {
       if (v) silence();
     },
     clear: () => {
+      clearGoal(extra);
       disposeCanvas();
       silence();
       clearInterval(tick);

@@ -86,7 +86,7 @@ function fit() {
 }
 function animate(enter) {
   const effect = enter ? config.animIn : config.animOut;
-  if (reduced || effect === 'none' || isChat() || kind==='W16') return;
+  if (reduced || kind.startsWith('W05') || effect === 'none' || isChat() || kind==='W16') return;
   if (stage.dataset.game && kind==='W01') {
     const duration=enter?Math.min(600,Math.max(250,420/config.animSpeed)):Math.min(450,Math.max(200,265/config.animSpeed));
     return card.animate(enter?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{duration});

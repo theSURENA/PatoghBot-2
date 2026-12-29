@@ -22,24 +22,6 @@ export function configure(stage,kind,c,design,card) {
   img.src='/api/redeem-media/'+src.slice(6);
   card.prepend(img);
 }
-export function instrumentMeter(host,mode,pct) {
-  if(!mode)return false;
-  const p=Math.min(100,Math.max(0,pct));
-  const chart=node('div','instrument-meter');
-  chart.style.setProperty('--fill',p+'%');
-  chart.dataset.progress=String(p);
-  if(mode==='seeds'||mode==='ridge'){
-    const count=mode==='seeds'?25:40;
-    for(let i=0;i<count;i++){
-      const cell=node('i','piece');
-      cell.style.setProperty('--portion',Math.min(100,Math.max(0,p*count-i*100))+'%');
-      if(mode==='ridge')cell.style.height=(16+Math.round(68*Math.abs(Math.cos(i*.27)*Math.sin(i*.5))))+'%';
-      chart.append(cell);
-    }
-  }
-  host.append(chart);
-  return true;
-}
 export function timeFace(extra,sub,text,tool,c,total,low) {
   const latin=text.replace(/[۰-۹]/g,n=>String(n.charCodeAt(0)-1776));
   const m=latin.match(/(\d+):(\d\d)(?::(\d\d))?$/);

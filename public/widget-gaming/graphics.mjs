@@ -41,32 +41,4 @@ export function emblem(key) {
   return graphic('0 0 64 64','<path stroke="currentColor" fill="var(--tint)" stroke-width="2.6" stroke-linejoin="round" d="'+marks[key]+'"/>','insignia');
 }
 
-const tiles={
-  clutch:'M0 5H15V15L10 19H0Z',protocol:'M0 19L9 1L16 19Z',beacon:'M8 2L16 17L8 13L0 17Z',
-  ops:'M1 3H14V17H1Z',impact:'M2 5L8 8L11 1L12 8L16 11L11 14L8 19L5 14L0 14L4 10Z',
-  vault:'M1 4L4 1H12L15 4V16L12 19H4L1 16ZM5 6V14H11V6Z',duel:'M4 4H16L12 16H0Z',
-  pit:'M0 2H7V9H0ZM8 10H15V17H8Z',ember:'M0 11L7 2L6 9L13 4L16 10V15L7 18L0 15Z',
-  blizzard:'M0 4L8 8L15 1V14L6 19L0 12Z',storm:'M7 0H15L9 8H15L3 20L6 12H0Z',
-  obsidian:'M0 14L9 3L10 10L16 6V12L6 18L5 13Z',mirage:'M0 10Q8 0 16 10V19H0Z',
-  abyss:'M0 2H4V18H0ZM7 5H10V15H7ZM13 8H15V12H13Z',ronin:'M2 2H15V17H2ZM5 5V14H12V5ZM7 6H10V13H7Z',
-  shonen:'M0 19L10 1H16L8 19Z',noir:'M0 2H10V18H0ZM12 2H15V9H12ZM12 10H15V18H12Z',
-  spirit:'M0 19Q11 9 16 0Q15 16 0 19Z',rune:'M8 0L16 10L8 20L0 10ZM8 5L4 10L8 15L12 10Z',
-  guild:'M1 1L8 3L15 1V12L8 19L1 12Z',zur:'M0 19V8Q2 3 8 1Q14 3 16 8V19ZM5 18H11V9L8 6L5 9Z',
-  santur:'M1 18L7 3H10L15 18ZM0 7H16V9H0Z',lan:'M8 3A7 7 0 1 0 8.1 3Z',
-};
-export function gameMeter(host,key,pct) {
-  const p=Math.max(0,Math.min(100,pct));
-  const ring=key==='zone'||key==='solar';
-  const cells=Array.from({length:14},(_,i)=>{
-    const h=key==='rank'?5+i:key==='lab'?19-Math.abs(7-i)*2:0;
-    return '<path transform="translate('+i*17+' 0)" fill-rule="evenodd" d="'+(h?'M0 19v-'+h+'l6 -3 8 3v'+h+'Z':tiles[key])+'"/>';
-  }).join('');
-  const arc=key==='zone'?'M40 6a34 34 0 1 1-.01 0':'M5 58Q40 -34 75 58';
-  const content=ring?
-    '<g fill="none" stroke-width="8"><path d="'+arc+'" stroke="var(--tint)"/><path d="'+arc+'" pathLength="100" stroke="var(--accent)" stroke-dasharray="'+p+' 100"/></g>':
-    '<defs><clipPath id="progress-cut"><rect width="'+(238*p/100)+'" height="22"/></clipPath></defs><g fill="var(--tint)">'+cells+'</g><g fill="var(--accent)" clip-path="url(#progress-cut)">'+cells+'</g>';
-  const svg=graphic(ring?'0 0 80 80':'0 -2 238 23',content,ring?'game-meter dial':'game-meter');
-  svg.dataset.progress=String(p);
-  host.append(svg);
-  return true;
-}
+export {gameMeter} from '../widget-goals/meters.mjs';
