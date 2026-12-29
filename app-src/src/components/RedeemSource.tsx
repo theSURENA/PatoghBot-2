@@ -80,26 +80,33 @@ export function RedeemSource({reward, tier}:{reward?:string;tier?:string}) {
     else showToast(res.error || 'آزمون ارسال نشد.','error');
   }
   const visibleLink=owner&&link?.channel===session.channel?link.url:'';
-  return <GlassCard className="redeem-source-card space-y-3" padding="p-4 sm:p-5">
+  return <GlassCard className="redeem-source-card" padding="px-3 py-2.5 sm:px-4">
     <div className="redeem-source-head">
-      <span className="redeem-source-icon"><MonitorPlay size={22}/></span>
-      <div className="redeem-source-title"><h2>لینک پخش در OBS</h2><p>منبع مشترک چنل‌پوینت و گیف دونیت · برای همهٔ پاداش‌ها یک بار اضافه کنید.</p></div>
-      <StatusBadge tone={owner?'success':'muted'}>{owner?'خصوصی · صاحب کانال':session.isDemo?'نمایشی':'فقط صاحب کانال'}</StatusBadge>
+      <span className="redeem-source-icon" aria-hidden="true"><MonitorPlay size={19}/></span>
+      <div className="redeem-source-title">
+        <div className="redeem-source-heading"><h2>لینک پخش در OBS</h2><StatusBadge tone={owner?'success':'muted'}>{owner?'خصوصی':session.isDemo?'نمایشی':'فقط صاحب کانال'}</StatusBadge></div>
+        {session.isDemo?<p>در حالت نمایشی هیچ لینکی ساخته نمی‌شود.</p>:
+          !owner?<p>دریافت لینک خصوصی OBS فقط برای صاحب کانال است.</p>:
+          <p>منبع مشترک چنل‌پوینت و گیف دونیت</p>}
+      </div>
+      <div className="redeem-source-actions">
+        <AmberButton disabled={!owner||busy} aria-busy={busy} onClick={()=>copy()}><Copy size={15}/>کپی لینک OBS</AmberButton>
+        {(reward||tier)&&<GlassButton disabled={session.isDemo||!session.authenticated||testing} aria-busy={testing} onClick={test}><FlaskConical size={15}/>پخش آزمایشی نسخهٔ ذخیره‌شده</GlassButton>}
+      </div>
     </div>
-    <div className="redeem-source-actions">
-      <AmberButton disabled={!owner||busy} aria-busy={busy} onClick={()=>copy()}><Copy size={16}/>کپی لینک OBS</AmberButton>
-      {(reward||tier)&&<GlassButton disabled={session.isDemo||!session.authenticated||testing} aria-busy={testing} onClick={test}><FlaskConical size={16}/>پخش آزمایشی نسخهٔ ذخیره‌شده</GlassButton>}
-      {owner&&<details className="redeem-source-advanced"><summary>مدیریت لینک</summary><p>تعویض لینک، منبع قبلی چنل‌پوینت و گیف دونیت را قطع می‌کند.</p><GlassButton disabled={busy} onClick={()=>copy(true)}><RefreshCw size={15}/>تعویض لینک خصوصی</GlassButton></details>}
-    </div>
-    {session.isDemo?<p className="redeem-source-help">لینک واقعی فقط پس از ورود با حساب صاحب کانال در دسترس است. در حالت نمایشی هیچ لینکی ساخته نمی‌شود.</p>:
-      !owner?<p className="redeem-source-help">دریافت لینک خصوصی OBS فقط برای صاحب کانال است. مادریتور می‌تواند پاداش‌ها و اکشن‌ها را طبق دسترسی خود تنظیم کند.</p>:
-      <p className="redeem-source-help"><ShieldCheck size={15}/>در OBS به Sources ← Browser برو و لینک کپی‌شده را در URL قرار بده. این لینک محرمانه است و برای همهٔ ریدیم‌ها و گیف دونیت‌ها مشترک است.</p>}
     {sourceError&&<p role="alert" className="redeem-source-error">{sourceError}</p>}
     {visibleLink&&<div className="redeem-source-link"><label htmlFor="redeem-private-link">لینک خصوصی آماده است</label><PrivateInput id="redeem-private-link" dir="ltr" readOnly className="glass-input w-full" value={visibleLink}/></div>}
-    {!gif&&!session.isDemo&&session.authenticated&&<details className="redeem-source-summary"><summary>ریز ریدیم‌ها به تفکیک بیننده و جایزه</summary>
+    {(owner||(!gif&&!session.isDemo&&session.authenticated))&&<div className="redeem-source-tools">
+      {owner&&<details className="redeem-source-advanced"><summary>راهنما و مدیریت لینک</summary>
+        <p className="redeem-source-help"><ShieldCheck size={15}/>در OBS به Sources ← Browser برو و لینک کپی‌شده را در URL قرار بده. این لینک محرمانه است و برای همهٔ ریدیم‌ها و گیف دونیت‌ها مشترک است.</p>
+        <p className="redeem-source-help">تعویض لینک منبع قبلی را قطع می‌کند.</p>
+        <GlassButton disabled={busy} onClick={()=>copy(true)}><RefreshCw size={15}/>تعویض لینک خصوصی</GlassButton>
+      </details>}
+      {!gif&&!session.isDemo&&session.authenticated&&<details className="redeem-source-summary"><summary>ریز ریدیم‌ها به تفکیک بیننده و جایزه</summary>
       <input className="glass-input rounded-xl p-2 my-3" placeholder="جست‌وجوی بیننده یا جایزه" value={query} onChange={e=>filter(e.target.value)}/>
       {error ? <p role="alert">{error}</p> : !rows ? <SurfaceState compact kind="loading" title="در حال دریافت…"/> : !rows.length ? 'هنوز ریدیمی ثبت نشده' :
       <div className="max-h-64 overflow-auto">{rows.filter(r=>(r.username+' '+r.title).toLowerCase().includes(query.toLowerCase())).map((r,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-b border-white/10 py-2"><bdi>{r.username}</bdi><span>{r.title}</span><strong>{r.total.toLocaleString('fa')} بار · {r.rejected.toLocaleString('fa')} رد شده</strong></div>)}</div>}
-    </details>}
+      </details>}
+    </div>}
   </GlassCard>
 }

@@ -19,6 +19,7 @@ import { buildObsMonitorUrl, formatFaNumber } from '../utils/formatters';
 import { AmberButton, GlassButton, GlassCard, SegmentedTabs } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 import { ObsMonitorDockPreview } from './ObsMonitorDockPage';
+import { DOCK_PALETTES, readableDockColor } from './dockPalette';
 
 const DOCK_THEMES: Array<{ id: ObsDockConfig['theme']; label: string; accent: string }> = [
   { id: 'amber-glass', label: 'شیشه‌ای کهربایی', accent: '#F5B544' },
@@ -209,7 +210,7 @@ export function DockBuilder({ inDialog = false }: { inDialog?: boolean }) {
                   <small>{DOCK_THEMES.length.toLocaleString('fa-IR')} تم</small>
                 </div>
                 <div className="db-swatches">
-                  {DOCK_THEMES.map((t, i) => (
+                  {DOCK_THEMES.map((t) => (
                     <button
                       type="button"
                       key={t.id}
@@ -220,19 +221,8 @@ export function DockBuilder({ inDialog = false }: { inDialog?: boolean }) {
                         aria-hidden
                         style={
                           {
-                            '--tone': t.accent,
-                            background: [
-                              '#241a25',
-                              '#211835',
-                              '#101014',
-                              '#fff5e3',
-                              '#0e3046',
-                              '#0c3426',
-                              '#422336',
-                              '#010101',
-                              '#e5f1ff',
-                              '#111a0b',
-                            ][i],
+                            '--tone': readableDockColor(t.accent, DOCK_PALETTES[t.id]),
+                            background: DOCK_PALETTES[t.id].card,
                           } as React.CSSProperties
                         }
                       >
@@ -245,6 +235,7 @@ export function DockBuilder({ inDialog = false }: { inDialog?: boolean }) {
                     </button>
                   ))}
                 </div>
+                <small className="db-hint">رنگ متن و دکمه‌ها برای خوانایی با پس‌زمینهٔ هر تم تنظیم می‌شود؛ رنگ دلخواه شما حفظ خواهد شد.</small>
                 <div className="db-accents">
                   <label>
                     رنگ تأکید

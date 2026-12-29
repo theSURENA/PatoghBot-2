@@ -27,6 +27,7 @@ import { Recipe, Library, stamp, statusText, warnings } from './catalog';
 
 const icons = {
   welcome: MessagesSquare,
+  'welcome-donation': HandHeart,
   hype: AudioLines,
   third: Gift,
   voice: HandHeart,

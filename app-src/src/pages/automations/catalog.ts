@@ -29,12 +29,12 @@ const demoFlow = (id: number, name: string, type: string, text: string): Flow =>
   trigger: { type, text }, actions: [{ type: 'chat', text: 'درود {user}، خوش آمدی به پاتوق!' }],
 });
 let demoItems: Flow[] = [
-  demoFlow(1, 'خوش‌آمد دونیت نمایشی', 'donation', ''),
+  { ...demoFlow(1, 'جشن دونیت نمایشی', 'donation', ''), trigger: { type: 'donation', provider: 'all' }, actions: [{ type: 'text', text: 'سپاس {name} بابت {amount} تومان' }] },
   demoFlow(2, 'پاسخ فرمان نمایشی', 'command', '!درود'),
   demoFlow(3, 'شروع پخش نمایشی', 'live', ''),
 ];
 const demoRecipes: Recipe[] = [
-  ['welcome-donation','تشکر خودکار از حمایت',demoFlow(0,'تشکر از حمایت','donation','')],
+  ['welcome-donation','با هر حمایت دونوفا، ریمیت یا حمایت ارزی، در چت از حامی با نام و مبلغ تشکر کن. متن و حداقل مبلغ قابل ویرایش‌اند.',{ ...demoFlow(0,'تشکر دونیت در چت','donation',''), trigger: { type: 'donation', provider: 'all' }, actions: [{ type: 'chat', text: '{name} عزیز، ممنون بابت حمایت {amount} تومانی‌ات! 💚' }] }],
   ['first-message','خوش‌آمد اولین پیام',demoFlow(0,'خوش‌آمد تازه‌وارد','first','')],
   ['live-start','اعلان شروع پخش',demoFlow(0,'شروع پخش','live','')],
   ['follow-thanks','تشکر از فالو',demoFlow(0,'تشکر از فالو','follow','')],
@@ -48,12 +48,16 @@ async function demoApi<T>(path: string, body: any, method: string): Promise<T> {
   if (path === root && method === 'GET')
     return clone({ items: demoItems, recipes: demoRecipes, obs: true, telegram: true, donofa: true, reymit: true }) as T;
   if (path === root && method === 'POST') {
-    const saved = { ...clone(body), id: body.id || demoNextId++, on: true, count: 0, size: 0, hasKey: false };
+    const existing = demoItems.find((x) => x.id === body.id || (body.fromRecipe && x.recipe === body.fromRecipe));
+    if (!body.id && existing) return { id: existing.id } as T;
+    const saved = { ...clone(body), recipe: body.fromRecipe || existing?.recipe, id: body.id || demoNextId++, on: true, count: 0, size: 0, hasKey: false };
     demoItems = [...demoItems.filter((x) => x.id !== saved.id), saved];
     return { id: saved.id } as T;
   }
   if (path.startsWith(root + '/recipes/')) {
     const recipe = demoRecipes.find((r) => r.key === path.split('/').pop());
+    const existing = demoItems.find((x) => x.recipe && x.recipe === recipe?.key);
+    if (existing) return { id: existing.id } as T;
     const saved = { ...clone(recipe?.flow || demoFlow(0,'قالب نمایشی','manual','')), id: demoNextId++, recipe: recipe?.key, on: true, count: 0, size: 0 };
     demoItems = [...demoItems, saved];
     return { id: saved.id } as T;
@@ -120,6 +124,13 @@ export function warnings(f: Flow, lib: Library) {
   if (t.type === 'donation') {
     const p = t.provider || 'all';
     if (p === 'foreign' && !f.hasKey) tips.push('ورودی ارزی به وب‌هوک نیاز دارد.');
+    // Settings-level thank-you already stands down when a donation chat flow
+    // queues a reply. Independent custom chat flows can still overlap.
+    if (kinds.includes('chat') && lib.items.some((other) =>
+      other.id !== f.id && other.enabled && other.on !== false && other.trigger.type === 'donation'
+      && (p === 'all' || (other.trigger.provider || 'all') === 'all' || other.trigger.provider === p)
+      && other.actions.some((a) => a.type === 'chat' || (a.type === 'random' && a.choices.some((x) => x.type === 'chat'))),
+    )) tips.push('فلوی دونیت دیگری هم پیام چت دارد. برای جلوگیری از پاسخ تکراری، فلوی هم‌پوشان را بررسی کنید.');
     if (
       (p === 'donofa' && !lib.donofa) ||
       (p === 'reymit' && !lib.reymit) ||

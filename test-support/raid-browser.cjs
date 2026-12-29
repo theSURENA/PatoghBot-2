@@ -94,6 +94,7 @@ test('OBS source setup stays visible but never requests a private redeem link in
   const button=moderator.getByRole('button',{name:'کپی لینک OBS',exact:true});
   await button.waitFor();
   assert.ok(await button.isDisabled());
+  assert.ok((await moderator.locator('.redeem-source-card').boundingBox()).height<=120,'compact moderator source');
   await moderator.getByText('دریافت لینک خصوصی OBS فقط برای صاحب کانال است.',{exact:false}).waitFor();
   assert.equal(await moderator.locator('#redeem-private-link').count(),0);
   const demo=await browser.newPage({viewport:{width:1360,height:850}});
@@ -107,6 +108,8 @@ test('OBS source setup stays visible but never requests a private redeem link in
   const demoButton=demo.getByRole('button',{name:'کپی لینک OBS',exact:true});
   await demoButton.waitFor();
   assert.ok(await demoButton.isDisabled());
+  const card=demo.locator('.redeem-source-card');
+  assert.ok((await card.boundingBox()).height<=90,'compact demo source uses one desktop row');
   await demo.getByText('در حالت نمایشی هیچ لینکی ساخته نمی‌شود.',{exact:false}).waitFor();
   assert.equal(calls,0);
 });
