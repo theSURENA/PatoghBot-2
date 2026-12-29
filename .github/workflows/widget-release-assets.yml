@@ -1,0 +1,68 @@
+name: Export widget build
+on:
+  push:
+    branches: ['codex/arena-review-30']
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm --prefix app-src install --legacy-peer-deps
+      - run: npm --prefix widgets-src install --legacy-peer-deps
+      - run: npm run release:build
+      - run: npm run release:check
+      - name: Collect only new and changed site assets
+        run: |
+          git add -f public/app public/widgets
+          git diff --cached --name-only -z -- public/app public/widgets | tar -cf /tmp/widget-dist.tar --null -T -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: widget-dist
+          path: /tmp/widget-dist.tar
+          retention-days: 1
+
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/browser" playwright-core@1.55.0 @babel/core@7 @babel/plugin-transform-modules-commonjs@7
+      - run: |
+          mkdir -p proof
+          export NODE_PATH="$RUNNER_TEMP/browser/node_modules"
+          node make.cjs
+          cp Patogh-Arena.html proof/
+          CHROME_BIN="$(command -v google-chrome)" node preview-test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proof
+          path: proof/
+          retention-days: 1
+  studio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm --prefix app-src install --legacy-peer-deps
+      - run: npm --prefix widgets-src install --legacy-peer-deps
+      - run: npm run release:build
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/browser" playwright-core@1.55.0
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHROME_BIN="$(command -v google-chrome)" node --require ./test-support/offline.cjs --test test-support/widget-browser.cjs
