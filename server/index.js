@@ -392,6 +392,10 @@ try {
     res.setHeader('Cache-Control', 'no-store');
     res.json(result);
   });
+  // Fast, independently polled chat read: a slow donation/emote request must
+  // not block the streamer from seeing messages. The bearer is the same
+  // private dock token, never a separate permission or public read route.
+  app.get('/api/monitor/chat', rateLimit({ windowMs:60e3,max:120 }), monitor.chatHandler);
   // Monitor chat send (2026-12-11): the streamer's private dock can post
   // in chat as the channel, with the same private token that reads the
   // dock — no session cookie in OBS. The link IS the key: anyone holding

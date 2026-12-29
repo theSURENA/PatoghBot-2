@@ -91,16 +91,20 @@ function attach(server) {
     });
   });
 
-  setInterval(() => {
+  const heartbeat=setInterval(() => {
     for (const c of clients) {
       if (!c.alive || (c.token && !require('./db').prepare("SELECT 1 FROM sessions WHERE token=? AND expires_at>?").get(c.token,Date.now()))) { c.ws.terminate(); clients.delete(c); continue; }
       c.alive = false;
       c.ws.ping();
     }
   }, 30e3).unref();
+  server.once('close',()=>clearInterval(heartbeat));
 }
 
 function publish(channelId, type, data) {
+  if(type==='chat_update' && data?.deleted && data.id) {
+    try{require('./widget-events').bus.emit('chatRemoved',channelId,data.id)}catch{}
+  }
   if (type === 'poll' || type === 'raffle') {
     try { require('./widget-events').bus.emit('interaction',channelId,type); }
     catch { console.warn('[widgets] تازه‌سازی تعامل ناموفق بود'); }

@@ -14,6 +14,7 @@
     "mock": "node server/webhooks.mock.js",
     "release:check": "node scripts/release.js",
     "release:build": "node scripts/release.js --write",
+    "release:prune": "node scripts/prune-release-assets.js",
     "build:app": "npm --prefix app-src run build",
     "lint:app": "tsc --noEmit -p app-src/tsconfig.json",
     "dev:app": "npm --prefix app-src run dev"

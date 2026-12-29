@@ -196,7 +196,8 @@ export function ObsMonitorDockPreview({
   const feedRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
   const [pendingUnread, setPendingUnread] = useState(0);
-  const prevLenRef = useRef(0);
+  const highlightTimerRef = useRef<number|undefined>(undefined);
+  const chatScopeRef = useRef('');
 
   // Highlight newly arriving messages for ~5s
   const seenMsgIdsRef = useRef<Set<string>>(new Set());
@@ -221,21 +222,28 @@ export function ObsMonitorDockPreview({
   const [dockError, setDockError] = useState<string | null>(null);
   const [dockPeakViewers, setDockPeakViewers] = useState(0);
 
-  const dockBusy = useRef(false);
+  const [fastChat,setFastChat]=useState<{chat:any[];fetched_at:number}|null>(null);
+  const [chatError,setChatError]=useState('');
+  const dockRequest=useRef<AbortController|null>(null);
+  const monitorRevoked=useRef(false);
   const dockFailures = useRef(0);
   const dockRetryAt = useRef(0);
   const loadDockData = useCallback(async (force = false) => {
-    if (!monitorToken || dockBusy.current) return;
+    if (!monitorToken || dockRequest.current || monitorRevoked.current) return;
     // Backoff after consecutive failures (VPN/IP change); an 'online'
     // event or refocus forces an immediate retry below.
     if (!force && Date.now() < dockRetryAt.current) return;
-    dockBusy.current = true;
+    const request=new AbortController();
+    dockRequest.current=request;
+    const timeout=window.setTimeout(()=>request.abort(),8000);
     try {
       const res = await fetch(`/api/monitor/data?token=${encodeURIComponent(monitorToken)}`, {
-        signal: AbortSignal.timeout(8000),
+        signal: request.signal, cache:'no-store',
       });
+      if(dockRequest.current!==request || monitorRevoked.current)return;
       if (res.ok) {
         const data = await res.json();
+        if(dockRequest.current!==request || monitorRevoked.current)return;
         dockFailures.current = 0;
         dockRetryAt.current = 0;
         setDockData(data);
@@ -245,34 +253,94 @@ export function ObsMonitorDockPreview({
         }
       } else if (res.status === 401) {
         // Never hang on «در حال بارگذاری» with a dead/rotated link.
-        dockRetryAt.current = Date.now() + 60_000;
+        monitorRevoked.current=true;
+        setDockData(null);
+        setFastChat(null);
         setDockError('این لینک داک معتبر نیست یا چرخانده شده است؛ لینک تازه را از بخش داک کپی کنید.');
       } else {
         dockRetryAt.current = Date.now() + reconnectDelayMs(dockFailures.current++, 15_000);
         setDockError('داده‌ی داک فعلاً در دسترس نیست؛ در حال تلاش دوباره…');
       }
     } catch {
+      if(dockRequest.current!==request || monitorRevoked.current)return;
       dockRetryAt.current = Date.now() + reconnectDelayMs(dockFailures.current++, 15_000);
       setDockError('اتصال به سرور داک برقرار نشد؛ در حال تلاش دوباره…');
-    } finally { dockBusy.current = false; }
+    } finally {
+      window.clearTimeout(timeout);
+      if(dockRequest.current===request)dockRequest.current=null;
+    }
   }, [monitorToken]);
 
   useEffect(() => {
     if (!monitorToken) return;
+    monitorRevoked.current=false;
+    setDockData(null);
+    setFastChat(null);
+    setChatError('');
+    dockFailures.current=0;
+    dockRetryAt.current=0;
     void loadDockData(true);
-    const id = setInterval(() => void loadDockData(), 2000);
+    // Keep heavyweight goals and emotes separate from the chat feed. A
+    // mixed network outage must not delay the chat reading path.
+    const id = setInterval(() => {if(!document.hidden)void loadDockData()}, 6000);
     const onVis = () => { if (!document.hidden) void loadDockData(true); };
     const onOnline = () => { dockFailures.current = 0; void loadDockData(true); };
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('focus', onVis);
     window.addEventListener('online', onOnline);
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis); window.removeEventListener('focus', onVis); window.removeEventListener('online', onOnline); };
+    return () => {
+      clearInterval(id);
+      const old=dockRequest.current; dockRequest.current=null; old?.abort();
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', onVis);
+      window.removeEventListener('online', onOnline);
+    };
   }, [monitorToken, loadDockData]);
 
-  const dockChat = useMemo<ChatMessage[]>(
-    () => (Array.isArray(dockData?.chat) ? mapMonitorChat(dockData.chat) : []),
-    [dockData]
-  );
+  useEffect(()=>{
+    if(!monitorToken)return;
+    let stopped=false,request:AbortController|null=null,failures=0,retryAt=0;
+    const read=async(force=false)=>{
+      if(stopped || request || monitorRevoked.current || (!force&&Date.now()<retryAt))return;
+      const current=request=new AbortController();
+      const timeout=window.setTimeout(()=>current.abort(),6000);
+      try {
+        const response=await fetch('/api/monitor/chat',{signal:current.signal,credentials:'omit',
+          headers:{Authorization:'Bearer '+monitorToken},cache:'no-store'});
+        if(stopped||monitorRevoked.current)return;
+        if(response.status===401){
+          monitorRevoked.current=true;
+          setFastChat(null);setDockData(null);
+          setDockError('این لینک داک معتبر نیست یا چرخانده شده است؛ لینک تازه را از بخش داک کپی کنید.');
+          return;
+        }
+        if(!response.ok)throw Error('chat');
+        const data=await response.json();
+        if(stopped||monitorRevoked.current)return;
+        if(!Array.isArray(data?.chat)||!Number.isFinite(data?.fetched_at))throw Error('snapshot');
+        failures=0;retryAt=0;setChatError('');setFastChat(data);
+      }catch{
+        if(stopped||monitorRevoked.current)return;
+        retryAt=Date.now()+reconnectDelayMs(failures++,15000);
+        setChatError('ارتباط چت قطع شده؛ در حال اتصال دوباره…');
+      }finally{window.clearTimeout(timeout);request=null}
+    };
+    void read(true);
+    const timer=window.setInterval(()=>{if(!document.hidden)void read()},1000);
+    const resume=()=>{if(!document.hidden)void read(true)};
+    document.addEventListener('visibilitychange',resume);
+    window.addEventListener('focus',resume);
+    window.addEventListener('online',resume);
+    return()=>{stopped=true;clearInterval(timer);request?.abort();
+      document.removeEventListener('visibilitychange',resume);
+      window.removeEventListener('focus',resume);
+      window.removeEventListener('online',resume)};
+  },[monitorToken]);
+
+  const dockChat = useMemo<ChatMessage[]>(() => {
+    const data=fastChat && (!dockData || fastChat.fetched_at>=Number(dockData.fetched_at||0)) ? fastChat : dockData;
+    return Array.isArray(data?.chat) ? mapMonitorChat(data.chat) : [];
+  },[dockData,fastChat]);
   // Monitor data carries no pinned message; never show the preview's pin.
   const pinnedMessage = isMonitor
     ? undefined
@@ -374,53 +442,34 @@ export function ObsMonitorDockPreview({
   const isAtPeak =
     effectivePeakViewers > 0 && headerViewers >= effectivePeakViewers && headerViewers > 0;
 
-  // Detect newly arrived chat messages to highlight & immediately scroll
+  // Compare identities, not lengths: in a full rolling window an incoming
+  // message replaces an old one without changing the array length.
   useEffect(() => {
-    if (seenMsgIdsRef.current.size === 0 && visibleChat.length > 0) {
-      for (const msg of visibleChat) seenMsgIdsRef.current.add(msg.id);
-      prevLenRef.current = visibleChat.length;
-      const el0 = feedRef.current;
-      if (el0 && autoScroll) el0.scrollTop = el0.scrollHeight;
-      return;
+    const scope=isMonitor?monitorToken:session.channel;
+    if(chatScopeRef.current!==scope){
+      chatScopeRef.current=scope;seenMsgIdsRef.current.clear();
+      setHighlightedMsgIds({});setPendingUnread(0);
     }
-    const newIds: string[] = [];
-    for (const msg of visibleChat) {
-      if (!seenMsgIdsRef.current.has(msg.id)) {
-        seenMsgIdsRef.current.add(msg.id);
-        newIds.push(msg.id);
-      }
-    }
-
-    if (newIds.length > 0) {
-      const now = Date.now();
-      setHighlightedMsgIds((prev) => {
-        const next = { ...prev };
-        for (const id of newIds) next[id] = now + 5000;
+    const seen=seenMsgIdsRef.current;
+    const first=!seen.size;
+    const newIds=visibleChat.filter(msg=>!seen.has(msg.id)).map(msg=>msg.id);
+    for(const id of newIds)seen.add(id);
+    while(seen.size>200)seen.delete(seen.values().next().value!);
+    if(!first && newIds.length){
+      const now=Date.now();
+      setHighlightedMsgIds(prev=>{
+        const next=Object.fromEntries(Object.entries(prev).filter(([,expiry])=>expiry>now));
+        for(const id of newIds)next[id]=now+5000;
         return next;
       });
-      window.setTimeout(() => {
-        const cutoff = Date.now();
-        setHighlightedMsgIds((prev) => {
-          const next: Record<string, number> = {};
-          for (const [k, exp] of Object.entries(prev)) {
-            if (exp > cutoff) next[k] = exp;
-          }
-          return next;
-        });
-      }, 5200);
+      window.clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current=window.setTimeout(()=>setHighlightedMsgIds({}),5200);
     }
-
-    const el = feedRef.current;
-    if (el) {
-      if (autoScroll) {
-        el.scrollTop = el.scrollHeight;
-        setPendingUnread(0);
-      } else if (visibleChat.length > prevLenRef.current) {
-        setPendingUnread((p) => p + (visibleChat.length - prevLenRef.current));
-      }
-    }
-    prevLenRef.current = visibleChat.length;
-  }, [autoScroll, visibleChat]);
+    const el=feedRef.current;
+    if(el && autoScroll){el.scrollTop=el.scrollHeight;setPendingUnread(0)}
+    else if(!first && newIds.length)setPendingUnread(n=>Math.min(999,n+newIds.length));
+  },[autoScroll,visibleChat,isMonitor,monitorToken,session.channel]);
+  useEffect(()=>()=>window.clearTimeout(highlightTimerRef.current),[]);
 
   // Highlight brand-new donations prominently inside the dock
   useEffect(() => {
@@ -637,7 +686,7 @@ export function ObsMonitorDockPreview({
         onScroll={handleFeedScroll}
         className="dock-feed flex-1 min-h-0 overflow-y-auto space-y-1.5 pl-0.5"
       >
-        {!visibleChat.length && (!isMonitor || dockData) &&
+        {!visibleChat.length && (!isMonitor || dockData || fastChat) &&
           <SurfaceState compact title="منتظر اولین پیام چت"/>}
         {visibleChat.map((msg) => {
           const isFresh = Boolean(highlightedMsgIds[msg.id]);
@@ -733,7 +782,7 @@ export function ObsMonitorDockPreview({
     document.addEventListener('keydown',back);
     return ()=>document.removeEventListener('keydown',back);
   },[editingHeader,emotesOpen,replyingTo,focusChat]);
-  if (isMonitor && !dockData) {
+  if (isMonitor && !dockData && !fastChat) {
     return <div className="studio-wait studio-dock dock-palette-shell" style={{...variables, colorScheme:themePalette.light ? 'light' : 'dark'} as React.CSSProperties} dir="rtl">
       <SurfaceState kind={dockError ? 'error' : 'loading'} title={dockError || 'در حال اتصال به اتاق کنترل…'}
         onAction={dockError ? loadDockData : undefined}/>
@@ -755,8 +804,10 @@ export function ObsMonitorDockPreview({
         <strong className="block text-2xl" style={{color:ink}}>{alert.title}</strong>
         <span className="text-lg">{alert.detail}</span><small className="block mt-3">بستن ×</small></button>}
       {isMonitor && dockData?.obsWarning && <div role="alert" className="dock-raised rounded-xl p-2 text-[var(--accent-ink)]">{dockData.obsWarning}</div>}
-      {isMonitor && dockError && dockData &&
-        <SurfaceState compact kind="error" title="ارتباط قطع شده؛ داده‌ها مربوط به آخرین دریافت است." onAction={loadDockData}/>}
+      {isMonitor && dockError && (dockData||fastChat) &&
+        <SurfaceState compact kind="error" title="اطلاعات استریم به‌روز نیست؛ چت اتصال جداگانه دارد." onAction={loadDockData}/>}
+      {isMonitor && chatError && fastChat &&
+        <SurfaceState compact kind="error" title={chatError}/>}
       {/* Header with Live Stream Title, Editable Category, Peak Viewers & Refresh */}
       {!editingHeader && (focusChat || effective.showHeader || effective.layout !== 'chat-only') && (
         <div className="pb-dock-strip" data-live={headerIsLive}>

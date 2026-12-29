@@ -559,7 +559,7 @@ export function createDisplay(stage, card, copy) {
         if(wake<Infinity)expiry=setTimeout(()=>stage.dispatchEvent(new Event('chat-expire')),wake+1);
         if (!messages.length) empty('منتظر نخستین پیام');
         if(!c.layout.newestFirst) messages.reverse();
-        // A whole new viewport in one frame should never sit behind departing rows.
+        // Replace a full viewport immediately.
         if (game && chatNodes.size && messages.length>1 && !messages.some(v=>chatNodes.has(v))) {
           extra.replaceChildren();
           chatNodes.clear();
@@ -824,7 +824,7 @@ export function createDisplay(stage, card, copy) {
           break;
         }
       }
-      // Legacy grid drawings remain visible until their owner clears them.
+      // Retain saved grid drawings.
       case 'W29':
         extra.classList.add('pixels');
         for (let i = 0; i < 256; i++) extra.append(node('i', o.pixels[i] === '1' ? 'lit' : ''));
@@ -913,6 +913,22 @@ export function createDisplay(stage, card, copy) {
     setTotals,
     updateTotal: (k, v) => setTotals({ ...totals, [k]: v }),
     setRecent: (items) => (recent = items),
+    syncChat(items) {
+      // Preserve arrived rows, apply authoritative deletions.
+      const current=new Map(recent.map(item=>[item.id,item])),seen=new Set();
+      const restored=[];
+      for(const item of items) {
+        if(item?.kind!=='chat'||!item.id||seen.has(item.id))continue;
+        seen.add(item.id);chatIds.add(item.id);
+        const old=current.get(item.id);
+        restored.push(old?.kind==='chat'&&old.message===item.message&&
+          JSON.stringify(old.actor)===JSON.stringify(item.actor)?old:item);
+      }
+      while(chatIds.size>160)chatIds.delete(chatIds.values().next().value);
+      recent=[...restored,...recent.filter(item=>item.kind!=='chat'&&item.source!=='test')]
+        .sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)).slice(0,30);
+    },
+    removeChat(id) {recent=recent.filter(item=>item.id!==id)},
     setTotal: (n) => (total = n),
     clearChatTest() { recent=recent.filter(item=>item.source!=='test') },
     chat(next,sequence=0) {

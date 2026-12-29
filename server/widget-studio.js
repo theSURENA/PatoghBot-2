@@ -20,7 +20,7 @@ const displayMs = 3000;
 const intervalMs = 500;
 let queue;
 const { accepts, alerts, familyOf, playbackRule } = require('../public/widget-engine/catalog.mjs');
-const { bus } = require('./widget-events');
+const { bus, makeEvent } = require('./widget-events');
 const aggregate = new Set(['W05', 'W08', 'W17', 'W21', 'W22', 'W35']);
 const queued = new Set(['W01', 'W02', 'W04']);
 const windows = new Map();
@@ -165,6 +165,25 @@ function filtered(config, event) {
   if (config.rules?.[event.kind]?.hideMessage) copy.message = '';
   return copy;
 }
+// Backfill only display-oriented chat sources, never command-driven widgets
+// or scenes (which can contain interactive command layers). The eligibility
+// marker is set at live capture, so pre-migration, pairing, privacy-mode,
+// filtered, and bot-only history is not newly exposed by a reconnect.
+function recentChat(row, config) {
+  if (!['W09','W38'].includes(row.kind) || !config.enabled) return null;
+  const {prefs,state}=require('./assistant/store').read(row.channel_id);
+  if(state.panic || prefs.privacy) return [];
+  const lifetime=Math.max(0,Math.min(600,Number(config.layout?.lifetime)||0));
+  const since=Date.now()-(lifetime || 600)*1000;
+  const rows=db.prepare(`SELECT id,username,sender_id,content,badges,created_at FROM chat_messages
+    WHERE channel_id=? AND widget_chat_public=1 AND deleted=0 AND flagged=0 AND created_at>=?
+    ORDER BY created_at DESC,rowid DESC LIMIT 100`).all(row.channel_id,since);
+  return rows.map(r=>{
+    let badges=[];
+    try{badges=JSON.parse(r.badges||'[]').map(b=>String(typeof b==='string'?b:b?.type||''));}catch{}
+    return makeEvent(row.channel_id,'chat',r.id,{uid:r.sender_id,name:r.username,message:r.content,badges},r.created_at,prefs);
+  }).filter(event=>event && accepts(row.kind,config,event)).slice(0,30).map(event=>filtered(config,event));
+}
 function duration(kind, config, event) {
   if (!event || event.source === 'test') return displayMs;
   if (kind === 'scene')
@@ -194,6 +213,7 @@ bus.on('event', (channel, event) => {
   for (const row of rows) {
     const { id, kind } = row;
     if (chat && !listeners.has(id) && !['W08', 'W11'].includes(kind)) continue;
+    if(chat && event.displayOnly && !['W09','W38'].includes(kind))continue;
     const c = kind === 'scene' ? liveConfig(row) : settings(kind, JSON.parse(row.config));
     if (!accepts(kind, c, event)) continue;
     if (chat && kind === 'W08') {
@@ -269,6 +289,14 @@ bus.on('event', (channel, event) => {
         badge(id);
       }
     } else publish(id, { type: 'activity', event: safe });
+  }
+});
+
+bus.on('chatRemoved',(channel,key)=>{
+  const event=makeEvent(channel,'chat',key);
+  for(const kind of ['W09','W38']){
+    const row=read(channel,kind);
+    if(row&&!row.deleted_at&&listeners.has(row.id)) publish(row.id,{type:'chatRemove',id:event.id});
   }
 });
 
@@ -749,11 +777,14 @@ source.get('/events', (req, res) => {
   });
   const seen = db.prepare('UPDATE widget_sources SET last_seen=? WHERE id=?');
   seen.run(Date.now(), id);
+  const currentConfig=liveConfig(row);
+  const recentMessages=recentChat(row,currentConfig);
   send(res, {
     type: 'snapshot',
     kind: row.kind,
     revision: row.revision,
-    config: liveConfig(row),
+    config: currentConfig,
+    ...(recentMessages !== null ? { chatRecent: recentMessages } : {}),
     inherited: inheritedTheme(row.channel_id),
     recent:
       feeds.has(row.kind) &&

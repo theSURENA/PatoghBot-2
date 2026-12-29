@@ -6,6 +6,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { miniAppApi } from '../api/miniapp';
 import { bindWebChannel, channelPost, patoghApi, requestApi } from '../api/client';
 import { reconnectDelayMs } from '../lib/reconnect';
+import { applyChatDelta, reconcileChat, type ChatDelta } from '../lib/chatSync';
 import { mapChat, mapCommands, mapTimers, mapDonations, mapLeaderboard, mapEvents, mapModerators, mapReports, withLiveCounters, mapWidgets, EMPTY_REPORTS, faTime } from '../api/real';
 import {
   adminApi,
@@ -206,6 +207,8 @@ interface PatoghContextValue {
   clearViewerQueue: () => void;
 
   rewardError: string;
+  rewardLoading: boolean;
+  retryRewards: () => void;
   channelRewards: ChannelPointReward[];
   addChannelReward: (reward: Omit<ChannelPointReward, 'id'>) => Promise<string>;
   updateChannelReward: (id: string, patch: Partial<Omit<ChannelPointReward, 'id'>>) => void;
@@ -414,7 +417,7 @@ function mapNotifications(data: any): AppNotification[] | undefined {
   }));
 }
 
-function getInitialPage(): AppPage {
+export function getInitialPage(): AppPage {
   if (typeof window === 'undefined') return 'landing';
   const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
   if (cleanPath === '/obs-monitor' || cleanPath === '/monitor.html') return 'obs-monitor';
@@ -494,6 +497,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [viewerQueue, setViewerQueue] = useState<ViewerQueueItem[]>(DEMO_VIEWER_QUEUE);
 
   const [rewardError, setRewardError] = useState('');
+  const [rewardLoadedScope, setRewardLoadedScope] = useState('');
+  const [rewardAttempt, setRewardAttempt] = useState(0);
+  const rewardScope = `${revision}:${session.channel}`;
+  const rewardLoading = !session.isDemo && rewardLoadedScope !== rewardScope;
+  const retryRewards = useCallback(() => {
+    setRewardLoadedScope('');
+    setRewardAttempt(n=>n+1);
+  }, []);
+
   const [channelRewards, setChannelRewards] = useState<ChannelPointReward[]>(DEMO_CHANNEL_POINTS);
   const [gifTiers, setGifTiers] = useState<GifDonationTier[]>(DEMO_GIF_DONATIONS);
 
@@ -771,6 +783,13 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }
     async function bootstrap() {
       setSessionUnavailable(false);
+      // A private OBS dock already authenticates with its monitor token.
+      // Never bootstrap a browser cookie's unrelated channel, notifications,
+      // chat socket, rewards, or 19 dashboard APIs in this standalone view.
+      if (page==='obs-monitor' && new URLSearchParams(location.search).get('token')) {
+        setHasActiveSession(false);
+        return;
+      }
       if (page==='miniapp') {
         setHasActiveSession(false);
         const init=signedLaunch();
@@ -911,12 +930,12 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           chatroomId: String(full.data?.chatroom_id || ''), telegramConnected: false, telegramHandle: '', reymitConnected: false,
           donofaConnected: !!full.data?.donofa_ready, botConnected: !!full.data?.bot_connected } as ConnectionStatus));
 
-        const [dashRes, cockRes, cmdRes, timerRes, modRes, setupRes, notifRes, histRes, widRes, cpRes, gifRes, songRes, repRes, tgRes, donRes, rewRes, rafRes, monRes, ovlRes] =
+        const [dashRes, cockRes, cmdRes, timerRes, modRes, setupRes, notifRes, histRes, widRes, gifRes, songRes, repRes, tgRes, donRes, rewRes, rafRes, monRes, ovlRes] =
           await Promise.all([
             patoghApi.getDashboard(), patoghApi.getCockpit(), patoghApi.getCommands(),
             patoghApi.getTimers(), patoghApi.getModerators(), patoghApi.getSetup(),
             patoghApi.getNotifications(), patoghApi.getHistory(), patoghApi.getWidgets(),
-            patoghApi.getChannelPoints(), patoghApi.getDonationGif(), patoghApi.getSongs(), patoghApi.getReports(), patoghApi.getTelegram(), patoghApi.getDonations(), patoghApi.getRewards(), patoghApi.getRaffles(), patoghApi.getMonitorToken(), patoghApi.getOverlayToken(),
+            patoghApi.getDonationGif(), patoghApi.getSongs(), patoghApi.getReports(), patoghApi.getTelegram(), patoghApi.getDonations(), patoghApi.getRewards(), patoghApi.getRaffles(), patoghApi.getMonitorToken(), patoghApi.getOverlayToken(),
           ]);
         if (cancelled) return;
         const dash: any = dashRes.data; const cock: any = cockRes.data;
@@ -964,15 +983,6 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           id: String(h.id), actor: h.actor || '', actorRole: h.actor_role || h.role || 'streamer',
           action: h.details || h.action || '', timestamp: h.created_at ? faTime(h.created_at) : '' })));
         if (widRes.data?.widgets) setWidgets(mapWidgets(widRes.data.widgets));
-        setRewardError(cpRes.error || cpRes.data?.error || cpRes.data?.guidance || '');
-        const rewards = cpRes.data?.rewards || cpRes.data?.items || [];
-        if (Array.isArray(rewards)) setChannelRewards(rewards.map((r: any) => ({
-          id: String(r.id), title: r.title || '', iconKey: (['flame', 'music', 'sparkles', 'mic', 'zap'].includes(r.icon_key) ? r.icon_key : 'sparkles'), cost: r.cost || 0,
-          cooldownSec: r.cooldown_sec || 0, enabled: r.enabled !== false,
-          description: r.description || '', canManage: r.can_manage ?? null, migratedToId: r.migrated_to_id ?? null,
-          actionTrigger: cpRes.data?.actions?.[String(r.id)]?.trigger || 'arrival',
-          actionGapMs: cpRes.data?.actions?.[String(r.id)]?.gap_ms ?? 800,
-          steps: serverStepsToSpa(cpRes.data?.actions?.[String(r.id)]) })));
         const rules = gifRes.data?.rules || gifRes.data?.items || [];
         if (Array.isArray(rules)) setGifTiers(rules.map(gifFromServer));
         const songs = songRes.data;
@@ -1015,6 +1025,31 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     };
   }, [revision]);
 
+  // Kick rewards may require a slow external API. They belong only to
+  // Channel Points; fetching them on every dashboard startup blocks even
+  // unrelated chat/dock navigation. Scope the result to this session.
+  useEffect(() => {
+    if (page !== 'channel-points' || loadingSession || session.isDemo || !session.authenticated ||
+        rewardLoadedScope === rewardScope) return;
+    let cancelled = false;
+    setRewardError('');
+    void patoghApi.getChannelPoints().then(cpRes => {
+      if (cancelled) return;
+        setRewardError(cpRes.error || cpRes.data?.error || cpRes.data?.guidance || '');
+        const rewards = cpRes.data?.rewards || cpRes.data?.items || [];
+        if (Array.isArray(rewards)) setChannelRewards(rewards.map((r: any) => ({
+          id: String(r.id), title: r.title || '', iconKey: (['flame', 'music', 'sparkles', 'mic', 'zap'].includes(r.icon_key) ? r.icon_key : 'sparkles'), cost: r.cost || 0,
+          cooldownSec: r.cooldown_sec || 0, enabled: r.enabled !== false,
+          description: r.description || '', canManage: r.can_manage ?? null, migratedToId: r.migrated_to_id ?? null,
+          actionTrigger: cpRes.data?.actions?.[String(r.id)]?.trigger || 'arrival',
+          actionGapMs: cpRes.data?.actions?.[String(r.id)]?.gap_ms ?? 800,
+          steps: serverStepsToSpa(cpRes.data?.actions?.[String(r.id)]) })));
+      setRewardLoadedScope(rewardScope);
+    });
+    return () => { cancelled = true; };
+  },[page,loadingSession,session.isDemo,session.authenticated,rewardScope,rewardLoadedScope,rewardAttempt]);
+
+  const pendingChat = useRef<{ channel: string; deltas: ChatDelta[] }>({channel:'',deltas:[]});
   const applyMiniAppStatus = useCallback((data: any) => {
     if (data.telegram_preferences && miniSession.channel && data.channel?.id===miniSession.channel) {
       setTelegramConfig(prev=>({...prev,...data.telegram_preferences}));
@@ -1069,7 +1104,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     if (data.chat) {
       const rows = data.pinned && !data.chat.some((m: any) => m.id === data.pinned.id)
         ? [data.pinned, ...data.chat] : data.chat;
-      setChatMessages(mapChat(rows));
+      const pending=pendingChat.current.channel===data.channel?.slug ? pendingChat.current.deltas : [];
+      setChatMessages(reconcileChat(mapChat(rows), Number(data.chat_snapshot_at), pending));
+      if(Number.isFinite(data.chat_snapshot_at) && pendingChat.current.channel===data.channel?.slug)
+        pendingChat.current.deltas=pending.filter(delta=>delta.at>=data.chat_snapshot_at);
     }
     if (data.donations) {
       const start=status.is_live ? status.started_at : null;
@@ -1088,6 +1126,13 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loadingSession || session.isDemo || !session.authenticated) return;
     let stopped = false;
+    pendingChat.current={channel:session.channel,deltas:[]};
+    const receiveChat=(delta:ChatDelta)=>{
+      const pending=pendingChat.current;
+      if(stopped || pending.channel!==session.channel)return;
+      pending.deltas=[...pending.deltas.slice(-499),delta];
+      setChatMessages(prev=>applyChatDelta(prev,delta));
+    };
     let refreshTimer: number | undefined;
     const tgInit = (window as any).Telegram?.WebApp?.initData;
     let refreshInFlight = false;
@@ -1168,6 +1213,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       } catch { scheduleWsReconnect(); return; }
       ws = socket;
       socket.onopen = () => {
+        if(stopped || ws!==socket)return;
         wsFailures = 0;
         wsLastFrameAt = Date.now();
         clearWsTimers();
@@ -1187,13 +1233,17 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         refreshSoon();
       };
       socket.onmessage = (ev) => {
+        if(stopped || ws!==socket)return;
         wsLastFrameAt = Date.now();
         try {
           const msg = JSON.parse(String(ev.data || '{}'));
           if (msg.type === 'pong') return;
           if (msg.type === 'chat' && msg.data?.id && !document.hidden) {
             const incoming = mapChat([msg.data])[0];
-            setChatMessages(prev => prev.some(m => m.id === incoming.id) ? prev : [...prev.slice(-149), incoming]);
+            receiveChat({ at:Number(msg.at)||Date.now(), message:incoming });
+            refreshSoon();
+          } else if(msg.type==='chat_update' && msg.data?.id && !document.hidden) {
+            receiveChat({ at:Number(msg.at)||Date.now(),id:String(msg.data.id),deleted:msg.data.deleted===true,pinned:typeof msg.data.pinned==='boolean'?msg.data.pinned:undefined });
             refreshSoon();
           } else if (msg.type === 'viewers' && typeof msg.data?.viewers === 'number') {
             setStreamMeta(prev => ({ ...prev, viewers: msg.data.viewers }));
@@ -1204,8 +1254,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         } catch { /* ignore malformed frames */ }
       };
       socket.onclose = () => {
+        if(stopped || ws!==socket)return;
         clearWsTimers();
-        if (ws === socket) ws = null;
+        ws = null;
         scheduleWsReconnect();
       };
       socket.onerror = () => { try { socket.close(); } catch { /* noop */ } };
@@ -1217,6 +1268,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       if (!ws || ws.readyState === WebSocket.CLOSED || ws.readyState === WebSocket.CLOSING) {
         wsFailures = 0;
         window.clearTimeout(wsRetry); wsRetry = undefined;
+        clearWsTimers();
         ws = null;
         connectWs();
       } else if (ws.readyState === WebSocket.OPEN && Date.now() - wsLastFrameAt > 40_000) {
@@ -1237,7 +1289,10 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('focus', onVis);
       window.removeEventListener('online', onOnline);
-      try { ws?.close(); } catch { /* noop */ }
+      const last=ws;
+      ws=null;
+      if(last)last.onopen=last.onmessage=last.onclose=last.onerror=null;
+      try { last?.close(); } catch { /* noop */ }
     };
   }, [loadingSession, session.isDemo, session.authenticated, session.channel, applyMiniAppStatus]);
 
@@ -2246,8 +2301,12 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   }, [session.isDemo, showToast]);
 
   useEffect(() => {
-    if (!nowPlaying || !songPlaying || nowPlayingDurationSec <= 0) return;
+    // The preview clock is not the real SongPlayer. Don't wake the whole
+    // context each second on public pages or token-only browser docks.
+    if (!session.isDemo || !hasActiveSession || page !== 'songs' ||
+        !nowPlaying || !songPlaying || nowPlayingDurationSec <= 0) return;
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       setSongElapsedSec((prev) => {
         if (prev + 1 >= nowPlayingDurationSec) {
           window.setTimeout(() => {
@@ -2264,7 +2323,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [nowPlaying, nowPlayingDurationSec, songPlaying]);
+  }, [nowPlaying, nowPlayingDurationSec, songPlaying, session.isDemo, hasActiveSession, page]);
 
   const seekSong = useCallback(
     (sec: number) => {
@@ -3355,7 +3414,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       addViewerToQueue,
       pickNextViewerFromQueue,
       clearViewerQueue,
-      rewardError, channelRewards,
+      rewardError, rewardLoading, retryRewards, channelRewards,
       addChannelReward,
       updateChannelReward,
       deleteChannelReward,
@@ -3498,7 +3557,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       backendReachable,
       bugReports,
       builtinCommands,
-      rewardError, channelRewards,
+      rewardError, rewardLoading, retryRewards, channelRewards,
       chatMessages,
       claimAdminKey,
       clearRaffleHistory,

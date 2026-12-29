@@ -1777,3 +1777,81 @@ test('music playback by title survives navigation and a saved playlist survives 
 });
 require('./assistant-browser.cjs');
 require('./raid-browser.cjs');
+require('./performance-browser.cjs');
+
+test('control room websocket and private dock poll keep receiving chat during a slow snapshot', {timeout:30000}, async t=>{
+  const id=18901, other=18902;
+  const channels=require('../server/channels');
+  for(const n of [id,other]) {
+    db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)').run(n,'fixture-chat-'+n,'fixture-chat-'+n,'fixture',Date.now());
+    channels.updateSettings(n,{bot_mod_status:'verified'});
+  }
+  const monitor=require('../server/monitor'),token=monitor.rotate(id);
+  const app=express(), appDir=process.env.PB_CHAT_APP_DIR||'public/app';
+  app.use('/app',express.static(appDir));
+  app.get('/monitor.html',(_,res)=>res.sendFile(require('node:path').resolve(appDir,'index.html')));
+  // Delay unrelated dock metadata (simulates a slow provider/emote service).
+  // The actual authenticated /monitor/chat handler must still return chats.
+  app.get('/api/monitor/chat',monitor.chatHandler);
+  app.get('/api/monitor/data',(_,res)=>{const timer=setTimeout(()=>res.status(503).end(),9000);res.on('close',()=>clearTimeout(timer));});
+  let hold=false,resolveHeld;
+  const held=new Promise(resolve=>{resolveHeld=resolve});
+  app.get('/api/cockpit',(req,res,next)=>{
+    if(!hold)return next();
+    hold=false;
+    const json=res.json.bind(res);
+    res.json=payload=>{resolveHeld(()=>{if(!res.destroyed)json(payload)});return res;};
+    next();
+  });
+  app.use('/api',(req,res,next)=>{
+    if(['/me','/cockpit'].includes(req.path))return next();
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  app.use((err,req,res,next)=>res.status(err.httpStatus||500).json({message:err.message}));
+  const server=app.listen(0,'127.0.0.1');
+  require('../server/realtime').attach(server);
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:850}});
+  const dock=await browser.newPage({viewport:{width:500,height:850}});
+  for(const p of [page,dock]){
+    p.setDefaultTimeout(7500);
+    await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  }
+  const errors=[];
+  for(const p of [page,dock])p.on('pageerror',e=>errors.push(e.message));
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await page.goto(origin+'/app/#/cockpit');
+  await page.locator('.studio-chat').waitFor();
+  await dock.goto(origin+'/monitor.html?token='+token);
+  await dock.locator('.dock-chat').waitFor();
+  // Ensure an actual poll response was captured before the next message,
+  // then leave its stale snapshot waiting while WS pushes new chat.
+  hold=true;
+  const release=await Promise.race([held,new Promise((_,reject)=>setTimeout(()=>reject(Error('cockpit refresh not observed')),7500))]);
+  const post=async(channel,message,text)=>require('../server/webhooks').onChat(channels.getChannel(channel),{
+    message_id:message,content:text,created_at:new Date().toISOString(),
+    sender:{user_id:channel+10000,username:'fixture_viewer',identity:{badges:[]}},
+  });
+  try {
+    await post(other,'browser-other-chat','other channel marker');
+    await post(id,'browser-visible-chat','پیام آزمایشی مشترک');
+    await post(id,'browser-visible-chat','پیام آزمایشی مشترک');
+    await page.getByText('پیام آزمایشی مشترک',{exact:true}).waitFor();
+    await dock.getByText('پیام آزمایشی مشترک',{exact:true}).waitFor();
+    assert.equal(await page.getByText('پیام آزمایشی مشترک',{exact:true}).count(),1);
+    assert.equal(await dock.getByText('پیام آزمایشی مشترک',{exact:true}).count(),1);
+    assert.equal(await page.getByText('other channel marker',{exact:true}).count(),0);
+    assert.equal(await dock.getByText('other channel marker',{exact:true}).count(),0);
+  }finally{release()}
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByText('پیام آزمایشی مشترک',{exact:true}).count(),1);
+  monitor.rotate(id);
+  await dock.getByText('این لینک داک معتبر نیست یا چرخانده شده است؛ لینک تازه را از بخش داک کپی کنید.',{exact:true}).waitFor();
+  assert.equal(await dock.getByText('پیام آزمایشی مشترک',{exact:true}).count(),0);
+  assert.deepEqual(errors,[]);
+  await page.close();await dock.close();
+});

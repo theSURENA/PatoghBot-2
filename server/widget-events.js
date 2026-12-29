@@ -8,9 +8,8 @@ const clean = (text, n) =>
   String(text || '')
     .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, ' ')
     .slice(0, n);
-function capture(channel, type, key, data = {}, at = Date.now()) {
-  const assistant=require('./assistant/store'),{prefs,state}=assistant.read(channel);
-  if(state.panic)return;
+function makeEvent(channel, type, key, data = {}, at = Date.now(), prefs = {}) {
+  const assistant=require('./assistant/store');
   if(prefs.privacy)data={...data,message:assistant.clean(data.message),name:assistant.clean(data.name)};
   const amount = Math.max(0, Number(data.amount) || 0);
   const kind = type === 'gift' && amount > 1 ? 'giftsub_bulk' : aliases[type] || type;
@@ -22,6 +21,7 @@ function capture(channel, type, key, data = {}, at = Date.now()) {
       .update(JSON.stringify([channel, data.provider, type, key]))
       .digest('hex'),
     kind,
+    ...(data.displayOnly?{displayOnly:true}:{}),
     source: finance ? 'finance' : 'platform',
     at: new Date(at).toISOString(),
     actor: { displayName: clean(data.name, 42) || 'ناشناس' },
@@ -43,10 +43,26 @@ function capture(channel, type, key, data = {}, at = Date.now()) {
   }
   if (Number.isSafeInteger(data.tier) && data.tier > 0) event.actor.tier = data.tier;
   if (finance) event.amount = { value: amount, currency: 'IRT' };
+  return event;
+}
+function capture(channel,type,key,data={},at=Date.now()) {
+  const {prefs,state}=require('./assistant/store').read(channel);
+  if(type==='chat' && (state.panic||prefs.privacy))require('./db').prepare(
+    'UPDATE chat_messages SET widget_chat_public=-1 WHERE channel_id=? AND id=?',
+  ).run(channel,key);
+  if(state.panic)return;
+  const event=makeEvent(channel,type,key,data,at,prefs);
+  if(!event)return;
+  // Only a chat event that passed the live widget gates is eligible for
+  // reconnect history. Already-paired/private/flagged rows remain ineligible;
+  // do not duplicate or newly retain chat content beyond the existing table.
+  if(type==='chat' && !prefs.privacy) require('./db').prepare(
+    'UPDATE chat_messages SET widget_chat_public=1 WHERE channel_id=? AND id=? AND deleted=0 AND flagged=0',
+  ).run(channel,key);
   try {
     bus.emit('event', channel, event);
   } catch {
     console.warn('[widgets] دریافت رویداد ناموفق بود');
   }
 }
-module.exports = { bus, capture };
+module.exports = { bus, capture, makeEvent };

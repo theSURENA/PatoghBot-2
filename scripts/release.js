@@ -1,5 +1,6 @@
 // Rebuild into a fresh directory so verification cannot overwrite committed files.
 // Keep older hashed assets available for users with an open browser tab.
+// Review and prune only through npm run release:prune (full Git history).
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

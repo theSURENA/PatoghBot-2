@@ -1,5 +1,4 @@
-// Shared by the overlay, the editor preview and the server. Never use the
-// browser's local zone: OBS and the dashboard may run on different devices.
+// Shared overlay/editor/server formatting: fix Tehran time regardless of device.
 export const TEHRAN = 'Asia/Tehran';
 const persian = '۰۱۲۳۴۵۶۷۸۹';
 const latin = '0123456789';

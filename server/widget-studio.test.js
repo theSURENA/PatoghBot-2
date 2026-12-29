@@ -693,3 +693,50 @@ test('gallery save → reload → browser source snapshot retains its URL and is
     assert.equal(snapshot.config.options.count,650000);
   }
 });
+
+test('chat reaches cockpit snapshot, private dock and widget SSE; reconnect restores eligible messages only', async t=>{
+  const {client,events,origin}=await fixture(t);
+  const a=channel('fixture_chat_a'),b=channel('fixture_chat_b');
+  const owner=client(a,'owner','W09'),other=client(b,'owner','W09');
+  await owner('/open',{});await other('/open',{});
+  const aLink=(await owner('/link',{})).url,bLink=(await other('/link',{})).url;
+  const stream=await events(aLink);
+  const start=await stream('snapshot');
+  assert.deepEqual(start.chatRecent,[]);
+  const hooks=require('./webhooks'),{getChannel}=require('./channels');
+  const monitor=require('./monitor'),aToken=monitor.rotate(a),bToken=monitor.rotate(b);
+  const post=async (id,msg,content='message fixture',badge=[])=>hooks.onChat(getChannel(id),{
+    message_id:msg,content,created_at:new Date().toISOString(),
+    sender:{user_id:id+9000,username:'viewer_fixture',identity:{badges:badge}},
+  });
+  await post(a,'audit-visible','visible marker');
+  const push=await stream('activity');
+  assert.equal(push.event.message,'visible marker');
+  await post(a,'audit-visible','visible marker');
+  await post(b,'audit-private-b','other marker');
+  // Simulate arrival while the OBS source is disconnected, then reconnect.
+  await post(a,'audit-missed','missed marker');
+  const pair=require('./mod-pair-code').createModPairCode(a);
+  await post(a,'audit-pair',pair.code,['moderator'].map(type=>({type})));
+  db.prepare('UPDATE chat_messages SET deleted=1 WHERE channel_id=? AND id=?').run(a,'audit-visible');
+  require('./realtime').publish(a,'chat_update',{id:'audit-visible',deleted:true});
+  assert.equal((await stream('chatRemove')).id,push.event.id);
+  const reconnect=await events(aLink);
+  const snap=await reconnect('snapshot');
+  assert.deepEqual(snap.chatRecent.map(e=>e.message),['missed marker']);
+  assert.doesNotMatch(JSON.stringify(snap.chatRecent),/other marker/);
+  const foreign=await events(bLink);
+  assert.deepEqual((await foreign('snapshot')).chatRecent.map(e=>e.message),['other marker']);
+  const dock=monitor.chatData(aToken);
+  assert.ok(dock.chat.some(m=>m.id==='audit-missed'));
+  assert.ok(!dock.chat.some(m=>m.id==='audit-visible'||m.id==='audit-private-b'));
+  assert.deepEqual(monitor.chatData(bToken).chat.map(m=>m.id),['audit-private-b']);
+  monitor.rotate(a);
+  assert.equal(monitor.chatData(aToken),null);
+  const r=await fetch(origin+'/api/cockpit',{headers:{Cookie:'pb_session='+session.createSession(a)}});
+  assert.equal(r.status,200);
+  const cockpit=await r.json();
+  assert.ok(Number.isFinite(cockpit.chat_snapshot_at));
+  assert.ok(cockpit.chat.some(m=>m.id==='audit-missed'));
+  assert.ok(!cockpit.chat.some(m=>m.id==='audit-private-b'||m.id==='audit-visible'));
+});

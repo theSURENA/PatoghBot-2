@@ -502,8 +502,8 @@ function historyEvents(channelId, row) {
   const channel = channelInfo(channelId);
   const out = [];
   if (row.type === 'chat') {
-    const rows = db.prepare(`SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0
-      ORDER BY created_at DESC LIMIT 20`).all(channelId).reverse();
+    const rows = db.prepare(`SELECT * FROM chat_messages WHERE channel_id = ? AND deleted = 0 AND flagged=0 AND widget_chat_public>=0
+      ORDER BY created_at DESC,rowid DESC LIMIT 20`).all(channelId).reverse();
     for (const r of rows) out.push(...mapChatRow(channel, r).slice(0, 1));
   } else if (row.type === 'activity-feed' || row.type === 'event-labels') {
     const rows = db.prepare(`SELECT * FROM events WHERE channel_id = ? AND type IN ('follow', 'sub', 'renew', 'gift', 'raid', 'kicks')
@@ -619,6 +619,7 @@ async function collectRenderEvents(token, type, cursorRaw) {
   } else {
     const evRows = streams.has('events')
       ? db.prepare('SELECT * FROM events WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, cursor.e) : [];
+    if (evRows.length === 50) maxima.e = evRows.at(-1).id;
     for (const r of evRows) {
       if (r.created_at < freshSince) continue;
       const e = mapEventRow(channel, r);
@@ -626,22 +627,26 @@ async function collectRenderEvents(token, type, cursorRaw) {
     }
     const donRows = streams.has('donations')
       ? db.prepare('SELECT * FROM donations WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, cursor.d) : [];
+    if (donRows.length === 50) maxima.d = donRows.at(-1).id;
     for (const r of donRows) {
       // Backfilled old donations must never pop as new (overlay rule).
       if (!r.time_known || r.created_at < freshSince) continue;
       events.push(mapDonationRow(channel, r));
     }
     const chatRows = streams.has('chat')
-      ? db.prepare('SELECT rowid AS _rowid, * FROM chat_messages WHERE channel_id = ? AND rowid > ? AND deleted = 0 ORDER BY rowid LIMIT 50').all(channelId, cursor.c) : [];
+      ? db.prepare('SELECT rowid AS _rowid, * FROM chat_messages WHERE channel_id = ? AND rowid > ? AND deleted = 0 AND flagged=0 AND widget_chat_public>=0 ORDER BY rowid LIMIT 50').all(channelId, cursor.c) : [];
+    if (chatRows.length === 50) maxima.c = chatRows.at(-1)._rowid;
     for (const r of chatRows) events.push(...mapChatRow(channel, r));
     const redRows = streams.has('redeems')
       ? db.prepare('SELECT * FROM channel_point_redemptions WHERE channel_id = ? AND id > ? ORDER BY id LIMIT 50').all(channelId, cursor.r) : [];
+    if (redRows.length === 50) maxima.r = redRows.at(-1).id;
     for (const r of redRows) {
       if (r.redeemed_at < freshSince) continue;
       events.push(mapRedeemRow(channel, r));
     }
     const testRows = db.prepare(`SELECT * FROM widget_test_events WHERE channel_id = ? AND id > ?
       AND (widget_id IS NULL OR widget_id = ?) ORDER BY id LIMIT 20`).all(channelId, cursor.t, row.id);
+    if (testRows.length === 20) maxima.t = testRows.at(-1).id;
     for (const r of testRows) {
       try { events.push(JSON.parse(r.event_json)); } catch { /* skip corrupt test row */ }
     }
@@ -691,7 +696,7 @@ async function renderEvents(token, type, cursorRaw, waitMs = 0) {
     if (!first || !waiter || !first.enabled || first.events.length > 0) return first;
     await waiter.promise;
     const second = await collectRenderEvents(token, type, cursorRaw);
-    return second || first;
+    return second;
   } finally {
     if (waiter) waiter.cancel();
   }

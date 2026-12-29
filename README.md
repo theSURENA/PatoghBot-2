@@ -27,7 +27,32 @@ npm run build:app           # build the SPA (vite, root vite.config.ts)
 npm --prefix app-src run lint
 npm --prefix app-src test
 npm run release:check       # release gate
+npm run release:prune       # full-history dry run for obsolete hashed assets
 ```
+
+## Compiled asset retention
+
+A release build keeps earlier immutable, hashed chunks so a streamer with
+an open dashboard or OBS dock can continue loading lazy modules across
+updates. This is separate from network page-load optimization: older chunks
+are not downloaded by the current page.
+
+Periodically, on a full-history development checkout (not the running VPS),
+use `npm run release:prune` to review the proposed cleanup, then
+`npm run release:prune -- --write` if appropriate. It follows current and
+historical HTML entry points, transitive module/preload/CSS references and
+stable public references. Keep current output, all release generations for
+at least 30 days, at least the 12 most recent distinct generations per bundle
+and the preceding boundary release. Tracked, never-referenced intermediate
+hashed JS/CSS may be removed after a three-day grace period. Untracked
+or modified files are protected; shallow Git history aborts pruning.
+Browser tabs not refreshed for more than this retention window may need
+a reload; stable OBS, widget and overlay URLs remain unchanged.
+
+Review the deletion diff, run `npm run release:check` and the test suite,
+then commit the cleanup with the normal release/CI workflow. Do not remove
+HTML, fonts, media, tokenized routes, uploads, data, or handwritten legacy
+scripts from the deployed site. The cleanup does not rewrite Git history.
 
 ## Deploy
 

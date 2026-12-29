@@ -36,8 +36,7 @@ let config,
 let reduced = false;
 const invalid = 'لینک این ویجت باطل شده است. از داشبورد لینک جدید را کپی کنید.';
 
-// A four-percent highlight needs only two opacity steps each way.
-// Avoid keeping Chromium compositing at the monitor refresh rate while idle.
+// Idle highlight: two opacity steps.
 let pulse;
 function updatePulse() {
   clearInterval(pulse);
@@ -67,7 +66,7 @@ function fit() {
   const scale = Math.min(innerWidth / width, innerHeight / height);
   stage.style.transform =
     'translate(-50%,-50%) scale(' + scale + ') translate(' + offsetX + 'px,' + offsetY + 'px)';
-  // Fit the resting layout, not a crest or a wave still moving into frame.
+  // Measure the resting layout.
   const measuring=isChat()||kind==='W01' && stage.dataset.game;
   if (measuring) stage.dataset.measuring='true';
   for (let size = textSize; size >= 10; size -= 2) {
@@ -75,7 +74,7 @@ function fit() {
     if (isChat() && size<=18) break;
     if (card.scrollHeight <= card.clientHeight + 1 && card.scrollWidth <= card.clientWidth + 1) break;
   }
-  // With a tall queue, keep whole newest messages instead of clipping the newest line.
+  // Keep newest rows whole.
   if (kind==='W09'||kind==='W38') {
     const list=card.querySelector('.visual');
     while(list.childElementCount>1 && card.scrollHeight>card.clientHeight+1)
@@ -203,7 +202,7 @@ function apply(input, enter) {
     pad: c.padding + 'px',
   }))
     stage.style.setProperty('--' + key, value);
-  // Preview and live links use exactly the same document and style values.
+  // Shared preview/live renderer.
   const grad = (v) => v?.enabled && isHexColor(v.from) && isHexColor(v.to)
     ? 'linear-gradient('+(Number(v.angle)||0)+'deg,'+v.from+','+v.to+')' : '';
   const f = c.frame, t=c.typography, layout=c.layout;
@@ -334,7 +333,7 @@ window.addEventListener('resize', fit);
 document.fonts.ready.then(fit);
 
 if (demo) {
-  // A demo never opens a source connection or accepts messages from another tab.
+  // Demo stays local.
   addEventListener('message', ({ origin, source, data }) => {
     if (origin !== location.origin || source !== parent || !registry.has(data?.kind)) return;
     if (
@@ -400,8 +399,7 @@ if (demo) {
     }
   });
 } else {
-  // OBS can replace only the fragment without navigating away. Discard all
-  // previous stream state before authenticating a different source.
+  // Fragment changes discard the previous source state.
   addEventListener('hashchange', () => location.reload());
   const token = location.hash.slice(1);
   const headers = { Authorization: 'Bearer ' + token };
@@ -435,7 +433,8 @@ if (demo) {
       display.setTotal(data.total || 0);
       display.setState(data.interaction);
       display.setTotals(data.totals || {});
-      if (Array.isArray(data.recent) && !(resumed && isChat())) display.setRecent(data.recent);
+      if (Array.isArray(data.chatRecent) && isChat()) display.syncChat(data.chatRecent);
+      else if (Array.isArray(data.recent) && !(resumed && isChat())) display.setRecent(data.recent);
       apply(data.config, !resumed);
     } else if (data.type === 'patch' && data.revision === revision + 1) {
       revision = data.revision;
@@ -456,6 +455,9 @@ if (demo) {
       display.updateTotal(data.kind, data.value);
     } else if (data.type === 'activity') {
       play(data.event);
+    } else if(data.type==='chatRemove' && isChat()) {
+      display.removeChat(data.id);
+      paint();
     } else if (data.type === 'total') {
       display.setTotal(data.value);
       paint();
@@ -549,7 +551,7 @@ if (demo) {
     pause();
     error='شبکه قطع است. منتظر اتصال…';
     showStatus();
-    // Embedded sources may never dispatch online. Keep a bounded fallback.
+    // Embedded online fallback.
     retry=setTimeout(connect,3000);
   });
   addEventListener('online',()=>{attempt=0;connect()});

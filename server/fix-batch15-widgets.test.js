@@ -241,3 +241,20 @@ test('widgets: routes + shell wiring (static)', () => {
   assert.ok(dash.includes('href="/widgets">ویجت‌ها</a>'), 'dashboard nav');
   assert.ok(!dash.includes('id="overlays"'), 'batch18: OBS alerts section removed, widgets replace it');
 });
+
+test('legacy chat cursor drains a burst across three batches without jumping over committed rows', async()=>{
+  const widget=widgets.create(A,cfg('chat','burst'));
+  const initial=await widgets.renderEvents(widget.token,'chat','');
+  for(let n=0;n<122;n++)db.prepare('INSERT INTO chat_messages (id,channel_id,sender_id,username,content,created_at) VALUES (?,?,?,?,?,?)')
+    .run('burst-'+n,A,31,'fixture','رویداد '+n,Date.now());
+  const ids=[];
+  let cursor=initial.cursor;
+  for(let n=0;n<3;n++){
+    const next=await widgets.renderEvents(widget.token,'chat',cursor);
+    ids.push(...next.events.filter(e=>e.type==='chat_message').map(e=>e.data.id));
+    cursor=next.cursor;
+  }
+  assert.equal(ids.length,122);
+  assert.equal(new Set(ids).size,122);
+  assert.deepEqual((await widgets.renderEvents(widget.token,'chat',cursor)).events.filter(e=>e.type==='chat_message'),[]);
+});
