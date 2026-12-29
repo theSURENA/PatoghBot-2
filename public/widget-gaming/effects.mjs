@@ -21,7 +21,12 @@ export function setup(stage,c,design) {
   stage.dataset.power=['clean','cinematic','low','static'].includes(l.intensity)?l.intensity:'standard';
   stage.dataset.plain=l.noBubble?'true':'false';
   const set=(k,v)=>stage.style.setProperty('--'+k,v);
-  for(const name of ['nameColor','badgeColor'])set(name,/^#[a-f0-9]{6}$/i.test(l[name])?l[name]:'');
+  for(const name of ['nameColor','badgeColor']){
+    const valid=/^#[a-f0-9]{6}$/i.test(l[name]);
+    set(name,valid?l[name]:'');
+    if(valid)stage.dataset[name]='true';
+    else delete stage.dataset[name];
+  }
   set('chat-gap',Number.isFinite(l.chatGap)?Math.min(32,Math.max(0,l.chatGap))+'px':'');
   set('chat-ms',Math.min(320,Math.max(150,240/c.animSpeed))+'ms');
   set('alert-ms',Math.min(600,Math.max(250,420/c.animSpeed))+'ms');

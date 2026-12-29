@@ -74,9 +74,14 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
   const bgGrad = c.backgroundGradient || { enabled: false, angle: 135, from: colors.background, to: colors.secondary };
   const progGrad = c.progressGradient || { enabled: false, angle: 90, from: colors.accent, to: colors.secondary };
 
-  const widgetModels = c.theme.startsWith('art-')?[]:modelsFor(widget.id);
+  const widgetModels = c.theme.startsWith('art-')||widget.id.startsWith('W05')||['W09','W38'].includes(widget.id)?[]:modelsFor(widget.id);
+  const meterWidget = widget.id.startsWith('W05')||['W19','W22'].includes(widget.id);
+  const roles = COLOR_ROLES.filter(([key]) =>
+    ['background','text','accent'].includes(key) ||
+    (key==='secondary'&&(c.theme.startsWith('art-')||c.theme.startsWith('studio-'))) ||
+    (key==='progress'&&meterWidget&&!progGrad.enabled) ||
+    (key==='glow'&&!!typography.glow));
   const bgContrast = contrastRatio(colors.background, colors.text);
-  const accentContrast = contrastRatio(colors.accent, colors.onAccent);
   const num = (v: number) => digits(String(v), c.numerals);
 
   const updateColors = (patch: Partial<typeof colors>) => {
@@ -86,6 +91,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
       bgColor: next.background,
       textColor: next.text,
       accent: next.accent,
+      ...(patch.glow&&typography.glow?{typography:{...typography,glow:{...typography.glow,color:patch.glow}}}:{}),
     });
   };
 
@@ -244,13 +250,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
             >
               قرینه‌سازی جهت (Flip)
             </button>
-            <button
-              type="button"
-              className="ws-link"
-              onClick={() => edit({ layout: { ...layout, model: '' } })}
-            >
-              بازگشت به پیش‌فرض
-            </button>
+
           </div>
         </div>
       </details>
@@ -396,8 +396,8 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
       {/* ===== ۵. رنگ‌ها، گرادیان و کنتراست ===== */}
       <details className="ws-acc">
         <summary>
-          رنگ‌ها و گرادیان (۱۱ نقش)
-          {(bgContrast < 4.5 || accentContrast < 4.5) && (
+          رنگ‌ها و گرادیان
+          {(bgContrast < 4.5) && (
             <span className="ws-warn-dot" title="کنتراست یکی از جفت‌های رنگ پایین است">
               <AlertTriangle size={13} />
             </span>
@@ -408,12 +408,9 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
             <span className={bgContrast < 4.5 ? 'is-low' : 'is-ok'}>
               متن/زمینه: {num(bgContrast)}:۱
             </span>
-            <span className={accentContrast < 4.5 ? 'is-low' : 'is-ok'}>
-              روی تأکید: {num(accentContrast)}:۱
-            </span>
           </div>
           <div className="ws-color-grid">
-            {COLOR_ROLES.map(([key, label]) => (
+            {roles.map(([key, label]) => (
               <label key={key} className="ws-color-cell">
                 <span>{label}</span>
                 <input
@@ -456,6 +453,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
                 <label>پایان <input type="color" value={bgGrad.to} onChange={(e) => edit({ backgroundGradient: { ...bgGrad, to: e.target.value } })} /></label>
               </div>
             )}
+            {meterWidget&&<>
             <button
               type="button"
               className="ws-chip"
@@ -469,7 +467,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
                 <label>شروع <input type="color" value={progGrad.from} onChange={(e) => edit({ progressGradient: { ...progGrad, from: e.target.value } })} /></label>
                 <label>پایان <input type="color" value={progGrad.to} onChange={(e) => edit({ progressGradient: { ...progGrad, to: e.target.value } })} /></label>
               </div>
-            )}
+            )}</>}
           </div>
         </div>
       </details>
@@ -604,7 +602,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
               />
             </label>
           </div>
-          <label>
+          {!c.theme.startsWith('art-')&&<label>
             برش هندسی گوشه ({num(shape.clip)}px)
             <input
               type="range"
@@ -613,7 +611,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
               value={shape.clip}
               onChange={(e) => edit({ shape: { ...shape, clip: +e.target.value } })}
             />
-          </label>
+          </label>}
           <div className="ws-chip-row">
             <button
               type="button"
@@ -630,7 +628,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
             >
               سایه سخت (Hard Shadow)
             </button>
-            <button
+            {!c.theme.startsWith('art-')&&<button
               type="button"
               className="ws-chip"
               aria-pressed={Array.isArray(shape.corners)}
@@ -644,7 +642,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
               }
             >
               گوشه‌های نامتقارن
-            </button>
+            </button>}
           </div>
         </div>
       </details>

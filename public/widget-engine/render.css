@@ -732,3 +732,13 @@ main[data-art=moon] .meter:not(.ring,.vertical) .fill:after{content:'';position:
 main[data-art]:not([data-art=""])[data-kind=W01] #sub{text-wrap:balance}
 main[data-art]:not([data-art=""])[data-kind=W01] strong{text-wrap:balance}
 main[data-art]:not([data-art=""]):not(.bare)[data-model=minimal] #card{padding-inline:1em;background:transparent;box-shadow:none}
+
+/* The original chat model uses the same visible adjustment contract as flow/game themes. */
+main[data-chat-flow=""][data-game=""] #copy .entry.chat-line {
+  margin-block-start:var(--chat-gap,.35em);
+}
+main[data-chat-flow=""][data-game=""][data-name-color] #copy .chat-author {color:var(--nameColor)}
+main[data-chat-flow=""][data-game=""][data-badge-color] #copy .chat-role {color:var(--badgeColor)}
+main[data-chat-flow=""][data-game=""][data-plain=true] #copy .entry.chat-line {
+  background:none;box-shadow:none;border:0;clip-path:none;padding:.1em;
+}

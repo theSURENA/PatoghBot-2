@@ -115,8 +115,8 @@ test(
     await button('تست روی استریم').click();
     await source.locator('b').waitFor();
     assert.equal(await source.locator('b').innerText(), 'TEST');
-    await mode('داده').click();
-    const input = studio.getByLabel('عنوان پیام');
+    await mode('ساده').click();
+    const input = studio.getByLabel('عنوان روی تصویر');
     const title = 'درود به پاتوق';
     await input.fill(title);
     await preview.filter({ hasText: title }).waitFor();
@@ -125,7 +125,7 @@ test(
     await source.locator('strong').filter({ hasText: title }).waitFor();
     await page.getByText('ذخیره شد و از سرور بازخوانی شد.').waitFor();
     await page.reload();
-    await mode('داده').click();
+    await mode('ساده').click();
     assert.equal(await input.inputValue(), title);
     await page.setViewportSize({ width: 390, height: 844 });
     await mode('ظاهر').click();
@@ -142,6 +142,7 @@ test(
       await mode(tab).click();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     }
+    await mode('ساده').click();
     failSave = true;
     await input.fill('خوش آمدید');
     await button('ذخیرهٔ تغییرات').click();
@@ -149,7 +150,7 @@ test(
     assert.equal(await input.inputValue(), 'خوش آمدید');
     failSave = false;
     await page.reload();
-    await mode('داده').click();
+    await mode('ساده').click();
     assert.equal(await input.inputValue(), 'خوش آمدید');
     await button('تلاش مجدد').click();
     await source.locator('strong').filter({ hasText: 'خوش آمدید' }).waitFor();
@@ -168,9 +169,9 @@ test(
     const second = await link();
     await source.goto(second);
     await source.locator('strong').filter({ hasText: 'خوش آمدید' }).waitFor();
-    await mode('داده').click();
+    await mode('ساده').click();
     await input.fill('');
-    await studio.getByLabel('زیرنویس', { exact: true }).fill('');
+    await studio.getByLabel('متن کوتاه', { exact: true }).fill('');
     await preview.filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
     await mode('رفتار').click();
     await studio.getByRole('switch', { name: 'حالت سبک' }).click();
@@ -239,6 +240,31 @@ test(
     await studio.getByRole('button',{name:/آرکید .*تغییر تم/}).waitFor();
     await studio.frameLocator('.ws-stage iframe').locator('#sub').filter({ hasText: '۲۵٪' }).waitFor();
     await shot('goal');
+    await mode('داده').click();
+    assert.equal(await studio.getByLabel('هدف',{exact:true}).count(),0);
+    assert.equal(await studio.getByRole('switch',{name:'نمایش ویجت در حالت خالی'}).count(),1);
+    assert.equal(await studio.getByLabel('منطقهٔ زمانی').count(),0);
+    await button('همهٔ ویجت‌ها').click();
+    await open('W09');
+    await theme('amber');
+    await button('حالت قبلی').click();
+    const chatFrame=studio.frameLocator('.ws-screen iframe');
+    await chatFrame.locator('main[data-chat-flow=""] .chat-line').first().waitFor();
+    await studio.getByLabel('رنگ نام',{exact:true}).fill('#00ff00');
+    await studio.getByRole('switch',{name:'بدون قاب پیام'}).click();
+    await chatFrame.locator('main[data-plain=true][data-name-color=true] .chat-line').first().waitFor();
+    assert.equal(await chatFrame.locator('.chat-author').first().evaluate(el=>getComputedStyle(el).color),'rgb(0, 255, 0)');
+    assert.equal(await chatFrame.locator('.chat-line').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+    await mode('داده').click();
+    assert.equal(await studio.getByLabel('پیشوند',{exact:true}).count(),0);
+    assert.equal(await studio.getByRole('switch',{name:/پنهان کردن فرمان/}).count(),0);
+    await mode('ساده').click();
+    await button('خودکار').click();
+    assert.equal(await button('خودکار').getAttribute('aria-pressed'),'true');
+    await button('ذخیرهٔ تغییرات').click();
+    await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+    await page.reload();
+    assert.equal(await button('خودکار').getAttribute('aria-pressed'),'true');
     await button('همهٔ ویجت‌ها').click();
     for (const id of ['scene','W24']) assert.equal(await studio.locator('[data-widget="'+id+'"]').count(),0);
     assert.ok(await studio.locator('[data-widget=W26]').isDisabled());
@@ -403,7 +429,9 @@ test(
           continue;
         }
         await mode('داده').click();
-        assert.equal(await studio.getByLabel('عنوان پیام').inputValue(), config.title, kind);
+        const quick=['W00','W05','W05b','W05c','W05d','W05e','W09','W17a','W38'].includes(kind);
+        if(quick)await mode('ساده').click();
+        assert.equal(await studio.getByLabel(quick?'عنوان روی تصویر':'عنوان پیش‌فرض').inputValue(), config.title, kind);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         assert.equal(overflow, 0, kind);
         assert.deepEqual(errors, [], kind);
