@@ -1,11 +1,24 @@
 import {flowFor} from './presets.mjs';
 
+// Illustrated presets retain their artwork while the new line follows its motif.
+const entrances={
+  reply:'cherry boba twin jelly',
+  comic:'crush arcade blaze voxel-block halloween',
+  label:'ribbon kitsune ruby jade tactical-sand autumn-ronin',
+  focus:'luna royal camp gothic-rose cult-crimson',
+  rail:'orbitx moss summit tile persian-garden',
+  ticket:'toranj sakura rewind steampunk',
+  code:'hex synthwave-sunset vaporwave',
+  clear:'frost sumi-ink iran-minimal winter-frost',
+};
+const byTheme=Object.fromEntries(Object.entries(entrances).flatMap(([motion,keys])=>keys.split(' ').map(k=>[k,motion])));
 export function setupFlow(stage,kind,c){
   const chat=kind==='W09'||kind==='W38';
   const flow=chat?flowFor(c.theme,c.layout.chatFlow||(c.layout.model&&!c.theme.startsWith('art-')?'original':'')):'';
   stage.dataset.chatFlow=flow;
-  stage.dataset.motion=chat?(c.layout.chatFlow==='original'?'':flow||(['reply','label','comic','rail','ticket','focus'][Array.from(c.theme).reduce((a,ch)=>a+ch.charCodeAt(0),0)%6])):'';
-  stage.style.setProperty('--beat',Math.max(145,Math.min(700,385/c.animSpeed))+'ms');
+  const key=c.theme.replace(/^(art-|studio-)/,'');
+  stage.dataset.motion=chat&&c.layout.chatFlow!=='original' ? flow||(Object.hasOwn(byTheme,key)?byTheme[key]:'clear') : '';
+  stage.style.setProperty('--beat',Math.max(145,Math.min(700,(c.layout.intensity==='cinematic'?550:385)/c.animSpeed))+'ms');
 }
 
 // Keep alternating sides stable as older messages expire. Slide only retained rows.

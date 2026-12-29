@@ -98,6 +98,10 @@ test(
     await studio.locator('.ws-screen').waitFor();await snap('edit');
     const box=studio.frameLocator('.ws-screen iframe');
     const flow=studio.getByRole('group',{name:'چیدمان و ورود پیام'});
+    await flow.getByText('افقی',{exact:true}).click();
+    await studio.getByRole('button',{name:/عریض/}).first().click();
+    await box.locator('[data-chat-flow=strip][style*="1200px"]').waitFor();await snap('strip');
+    await button('ابعاد پیش‌فرض').click();
     await flow.getByText('کنسول',{exact:true}).click();
     await box.locator('[data-chat-flow=code]').waitFor();
     await studio.getByLabel('پیام آزمایشی',{exact:true}).fill('امتحان حرکت 123 TEST');
@@ -116,6 +120,15 @@ test(
     await button('ذخیرهٔ تغییرات').click();
     await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
     await page.reload();await box.locator('main[data-simple=capsule]').waitFor();
+    await button('همهٔ ویجت‌ها').click();
+    await page.setViewportSize({width:390,height:844});
+    await studio.locator('[data-widget=W09]').click();
+    await snap('narrow');
+    console.log('width check',await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]));
+    await studio.locator('[data-theme=art-post]').click();
+    await studio.locator('.ws-screen').waitFor();
+    await snap('narrow-editor');
+    console.log('width check',await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth]));
     assert.deepEqual(errors,[]);
   }
 )

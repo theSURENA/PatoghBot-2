@@ -166,7 +166,7 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
       {list.slice(0,count).map(t=><article key={t.id} data-selected={current===t.id}
         onMouseEnter={()=>over(t.id)} onMouseLeave={()=>over('')}>
 
-        <button className="wh-card" data-theme={t.id} aria-pressed={current===t.id} onClick={()=>onChoose({theme:t,keep})}>
+        <button className="wh-card" data-theme={t.id} onFocus={e=>{if(e.target.matches(':focus-visible'))over(t.id)}} onBlur={()=>over('')} aria-pressed={current===t.id} onClick={()=>onChoose({theme:t,keep})}>
           <Tile kind={kind} t={t} active={!view&&(playing||hover)===t.id}/>
           <span className="wh-caption"><strong>{t.nameFa}</strong><small>{groupOf(t)?.join(' · ')||t.descriptionFa||t.group}</small></span>
           {['studio','art'].includes(t.family)&&<span className="wh-label">{t.group}</span>}

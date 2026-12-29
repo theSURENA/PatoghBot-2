@@ -53,13 +53,17 @@ function draw(el,seq=0){
  if(!el.ready)return;
  const t=choices[el.theme.selectedIndex];
  const config={...t.config,layout:{...t.config.layout,chatFlow:el.mode.value}};
+ if(kind==='W09'){
+   config.height=570;
+   if(el.mode.value==='strip'){config.width=840;config.height=210}
+ }
  el.frame.contentWindow.postMessage({kind,config,muted:true,eventType:'chat',test:kind==='W09'&&seq>0,sequence:seq,chatText:id('message').value,goalPercent:+id('level').value},'*');
 }
 const render=(seq=0)=>slots.forEach(el=>draw(el,seq));
 function stop(){clearInterval(timer);timer=0;id('play').textContent='پخش هم‌زمان'}
 function change(k){
  stop();kind=k;n=0;
- const chat=k==='W09';
+ const chat=k==='W09';id('message').value='';
  document.querySelector('main').id=chat?'dialogue':'simple';
  id('chat').setAttribute('aria-pressed',chat);id('goal').setAttribute('aria-pressed',!chat);
  id('message').hidden=id('send').hidden=!chat;id('level').hidden=id('tip').hidden=chat;

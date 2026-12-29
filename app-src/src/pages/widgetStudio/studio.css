@@ -1456,3 +1456,6 @@ html body .studio-shell .widget-studio button.ws-toggle[role=switch]{background:
 .widget-studio .wh-pair .wh-canvas[data-tall=true] iframe[data-running=true]{height:105%}
 .widget-studio .ws-preview .ws-screen[data-chat=true][data-scene=false] iframe{height:100%}
 .widget-studio .wh-browser .wh-hint small{line-height:1.75}
+
+.widget-studio.wh-editor .ws-settings>:not(.wh-scroll){flex-shrink:0}
+.widget-studio .ws-settings .wh-scroll{scrollbar-gutter:stable}

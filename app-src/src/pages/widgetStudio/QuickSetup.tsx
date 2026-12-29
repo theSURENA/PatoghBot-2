@@ -32,6 +32,8 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
   const c = s.draft,
     id = s.widget.id;
   const isGoal = id.startsWith('W05');
+  const chatFlow=flowFor(c.theme,c.layout.chatFlow||(!c.theme.startsWith('art-')&&c.layout.model?'original':''));
+
   const fields = isGoal ? ['target', 'count'] : id === 'W09' || id === 'W38' ? ['limit'] : [];
   return (
     <div className="quick-setup">
@@ -42,11 +44,16 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
         </div>
         <div role="group" aria-label="چیدمان و ورود پیام">
           {[...Object.keys(flows),'original'].map(k=><button type="button" key={k}
-            aria-pressed={k==='original'?c.layout.chatFlow==='original':flowFor(c.theme,c.layout.chatFlow)===k}
+            aria-pressed={k==='original'?c.layout.chatFlow==='original':chatFlow===k}
             onClick={()=>s.edit({layout:{...c.layout,chatFlow:k}})}>
             {k==='original'?'حالت قبلی':flows[k][0]}</button>)}
         </div>
-        <small>{flows[flowFor(c.theme,c.layout.chatFlow)]?.[1]||'چیدمان اصلی تم'}</small>
+        <small>{flows[chatFlow]?.[1]||'چیدمان اصلی تم'}</small>
+        {(chatFlow==='strip'||(c.width===1200&&c.height===164))&&<div className="wh-head">
+          <button type="button" aria-pressed={c.width===1200&&c.height===164} onClick={()=>s.edit({width:1200,height:164})}>عریض · <bdi dir="ltr">۱۲۰۰ × ۱۶۴</bdi></button>
+          <button type="button" onClick={()=>s.edit({width:s.defaults.width,height:s.defaults.height})}>ابعاد پیش‌فرض</button>
+          <small>بعد از ذخیره، ابعاد منبع را در OBS هم تنظیم کن.</small>
+        </div>}
       </section>}
       {(c.theme.startsWith('art-game-')||id==='W09'||id==='W38') && (
         <label>شدت حرکت

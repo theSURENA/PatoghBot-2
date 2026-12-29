@@ -1,7 +1,7 @@
 name: Review studio
 on:
   push:
-    branches: ['codex/chat-flow-review-43']
+    branches: ['codex/chat-flow-review-44']
 permissions:
   contents: read
 jobs:

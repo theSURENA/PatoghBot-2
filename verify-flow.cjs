@@ -9,7 +9,7 @@ const {chromium}=require('playwright-core');
  const frame=p.frameLocator('iframe').first();
  await frame.locator('.chat-line').first().waitFor();
  const shot=async n=>p.screenshot({path:'proof/'+n+'.jpg',quality:92});
- await p.waitForTimeout(600);await shot('offline');
+ await p.waitForTimeout(1300);await shot('offline');
  const modes=['reply','code','label','focus','clear','comic','rail','ticket','strip'];
  const seen=new Set();
  for(const [i,m] of modes.entries()){
