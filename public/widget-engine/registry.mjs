@@ -331,6 +331,9 @@ export function validateConfig(raw) {
   if (raw.shape?.clip != null && (raw.shape.clip < 0 || raw.shape.clip > 48)) {
     errors.push('برش گوشه باید بین ۰ تا ۴۸ پیکسل باشد.');
   }
+  if (raw.layout?.artwork !== undefined && (typeof raw.layout.artwork !== 'string' ||
+      !/^(?:none|image:[a-f0-9]{32})?$/.test(raw.layout.artwork)))
+    errors.push('شناسهٔ تصویر نادرست است.');
   if (raw.layout?.mediaSize != null && (raw.layout.mediaSize < 0.6 || raw.layout.mediaSize > 2)) {
     errors.push('اندازه رسانه باید بین ۰٫۶ تا ۲ باشد.');
   }

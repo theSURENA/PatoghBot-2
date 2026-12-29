@@ -659,7 +659,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
           <div className="ws-save-theme">
             <select value={copySource} onChange={(e) => setCopySource(e.target.value)}>
               {Array.from(registry.values())
-                .filter((w: any) => w.id !== 'scene' && w.id !== widget.id)
+                .filter((w: any) => !['W24','W26','scene','W17e'].includes(w.id) && w.id !== widget.id)
                 .map((w: any) => (
                   <option key={w.id} value={w.id}>{w.title}</option>
                 ))}

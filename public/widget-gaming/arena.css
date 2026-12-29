@@ -1,0 +1,215 @@
+/* Each source has one crest. Messages only carry text, roles and CSS geometry. */
+main:where([data-game]:not([data-game=""])) {
+  --a:var(--accent);--b:var(--second);--s:var(--surface);
+  --light:color-mix(in srgb,var(--a) 13%,var(--s));
+  --line:color-mix(in srgb,var(--a) 45%,transparent);
+  --soft:linear-gradient(112deg,var(--light),var(--s) 53%);
+  --dots:radial-gradient(var(--line) 1px,transparent 1.3px) 0 0/6px 6px;
+  --check:repeating-conic-gradient(currentColor 0 25%,transparent 0 50%) 0 0/12px 12px;
+  --slash:repeating-linear-gradient(116deg,var(--a) 0 3px,transparent 3px 6px);
+  --face:var(--soft);--cut:none;--edge:inset 0 -2px var(--a);--curve:0;
+  --inset:.65em;--breath:.32em;--shift:0;
+}
+main[data-game]:not([data-game=""]) :is(#card,.entry.chat-line){
+  background:var(--face);border-radius:var(--curve);clip-path:var(--cut);box-shadow:var(--edge);
+}
+main[data-game]:not([data-game=""]) #card{padding:var(--pad) max(var(--inset),var(--pad));gap:.66em}
+main[data-game]:not([data-game=""]) #card .insignia{width:calc(1.7em * var(--media-size));max-width:22vw;color:var(--a);filter:none;display:block}
+main[data-game]:not([data-game=""]) .mark{position:relative;flex:none;font-size:1.75em}
+main[data-game]:not([data-game=""])[data-placement=end] .mark{order:2}
+main[data-game]:not([data-game=""]) #sub{opacity:1}
+main[data-game]:not([data-game=""]) strong{color:var(--a)}
+main[data-game]:not([data-game=""])[data-kind^=W17] #sub{font-weight:800;line-height:1.26;font-size:1.48em;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+main[data-game]:not([data-game=""])[data-kind^=W05] #card{padding-block:.32em}
+main[data-game]:not([data-game=""])[data-kind^=W05] #copy{display:grid;grid-template-columns:1fr 40%;align-items:center;gap:.12em .65em}
+main[data-game]:not([data-game=""])[data-kind^=W05] .visual{grid-area:1/2/3/3}
+main[data-game]:not([data-game=""])[data-kind^=W05] strong{font-size:.92em}
+main[data-game]:not([data-game=""])[data-kind^=W05] #sub{font-size:.66em;line-height:1.38}
+.game-meter{display:block;width:100%;height:auto;filter:none}
+.game-meter.dial{height:2.9em}
+main[data-game]:not([data-game=""]):is([data-kind=W09],[data-kind=W38]) #card{
+  background:none;border:0;box-shadow:none;clip-path:none;border-radius:0;padding:var(--pad) .18em;
+}
+main[data-game]:not([data-game=""]):is([data-kind=W09],[data-kind=W38]) strong:not(:empty){
+  display:flex;align-items:center;gap:.48em;width:fit-content;max-width:100%;
+  font-size:.8em;background:var(--s);border-inline-start:.26em solid var(--a);
+  padding:.25em .6em;margin-block-end:.36em;
+}
+main[data-game]:not([data-game=""]) #card strong .insignia{width:1.55em}
+main[data-game]:not([data-game=""]) #copy .visual{position:relative}
+main[data-game]:not([data-game=""]) .entry.chat-line{
+  position:relative;isolation:isolate;border:0;unicode-bidi:isolate;line-height:inherit;
+  font-size:.81em;padding:var(--breath) var(--inset);margin:0;max-width:100%;
+  margin-block-start:var(--chat-gap,10px);min-height:1.5em;
+}
+main[data-game]:not([data-game=""])[data-spacing=compact]{--breath:.1em}
+main[data-game]:not([data-game=""])[data-spacing=roomy]{--breath:.6em}
+main[data-game]:not([data-game=""]) .chat-time{font:600 .61em monospace;letter-spacing:.05em;color:var(--b);margin-inline-end:.28em}
+main[data-game]:not([data-game=""]) .chat-author{color:var(--nameColor,var(--a));font-size:.9em;font-weight:900}
+main[data-game]:not([data-game=""]) .chat-role{display:inline-block;font-size:.68em;font-weight:850;opacity:1;line-height:1.5;background:var(--badgeColor,var(--b));color:var(--s);padding:0 .4em;margin-inline-end:.32em}
+main[data-game]:not([data-game=""]) .chat-prefix{font-size:.76em;opacity:.85}
+.chat-line[data-special] .chat-message{font-weight:800}
+main[data-game]:not([data-game=""]) .chat-line[data-special]{border-inline-start:var(--role-size) solid var(--b)}
+main[data-game]:not([data-game=""])[data-plain=true] .entry.chat-line{clip-path:none;background:none;box-shadow:none;border:0;padding:.1em;text-shadow:0 1px 3px var(--s),0 0 4px var(--s),0 -1px 2px var(--s)}
+main[data-plain=true] .chat-line:before,main[data-plain=true] .chat-line:after{display:none}
+main[data-game]:not([data-game=""])[data-finish=satin] .entry{background-image:linear-gradient(115deg,var(--tint),transparent 40%),var(--soft)}
+main[data-game]:not([data-game=""])[data-finish=prism] .entry{outline:2px solid var(--b);outline-offset:-3px}
+main[data-game]:not([data-game=""]) .chat-line.leaving{pointer-events:none}
+
+/* Tactical feed, role tabs, radio, ceramic ping, incident log. */
+main[data-game=clutch]{--cut:polygon(0 .55em,.55em 0,100% 0,100% calc(100% - .25em),70% calc(100% - .25em),66% 100%,0 100%);--edge:inset -.22em 0 var(--a),inset 0 1px var(--line);--face:linear-gradient(30deg,transparent 22%,var(--tint) 22% 23%,transparent 23% 29%,var(--tint) 29% 30%,transparent 30%),repeating-linear-gradient(90deg,transparent 0 19px,#80808018 19px 20px),var(--s)}
+[data-game=clutch] .chat-time{float:left;line-height:2.6!important}
+[data-game=clutch] .chat-line:after{content:'';position:absolute;inset:auto 0 0 75%;height:.18em;background:var(--slash)}
+main[data-game=protocol]{--cut:polygon(1.05em 0,100% 0,calc(100% - 1em) 100%,0 100%);--face:linear-gradient(113deg,var(--a) 6%,var(--s) 6% 91%,var(--light) 91%);--inset:1.42em;--edge:inset 0 .11em var(--a);--out:-22px}
+[data-game=protocol] .chat-author,[data-game=duel] .chat-author,[data-game=pit] .chat-author{display:inline-block;max-width:100%;background:var(--nameColor,var(--a));color:var(--s)!important;padding:0 .68em;clip-path:polygon(.45em 0,100% 0,calc(100% - .45em) 100%,0 100%)}
+[data-game=protocol] .chat-message,[data-game=beacon] .chat-message,[data-game=ops] .chat-message,[data-game=vault] .chat-message,[data-game=blizzard] .chat-message,[data-game=zur] .chat-message,[data-game=guild] .chat-message{display:block}
+main[data-game=zone]{--curve:2em .25em .25em 2em;--inset:1.1em;--face:repeating-radial-gradient(ellipse at 2% 55%,var(--tint) 0 1px,transparent 2px 8px,transparent 9px 14px) left center/36% 100% no-repeat,var(--s);--edge:inset 0 0 0 1px var(--line)}
+[data-game=zone] #copy .entry{padding-left:2.35em}
+[data-game=zone] .chat-line:after{content:'';position:absolute;left:.64em;top:calc(50% - .58em);width:1.16em;height:1.16em;background:radial-gradient(circle,var(--a) 17%,transparent 18% 41%,var(--a) 43% 49%,transparent 51%),conic-gradient(transparent 65%,var(--a));border:1px solid var(--a);border-radius:100%}
+main[data-game=beacon]{--edge:inset -.2em 0 var(--a);--cut:polygon(0 0,100% 0,100% calc(100% - .7em),calc(100% - .7em) 100%,0 100%);--face:var(--s)}
+[data-game=beacon] #copy .entry{padding-right:2.55em;background:linear-gradient(to left,var(--a) 1.72em,transparent 1.72em 1.88em,var(--s) 1.88em)}
+[data-game=beacon] .entry:before{content:'';position:absolute;right:.35em;top:calc(50% - .5em);width:1em;height:1em;background:var(--s);clip-path:polygon(50% 0,100% 75%,58% 55%,50% 100%,42% 55%,0 75%)}
+main[data-game=ops]{--face:repeating-linear-gradient(0deg,#80808010 0 1px,transparent 1px 4px),var(--s);--edge:inset 0 1px var(--line);--out:-6px}
+[data-game=ops] #copy .entry{border-inline-end:2px dashed var(--line);margin-block-start:var(--chat-gap,1px)}
+[data-game=ops] .chat-author:before{content:'[ ' }[data-game=ops] .chat-author:after{content:' ]'}
+[data-game=ops] .chat-time{float:left}
+[data-game=ops] .chat-message{padding-inline-start:.6em;border-inline-start:1px solid var(--line)}
+/* League and arcade */
+main[data-game=rank]{--cut:polygon(0 .6em,1em .6em,1em .3em,2em .3em,2em 0,100% 0,100% 100%,0 100%);--inset:.9em;--edge:inset 0 -.16em var(--a)}
+[data-game=rank] #copy .entry{padding-left:2.45em}
+[data-game=rank] .entry:after{content:'';position:absolute;left:.5em;bottom:.4em;width:1.45em;height:1.15em;background:var(--a);clip-path:polygon(0 30%,50% 0,100% 30%,100% 53%,50% 25%,0 53%,0 77%,50% 47%,100% 77%,100% 100%,50% 70%,0 100%)}
+main[data-game=impact]{--cut:polygon(0 13%,14% 17%,10% 0,43% 9%,95% 0,92% 17%,100% 13%,96% 51%,100% 90%,78% 86%,80% 100%,50% 92%,8% 100%,11% 83%,0 87%,4% 55%);--face:var(--dots),var(--s);--inset:1.6em;--breath:.78em;--edge:none}
+[data-game=impact] .entry{text-align:center}
+[data-game=impact] .chat-author:after{content:'  ✷ ';color:var(--b)}
+main[data-game=vault]{--face:linear-gradient(90deg,var(--light) 5%,var(--s) 5% 95%,var(--light) 95%);--inset:1.25em;--cut:polygon(0 16%,4% 16%,4% 0,96% 0,96% 16%,100% 16%,100% 84%,96% 84%,96% 100%,4% 100%,4% 84%,0 84%);--edge:inset 0 0 0 2px var(--line)}
+[data-game=vault] .chat-line:after{content:'';position:absolute;left:8%;top:.42em;width:2em;height:.54em;background:repeating-linear-gradient(90deg,var(--b) 0 1px,transparent 1px 4px,var(--b) 4px 7px,transparent 7px 9px)}
+[data-game=vault] .chat-message{border-top:1px dashed var(--line)}
+main[data-game=duel]{--inset:1.45em;--cut:polygon(.7em 0,100% 0,calc(100% - .7em) 100%,0 100%);--edge:none;--face:linear-gradient(112deg,var(--b) 7%,var(--s) 7% 93%,var(--a) 93%)}
+[data-game=duel] #copy .entry{width:92%}
+[data-game=duel] #copy .entry:nth-child(even){margin-right:auto;--a:var(--second);--b:var(--accent);text-align:left}
+main[data-game=pit]{--face:repeating-linear-gradient(125deg,#ffffff06 0 3px,transparent 3px 7px),var(--s);--edge:inset 0 -.15em var(--a);--out:-35px}
+[data-game=pit] #copy .entry{padding-left:2em}
+[data-game=pit] .entry:before{content:'';position:absolute;inset:0 auto 0 0;width:1.3em;background:var(--check)}
+[data-game=pit] .chat-time{display:inline-block;background:var(--b);color:var(--s)!important;padding:.4em}
+/* Forged materials, snow and atmosphere */
+main[data-game=ember]{--cut:polygon(0 15%,6% 1%,12% 9%,16% 3%,32% 9%,37% 0,44% 7%,73% 4%,79% 9%,86% 0,100% 9%,100% 94%,67% 99%,62% 92%,55% 100%,32% 94%,14% 99%,0 92%);--face:radial-gradient(ellipse at 34% 120%,#ff4a00a1,transparent 58%),linear-gradient(0deg,#ffdc51,#fa440d 8%,var(--s) 13% 89%,#992605);--edge:none;--breath:.55em}
+[data-game=ember] .chat-line:after{content:'';position:absolute;inset:auto 0 0;height:.65em;background:linear-gradient(0deg,var(--b),var(--a));clip-path:polygon(0 80%,13% 55%,17% 0,16% 55%,22% 30%,21% 60%,51% 80%,56% 30%,55% 68%,75% 72%,90% 15%,88% 65%,100% 40%,100% 100%,0 100%)}
+main[data-game=blizzard]{--face:conic-gradient(from 220deg at 88% 16%,transparent 0 70deg,#d9ffff38 71deg 95deg,transparent 96deg),linear-gradient(144deg,#7ec1ef 4%,#234466 4% 10%,var(--s) 10% 85%,#305b75 85% 92%,#a7e6ff 92%);--inset:1.55em;--cut:polygon(0 25%,14% 0,31% 9%,62% 0,92% 6%,100% 36%,94% 95%,70% 91%,51% 100%,8% 93%);--breath:.62em;--edge:none}
+[data-game=blizzard] .chat-line:after{content:'';position:absolute;right:4%;bottom:3%;width:32%;height:28%;background:var(--b);clip-path:polygon(0 100%,15% 23%,14% 88%,52% 32%,42% 76%,79% 0,66% 80%,93% 48%,100% 100%)}
+main[data-game=storm]{--face:radial-gradient(ellipse at 0% 50%,#57359c,var(--s) 51%);--edge:inset 0 -1px var(--a);--inset:1em}
+[data-game=storm] .entry:before{content:'';position:absolute;inset:0 auto 0 0;width:.88em;background:var(--b);clip-path:polygon(62% 0,15% 50%,65% 47%,0 100%,100% 41%,50% 43%,99% 0)}
+main[data-game=obsidian]{--cut:polygon(0 71%,4% 20%,14% 0,40% 7%,65% 2%,93% 5%,100% 25%,96% 86%,82% 100%,56% 92%,14% 100%);--inset:1.36em;--breath:.64em;--edge:none;--face:conic-gradient(from 195deg at 16% 32%,#321e29,#140d17 38deg,#853f42 39deg,#221b21 42deg,#4e2c39 100deg,var(--s) 104deg 310deg,#240f1e 312deg)}
+[data-game=obsidian] .entry:after{content:'';position:absolute;bottom:0;left:0;width:95%;height:29%;background:var(--a);clip-path:polygon(0 28%,16% 81%,32% 48%,42% 63%,65% 0,51% 52%,78% 58%,100% 12%,78% 65%,42% 76%,33% 57%,16% 95%)}
+main[data-game=lab]{--curve:0 .78em 0 0;--edge:inset 0 0 0 2px var(--s);--face:linear-gradient(105deg,#d2e8fa,var(--s) 45%,#fff 48%,var(--s) 61%)}
+[data-game=lab] #copy .entry{border-inline-end:.66em double var(--a);display:grid;grid-template-columns: minmax(0,34%) minmax(0,1fr);align-items:center;gap:.12em .53em}
+[data-game=lab] .chat-message{grid-column:2;grid-row:1/5;border-inline-start:1px solid var(--line);padding-inline-start:.5em}
+[data-game=lab] .chat-line>*:not(.chat-message){grid-column:1;width:fit-content}
+main[data-game=mirage]{--curve:3em .08em 1.6em .22em;--face:repeating-radial-gradient(ellipse at 4% 175%,var(--tint) 1px 2px,transparent 3px 9px) left bottom/48% 80% no-repeat,var(--s);--inset:1.36em;--edge:inset 0 -4px #c28945}
+[data-game=mirage] .chat-author{display:block;width:fit-content;border-bottom:1px solid var(--line)}
+main[data-game=abyss]{--curve:50% .4em 48% 1.2em / 1em .4em 1em 1.5em;--inset:1.35em;--edge:inset .12em -.09em var(--a);--face:radial-gradient(circle at 8% 60%,var(--a) 1px,transparent 2px),radial-gradient(circle at 12% 35%,transparent 3px,var(--line) 4px,transparent 5px),linear-gradient(160deg,#136168,var(--s) 48%)}
+[data-game=abyss] #copy .entry{width:fit-content;padding-left:2.1em}
+main[data-game=solar]{--curve:5em 0 0 0;--inset:1.45em;--face:radial-gradient(circle at 0% 100%,var(--a) 0 5%,#f86314 6%,transparent 8% 11%,var(--line) 11.4% 11.8%,transparent 12% 18%,var(--line) 18.3% 18.7%,transparent 19%),var(--s);--edge:inset 0 2px var(--a)}
+[data-game=solar] #copy .entry{padding-left:3.1em}
+/* Manga, brush and tapestry */
+main[data-game=ronin]{--edge:none;--inset:1.38em;--breath:.64em;--cut:polygon(0 7%,52% 8%,23% 0,100% 9%,94% 18%,99% 25%,97% 47%,100% 59%,97% 70%,99% 91%,54% 88%,65% 97%,30% 91%,0 100%,7% 84%,0 86%,3% 51%,0 32%,8% 20%);--face:radial-gradient(circle at 11% 52%,#ab1b1b1d 0 1.2em,transparent 1.21em),repeating-linear-gradient(3deg,#82502c0c 0 1px,transparent 1px 4px),var(--s);--out:-18px}
+[data-game=ronin] .chat-author{border:2px solid currentColor;padding-inline:.32em}
+main[data-game=shonen]{--face:repeating-conic-gradient(from 0deg at 80% 47%,transparent 0 7deg,var(--tint) 7deg 8deg),var(--s);--edge:inset 0 0 0 .19em #19161d,.19em .24em #151219;--inset:.9em;--breath:.5em}
+[data-game=shonen] #copy .entry{transform:rotate(-1.6deg);width:95%;margin-inline:auto}
+[data-game=shonen] #copy .entry:nth-child(even){transform:rotate(1.3deg)}
+[data-game=shonen] .chat-author{background:var(--a);color:var(--s)!important;padding:0 .45em}
+main[data-game=noir]{--curve:1.28em;--face:var(--s);--edge:inset 0 0 0 2px var(--a),.16em .18em var(--a);--inset:.95em}
+[data-game=noir] #copy .entry{width:fit-content;margin-inline-end:1em}
+[data-game=noir] .entry:before{content:'';position:absolute;right:1em;bottom:-.35em;width:.8em;height:.55em;background:var(--a);clip-path:polygon(0 0,100% 0,90% 100%)}
+[data-game=noir] .chat-author{display:block;border-bottom:2px dotted currentColor}
+main[data-game=spirit]{--cut:polygon(0 95%,12% 9%,100% 0,93% 83%,78% 95%,79% 89%);--edge:none;--inset:1.8em;--breath:.7em;--face:linear-gradient(149deg,transparent 7%,var(--a) 10%,var(--s) 13% 83%,var(--a) 86%,var(--s) 87%)}
+[data-game=spirit] #copy .entry{padding-left:2.3em}
+main[data-game=rune]{--inset:1.45em;--breath:.66em;--cut:polygon(0 50%,7% 9%,43% 9%,50% 0,57% 9%,93% 9%,100% 50%,93% 91%,57% 91%,50% 100%,43% 91%,7% 91%);--face:linear-gradient(0deg,var(--a) 11%,var(--s) 12% 88%,var(--a) 89%);--edge:none}
+[data-game=rune] .entry{text-align:center}
+[data-game=rune] .chat-author:before,[data-game=rune] .chat-author:after{content:' ◇ '}
+main[data-game=guild]{--face:repeating-linear-gradient(90deg,transparent 0 3px,#ffffff07 3px 4px),linear-gradient(90deg,var(--light),var(--s),var(--light));--edge:inset 0 2px var(--a),inset .25em 0 var(--a)}
+[data-game=guild] #copy .entry{border-right:.26em double var(--a);padding-right:1em}
+[data-game=guild] .chat-author{display:inline-block;background:var(--a);color:var(--s)!important;padding:0 .65em .3em;clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%)}
+main[data-game=zur]{--curve:58% 58% .12em .12em / 1.65em 1.65em .12em .12em;--edge:inset 0 .15em var(--a),inset 0 -.19em var(--b);--inset:1.1em;--breath:.57em;--face:repeating-linear-gradient(45deg,var(--tint) 0 1px,transparent 1px 8px) left/10% 100% no-repeat,var(--s)}
+[data-game=zur] .entry{text-align:center}
+main[data-game=santur]{--face:linear-gradient(0deg,var(--s),var(--light));--edge:inset 0 .1em var(--a);--cut:polygon(.6em 0,calc(100% - .6em) 0,100% 100%,0 100%);--inset:1em}
+[data-game=santur] #copy .entry{padding-bottom:.68em}
+[data-game=santur] .entry:after{content:'';position:absolute;inset:auto .4em .12em;height:.44em;background:repeating-linear-gradient(to top,var(--b) 0 1px,transparent 1px 4px),repeating-linear-gradient(114deg,transparent 0 16px,var(--a) 16px 19px,transparent 19px 48px)}
+main[data-game=lan]{--face:var(--s);--edge:inset 0 -3px var(--b);--out:-12px}
+[data-game=lan] #copy .entry{padding-left:2.27em;mask:radial-gradient(circle at 0 50%,transparent .31em,black .35em)}
+[data-game=lan] .entry:after{content:'LAN';font:900 .56em monospace;letter-spacing:.14em;position:absolute;inset:0 auto 0 .72em;writing-mode:vertical-rl;direction:ltr;display:grid;place-items:center;color:var(--a);border-left:2px dashed var(--line);padding-left:.6em;transform:rotate(180deg)}
+[data-game=clutch]{--arrival:arrive-clutch;--out:8px}
+@keyframes arrive-clutch{from{opacity:.18;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0)}}
+[data-game=protocol]{--arrival:arrive-protocol;--out:-10px}
+@keyframes arrive-protocol{from{opacity:.18;clip-path:inset(0 48%)}to{opacity:1;clip-path:inset(0)}}
+[data-game=zone]{--arrival:arrive-zone;--out:12px}
+@keyframes arrive-zone{from{opacity:.18;clip-path:circle(3% at 5% 50%)}to{opacity:1;clip-path:circle(160%)}}
+[data-game=beacon]{--arrival:arrive-beacon;--out:-14px}
+@keyframes arrive-beacon{from{opacity:.18;transform:translate(9px,-6px);clip-path:inset(0 0 0 80%)}to{opacity:1;clip-path:inset(0)}}
+[data-game=ops]{--arrival:arrive-ops;--out:16px}
+@keyframes arrive-ops{from{opacity:.18;clip-path:inset(0 0 92%)}to{opacity:1;clip-path:inset(0)}}
+[data-game=rank]{--arrival:arrive-rank;--out:-18px}
+@keyframes arrive-rank{from{opacity:.18;transform:translateY(13px);clip-path:inset(60% 0 0)}to{opacity:1;clip-path:inset(0)}}
+[data-game=impact]{--arrival:arrive-impact;--out:8px}
+@keyframes arrive-impact{from{opacity:.18;clip-path:circle(2%);transform:scale(.85)}to{opacity:1;clip-path:circle(160%)}}
+[data-game=vault]{--arrival:arrive-vault;--out:-10px}
+@keyframes arrive-vault{from{opacity:.18;clip-path:inset(44% 0 44%);transform:translateY(-4px)}to{opacity:1;clip-path:inset(0)}}
+[data-game=duel]{--arrival:arrive-duel;--out:12px}
+@keyframes arrive-duel{from{opacity:.18;clip-path:polygon(50% 0,55% 0,45% 100%,40% 100%)}to{opacity:1;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+[data-game=pit]{--arrival:arrive-pit;--out:-14px}
+@keyframes arrive-pit{from{opacity:.18;transform:translateX(-32px)}to{opacity:1;}}
+[data-game=ember]{--arrival:arrive-ember;--out:16px}
+@keyframes arrive-ember{from{opacity:.18;transform:translateY(10px);clip-path:inset(62% 0 0)}to{opacity:1;clip-path:inset(0)}}
+[data-game=blizzard]{--arrival:arrive-blizzard;--out:-18px}
+@keyframes arrive-blizzard{from{opacity:.18;clip-path:polygon(50% 0,50% 50%,50% 100%,50% 50%)}to{opacity:1;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+[data-game=storm]{--arrival:arrive-storm;--out:8px}
+@keyframes arrive-storm{from{opacity:.18;clip-path:polygon(0 0,5% 0,30% 100%,0 100%)}to{opacity:1;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+[data-game=obsidian]{--arrival:arrive-obsidian;--out:-10px}
+@keyframes arrive-obsidian{from{opacity:.18;clip-path:polygon(30% 0,35% 0,65% 100%,60% 100%)}to{opacity:1;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+[data-game=lab]{--arrival:arrive-lab;--out:12px}
+@keyframes arrive-lab{from{opacity:.18;clip-path:inset(0 2% 0 88%);transform:translateY(-7px)}to{opacity:1;clip-path:inset(0)}}
+[data-game=mirage]{--arrival:arrive-mirage;--out:-14px}
+@keyframes arrive-mirage{from{opacity:.18;clip-path:ellipse(9% 100% at 90% 50%)}to{opacity:1;clip-path:ellipse(180% 180%)}}
+[data-game=abyss]{--arrival:arrive-abyss;--out:16px}
+@keyframes arrive-abyss{from{opacity:.18;transform:translate(-4px,17px)}to{opacity:1;}}
+[data-game=solar]{--arrival:arrive-solar;--out:-18px}
+@keyframes arrive-solar{from{opacity:.18;clip-path:circle(2% at 0 100%)}to{opacity:1;clip-path:circle(160%)}}
+[data-game=ronin]{--arrival:arrive-ronin;--out:8px}
+@keyframes arrive-ronin{from{opacity:.18;clip-path:polygon(100% 0,100% 0,100% 100%,80% 100%)}to{opacity:1;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+[data-game=shonen]{--arrival:arrive-shonen;--out:-10px}
+@keyframes arrive-shonen{from{opacity:.18;transform:translate(13px,-9px) rotate(-3deg)}to{opacity:1;}}
+[data-game=noir]{--arrival:arrive-noir;--out:12px}
+@keyframes arrive-noir{from{opacity:.18;clip-path:inset(0 0 96%);animation-timing-function:steps(3)}to{opacity:1;clip-path:inset(0)}}
+[data-game=spirit]{--arrival:arrive-spirit;--out:-14px}
+@keyframes arrive-spirit{from{opacity:.18;clip-path:polygon(95% 0,100% 0,100% 100%,100% 100%)}to{opacity:1;clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+[data-game=rune]{--arrival:arrive-rune;--out:16px}
+@keyframes arrive-rune{from{opacity:.18;clip-path:ellipse(1% 5% at 50% 50%)}to{opacity:1;clip-path:ellipse(180% 180%)}}
+[data-game=guild]{--arrival:arrive-guild;--out:-18px}
+@keyframes arrive-guild{from{opacity:.18;clip-path:inset(0 0 100%);transform:translateY(-12px)}to{opacity:1;clip-path:inset(0)}}
+[data-game=zur]{--arrival:arrive-zur;--out:8px}
+@keyframes arrive-zur{from{opacity:.18;clip-path:ellipse(10% 5% at 50% 100%)}to{opacity:1;clip-path:ellipse(180% 180%)}}
+[data-game=santur]{--arrival:arrive-santur;--out:-10px}
+@keyframes arrive-santur{from{opacity:.18;clip-path:inset(49% 0);transform:translateX(4px)}to{opacity:1;clip-path:inset(0)}}
+[data-game=lan]{--arrival:arrive-lan;--out:12px}
+@keyframes arrive-lan{from{opacity:.18;transform:translateY(-8px);animation-timing-function:steps(4)}to{opacity:1;}}
+main[data-game]:not([data-game=""]) .entry.chat-line[data-arrived]{animation:var(--arrival) var(--chat-ms) cubic-bezier(.19,.74,.25,1)}
+main[data-game]:not([data-game=""]) .entry.chat-line[data-arrived][data-special] .chat-author{animation:promote .52s ease-out}
+@keyframes promote{from{box-shadow:0 .16em var(--b)}}
+main[data-game]:not([data-game=""])[data-kind=W01] #card .mark{animation:var(--arrival) var(--alert-ms) ease-out}
+main[data-game]:not([data-game=""])[data-kind=W01] #card .mark .insignia path{stroke-dasharray:670;animation:trace-symbol var(--alert-ms) ease-out}
+main[data-game]:not([data-game=""])[data-kind=W01][data-alert=follow] .insignia{scale:.78}
+main[data-game]:not([data-game=""])[data-kind=W01]:is([data-alert=sub],[data-alert=resub],[data-alert=giftsub]) .insignia{animation:seal .43s ease-out;outline:1px solid var(--a);outline-offset:.04em;border-radius:50%;padding:.16em}
+main[data-game]:not([data-game=""])[data-kind=W01][data-alert=donation] #sub{font-weight:850;color:var(--b)}
+main[data-game]:not([data-game=""])[data-kind=W01] #card .mark .echo{position:absolute;inset:0;animation:echo var(--alert-ms) ease-out both}
+main[data-game]:not([data-game=""])[data-kind=W01] #card .mark .echo:nth-child(3){animation-delay:110ms}
+main[data-game]:not([data-game=""])[data-kind=W01][data-power=cinematic] #card:after{
+ content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 42%,var(--tint),transparent 58%);animation:cross .6s ease-out both
+}
+@keyframes trace-symbol{from{stroke-dashoffset:660}}
+@keyframes echo{from{opacity:.8;transform:scale(.55)}to{opacity:0;transform:scale(1.5)}}
+@keyframes seal{from{transform:scale(1.4) rotate(-25deg);opacity:.1}70%{transform:scale(.92)}}
+@keyframes cross{from{transform:translateX(-80%)}to{transform:translateX(80%)}}
+main:is(.static,[data-power=low],[data-power=clean]) .mark .echo{display:none!important}
+main[data-power=clean] .chat-line{--arrival:quiet-arrival}
+main[data-power=low] .chat-line,main[data-power=low] .mark{--arrival:quiet-arrival;--chat-ms:150ms}
+main[data-power=low] .insignia path,main[data-power=low] .chat-author{animation:none!important}
+@keyframes quiet-arrival{from{opacity:.65}}

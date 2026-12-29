@@ -1,3 +1,7 @@
+import {hasEmotes} from '../widget-gaming/instruments.mjs';
+import {configure} from '../widget-gaming/stage.mjs';
+import {emblem} from '../widget-gaming/graphics.mjs';
+import {setup} from '../widget-gaming/effects.mjs';
 import { artFor, finishFor } from './collection.mjs';
 import {illustrate} from './landscapes.mjs';
 import { cssFontStack } from './fonts.mjs';
@@ -38,7 +42,7 @@ function updatePulse() {
   clearInterval(pulse);
   const highlight = $('#highlight');
   highlight.style.opacity = '';
-  if (document.hidden || stage.hidden || reduced || stage.dataset.edition || stage.dataset.design || config?.style === 'bare') return;
+  if (document.hidden || stage.dataset.tool || stage.hidden || reduced || stage.dataset.edition || stage.dataset.design || config?.style === 'bare') return;
   let step = 0;
   pulse = setInterval(() => {
     step = (step + 1) % 4;
@@ -78,7 +82,11 @@ function fit() {
 }
 function animate(enter) {
   const effect = enter ? config.animIn : config.animOut;
-  if (reduced || effect === 'none') return;
+  if (reduced || effect === 'none' || isChat() || kind==='W16') return;
+  if (stage.dataset.game && kind==='W01') {
+    const duration=enter?Math.min(600,Math.max(250,420/config.animSpeed)):Math.min(450,Math.max(200,265/config.animSpeed));
+    return card.animate(enter?[{opacity:0},{opacity:1}]:[{opacity:1},{opacity:0}],{duration});
+  }
   const from = {
     opacity: 0,
     transform: ({
@@ -125,6 +133,7 @@ function paint() {
   );
   if (model.empty && (config.autoHideWhenEmpty || !config.showEmptyState)) stage.hidden = true;
   $('strong').textContent = model.empty ? model.emptyLabel : model.title;
+  if(stage.dataset.game && isChat() && $('strong').textContent)$('strong').prepend(emblem(stage.dataset.game));
   $('b').hidden = event?.source !== 'test';
   if (!(
     (kind.startsWith('W17') && config.options.timer !== 'کارها') ||
@@ -150,8 +159,9 @@ function apply(input, enter) {
     .forEach((a) => a.cancel());
   const resolve = (value, fallback) => (value === 'inherit' ? fallback : value);
   const accent = resolve(c.accent, palette.accent);
+  const design = artFor(kind,c.theme);
   reduced =
-    c.lightMode ||
+    c.lightMode || (design?.gaming && c.layout.intensity==='static') ||
     c.reducedMotion === 'on' ||
     (c.reducedMotion === 'auto' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   stage.className = [c.style, c.shadow, reduced ? 'static' : ''].join(' ');
@@ -193,18 +203,19 @@ function apply(input, enter) {
   const outline = f.style !== 'none' && c.style!=='bare';
   stage.dataset.frame = f.style;
   stage.dataset.texture = ['desktop','curtain','record','slip'].includes(artFor(kind,c.theme)?.key) ? 'none' : c.texture.style;
-  const design = artFor(kind,c.theme);
+  setup(stage,c,design);
+  configure(stage,kind,c,design?.key,card);
   stage.dataset.design = design?.key || '';
   stage.dataset.companion = design?.companion ? design.key : '';
   stage.dataset.finish = finishFor(c);
   stage.dataset.model = stage.dataset.design ? '' : layout.model;
   stage.dataset.spacing = layout.density;
   stage.style.setProperty('--media-size', String(Math.min(2,Math.max(.6,+layout.mediaSize||1))));
-  stage.dataset.placement = ['end','top'].includes(layout.mediaPosition) ? layout.mediaPosition : '';
+  stage.dataset.placement = ['end','top','background'].includes(layout.mediaPosition) ? layout.mediaPosition : '';
   stage.style.setProperty('--duration', (380/c.animSpeed)+'ms');
   stage.dataset.newestFirst = String(!!layout.newestFirst);
   stage.dataset.edition = c.theme.startsWith('studio-') ? c.theme.slice(7) : '';
-  illustrate(stage,card,stage.dataset.edition,kind);
+  illustrate(stage,card,stage.dataset.tool?'':stage.dataset.edition,kind);
   if ((stage.dataset.edition || stage.dataset.design) && isHexColor(c.colors.secondary))
     stage.style.setProperty('--second', c.colors.secondary);
   stage.dataset.idle = reduced ? 'none' : c.animation.idle;
@@ -265,7 +276,7 @@ function apply(input, enter) {
       },
     });
   }
-  if (enter) animate(true);
+  if (enter && !stage.dataset.tool) animate(true);
 }
 function stop() {
   if (event) display.silence();
@@ -278,6 +289,7 @@ function stop() {
 const isChat=()=>kind==='W09'||kind==='W38';
 let chatFrame=0;
 function play(next,sequence=0) {
+  if(kind==='W16' && next.source!=='test' && !hasEmotes(next.message))return;
   if(isChat()) {
     if(!display.chat(next,sequence))return;
     if(next.source==='test'){

@@ -35,6 +35,12 @@ function capture(channel, type, key, data = {}, at = Date.now()) {
     count: Math.trunc(amount) || 1,
     months: Math.trunc(amount) || 1,
   };
+  if (type === 'chat' && !prefs.privacy) {
+    const allowed = ['broadcaster','moderator','vip','subscriber','bot','system'];
+    event.actor.badges = allowed.filter(b=>data.badges?.includes(b));
+    if (Number(data.uid) === Number(channel) && !event.actor.badges.includes('broadcaster'))
+      event.actor.badges.push('broadcaster');
+  }
   if (Number.isSafeInteger(data.tier) && data.tier > 0) event.actor.tier = data.tier;
   if (finance) event.amount = { value: amount, currency: 'IRT' };
   try {

@@ -1,0 +1,169 @@
+/* Geometry follows the source type independently of its palette. */
+main[data-tool]:not([data-tool=""]) #highlight,
+main[data-tool]:not([data-tool=""]) .landscape,
+main[data-tool]:not([data-tool=""]) #card::after,
+main[data-replace]:not([data-replace=""]) :is(#card>.mark,#card>svg,.landscape,strong .insignia,#card::after,strong::before),
+main[data-replace]:not([data-replace=""]) #card::after,
+main[data-replace]:not([data-replace=""]) strong::before{display:none!important}
+main .own-art{width:calc(2.6em * var(--media-size));max-width:26%;max-height:80%;object-fit:contain;flex:none;border-radius:12%;align-self:center}
+main[data-placement=end] .own-art{order:2}
+main[data-placement=top]:has(.own-art) #card{flex-direction:column}
+main[data-placement=background] .own-art{position:absolute;inset:0;opacity:.24;max-width:100%;max-height:100%;width:100%;height:100%;object-fit:cover;z-index:-1}
+main[data-tool]:not([data-tool=""]) #card{
+  background:transparent!important;clip-path:none;box-shadow:none;outline:0;border:0!important;backdrop-filter:none;
+  border-radius:0;width:96%;padding:.32em .45em;text-shadow:0 1px 3px var(--surface),0 0 5px var(--surface);
+}
+main[data-tool]:not([data-tool=""]) #card #copy{margin:0;padding:0;max-width:100%;width:auto}
+main[data-tool]:not([data-tool=""]) #card strong{color:inherit;line-height:1.28}
+main[data-tool]:not([data-tool=""]) #card #sub{opacity:1;line-height:1.33}
+main[data-tool]:not([data-tool=""])[data-kind^=W05] #card #copy{display:grid;grid-template-columns:minmax(0,1fr) 29%;gap:.06em .4em;align-items:center}
+main[data-tool]:not([data-tool=""])[data-kind^=W05] #card .visual{grid-area:1/2/3/3}
+main[data-tool]:not([data-tool=""])[data-kind^=W05] #card #sub{font-size:.67em}
+.instrument-meter{position:relative;margin:auto;isolation:isolate;width:3.24em;height:3.24em;--pie:conic-gradient(var(--accent) var(--fill),color-mix(in srgb,currentColor 36%,var(--surface)) 0)}
+[data-tool=orbital] .instrument-meter,[data-tool=arcgoal] .instrument-meter{border-radius:100%;background:var(--pie);mask:radial-gradient(closest-side,transparent 70%,#000 72%)}
+[data-tool=arcgoal] .instrument-meter{width:4.3em;height:2.3em;border-radius:4em 4em 0 0;background:conic-gradient(from -90deg at 50% 100%,var(--accent) calc(var(--fill) * .5),var(--tint) 0);mask:radial-gradient(ellipse at center bottom,transparent 52%,black 53%)}
+[data-tool=wavegoal] .instrument-meter{border-radius:50%;border:.08em solid var(--accent);background:var(--surface);overflow:hidden}
+[data-tool=wavegoal] .instrument-meter:after{content:'';position:absolute;inset:auto 0 0;height:var(--fill);background:linear-gradient(170deg,var(--accent),var(--second));border-radius:40% 35% 0 0/9% 7% 0 0;animation:water-up .52s ease-out;transform-origin:bottom}
+@keyframes water-up{from{transform:scaleY(.1)}}
+main:is([data-tool=thread],[data-tool=ridge])[data-kind^=W05] #card #copy{display:flex;flex-wrap:wrap;justify-content:space-between}
+main:is([data-tool=thread],[data-tool=ridge])[data-kind^=W05] .visual{flex-basis:100%;width:100%}
+:is([data-tool=thread],[data-tool=ridge]) .instrument-meter{width:98%;display:flex;direction:ltr;align-items:center;gap:.1em;height:1.1em}
+[data-tool=thread] .instrument-meter{height:.17em;border-radius:.5em;background:linear-gradient(90deg,var(--accent) var(--fill),var(--tint) 0);margin-block:.31em}
+[data-tool=thread] .instrument-meter:after{content:'';position:absolute;left:var(--fill);width:.52em;height:.52em;background:var(--accent);transform:translateX(-50%);border-radius:50%;box-shadow:0 0 0 .08em var(--surface)}
+.piece{border-radius:2em;flex:1;background:linear-gradient(to right,var(--accent) var(--portion),var(--tint) 0)}
+[data-tool=seeds] .instrument-meter{display:grid;grid-template-columns:repeat(5,1fr);direction:ltr;gap:.08em;border-radius:50%;padding:.42em;box-shadow:inset 0 0 0 .11em #f86675,inset 0 0 0 .21em #fdbd93;background:#46132e;width:3em;height:3em;margin-top:.32em}
+[data-tool=seeds] .instrument-meter:before{content:'';position:absolute;width:1.2em;height:.58em;top:-.41em;left:.88em;clip-path:polygon(0 0,35% 37%,52% 0,70% 37%,100% 0,80% 100%,20% 100%);background:#f86675}
+[data-tool=seeds] .piece{border-radius:60% 44% 65% 30%;background:radial-gradient(circle at 28% 28%,#fff6 0 9%,transparent 16%),linear-gradient(to right,var(--second) var(--portion),#ffffff1a 0)}
+[data-tool=seeds] .piece:nth-child(odd){transform:rotate(35deg)}
+[data-tool=seeds] .piece:is(:first-child,:nth-child(5),:nth-child(21),:last-child){scale:.65}
+main[data-kind^=W05]:not(.static) :is(.game-meter,.instrument-meter){animation:measure-in .32s ease-out}
+@keyframes measure-in{from{opacity:.3;translate:0 5px}}
+main[data-kind^=W17][data-tool]:not([data-tool=""]) #card #copy{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:.7em;justify-items:center}
+main[data-kind^=W17][data-tool]:not([data-tool=""]) #card #sub{
+  font-size:2.12em;font-weight:850;line-height:1.29;font-variant-numeric:tabular-nums;letter-spacing:.025em;
+  color:var(--accent);text-align:center;background:none;direction:ltr;white-space:nowrap;
+}
+main[data-kind^=W17][data-tool]:not([data-tool=""]) #card strong{font-size:.79em;text-align:center}
+main[data-kind^=W17][data-tool]:not([data-tool=""]) .visual{grid-area:1/2/3/3}
+.time-face{position:relative;display:grid;place-items:center;width:4.5em;height:4.5em;border-radius:100%;background:conic-gradient(var(--accent) var(--remaining),var(--tint) 0);box-shadow:0 0 0 .055em var(--surface)}
+.time-face:before{content:'';position:absolute;inset:.25em;border-radius:100%;background:radial-gradient(circle,var(--surface) 60%,transparent 61%),repeating-conic-gradient(currentColor 0 1deg,transparent 1deg 12deg),var(--surface)}
+.time-face:after{content:attr(data-caption);position:relative;font-size:.55em;letter-spacing:0}
+[data-tool=countface] .time-face:not([data-caption]):after{content:'';width:1.3em;height:1.8em;border:2px solid var(--accent);background:linear-gradient(45deg,transparent 45%,var(--accent) 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,var(--accent) 45% 55%,transparent 55%);clip-path:polygon(0 0,100% 0,100% 20%,60% 50%,100% 80%,100% 100%,0 100%,0 80%,40% 50%,0 20%)}
+[data-tool=clockwork] .time-face{background:var(--accent)}
+[data-tool=clockwork] .time-face:after{position:absolute;bottom:.92em;font-size:.43em}
+.time-face i{position:absolute;width:.11em;height:37%;bottom:50%;background:var(--accent);border-radius:2em;transform-origin:bottom;transform:rotate(var(--minute))}
+.time-face i.hour-hand{height:24%;transform:rotate(var(--hour));background:currentColor}
+[data-tool=splits] .time-face{border:3px solid currentColor;border-radius:50%;width:3.3em;height:3.3em;transform:rotate(-12deg)}
+[data-tool=splits] .time-face:after{content:'';position:absolute;top:-.48em;width:.64em;height:.3em;background:currentColor;box-shadow:1.36em .55em currentColor}
+[data-tool=marathon] .time-face{border-radius:1.7em .16em;box-shadow:inset 0 0 0 2px var(--accent);background:linear-gradient(to top,var(--tint) var(--remaining),var(--surface) 0)}
+[data-tool=marathon] .time-face:before{content:'+';position:relative;inset:auto;background:none;color:var(--accent);font:bold 1.95em/1 monospace}
+[data-tool=marathon] .time-face:after{font-size:.75em;direction:ltr}
+:is([data-tool=digits],[data-tool=flipdigits]) .time-face{width:0;height:0;visibility:hidden}
+.digit{display:inline-block;min-width:.78em;border-radius:.12em;background:linear-gradient(var(--surface) 49%,var(--line,var(--accent)) 49% 51%,var(--surface) 51%);margin-inline:1px}
+main[data-tool=flipdigits] #card #sub{perspective:300px}
+main[data-tool][data-kind=W18] #card{overflow:hidden}
+main[data-kind=W18] #card #copy{overflow:hidden}
+main[data-kind=W18] #card #sub{display:block;min-width:100%;width:fit-content;font-size:1.16em;white-space:nowrap}
+main[data-kind=W18][data-tool=flipper] #card #sub,main[data-kind=W18].static #card #sub{white-space:pre-wrap;width:auto;overflow-wrap:anywhere}
+main[data-kind=W18] #card strong{font-size:.8em;color:var(--accent);border-inline-start:.24em solid;padding-inline-start:.5em;margin-bottom:.28em}
+main[data-tool=poster][data-replace=custom] #card{height:96%;justify-content:center}
+main[data-tool=poster][data-replace=custom] #card #copy{display:none}
+main[data-kind=W18][data-replace=custom] #card:has(#sub:empty) .own-art{max-width:100%;max-height:100%;width:100%;height:100%;border-radius:0}
+main[data-kind=W18][data-tool=crawl]:not(.static) .own-art{animation:thumb .48s ease-out}
+@keyframes thumb{from{opacity:0;transform:scale(.8) rotate(-9deg)}}
+main[data-kind=W23][data-tool]:not([data-tool=""]) #card{gap:.62em}
+main[data-kind=W23][data-tool]:not([data-tool=""]) #card strong{font-size:.66em;color:var(--accent)}
+main[data-kind=W23][data-tool]:not([data-tool=""]) #card #sub{font-size:.95em;font-weight:800}
+main[data-kind=W23][data-tool=deckmix][data-replace=""][data-playing=true] #card:before{
+ content:'';width:3.2em;aspect-ratio:1;flex:none;border-radius:50%;border:1px solid var(--accent);position:relative;inset:auto;opacity:1;
+ background:radial-gradient(circle,#18141f 0 6%,var(--accent) 7% 27%,transparent 28%),repeating-radial-gradient(#fff2 0 1px,transparent 1px 4px),conic-gradient(#181622,#525063,#0e0d12,#484855,#181622);
+ animation:compose-disc 7s linear infinite;
+}
+@keyframes compose-disc{to{transform:rotate(360deg)}}
+main[data-tool=tapeplayer][data-replace=""] #card:before{content:'';position:relative;inset:auto;opacity:1;width:3.4em;height:2.2em;background:radial-gradient(circle at 25% 50%,var(--accent) 12%,transparent 13%),radial-gradient(circle at 75% 50%,var(--accent) 12%,transparent 13%),linear-gradient(var(--tint) 10%,var(--surface) 10% 90%,var(--tint) 90%);border:.12em solid var(--accent);border-radius:.25em;flex:none}
+.equalizer{display:flex;align-items:center;gap:.11em;height:.69em;margin-top:.18em;direction:ltr}
+.equalizer i{width:.14em;background:var(--accent);border-radius:9px;animation:levels var(--beat) ease-in-out infinite alternate;transform-origin:bottom}
+@keyframes levels{to{transform:scaleY(.35)}}
+[data-tool=vinyl] .equalizer i{flex:1;transform-origin:center}
+main[data-kind=W16] #card #copy{position:absolute;inset:0}
+main[data-kind=W16] :is(strong,#sub,.own-art){display:none}
+.platform-emote{width:1.48em;height:1.48em;object-fit:contain;vertical-align:middle}
+.meteor{position:absolute;inset:0 auto auto 0;line-height:1;pointer-events:none}
+main[data-kind=W21][data-tool]:not([data-tool=""]) #card #copy{text-align:center}
+.vessel{position:relative;display:grid;grid-template-columns:repeat(5,1fr);gap:.13em;align-content:start;align-items:center;justify-items:center;direction:ltr;transform:rotate(180deg);width:9em;height:9em;padding:.5em 1em;margin:1em auto 2.6em;border:.17em solid currentColor;border-radius:46% 46% .45em .45em;background:linear-gradient(110deg,#fff2,transparent 30%,#fff1 73%,#fff4),linear-gradient(to bottom,var(--tint) var(--level),#0002 0);box-shadow:inset 0 0 .66em #fff3}
+.vessel:before,.vessel:after{content:'';position:absolute;width:.24em;height:1.45em;bottom:100%;background:currentColor}
+.vessel:after{height:.2em;width:4em;bottom:calc(100% + 1.45em);border-radius:100%}
+.coin{font-size:1em;line-height:1.16;rotate:calc(180deg + var(--tilt));animation:coin-fall .45s ease-out}
+@keyframes coin-fall{from{translate:0 3em;opacity:0}}
+[data-tool=flask] .vessel{border-radius:50%;padding:1em;height:10em;width:10em;margin-bottom:.8em}
+[data-tool=stack] .vessel{border-radius:.4em}
+:is([data-tool=flask],[data-tool=stack]) .vessel:before,:is([data-tool=flask],[data-tool=stack]) .vessel:after{display:none}
+.activity-row{display:grid;grid-template-columns:4em 1fr;gap:.2em .62em;font-size:.72em;align-items:center;position:relative;padding:.34em .72em;border-inline-start:2px solid var(--accent);background:linear-gradient(90deg,transparent,var(--surface) 35%);margin:.1em 0}
+.activity-row:first-child{animation:activity-in .3s ease-out}
+@keyframes activity-in{from{opacity:0;transform:translateX(1em)}}
+.activity-tag{font-size:.85em;grid-row:1/3;color:var(--accent);font-weight:900}
+.activity-main{font-weight:800}
+.activity-detail{font-size:.86em;opacity:.91}
+[data-tool=trail] .activity-row:before{content:'';position:absolute;right:-.22em;width:.36em;height:.36em;background:var(--accent);border-radius:50%}
+[data-tool=podium] .activity-row:first-child{font-size:.95em;border-radius:1.4em;background:var(--surface)}
+[data-tool=ledger] .activity-row{grid-template-columns:4em 1fr 1fr;border:0;border-bottom:1px dashed currentColor;background:none}
+[data-tool=ledger] .activity-tag{grid-row:auto}
+main[data-kind=W34] #copy{text-align:center}
+main[data-kind=W34] .grid{width:92%;margin:.5em auto;gap:.26em;direction:ltr}
+main[data-kind=W34] .grid>*{background:var(--surface);box-shadow:inset 0 0 0 2px var(--accent);border-radius:.48em;display:grid;place-items:center;aspect-ratio:1;font-size:1.7em;animation:thumb .3s ease-out}
+main[data-kind=W34][data-tool=chalk] .grid>*{border-radius:0;border:2px dashed var(--accent);box-shadow:none}
+main[data-kind=W34] .grid>.hit{background:var(--accent);color:var(--surface)}
+main[data-kind=W34] .grid>.near{background:var(--second);color:var(--surface)}
+/* Keep the moving run inside its mask without shrinking the type to fit a whole sentence. */
+main[data-kind=W18][data-tool=crawl]:not(.static) #card #copy{min-width:0;overflow:hidden}
+main[data-kind=W18][data-tool=crawl]:not(.static) #card #sub{display:flex;align-items:center;gap:.62em;justify-content:center;direction:rtl;width:max-content;white-space:nowrap}
+main[data-kind=W18][data-tool=crawl]:not(.static) #card>.own-art{display:none}
+main[data-kind=W18] .run-art{height:calc(1.8em * var(--media-size));max-width:5em;object-fit:contain}
+main[data-kind=W18] #card #copy:has(.run-art:only-child) strong{display:none}
+main[data-replace=custom] #card>.own-art{align-self:center}
+main[data-replace=custom]:is([data-kind=W09],[data-kind=W38]) #card>.own-art{align-self:flex-start;max-width:17%;height:auto}
+main[data-replace=custom][data-kind=W16] #card>.own-art{display:none}
+main[data-tool=poster][data-replace=custom] #card>.own-art{position:static;opacity:1;object-fit:contain}
+main[data-replace=off][data-kind=W23] #card::before{display:none!important}
+main[data-tool=board] .grid .cross{color:var(--accent)}
+main[data-tool=board] .grid .nought{color:var(--second)}
+main[data-game]:not([data-game=""])[data-kind^=W05] .game-meter{max-height:2.75em}
+main[data-game]:not([data-game=""])[data-kind^=W05] #card{padding-block:.6em}
+main[data-game]:not([data-game=""])[data-power=cinematic] .chat-line[data-arrived] .chat-author{animation:promote .48s ease-out}
+main[data-tool]:not([data-tool=""]) #card #copy .visual:empty{display:none}
+.guess-row{display:flex;gap:.27em;justify-content:center;margin-block:.6em}
+.guess-row>*{width:1.9em;line-height:1.9em;border-radius:.35em;font-size:1.25em}
+.guess-row>.hit{background:var(--accent);color:var(--surface)}
+.guess-row>.near{background:var(--second);color:var(--surface)}
+.guess-row>.miss{background:var(--surface)}
+/* The fruit becomes a border and a small seal in chat. The goal has live seeds. */
+main[data-art=ruby]:is([data-kind=W09],[data-kind=W38]) #card{background:transparent;box-shadow:none;border:0;outline:0;padding:.42em;overflow:hidden}
+main[data-art=ruby]:is([data-kind=W09],[data-kind=W38]) #card .landscape{position:relative;inset:auto;align-self:start;flex:none;width:2.8em;height:2.4em;mask:none;background:none}
+main[data-art=ruby]:is([data-kind=W09],[data-kind=W38]) #card #copy{padding:0;width:auto}
+main[data-art=ruby]:is([data-kind=W09],[data-kind=W38]) #card .chat-line{
+  border:0;border-radius:.22em 1.12em .22em 1.12em;background:var(--surface);padding:.42em .68em;
+  box-shadow:inset -.12em .08em var(--second);margin-block:.4em;
+}
+main[data-art=ruby]:is([data-kind=W09],[data-kind=W38]) .chat-author:before{content:'';display:inline-block;width:.44em;height:.56em;background:var(--second);border-radius:40% 72% 54% 60%;margin-inline-end:.3em;transform:rotate(24deg)}
+main[data-art=ruby]:is([data-kind=W09],[data-kind=W38]) strong{background:var(--surface);padding:.07em .65em;border-radius:1.6em;width:fit-content}
+main[data-art=ruby][data-kind=W01] #card{border-radius:3.7em .28em 3.7em .28em;outline:0;background:linear-gradient(105deg,#440e22,var(--surface));box-shadow:inset 0 -.12em var(--second);border:0}
+main[data-art=ruby][data-kind=W01] .mark:not(:has(.alert-file)){display:none}
+main[data-art=ruby] .landscape svg{animation:fruit-in .44s ease-out}
+@keyframes fruit-in{from{transform:translateY(8%) rotate(-7deg);opacity:.1}}
+main[data-kind=W17d] #card #sub{font-variant-numeric:tabular-nums}
+main[data-tool=countface] .time-face:after{font-weight:850}
+main[data-tool=marathon] #card #copy:after{content:'';height:.16em;display:block;width:85%;background:linear-gradient(to right,var(--accent) var(--left,0%),var(--tint) 0);border-radius:1em}
+main[data-tool=marathon] .time-face{direction:ltr}
+main[data-tool=splits] #card #sub{border-bottom:.075em solid var(--accent)}
+main[data-tool=splits] #card strong:before{content:'';display:inline-block;width:1.7em;height:.53em;margin-inline-end:.53em;background:repeating-linear-gradient(115deg,var(--accent) 0 .19em,transparent .19em .29em)}
+main[data-kind=W05][data-game=zone] #card,main[data-game=solar][data-kind^=W05] #card{border-radius:4em 1em 1em 4em}
+main[data-kind^=W05]:is([data-game=lab],[data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card{
+  background:transparent!important;text-shadow:0 0 .12em var(--surface),0 1px .2em var(--surface),0 -1px .15em var(--surface);box-shadow:none;clip-path:none;
+}
+main[data-kind^=W05]:is([data-game=lab],[data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card #copy{
+  display:flex;flex-wrap:wrap;justify-content:space-between;gap:.05em .5em;
+}
+main[data-kind^=W05]:is([data-game=lab],[data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card .visual{width:100%}
+main[data-kind^=W05]:is([data-game=lab],[data-game=ops],[data-game=clutch],[data-game=pit],[data-game=santur]) #card .game-meter{height:.91em;background:var(--surface);border-radius:1em}
+main[data-game]:not([data-game=""])[data-kind^=W05] #card .game-meter.dial{max-height:2.8em}
+main[data-kind=W18] .own-art{flex-shrink:1}

@@ -27,11 +27,12 @@ import {
 import type { useStudio } from './useStudio';
 type Studio = ReturnType<typeof useStudio>;
 export { Gallery } from './Gallery';
-function UploadFile({ audio, chosen, update }) {
+function UploadFile({ audio, chosen, update, imageOnly=false }) {
   const [message, setMessage] = useState(''),
     [uploading, setUploading] = useState(false);
   async function upload(f: File) {
     if (!f) return;
+    if(imageOnly && !/^image\/(png|jpeg|webp|gif)$/.test(f.type))return setMessage('یک تصویر PNG، JPG، WebP یا GIF انتخاب کنید.');
     const kind = audio ? 'sound' : f.type.startsWith('video/') ? 'video' : 'image';
     if (f.size > (kind === 'video' ? 8 : 2) * 1024 * 1024) return setMessage('حجم فایل بیش از حد مجاز است.');
     setUploading(true);
@@ -58,14 +59,14 @@ function UploadFile({ audio, chosen, update }) {
   return (
     <div>
       <label>
-        {audio ? 'صدای شخصی تا ۲ مگابایت' : 'تصویر تا ۲ یا ویدئو تا ۸ مگابایت'}
+        {imageOnly?'تصویر شخصی تا ۲ مگابایت':audio ? 'صدای شخصی تا ۲ مگابایت' : 'تصویر تا ۲ یا ویدئو تا ۸ مگابایت'}
         <input
           disabled={uploading}
           type="file"
           accept={
             audio
               ? 'audio/mpeg,audio/ogg,audio/wav'
-              : 'image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm'
+              : imageOnly?'image/png,image/jpeg,image/gif,image/webp':'image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm'
           }
           onChange={(e) => upload(e.target.files[0])}
         />
@@ -78,6 +79,28 @@ function UploadFile({ audio, chosen, update }) {
       <small>{uploading ? 'در حال بارگذاری…' : message}</small>
     </div>
   );
+}
+import { instruments } from '../../../../public/widget-gaming/instruments.mjs';
+export function InstrumentControls({studio:s}:{studio:Studio}){
+  const c=s.draft, id=s.widget.id;
+  const modes=instruments[id.slice(0,3)];
+  const art=modes||['W00','W01','W02','W09','W10','W38'].includes(id);
+  if(!art || ['W17g','W17e'].includes(id))return null;
+  const patch=(changes:any)=>s.edit({layout:{...c.layout,...changes}});
+  return <section className="ws-instrument">
+    {modes&&<label>فرم نمایش
+      <select value={c.layout.instrument||''} onChange={e=>patch({instrument:e.target.value})}>
+        <option value="">هماهنگ با تم</option>
+        {Object.entries(modes).map(([v,n])=><option key={v} value={v}>{String(n)}</option>)}
+      </select>
+    </label>}
+    {id==='W18'&&<small>هر جمله را در یک سطر بنویس. برای پخش تصویر به‌تنهایی فهرست را خالی کن.</small>}
+    <details open={id==='W18'||undefined}><summary>تصویر و نشان دلخواه</summary>
+      <UploadFile audio={false} imageOnly chosen={c.layout.artwork!=='none'&&c.layout.artwork} update={artwork=>patch({artwork})}/>
+      {!c.layout.artwork&&<button type="button" className="ws-link" onClick={()=>patch({artwork:'none'})}>بدون نشان</button>}
+      {c.layout.artwork==='none'&&<button type="button" className="ws-link" onClick={()=>patch({artwork:''})}>بازگشت به نشان تم</button>}
+    </details>
+  </section>;
 }
 export function Fields({ schema, values, patch }) {
   return (
@@ -151,7 +174,7 @@ export function Transfer({ studio: s }: { studio: Studio }) {
         [
           JSON.stringify(
             { schemaVersion: SCHEMA_VERSION, kind: s.widget.id, config: s.draft },
-            (k, v) => (k === 'media' || k === 'audio' ? '' : v),
+            (k, v) => (k === 'media' || k === 'audio' || k === 'artwork' ? '' : v),
             2,
           ),
         ],

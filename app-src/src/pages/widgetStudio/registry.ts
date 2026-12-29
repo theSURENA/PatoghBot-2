@@ -99,6 +99,17 @@ export type TextureConfig = {
 };
 
 export type LayoutConfig = {
+  intensity?: 'standard'|'clean'|'cinematic'|'low'|'static';
+  highlightRole?: boolean;
+  hideSystem?: boolean;
+  noBubble?: boolean;
+  showTips?: boolean;
+  bigTip?: number;
+  nameColor?: string;
+  badgeColor?: string;
+  chatGap?: number;
+  instrument?: string;
+  artwork?: string;
   lifetime?: number;
   hideLinks?: boolean;
   hideBot?: boolean;
