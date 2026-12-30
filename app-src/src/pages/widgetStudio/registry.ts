@@ -65,7 +65,9 @@ export type TypographyConfig = {
   weight: number;
   lineHeight: number;
   letterSpacing: number;
-  align: 'start' | 'center' | 'end';
+  align: 'start' | 'center' | 'end' | 'left' | 'right';
+  faAlign?: 'default' | 'left' | 'right' | 'center';
+  enAlign?: 'default' | 'left' | 'right' | 'center';
   transform: 'none' | 'uppercase' | 'lowercase';
   outline: boolean;
   shadow: boolean;
@@ -121,7 +123,8 @@ export type LayoutConfig = {
   showTopChatter?: boolean;
   badgeMode?: 'text'|'icon'|'both';
   timestamps?: boolean;
-  direction?:'rtl'|'ltr';
+  direction?:'rtl'|'ltr'|'auto';
+  showTitle?:boolean;
   hideAuthor?: boolean;
   newestFirst?: boolean;
   separateLine?: boolean;
@@ -152,6 +155,7 @@ export type DecorConfig = {
   railEdge: string;
   glow: string;
   backdropBlur: number;
+  liquidGlass?: {enabled:boolean;opacity:number;edge:number;blur:number;sheen:boolean};
   rotateDecor?: boolean;
   labelCase?: string;
   frame?: string;
@@ -160,6 +164,8 @@ export type DecorConfig = {
   textStroke?: boolean;
   clip?: number;
 };
+
+export type CanvasPlacement = {version:1;width:number;height:number;x:number;y:number;zoom:number};
 
 export type Config = {
   schemaVersion?: number;
@@ -186,6 +192,7 @@ export type Config = {
   timeZone: string;
   width: number;
   height: number;
+  canvasPlacement?: CanvasPlacement;
   anchor: string;
   offsetX: number;
   offsetY: number;

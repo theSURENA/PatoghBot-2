@@ -477,17 +477,19 @@ export function useStudio(kind: string) {
       setStatus(result.data);
     } else showToast(message(result.error, 'فرمان اجرا نشد.'), 'error');
   }
-  async function copy(rotate = false, filtered = false) {
+  async function copy(rotate = false, filtered = false, fullCanvas = false) {
     setManualLink('');
     const result = await api<{ url: string }>(
       filtered ? '/filtered-link' : rotate ? '/rotate' : '/link',
       filtered ? { event: eventType, confirmed: rotate } : rotate ? { confirmed: true } : {},
     );
     if (!result.data?.url) return showToast(message(result.error, 'دریافت لینک ممکن نشد.'), 'error');
-    const url = location.origin + result.data.url;
+    const sourceUrl = new URL(location.origin + result.data.url);
+    if(fullCanvas && !filtered && !rotate) sourceUrl.searchParams.set('canvas','1');
+    const url = sourceUrl.href;
     try {
       await navigator.clipboard.writeText(url);
-      showToast(rotate ? 'لینک قبلی باطل و لینک جدید کپی شد.' : 'لینک خصوصی کپی شد.', 'success');
+      showToast(rotate ? 'لینک قبلی باطل و لینک جدید کپی شد.' : fullCanvas ? 'لینک خصوصی تمام‌بوم کپی شد.' : 'لینک خصوصی کپی شد.', 'success');
     } catch {
       setManualLink(url);
     }

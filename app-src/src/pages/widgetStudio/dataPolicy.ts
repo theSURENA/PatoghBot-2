@@ -5,7 +5,7 @@ import { options, ruleFields } from './registry';
 // Rich data-driven tools move to Data, visual/canvas tools retain their native
 // editing tab and never show a second copy of controls.
 const special = new Set(['W02','W03','W04','W06','W07','W08','W10','W11','W14','W16',
-  'W18','W19','W20','W21','W22','W23','W25','W27','W28','W30','W34','W35']);
+  'W18','W19','W20','W21','W22','W23','W25','W27','W28','W30','W34','W35','W46']);
 export function dataOwnsSpecial(id:string){return special.has(id)||id.startsWith('W17');}
 export type FieldSchema=Record<string,any>;
 export function selectFields(schema:FieldSchema,keys:readonly string[]):FieldSchema{

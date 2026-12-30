@@ -206,3 +206,6 @@ main[data-power=clean] .chat-line{--arrival:quiet-arrival}
 main[data-power=low] .chat-line,main[data-power=low] .mark{--arrival:quiet-arrival;--chat-ms:150ms}
 main[data-power=low] .insignia path,main[data-power=low] .chat-author{animation:none!important}
 @keyframes quiet-arrival{from{opacity:.65}}
+
+/* The full-canvas browser viewport is larger than the logical source. */
+main[data-game]:not([data-game=""])[data-output=canvas] #card .insignia{max-width:calc(var(--source-width)*.22)}

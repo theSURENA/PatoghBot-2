@@ -42,7 +42,10 @@ class Element extends EventTarget{
   }
   replaceChildren(...nodes){this.children=[];this.append(...nodes)}
   remove(){this.parentNode.children.splice(this.parentNode.children.indexOf(this),1);this.parentNode=null}
-  querySelector(sel){return this.children.find(n=>n.tag===sel || '.'+n.className===sel) || this.children.map(n=>n.querySelector?.(sel)).find(Boolean)}
+  querySelector(sel){
+    if(sel.includes(' > ')){const [parent,child]=sel.split(' > ');return this.querySelector(parent)?.children.find(n=>n.tag===child)}
+    return this.children.find(n=>n.tag===sel || '.'+n.className===sel) || this.children.map(n=>n.querySelector?.(sel)).find(Boolean)
+  }
   getAnimations(){return []}
   animate(){return {}}
 }

@@ -245,7 +245,7 @@ test('catalog and scene retain settings and separate links across fresh owner se
     assert(!links.has(url));
     links.add(url);
   }
-  assert.equal(links.size, 58);
+  assert.equal(links.size, 59);
 });
 test('provider delivery feeds the unified source, totals never double count tests or retries', async (t) => {
   const { client, events } = await fixture(t);
@@ -854,4 +854,38 @@ test('goal source change rejects stale old-source counter and retains existing h
   assert.equal((await owner()).config.options.source,otherSource);
   assert.equal((await owner()).config.options.baseline,7);
   assert.equal(db.prepare('SELECT SUM(value) n FROM widget_totals WHERE source=?').get(row.id).n,7);
+});
+
+test('W46 social settings are isolated, strictly validated and persist public labels without external links',async t=>{
+  const {client,events}=await fixture(t);
+  const a=channel('social_owner_fixture'),b=channel('social_other_fixture');
+  const owner=client(a,'owner','W46'),other=client(b,'owner','W46');
+  const initial=await owner('/open',{}),foreign=await other('/open',{});
+  assert.deepEqual(initial.config.options.socialAccounts,[]);
+  assert.deepEqual(foreign.config.options.socialAccounts,[]);
+  assert.equal(initial.config.autoHideWhenEmpty,true);
+  const accounts=[{platform:'instagram',handle:'@fixture_only',label:'کانال نمونه'},
+    {platform:'telegram',handle:'@fixture_group',label:'گروه نمونه'}];
+  const config=settings('W46',{...initial.config,options:{...initial.config.options,socialAccounts:accounts,socialMode:'هم‌زمان',socialLayout:'عمودی',socialTransition:'لغزش',socialInterval:3}});
+  await owner('/save',{revision:initial.revision,config});
+  const stored=await owner();
+  assert.deepEqual(stored.config.options.socialAccounts,accounts);
+  assert.equal(stored.config.options.socialMode,'هم‌زمان');
+  assert.deepEqual((await other()).config.options.socialAccounts,[]);
+  for(const invalid of [
+    [{...accounts[0],handle:'javascript:alert(1)'}],
+    [{...accounts[0],label:'<svg onload="x">'}],
+    [{...accounts[0],url:'example.test'}],
+    [{...accounts[0],platform:'unknown'}],
+    Array.from({length:7},()=>accounts[0]),
+  ]){
+    await owner('/save',{revision:stored.revision,config:{...config,options:{...config.options,socialAccounts:invalid}}},400);
+  }
+  await owner('/save',{revision:stored.revision,config:{...config,options:{...config.options,socialInterval:1}}},400);
+  const url=(await owner('/link',{})).url;
+  const stream=await events(url);
+  assert.deepEqual((await stream('snapshot')).config.options.socialAccounts,accounts);
+  assert.deepEqual((await owner()).config.options.socialAccounts,accounts);
+  assert.equal(settings('W45').options.socialAccounts,undefined);
+  assert.equal(registry.get('scene').id,'scene');
 });

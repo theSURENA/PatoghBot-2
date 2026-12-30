@@ -1,5 +1,6 @@
 import {instrumentThemes} from '../widget-gaming/instruments.mjs';
 import { familyOf } from './catalog.mjs';
+import {flowFor} from '../widget-flow/presets.mjs';
 
 export const artworks = [
   ["cherry", "چری‌کت", "W00 W01 W05 W09 W10 W17 W23 W38", "کاوایی", "هدست صورتی و پیام‌های پنجه‌ای", "FFF1E9", "AF184B", "17664B", "pop", "462034", "دخترونه کیوت گربه kawaii cat cute cozy pink"],
@@ -77,4 +78,9 @@ export function finishesFor(id){
 export function finishFor(config){
   const key = String(config.skin).replace(/^finish-/, '');
   return config.skin==='finish-'+key && finishesFor(config.theme).includes(key) ? key : 'original';
+}
+
+export function liquidCompatible(kind,c){
+  return c.style!=='bare'&&!['art-voice','art-aperture','art-station','studio-line'].includes(c.theme)&&
+    (!['W09','W38'].includes(kind)||(!c.layout.noBubble&&flowFor(c.theme,c.layout.chatFlow||(c.layout.model&&!c.theme.startsWith('art-')?'original':''))!=='clear'));
 }

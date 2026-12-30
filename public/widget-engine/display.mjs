@@ -1,3 +1,4 @@
+import {alignText} from './format.mjs';
 import {rotateText,timeFace,rain,vessel,feedRows,chatContent} from '../widget-gaming/stage.mjs';
 import { gameMeter,moveGoal,clearGoal,goalLabel } from '../widget-goals/meters.mjs';
 import { userRole, chatBadges, suppress, leave, insignia } from '../widget-gaming/effects.mjs';
@@ -10,6 +11,7 @@ import { chatMove, wordResult, winner } from './interactions.mjs';
 import { digits, formatNumber, formatAmount, formatDateTime } from './format.mjs';
 import { alerts, accepts } from './catalog.mjs';
 import { chime } from './audio.mjs';
+import { socialView } from './social.mjs';
 
 
 const list = (s) =>
@@ -583,6 +585,8 @@ export function createDisplay(stage, card, copy, fixture) {
             ? formatAmount(v.amount,c.numerals)+' حمایت کرد' : fmt(v.message);
           const body=node('bdi','chat-message',text);
           if(v.kind==='chat')chatContent(body,String(v.message),fmt);
+          alignText(line,c,text,true);
+          alignText(body,c,text);
           line.append(body);
           if (extra.insertBefore) extra.insertBefore(line,previous?previous.nextSibling:extra.firstChild);
           else extra.append(line);
@@ -881,6 +885,9 @@ export function createDisplay(stage, card, copy, fixture) {
         break;
       case 'W45':
         icon('⇄');
+        break;
+      case 'W46':
+        if(!socialView(extra,o,preview,reduced,loop))empty('حساب اجتماعی تنظیم نشده');
         break;
     }
   }

@@ -111,3 +111,26 @@ main[data-kind=W12][data-design=aperture] #card{width:96%}
 /* Keep genuine multi-role badges compact in every chat family. */
 .chat-role[data-badge]{display:inline-flex;align-items:center;gap:.24em;white-space:nowrap;vertical-align:baseline}
 .chat-badge-icon{display:inline-flex;align-items:center;justify-content:center;line-height:1;min-width:.78em}
+
+/* Social banner uses the same theme palette and fonts as the surrounding
+   browser source. Platform marks are local, never click-through URLs. */
+[data-kind=W46] #card{width:94%;max-height:96%}
+[data-kind=W46] #copy>strong:empty,[data-kind=W46] #sub:empty{display:none}
+[data-kind=W46] .social-list{display:grid;gap:.32em;min-width:0;margin:.4em 0 0}
+[data-kind=W46] .social-list[data-mode="هم‌زمان"][data-layout="افقی"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-kind=W46] .social-list[data-mode="هم‌زمان"][data-layout="افقی"][data-count="1"]{grid-template-columns:minmax(0,1fr)}
+[data-kind=W46] .social-list[data-mode="هم‌زمان"][data-layout="افقی"]:is([data-count="3"],[data-count="5"],[data-count="6"]){grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-kind=W46] .social-row{display:flex;align-items:center;gap:.45em;padding:.25em .38em;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:var(--radius);min-width:0;background:color-mix(in srgb,var(--accent) 8%,transparent)}
+[data-kind=W46] .social-icon{display:grid;place-items:center;flex:0 0 auto;inline-size:1.75em;block-size:1.75em;border-radius:.42em;background:var(--accent);color:var(--surface);font-family:Vazirmatn,sans-serif;font-weight:900;font-size:1em;line-height:1}
+[data-kind=W46] .social-copy{display:grid;min-width:0;gap:.06em;text-align:start;overflow-wrap:anywhere;flex:1}
+[data-kind=W46] .social-platform{font-size:.66em;opacity:.8}
+[data-kind=W46] .social-label{font-weight:800;line-height:1.2;font-size:.88em}
+[data-kind=W46] .social-handle{font-size:.85em;line-height:1.28;font-weight:700;overflow-wrap:anywhere;text-align:right;max-width:100%}
+[data-kind=W46] .social-list[data-transition="محو"] .social-motion{animation:social-fade .32s ease-out both}
+[data-kind=W46] .social-list[data-transition="لغزش"] .social-motion{animation:social-slide .38s cubic-bezier(.2,.7,.3,1) both}
+@keyframes social-fade{from{opacity:0}to{opacity:1}}
+@keyframes social-slide{from{opacity:0;transform:translateX(1em)}to{opacity:1;transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){[data-kind=W46] .social-motion{animation:none!important}}
+
+[data-kind=W46] [data-platform="platform"] .social-icon{inline-size:2.9em;background:#11161b;padding:.24em;border-radius:.28em}
+[data-kind=W46] .social-brand{display:block;width:100%;height:auto;object-fit:contain}

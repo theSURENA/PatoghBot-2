@@ -2,6 +2,7 @@ import {hasEmotes} from '../widget-gaming/instruments.mjs';
 import { brushes } from './ink.mjs';
 import { digits } from './format.mjs';
 import { cities, validDay } from './timers.mjs';
+import { socialModes, socialTransitions, socialLayouts, validSocialAccounts } from './social.mjs';
 export const alerts = {
   donation: ['حمایت', '{name} حمایت کرد', '{amount}'],
   follow: ['فالو', '{name} دنبال کرد', 'ممنون که هستی'],
@@ -86,9 +87,10 @@ const rows = [
   ['شبکه و قلم مرورگر', 600, 240, 'ابزار', 'وضعیت پخش'],
   ['انتقال تنظیمات', 600, 200, 'ابزار', 'پروفایل من'],
   ['صحنهٔ ترکیبی', 1920, 1080, 'صحنه', 'صحنهٔ اصلی'],
+  ['شبکه‌های اجتماعی', 720, 240, 'صحنه', 'ما را دنبال کنید'],
 ];
 export const catalog = rows.map(([title, width, height, category, heading, subtitle = ''], i) => {
-  const id = i === 45 ? 'scene' : 'W' + String(i + 1).padStart(2, '0');
+  const id = i === 45 ? 'scene' : 'W' + String(i < 45 ? i + 1 : i).padStart(2, '0');
   return {
     id,
     title,
@@ -277,6 +279,15 @@ export const types = {
   W43: { platform: ['نرم‌افزار', ['OBS', 'Meld']] },
   W44: {},
   W45: {},
+  W46: {
+    socialAccounts: ['حساب‌های اجتماعی', null],
+    socialMode: ['حالت نمایش', socialModes],
+    socialInterval: ['فاصلهٔ تغییر (ثانیه)', 5, 2, 60],
+    socialTransition: ['حرکت تغییر حساب', socialTransitions],
+    socialLayout: ['چیدمان گروه', socialLayouts],
+    socialIcon: ['نمایش آیکن', true],
+    socialPlatform: ['نام پلتفرم', true],
+  },
   scene: {},
 };
 export const familyOf = (id) => (/^W17[a-g]$/.test(id) ? 'W17' : /^W05[b-e]$/.test(id) ? 'W05' : id);
@@ -431,6 +442,7 @@ export function validFields(data, schema) {
         item.length <= 600 &&
         (!item || item.split('|').every((v) => v !== 'خاموش' && sounds.includes(v)))
       );
+    if (key === 'socialAccounts') return validSocialAccounts(item);
     if (key === 'frames')
       return (
         Array.isArray(item) &&

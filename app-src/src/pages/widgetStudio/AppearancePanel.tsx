@@ -269,7 +269,8 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
             ))}
           </div>}
           <label>جهت نوشته
-            <select value={layout.direction||'rtl'} onChange={e=>edit({layout:{...layout,direction:e.target.value as 'rtl'|'ltr'}})}>
+            <select value={layout.direction||'rtl'} onChange={e=>edit({layout:{...layout,direction:e.target.value as 'rtl'|'ltr'|'auto'}})}>
+              <option value="auto">خودکار بر اساس زبان</option>
               <option value="rtl">راست به چپ</option><option value="ltr">چپ به راست</option>
             </select>
           </label>
@@ -489,12 +490,24 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
                 value={typography.align}
                 onChange={(e) => edit({ typography: { ...typography, align: e.target.value as any } })}
               >
-                <option value="start">راست (شروع)</option>
+                <option value="start">پیش‌فرض تم (شروع)</option>
+                <option value="right">راست</option>
                 <option value="center">وسط</option>
-                <option value="end">چپ (پایان)</option>
+                <option value="left">چپ</option>
+                <option value="end">پایان جهت نوشته (قدیمی)</option>
               </select>
             </label>
           </div>
+          <div className="ws-pair">
+            {(['faAlign','enAlign'] as const).map(key=><label key={key}>
+              {key==='faAlign'?'چینش متن فارسی':'چینش متن انگلیسی'}
+              <select aria-label={key==='faAlign'?'چینش متن فارسی':'چینش متن انگلیسی'} value={typography[key]||'default'} onChange={e=>edit({typography:{...typography,[key]:e.target.value}})}>
+                <option value="default">مطابق چینش عمومی</option><option value="right">راست</option>
+                <option value="center">وسط</option><option value="left">چپ</option>
+              </select>
+            </label>)}
+          </div>
+          <small>متن ترکیبی بر اساس نخستین حرف جهت‌دار چینش می‌شود؛ ترتیب حروف و اعداد تغییر نمی‌کند.</small>
           <div className="ws-chip-row">
             <button
               type="button"
