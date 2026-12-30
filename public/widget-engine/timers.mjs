@@ -45,8 +45,6 @@ const tehran = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
   hourCycle: 'h23',
 });
-// NOAA fractional-year approximation. The returned instants are UTC. No
-// geolocation, calendar service, city name or coordinates leave the browser.
 export function prayerTimes(date, city, method) {
   const [lat, lon] = cities[city] || cities.تهران;
   const year = new Date(date).getUTCFullYear();
@@ -133,8 +131,6 @@ export function timerText(c, now, total = 0, opened = now) {
   return remain > 0 ? clock(remain) : o.finish || 'زمان تمام شد';
 }
 
-// Tehran civil dates, inclusive at both ends. The on-air source and dashboard
-// can be in different device time zones.
 export const jalaliDay = (ms) => formatDateTime(ms, 'en').slice(0, 10);
 export function validDay(value) {
   if (typeof value !== 'string') return false;

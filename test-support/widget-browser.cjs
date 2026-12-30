@@ -1,4 +1,5 @@
 require('./offline.cjs');
+const {featureShot}=require('./feature-shots.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
@@ -563,3 +564,460 @@ test('widget editor Save, My Widgets and draft navigation verify actual persiste
   await button('بازگشت به کتابخانه').click();
   await studio.locator('[data-widget=W09]').waitFor();
 });
+
+test('manual chat entry layouts show real vertical, mosaic and split geometry and survive save/reload without rotating OBS links',{timeout:65000},async t=>{
+  const slug='FixtureChatFlow',id=db.prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)').run(slug,slug,Date.now()).lastInsertRowid;
+  const app=express();
+  app.get('/widget-engine/sandbox.html',require('../server/widget-sandbox'));
+  app.use(express.static('public'));
+  app.use(express.json({limit:'128kb'}));
+  app.use('/api/widget-source',require('../server/widget-studio').source);
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/widget-studio'))return next();
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug},account_connected:true,settings:{bot_mod_status:'verified'}});
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  app.use((err,req,res,next)=>res.status(err.httpStatus||err.status||500).json({message:'خطای آزمون'}));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'reduce'});page.setDefaultTimeout(9000);
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const studio=page.locator('.widget-studio'),button=name=>studio.getByRole('button',{name,exact:true});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  for(const [kind,choices,persist] of [
+    ['W09',[['عمودی','stack'],['کاشی‌ها','tiles'],['کارت تفکیک','splitcard'],['عمودی','stack']],'stack'],
+    ['W38',[['کاشی‌ها','tiles'],['کارت تفکیک','splitcard']],'splitcard'],
+  ]){
+    const apiPath=origin+'/api/widget-studio/'+kind;
+    const opened=await page.context().request.post(apiPath+'/open',{data:{},headers:{'X-Patogh-Widget':'1'}});
+    assert.equal(opened.status(),200,await opened.text());
+    await page.goto(origin+'/app/#/widgets?source='+kind);
+    await page.reload();
+    await button(choices[0][0]).waitFor();
+    const link=async()=>{
+      const r=await page.context().request.post(apiPath+'/link',{data:{},headers:{'X-Patogh-Widget':'1'}});
+      assert.equal(r.status(),200,await r.text());
+      const url=(await r.json()).url;assert.match(url,/^\/widget-engine\/#[A-Za-z0-9_-]{43}$/);
+      return url;
+    };
+    const originalLink=await link();
+    const frame=studio.frameLocator('.ws-screen iframe');
+    const modeGroup=studio.getByRole('group',{name:'چیدمان و ورود پیام'});
+    for(const [label,flow] of choices){
+      await modeGroup.getByRole('button',{name:label,exact:true}).click();
+      assert.equal(await modeGroup.getByRole('button',{name:label,exact:true}).getAttribute('aria-pressed'),'true');
+      if(flow==='tiles')await studio.getByRole('button',{name:/دو ستونه ·/}).click();
+      if(flow==='splitcard')await studio.getByRole('button',{name:/کارت تفکیک ·/}).click();
+      if(flow==='stack')await studio.getByRole('button',{name:/عمودی ·/}).click();
+      const main=frame.locator('main[data-chat-flow="'+flow+'"]');
+      await main.locator('.chat-line').first().waitFor();
+      await main.locator('.chat-line').nth(1).waitFor();
+      const geometry=await main.locator('.visual').evaluate(el=>{
+        const rect=r=>({x:r.x,y:r.y,width:r.width,height:r.height});
+        return {display:getComputedStyle(el).display,flex:getComputedStyle(el).flexDirection,
+          grid:getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length,
+          rows:[...el.querySelectorAll('.chat-line')].slice(0,2).map(n=>rect(n.getBoundingClientRect())),
+          meta:!!el.querySelector('.chat-meta'),animation:getComputedStyle(el.querySelector('.chat-line')).animationName};
+      });
+      assert.equal(geometry.animation,'none');
+      if(flow==='stack'){
+        assert.equal(geometry.display,'flex');assert.equal(geometry.flex,'column');
+        assert.ok(geometry.rows[1].y>geometry.rows[0].y);
+        assert.ok(Math.abs(geometry.rows[1].x-geometry.rows[0].x)<2);
+      }
+      if(flow==='tiles'){
+        assert.equal(geometry.display,'grid');assert.equal(geometry.grid,2);
+        assert.ok(Math.abs(geometry.rows[0].x-geometry.rows[1].x)>10);
+        assert.ok(Math.abs(geometry.rows[0].y-geometry.rows[1].y)<2);
+      }
+      if(flow==='splitcard'){
+        assert.equal(geometry.meta,true);
+        assert.equal(await main.locator('.chat-line').first().evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),2);
+      }
+    }
+    await featureShot(page,'patogh-chat-layout-'+kind.toLowerCase());
+    await studio.getByRole('tablist',{name:'تنظیمات ویجت'}).getByRole('tab',{name:'داده',exact:true}).click();
+    const clock=studio.getByRole('switch',{name:'ساعت پیام',exact:true});
+    if((await clock.getAttribute('aria-checked'))!=='true')await clock.click();
+    await button('ذخیرهٔ ویجت').click();
+    await studio.getByText('ذخیره‌شده روی سرور',{exact:true}).waitFor();
+    const saved=await (await page.context().request.get(apiPath)).json();
+    assert.equal(saved.config.layout.chatFlow,persist);
+    assert.equal(saved.config.layout.timestamps,true);
+    assert.equal(await link(),originalLink);
+    await page.reload();
+    assert.equal(await studio.getByRole('group',{name:'چیدمان و ورود پیام'}).getByRole('button',{name:choices.at(-1)[0],exact:true}).getAttribute('aria-pressed'),'true');
+    // Live OBS renderer reads the saved configuration from its unchanged link.
+    const source=await browser.newPage({viewport:{width:640,height:880},reducedMotion:'no-preference'});
+    source.setDefaultTimeout(9000);source.on('pageerror',e=>errors.push(e.message));
+    await source.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    await source.goto(origin+originalLink);
+    await source.locator('main[data-kind="'+kind+'"][data-chat-flow="'+persist+'"]').waitFor({state:'attached'});
+    const at=new Date().toISOString();
+    await require('../server/webhooks').onChat(require('../server/channels').getChannel(id),{
+      message_id:'fixture-layout-'+kind,content:'سلام Mixed '+(kind==='W09'?'portrait':'editorial')+' 👋',created_at:at,
+      sender:{user_id:90010,username:'Fixture_Viewer',identity:{badges:[]}},
+    });
+    const row=source.locator('.chat-line').filter({hasText:'سلام Mixed '+(kind==='W09'?'portrait':'editorial')});
+    await row.first().waitFor();
+    const info=await row.first().evaluate(el=>({
+      animation:getComputedStyle(el).animationName,clock:el.querySelector('time')?.textContent,
+      dir:el.querySelector('time')?.dir,message:el.querySelector('bdi.chat-message')?.tagName,
+    }));
+    assert.equal(info.dir,'ltr');assert.match(info.clock,/[:：]/);assert.equal(info.message,'BDI');
+    assert.equal(info.animation,persist==='stack'?'flow-stack':'flow-split');
+    await source.close();
+  }
+  assert.deepEqual(errors,[]);
+});
+
+test('logical widget preview canvas keeps the full source in bounds and saves real OBS dimensions', {timeout:65000}, async t=>{
+  const name='GeometryFixture';
+  const id=db.prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)').run(name,name,Date.now()).lastInsertRowid;
+  const app=express();
+  app.get('/widget-engine/sandbox.html',require('../server/widget-sandbox'));
+  app.use(express.static('public'));
+  app.use(express.json({limit:'128kb'}));
+  app.use('/api/widget-source',require('../server/widget-studio').source);
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/widget-studio'))return next();
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug:name},account_connected:true,settings:{bot_mod_status:'verified'}});
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  app.use((err,req,res,next)=>res.status(err.httpStatus||err.status||500).json({message:'خطای آزمون'}));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});page.setDefaultTimeout(7500);
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const studio=page.locator('.widget-studio'),button=name=>studio.getByRole('button',{name,exact:true});
+  const apiRead=async()=>await (await page.context().request.get(origin+'/api/widget-studio/W00')).json();
+  await page.goto(origin+'/app/#/widgets?source=W00');
+  const frame=studio.locator('.ws-logical-stage'),sourceBox=frame.locator('.ws-source-box');
+  const target=sourceBox.getByRole('group',{name:'جابجایی ویجت در بوم'});
+  const preview=frame.frameLocator('iframe');
+  const preset=studio.getByLabel('اندازهٔ بوم پیش‌نمایش',{exact:true});
+  await preview.locator('strong').waitFor();
+  assert.equal(await preset.inputValue(),'1920x1080');
+  async function checkFrame(w,h){
+    await page.waitForFunction(({w,h})=>{const el=document.querySelector('.ws-logical-stage');if(!el)return false;const r=el.getBoundingClientRect();return Number(el.dataset.frameWidth)===w&&Number(el.dataset.frameHeight)===h&&Math.abs(r.width/r.height-w/h)<.015;},{w,h});
+    const computed=await frame.evaluate(el=>({radius:getComputedStyle(el).borderRadius,overflow:getComputedStyle(el).overflow}));
+    assert.equal(computed.radius,'0px');assert.equal(computed.overflow,'hidden');
+    const b=await sourceBox.evaluate(el=>[+el.dataset.x,+el.dataset.y,+el.dataset.width,+el.dataset.height]);
+    assert.ok(b[0]>=-1e-6&&b[1]>=-1e-6&&b[0]+b[2]<=w+1e-6&&b[1]+b[3]<=h+1e-6,b.join(','));
+    const visual=await frame.evaluate(el=>{const a=el.getBoundingClientRect(),b=el.querySelector('.ws-source-box').getBoundingClientRect();return {width:a.width,height:a.height,left:b.left-a.left,top:b.top-a.top,right:a.right-b.right,bottom:a.bottom-b.bottom}});
+    assert.ok([visual.left,visual.top,visual.right,visual.bottom].every(n=>n>=-1),JSON.stringify(visual));
+  }
+  await checkFrame(1920,1080);
+  await featureShot(page,'patogh-widget-canvas');
+  const first=await apiRead();
+  const offsetRes=await page.context().request.post(origin+'/api/widget-studio/W00/save',{data:{revision:first.revision,config:{...first.config,offsetX:1920,offsetY:-1920}},headers:{'X-Patogh-Widget':'1'}});
+  assert.equal(offsetRes.status(),200);
+  await page.reload();await preview.locator('strong').waitFor();
+  const initial=await apiRead();
+  assert.equal(initial.config.offsetX,1920);assert.equal(initial.config.offsetY,-1920);
+  await page.waitForFunction(()=>{const el=document.querySelector('.ws-logical-stage iframe');const m=el?.contentDocument?.querySelector('main');if(!m)return false;const r=m.getBoundingClientRect();return r.x>=-1&&r.y>=-1&&r.right<=el.contentWindow.innerWidth+1&&r.bottom<=el.contentWindow.innerHeight+1;});
+  await button('کپی لینک خصوصی').waitFor();
+  // The fixture is already persisted, so do not write another no-op revision.
+
+  await studio.getByText('ذخیره‌شده روی سرور',{exact:true}).waitFor();
+  await button('کپی لینک خصوصی').click();
+  await page.waitForFunction(()=>navigator.clipboard.readText().then(x=>x.includes('/widget-engine/#')));
+  const link=await page.evaluate(()=>navigator.clipboard.readText());
+  const width=studio.getByLabel('عرض منبع OBS',{exact:true}),height=studio.getByLabel('ارتفاع منبع OBS',{exact:true});
+  await width.fill('۹۰۰');await width.press('Enter');await height.fill('۳۲۰');await height.press('Enter');
+  await preview.locator('main').waitFor();
+  await page.waitForFunction(()=>{const el=document.querySelector('.ws-logical-stage iframe');return el?.contentWindow?.innerWidth===900&&el?.contentWindow?.innerHeight===320&&el.contentDocument?.querySelector('main')?.style.width==='900px';});
+  const unchanged=await apiRead();assert.equal(unchanged.config.width,initial.config.width);assert.equal(unchanged.config.height,initial.config.height);
+  await frame.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  const rect=await frame.boundingBox(), src=await target.boundingBox();
+  await page.mouse.move(src.x+src.width/2,src.y+src.height/2);await page.mouse.down();await page.mouse.move(rect.x+rect.width+25,rect.y+rect.height+25,{steps:5});await page.mouse.up();
+  await checkFrame(1920,1080);
+  const moved=await sourceBox.evaluate(el=>({x:+el.dataset.x,y:+el.dataset.y,width:+el.dataset.width,height:+el.dataset.height}));
+  assert.ok(moved.x+moved.width>1900&&moved.y+moved.height>1060,JSON.stringify(moved));
+  await target.press('ArrowRight');await target.press('ArrowDown');await checkFrame(1920,1080);
+  await studio.getByRole('button',{name:'وسط صحنه'}).click();
+  const handle=studio.getByRole('button',{name:'دستگیرهٔ تغییر عرض و ارتفاع',exact:true});
+  await handle.press('ArrowRight');await handle.press('ArrowDown');
+  await page.waitForFunction(()=>Number(document.querySelector('input[aria-label="عرض منبع OBS"]')?.value)>900&&Number(document.querySelector('input[aria-label="ارتفاع منبع OBS"]')?.value)>320);
+  const beforeResize=+await width.inputValue();
+  await frame.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  const hb=await handle.boundingBox(),cb=await frame.boundingBox();
+  await page.mouse.move(hb.x+hb.width/2,hb.y+hb.height/2);await page.mouse.down();await page.mouse.move(cb.x+cb.width+8,cb.y+cb.height+8,{steps:4});await page.mouse.up();
+  assert.ok(+await width.inputValue()>=beforeResize);await checkFrame(1920,1080);
+  const finalWidth=+await width.inputValue(), finalHeight=+await height.inputValue();
+  await preset.selectOption('1080x1920');await checkFrame(1080,1920);
+  await studio.getByLabel('بزرگ‌نمایی روی بوم',{exact:true}).press('End');await checkFrame(1080,1920);
+  await target.press('ArrowLeft');await target.press('ArrowUp');await checkFrame(1080,1920);
+  await preset.selectOption('custom');
+  const customW=studio.getByLabel('عرض بوم پیش‌نمایش',{exact:true}),customH=studio.getByLabel('ارتفاع بوم پیش‌نمایش',{exact:true});
+  await customW.fill('1440');await customW.press('Enter');await customH.fill('900');await customH.press('Enter');await checkFrame(1440,900);
+  assert.equal(+await width.inputValue(),finalWidth);assert.equal(+await height.inputValue(),finalHeight);
+  assert.equal((await apiRead()).config.width,initial.config.width);
+  await button('ذخیرهٔ ویجت').click();await studio.getByText('ذخیره‌شده روی سرور',{exact:true}).waitFor();
+  const saved=await apiRead();assert.equal(saved.config.width,finalWidth);assert.equal(saved.config.height,finalHeight);
+  assert.equal(saved.config.offsetX,initial.config.offsetX);assert.equal(saved.config.offsetY,initial.config.offsetY);
+  await button('کپی لینک خصوصی').click();assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),link);
+  const live=await browser.newPage({viewport:{width:finalWidth,height:finalHeight},reducedMotion:'reduce'});live.setDefaultTimeout(7500);
+  await live.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await live.goto(link);await live.locator('strong').waitFor();
+  const readBox=()=>({width:document.querySelector('main').style.width,height:document.querySelector('main').style.height,transform:document.querySelector('main').style.transform});
+  assert.deepEqual(await live.evaluate(readBox),await preview.locator('html').evaluate(readBox));
+  await page.reload();await width.waitFor();assert.equal(+await width.inputValue(),finalWidth);assert.equal(+await height.inputValue(),finalHeight);
+  await page.setViewportSize({width:390,height:844});await checkFrame(1920,1080);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
+  await button('تمام‌صفحه').click();await page.getByRole('dialog',{name:'پیش‌نمایش بزرگ'}).waitFor();await checkFrame(1920,1080);
+  await button('خروج از تمام‌صفحه').click();await checkFrame(1920,1080);
+});
+
+test('curated samples load only for local preview and show realistic synthetic chat, alerts and song metadata', {timeout:35000}, async t=>{
+  const app=express();
+  app.get('/',(_,res)=>res.send('<main></main>'));
+  app.use(express.static('public'));
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1024,height:1000},reducedMotion:'reduce'});
+  page.setDefaultTimeout(7000);
+  const requests=[],errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>{
+    const u=new URL(r.request().url());
+    requests.push(u.pathname);
+    return u.origin===origin&&!u.pathname.startsWith('/api/')?r.continue():r.abort();
+  });
+  await page.goto(origin);
+  await page.evaluate(async()=>{
+    const {settings}=await import('/widget-engine/registry.mjs');
+    window.setupSample=async(id,kind,layer=false,extra={})=>{
+      let frame=document.getElementById(id);
+      if(!frame){
+        frame=document.createElement('iframe');
+        frame.id=id;
+        frame.width='440';frame.height='820';
+        const ready=new Promise(resolve=>frame.onload=resolve);
+        frame.src='/widget-engine/?sandbox=demo';
+        document.body.append(frame);await ready;
+      }
+      const config=settings(kind);
+      if(kind==='W09')Object.assign(config.layout,{timestamps:true,roles:true});
+      frame.contentWindow.postMessage({kind,config,layer,preview:!layer,scenario:'mid',muted:true,eventType:'donation',...extra},location.origin);
+    };
+  });
+  // A scene layer in OBS uses the same shell with preview:false.
+  await page.evaluate(()=>window.setupSample('live-layer','W09',true));
+  const live=page.frameLocator('#live-layer');
+  await live.getByText('منتظر نخستین پیام').waitFor({state:'attached'});
+  assert.equal(await live.locator('b').isVisible(),false);
+  assert.ok(!requests.includes('/widget-samples/fixtures.mjs'));
+  assert.equal(await live.locator('.chat-line').count(),0);
+  await page.evaluate(()=>document.getElementById('live-layer').remove());
+
+  await page.evaluate(()=>window.setupSample('preview','W09'));
+  const preview=page.frameLocator('#preview');
+  await preview.getByText('DEMO',{exact:true}).waitFor();
+  await preview.locator('.chat-line').first().waitFor();
+  const visible=await preview.locator('.chat-line').allTextContents();
+  assert.ok(visible.length>=3);
+  assert.ok(visible.some(t=>/[A-Za-z]{3}/.test(t)));
+  assert.ok(visible.some(t=>/[آ-ی]/.test(t)));
+  assert.ok((await preview.locator('time').count())>=2);
+  assert.ok(requests.includes('/widget-samples/fixtures.mjs'));
+
+  await page.evaluate(()=>window.setupSample('preview','W01',false,{test:true,eventType:'donation'}));
+  await preview.getByText('TEST',{exact:true}).waitFor();
+  assert.match(await preview.locator('strong').innerText(),/حمایت/);
+  assert.match(await preview.locator('#sub').innerText(),/۱۸۵|185/);
+  await page.evaluate(()=>window.setupSample('preview','W23',false,{test:false}));
+  await preview.locator('#sub').filter({hasText:'چراغ‌های خیالی'}).waitFor();
+  assert.ok(!requests.some(path=>path.startsWith('/api/')));
+  assert.deepEqual(errors,[]);
+});
+
+test('catalog hover/focus/touch cycles saved-theme geometry locally, with one active sample and immediate resets',{timeout:90000},async t=>{
+  const slug='FixtureFlowGallery',id=db.prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)').run(slug,slug,Date.now()).lastInsertRowid;
+  const app=express();app.get('/widget-engine/sandbox.html',require('../server/widget-sandbox'));app.use(express.static('public'));app.use(express.json({limit:'128kb'}));
+  app.use('/api/widget-source',require('../server/widget-studio').source);
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/widget-studio'))return next();
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug},account_connected:true,settings:{bot_mod_status:'verified'}});
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  app.use((err,req,res,next)=>res.status(err.httpStatus||err.status||500).json({message:'خطای آزمون'}));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const errors=[],writes=[],outside=[];
+  async function open(page,kind,touch=false){
+    page.setDefaultTimeout(9000);page.on('pageerror',e=>errors.push(e.message));
+    page.on('request',r=>{if(r.method()!=='GET'&&r.url().includes('/api/widget-studio/'))writes.push(r.url());});
+    await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+    await page.route('**/*',r=>{if(new URL(r.request().url()).origin===origin)return r.continue();outside.push(r.request().url());return r.abort()});
+    await page.goto(origin+'/app/#/widgets');
+    const widget=page.locator('[data-widget="'+kind+'"]');
+    if(touch)await widget.tap();else await widget.click();
+    const grid=page.locator('.wh-theme-grid');await grid.locator('.wh-card').first().waitFor();
+    return grid;
+  }
+  const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'no-preference'});
+  const grid=await open(page,'W09');
+  const card=grid.locator('article').first(),second=grid.locator('article').nth(1);
+  const canvas=card.locator('.wh-canvas'),sample=card.frameLocator('iframe');
+  await card.locator('iframe').waitFor();
+  await card.locator('.wh-card').hover();
+  await card.locator('iframe[data-running=true]').waitFor();
+  await card.locator('.wh-canvas[data-variant=stack]').waitFor();
+  await sample.locator('main[data-chat-flow=stack] .chat-line[data-arrived]').first().waitFor({timeout:20000});
+  assert.equal(await canvas.locator('.wh-variant-label>span').textContent(),'عمودی');
+  await featureShot(page,'patogh-widget-catalog');
+  const design=await sample.locator('main').getAttribute('data-design');
+  await card.locator('.wh-canvas[data-variant=strip]').waitFor();
+  await sample.locator('main[data-chat-flow=strip] .chat-line').first().waitFor();
+  await featureShot(page,'patogh-widget-horizontal');
+  assert.equal(await sample.locator('main').getAttribute('data-design'),design);
+  assert.equal(await grid.locator('iframe[data-running=true]').count(),1);
+  await second.locator('.wh-card').hover();
+  await second.locator('iframe[data-running=true]').waitFor();
+  await card.locator('.wh-canvas[data-variant=theme]').waitFor();
+  assert.equal(await grid.locator('iframe[data-running=true]').count(),1);
+  await page.mouse.move(2,2);
+  await grid.locator('iframe[data-running=true]').waitFor({state:'detached'});
+  await page.waitForTimeout(2000);
+  assert.equal(await second.locator('.wh-canvas').getAttribute('data-variant'),'theme');
+  // Keyboard focus triggers the same carousel; focus outside resets it.
+  await page.keyboard.press('Tab');
+  await card.locator('.wh-card').focus();
+  await card.locator('iframe[data-running=true]').waitFor();
+  await card.locator('.wh-canvas[data-variant=stack]').waitFor();
+  await page.locator('.wh-search input').focus();
+  await grid.locator('iframe[data-running=true]').waitFor({state:'detached'});
+  // Scroll the active card fully out of the viewport: no background loop.
+  await card.locator('.wh-card').hover();
+  await card.locator('iframe[data-running=true]').waitFor();
+  await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+  await grid.locator('iframe[data-running=true]').waitFor({state:'detached'});
+  await card.scrollIntoViewIfNeeded();
+  await page.mouse.move(2,2);
+  await page.waitForTimeout(350);
+  // System preference changes cancel animation; manual clicks still provide
+  // different static layouts (without running a carousel).
+  await card.locator('.wh-card').hover();
+  await card.locator('iframe[data-running=true]').waitFor();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await grid.locator('iframe[data-running=true]').waitFor({state:'detached'});
+  await card.locator('.wh-canvas[data-variant=theme]').waitFor();
+  const play=card.getByRole('button',{name:/پخش نمونهٔ/});
+  await play.click();
+  await card.locator('.wh-canvas[data-variant=stack]').waitFor();
+  await sample.locator('main.static[data-chat-flow=stack] .chat-line').first().waitFor();
+  assert.equal(await grid.locator('iframe[data-running=true]').count(),0);
+  await play.click();
+  await card.locator('.wh-canvas[data-variant=strip]').waitFor();
+  await sample.locator('main.static[data-chat-flow=strip] .chat-line').first().waitFor();
+  assert.deepEqual(writes,[]);
+
+  const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
+  const mGrid=await open(mobile,'W38',true),mCard=mGrid.locator('article').first();
+  const mPlay=mCard.getByRole('button',{name:/پخش نمونهٔ/});
+  await mPlay.tap();await mCard.locator('iframe[data-running=true]').waitFor();
+  await mCard.locator('.wh-canvas[data-variant=stack]').waitFor();
+  await mCard.frameLocator('iframe').locator('main[data-chat-flow=stack] .chat-line').first().waitFor();
+  assert.equal(await mGrid.locator('iframe[data-running=true]').count(),1);
+  assert.ok(await mGrid.locator('iframe').count()<await mGrid.locator('article').count(),'offscreen catalog frames must not mount');
+  assert.equal(await mobile.locator('.ws-screen').count(),0,'preview button does not open editor');
+  await mPlay.tap();
+  await mGrid.locator('iframe[data-running=true]').waitFor({state:'detached'});
+  await mCard.locator('.wh-canvas[data-variant=theme]').waitFor();
+  assert.deepEqual(writes,[]);
+  // Selection remains separate and preserves the theme, not the temporary
+  // preview flow. Opening the real editor is the first allowed source write.
+  const theme=await mCard.locator('.wh-card').getAttribute('data-theme');
+  await mCard.locator('.wh-card').tap();
+  await mobile.locator('.ws-screen iframe').waitFor();
+  await mobile.locator('.widget-studio').getByRole('button',{name:'خودکار',exact:true}).waitFor();
+  assert.equal(await mobile.locator('.widget-studio').getByRole('button',{name:'خودکار',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.ok(theme);
+  assert.ok(writes.every(url=>url.endsWith('/W38/open')));
+  assert.deepEqual(errors,[]);
+});
+
+test('widget Data tab saves real chat badge preferences and renders live and preview roles', {timeout:55000}, async t=>{
+  const id=db.prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)').run('DataFixture','DataFixture',Date.now()).lastInsertRowid;
+  db.prepare('INSERT INTO stream_sessions(channel_id,started_at) VALUES(?,?)').run(id,Date.now()-60000);
+  const app=express();
+  app.get('/widget-engine/sandbox.html',require('../server/widget-sandbox'));
+  app.use(express.static('public'));
+  app.use(express.json({limit:'128kb'}));
+  app.use('/api/widget-source',require('../server/widget-studio').source);
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/widget-studio'))return next();
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug:'DataFixture'},account_connected:true,settings:{bot_mod_status:'verified'}});
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  app.use((err,req,res,next)=>res.status(err.httpStatus||err.status||500).json({message:'خطای آزمون'}));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'reduce'});page.setDefaultTimeout(7500);
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const studio=page.locator('.widget-studio'),button=name=>studio.getByRole('button',{name,exact:true});
+  const mode=name=>studio.getByRole('tab',{name,exact:true});
+  const apiRead=async()=>await (await page.context().request.get(origin+'/api/widget-studio/W09')).json();
+  const toggle=async(name,value)=>{
+    const el=studio.getByRole('switch',{name,exact:true});await el.waitFor();
+    if((await el.getAttribute('aria-checked'))!==String(value))await el.click();
+  };
+  await page.goto(origin+'/app/#/widgets?source=W09');await mode('داده').click();
+  await toggle('نمایش نشان‌های نقش‌ها',true);
+  await toggle('نمایش نشان تاپ چتر',true);
+  await studio.getByLabel('شیوهٔ نمایش نشان').selectOption('both');
+  await toggle('ساعت پیام',true);
+  const preview=studio.frameLocator('.ws-screen iframe');
+  await preview.locator('.chat-role[data-badge="top_chatter"] .chat-badge-icon').waitFor();
+  await preview.locator('.chat-role[data-badge="top_chatter"] .chat-badge-label').waitFor();
+  if(process.env.PB_FEATURE_SHOTS)await page.screenshot({path:process.env.PB_FEATURE_SHOTS+'/widget-data-chat.png',fullPage:true});
+  await button('ذخیرهٔ ویجت').click();
+  await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+  const saved=await apiRead();assert.equal(saved.config.layout.showTopChatter,true);assert.equal(saved.config.layout.badgeMode,'both');
+  await page.reload();await mode('داده').click();
+  assert.equal(await studio.getByRole('switch',{name:'نمایش نشان تاپ چتر',exact:true}).getAttribute('aria-checked'),'true');
+  assert.equal(await studio.getByLabel('شیوهٔ نمایش نشان').inputValue(),'both');
+  const link=await page.request.post(origin+'/api/widget-studio/W09/link',{headers:{'X-Patogh-Widget':'1'},data:{}});
+  assert.ok(link.ok());const {url}=await link.json();
+  const source=await browser.newPage({viewport:{width:640,height:640}});
+  await source.goto(new URL(url,origin).href,{waitUntil:'domcontentloaded'});
+  await require('../server/webhooks').onChat(require('../server/channels').getChannel(id),{
+    message_id:'badge-fixture',content:'پیام آزمایشی',created_at:new Date().toISOString(),
+    sender:{user_id:id+9900,username:'viewer_fixture_badge',identity:{badges:[{type:'subscriber'}]}}
+  });
+  const top=source.locator('.chat-role[data-badge="top_chatter"]');
+  await top.locator('.chat-badge-icon').waitFor();
+  await top.locator('.chat-badge-label').waitFor();
+  await source.locator('.chat-role[data-badge="subscriber"]').waitFor();
+  await toggle('نمایش نشان‌های نقش‌ها',false);
+  await studio.getByLabel('شیوهٔ نمایش نشان').selectOption('icon');
+  await button('ذخیرهٔ ویجت').click();
+  await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+  assert.equal((await apiRead()).config.layout.roles,false);
+  await source.locator('.chat-role[data-badge="subscriber"]').waitFor({state:'detached'});
+  await top.locator('.chat-badge-label').waitFor({state:'detached'});
+  await top.locator('.chat-badge-icon').waitFor();
+  await page.goto(origin+'/app/#/widgets?source=W01');await mode('داده').click();
+  if(process.env.PB_FEATURE_SHOTS)await page.screenshot({path:process.env.PB_FEATURE_SHOTS+'/widget-data-alert.png',fullPage:true});
+});
+
+require("./widget-font-browser.cjs");
+require("./gradient-browser.cjs");

@@ -98,7 +98,7 @@ export async function requestAdmin<T>(
 const loginWithKey = async (key: string, totpCode = ''): Promise<ApiResult<AdminAuthTokenResponse>> => {
   const res = await requestAdmin<{ ok: boolean; token: string }>('/admin/api/login', {
     method: 'POST',
-    body: JSON.stringify({ admin_key: key.trim(), totp_code: totpCode.trim() }),
+    body: JSON.stringify({ admin_key: key.trim(), totp_code: totpCode.trim(), remember_device: !!key.trim() && !!totpCode.trim() }),
   });
   if (res.ok && res.data?.token) {
     setAdminToken(res.data.token);

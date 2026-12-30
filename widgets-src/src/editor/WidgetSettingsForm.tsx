@@ -34,6 +34,7 @@ import type {
   WidgetDesign,
 } from '../contract/types';
 import { BASE_DESIGN, applySkinToDesign } from '../design-system/skins';
+import { getFontOption, getFontWeight } from '../design-system/fonts';
 import { FA } from '../i18n/fa';
 import { buildExportFilename, downloadJsonFile } from '../store/storage';
 import { ColorField, GradientField } from './controls/ColorGradientFields';
@@ -1188,7 +1189,7 @@ export const WidgetSettingsForm: React.FC<{
             <FontField
               label="خانواده فونت"
               value={config.design.typography.fontFamily}
-              onChange={(fontFamily) => updateTypo({ fontFamily })}
+              onChange={(fontFamily) => updateTypo({ fontFamily, fontWeight:getFontWeight(fontFamily,config.design.typography.fontWeight) })}
             />
             <SliderField
               label="اندازه فونت"
@@ -1199,14 +1200,14 @@ export const WidgetSettingsForm: React.FC<{
               onChange={(fontSize) => updateTypo({ fontSize })}
               onReset={() => updateTypo({ fontSize: 22 })}
             />
-            <SliderField
-              label="وزن فونت"
-              value={config.design.typography.fontWeight}
-              min={100}
-              max={900}
-              step={100}
-              onChange={(fontWeight) => updateTypo({ fontWeight })}
-            />
+            <label className="block text-[13px]">
+              سبک قلم
+              <select aria-label="سبک قلم" className="block w-full rounded-lg bg-[#0B0D10] border border-[#232B36] px-2 py-2"
+                value={getFontWeight(config.design.typography.fontFamily, config.design.typography.fontWeight)}
+                onChange={e=>updateTypo({fontFamily:getFontOption(config.design.typography.fontFamily).id,fontWeight:+e.target.value})}>
+                {getFontOption(config.design.typography.fontFamily).styles.map(([w,name])=><option key={w} value={w}>{name}</option>)}
+              </select>
+            </label>
             <SliderField
               label="ارتفاع خط"
               value={Math.round(config.design.typography.lineHeight * 10)}

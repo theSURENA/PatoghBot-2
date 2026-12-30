@@ -1,4 +1,3 @@
-// Fixed vector illustrations, no remote assets or user-supplied markup. One per source.
 const range = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
 const group = (content, cls = '', transform = '') =>
   `<g class="${cls}" transform="${transform}">${content}</g>`;
@@ -186,7 +185,6 @@ export function illustrate(stage, card, edition, kind) {
   const layer = document.createElement('div');
   layer.className = 'landscape';
   layer.setAttribute('aria-hidden', 'true');
-  // Parse only the closed set of local vector primitives above.
   const svg = new DOMParser().parseFromString(
     `<svg xmlns="${card.querySelector('svg').namespaceURI}"  viewBox="0 0 220 140" preserveAspectRatio="xMinYMid meet">${artwork[scene]()}</svg>`,
     'image/svg+xml',

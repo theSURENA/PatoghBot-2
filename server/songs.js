@@ -263,6 +263,12 @@ async function searchAudio(query, maxSeconds, fetchImpl = globalThis.fetch, chan
     return fetchImpl(url,{...options,signal:options.signal?AbortSignal.any([deadline,options.signal]):deadline});
   };
   const videoAllowed=channelId && getSettings(channelId).song.youtube_enabled;
+  const explainVideoFallback=message=>{
+    if(provider!=='auto'||!channelId)return message;
+    if(!youtubeData.configured())return message+' جستجوی یوتیوب هنوز روی سرور پیکربندی نشده است.';
+    if(!videoAllowed)return message+' برای جستجوی یوتیوب، گزینهٔ پلیر رسمی را در تنظیمات فعال کنید.';
+    return message;
+  };
   const videoLookup=async (id) => {
     if(!videoAllowed)return {ok:false,message:'پخش رسمی یوتیوب در تنظیمات کانال فعال نیست.'};
     try {
@@ -294,15 +300,15 @@ async function searchAudio(query, maxSeconds, fetchImpl = globalThis.fetch, chan
       tracks=[...tracks,...await audiusSearch(normalized,maxSeconds,bounded)];
   } catch(e) {
     if(provider==='auto' && videoAllowed && youtubeData.configured())return videoLookup();
-    return {ok:false,message:audioError(e.providerStatus)};
+    return {ok:false,message:explainVideoFallback(audioError(e.providerStatus))};
   }
   const unique=[...new Map(tracks.map(t=>[t.audio_id,t])).values()];
   const first=ranked(term,unique);
   if(first.length)return {ok:true,items:first};
   if(provider==='auto' && videoAllowed && youtubeData.configured())return videoLookup();
-  return {ok:false,message:unique.length?
+  return {ok:false,message:explainVideoFallback(unique.length?
     'نسخهٔ مطمئنی پیدا نشد. آهنگ اشتباه وارد صف نشد. نام خواننده را هم بنویسید.':
-    'نسخهٔ صوتی قابل پخش در محدودهٔ زمانی کانال پیدا نشد. می‌توانید فایل مجاز خود را از کتابخانه اضافه کنید.'};
+    'نسخهٔ صوتی قابل پخش در محدودهٔ زمانی کانال پیدا نشد. می‌توانید فایل مجاز خود را از کتابخانه اضافه کنید.')};
 }
 
 async function requestSong(channelId, query, requestedBy, { source = 'chat', bypassLimits = false, fetchImpl, provider = 'auto' } = {}) {

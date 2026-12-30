@@ -11,22 +11,23 @@ import {
   Upload,
 } from 'lucide-react';
 import {
-  FONT_GROUPS,
   FONTS,
   FRAMES,
   PARTICLE_TEXTURES,
   TEXTURES,
   applyThemeToConfig,
-  contrastRatio,
   defaultModelFor,
   digits,
   ensureFont,
+  getFontDef,
+  fontWeight,
   modelsFor,
   registry,
   getTheme,
   type Config,
 } from './registry';
 import { Materials } from './Gallery';
+import {GradientControls,HexColorControl,minimumContrast,readableText,stops} from './GradientControls';
 import type { useStudio } from './useStudio';
 
 type Studio = ReturnType<typeof useStudio>;
@@ -51,6 +52,8 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
   const [copySource, setCopySource] = useState('W01');
   const [themeError, setThemeError] = useState('');
   const themeFileRef = useRef<HTMLInputElement>(null);
+  const [fontError,setFontError]=useState('');
+  const fontRequest=useRef(0);
 
   const colors = c.colors || {
     background: c.bgColor || '#14101C',
@@ -71,26 +74,39 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
   const shape = c.shape || { borderStyle: 'solid' as const, borderWidth: 1, corners: null, clip: 0, hardShadow: null };
   const typography = c.typography || { weight: 700, lineHeight: 1.5, letterSpacing: 0, align: 'start' as const, transform: 'none' as const, outline: false, shadow: true, textBg: false, fill: null, glow: null };
 
+  const font=getFontDef(c.font);
+  const weight=fontWeight(c.font,typography.weight);
+  function selectFont(id:string,requested:number){
+    const chosen=fontWeight(id,requested);
+    edit({font:id,typography:{...typography,weight:chosen}});
+    setFontError('');
+    const request=++fontRequest.current;
+    void ensureFont(id,document,chosen).then(ok=>{if(request===fontRequest.current&&!ok)setFontError('بارگیری قلم تأیید نشد؛ منبع پشتیبان فارسی نمایش داده می‌شود.');});
+  }
   const bgGrad = c.backgroundGradient || { enabled: false, angle: 135, from: colors.background, to: colors.secondary };
   const progGrad = c.progressGradient || { enabled: false, angle: 90, from: colors.accent, to: colors.secondary };
 
   const widgetModels = c.theme.startsWith('art-')||widget.id.startsWith('W05')||['W09','W38'].includes(widget.id)?[]:modelsFor(widget.id);
-  const meterWidget = widget.id.startsWith('W05')||['W19','W22'].includes(widget.id);
+  const meterWidget = widget.id.startsWith('W05')||['W19','W22','W35'].includes(widget.id);
+  const textGrad = typography.fill || {enabled:false,angle:90,from:colors.text,to:colors.secondary};
   const roles = COLOR_ROLES.filter(([key]) =>
     ['background','text','accent'].includes(key) ||
     (key==='secondary'&&(c.theme.startsWith('art-')||c.theme.startsWith('studio-'))) ||
     (key==='progress'&&meterWidget&&!progGrad.enabled) ||
     (key==='glow'&&!!typography.glow));
-  const bgContrast = contrastRatio(colors.background, colors.text);
+  const bgStops=stops(c.style==='bare'?null:bgGrad,colors.background);
+  const bgContrast = minimumContrast(bgStops,[colors.text]);
+  const titleContrast = minimumContrast(bgStops,stops(textGrad,colors.text));
+  const poorContrast=Math.min(bgContrast,titleContrast)<4.5;
   const num = (v: number) => digits(String(v), c.numerals);
 
   const updateColors = (patch: Partial<typeof colors>) => {
     const next = { ...colors, ...patch };
     edit({
       colors: next,
-      bgColor: next.background,
-      textColor: next.text,
-      accent: next.accent,
+      ...(patch.background?{bgColor:patch.background}:{}),
+      ...(patch.text?{textColor:patch.text}:{}),
+      ...(patch.accent?{accent:patch.accent}:{}),
       ...(patch.glow&&typography.glow?{typography:{...typography,glow:{...typography.glow,color:patch.glow}}}:{}),
     });
   };
@@ -127,6 +143,57 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
   return (
     <div className="ws-pro-appearance">
       {widget.id!=='scene'&&<Materials studio={s}/>}
+      {/* ===== ۵. رنگ‌ها، گرادیان و کنتراست ===== */}
+      <details className="ws-acc">
+        <summary>
+          <Palette size={15}/> رنگ‌ها و گرادیان
+          {poorContrast && (
+            <span className="ws-warn-dot" title="کنتراست یکی از جفت‌های رنگ پایین است">
+              <AlertTriangle size={13} />
+            </span>
+          )}
+        </summary>
+        <div className="ws-acc-body">
+          <div className="ws-contrast-bar">
+            <span className={bgContrast < 4.5 ? 'is-low' : 'is-ok'}>متن/زمینه: {num(bgContrast)}:۱</span>
+            {textGrad.enabled&&<span className={titleContrast<4.5?'is-low':'is-ok'}>عنوان: {num(titleContrast)}:۱</span>}
+          </div>
+          {poorContrast&&<div className="ws-gradient-note" role="status">در بعضی بخش‌های رنگی کنتراست پایین است؛ برای خوانایی بهتر رنگ‌ها را تنظیم کنید.
+            <button type="button" className="ws-button" onClick={()=>updateColors({text:readableText(bgStops)})}>متن خواناتر</button>
+          </div>}
+          {(c.bgOpacity<1||c.style==='bare'||c.style==='glass')&&<small className="ws-gradient-note">خوانایی روی زمینهٔ شفاف به تصویر استریم هم بستگی دارد.</small>}
+          <div className="ws-color-grid ws-hex-grid">
+            {roles.map(([key,label])=><HexColorControl key={key} label={label} value={colors[key]} onChange={value=>updateColors({[key]:value})}/>)}
+          </div>
+          <div className="ws-pair">
+            <button
+              type="button"
+              className="ws-button"
+              disabled={!getTheme(c.theme)}
+              onClick={() => updateColors(applyThemeToConfig(c,c.theme).colors)}
+            >
+              هماهنگ با تم
+            </button>
+            <button
+              type="button"
+              className="ws-button"
+              onClick={() => updateColors({ accent: '#2A5C42', glow: '#2A5C42', secondary: '#C084FC', onAccent: '#1F1304' })}
+            >
+              هماهنگ با برند پاتوق
+            </button>
+          </div>
+          <div className="ws-grad-box">
+            {c.style!=='bare'&&<GradientControls label="پس‌زمینه" value={bgGrad} solid={colors.background}
+              palette={[colors.background,colors.secondary,colors.accent]} onChange={backgroundGradient=>edit({backgroundGradient})}/>}
+            {meterWidget&&<GradientControls label="پیشرفت" value={progGrad} solid={colors.progress}
+              palette={[colors.accent,colors.secondary,colors.tertiary]} onChange={progressGradient=>edit({progressGradient})}
+              note="در تم‌های تصویری، نقش‌ها و جزئیات ثابت طراحی حفظ می‌شوند."/>}
+            {!['W09','W38','scene'].includes(widget.id)&&<GradientControls label="عنوان" value={textGrad} solid={colors.text}
+              palette={[colors.text,colors.accent,colors.secondary]} onChange={fill=>edit({typography:{...typography,fill}})}/>}
+          </div>
+        </div>
+      </details>
+
       <details className="ws-acc"><summary><Sparkles/>نسخه‌های شخصی این مرورگر</summary>
         <div className="ws-acc-body">
 
@@ -394,86 +461,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
         </div>
       </details>
 
-      {/* ===== ۵. رنگ‌ها، گرادیان و کنتراست ===== */}
-      <details className="ws-acc">
-        <summary>
-          رنگ‌ها و گرادیان
-          {(bgContrast < 4.5) && (
-            <span className="ws-warn-dot" title="کنتراست یکی از جفت‌های رنگ پایین است">
-              <AlertTriangle size={13} />
-            </span>
-          )}
-        </summary>
-        <div className="ws-acc-body">
-          <div className="ws-contrast-bar">
-            <span className={bgContrast < 4.5 ? 'is-low' : 'is-ok'}>
-              متن/زمینه: {num(bgContrast)}:۱
-            </span>
-          </div>
-          <div className="ws-color-grid">
-            {roles.map(([key, label]) => (
-              <label key={key} className="ws-color-cell">
-                <span>{label}</span>
-                <input
-                  type="color"
-                  value={colors[key]?.startsWith('#') ? colors[key].slice(0, 7) : '#2A5C42'}
-                  onChange={(e) => updateColors({ [key]: e.target.value })}
-                />
-              </label>
-            ))}
-          </div>
-          <div className="ws-pair">
-            <button
-              type="button"
-              className="ws-button"
-              disabled={!getTheme(c.theme)}
-              onClick={() => updateColors(applyThemeToConfig(c,c.theme).colors)}
-            >
-              هماهنگ با تم
-            </button>
-            <button
-              type="button"
-              className="ws-button"
-              onClick={() => updateColors({ accent: '#2A5C42', glow: '#2A5C42', secondary: '#C084FC', onAccent: '#1F1304' })}
-            >
-              هماهنگ با برند پاتوق
-            </button>
-          </div>
-          <div className="ws-grad-box">
-            <button
-              type="button"
-              className="ws-chip"
-              aria-pressed={bgGrad.enabled}
-              onClick={() => edit({ backgroundGradient: { ...bgGrad, enabled: !bgGrad.enabled } })}
-            >
-              گرادیان پس‌زمینه
-            </button>
-            {bgGrad.enabled && (
-              <div className="ws-pair">
-                <label>شروع <input type="color" value={bgGrad.from} onChange={(e) => edit({ backgroundGradient: { ...bgGrad, from: e.target.value } })} /></label>
-                <label>پایان <input type="color" value={bgGrad.to} onChange={(e) => edit({ backgroundGradient: { ...bgGrad, to: e.target.value } })} /></label>
-              </div>
-            )}
-            {meterWidget&&<>
-            <button
-              type="button"
-              className="ws-chip"
-              aria-pressed={progGrad.enabled}
-              onClick={() => edit({ progressGradient: { ...progGrad, enabled: !progGrad.enabled } })}
-            >
-              گرادیان نوار پیشرفت
-            </button>
-            {progGrad.enabled && (
-              <div className="ws-pair">
-                <label>شروع <input type="color" value={progGrad.from} onChange={(e) => edit({ progressGradient: { ...progGrad, from: e.target.value } })} /></label>
-                <label>پایان <input type="color" value={progGrad.to} onChange={(e) => edit({ progressGradient: { ...progGrad, to: e.target.value } })} /></label>
-              </div>
-            )}</>}
-          </div>
-        </div>
-      </details>
-
-      {/* ===== ۶. تایپوگرافی و فونت‌های گوگل ===== */}
+      {/* ===== ۶. تایپوگرافی ===== */}
       <details className="ws-acc">
         <summary>
           <Type size={15} />
@@ -481,34 +469,19 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
         </summary>
         <div className="ws-acc-body">
           <label>
-            قلم (همیشه با fallback فارسی)
-            <select
-              value={c.font}
-              onChange={(e) => {
-                ensureFont(e.target.value);
-                edit({ font: e.target.value });
-              }}
-            >
-              {FONT_GROUPS.map((g) => (
-                <optgroup key={g.id} label={g.nameFa}>
-                  {FONTS.filter((f) => f.group === g.id).map((f) => (
-                    <option key={f.id} value={f.id}>{f.nameFa}</option>
-                  ))}
-                </optgroup>
-              ))}
+            قلم فارسی
+            <select aria-label="قلم فارسی" value={font.id} onChange={e=>selectFont(e.target.value,weight)}>
+              {FONTS.map(f=><option key={f.id} value={f.id}>{f.nameFa}</option>)}
             </select>
           </label>
+          {c.font!==font.id&&c.font!=='Dastkhat'&&<><small>قلم قدیمی در فهرست فعلی نیست؛ نمایش با {font.nameFa} ادامه دارد.</small><button type="button" className="ws-chip" onClick={()=>selectFont(font.id,weight)}>جایگزینی با {font.nameFa}</button></>}
+          {fontError&&<small role="alert">{fontError}</small>}
           <div className="ws-pair">
             <label>
-              وزن ({num(typography.weight)})
-              <input
-                type="range"
-                min={400}
-                max={900}
-                step={100}
-                value={typography.weight}
-                onChange={(e) => edit({ typography: { ...typography, weight: +e.target.value } })}
-              />
+              سبک قلم ({font.nameFa})
+              <select aria-label="سبک قلم" value={weight} disabled={font.styles.length===1} onChange={e=>selectFont(font.id,+e.target.value)}>
+                {font.styles.map(([w,label])=><option key={w} value={w}>{label}</option>)}
+              </select>
             </label>
             <label>
               چینش
@@ -538,23 +511,6 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
               onClick={() => edit({ typography: { ...typography, textBg: !typography.textBg } })}
             >
               کادر پشت متن
-            </button>
-            <button
-              type="button"
-              className="ws-chip"
-              aria-pressed={!!typography.fill?.enabled}
-              onClick={() =>
-                edit({
-                  typography: {
-                    ...typography,
-                    fill: typography.fill?.enabled
-                      ? null
-                      : { enabled: true, angle: 90, from: colors.accent, to: colors.secondary },
-                  },
-                })
-              }
-            >
-              گرادیان متن
             </button>
             <button
               type="button"

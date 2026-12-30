@@ -148,11 +148,25 @@ test('CRUD جایزه با Kick جعلی + ماتریس دسترسی مادری�
   assert.equal(created.status, 200);
   assert.equal(created.body.reward.id, 'REWARD1');
   assert.equal(created.body.reward.enabled, true);
+  assert.equal(created.body.reward.background_color, '#B5F23D');
   assert.deepEqual(fake.calls.slice(-2).map(c=>c.method), ['POST','GET']); assert.equal(fake.calls.at(-2).body.is_enabled, true);
 
   // Validation: bad cost / color never reach Kick.
   assert.equal((await request('POST', '/api/channel-points/rewards', owner, { title: 'x', cost: 0 })).status, 400);
   assert.equal((await request('POST', '/api/channel-points/rewards', owner, { title: 'x', cost: 5, background_color: 'red' })).status, 400);
+  const beforeInvalid = fake.calls.length;
+  for (const invalid of ['', null, '#123', '#ZZ0000', ['#123456'], 100]) {
+    assert.equal((await request('PATCH', '/api/channel-points/rewards/REWARD1', owner, { background_color: invalid })).status, 400);
+  }
+  assert.equal(fake.calls.length, beforeInvalid);
+  assert.equal((await request('PATCH', '/api/channel-points/rewards/REWARD1', moderator, { background_color: '#010203' })).status, 403);
+  assert.equal(fake.calls.length, beforeInvalid);
+  const recolored = await request('PATCH', '/api/channel-points/rewards/REWARD1', owner, { background_color: '#1122aA' });
+  assert.equal(recolored.status, 200);
+  assert.equal(recolored.body.reward.background_color, '#1122aA');
+  assert.deepEqual(fake.calls.slice(-2).map(c => c.method), ['PATCH', 'GET']);
+  assert.equal(fake.calls.at(-2).body.background_color, '#1122aA');
+
 
   // Moderator toggle is operational; field edit + delete are owner-only.
   const toggled = await request('PATCH', '/api/channel-points/rewards/REWARD1', moderator, { enabled: false });
@@ -166,6 +180,7 @@ test('CRUD جایزه با Kick جعلی + ماتریس دسترسی مادری�
   assert.equal(overview.status, 200);
   assert.equal(overview.body.scope_ok, true);
   assert.equal(overview.body.rewards.length, 1);
+  assert.equal(overview.body.rewards[0].background_color, '#1122aA');
   assert.equal(overview.body.pending.length, 1);
   assert.equal(overview.body.pending[0].username, 'کاربر #777001');
   assert.equal(overview.body.pending[0].input, 'متن نمونه');

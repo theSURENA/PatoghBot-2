@@ -1,4 +1,3 @@
-// Fixed paths and bounded numbers only. User text is always assigned via textContent.
 const range=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
 const clamp=x=>Math.min(1,Math.max(0,Number(x)||0));
 const a='var(--accent)', b='var(--second)';
@@ -8,7 +7,6 @@ const path=(d,c,stroke='none',w=1)=>`<path d="${d}" fill="${c}" stroke="${stroke
 const sparkle=path('M0 -9 Q1 -1 7 0 Q1 1 0 9 Q-1 1 -7 0 Q-1 -1 0 -9',a);
 const sky=range(22,i=>dot(i*67%219,5+i*i*3%52,i%3===0?1:.55,'#ffffff8a'));
 const ground=path('M1 74Q50 63 103 72T219 70V78H1Z',a);
-// A partially filled final step retains fractional progress.
 function milestones(p,count,shape) {
   const pitch=220/count;
   return range(count,i=>{

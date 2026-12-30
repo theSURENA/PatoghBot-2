@@ -10,7 +10,7 @@ const { rateLimit } = require('./ratelimit');
 const app = express();
 app.disable('x-powered-by');
 app.use(require('./compress').compress());
-app.set('trust proxy', true);
+app.set('trust proxy',require('./request-origin').proxyTrust());
 
 // Security headers. CSP is enforced for scripts (no inline scripts remain: common.js adds
 // the `js` class) and for styles: all former inline style="..." attributes now live as
@@ -20,10 +20,11 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   const miniPage = require('./mini-entry').paths.includes(req.path);
+  const publicResource = require('./public-resource-routes').isPublicResourcePath(req.path);
   const isDashboard = req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
   const scriptSrc = miniPage ? "script-src 'self' https://telegram.org" : isDashboard ? "script-src 'self' https://www.youtube.com https://s.ytimg.com" : "script-src 'self'";
   const isWidgetPage = req.path === '/widgets' || req.path.startsWith('/widgets/') || req.path.startsWith('/widget/');
-  const isAppPage = req.path==='/assistant-sponsor.html' || miniPage || ['/monitor.html','/obs-monitor','/raffle-overlay'].includes(req.path) || req.path === app.locals.managementEntry || req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
+  const isAppPage = publicResource || req.path==='/assistant-sponsor.html' || miniPage || ['/monitor.html','/obs-monitor','/raffle-overlay'].includes(req.path) || req.path === app.locals.managementEntry || req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
   const styleSrc = (isWidgetPage || isAppPage) ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
   const fontSrc = (isWidgetPage || isAppPage) ? "font-src 'self' data: https://fonts.gstatic.com" : "font-src 'self'";
   const chatFrame = isAppPage ? "frame-src 'self' https://kick.com" + (isDashboard ? " https://www.youtube.com https://www.youtube-nocookie.com" : "") + "; " : '';
@@ -44,14 +45,7 @@ let startupError = null;
 
 // The platform reserves /healthz, so the status lives under /api. Mounted before anything can fail.
 const hasEnv = (name) => Boolean(String(process.env[name] || '').trim());
-const requestOrigin = (req) => {
-  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
-  if (!host) return '';
-  const xfProto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
-  const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
-  const proto = xfProto || (req.secure || (!isLocal && /\.run\.app$/i.test(host)) ? 'https' : (req.protocol || 'http'));
-  return `${proto}://${host}`;
-};
+const {requestOrigin}=require('./request-origin');
 // Batch 10: the first login requests full access (moderation + rewards
 // included); the app owner enabled every scope in the Kick portal. A stale
 // KICK_SCOPES env is unioned with this set, never allowed to shrink it.
@@ -237,7 +231,7 @@ app.use((req, res, next) => {
   // old hashed bundle and the site looks undeployed after a release.
   res.setHeader('Cache-Control', 'no-store');
   if (require('./mini-entry').paths.includes(req.path)) return require('./mini-entry').serve(SPA_SHELL,res,next);
-  if (req.path === '/' || req.path === '/app' || req.path === '/app/'
+  if (req.path === '/' || req.path === '/app' || req.path === '/app/' || require('./public-resource-routes').isPublicResourcePath(req.path)
     // Telegram aliases '/cockpit-tg.html', '/miniapp', '/tg' are served above.
     || req.path === '/monitor.html' || req.path === '/obs-monitor'
     || req.path === '/raffle-overlay') {

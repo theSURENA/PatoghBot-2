@@ -1,4 +1,4 @@
-const { read, patch, check, all, get, add, change, card, run } = require('./store');
+const { read, patch, check, all, get, add, change, card, run, canShare, clean } = require('./store');
 const { session, join, issues } = require('./insights');
 const obs = require('../flows/obs');
 const busy = new Set();
@@ -244,8 +244,8 @@ function tick(now = Date.now()) {
         r.id,
       );
       if (['calendar', 'collab'].includes(r.kind)) {
-        for (const x of all('SELECT channel FROM assistant_reminders WHERE card=?', r.id))
-          telegram(x.channel, 'زمان پخش رسید · ' + r.title);
+        if (canShare(c)) for (const x of all('SELECT channel FROM assistant_reminders WHERE card=?', r.id))
+          telegram(x.channel, 'زمان پخش رسید · ' + clean(r.title));
         change(c, r.id, 'done', { ...r.extra, at: r.due });
       } else if (p.telegram) telegram(c, 'یادآوری پاتوق · ' + r.title);
     } catch {

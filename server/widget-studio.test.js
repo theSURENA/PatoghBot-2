@@ -697,6 +697,7 @@ test('gallery save → reload → browser source snapshot retains its URL and is
 test('chat reaches cockpit snapshot, private dock and widget SSE; reconnect restores eligible messages only', async t=>{
   const {client,events,origin}=await fixture(t);
   const a=channel('fixture_chat_a'),b=channel('fixture_chat_b');
+  db.prepare('INSERT INTO stream_sessions(channel_id,started_at) VALUES(?,?)').run(a,Date.now()-300000);
   const owner=client(a,'owner','W09'),other=client(b,'owner','W09');
   await owner('/open',{});await other('/open',{});
   const aLink=(await owner('/link',{})).url,bLink=(await other('/link',{})).url;
@@ -714,6 +715,7 @@ test('chat reaches cockpit snapshot, private dock and widget SSE; reconnect rest
   const push=await stream('activity');
   assert.equal(push.event.message,'visible marker');
   assert.equal(push.event.at,originalAt);
+  assert.ok(push.event.actor.badges.includes('top_chatter'));
   await post(a,'audit-visible','visible marker');
   await post(b,'audit-private-b','other marker');
   // Simulate arrival while the OBS source is disconnected, then reconnect.
@@ -728,6 +730,7 @@ test('chat reaches cockpit snapshot, private dock and widget SSE; reconnect rest
   const snap=await reconnect('snapshot');
   assert.deepEqual(snap.chatRecent.map(e=>e.message),['missed marker']);
   assert.equal(snap.chatRecent[0].at,missedAt);
+  assert.ok(snap.chatRecent[0].actor.badges.includes('top_chatter'));
   assert.doesNotMatch(JSON.stringify(snap.chatRecent),/other marker/);
   const foreign=await events(bLink);
   assert.deepEqual((await foreign('snapshot')).chatRecent.map(e=>e.message),['other marker']);
@@ -815,4 +818,40 @@ test('saved library separates initializing from a confirmed write and preserves 
   await owner('/restore',{revision:deleted.revision});
   assert.equal((await owner()).id,original.id);
   assert.equal((await owner()).config.textSize,28);
+});
+
+test('chat badge settings validate; server session leader is independent of untrusted badge/operator roles',()=>{
+  const {makeEvent}=require('./widget-events');
+  for(const kind of ['W09','W38']){
+    const cfg=settings(kind);cfg.layout={...cfg.layout,roles:false,showTopChatter:true,badgeMode:'both'};
+    assert.equal(settings(kind,cfg,true).layout.showTopChatter,true);
+    assert.equal(settings(kind,cfg,true).layout.badgeMode,'both');
+    assert.throws(()=>settings(kind,{...cfg,layout:{...cfg.layout,badgeMode:'fake'}},true));
+    assert.throws(()=>settings(kind,{...cfg,layout:{...cfg.layout,showTopChatter:'true'}},true));
+  }
+  const make=data=>makeEvent(1,'chat','test',{uid:2,name:'fixture',badges:[],...data});
+  const event=make({displayBadges:['broadcaster','subscriber'],topChatterId:2});
+  assert.equal(event.operator,false);
+  assert.deepEqual(event.actor.badges,['broadcaster','subscriber','top_chatter']);
+  assert.ok(!make({badges:['top_chatter'],topChatterId:3}).actor.badges.includes('top_chatter'));
+  assert.ok(!make({displayBadges:['bot'],topChatterId:2}).actor.badges.includes('top_chatter'));
+});
+
+test('goal source change rejects stale old-source counter and retains existing history',async t=>{
+  const {client}=await fixture(t);
+  const channelId=channel('goal_source_fixture');
+  const owner=client(channelId,'owner','W05');
+  const original=await owner('/open',{});
+  const originalConfig=original.config;
+  const otherSource=originalConfig.options.source==='فالو'?'ساب':'فالو';
+  const row=db.prepare("SELECT id FROM widget_sources WHERE channel_id=? AND kind='W05'").get(channelId);
+  db.prepare('INSERT INTO widget_totals VALUES(?,?,?)').run(row.id,'fixture_event',7);
+  const draft={...originalConfig,options:{...originalConfig.options,source:otherSource,baseline:0,count:0}};
+  await owner('/save',{revision:original.revision,config:draft,goalExpectedTotal:0},409);
+  assert.equal((await owner()).config.options.source,originalConfig.options.source);
+  draft.options.baseline=7;
+  await owner('/save',{revision:original.revision,config:draft,goalExpectedTotal:7});
+  assert.equal((await owner()).config.options.source,otherSource);
+  assert.equal((await owner()).config.options.baseline,7);
+  assert.equal(db.prepare('SELECT SUM(value) n FROM widget_totals WHERE source=?').get(row.id).n,7);
 });

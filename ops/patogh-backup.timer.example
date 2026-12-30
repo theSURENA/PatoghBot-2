@@ -1,0 +1,12 @@
+# EXAMPLE ONLY; daily based on the server timezone.
+[Unit]
+Description=Daily encrypted PatoghBot backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=patogh-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -77,13 +77,13 @@ function save(c, input, rev) {
   );
   return read(c);
 }
+function visibleSlug(slug) {
+  return !!slug && !require('../streamer-directory').isExcluded(slug) &&
+    !require('../known-bots').isKnownBotUsername(slug);
+}
 function canShare(c) {
   const r = get('SELECT slug FROM channels WHERE id=?', c);
-  return (
-    r &&
-    !require('../streamer-directory').isExcluded(r.slug) &&
-    !require('../known-bots').isKnownBotUsername(r.slug)
-  );
+  return !!r && visibleSlug(r.slug);
 }
 function add(c, kind, title, due = null, extra = {}) {
   check(
@@ -188,14 +188,23 @@ function proposal(c, uid, args) {
 }
 function publicBoard() {
   const items = all(
-    `SELECT a.id,c.slug,a.title,a.due,a.kind FROM assistant_cards a JOIN channels c ON c.id=a.channel WHERE a.status='open' AND a.kind IN ('calendar','collab') AND a.due>? ORDER BY a.due LIMIT 200`,
+    `SELECT a.id,c.slug,a.title,a.due,a.kind,
+      json_extract(a.extra,'$.eventType') AS eventType,
+      json_extract(a.extra,'$.game') AS game,
+      json_extract(a.extra,'$.language') AS language,
+      json_extract(a.extra,'$.style') AS style
+      FROM assistant_cards a JOIN channels c ON c.id=a.channel WHERE a.status='open' AND a.kind IN ('calendar','collab') AND a.due>? ORDER BY a.due LIMIT 200`,
     Date.now() - 3600000,
-  );
+  ).filter(r=>visibleSlug(r.slug)).map(r=>({
+    ...r,title:clean(r.title),
+    eventType:r.kind==='collab'?'collaboration':['stream','competition','shared','special','collaboration'].includes(r.eventType)?r.eventType:'stream',
+    game:clean(r.game).slice(0,70), language:clean(r.language).slice(0,30), style:clean(r.style).slice(0,60),
+  }));
   const profiles = all(
     "SELECT c.slug,s.prefs FROM assistant_state s JOIN channels c ON c.id=s.channel WHERE length(json_extract(s.prefs,'$.availability'))>0 LIMIT 300",
-  ).map((r) => {
+  ).filter(r=>visibleSlug(r.slug)).map((r) => {
     const { mood, language, availability } = JSON.parse(r.prefs);
-    return { slug: r.slug, mood, language, availability };
+    return { slug: r.slug, mood:clean(mood), language:clean(language), availability:clean(availability) };
   });
   return { items, profiles };
 }

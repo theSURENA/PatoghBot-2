@@ -4,10 +4,31 @@ const Database = require('better-sqlite3');
 const config = require('./config');
 const social = require('./social');
 
-fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
+fs.mkdirSync(path.dirname(config.dbPath), { recursive: true, mode: 0o700 });
 
+// Keep token-bearing SQLite data private on disk too. New WAL/SHM files
+// inherit the private DB mode; restrict existing sidecars on a restart.
+// A shared-host ownership mismatch warns without silently disabling the
+// already working database. The host operator still must fix ownership.
+function restrictStorage(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    const st = fs.fstatSync(fd);
+    if (!st.isFile()) throw new Error('Expected a regular database file');
+    if (st.mode & 0o077) fs.fchmodSync(fd, 0o600);
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('[database] Could not restrict a data-file permission; check database ownership and mode on the host.');
+  } finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+if (config.dbPath !== ':memory:') restrictStorage(config.dbPath);
 const db = new Database(config.dbPath);
+if (config.dbPath !== ':memory:') restrictStorage(config.dbPath);
 db.pragma('journal_mode = WAL');
+if (config.dbPath !== ':memory:') {
+  restrictStorage(config.dbPath + '-wal');
+  restrictStorage(config.dbPath + '-shm');
+}
 db.pragma('foreign_keys = ON');
 
 db.exec(`

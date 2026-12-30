@@ -383,7 +383,11 @@ async function onChat(channel, p, sourceRoom = null) {
   }
 
   if (!flagged && !isPatoghBot && !paired.matched && paired.reason!=='not_privileged') require('./flows/triggers').capture(channel.id,p.message_id,{
-    uid:Number(s.user_id),name:s.username,message:content,badges:rawBadges.map(b=>String(b.type).toLowerCase())
+    uid:Number(s.user_id),name:s.username,message:content,
+    badges:rawBadges.map(b=>String(b.type).toLowerCase()),
+    // Display badges may include the directory's normalized streamer mark;
+    // keep raw platform badges above for all operator/flow permission gates.
+    displayBadges:view.badges.map(b=>b.type),topChatterId
   },createdAt);
   realtime.publish(channel.id, 'chat', view);
   realtime.publish(channel.id, 'counters', {});

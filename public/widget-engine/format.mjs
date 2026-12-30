@@ -1,11 +1,9 @@
-// Shared overlay/editor/server formatting: fix Tehran time regardless of device.
 export const TEHRAN = 'Asia/Tehran';
 const persian = '۰۱۲۳۴۵۶۷۸۹';
 const latin = '0123456789';
 
 export function digits(text, numerals = 'fa') {
   const target = numerals === 'en' ? latin : persian;
-  // All three Unicode digit sets start on a multiple of 16.
   return String(text ?? '').replace(/[0-9۰-۹٠-٩]/g, (ch) => target[ch.charCodeAt(0) & 15]);
 }
 
@@ -32,7 +30,6 @@ const units = new Map([
   ['CRYPTO', 'رمزارز'],
 ]);
 
-// convertedIrt comes from the event's immutable exchange-rate snapshot.
 export function formatAmount(amount, numerals = 'fa') {
   const { value, currency = 'IRT', convertedIrt } = amount ?? {};
   if (!Number.isFinite(value)) return '—';
@@ -64,7 +61,6 @@ let lastCalendar;
 function dateFormatter(timeZone) {
   if (!timeZone || timeZone === TEHRAN) return defaultCalendar;
   if (timeZone !== lastZone) {
-    // A saved IANA name may not exist in an older embedded browser.
     try {
       lastCalendar = calendar(timeZone);
     } catch {
@@ -75,7 +71,6 @@ function dateFormatter(timeZone) {
   return lastCalendar;
 }
 
-// ISO instant or milliseconds since epoch. Keep each timestamp in a dir=ltr island.
 export function formatDateTime(at, numerals = 'fa', timeZone = TEHRAN, clockOnly = false) {
   if (at == null) return '—';
   const instant = new Date(at);
@@ -147,7 +142,6 @@ export function clamp(value, min, max) {
   return Math.min(max, Math.max(min, n));
 }
 
-/** مولد عدد شبه‌تصادفی پایدار با seed متنی/عددی برای ذرات ثابت */
 export function seededRandom(seed = 'patogh') {
   const str = String(seed || 'patogh');
   let h = 2166136261 >>> 0;

@@ -1,3 +1,4 @@
+import {gradientCss} from './registry.mjs';
 import {beginFlow} from '../widget-flow/motion.mjs';
 import {hasEmotes} from '../widget-gaming/instruments.mjs';
 import {configure} from '../widget-gaming/stage.mjs';
@@ -5,14 +6,13 @@ import {emblem} from '../widget-gaming/graphics.mjs';
 import {setup} from '../widget-gaming/effects.mjs';
 import { artFor, finishFor } from './collection.mjs';
 import {illustrate} from './landscapes.mjs';
-import { cssFontStack } from './fonts.mjs';
-import { isHexColor } from './format.mjs';
+import { cssFontStack, ensureFont, fontWeight } from './fonts.mjs';
+import { digits, isHexColor } from './format.mjs';
 import { inSeason } from './timers.mjs';
 import { playbackRule } from './catalog.mjs';
-import { createDisplay, sample } from './display.mjs';
+import { createDisplay } from './display.mjs';
 import { families } from './themes.mjs';
 import { registry, theme, settings } from './registry.mjs';
-import { digits } from './format.mjs';
 import { mountSandbox } from './sandbox.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -20,10 +20,12 @@ const stage = $('main'),
   card = $('#card'),
   sub = $('#sub'),
   custom = $('#custom');
-const display = createDisplay(stage, card, $('#copy'));
+const demo = location.search === '?sandbox=demo';
+const fixture = {};
+const display = createDisplay(stage, card, $('#copy'), fixture);
 let family,
   inherited = 'inherit';
-const demo = location.search === '?sandbox=demo';
+let sampleVisible=false;
 let config,
   kind,
   revision,
@@ -36,7 +38,6 @@ let config,
 let reduced = false;
 const invalid = 'لینک این ویجت باطل شده است. از داشبورد لینک جدید را کپی کنید.';
 
-// Idle highlight: two opacity steps.
 let pulse;
 function updatePulse() {
   clearInterval(pulse);
@@ -63,12 +64,18 @@ function showStatus() {
 function fit() {
   if (!config || stage.hidden) return;
   const { width, height, offsetX, offsetY, textSize } = config;
-  const scale = Math.min(innerWidth / width, innerHeight / height);
-  stage.style.transform =
-    'translate(-50%,-50%) scale(' + scale + ') translate(' + offsetX + 'px,' + offsetY + 'px)';
-  // Measure the resting layout.
+  const scale=Math.min(innerWidth/width,innerHeight/height);
+  const offset=(v,n,extent)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(0,(extent/scale-n)/2));
+  stage.style.transform='translate(-50%,-50%) scale('+scale+') translate('+offset(offsetX,width,innerWidth)+'px,'+offset(offsetY,height,innerHeight)+'px)';
   const measuring=isChat()||kind==='W01' && stage.dataset.game;
   if (measuring) stage.dataset.measuring='true';
+  // Rolling cards keep text size by evicting older overflow first.
+  if (isChat()&&['stack','tiles','splitcard'].includes(stage.dataset.chatFlow)) {
+    stage.style.fontSize=textSize+'px';
+    const list=card.querySelector('.visual');
+    while(list.childElementCount>1&&card.scrollHeight>card.clientHeight+1)
+      (config.layout.newestFirst?list.lastElementChild:list.firstElementChild).remove();
+  }
   for (let size = textSize; size >= 10; size -= 2) {
     stage.style.fontSize = size + 'px';
     if (isChat() && size<=18) break;
@@ -139,7 +146,8 @@ function paint() {
   if (model.empty && (config.autoHideWhenEmpty || !config.showEmptyState)) stage.hidden = true;
   $('strong').textContent = model.empty ? model.emptyLabel : model.title;
   if(stage.dataset.game && isChat() && $('strong').textContent)$('strong').prepend(emblem(stage.dataset.game));
-  $('b').hidden = event?.source !== 'test';
+  $('b').hidden = event?.source !== 'test' || stage.hidden;
+  $('#demo-label').hidden = !demo || !sampleVisible || event?.source === 'test';
   if (!(
     (kind.startsWith('W17') && config.options.timer !== 'کارها') ||
     (kind === 'W11' && config.options.start) ||
@@ -174,6 +182,9 @@ function apply(input, enter) {
   stage.style.width = c.width + 'px';
   stage.style.height = c.height + 'px';
   stage.style.fontFamily = cssFontStack(c.font);
+  const actualWeight=fontWeight(c.font,c.typography?.weight);
+  stage.style.setProperty('--font-weight',actualWeight);
+  ensureFont(c.font,document,actualWeight).then(()=>{if(config===c)fit();});
   stage.style.color = resolve(c.textColor, palette.text);
   stage.style.justifyContent = { left: 'flex-end', right: 'flex-start' }[c.anchor] || 'center';
   stage.style.alignItems = { top: 'flex-start', bottom: 'flex-end' }[c.anchor] || 'center';
@@ -202,9 +213,14 @@ function apply(input, enter) {
     pad: c.padding + 'px',
   }))
     stage.style.setProperty('--' + key, value);
-  // Shared preview/live renderer.
-  const grad = (v) => v?.enabled && isHexColor(v.from) && isHexColor(v.to)
-    ? 'linear-gradient('+(Number(v.angle)||0)+'deg,'+v.from+','+v.to+')' : '';
+  const grad = gradientCss;
+  const progressImage=grad(c.progressGradient), bgImage=grad(c.backgroundGradient);
+  stage.style.setProperty('--bg-gradient',c.style==='bare'?'':bgImage);
+  const g=c.progressGradient;
+  if(progressImage)for(const [key,value] of Object.entries({from:g.from,to:g.to,
+    mid:g.middle||'color-mix(in srgb,'+g.from+','+g.to+')',angle:g.angle+'deg'}))stage.style.setProperty('--ring-'+key,value);
+  stage.dataset.progressGradient=String(!!progressImage);
+  stage.dataset.bgGradient=String(!!bgImage&&c.style!=='bare');
   const f = c.frame, t=c.typography, layout=c.layout;
   const outline = f.style !== 'none' && c.style!=='bare';
   stage.dataset.frame = f.style;
@@ -214,7 +230,7 @@ function apply(input, enter) {
   stage.dataset.design = design?.key || '';
   stage.dataset.companion = design?.companion ? design.key : '';
   stage.dataset.finish = finishFor(c);
-  stage.dataset.model = stage.dataset.design ? '' : layout.model;
+  stage.dataset.model = stage.dataset.design || (isChat()&&stage.dataset.chatFlow) ? '' : layout.model;
   stage.dataset.spacing = layout.density;
   stage.style.setProperty('--media-size', String(Math.min(2,Math.max(.6,+layout.mediaSize||1))));
   stage.dataset.placement = ['end','top','background'].includes(layout.mediaPosition) ? layout.mediaPosition : '';
@@ -225,10 +241,10 @@ function apply(input, enter) {
   if ((stage.dataset.edition || stage.dataset.design) && isHexColor(c.colors.secondary))
     stage.style.setProperty('--second', c.colors.secondary);
   stage.dataset.idle = reduced ? 'none' : c.animation.idle;
-  stage.style.setProperty('--progress',grad(c.progressGradient)||(isHexColor(c.colors.progress)&&!(c.colors.progress===c.colors.accent&&c.colors.accent!==c.accent)?c.colors.progress:accent));
+  stage.style.setProperty('--progress',progressImage||(isHexColor(c.colors.progress)&&!(c.colors.progress===c.colors.accent&&c.colors.accent!==c.accent)?c.colors.progress:accent));
   stage.style.setProperty('--texture-opacity',String(c.texture.opacity));
   stage.style.setProperty('--texture-scale',Math.max(3,Number(c.texture.scale)*9||9)+'px');
-  card.style.backgroundImage = c.style==='bare'?'':grad(c.backgroundGradient);
+  card.style.backgroundImage = c.style==='bare'?'':bgImage;
   card.style.borderWidth = c.style==='bare'?'':(outline ? f.thickness : c.shape.borderWidth)+'px';
   card.style.borderColor = outline && isHexColor(f.color) ? f.color : '';
   card.style.borderStyle = c.style==='bare'?'':(['solid','dashed','dotted','double','none'].includes(c.shape.borderStyle)?c.shape.borderStyle:'solid');
@@ -259,7 +275,7 @@ function apply(input, enter) {
   copy.style.lineHeight = String(Math.max(1, Math.min(2.5,Number(t.lineHeight)||1.5)));
   copy.style.letterSpacing = (Number(t.letterSpacing)||0)+'px';
   copy.style.webkitTextStroke = t.outline?'1px currentColor':'';
-  $('strong').style.fontWeight=String(Number(t.weight)||700);
+  $('strong').style.fontWeight=String(actualWeight);
   box?.destroy();
   box = null;
   custom.hidden = !(c.enabled && (c.customCss || c.customJs));
@@ -333,9 +349,13 @@ window.addEventListener('resize', fit);
 document.fonts.ready.then(fit);
 
 if (demo) {
-  // Demo stays local.
-  addEventListener('message', ({ origin, source, data }) => {
+  // Only local preview packets load samples.
+  let pending;
+  addEventListener('message', async ({ origin, source, data }) => {
     if (origin !== location.origin || source !== parent || !registry.has(data?.kind)) return;
+    if (data.config && (data.layer ? data.preview : data.scenario !== 'empty') && !fixture.sampleForWidget)
+      pending ||= import('../widget-samples/fixtures.mjs').then(m=>Object.assign(fixture,m));
+    if(pending)try{await pending;pending=null}catch{pending=null;notice('نمونه در دسترس نیست');return;}
     if (
       kind === 'W33' &&
       data.kind === kind &&
@@ -375,7 +395,8 @@ if (demo) {
     if (data.layer && data.kind === 'scene') return;
     display.setMute(!!data.muted);
     display.setSample(data.eventType, data.goalPercent, data.chatText, data.scenario, !!data.test);
-    display.setPreview(data.layer ? data.preview : data.scenario !== 'empty');
+    sampleVisible=!!(data.layer ? data.preview : data.scenario !== 'empty');
+    display.setPreview(sampleVisible);
 
     if (kind && kind !== data.kind) {
       clearTimeout(timer);
@@ -391,11 +412,9 @@ if (demo) {
     if (!data.test && event?.source === 'test') stop();
     if(!(data.test && isChat() && config && data.sequence>1))apply(data.config, !config);
     if (data.test) {
-      const fixture=sample(data.eventType);
-      if (kind==='W23') fixture.message='قطعهٔ نمونه · هنرمند';
-      if (data.sequence) fixture.actor.displayName='همراه '+String(data.sequence).slice(0,2);
-      if ((kind==='W09'||kind==='W38') && typeof data.chatText==='string' && data.chatText.trim()) fixture.message=data.chatText.slice(0,180);
-      play(fixture,Number.isInteger(data.sequence)?data.sequence:0);
+      const sample=fixture.sampleForWidget(kind,data.eventType,data.sequence,Date.now(),config.options);
+      if ((kind==='W09'||kind==='W38') && typeof data.chatText==='string' && data.chatText.trim()) sample.message=data.chatText.slice(0,180);
+      play(sample,Number.isInteger(data.sequence)?data.sequence:0);
     }
   });
 } else {

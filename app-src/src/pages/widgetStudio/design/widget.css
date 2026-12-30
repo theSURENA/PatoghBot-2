@@ -799,7 +799,7 @@ html, body {
   border-radius: 14px 14px 4px 14px;
 }
 .w-chat--terminal .w-msg {
-  font-family: 'Space Mono', 'VT323', monospace;
+  font-family: inherit;
   background: rgba(0, 0, 0, 0.35);
   border-inline-start: 2px solid var(--w-accent);
   border-radius: 0;
@@ -1042,3 +1042,6 @@ html, body {
     transition: none !important;
   }
 }
+
+.w-root {font-synthesis:none;font-weight:var(--w-weight)}
+.w-root :is(.w-title,.w-subtitle,.w-entry,.w-badge,.w-counter,.w-chat-line) {font-weight:var(--w-weight)!important}

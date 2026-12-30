@@ -1,0 +1,23 @@
+.widget-studio .ws-color-grid.ws-hex-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ws-hex-color{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:7px;border:1px solid var(--line);background:var(--fill);border-radius:10px;min-width:0}
+.ws-hex-swatch{display:flex!important;align-items:center;justify-content:space-between;flex-direction:row!important;gap:5px;min-width:0;font-size:11px}
+.ws-hex-swatch span{overflow-wrap:anywhere}
+.ws-hex-swatch input[type=color]{flex:0 0 26px;width:26px;height:24px;border:0;padding:0;background:none;cursor:pointer}
+.widget-studio input.ws-hex-code{width:100%;min-width:0;text-align:center;font:11px ui-monospace,monospace;padding:4px 2px;border:1px solid var(--line);border-radius:6px;letter-spacing:.015em}
+.widget-studio input.ws-hex-code[aria-invalid=true]{border-color:var(--danger)}
+.ws-gradient-control{display:grid;gap:8px;padding:9px;border:1px solid var(--line);border-radius:12px;background:var(--fill);min-width:0}
+.ws-gradient-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px}
+.ws-gradient-heading strong{font-size:12px}
+.ws-gradient-modes{display:flex;gap:1px;padding:3px;background:var(--surface-1,var(--fill));border:1px solid var(--line);border-radius:8px;white-space:nowrap}
+.ws-gradient-modes button{background:transparent;color:var(--muted);padding:4px 7px;font-size:11px;border:0;border-radius:5px}
+.ws-gradient-modes button[aria-pressed=true]{background:var(--accent-soft,var(--fill));color:var(--gold);font-weight:700}
+.ws-gradient-preview{height:30px;border-radius:8px;border:1px solid var(--line);box-shadow:inset 0 0 0 1px #0002}
+.ws-gradient-stops{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:5px}
+.ws-gradient-stops .ws-hex-swatch{flex-direction:column!important;justify-content:center}
+.ws-gradient-stops .ws-hex-swatch input[type=color]{flex:0 0 23px;width:100%;height:23px}
+.ws-gradient-actions,.ws-gradient-directions{display:flex;flex-wrap:wrap;gap:4px}
+.ws-gradient-actions button{font-size:10px;padding:5px 7px;white-space:nowrap}
+.ws-gradient-angle{display:grid!important;gap:2px}
+.ws-gradient-angle span{display:flex;justify-content:space-between;font-size:11px}
+.ws-gradient-angle input[type=range]{width:100%;min-width:0}
+.ws-gradient-note{font-size:10px;line-height:1.6;color:var(--muted)}

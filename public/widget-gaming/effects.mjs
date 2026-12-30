@@ -9,6 +9,20 @@ export function userRole(v) {
   if(b.includes('subscriber'))return 'ساب';
   return '';
 }
+// Text labels and generic symbols, separate from the source's theme.
+const chatBadgeDefs={
+  donor:['حامی','♡'],broadcaster:['استریمر','◆'],moderator:['مدیر','⬟'],vip:['VIP','◇'],
+  subscriber:['ساب','★'],founder:['بنیان‌گذار','✦'],og:['OG','◈'],verified:['تأییدشده','✓'],
+  staff:['تیم پلتفرم','▣'],sub_gifter:['هدیه‌دهنده','🎁'],level:['لول','↑'],bot:['ربات','◉'],top_chatter:['تاپ چتر','♛']
+};
+export function chatBadges(v,l) {
+  const actual=Array.isArray(v.actor?.badges)?v.actor.badges:[];
+  const ordered=['broadcaster','moderator','vip','subscriber','founder','og','verified','staff','sub_gifter','level','bot'];
+  const role=v.kind==='donation'&&v.amount?'donor':v.operator&&!actual.includes('broadcaster')?'moderator':null;
+  const items=l.roles?[...new Set([role,...ordered.filter(k=>actual.includes(k))].filter(Boolean))].slice(0,4):[];
+  if(l.showTopChatter&&actual.includes('top_chatter'))items.push('top_chatter');
+  return items.map(key=>({key,label:chatBadgeDefs[key][0],icon:chatBadgeDefs[key][1]}));
+}
 export function suppress(v,l) {
   const badges=v.actor?.badges;
   return (l.hideSystem && (v.kind==='system'||badges?.includes('system'))) ||

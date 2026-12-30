@@ -1,4 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { placement, centerFor, resizePlacement, maxPlacementScale, sizeInRange } from './previewGeometry.mjs';
+import './preview-canvas.css';
 import {
   Columns2,
   Expand,
@@ -10,6 +12,9 @@ import {
   Volume2,
   Ratio,
   Scan,
+  Move,
+  Maximize2,
+  RotateCcw,
   X,
 } from 'lucide-react';
 
@@ -27,6 +32,26 @@ const events = {
   raid: 'رید',
 };
 
+type Size = {width:number;height:number};
+type Position = {x:number;y:number};
+const FRAMES = [
+  {id:'1920x1080',label:'1920 × 1080 · Full HD',width:1920,height:1080},
+  {id:'1280x720',label:'1280 × 720 · HD',width:1280,height:720},
+  {id:'2560x1440',label:'2560 × 1440 · 2K',width:2560,height:1440},
+  {id:'3840x2160',label:'3840 × 2160 · 4K',width:3840,height:2160},
+  {id:'1080x1920',label:'1080 × 1920 · عمودی',width:1080,height:1920},
+  {id:'1080x1080',label:'1080 × 1080 · مربع',width:1080,height:1080},
+];
+const center:Position={x:.5,y:.5};
+function Dimension({label,value,min,max,disabled,onCommit}:{label:string;value:number;min:number;max:number;disabled?:boolean;onCommit:(n:number)=>void}) {
+  const [input,setInput]=useState(String(value));
+  useEffect(()=>setInput(String(value)),[value]);
+  const commit=()=>{const n=sizeInRange(digits(input,'en'),min,max,value);setInput(String(n));if(n!==value)onCommit(n);};
+  return <label className="ws-dimension">{label}<input dir="ltr" inputMode="numeric" aria-label={label} disabled={disabled} value={input}
+    onChange={e=>setInput(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}}/></label>;
+}
+type Gesture = { pointer:number; axis:'move'|'width'|'height'|'both'; x:number;y:number; source:Size;
+  box:ReturnType<typeof placement>; zoom:number; initialPosition:Position; staged?:Size };
 export function Preview({ studio: s }: { studio: Studio }) {
   const [loop, repeat] = useState(false);
   const [audible, sound] = useState(false);
@@ -36,12 +61,17 @@ export function Preview({ studio: s }: { studio: Studio }) {
   const serial=useRef(0);
   const [background, setBackground] = useState(3);
   const [full, setFull] = useState(false);
-  const [scene, setScene] = useState(false);
+  const [framePreset,setFramePreset]=useState('1920x1080');
+  const [sceneSize,setSceneSize]=useState<Size>({width:1920,height:1080});
   const [compare, setCompare] = useState(false);
   const [samplePercent,setPercent]=useState<number|null>(null);
   const [scenario,phase]=useState('mid');
   const [zoom,scale]=useState(1);
-  const [pos,position]=useState({x:50,y:50});
+  const [pos,position]=useState<Position>(center);
+  const [pendingSize,setPendingSize]=useState<Size|null>(null);
+  const [displayScale,setDisplayScale]=useState(0);
+  const canvas=useRef<HTMLDivElement>(null);
+  const gesture=useRef<Gesture|null>(null);
   const queue=useRef<number>(0);
   const [remaining,left]=useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -121,11 +151,64 @@ export function Preview({ studio: s }: { studio: Studio }) {
   useEffect(() => {
     setCompare(false);
   }, [s.draft]);
-  const size = scene
-    ? { width: config.width / 19.2 + '%', height: config.height / 10.8 + '%' }
-    : chat
-      ? { height: '100%' }
-      : undefined;
+  const sourceSize:Size=pendingSize||{width:config.width,height:config.height};
+  const box=placement(sceneSize,sourceSize,zoom,pos);
+  const maxZoom=maxPlacementScale(sceneSize,sourceSize);
+  const minZoom=Math.min(.025,maxZoom);
+  const fitted=box.zoom===maxZoom;
+  useLayoutEffect(()=>{
+    const el=canvas.current;
+    if(!el)return;
+    const measure=()=>{const r=el.getBoundingClientRect();setDisplayScale(Math.min(r.width/sceneSize.width,r.height/sceneSize.height));};
+    measure();
+    const observer=new ResizeObserver(measure);observer.observe(el);
+    return()=>observer.disconnect();
+  },[sceneSize.width,sceneSize.height,full]);
+  const chooseFrame=(id:string)=>{
+    setFramePreset(id);
+    const preset=FRAMES.find(p=>p.id===id);
+    if(preset)setSceneSize({width:preset.width,height:preset.height});
+  };
+  const logicalDelta=(e:React.PointerEvent,g:Gesture)=>{
+    const r=canvas.current?.getBoundingClientRect();
+    const fit=r?Math.min(r.width/sceneSize.width,r.height/sceneSize.height):0;
+    return fit>0?{x:(e.clientX-g.x)/fit,y:(e.clientY-g.y)/fit}:{x:0,y:0};
+  };
+  function begin(e:React.PointerEvent<HTMLElement>,axis:Gesture['axis']) {
+    if(e.button!==0||gesture.current||(axis!=='move'&&(compare||s.busy)))return;
+    e.preventDefault();e.stopPropagation();
+    e.currentTarget.focus({preventScroll:true});
+    e.currentTarget.setPointerCapture(e.pointerId);
+    gesture.current={pointer:e.pointerId,axis,x:e.clientX,y:e.clientY,source:sourceSize,box,zoom:box.zoom,initialPosition:pos};
+  }
+  function move(e:React.PointerEvent<HTMLElement>){
+    const g=gesture.current;if(!g||g.pointer!==e.pointerId)return;
+    const delta=logicalDelta(e,g);
+    if(g.axis==='move'){position(centerFor(sceneSize,g.box,g.box.x+delta.x,g.box.y+delta.y));return;}
+    const next=resizePlacement(sceneSize,g.source,g.box,delta.x,delta.y,g.axis);
+    g.staged={width:next.width,height:next.height};
+    setPendingSize(g.staged);position(next.position);
+  }
+  function finish(e:React.PointerEvent<HTMLElement>,cancel=false){
+    const g=gesture.current;if(!g||g.pointer!==e.pointerId)return;
+    gesture.current=null;
+    if(cancel){position(g.initialPosition);setPendingSize(null);return;}
+    if(g.staged&&!compare&&!s.busy&&(g.staged.width!==config.width||g.staged.height!==config.height))s.edit(g.staged);
+    setPendingSize(null);
+  }
+  function keyMove(e:React.KeyboardEvent<HTMLElement>,axis:Gesture['axis']){
+    if(e.target!==e.currentTarget)return;
+    const delta=e.shiftKey?48:12;
+    const dx=e.key==='ArrowLeft'?-delta:e.key==='ArrowRight'?delta:0;
+    const dy=e.key==='ArrowUp'?-delta:e.key==='ArrowDown'?delta:0;
+    if(!dx&&!dy)return;
+    e.preventDefault();e.stopPropagation();
+    if(axis==='move'){position(centerFor(sceneSize,box,box.x+dx,box.y+dy));return;}
+    if(compare||s.busy)return;
+    const next=resizePlacement(sceneSize,sourceSize,box,dx,dy,axis);
+    s.edit({width:next.width,height:next.height});position(next.position);
+  }
+  const changeSource=(key:keyof Size,value:number)=>{ if(!compare&&!s.busy)s.edit({[key]:value}); };
   const content = (
     <>
       <div className="ws-line ws-stage-title">
@@ -153,21 +236,46 @@ export function Preview({ studio: s }: { studio: Studio }) {
           </button>
         </div>
       </div>
-      <div data-chat={chat} className={'ws-stage ws-screen ws-view-' + background} data-scene={scene} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId)}}
-        onPointerMove={e=>{
-          if(!e.currentTarget.hasPointerCapture(e.pointerId))return;
-          const box=e.currentTarget.getBoundingClientRect();
-          position({x:Math.min(95,Math.max(5,100*(e.clientX-box.left)/box.width)),y:Math.min(95,Math.max(5,100*(e.clientY-box.top)/box.height))});
-        }}>
-        <iframe
-          title="پیش‌نمایش ویجت"
-          src="/widget-engine/?sandbox=demo"
-          ref={frame}
-          style={{...size,left:pos.x+'%',top:pos.y+'%',transform:'translate(-50%,-50%) scale('+zoom+')',pointerEvents:'none'}}
-          onLoad={() => send()}
-        />
-        {!config.enabled && <span>ویجت خاموش است</span>}
-        {scene && <small dir="ltr">1920 × 1080</small>}
+      <div className="ws-canvas-toolbar">
+        <label>اندازهٔ بوم پیش‌نمایش<select dir="ltr" aria-label="اندازهٔ بوم پیش‌نمایش" value={framePreset} onChange={e=>chooseFrame(e.target.value)}>
+          {FRAMES.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}<option value="custom">اندازهٔ سفارشی</option>
+        </select></label>
+        <div className="ws-canvas-tag"><Ratio size={15}/><bdi dir="ltr">{digits(sceneSize.width+' × '+sceneSize.height)}</bdi></div>
+      </div>
+      {framePreset==='custom'&&<div className="ws-canvas-custom">
+        <Dimension label="عرض بوم پیش‌نمایش" value={sceneSize.width} min={320} max={3840} onCommit={width=>setSceneSize(v=>({...v,width}))}/>
+        <Dimension label="ارتفاع بوم پیش‌نمایش" value={sceneSize.height} min={180} max={3840} onCommit={height=>setSceneSize(v=>({...v,height}))}/>
+      </div>}
+      <div className="ws-canvas-surround">
+        <div ref={canvas} data-chat={chat} className={'ws-stage ws-screen ws-logical-stage ws-view-' + background}
+          data-frame-width={sceneSize.width} data-frame-height={sceneSize.height}
+          style={{aspectRatio:sceneSize.width+'/'+sceneSize.height,width:'min(100%, calc(var(--ws-preview-height) * '+(sceneSize.width/sceneSize.height)+'))'}}>
+          <div className="ws-source-box" data-x={box.x} data-y={box.y} data-width={box.width} data-height={box.height} data-zoom={box.zoom}
+            style={{left:box.x/sceneSize.width*100+'%',top:box.y/sceneSize.height*100+'%',width:box.width/sceneSize.width*100+'%',height:box.height/sceneSize.height*100+'%'}}>
+            <iframe title="پیش‌نمایش ویجت" src="/widget-engine/?sandbox=demo" ref={frame}
+              style={{width:sourceSize.width,height:sourceSize.height,left:0,top:0,transform:'scale('+(displayScale*box.zoom)+')',transformOrigin:'top left',pointerEvents:'none'}}
+              onLoad={() => send()}/>
+            <div className="ws-placement-target" tabIndex={0} role="group" aria-label="جابجایی ویجت در بوم" aria-describedby="ws-placement-hint"
+              onPointerDown={e=>begin(e,'move')} onPointerMove={move} onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)} onKeyDown={e=>keyMove(e,'move')}>
+              <span className="ws-placement-badge" aria-hidden="true"><Move size={12}/></span>
+              {!compare&&!s.busy&&(['width','height','both'] as const).map(axis=><button type="button" key={axis} className={'ws-resize-handle ws-resize-'+axis}
+                aria-label={axis==='width'?'دستگیرهٔ تغییر عرض':axis==='height'?'دستگیرهٔ تغییر ارتفاع':'دستگیرهٔ تغییر عرض و ارتفاع'}
+                title={axis==='width'?'عرض منبع':axis==='height'?'ارتفاع منبع':'عرض و ارتفاع منبع'}
+                onPointerDown={e=>begin(e,axis)} onKeyDown={e=>keyMove(e,axis)} />)}
+            </div>
+          </div>
+          {!config.enabled && <span>ویجت خاموش است</span>}
+        </div>
+      </div>
+      <div className="ws-preview-geometry">
+        <div className="ws-geometry-header"><span><Maximize2 size={15}/> اندازهٔ واقعی منبع مرورگر (پیکسل)</span><bdi dir="ltr">{digits(sourceSize.width+' × '+sourceSize.height)}</bdi></div>
+        <div className="ws-geometry-controls">
+          <Dimension label="عرض منبع OBS" value={sourceSize.width} min={150} max={3840} disabled={compare||s.busy} onCommit={n=>changeSource('width',n)}/>
+          <Dimension label="ارتفاع منبع OBS" value={sourceSize.height} min={100} max={3840} disabled={compare||s.busy} onCommit={n=>changeSource('height',n)}/>
+          <label className="ws-zoom-control">بزرگ‌نمایی روی بوم <output>{digits(Math.round(box.zoom*100))}٪</output><input aria-label="بزرگ‌نمایی روی بوم" type="range" min={minZoom} max={maxZoom} step="any" value={box.zoom} onChange={e=>scale(+e.target.value)}/></label>
+          <button type="button" className="ws-link ws-center-button" onClick={()=>{scale(1);position(center)}}><RotateCcw size={14}/> وسط صحنه</button>
+        </div>
+        <p id="ws-placement-hint">برای جابه‌جایی ویجت آن را بکشید یا با کلیدهای جهت‌دار حرکت دهید؛ دستگیره‌ها ابعاد منبع را تغییر می‌دهند. ابعاد منبع ذخیره می‌شوند، اما اندازهٔ بوم، جابه‌جایی و مقیاس روی بوم فقط شبیه‌سازی جایگاه در OBS هستند.</p>
       </div>
       <div className="ws-line ws-stage-bar">
         <button
@@ -224,9 +332,9 @@ export function Preview({ studio: s }: { studio: Studio }) {
               ))}
             </select>
           </label>
-          <button className="ws-link" aria-pressed={scene} onClick={() => setScene(!scene)}>
-            {scene ? <Scan /> : <Ratio />}
-            {scene ? 'نمای نزدیک' : 'روی صحنه'}
+          <button className="ws-link" aria-pressed={fitted} onClick={() => {scale(fitted?1:maxZoom);position(center)}}>
+            {fitted ? <Ratio /> : <Scan />}
+            {fitted ? 'اندازهٔ واقعی' : 'نمای نزدیک'}
           </button>
         </div>
       </div>
@@ -237,16 +345,14 @@ export function Preview({ studio: s }: { studio: Studio }) {
         <button className="ws-button" disabled={!config.enabled||loop} onClick={()=>burst(1150)}>چت عادی</button>
         <button className="ws-button" disabled={!config.enabled||loop} onClick={()=>burst()}>{remaining?digits(remaining)+' در صف':'۱۰ پیام سریع'}</button>
       </div>}
-      <div className="ws-line ws-scenario">
-        <label>بزرگ‌نمایی<input type="range" min=".5" max="2.5" step=".1" value={zoom} onChange={e=>scale(+e.target.value)}/></label>
-        <button className="ws-link" onClick={()=>{scale(1);position({x:50,y:50})}}>وسط صحنه</button>
-        {!goal&&<select value={scenario} aria-label="وضعیت آزمایشی" onChange={e=>phase(e.target.value)}>
+      {!goal&&<div className="ws-line ws-scenario">
+        <select value={scenario} aria-label="وضعیت آزمایشی" onChange={e=>phase(e.target.value)}>
           <option value="mid">دادهٔ نمونه</option><option value="empty">بدون رویداد</option>
           {kind==='W19'&&<option value="start">آغاز رأی‌گیری</option>}
           {(kind==='W19'||(kind.startsWith('W17')&&kind!=='W17g'))&&<option value="end">پایان</option>}
-        </select>}
+        </select>
         {(['W01','W02','W04'].includes(kind))&&<button disabled={!config.enabled||loop} className="ws-link" onClick={()=>burst()}>{remaining?digits(remaining)+' در صف':chat?'۱۰ پیام سریع':'۱۰ رویداد پیاپی'}</button>}
-      </div>
+      </div>}
       {config.theme==='art-derby'&&config.options?.modeLabel!=='نتیجه'&&<button className="ws-button" disabled={compare} onClick={()=>s.edit({options:{...config.options,modeLabel:'نتیجه'}})}>استفاده از دادهٔ نتیجهٔ مسابقه</button>}
       {config.theme==='art-stand'&&config.options?.label!=='برترین حامیان'&&<button className="ws-button" disabled={compare} onClick={()=>s.edit({options:{...config.options,label:'برترین حامیان'}})}>استفاده از رتبهٔ حامیان</button>}
       {goal && (

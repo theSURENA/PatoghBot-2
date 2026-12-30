@@ -1,6 +1,7 @@
 // Existing identifiers are retained for saved sources. Curated choices are resolved by collectionFor.
 
 import { hexToRgba } from '../../../../../public/widget-engine/format.mjs';
+import { getFontDef, fontWeight } from '../../../../../public/widget-engine/fonts.mjs';
 
 function makePalette(bg, text, muted, accent, secondary, tertiary, border, glow, onAccent = '#0B0D10', shadow = '#000000') {
   return {
@@ -103,7 +104,7 @@ export const ALL_THEMES = [
     preview: { bg: '#1C1812', surface: '#282219', accent: '#F08A2E', text: '#F2E7D5', secondary: '#6E7A52' },
     decor: { pattern: 'halftone', edge: 'cut', rail: 'solid', railEdge: 'start', glow: 'soft', backdropBlur: 6, frame: 'hud', texture: 'grain', textureOpacity: 0.14 },
     design: {
-      style: 'block', font: 'Bebas Neue', radius: 4, padding: 14, bgOpacity: 0.92,
+      style: 'block', font: 'Vazirmatn', radius: 4, padding: 14, bgOpacity: 0.92,
       frame: { style: 'hud', color: '#F08A2E', thickness: 2, inset: 4, corners: true, animated: false },
       texture: { style: 'grain', opacity: 0.14, scale: 1.1, color: '#D8C7AB', animated: false, speed: 1, amount: 0 },
       shape: { borderStyle: 'solid', borderWidth: 1, corners: null, clip: 12, hardShadow: { color: '#00000099', x: 3, y: 3, blur: 0 } },
@@ -122,7 +123,7 @@ export const ALL_THEMES = [
     preview: { bg: '#1E2A22', surface: '#2B3A2E', accent: '#6CC24A', text: '#FFFFFF', secondary: '#62B4FF' },
     decor: { pattern: 'bricks', edge: 'pixel', rail: 'solid', railEdge: 'top', glow: 'drop', backdropBlur: 0, frame: 'pixel', texture: 'bricks', textureOpacity: 0.14 },
     design: {
-      style: 'block', font: 'Silkscreen', radius: 0, padding: 14, bgOpacity: 0.96,
+      style: 'block', font: 'Vazirmatn', radius: 0, padding: 14, bgOpacity: 0.96,
       frame: { style: 'pixel', color: '#6CC24A', thickness: 3, inset: 0, corners: true, animated: false },
       texture: { style: 'bricks', opacity: 0.14, scale: 1, color: '#6CC24A', animated: false, speed: 1, amount: 0 },
       shape: { borderStyle: 'solid', borderWidth: 3, corners: null, clip: 0, hardShadow: { color: '#000000BB', x: 0, y: 5, blur: 0 } },
@@ -141,7 +142,7 @@ export const ALL_THEMES = [
     preview: { bg: '#EFE7D6', surface: '#F6F0E3', accent: '#C93D2C', text: '#1B1A17', secondary: '#7C8179' },
     decor: { pattern: 'speckle', edge: 'brush', rail: 'solid', railEdge: 'start', glow: 'none', backdropBlur: 0, frame: 'brush', texture: 'petals', textureOpacity: 0.2 },
     design: {
-      style: 'clean', mode: 'light', font: 'Playfair Display', radius: 6, padding: 18, bgOpacity: 0.96,
+      style: 'clean', mode: 'light', font: 'Vazirmatn', radius: 6, padding: 18, bgOpacity: 0.96,
       frame: { style: 'brush', color: '#C93D2C', thickness: 2, inset: 4, corners: false, animated: false },
       texture: { style: 'petals', opacity: 0.22, scale: 1, color: '#C93D2C', animated: true, speed: 0.7, amount: 4 },
       shape: { borderStyle: 'solid', borderWidth: 1, corners: null, clip: 0, hardShadow: { color: '#1B1A1728', x: 4, y: 4, blur: 0 } },
@@ -179,7 +180,7 @@ export const ALL_THEMES = [
     preview: { bg: '#120A24', surface: '#22103D', accent: '#FF2FD0', text: '#FFF5FB', secondary: '#1EE3FF' },
     decor: { pattern: 'scanlines', edge: 'cut', rail: 'gradient', railEdge: 'bottom', glow: 'neon', backdropBlur: 8, frame: 'neon', texture: 'scanlines', textureOpacity: 0.2 },
     design: {
-      style: 'glass', font: 'Orbitron', radius: 10, padding: 16, bgOpacity: 0.9,
+      style: 'glass', font: 'Vazirmatn', radius: 10, padding: 16, bgOpacity: 0.9,
       backgroundGradient: { enabled: true, angle: 165, from: '#190A30', to: '#431454' },
       progressGradient: { enabled: true, angle: 90, from: '#FF2FD0', to: '#1EE3FF' },
       frame: { style: 'neon', color: '#FF2FD0', thickness: 2, inset: 2, corners: true, animated: true },
@@ -200,7 +201,7 @@ export const ALL_THEMES = [
     preview: { bg: '#08080B', surface: '#141118', accent: '#E11D2E', text: '#F2EDE3', secondary: '#8A0F1E' },
     decor: { pattern: 'speckle', edge: 'cut', rail: 'solid', railEdge: 'start', glow: 'ring', backdropBlur: 4, frame: 'sketch', texture: 'sparks', textureOpacity: 0.24 },
     design: {
-      style: 'block', font: 'Oswald', radius: 4, padding: 15, bgOpacity: 0.95,
+      style: 'block', font: 'Vazirmatn', radius: 4, padding: 15, bgOpacity: 0.95,
       frame: { style: 'sketch', color: '#E11D2E', thickness: 2, inset: 2, corners: true, animated: false },
       texture: { style: 'sparks', opacity: 0.26, scale: 1, color: '#E11D2E', animated: true, speed: 1.3, amount: 4 },
       shape: { borderStyle: 'solid', borderWidth: 2, corners: null, clip: 10, hardShadow: { color: '#E11D2E44', x: 0, y: 0, blur: 18 } },
@@ -219,7 +220,7 @@ export const ALL_THEMES = [
     preview: { bg: '#FFD6EA', surface: '#FFF0F7', accent: '#FF5FA2', text: '#3B2D63', secondary: '#BFF2DE' },
     decor: { pattern: 'checker', edge: 'pixel', rail: 'rainbow', railEdge: 'top', glow: 'soft', backdropBlur: 0, frame: 'pixel', texture: 'stars', textureOpacity: 0.2 },
     design: {
-      style: 'pill', mode: 'light', font: 'Fredoka', radius: 18, padding: 16, bgOpacity: 0.96,
+      style: 'pill', mode: 'light', font: 'Vazirmatn', radius: 18, padding: 16, bgOpacity: 0.96,
       frame: { style: 'pixel', color: '#3B2D63', thickness: 3, inset: 0, corners: false, animated: false },
       texture: { style: 'stars', opacity: 0.24, scale: 1.1, color: '#FF5FA2', animated: true, speed: 0.9, amount: 4 },
       shape: { borderStyle: 'solid', borderWidth: 3, corners: null, clip: 0, hardShadow: { color: '#FFFFFFEE', x: 5, y: 5, blur: 0 } },
@@ -238,7 +239,7 @@ export const ALL_THEMES = [
     preview: { bg: '#0F3A36', surface: '#154D47', accent: '#DFB55C', text: '#F8F4E8', secondary: '#1C9E9A' },
     decor: { pattern: 'tile', edge: 'arch', rail: 'gradient', railEdge: 'top', glow: 'soft', backdropBlur: 6, frame: 'tile', texture: 'tile', textureOpacity: 0.16 },
     design: {
-      style: 'clean', font: 'Lalezar', radius: 14, padding: 18, bgOpacity: 0.94,
+      style: 'clean', font: 'Vazirmatn', radius: 14, padding: 18, bgOpacity: 0.94,
       backgroundGradient: { enabled: true, angle: 160, from: '#0F3A36', to: '#122938' },
       frame: { style: 'tile', color: '#DFB55C', thickness: 2, inset: 4, corners: true, animated: false },
       texture: { style: 'tile', opacity: 0.16, scale: 1.15, color: '#DFB55C', animated: false, speed: 1, amount: 0 },
@@ -258,7 +259,7 @@ export const ALL_THEMES = [
     preview: { bg: '#1B102E', surface: '#281845', accent: '#E13CE1', text: '#FFFFFF', secondary: '#7A3CE8' },
     decor: { pattern: 'grain', edge: 'corner-ornament', rail: 'gradient', railEdge: 'start', glow: 'neon', backdropBlur: 12, frame: 'ornament', texture: 'grain', textureOpacity: 0.1 },
     design: {
-      style: 'glass', font: 'Anton', radius: 14, padding: 16, bgOpacity: 0.9,
+      style: 'glass', font: 'Vazirmatn', radius: 14, padding: 16, bgOpacity: 0.9,
       frame: { style: 'ornament', color: '#E13CE1', thickness: 2, inset: 3, corners: true, animated: true },
       texture: { style: 'grain', opacity: 0.1, scale: 1, color: '#B78CFF', animated: false, speed: 1, amount: 0 },
       shape: { borderStyle: 'solid', borderWidth: 1, corners: null, clip: 0, hardShadow: null },
@@ -277,7 +278,7 @@ export const ALL_THEMES = [
     preview: { bg: '#0A0909', surface: '#181112', accent: '#C32026', text: '#F4EFE6', secondary: '#6B1014' },
     decor: { pattern: 'vignette', edge: 'torn', rail: 'solid', railEdge: 'bottom', glow: 'inner', backdropBlur: 0, frame: 'sketch', texture: 'embers', textureOpacity: 0.28 },
     design: {
-      style: 'block', font: 'Bebas Neue', radius: 2, padding: 16, bgOpacity: 0.96,
+      style: 'block', font: 'Vazirmatn', radius: 2, padding: 16, bgOpacity: 0.96,
       frame: { style: 'sketch', color: '#C32026', thickness: 2, inset: 2, corners: false, animated: false },
       texture: { style: 'embers', opacity: 0.3, scale: 1, color: '#E04430', animated: true, speed: 0.85, amount: 5 },
       shape: { borderStyle: 'solid', borderWidth: 2, corners: null, clip: 6, hardShadow: null },
@@ -315,7 +316,7 @@ export const ALL_THEMES = [
     preview: { bg: '#08110C', surface: '#0E1E15', accent: '#3DFFAB', text: '#CFFFE2', secondary: '#6FA88A' },
     decor: { pattern: 'scanlines', edge: 'hud', rail: 'solid', railEdge: 'start', glow: 'neon', backdropBlur: 0, frame: 'hud', texture: 'scanlines', textureOpacity: 0.25 },
     design: {
-      style: 'block', font: 'VT323', radius: 2, padding: 14, bgOpacity: 0.94,
+      style: 'block', font: 'Vazirmatn', radius: 2, padding: 14, bgOpacity: 0.94,
       frame: { style: 'hud', color: '#3DFFAB', thickness: 1, inset: 4, corners: true, animated: true },
       texture: { style: 'scanlines', opacity: 0.24, scale: 1, color: '#3DFFAB', animated: true, speed: 1, amount: 0 },
       shape: { borderStyle: 'solid', borderWidth: 1, corners: null, clip: 0, hardShadow: null },
@@ -336,7 +337,7 @@ export const ALL_THEMES = [
     preview: { bg: '#160C14', surface: '#241320', accent: '#E0B262', text: '#F8ECEF', secondary: '#B5385A' },
     decor: { pattern: 'vignette', edge: 'corner-ornament', rail: 'gradient', railEdge: 'top', glow: 'soft', backdropBlur: 8, frame: 'ornament', texture: 'grain', textureOpacity: 0.14 },
     design: {
-      style: 'clean', font: 'Playfair Display', radius: 12, padding: 18, bgOpacity: 0.94,
+      style: 'clean', font: 'Vazirmatn', radius: 12, padding: 18, bgOpacity: 0.94,
       frame: { style: 'ornament', color: '#E0B262', thickness: 2, inset: 4, corners: true, animated: false },
       texture: { style: 'grain', opacity: 0.14, scale: 1, color: '#E0B262', animated: false, speed: 1, amount: 0 },
       shape: { borderStyle: 'double', borderWidth: 2, corners: null, clip: 0, hardShadow: null },
@@ -355,7 +356,7 @@ export const ALL_THEMES = [
     preview: { bg: '#EEF6FF', surface: '#FFFFFF', accent: '#7CC6FF', text: '#1B2A42', secondary: '#F9A8D4' },
     decor: { pattern: 'clouds', edge: 'pill', rail: 'gradient', railEdge: 'start', glow: 'aura', backdropBlur: 10, frame: 'none', texture: 'clouds', textureOpacity: 0.25 },
     design: {
-      style: 'glass', mode: 'light', font: 'Baloo Bhaijaan 2', radius: 24, padding: 16, bgOpacity: 0.9,
+      style: 'glass', mode: 'light', font: 'Vazirmatn', radius: 24, padding: 16, bgOpacity: 0.9,
       frame: { style: 'none', color: null, thickness: 1, inset: 0, corners: false, animated: false },
       texture: { style: 'clouds', opacity: 0.22, scale: 1.2, color: '#7CC6FF', animated: false, speed: 0.6, amount: 0 },
       shape: { borderStyle: 'solid', borderWidth: 1, corners: null, clip: 0, hardShadow: null },
@@ -374,7 +375,7 @@ export const ALL_THEMES = [
     preview: { bg: '#FFFDF5', surface: '#FFD803', accent: '#111111', text: '#111111', secondary: '#FF3B7F' },
     decor: { pattern: 'dots', edge: 'brutal-offset', rail: 'solid', railEdge: 'top', glow: 'none', backdropBlur: 0, frame: 'none', texture: 'halftone', textureOpacity: 0.14 },
     design: {
-      style: 'block', mode: 'light', font: 'Bungee', radius: 6, padding: 15, bgOpacity: 1,
+      style: 'block', mode: 'light', font: 'Vazirmatn', radius: 6, padding: 15, bgOpacity: 1,
       frame: { style: 'none', color: null, thickness: 1, inset: 0, corners: false, animated: false },
       texture: { style: 'halftone', opacity: 0.12, scale: 1, color: '#111111', animated: false, speed: 1, amount: 0 },
       shape: { borderStyle: 'solid', borderWidth: 4, corners: null, clip: 0, hardShadow: { color: '#111111', x: 6, y: 6, blur: 0 } },
@@ -393,7 +394,7 @@ export const ALL_THEMES = [
     preview: { bg: '#1B1033', surface: '#2D1A52', accent: '#01CDFE', text: '#FFF0FA', secondary: '#FF71CE' },
     decor: { pattern: 'grid', edge: 'double', rail: 'rainbow', railEdge: 'bottom', glow: 'dual', backdropBlur: 10, frame: 'double', texture: 'waves', textureOpacity: 0.18 },
     design: {
-      style: 'glass', font: 'Space Mono', radius: 8, padding: 16, bgOpacity: 0.88,
+      style: 'glass', font: 'Vazirmatn', radius: 8, padding: 16, bgOpacity: 0.88,
       backgroundGradient: { enabled: true, angle: 135, from: '#1D1038', to: '#12314F' },
       progressGradient: { enabled: true, angle: 90, from: '#FF71CE', to: '#01CDFE' },
       frame: { style: 'double', color: '#01CDFE', thickness: 2, inset: 3, corners: false, animated: true },
@@ -414,7 +415,7 @@ export const ALL_THEMES = [
     preview: { bg: '#1F1610', surface: '#2D2016', accent: '#D49A47', text: '#F5E7CE', secondary: '#8C583A' },
     decor: { pattern: 'wood', edge: 'vine', rail: 'solid', railEdge: 'start', glow: 'soft', backdropBlur: 0, frame: 'vine', texture: 'wood', textureOpacity: 0.16 },
     design: {
-      style: 'clean', font: 'Playfair Display', radius: 10, padding: 17, bgOpacity: 0.95,
+      style: 'clean', font: 'Vazirmatn', radius: 10, padding: 17, bgOpacity: 0.95,
       frame: { style: 'vine', color: '#D49A47', thickness: 2, inset: 4, corners: true, animated: false },
       texture: { style: 'wood', opacity: 0.16, scale: 1, color: '#D49A47', animated: false, speed: 1, amount: 0 },
       shape: { borderStyle: 'double', borderWidth: 2, corners: null, clip: 0, hardShadow: null },
@@ -433,7 +434,7 @@ export const ALL_THEMES = [
     preview: { bg: '#140B1C', surface: '#231331', accent: '#FF7518', text: '#FFF3E4', secondary: '#9D4EDD' },
     decor: { pattern: 'vignette', edge: 'torn', rail: 'gradient', railEdge: 'top', glow: 'dual', backdropBlur: 6, frame: 'crystal', texture: 'sparks', textureOpacity: 0.28 },
     design: {
-      style: 'block', font: 'Rubik Glitch', radius: 10, padding: 16, bgOpacity: 0.94,
+      style: 'block', font: 'Vazirmatn', radius: 10, padding: 16, bgOpacity: 0.94,
       frame: { style: 'crystal', color: '#FF7518', thickness: 2, inset: 2, corners: true, animated: true },
       texture: { style: 'sparks', opacity: 0.3, scale: 1, color: '#FF7518', animated: true, speed: 1, amount: 5 },
       shape: { borderStyle: 'solid', borderWidth: 2, corners: null, clip: 8, hardShadow: null },
@@ -471,7 +472,7 @@ export const ALL_THEMES = [
     preview: { bg: '#0E1B2B', surface: '#152A42', accent: '#7DD3FC', text: '#F0F9FF', secondary: '#E0F2FE' },
     decor: { pattern: 'vignette', edge: 'crystal', rail: 'gradient', railEdge: 'top', glow: 'aura', backdropBlur: 18, frame: 'crystal', texture: 'snow', textureOpacity: 0.34 },
     design: {
-      style: 'glass', font: 'Chakra Petch', radius: 16, padding: 16, bgOpacity: 0.82,
+      style: 'glass', font: 'Vazirmatn', radius: 16, padding: 16, bgOpacity: 0.82,
       frame: { style: 'crystal', color: '#7DD3FC', thickness: 1, inset: 2, corners: true, animated: true },
       texture: { style: 'snow', opacity: 0.36, scale: 1, color: '#FFFFFF', animated: true, speed: 0.65, amount: 6 },
       shape: { borderStyle: 'solid', borderWidth: 1, corners: null, clip: 6, hardShadow: null },
@@ -490,7 +491,7 @@ export const ALL_THEMES = [
     preview: { bg: '#1B1636', surface: '#2A2252', accent: '#00E5D1', text: '#FFFDF5', secondary: '#FF5EA8' },
     decor: { pattern: 'perforation', edge: 'ribbon', rail: 'rainbow', railEdge: 'start', glow: 'dual', backdropBlur: 0, frame: 'ribbon', texture: 'halftone', textureOpacity: 0.16 },
     design: {
-      style: 'block', font: 'Righteous', radius: 12, padding: 15, bgOpacity: 0.96,
+      style: 'block', font: 'Vazirmatn', radius: 12, padding: 15, bgOpacity: 0.96,
       frame: { style: 'ribbon', color: '#FF5EA8', thickness: 2, inset: 0, corners: false, animated: false },
       texture: { style: 'halftone', opacity: 0.16, scale: 1, color: '#FFE14D', animated: false, speed: 1, amount: 0 },
       shape: { borderStyle: 'dashed', borderWidth: 2, corners: null, clip: 0, hardShadow: { color: '#FF5EA8', x: 4, y: 4, blur: 0 } },
@@ -718,13 +719,15 @@ export function applyThemeToConfig(current, themeObjOrId) {
   if (!t) return current;
   const pal = t.design?.mode === 'light' && t.light ? t.light : t.dark || t.light || theme.dark;
   const td = t.design || {};
+  const selectedFont=getFontDef(td.font || current.font || 'Vazirmatn').id;
   const merged = {
     ...current,
     theme: t.id || t.slug,
     skin: t.skin || current.skin || 'glass-amber',
     mode: td.mode || 'dark',
     style: td.style || 'glass',
-    font: td.font || current.font || 'Vazirmatn',
+    font: selectedFont,
+    typography: {...current.typography,weight:fontWeight(selectedFont,current.typography?.weight)},
     accent: pal.accent,
     textColor: pal.text,
     bgColor: pal.bg,

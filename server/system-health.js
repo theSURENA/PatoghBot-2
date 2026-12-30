@@ -49,23 +49,33 @@ function percent(used, total) {
   return Math.round(Math.min(100, Math.max(0, (used / total) * 100)) * 10) / 10;
 }
 
-// Latest database backup next to the DB file (…/backups/*, *.db.bak,
-// *.bak, *.sqlite*). Returns null when no backup exists — the panel
-// must show that plainly instead of implying one is being taken.
-function latestBackup(dbPath, readdir = fs.readdirSync, stat = fs.statSync) {
+// A filename is not a verified backup. Managed encrypted archives carry a
+// signed verification receipt; legacy local snapshots are only candidates.
+// No expensive decrypt/hash or database opening happens on a health request.
+function latestBackup(dbPath, readdir = fs.readdirSync, stat = fs.lstatSync) {
   if (!dbPath) return null;
+  const backup = require('./backup');
+  let key;
+  try { key = backup.backupKey(); } catch { /* status remains unverified */ }
+  const managed = backup.managedBackups(backup.backupDirectory(dbPath), key);
+  if (managed.length) {
+    return { ...managed[0], last_verified_at: Math.max(0, ...managed.map(item => item.verified_at || 0)) || null };
+  }
   const dir = path.dirname(path.resolve(dbPath));
   const candidates = [];
   const scan = (d) => {
     let names = [];
     try { names = readdir(d); } catch { return; }
     for (const name of names) {
-      if (!/\.(bak|backup|sqlite3?|db)(\..*)?$/i.test(name) && !/backup/i.test(name)) continue;
+      if (name.startsWith('.') || !/\.(bak|backup|sqlite3?|db)(\..*)?$/i.test(name)) continue;
       if (path.resolve(d, name) === path.resolve(dbPath)) continue;
-      if (/-wal$|-shm$/.test(name)) continue;
+      if (/-wal$|-shm$|\.verified\.json$|\.tmp$/i.test(name)) continue;
       try {
         const st = stat(path.join(d, name));
-        if (st.isFile()) candidates.push({ name, size_bytes: st.size, modified_at: Math.round(st.mtimeMs) });
+        if (st.isFile() && !st.isSymbolicLink?.()) candidates.push({
+          name, size_bytes: st.size, modified_at: Math.round(st.mtimeMs), managed: false,
+          verified: false, verified_at: null, last_verified_at: null, local_only: true, state: 'legacy_unverified',
+        });
       } catch { /* vanished mid-scan */ }
     }
   };

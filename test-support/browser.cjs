@@ -1,4 +1,5 @@
 require('./offline.cjs');
+const {featureShot}=require('./feature-shots.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
@@ -52,6 +53,17 @@ test('Studio saves commands on desktop and timers on mobile across full page rel
     await page.reload();
     if(section==='commands')await custom.click();
     await page.getByText(message, { exact: true }).first().waitFor();
+    if(section==='commands'){
+      await page.getByRole('button',{name:'تایمرها',exact:true}).first().click();
+      await page.waitForURL(origin+'/app/#/timers');
+      await page.getByPlaceholder('مثلاً یادآور دیسکورد').waitFor();
+      await page.reload();
+      await page.getByPlaceholder('مثلاً یادآور دیسکورد').waitFor();
+      await page.goBack();
+      await page.waitForURL(origin+'/#/commands');
+      await custom.click();
+      await page.getByText(message,{exact:true}).first().waitFor();
+    }
   }
   assert.deepEqual(errors, []);
 });
@@ -273,7 +285,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   const { publicCopy, hasAccessClaim } = require('../server/public-copy');
   const app = express();
   app.use('/app', express.static('public/app'));
-  app.get('/', (_, res) => res.sendFile('public/app/index.html', { root: process.cwd() }));
+  app.get(['/', '/blog', '/calendar'], (_, res) => res.sendFile('public/app/index.html', { root: process.cwd() }));
   app.get('/api/watch/fixture-pb', (_, res) => res.json({channel:'fixture-pb', top:[{username:'pb_demo_04',minutes:73,streak:3,points:42}]}));
   app.use('/api', (_, res) => res.json({ authenticated: false, enabled: false, items: [], profiles: [] }));
   const server = app.listen(0, '127.0.0.1');
@@ -324,7 +336,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
     await page.locator('.lp-faq-answer').first().waitFor();
     await snapshot('FAQ answer '+i);
   }
-  for (const [route, group, count] of [['login', 'روش ورود', 2], ['public', 'بخش‌های عمومی', 8]]) {
+  for (const [route, group, count] of [['login', 'روش ورود', 2], ['public', 'بخش‌های عمومی', 9]]) {
     await page.goto(origin + '/#/' + route);
     const login = route === 'login';
     const choices = login ? page.getByRole('tablist', {name:group}).getByRole('tab') :
@@ -338,7 +350,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
       }else{
         const id=await choices.nth(i).getAttribute('value');
         await page.getByRole('combobox',{name:group}).selectOption(id);
-        await page.waitForURL('**/#/public?tab='+id);
+        await page.waitForURL(id==='calendar'||id==='blog' ? '**/'+id : '**/#/public?tab='+id);
         assert.equal(await page.locator('.public-sections [aria-current=page]').innerText(),await choices.nth(i).textContent());
       }
       await snapshot(route + ' ' + i);
@@ -361,6 +373,97 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   await snapshot('404');
   if (process.env.PB_COPY_AUDIT) fs.writeFileSync(process.env.PB_COPY_AUDIT, samples.join('\n') + '\n');
   t.diagnostic(samples.length + ' copy samples including ' + shells.length + ' HTML shells');
+});
+
+
+test('public learning hub and Jalali calendar persist canonical routes and hide unpublished articles', {timeout:60000}, async t=>{
+  const store=require('../server/admin-store'), schedule=require('../server/assistant/store');
+  const {isPublicResourcePath}=require('../server/public-resource-routes');
+  const publicHelp=require('../server/routes').publicHelpArticles;
+  const first=store.createHelpArticle({title:'آموزش آزمایشیِ مسیر',category:'آموزش آزمایشی',content:'راهنمای کاربردی برای این آزمایش.\nدستور /mod PATOGHbot',enabled:true});
+  const hidden=store.createHelpArticle({title:'پیش‌نویس پنهان',category:'آزمایش',content:'نباید در سایت دیده شود',enabled:false});
+  t.after(()=>{store.deleteHelpArticle(first.id);store.deleteHelpArticle(hidden.id)});
+  if(process.env.PB_FEATURE_SHOTS){
+    for(const [title,category,content] of [
+      ['راه‌اندازی ویجت در OBS','ویجت‌ها','از تنظیمات ویجت لینک خصوصی را کپی کنید و در OBS به‌عنوان Browser Source اضافه کنید.'],
+      ['راه‌اندازی اولین استریم','شروع کار','پس از اتصال حساب Kick، دسترسی مدیریت ربات را در چت بررسی کنید.'],
+      ['مدیریت پاداش‌های چنل‌پوینت','چنل‌پوینت','برای هر پاداش عنوان، هزینه و رنگ دلخواه را انتخاب کنید.'],
+    ]){
+      const article=store.createHelpArticle({title,category,content,enabled:true});
+      t.after(()=>store.deleteHelpArticle(article.id));
+    }
+  }
+
+  const fixture=94633, fixtureSlug='fixture_cal_94633';
+  db.prepare('INSERT INTO channels(id,slug,username,created_at) VALUES(?,?,?,?)').run(fixture,fixtureSlug,fixtureSlug,Date.now());
+  const due=Date.now()+120000;
+  const event=schedule.add(fixture,'calendar','پخش آزمایشی تقویم',due);
+  t.after(()=>schedule.change(fixture,event,'done'));
+  if(process.env.PB_FEATURE_SHOTS){
+    for(const [title,delta,eventType,game] of [
+      ['شب مسابقات دوستانه',86400e3,'competition','شوتر رقابتی'],
+      ['استریم ویژه آخر هفته',2*86400e3,'special','گفت‌وگو و گیم'],
+      ['برنامه مشترک استریمرها',3*86400e3,'shared','گیم گروهی'],
+    ]){
+      const extra=schedule.add(fixture,'calendar',title,due+delta,{eventType,game,language:'فارسی'});
+      t.after(()=>schedule.change(fixture,extra,'done'));
+    }
+  }
+
+  const app=express();
+  app.use('/app',express.static('public/app'));
+  app.get('/api/help-faq',publicHelp);
+  app.get('/api/calendar',(_,res)=>res.json(schedule.publicBoard()));
+  app.use('/api',(_,res)=>res.json({authenticated:false,items:[],profiles:[]}));
+  app.get('*',(req,res)=>req.path==='/'||isPublicResourcePath(req.path)?res.sendFile('public/app/index.html',{root:process.cwd()}):res.sendStatus(404));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:'reduce'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  page.setDefaultTimeout(10000);
+  await page.route('**/*',route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  await page.goto(origin);
+  const nav=page.getByRole('navigation',{name:'منوی اصلی'});
+  await nav.getByRole('link',{name:'آموزش',exact:true}).click();
+  await page.waitForURL(origin+'/blog');
+  await page.getByRole('heading',{name:'هر پخش، یک قدم حرفه‌ای‌تر'}).waitFor();
+  await page.getByRole('link',{name:'مطالعهٔ آموزش آزمایشیِ مسیر'}).waitFor();
+  await featureShot(page,'patogh-blog');
+  await page.getByRole('searchbox',{name:'جست‌وجوی نوشته‌های آموزشی'}).fill('آموزش آزمایشی');
+  await page.getByRole('link',{name:'مطالعهٔ آموزش آزمایشیِ مسیر'}).click();
+  await page.waitForURL(origin+'/blog/'+first.id);
+  await page.getByRole('heading',{name:first.title}).waitFor();
+  assert.ok(await page.getByText('راهنمای کاربردی برای این آزمایش.').isVisible());
+  await page.reload();
+  await page.getByRole('heading',{name:first.title}).waitFor();
+  await page.goBack();await page.waitForURL(origin+'/blog');
+  await page.goto(origin+'/blog/'+hidden.id);
+  await page.getByText('این نوشته در دسترس نیست.').waitFor();
+  assert.equal(await page.getByText(hidden.content).count(),0);
+  await page.goto(origin+'/#/public?tab=calendar');
+  await page.waitForURL(origin+'/calendar');
+  await page.getByText('تقویم پخش‌های فارسی',{exact:true}).waitFor();
+  await page.getByText('پخش آزمایشی تقویم',{exact:true}).waitFor();
+  await featureShot(page,'patogh-calendar');
+  await page.getByRole('textbox',{name:'جست‌وجوی تقویم'}).fill('پخش آزمایشی تقویم');
+  await page.getByText('پخش آزمایشی تقویم',{exact:true}).waitFor();
+  const chosen=page.locator('.calendar-grid button').filter({has:page.locator('small')}).first();
+  await chosen.click();
+  assert.equal(await chosen.getAttribute('aria-pressed'),'true');
+  await page.getByRole('button',{name:'ماه بعد',exact:true}).click();
+  await page.getByText('برای این ماه برنامه‌ای با فیلتر انتخابی پیدا نشد.').waitFor();
+  await page.getByRole('button',{name:'ماه قبل',exact:true}).click();
+  await page.getByText('پخش آزمایشی تقویم',{exact:true}).waitFor();
+  for(const width of [1280,390]){
+    await page.setViewportSize({width,height:845});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'calendar fits '+width);
+  }
+  await page.reload();await page.getByText('تقویم پخش‌های فارسی',{exact:true}).waitFor();
+  await page.goto(origin+'/blog');
+  await page.getByRole('heading',{name:'هر پخش، یک قدم حرفه‌ای‌تر'}).waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'blog fits phone');
+  assert.deepEqual(errors,[]);
 });
 
 test('mobile workspace handles empty data, dock failure, retry and widget editor bookmarks without changing OBS routes', { timeout: 90000 }, async t => {
@@ -793,12 +896,17 @@ test('dashboard entry waits for identity, retries outages and preserves two sepa
   await page.locator('.studio-home').waitFor();
 });
 
-test('private management shell restores a verified session and reads back a new directory channel and command', {timeout:45000},async t=>{
+// This also visits every management destination at desktop width and verifies
+// the release view on two viewports. Each browser step keeps its own 5s limit.
+test('private management shell restores a verified session and reads back a new directory channel and command', {timeout:90000},async t=>{
   const key=crypto.randomUUID(), old=process.env.ADMIN_KEY;
   process.env.ADMIN_KEY=key;
   const kick=require('../server/kick'),original=kick.publicApi;
   t.after(()=>{kick.publicApi=original;if(old)process.env.ADMIN_KEY=old;else delete process.env.ADMIN_KEY});
   kick.publicApi=async (_path,{slug})=>({data:[{slug,broadcaster_user_id:Math.floor(Math.random()*1e6)+1}]});
+  const deployment=require('../server/admin-deployment'), oldReleaseReader=deployment.read;
+  t.after(()=>deployment.read=oldReleaseReader);
+  deployment.read=deployment.createReader({env:{},build:{index_sha:'a'.repeat(40),asset:'index-fixture.js'},fetcher:async url=>({ok:true,json:async()=>url.endsWith('/commits/main')?{sha:'b'.repeat(40),commit:{committer:{date:'2026-12-01T12:00:00Z'}}}:{type:'file',sha:'a'.repeat(40)}})});
   const app=express(),entry=require('../server/management-entry');
   app.use(express.json());
   app.use('/app',express.static('public/app'));
@@ -829,10 +937,23 @@ test('private management shell restores a verified session and reads back a new 
     await page.getByPlaceholder('کلید مدیریت').fill(key);
     await page.locator('.studio-gate button[type=submit]').click();
     await page.getByText('زمان کار سرور',{exact:true}).waitFor();
+    if(width>960)await featureShot(page,'patogh-admin');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
     if(process.env.PB_SCREEN_DIR) {
       await page.getByText(/ورود به پنل محرمانه/).waitFor({state:'hidden'});
       await page.screenshot({path:process.env.PB_SCREEN_DIR+'/management-'+width+'.png'});
+    }
+    await page.getByRole('button',{name:'بررسی انتشار'}).click();
+    await page.getByText('انتشار مستقیم از پنل متصل نیست',{exact:true}).waitFor();
+    await page.getByText('مطابق',{exact:true}).waitFor();
+    await page.getByText('قابل تأیید نیست',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('link',{name:'باز کردن بررسی انتشار'}).getAttribute('href'),'https://github.com/theSURENA/PatoghBot-2/actions/workflows/test.yml');
+    if(width>960)await featureShot(page,'patogh-release-status');
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    if(width>960){
+      await page.locator('.pb-admin-nav [role=tab][aria-selected=true]').focus();
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.locator('.admin-pane').getAttribute('data-tool'),'streamers');
     }
     await tab('دایرکتوری فارسی');
     const slug='fixture-'+crypto.randomUUID().slice(0,10);
@@ -1259,14 +1380,14 @@ test(
   },
 );
 
-test('existing reward, delivered action, toggle, create and delete survive a full refresh', {timeout:38000}, async t=>{
+test('existing reward, delivered action, toggle, create and delete survive a full refresh', {timeout:90000}, async t=>{
   const id=20861, slug='fixture-rewards-'+id;
   db.prepare('INSERT INTO channels(id,slug,username,access_token,scopes,created_at) VALUES(?,?,?,?,?,?)')
     .run(id,slug,slug,'fixture','channel:rewards:read channel:rewards:write',Date.now());
   const points=require('../server/channel-points');
   const actions=require('../server/redeem-actions');
   const source=require('../server/redeem-source');
-  const items=[{id:'old',title:'قدیمی',cost:8,is_enabled:true}];
+  const items=[{id:'old',title:'قدیمی',cost:8,is_enabled:true,background_color:'#123ABC'}];
   actions.setAction(id,'old',{steps:[{type:'text',template:'متن قبلی'}]});
   points._setApiForTest(async (path,opts)=>{
     if(path.endsWith('/redemptions')) return {data:[]};
@@ -1312,8 +1433,25 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   const close=page.getByRole('button',{name:'بستن پنجره',exact:true});
   await edit.click();
   await page.locator('input[maxlength="50"][value="قدیمی"]').fill('ویرایش');
+  const editHex = page.getByRole('textbox',{name:'کد HEX رنگ Kick (ویرایش)',exact:true});
+  assert.equal(await editHex.inputValue(), '#123ABC');
+  await editHex.fill('');
+  await editHex.fill('red');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(b=>b.textContent.includes('ذخیره مشخصات ریوارد')&&b.disabled));
+  await editHex.fill('');
+  await editHex.fill('#Ab12Cd');
+  const preview = page.getByLabel('پیش‌نمایش رنگ پاداش (ویرایش)',{exact:true});
+  assert.equal(await preview.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(171, 18, 205)');
+  assert.equal(items[0].background_color,'#123ABC');
+  await featureShot(page,'patogh-channel-points');
   await wait('PATCH','/old',page.getByText('ذخیره مشخصات ریوارد'));
+  await page.getByText('#AB12CD',{exact:true}).last().waitFor({state:'attached'});
+  assert.equal(items[0].background_color,'#AB12CD');
   await close.click();
+  await page.getByRole('dialog').waitFor({state:'hidden'});
+  const savedSwatch=page.locator('[title="رنگ تأییدشدهٔ پاداش در Kick"]').filter({hasText:'#AB12CD'});
+  await savedSwatch.waitFor();
+  assert.equal(await savedSwatch.locator('span').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(171, 18, 205)');
   await wait('PATCH','/old',page.getByRole('switch',{name:'وضعیت ویرایش'}));
   await edit.click();
   await page.locator('fieldset input[value="متن قبلی"]').last().fill('پیام تازه {reward}');
@@ -1321,6 +1459,7 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   await page.getByText('ذخیره زنجیره').waitFor({state:'hidden'});
   await page.reload();
   await edit.click();
+  assert.equal(await page.getByRole('textbox',{name:'کد HEX رنگ Kick (ویرایش)',exact:true}).inputValue(),'#AB12CD');
   await page.locator('fieldset input[value="پیام تازه {reward}"]').waitFor();
   if(process.env.PATOGH_CP_TEXT_SCREENSHOT){await page.getByRole('button',{name:'تست همین اکشن'}).click();await page.locator('.cp-preview-stage .redeem-text').waitFor();await page.screenshot({path:process.env.PATOGH_CP_TEXT_SCREENSHOT});await page.getByRole('button',{name:'توقف پخش'}).click();}
   await close.click();
@@ -1375,7 +1514,9 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   const cfg=actions.getAction(id,'old');assert.equal(cfg.steps[1].source.kind,'upload');assert.equal(cfg.steps[1].source.value,media.id);assert.equal(cfg.steps[2].source.value,voice.id);
   await close.click();
   await page.getByPlaceholder(/نام پاداش/).fill('دوم');
+  await page.getByRole('button',{name:'انتخاب رنگ آبی (ساخت)',exact:true}).click();
   await wait('POST','',page.getByText('افزودن پاداش جدید'));
+  assert.equal(items.find(r=>r.id==='new').background_color,'#35A7FF');
   await page.getByText('ویرایش مشخصات پاداش «دوم»').waitFor();
   page.once('dialog',d=>d.accept());
   await wait('DELETE','/new',page.getByText('حذف این پاداش'));
@@ -1878,6 +2019,7 @@ test('hybrid queue uses only a visible official-player adapter, preserves lease 
 });
 
 require('./assistant-browser.cjs');
+require('./story-browser.cjs');
 require('./raid-browser.cjs');
 require('./performance-browser.cjs');
 require('./dock-theme-browser.cjs');
@@ -2063,4 +2205,67 @@ test('GIF rule builder creates exact amounts, matches provider/message and persi
   assert.equal(source.source(id),token);
   assert.deepEqual(errors,[]);
   if(process.env.PATOGH_RULE_SCREENSHOT)await page.screenshot({path:process.env.PATOGH_RULE_SCREENSHOT,fullPage:false});
+});
+
+require("./admin-device-browser.cjs");
+require("./announcements-browser.cjs");
+
+test('dashboard header help opens above the sticky header, supports dismissal and leaves search usable on both viewports', {timeout:45000},async t=>{
+  const app=express();
+  app.use('/app',express.static('public/app'));
+  app.use('/api',(req,res)=>{
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug:'fixture-guide'},account_connected:true,settings:{bot_mod_status:'verified'}});
+    if(req.path==='/onboarding-tour/seen')return res.json({claimed:false});
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  });
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  for(const width of [1440,390]){
+    const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});page.setDefaultTimeout(7500);
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    await page.goto(origin+'/app/#/dashboard');
+    const help=page.getByRole('button',{name:'راهنمای بخش داشبورد',exact:true});
+    const dialog=page.getByRole('dialog',{name:'راهنمای داشبورد',exact:true});
+    const x=dialog.getByRole('button',{name:'بستن راهنما',exact:true});
+    const focusIs=async locator=>assert.equal(await locator.evaluate(el=>document.activeElement===el),true);
+    await help.click();await dialog.waitFor();
+    assert.equal(await dialog.evaluate(el=>el.matches(':modal')),true);
+    await featureShot(page,'patogh-dashboard-help-'+width);
+    assert.equal(await help.getAttribute('aria-expanded'),'true');
+    const r=await dialog.boundingBox();
+    assert.ok(r.height>150 && r.x>=0 && r.y>=0 && r.x+r.width<=width+.5 && r.y+r.height<=850+.5,JSON.stringify(r));
+    await focusIs(x);
+    await page.keyboard.press('Tab');
+    assert.equal(await dialog.evaluate(el=>el.contains(document.activeElement)),true);
+    // Inside click isn't backdrop dismissal; Escape closes and returns the
+    // keyboard to the same trigger instead of leaving a stuck overlay.
+    await dialog.locator('ol li').first().click();assert.equal(await dialog.isVisible(),true);
+    await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});await focusIs(help);
+    assert.equal(await help.getAttribute('aria-expanded'),'false');
+    await help.click();await x.click();await dialog.waitFor({state:'hidden'});await focusIs(help);
+    await help.click();await dialog.waitFor();
+    await page.mouse.click(2,2);await dialog.waitFor({state:'hidden'});await focusIs(help);
+    // Ctrl+K works without leaving a second modal behind the top layer.
+    await help.click();await page.keyboard.press('Control+k');
+    await dialog.waitFor({state:'hidden'});
+    const search=page.getByRole('dialog',{name:'جستجوی سریع پاتوق‌بات',exact:true});await search.waitFor();
+    await page.waitForFunction(()=>document.activeElement?.matches('[role=dialog][aria-label="جستجوی سریع پاتوق‌بات"] input'));
+    await page.keyboard.press('Escape');await search.waitFor({state:'hidden'});
+    await page.getByRole('button',{name:'جستجوی سریع',exact:true}).click();await search.waitFor();
+    await page.waitForFunction(()=>document.activeElement?.matches('[role=dialog][aria-label="جستجوی سریع پاتوق‌بات"] input'));
+    await page.keyboard.press('Escape');await search.waitFor({state:'hidden'});
+    // Navigating away closes the native modal even if the route changes from
+    // an external history event, then the next page opens its own guide.
+    await help.click();await page.evaluate(()=>location.hash='#/commands');await dialog.waitFor({state:'hidden'});
+    const commands=page.getByRole('button',{name:'راهنمای بخش دستورات چت',exact:true});await commands.click();
+    await page.getByRole('dialog',{name:'راهنمای دستورات چت',exact:true}).waitFor();
+    await page.getByRole('button',{name:'شروع تور آشنایی از اول',exact:true}).click();
+    const tour=page.getByRole('dialog',{name:'تور آشنایی پاتوق‌بات',exact:true});await tour.waitFor();
+    await page.waitForURL(/#\/cockpit/);await tour.getByRole('button',{name:'رد کردن تور'}).click();await tour.waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    assert.deepEqual(errors,[]);await page.close();
+  }
 });

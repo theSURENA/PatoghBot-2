@@ -49,7 +49,7 @@ class Element extends EventTarget{
 test('chat coalesces bursts, reuses rows, resumes after a dropped stream and stops on revocation',async t=>{
   const stage=new Element('main'),card=new Element('#card'),copy=new Element('#copy');
   const title=new Element('strong'),sub=new Element('#sub'),glyph=new Element('svg');
-  const nodes=[stage,card,copy,title,sub,glyph,...['#custom','#highlight','b','aside'].map(s=>new Element(s))];
+  const nodes=[stage,card,copy,title,sub,glyph,...['#custom','#highlight','b','aside','#demo-label'].map(s=>new Element(s))];
   stage.append(card);card.append(copy,glyph);copy.append(title,sub);
   const win=new EventTarget(),doc=new EventTarget();
   Object.assign(doc,{hidden:false,fonts:{ready:Promise.resolve()},createElement:s=>new Element(s),querySelector:s=>nodes.find(n=>n.tag===s)});

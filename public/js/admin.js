@@ -41,6 +41,18 @@
       errBox.hidden = true;
     }
     $('#adminKeyInput').value = '';
+    if($('#totpInput'))$('#totpInput').value='';
+    if($('#adminLoginMethod')){ $('#adminLoginMethod').value='password'; syncLoginMethod(); }
+  }
+
+  function syncLoginMethod(){
+    const method=$('#adminLoginMethod').value;
+    $('#adminKeyField').hidden=method==='authenticator';
+    $('#adminKeyInput').required=method!=='authenticator';
+    $('#totpField').hidden=method==='password';
+    $('#totpInput').required=method!=='password';
+    if(method==='authenticator')$('#adminKeyInput').value='';
+    if(method==='password')$('#totpInput').value='';
   }
 
   function showShell(actor = 'مالک سایت') {
@@ -1949,7 +1961,7 @@
         notice.textContent = 'حساب ربات PATOGHbot با موفقیت متصل شد. برای ادامه، کلید مالک را وارد کنید.';
         notice.hidden = false;
       }
-      history.replaceState(null, '', '/admin');
+      history.replaceState(null, '', location.pathname);
     } else if (params.get('auth') === 'failed' && /^[a-f0-9]{32}$/i.test(params.get('failure') || '')) {
       fetch(`/auth/kick/failure/${encodeURIComponent(params.get('failure'))}`, { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -1961,19 +1973,22 @@
           }
         })
         .catch(() => {});
-      history.replaceState(null, '', '/admin');
+      history.replaceState(null, '', location.pathname);
     }
 
+    $('#adminLoginMethod').addEventListener('change',syncLoginMethod);
+    syncLoginMethod();
     $('#loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const key = $('#adminKeyInput').value.trim();
+      const method=$('#adminLoginMethod').value;
+      const key = method==='authenticator'?'':$('#adminKeyInput').value.trim();
       const errBox = $('#gateError');
       errBox.hidden = true;
       const btn = $('#loginSubmitBtn');
       btn.disabled = true;
       try {
-        const totpCode = ($('#totpInput')?.value || '').trim();
-        const res = await adminApi('/login', { method: 'POST', body: { admin_key: key, totp_code: totpCode } });
+        const totpCode = method==='password'?'':($('#totpInput')?.value || '').replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16)).trim();
+        const res = await adminApi('/login', { method: 'POST', credentials:'include', body: { admin_key: key, totp_code: totpCode, remember_device:method==='enroll' } });
         adminToken = res.token || '';
         $('#adminKeyInput').value = '';
         if ($('#totpInput')) $('#totpInput').value = '';
@@ -1984,7 +1999,7 @@
         await renderTab('overview');
       } catch (err) {
         if (err.code === 'totp_required') {
-          $('#totpField').hidden = false;
+          if(method==='password'){$('#adminLoginMethod').value='enroll';syncLoginMethod();}
           $('#totpInput').focus();
         }
         errBox.textContent = err.message || 'دسترسی نداری';
@@ -1993,6 +2008,8 @@
         btn.disabled = false;
       }
     });
+
+    $('#loginSubmitBtn').disabled=false;
 
     $$('.adm-tab').forEach((btn) => {
       btn.addEventListener('click', () => renderTab(btn.dataset.tab));

@@ -112,6 +112,22 @@ function httpCall(method, pathname, { body, headers = {}, cookie = '' } = {}) {
 
 let adminToken = '';
 
+test('release inventory is authenticated and has no deployment mutation', async () => {
+  assert.equal((await httpCall('GET','/admin/api/deployment')).status,403);
+  const module=require('./admin-deployment');
+  const original=module.read;
+  module.read=module.createReader({fetcher:async()=>{throw new Error('offline fixture')},env:{},build:{index_sha:null,asset:null}});
+  try {
+    const status=await httpCall('GET','/admin/api/deployment',{headers:{'x-admin-key':process.env.ADMIN_KEY}});
+    assert.equal(status.status,200);
+    assert.equal(status.json.can_deploy,false);
+    assert.equal(status.json.upstream.state,'unavailable');
+    assert.equal(status.headers['cache-control'],'no-store');
+    const mutate=await httpCall('POST','/admin/api/deployment',{headers:{'x-admin-key':process.env.ADMIN_KEY},body:{command:'anything'}});
+    assert.equal(mutate.status,404);
+  }finally{module.read=original;}
+});
+
 test('only the unlisted route serves the management gate, never a public alias', async () => {
   assert.equal((await httpCall('GET','/admin')).status,404);
   assert.equal((await httpCall('GET','/admin/api/entry')).status,403);

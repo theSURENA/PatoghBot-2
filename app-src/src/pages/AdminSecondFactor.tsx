@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect,useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { requestAdmin } from '../api/admin';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
@@ -9,6 +9,24 @@ export function AdminSecondFactor() {
   const [recovery, setRecovery] = useState<string[]>([]);
   const [error, fail] = useState('');
   const [busy, wait] = useState(false);
+  const [enabled,setEnabled]=useState<boolean|null>(null);
+  const [devices,setDevices]=useState(0);
+  const [confirmForget,setConfirmForget]=useState(false);
+  async function loadStatus(){
+    const r=await requestAdmin<{enabled:boolean;trusted_devices:number}>('/admin/api/totp/status');
+    if(r.ok&&r.data){setEnabled(r.data.enabled);setDevices(r.data.trusted_devices||0);}
+    else fail(r.error||'وضعیت امنیت خوانده نشد.');
+  }
+  useEffect(()=>{void loadStatus();},[]);
+  async function forget(){
+    if(!confirmForget){setConfirmForget(true);return;}
+    wait(true);fail('');
+    try{
+      const r=await requestAdmin<{ok:boolean}>('/admin/api/totp/forget-devices',{method:'POST',body:'{}'});
+      if(!r.ok||!r.data?.ok)return fail(r.error||'لغو اعتماد انجام نشد.');
+      await loadStatus();setConfirmForget(false);
+    }finally{wait(false);}
+  }
   async function setup() {
     if (busy) return;
     wait(true);
@@ -37,6 +55,7 @@ export function AdminSecondFactor() {
       if (!r.ok || !r.data?.ok || !r.data.recovery_codes?.length)
         return fail(r.error || 'فعال‌سازی تأیید نشد.');
       setRecovery(r.data.recovery_codes);
+      await loadStatus();
       show('');
       edit('');
     } finally {
@@ -47,7 +66,7 @@ export function AdminSecondFactor() {
     <GlassCard className="space-y-3">
       <h3 className="flex items-center gap-2 font-bold">
         <ShieldCheck size={18} />
-        ورود دومرحله‌ای
+        امنیت ورود و دستگاه‌های مورد اعتماد
       </h3>
       {recovery.length > 0 ? (
         <div className="space-y-3">
@@ -106,14 +125,17 @@ export function AdminSecondFactor() {
             </GlassButton>
           </div>
         </form>
+      ) : enabled===true ? (
+        <div className="space-y-2">
+          <p role="status">Authenticator فعال است. در دستگاه جدید یک‌بار رمز و کد؛ پس از تأیید دستگاه، یکی از دو روش کافی است.</p>
+          <p className="text-sm">دستگاه‌های مورد اعتماد: {devices.toLocaleString('fa-IR')}</p>
+          <GlassButton disabled={busy||!devices} onClick={forget}>{confirmForget?'تأیید لغو اعتماد و خروج سایر دستگاه‌ها':'لغو اعتماد و خروج سایر دستگاه‌ها'}</GlassButton>
+          {confirmForget&&<GlassButton onClick={()=>setConfirmForget(false)} disabled={busy}>انصراف</GlassButton>}
+        </div>
       ) : (
         <>
-          <p className="text-sm text-[var(--text-secondary)]">
-            برای ورود با Google Authenticator، کلید راه‌اندازی و سپس کد تأیید لازم است.
-          </p>
-          <GlassButton disabled={busy} onClick={setup}>
-            شروع راه‌اندازی
-          </GlassButton>
+          <p className="text-sm text-[var(--text-secondary)]">برای ورود امن با Google Authenticator، کلید راه‌اندازی و کد تأیید لازم است.</p>
+          <GlassButton disabled={busy||enabled===null} onClick={setup}>شروع راه‌اندازی</GlassButton>
         </>
       )}
       {error && (

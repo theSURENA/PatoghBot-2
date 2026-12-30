@@ -51,6 +51,8 @@ export function PublicChrome({ children }: PublicChromeProps) {
                 پشتیبانی
               </button>
             )}
+            <a href="/blog">آموزش</a>
+            <a href="/calendar">تقویم</a>
             {!hasActiveSession && <button onClick={() => enterDemoMode('dashboard')}>نسخهٔ نمایشی</button>}
           </nav>
           <button
@@ -102,6 +104,8 @@ export function PublicChrome({ children }: PublicChromeProps) {
             <div className="space-y-2.5">
               <h3 className="text-xs font-bold text-[var(--text-primary)]">محصول و راهنما</h3>
               <ul className="space-y-2 text-xs text-[var(--text-secondary)]">
+                <li><a href="/blog" className="hover:text-[var(--accent-ink)]">مرکز آموزش</a></li>
+                <li><a href="/calendar" className="hover:text-[var(--accent-ink)]">تقویم پخش و همکاری</a></li>
                 <li>
                   <button
                     type="button"

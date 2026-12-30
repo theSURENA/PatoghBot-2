@@ -1538,3 +1538,20 @@ html body .studio-shell .widget-studio button.ws-toggle[role=switch]{background:
 
 .widget-studio .ws-editor-header{display:grid;gap:8px;position:sticky;top:74px;z-index:5;background:var(--ob-card);border-radius:var(--ob-radius,18px);padding:8px}
 @media(max-width:620px){.widget-studio .ws-editor-header{position:static}}
+
+/* A catalog sample keeps its label outside the rendered widget's pixel area. */
+.widget-studio .wh-theme-grid .wh-canvas[data-carousel=true] iframe,
+.widget-studio .wh-theme-grid .wh-canvas[data-carousel=true] iframe[data-running=true]{
+  height:calc(100% - 29px);top:calc(50% - 14px);
+}
+.wh-variant-label{
+  position:absolute;inset-inline:6px;inset-block-end:5px;
+  display:flex;align-items:center;justify-content:space-between;gap:5px;
+  min-width:0;padding:3px 8px;border-radius:6px;
+  color:#f1eee8;background:#181821ed;border:1px solid #ffffff27;
+  font-size:11px;line-height:1.5;font-weight:650;
+}
+.wh-variant-label span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wh-variant-label bdi{font-size:10px;flex:none;font-variant-numeric:tabular-nums;color:#d1cfda}
+.widget-studio .wh-theme-grid article[data-previewing=true]{border-color:var(--accent-border)}
+.widget-studio .wh-preview-hint{font-size:12px;color:var(--text-secondary);line-height:1.7}

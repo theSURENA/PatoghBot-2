@@ -277,3 +277,24 @@ html body .studio-shell .studio-content :is(.glass-panel,.glass-card):has(>butto
   outline-offset: -2px;
 }
 .studio-tabs [aria-selected=true] { font-weight: 800; text-decoration: underline; text-underline-offset: 5px; }
+
+/* Section help is in the native modal top layer, not the sticky header's
+   fixed-position containing block. Semantic Studio colors in both themes. */
+html body .studio-shell .pb-section-help-dialog{position:fixed;inset:0;margin:auto;width:min(470px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 28px);padding:0;border:1px solid var(--glass-border-strong);border-radius:23px;overflow:auto;overscroll-behavior:contain;background:var(--bg-surface-solid);color:var(--text-primary);box-shadow:0 28px 80px #0008;direction:rtl}
+.pb-section-help-dialog::backdrop{background:#05090bc4;backdrop-filter:blur(5px)}
+.pb-section-help-body{display:grid;gap:16px;padding:23px;min-width:0;overflow-wrap:anywhere}
+.pb-section-help-heading{display:flex;align-items:center;gap:11px;padding-bottom:13px;border-bottom:1px solid var(--glass-border)}
+.pb-section-help-icon{display:grid;place-items:center;width:46px;height:46px;flex:none;border-radius:14px;background:var(--accent-soft);border:1px solid var(--accent-border);color:var(--accent-ink)}
+.pb-section-help-heading>div{flex:1;min-width:0}
+.pb-section-help-heading small{display:block;color:var(--text-muted);font-size:12px}
+.pb-section-help-heading h2{color:var(--text-primary);font-size:21px;font-weight:850;line-height:1.5;margin:3px 0 0}
+html body .studio-shell .pb-section-help-dialog .pb-section-help-close{display:grid;place-items:center;padding:0;flex:none;width:40px;height:40px;border-radius:12px}
+.pb-section-help-description{color:var(--text-secondary);font-size:14px;line-height:1.95}
+.pb-section-help-steps{display:grid;gap:8px;padding:0;margin:0;list-style:none}
+.pb-section-help-steps li{display:flex;align-items:flex-start;gap:10px;padding:11px;background:var(--ob-inner);border:1px solid var(--glass-border);border-radius:13px}
+.pb-section-help-steps li>span{display:grid;place-items:center;flex:0 0 29px;height:29px;border-radius:8px;background:var(--accent-soft);border:1px solid var(--accent-border);color:var(--accent-ink);font-weight:850;font-size:13px}
+.pb-section-help-steps li p{flex:1;min-width:0;color:var(--text-primary);font-size:14px;line-height:1.85}
+html body .studio-shell .pb-section-help-dialog .pb-section-help-tour{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 14px;min-height:43px;font-size:14px;font-weight:700;border-radius:13px;white-space:normal}
+.pb-section-help-demo{font-size:12px;color:var(--text-muted);line-height:1.75}
+.pb-section-help-dialog button:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}
+@media(max-width:520px){html body .studio-shell .pb-section-help-dialog{margin:auto auto 12px;width:calc(100vw - 24px);max-height:calc(100dvh - 24px)}.pb-section-help-body{padding:15px;gap:12px}.pb-section-help-heading h2{font-size:18px}.pb-section-help-icon{width:40px;height:40px}}

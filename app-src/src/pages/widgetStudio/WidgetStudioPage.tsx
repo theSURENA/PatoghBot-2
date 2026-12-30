@@ -1,4 +1,6 @@
-import { hasTimeZone, emptyVisible, emptyStatePatch, eventControls } from './controlPolicy';
+import { eventControls } from './controlPolicy';
+import { DataSettingsPanel } from './DataSettingsPanel';
+import { dataOwnsSpecial } from './dataPolicy';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -41,7 +43,7 @@ import {
 } from './registry';
 import { useStudio } from './useStudio';
 import { Hub, hiddenWidgets, soonWidgets, applyLook, type SampleLook } from './Gallery';
-import { Gallery, InstrumentControls, Special, Transfer } from './Catalog';
+import { Gallery, InstrumentControls, Special } from './Catalog';
 import { AppearancePanel } from './AppearancePanel';
 import { Scene } from './Scene';
 import './studio.css';
@@ -128,7 +130,7 @@ function Slider({
   );
 }
 
-function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
+function Controls({ studio: s, tab, onQuick }: { studio: Studio; tab: number; onQuick:()=>void }) {
   const { draft: c, edit, status, widget } = s;
   const select = (label: string, key: keyof Config, options: Record<string, string>) => (
     <label>
@@ -202,36 +204,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
         <AppearancePanel studio={s} />
       </>
     );
-  if (tab === 1)
-    return (
-      <>
-        {(!supportsQuickSetup(widget.id)||widget.id==='W01')&&<label>
-          عنوان پیش‌فرض
-          <input maxLength={64} value={c.title} onChange={(e) => edit({ title: e.target.value })} />
-        </label>}
-        {widget.id!=='W00'&&<label>
-          زیرنویس پیش‌فرض
-          <input maxLength={100} value={c.subtitle} onChange={(e) => edit({ subtitle: e.target.value })} />
-        </label>}
-        {supportsQuickSetup(widget.id) && widget.id !== 'W00' && <Special studio={s} />}
-        {eventSettings.event&&typeof c.options?.filter==='string'&&<label>واژه‌های ممنوع همهٔ رویدادها (با ویرگول)
-          <input value={c.options.filter} maxLength={320} onChange={e=>edit({options:{...c.options,filter:e.target.value}})}/>
-        </label>}
-        <Transfer studio={s} />
-        {select('اعداد', 'numerals', { fa: 'فارسی', en: 'لاتین' })}
-        {hasTimeZone(widget.id,c.options?.timer,c.options?.trigger,!!c.layout?.timestamps)&&<label>
-          منطقهٔ زمانی
-          <select dir="ltr" value={c.timeZone} onChange={(e) => edit({ timeZone: e.target.value })}>
-            {[
-              ...new Set([c.timeZone, 'Asia/Tehran', 'UTC', ...(Intl.supportedValuesOf?.('timeZone') ?? [])]),
-            ].map((zone) => (
-              <option key={zone}>{zone}</option>
-            ))}
-          </select>
-        </label>}
-        <Toggle value={emptyVisible(c)} label="نمایش ویجت در حالت خالی" onChange={visible=>edit(emptyStatePatch(visible))}/>
-      </>
-    );
+  if (tab === 1) return <DataSettingsPanel studio={s} onQuick={onQuick}/>;
   if (tab === 2)
     return (
       <>
@@ -324,6 +297,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
             })}
             {range('offsetX', 'افقی', -1920, 1920)}
             {range('offsetY', 'عمودی', -1920, 1920)}
+            <small>جابجایی داخل منبع فقط در فضای خالی اطراف ویجت مؤثر است؛ وقتی اندازهٔ منبع و ویجت برابر باشند، محتوای ویجت برای جلوگیری از برش در داخل منبع می‌ماند. جایگیری روی صحنه را در OBS تنظیم کنید.</small>
           </div>
         </details>
         <details className="ws-acc">
@@ -699,11 +673,13 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
           <div className="wh-scroll"><fieldset ref={fields} disabled={s.busy} className="ws-fields">
             {tab===-1 && !['W09','W38'].includes(kind)&&<InstrumentControls studio={s}/>}
             {tab !== -1 ? (
-              <Controls studio={s} tab={tab} />
+              <Controls studio={s} tab={tab} onQuick={()=>{setTab(-1);find('');fields.current?.parentElement?.scrollTo(0,0)}} />
             ) : kind === 'scene' ? (
               <Scene studio={s} />
             ) : supportsQuickSetup(kind) ? (
               <QuickSetup studio={s} />
+            ) : dataOwnsSpecial(kind) ? (
+              <div className="ws-data-intro"><div><h4>تنظیمات دادهٔ این ویجت</h4><p>منبع، فیلترها و کنترل‌های اختصاصی در زبانهٔ داده کنار هم قرار دارند.</p><button type="button" className="ws-button" onClick={()=>{setTab(1);find('');fields.current?.parentElement?.scrollTo(0,0)}}>رفتن به تنظیمات داده</button></div></div>
             ) : (
               <Special studio={s} />
             )}

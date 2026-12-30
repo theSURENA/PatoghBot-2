@@ -76,7 +76,9 @@ test('error boundary wraps the app; refresh is throttled and single-flight', () 
 
 test('channel-points form does not reset mid-typing; Kick-made rewards labeled', () => {
   const page = read('app-src/src/pages/ChannelPointsPage.tsx');
-  assert.match(page, /\[selectedIdRef\]/);
+  // The editor resets on selection/open, never on polling object identity.
+  assert.match(page, /\[selectedIdRef,\s*editing\]/);
+  assert.doesNotMatch(page,/\[selectedReward(?:,|\])/);
   assert.match(page, /canManage === false/);
   assert.match(page, /زمان انتظار ندارد/);
 });

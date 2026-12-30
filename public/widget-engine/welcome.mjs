@@ -1,4 +1,3 @@
-// W00 is a user-authored static banner. Only the demo and marked tests supply sample events.
 export const welcome = {
   id: 'W00',
   title: 'پیام خوشامد',

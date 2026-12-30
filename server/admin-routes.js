@@ -24,8 +24,10 @@ const support = require('./support');
 const { hasAccessClaim, publicCopy } = require('./public-copy');
 const secrets = require('./secrets');
 const totp = require('./totp');
+const adminDevice = require('./admin-device-auth');
 const systemHealth = require('./system-health');
 const logCategories = require('./log-categories');
+const adminDeployment = require('./admin-deployment');
 
 const router = express.Router();
 const ADMIN_SESSION_TTL_MS = 12 * 3600e3;
@@ -94,10 +96,7 @@ function requireAdmin(req, res, next) {
   if (!expected) return rejectAdmin(res);
 
   const headerKey = String(req.get('x-admin-key') || '').trim();
-  if (headerKey && keysMatch(headerKey, expected)) {
-    req.adminActor = 'مالک سایت';
-    return next();
-  }
+
 
   // Batch 10: the ADMIN_KEY itself is also accepted as a Bearer token
   // (timing-safe, same compare as x-admin-key) so Muse's Secure Vault
@@ -105,22 +104,27 @@ function requireAdmin(req, res, next) {
   // Parsed loosely — the key is not constrained to the session-token
   // charset/length. Session-token Bearer behavior below is unchanged.
   const bearerKey = (/^Bearer\s+(.+)$/i.exec(String(req.get('authorization') || '').trim()) || [])[1]?.trim() || '';
-  if (bearerKey && keysMatch(bearerKey, expected)) {
-    req.adminActor = 'مالک سایت';
+  // Preserve existing server-to-server health/log reads; once a second
+  // factor is enrolled, a bare admin key must not bypass the browser gate
+  // for privileged mutations or sensitive reads.
+  if ((headerKey && keysMatch(headerKey,expected)) || (bearerKey && keysMatch(bearerKey,expected))) {
+    const clean=req.path.replace(/^\/api(?=\/)/,'');
+    if (totpRow()?.secret && !(req.method==='GET' && ['/health','/logs','/entry'].includes(clean))) return rejectAdmin(res);
+    req.adminActor='مالک سایت';
     return next();
   }
-
-  const rawToken = bearerToken(req);
-  const signed = rawToken ? verifyAdminSession(rawToken) : null;
-  if (signed) { req.adminActor = signed.actor || 'مالک سایت'; return next(); }
-  if (rawToken) {
-    const row = db.prepare('SELECT token, actor, expires_at FROM admin_sessions WHERE token = ?').get(hashToken(rawToken));
-    if (row && row.expires_at > Date.now()) {
-      req.adminActor = row.actor || 'مالک سایت';
-      req.adminSessionHash = row.token;
+  const rawToken=bearerToken(req);
+  if(rawToken){
+    const row=db.prepare('SELECT token,actor,expires_at FROM admin_sessions WHERE token=?').get(hashToken(rawToken));
+    // Signed tokens must also exist in the persistent store; revocation
+    // and logout cannot be bypassed by a still-valid HMAC.
+    const validSignature=!rawToken.includes('.') || !!verifyAdminSession(rawToken);
+    if(row && row.expires_at>Date.now() && validSignature){
+      req.adminActor=row.actor||'مالک سایت';
+      req.adminSessionHash=row.token;
       return next();
     }
-    if (row) db.prepare('DELETE FROM admin_sessions WHERE token = ?').run(row.token);
+    if(row)db.prepare('DELETE FROM admin_sessions WHERE token=?').run(row.token);
   }
 
   return rejectAdmin(res);
@@ -145,18 +149,28 @@ function recoveryOk(input){const row=totpRow();if(!row?.recovery_hashes)return f
 router.post('/api/login', loginLimit, (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-  const expected = expectedAdminKey();
-  const provided = String(req.body?.admin_key || '').trim();
-  if (!expected || !keysMatch(provided, expected)) {
-    adminStore.recordAudit('ناشناس', 'login_failed', 'admin', 'تلاش ناموفق ورود به پنل مالک', clientIp(req));
+  const expected=expectedAdminKey();
+  const provided=String(req.body?.admin_key||'').trim();
+  const code=String(req.body?.totp_code||'').trim();
+  const trow=totpRow();
+  const passwordOk=!!expected && keysMatch(provided,expected);
+  const device=expected && trow?.secret ? adminDevice.lookup(req,expected) : null;
+  const reject=()=>{
+    adminStore.recordAudit('ناشناس','login_failed','admin','تلاش ناموفق ورود به پنل مالک',clientIp(req));
     return rejectAdmin(res);
-  }
-  const trow = totpRow();
-  if (trow?.secret) {
-    const code = String(req.body?.totp_code || '').trim();
-    let ok=false; try { ok = totp.verify(secrets.open(trow.secret), code) || recoveryOk(code); } catch { ok=false; }
-    if (!ok) { adminStore.recordAudit('ناشناس','login_totp_failed','admin','کد دومرحله‌ای نامعتبر',clientIp(req)); return res.status(401).json({error:'totp_required',message:'کد Google Authenticator یا کد بازیابی را وارد کنید'}); }
-  }
+  };
+  if(!expected || (!passwordOk && (!device || provided)))return reject();
+  if(trow?.secret){
+    if(!passwordOk || !device || code){
+      if(!code)return res.status(401).json({error:'totp_required',message:'برای دستگاه جدید یک‌بار رمز و کد Authenticator را در «تأیید دستگاه» وارد کنید.'});
+      const bucket=device ? 'device:'+device.digest : 'password-enrollment';
+      if(!adminDevice.allowAttempt(bucket))return res.status(429).json({error:'rate_limited',message:'تلاش‌های زیاد؛ ۱۵ دقیقه صبر کنید.'});
+      let ok=false;
+      try {ok=adminDevice.consumeCode(secrets.open(trow.secret),code) || (passwordOk && recoveryOk(code));}catch{ok=false;}
+      if(!ok){adminStore.recordAudit('ناشناس','login_totp_failed','admin','کد ورود نامعتبر یا تکراری',clientIp(req));return res.status(401).json({error:'totp_required',message:'کد نامعتبر یا قبلاً استفاده شده است؛ کد بعدی را وارد کنید.'});}
+      if(passwordOk && req.body?.remember_device===true)adminDevice.enroll(req,res,expected);
+    }
+  }else if(!passwordOk)return reject();
   const now = Date.now();
   db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').run(now);
   const expiresAt = now + ADMIN_SESSION_TTL_MS;
@@ -177,12 +191,24 @@ router.post('/api/logout', requireAdmin, (req, res) => {
 
 // Protect everything below with requireAdmin
 router.use('/api', requireAdmin);
-router.get('/api/totp/status',(req,res)=>{const r=totpRow();res.json({enabled:!!r?.secret,pending:!!r?.pending_secret,recovery_left:r?.recovery_hashes?JSON.parse(r.recovery_hashes).length:0,enabled_at:r?.enabled_at||null});});
-router.post('/api/totp/setup',(req,res)=>{const secret=totp.generateSecret();db.prepare('INSERT INTO admin_totp(id,pending_secret) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET pending_secret=excluded.pending_secret').run(secrets.seal(secret));const label=encodeURIComponent('PatoghBot Admin');res.json({secret,otpauth:`otpauth://totp/${label}?secret=${secret}&issuer=PatoghBot&digits=6&period=30`});});
-router.post('/api/totp/enable',(req,res)=>{const r=totpRow();if(!r?.pending_secret)return res.status(400).json({error:'no_pending',message:'اول راه‌اندازی را شروع کنید'});let secret;try{secret=secrets.open(r.pending_secret);}catch{return res.status(500).json({error:'sealed'});}if(!totp.verify(secret,req.body?.totp_code))return res.status(401).json({error:'bad_code',message:'کد Authenticator درست نیست'});const recovery=Array.from({length:8},()=>crypto.randomBytes(5).toString('hex').toUpperCase().replace(/(.{5})/,'$1-'));db.prepare('UPDATE admin_totp SET secret=?,pending_secret=NULL,recovery_hashes=?,enabled_at=? WHERE id=1').run(secrets.seal(secret),JSON.stringify(recovery.map(c=>hashToken(c))),Date.now());adminStore.recordAudit(req.adminActor,'totp_enabled','admin','ورود دومرحله‌ای فعال شد',clientIp(req));res.json({ok:true,recovery_codes:recovery});});
-router.post('/api/totp/disable',(req,res)=>{const r=totpRow();let ok=false;try{ok=r?.secret&&totp.verify(secrets.open(r.secret),req.body?.totp_code);}catch{}if(!ok)return res.status(401).json({error:'bad_code',message:'کد Authenticator درست نیست'});db.prepare('DELETE FROM admin_totp WHERE id=1').run();res.json({ok:true});});
+require('./dashboard-announcements-routes').admin(router);
+function revokeOtherManagementSessions(currentHash){
+  db.prepare('DELETE FROM admin_sessions WHERE token<>?').run(currentHash||'');
+  // View-as cookies grant channel access independently of the management
+  // Bearer token. A device security reset must revoke those grants too.
+  const tokens=db.prepare("SELECT token FROM sessions WHERE role='admin'").all();
+  db.prepare("DELETE FROM sessions WHERE role='admin'").run();
+  for(const {token} of tokens)realtime.revokeSession(token);
+}
+router.get('/api/totp/status',(req,res)=>{const r=totpRow();res.json({enabled:!!r?.secret,pending:!!r?.pending_secret,recovery_left:r?.recovery_hashes?JSON.parse(r.recovery_hashes).length:0,enabled_at:r?.enabled_at||null,trusted_devices:adminDevice.activeCount()});});
+router.post('/api/totp/forget-devices',(req,res)=>{adminDevice.revokeAll(res);revokeOtherManagementSessions(req.adminSessionHash);adminStore.recordAudit(req.adminActor,'trusted_devices_revoked','admin','اعتماد دستگاه‌ها لغو شد',clientIp(req));res.json({ok:true});});
+router.post('/api/totp/setup',(req,res)=>{if(totpRow()?.secret)return res.status(409).json({message:'Authenticator فعال است؛ برای تغییر ابتدا با کد فعلی غیرفعال کنید.'});const secret=totp.generateSecret();db.prepare('INSERT INTO admin_totp(id,pending_secret) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET pending_secret=excluded.pending_secret').run(secrets.seal(secret));const label=encodeURIComponent('PatoghBot Admin');res.json({secret,otpauth:`otpauth://totp/${label}?secret=${secret}&issuer=PatoghBot&digits=6&period=30`});});
+router.post('/api/totp/enable',(req,res)=>{const r=totpRow();if(r?.secret || !r?.pending_secret)return res.status(400).json({error:'no_pending',message:'اول راه‌اندازی را شروع کنید'});let secret;try{secret=secrets.open(r.pending_secret);}catch{return res.status(500).json({error:'sealed'});}if(!totp.verify(secret,req.body?.totp_code))return res.status(401).json({error:'bad_code',message:'کد Authenticator درست نیست'});const recovery=Array.from({length:8},()=>crypto.randomBytes(5).toString('hex').toUpperCase().replace(/(.{5})/,'$1-'));db.prepare('UPDATE admin_totp SET secret=?,pending_secret=NULL,recovery_hashes=?,enabled_at=? WHERE id=1').run(secrets.seal(secret),JSON.stringify(recovery.map(c=>hashToken(c))),Date.now());adminDevice.revokeAll(res);adminDevice.resetCodes();revokeOtherManagementSessions(req.adminSessionHash);adminStore.recordAudit(req.adminActor,'totp_enabled','admin','ورود دومرحله‌ای فعال شد',clientIp(req));res.json({ok:true,recovery_codes:recovery});});
+router.post('/api/totp/disable',(req,res)=>{const r=totpRow();let ok=false;try{ok=r?.secret&&adminDevice.allowAttempt('disable')&&adminDevice.consumeCode(secrets.open(r.secret),req.body?.totp_code);}catch{}if(!ok)return res.status(401).json({error:'bad_code',message:'کد Authenticator درست نیست'});db.prepare('DELETE FROM admin_totp WHERE id=1').run();adminDevice.revokeAll(res);adminDevice.resetCodes();revokeOtherManagementSessions(req.adminSessionHash);res.json({ok:true});});
 
 router.get('/api/entry', (req, res) => res.json({path: require('./management-entry').entryPath()}));
+// Release status is read-only; the admin API never runs deployment commands.
+router.get('/api/deployment', wrap(async (_req, res) => res.json(await adminDeployment.read())));
 
 router.get('/api/donations', (req, res) => {
   const q = str(req.query.q, 80).toLowerCase();
@@ -501,7 +527,7 @@ router.post('/api/streamers/:id/view-as', (req, res) => {
   if (prevRow) {
     cookies.push(`pb_prev_session=${prevToken}; Path=/; HttpOnly; ${session.cookieAttrs(req)}; Max-Age=${session.TTL_MS / 1000}`);
   }
-  cookies.push(session.setCookie(req, session.createSession(id, 'admin', null)));
+  cookies.push(session.setCookie(req, session.createSession(id, 'admin', null),session.ADMIN_VIEW_TTL_MS));
   res.setHeader('Set-Cookie', cookies);
   adminStore.recordAudit(req.adminActor, 'admin_view_as', `${ch.slug} (#${id})`, `ورود به ${target === '/cockpit.html' ? 'کاکپیت' : 'داشبورد'} کانال`, clientIp(req));
   audit.record(id, 'ادمین سایت', 'admin', 'admin_view_enter', 'ورود ادمین به داشبورد/کاکپیت کانال');
@@ -667,7 +693,14 @@ router.get('/api/health', (req, res) => {
     { key: 'donations', label: 'ثبت دونیشن', ok: Boolean(lastDonationAt), detail: lastDonationAt ? 'دونیشن ثبت شده' : 'هنوز دونیشنی ثبت نشده', last_success_at: lastDonationAt, last_error: null },
     { key: 'directory', label: 'دایرکتوری استریمرها', ok: Boolean(directoryLastSuccess) && !directoryError, detail: directoryError ? 'آخرین همگام‌سازی خطا داشت' : 'همگام‌سازی انجام شده', last_success_at: directoryLastSuccess, last_error: directoryError },
     { key: 'support', label: 'پشتیبانی هوشمند', ok: supportStatus.ai_configured, detail: supportStatus.ai_configured ? 'کلید هوش مصنوعی تنظیم است' : 'کلید تنظیم نشده', last_success_at: supportStatus.last_ok || null, last_error: supportStatus.last_error ? `${supportStatus.last_error.model || ''} ${supportStatus.last_error.status || ''}`.trim() : null },
-    { key: 'backup', label: 'پشتیبان دیتابیس', ok: Boolean(resources.backup), detail: resources.backup ? resources.backup.name : 'پشتیبانی کنار دیتابیس پیدا نشد', last_success_at: resources.backup?.modified_at || null, last_error: null },
+    { key: 'backup', label: 'پشتیبان دیتابیس و فایل‌ها',
+      ok: resources.backup?.state === 'verified',
+      detail: !resources.backup ? 'پشتیبان محلی پیدا نشد'
+        : resources.backup.state === 'verified' ? 'پشتیبان رمزگذاری‌شدهٔ محلی؛ آخرین بازیابی آزمایشی موفق'
+        : resources.backup.state === 'stale' ? 'پشتیبان تأییدشده قدیمی است؛ پشتیبان تازه لازم است'
+        : 'فایل محلی پیدا شد ولی سلامت یا بازیابی آن تأیید نشده است',
+      last_success_at: resources.backup?.last_verified_at || null,
+      last_error: resources.backup && resources.backup.state !== 'verified' ? 'نسخهٔ تازه و تأییدشده موجود نیست' : null },
   ];
 
   res.json({

@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo } from 'react';
-import { ensureFontLoaded, getFontCssFamily } from '../../design-system/fonts';
+import { ensureFontLoaded, getFontCssFamily, getFontWeight } from '../../design-system/fonts';
 import type {
   AnimationType,
   EasingType,
@@ -121,8 +121,8 @@ export const WidgetFrame: React.FC<WidgetFrameProps> = ({
   const scopeId = `pb_w_${reactId}`;
 
   useEffect(() => {
-    ensureFontLoaded(design.typography.fontFamily);
-  }, [design.typography.fontFamily]);
+    ensureFontLoaded(design.typography.fontFamily,design.typography.fontWeight);
+  }, [design.typography.fontFamily,design.typography.fontWeight]);
 
   const scopedCss = useMemo(() => scopeCustomCss(design.customCss, scopeId), [design.customCss, scopeId]);
 
@@ -181,9 +181,11 @@ export const WidgetFrame: React.FC<WidgetFrameProps> = ({
   const isPulseGrid = design.skin === 'pulse-grid';
   const isHolo = design.skin === 'holo' || design.skin === 'rainbow';
 
-  const frameStyle: React.CSSProperties = bare
+  const frameStyle = (bare
     ? {
         fontFamily: getFontCssFamily(design.typography.fontFamily),
+        fontSynthesis:'none',
+        '--pb-font-weight': getFontWeight(design.typography.fontFamily,design.typography.fontWeight),
         color: design.colors.text,
         ...motionStyle,
         ...style,
@@ -202,8 +204,10 @@ export const WidgetFrame: React.FC<WidgetFrameProps> = ({
         backdropFilter: isGlass ? 'blur(14px) saturate(1.3)' : undefined,
         WebkitBackdropFilter: isGlass ? 'blur(14px) saturate(1.3)' : undefined,
         fontFamily: getFontCssFamily(design.typography.fontFamily),
+        fontSynthesis:'none',
+        '--pb-font-weight': getFontWeight(design.typography.fontFamily,design.typography.fontWeight),
         fontSize: `${design.typography.fontSize}px`,
-        fontWeight: design.typography.fontWeight,
+        fontWeight: getFontWeight(design.typography.fontFamily,design.typography.fontWeight),
         letterSpacing: `${design.typography.letterSpacing}px`,
         lineHeight: design.typography.lineHeight,
         textAlign: design.typography.align,
@@ -217,7 +221,8 @@ export const WidgetFrame: React.FC<WidgetFrameProps> = ({
         ...widthStyle,
         ...motionStyle,
         ...style,
-      };
+      }
+  ) as React.CSSProperties;
 
   return (
     <div id={scopeId} className={`pb-widget-frame ${design.customClass ?? ''} ${className}`} style={frameStyle}>

@@ -1,7 +1,9 @@
+import { publicResourceRoute, publicTabFor, publicTabUrl } from '../utils/publicResourceRoutes';
 import {miniRoute,miniSession,signedLaunch} from '../api/miniSession';
 import { discoverRoom, saveRoom } from '../api/chatroom';
 import { useStudioCommands } from './useStudioCommands';
 import { spaStepsToServer, serverStepsToSpa } from '../api/rewardSteps';
+import { normalizeKickRewardColor } from '../utils/kickRewardColor';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { miniAppApi } from '../api/miniapp';
 import { bindWebChannel, channelPost, patoghApi, requestApi } from '../api/client';
@@ -212,7 +214,7 @@ interface PatoghContextValue {
   retryRewards: () => void;
   channelRewards: ChannelPointReward[];
   addChannelReward: (reward: Omit<ChannelPointReward, 'id'>) => Promise<string>;
-  updateChannelReward: (id: string, patch: Partial<Omit<ChannelPointReward, 'id'>>) => void;
+  updateChannelReward: (id: string, patch: Partial<Omit<ChannelPointReward, 'id'>>) => Promise<boolean>;
   deleteChannelReward: (id: string) => void;
   migrateChannelReward: (id: string, force?: boolean) => Promise<string>;
   toggleChannelReward: (id: string) => void;
@@ -429,6 +431,7 @@ export function getInitialPage(): AppPage {
   if (document.documentElement.dataset.management === 'true') {
     return 'admin';
   }
+  if (publicResourceRoute(cleanPath)) return 'public';
   if (cleanPath !== '/' && cleanPath !== '/index.html' && cleanPath !== '/app') {
     return 'not-found';
   }
@@ -453,12 +456,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   const [webChannel, setWebChannel] = useState<{ id: number; slug: string; owner: boolean } | null>(null);
   const [page, setPageState] = useState<AppPage>(getInitialPage);
   const [publicTab, setPublicTab] = useState<PublicTab>(() => {
-    const tab = new URLSearchParams(typeof location === 'undefined' ? '' : location.hash.split('?')[1]).get('tab');
-    return tab && ['calendar','status','leaderboard','docs','guide','terms','privacy'].includes(tab) ? tab as PublicTab : 'pricing';
+    return typeof location === 'undefined' ? 'pricing' : publicTabFor(location.pathname, location.hash);
   });
   useEffect(() => {
     if (page !== 'public') return;
-    history.replaceState(null, '', '#/public?tab=' + publicTab);
+    history.replaceState(null, '', publicTabUrl(publicTab, location.pathname, location.search));
     window.scrollTo(0,0);
   }, [page,publicTab]);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -694,11 +696,15 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }
     setPageState(p);
     if (typeof window !== 'undefined') {
-      const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
-      if (cleanPath !== '/' && cleanPath !== '/index.html' && p !== 'obs-monitor' && p !== 'raffle-overlay') {
-        window.history.replaceState(null, '', '/');
+      // One canonical ordinary dashboard path. Legacy root hashes still
+      // parse in getInitialPage; existing OBS/Telegram routes stay isolated.
+      if (p === 'obs-monitor' || p === 'raffle-overlay') {
+        window.location.assign('/' + p);
+        return;
       }
-      window.location.hash = p === 'landing' ? '' : `#/${p}`;
+      const next = p === 'landing' ? '/' : p === 'public' ? '/#/public' : '/app/#/' + p;
+      const current = location.pathname + location.search + location.hash;
+      if (current !== next) window.history.pushState(null, '', next);
       window.scrollTo({ top: 0, behavior: 'auto' });
     }
   }, [session.isDemo]);
@@ -706,7 +712,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const onRouteChange = () => {
       if((getInitialPage()==='miniapp')!==(page==='miniapp')){location.reload();return}
-      setPageState(getInitialPage());
+      const next = getInitialPage();
+      if (next === 'public') setPublicTab(publicTabFor(location.pathname, location.hash));
+      setPageState(next);
     };
     window.addEventListener('hashchange', onRouteChange);
     window.addEventListener('popstate', onRouteChange);
@@ -1094,6 +1102,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         if (Array.isArray(rewards)) setChannelRewards(rewards.map((r: any) => ({
           id: String(r.id), title: r.title || '', iconKey: (['flame', 'music', 'sparkles', 'mic', 'zap'].includes(r.icon_key) ? r.icon_key : 'sparkles'), cost: r.cost || 0,
           cooldownSec: r.cooldown_sec || 0, enabled: r.enabled !== false,
+          backgroundColor: normalizeKickRewardColor(r.background_color),
           description: r.description || '', canManage: r.can_manage ?? null, migratedToId: r.migrated_to_id ?? null,
           actionTrigger: cpRes.data?.actions?.[String(r.id)]?.trigger || 'arrival',
           actionGapMs: cpRes.data?.actions?.[String(r.id)]?.gap_ms ?? 800,
@@ -1850,7 +1859,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       setChannelRewards(prev => [{...reward,id},...prev]);
       return id;
     }
-    const result = await patoghApi.createChannelReward({ title: reward.title, cost: reward.cost, description: reward.description, enabled: reward.enabled, icon_key: reward.iconKey });
+    const result = await patoghApi.createChannelReward({ title: reward.title, cost: reward.cost, description: reward.description, enabled: reward.enabled, icon_key: reward.iconKey, background_color: normalizeKickRewardColor(reward.backgroundColor) ?? undefined });
     if (activeRevision.current!==revision) return '';
     const real = result.data?.reward;
     if (!result.ok || !real?.id) {
@@ -1861,43 +1870,59 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     const id = String(real.id);
     const steps = await persistChain(id, reward.steps);
     if (activeRevision.current!==revision) return '';
-    setChannelRewards(prev => [{...reward, id, title:real.title, enabled:real.enabled, canManage:real.can_manage, steps:steps || []}, ...prev.filter(r=>r.id!==id)]);
+    setChannelRewards(prev => [{...reward, id, title:real.title, enabled:real.enabled, canManage:real.can_manage, backgroundColor:normalizeKickRewardColor(real.background_color), steps:steps || []}, ...prev.filter(r=>r.id!==id)]);
     if (steps) showToast('ساخت پاداش و زنجیره تأیید شد.', 'success');
     else showToast('پاداش ساخته شد اما زنجیره ثبت نشد. مرحله‌ها را ویرایش کنید.', 'error');
     return id;
   }, [session.isDemo, revision, persistChain, showToast]);
 
-  const updateChannelReward = useCallback(
-    (id: string, patch: Partial<Omit<ChannelPointReward, 'id'>>) => {
-      const before = channelRewards.find(r => r.id === id);
-      setChannelRewards((prev) => prev.map((r) => {
-        if (r.id === id) { return { ...r, ...patch }; }
-        return r;
-      }));
-      realCall(
-        () => patoghApi.updateChannelReward(id, { title: patch.title, cost: patch.cost, description: patch.description, enabled: patch.enabled, icon_key: patch.iconKey }),
-        (data) => {
-          // Adopt what the server/Kick actually stored — showing the typed
-          // values until refresh made normalized saves look unapplied.
-          const real = data?.reward;
-          if (real) {
-            setChannelRewards((prev) => prev.map((r) => (r.id === id
-              ? { ...r, title: real.title ?? r.title, cost: real.cost ?? r.cost,
-                  description: real.description ?? r.description,
-                  enabled: typeof real.enabled === 'boolean' ? real.enabled : r.enabled,
-                  iconKey: real.icon_key ?? r.iconKey,
-                  canManage: typeof real.can_manage === 'boolean' ? real.can_manage : r.canManage } : r)));
-          }
-          showToast('مشخصات پاداش چنل‌پوینت ذخیره شد.', 'success');
-        },
-        (_error, code) => { if (before) setChannelRewards((prev) => prev.map((r) => (r.id === id
-          ? { ...before!, ...(code === 'reward_not_owned' ? { canManage: false, iconKey: patch.iconKey ?? before!.iconKey } : {}) }
-          : r))); },
-        { retry: true }
-      );
-    },
-    [channelRewards, showToast, realCall]
-  );
+  // Reward fields (including Kick's background color) appear in the list
+  // only after the backend confirms them against the upstream reward list.
+  const rewardDetailsSaveRef = useRef(new Set<string>());
+  const updateChannelReward = useCallback(async (
+    id: string, patch: Partial<Omit<ChannelPointReward, 'id'>>,
+  ): Promise<boolean> => {
+    if (session.isDemo) {
+      setChannelRewards(prev => prev.map(r => r.id === id ? {...r, ...patch} : r));
+      return true;
+    }
+    if (!hasActiveSession) {
+      showToast('ذخیره انجام نشد: نشست فعال نیست؛ صفحه را تازه‌سازی کنید و دوباره وارد شوید.', 'error');
+      return false;
+    }
+    const key = revision + ':' + id;
+    if (rewardDetailsSaveRef.current.has(key)) return false;
+    rewardDetailsSaveRef.current.add(key);
+    try {
+      const result = await patoghApi.updateChannelReward(id, {
+        title: patch.title, cost: patch.cost, description: patch.description,
+        enabled: patch.enabled, icon_key: patch.iconKey,
+        background_color: normalizeKickRewardColor(patch.backgroundColor) ?? undefined,
+      });
+      if (activeRevision.current !== revision) return false;
+      if (!result.ok || !result.data?.reward) {
+        if (result.code === 'reward_not_owned') setChannelRewards(prev => prev.map(r => r.id === id
+          ? {...r, canManage: false, iconKey: patch.iconKey ?? r.iconKey} : r));
+        showToast(result.error || 'تغییر مشخصات پاداش در Kick تأیید نشد؛ فهرست را تازه کنید.', 'error');
+        return false;
+      }
+      const real = result.data.reward;
+      setChannelRewards(prev => prev.map(r => r.id === id ? {
+        ...r, title: real.title ?? r.title, cost: real.cost ?? r.cost,
+        description: real.description ?? r.description,
+        enabled: typeof real.enabled === 'boolean' ? real.enabled : r.enabled,
+        iconKey: real.icon_key ?? r.iconKey,
+        backgroundColor: Object.prototype.hasOwnProperty.call(real, 'background_color')
+          ? normalizeKickRewardColor(real.background_color) : r.backgroundColor,
+        canManage: typeof real.can_manage === 'boolean' ? real.can_manage : r.canManage,
+      } : r));
+      showToast('مشخصات پاداش چنل‌پوینت ذخیره شد.', 'success');
+      return true;
+    } catch {
+      if (activeRevision.current === revision) showToast('ذخیره روی سرور تأیید نشد؛ قبل از تکرار فهرست را تازه کنید.', 'error');
+      return false;
+    } finally { rewardDetailsSaveRef.current.delete(key); }
+  }, [session.isDemo, hasActiveSession, revision, showToast]);
 
   const deleteChannelReward = useCallback(
     (id: string) => {
@@ -1939,6 +1964,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         description: real.description ?? source.description,
         enabled: typeof real.enabled === 'boolean' ? real.enabled : source.enabled,
         iconKey: real.icon_key ?? source.iconKey,
+        backgroundColor: normalizeKickRewardColor(real.background_color),
         canManage: true,
         migratedToId: null,
       };

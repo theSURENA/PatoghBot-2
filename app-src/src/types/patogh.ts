@@ -34,6 +34,7 @@ export type AppPage =
   | 'not-found';
 
 export type PublicTab =
+  | 'blog'
   | 'calendar'
   | 'pricing'
   | 'docs'
@@ -208,6 +209,8 @@ export interface ChannelPointReward {
   id: string;
   title: string;
   iconKey: 'flame' | 'music' | 'sparkles' | 'mic' | 'zap';
+  // Native Kick reward color, confirmed by the upstream reward list.
+  backgroundColor?: string | null;
   cost: number;
   cooldownSec: number;
   enabled: boolean;

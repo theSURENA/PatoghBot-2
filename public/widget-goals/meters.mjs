@@ -1,4 +1,5 @@
 import {simpleBars} from '../widget-flow/presets.mjs';
+import {validGradient} from '../widget-engine/registry.mjs';
 // SVG coordinates are fixed design units. Only bounded numeric progress enters the SVG.
 const many=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
 const clip=p=>Math.max(0,Math.min(100,Number(p)||0));
@@ -103,7 +104,7 @@ function horizontal(key,marks){
   marks.filter(n=>n>0&&n<100).map(n=>at(n*4.8,0,path('M-4 -1H4L0 5Z','var(--fund-mark)')+line('M0 40V46',2,'var(--fund-mark)'))).join('')+
   '<g class="fund-head"><g class="fund-spark">'+symbol+'</g></g>'};
 }
-export function gameMeter(host,key,pct,marks=[]){
+export function gameMeter(host,key,pct,marks=[],gradient){
  const p=clip(pct);
  const circular=Object.hasOwn(rings,key);
  const liquid=key==='wavegoal'||key==='seeds';
@@ -120,6 +121,20 @@ export function gameMeter(host,key,pct,marks=[]){
    .replace('stroke-dasharray="0 101"','stroke-dasharray="'+(p*chart.sweep/360)+' 101"')
    .replace('class="fund-hand"','class="fund-hand" transform="translate(60 60) rotate('+(chart.start+p*chart.sweep/100)+')"')
    .replace('class="fund-level"','class="fund-level" transform="translate(0 '+(115-p*1.1)+')"');
+ if(gradient?.enabled&&validGradient(gradient)){
+   const grad=svg.querySelector('#fund-light'), rad=gradient.angle*Math.PI/180;
+   // SVG coordinates interpret the same direction as CSS: 0° up, 90° right.
+   const x=Math.sin(rad)*50,y=-Math.cos(rad)*50;
+   for(const [k,v] of Object.entries({x1:50-x,y1:50-y,x2:50+x,y2:50+y}))grad.setAttribute(k,v+'%');
+   grad.replaceChildren(...[gradient.from,gradient.middle,gradient.to].filter(Boolean).map((color,i,stops)=>{
+     const stop=document.createElementNS(svg.namespaceURI,'stop');
+     stop.setAttribute('offset',String(i/(stops.length-1)));stop.setAttribute('stop-color',color);return stop;
+   }));
+   // Solid geometric bars also use the custom gradient inside the moving
+   // progress window. Keep the unfilled track and motif accents intact.
+   for(const part of svg.querySelectorAll('[clip-path="url(#fund-window)"] [fill="var(--accent)"]'))
+     part.setAttribute('fill',lit);
+ }
  host.append(svg);
  return true;
 }

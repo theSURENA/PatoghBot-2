@@ -1,6 +1,19 @@
-import {FONTS} from './fonts.mjs';
+import {FONT_IDS} from './fonts.mjs';
 import {isHexColor} from './format.mjs';
 export const SCHEMA_VERSION = 2;
+// Only known properties and hex colors can reach CSS/SVG. Old two-stop
+// documents remain valid; an optional third stop is strictly validated.
+const gradientKeys = ['enabled','angle','from','middle','to'];
+export function validGradient(v) {
+  return !!v && typeof v==='object' && !Array.isArray(v) &&
+    Object.keys(v).every(k=>gradientKeys.includes(k)) && typeof v.enabled==='boolean' &&
+    Number.isInteger(v.angle) && v.angle>=-360 && v.angle<=360 &&
+    isHexColor(v.from) && isHexColor(v.to) && (v.middle==null || isHexColor(v.middle));
+}
+export function gradientCss(v) {
+  return v?.enabled && validGradient(v) ? 'linear-gradient('+v.angle+'deg,'+
+    [v.from,v.middle,v.to].filter(Boolean).join(',')+')' : '';
+}
 export const defaultColors = () => ({
   background:'#14101C', text:'#F4F1EA', muted:'#B6AEC4', accent:'#F5B544', border:'#3D314F',
   progress:'#F5B544', shadow:'#000000', secondary:'#C084FC', tertiary:'#FFE099', onAccent:'#1F1304', glow:'#F5B544'
@@ -69,11 +82,11 @@ function designDefaults() {
     decor:{pattern:'none', edge:'none', glow:'none', rail:'none', railEdge:'start', backdropBlur:0}
   };
 }
-function simple(value,depth=0) {
+function simple(value,depth=0,limit=24) {
   if(value===null || typeof value==='boolean') return true;
   if(typeof value==='number') return Number.isFinite(value) && Math.abs(value)<=10000;
   if(typeof value==='string') return value.length<=100 && !/[<>{};\\]|url\s*\(/i.test(value);
-  return depth<3 && typeof value==='object' && Object.keys(value).length<=24 &&
+  return depth<3 && typeof value==='object' && Object.keys(value).length<=limit &&
     Object.entries(value).every(([k,v])=>/^[a-zA-Z0-9_-]{1,40}$/.test(k) && !['__proto__','constructor','prototype'].includes(k) && simple(v,depth+1));
 }
 const styleId = v=>typeof v==='string' && /^[a-zA-Z0-9_-]{1,70}$/.test(v);
@@ -134,7 +147,7 @@ const base = {
   theme: ['inherit', styleId],
   mode: oneOf('dark', 'light'),
   accent: color,
-  font: oneOf(...FONTS.map(f=>f.id)),
+  font: oneOf(...FONT_IDS),
   textSize: range(28, 12, 72),
   textColor: color,
   bgColor: color,
@@ -169,8 +182,6 @@ const base = {
   customJs: ['', (v) => typeof v === 'string' && v.length <= 8000],
 };
 
-// Use lenient defaults when reading older settings. Reject malformed writes atomically.
-// Keep the source's data rules and private scripts, but use the scene's own visual preset.
 export function resolveLayer(layer, source) {
   if (!source) return layer;
   const config = settings(layer.kind, source);
@@ -192,10 +203,22 @@ export function settings(id, input = {}, strict = false) {
     if (key==='animation') Object.assign(initial,{enter:input.animIn||'scale',exit:input.animOut||'slide', speed:input.animSpeed||1});
     fields[key]=[initial, v=> typeof initial==='string'
       ? typeof v==='string' && v.length<=100 && /^[a-zA-Z0-9_ -]*$/.test(v)
-      : !!v && typeof v==='object' && !Array.isArray(v) && simple(v) && JSON.stringify(v).length<3200];
+      : !!v && typeof v==='object' && !Array.isArray(v) && simple(v,0,key==='layout'?36:24) && JSON.stringify(v).length<3200];
     if(!strict && input[key] && typeof initial==='object' && typeof input[key]==='object') {
       input={...input,[key]:{...initial,...input[key]}};
     }
+    if(key.endsWith('Gradient'))fields[key]=[initial,validGradient];
+    if(key==='typography'){
+      const accepts=fields[key][1];fields[key][1]=v=>accepts(v)&&(v.fill==null||validGradient(v.fill));
+      if(!strict&&input.typography?.fill!=null&&!validGradient(input.typography.fill))
+        input={...input,typography:{...input.typography,fill:null}};
+    }
+  }
+  if(!strict&&input.layout){
+    const clean={...input.layout};
+    if(clean.badgeMode!==undefined&&!['text','icon','both'].includes(clean.badgeMode))delete clean.badgeMode;
+    if(clean.showTopChatter!==undefined&&typeof clean.showTopChatter!=='boolean')delete clean.showTopChatter;
+    input={...input,layout:clean};
   }
   if(strict && !validateConfig(input).ok) throw new TypeError('تنظیمات ظاهر معتبر نیست.');
   for (const [key, [initial, max]] of Object.entries(widget.fields)) {
@@ -232,7 +255,6 @@ export function settings(id, input = {}, strict = false) {
         Object.keys(alerts).every((k) => validFields(value[k], ruleFields(k))),
     ];
   if (id === 'scene' && !strict && Array.isArray(input.layers)) {
-    // Older snapshots may predate fields added to a layer's own schema.
     input = {
       ...input,
       layers: input.layers.map((l) =>
@@ -307,6 +329,8 @@ export function validateConfig(raw) {
   if (!raw || typeof raw !== 'object') {
     return { ok: false, errors: ['ساختار فایل معتبر نیست.'] };
   }
+  if (['backgroundGradient','progressGradient'].some(k=>raw[k]!==undefined&&!validGradient(raw[k])) ||
+      (raw.typography?.fill!=null&&!validGradient(raw.typography.fill))) errors.push('گرادیان باید دو یا سه رنگ HEX و زاویهٔ معتبر داشته باشد.');
   const colorKeys = ['background', 'text', 'muted', 'accent', 'border', 'progress', 'shadow', 'secondary', 'tertiary', 'onAccent', 'glow'];
   if (raw.colors && typeof raw.colors === 'object') {
     for (const k of colorKeys) {
@@ -334,6 +358,8 @@ export function validateConfig(raw) {
   if (raw.layout?.artwork !== undefined && (typeof raw.layout.artwork !== 'string' ||
       !/^(?:none|image:[a-f0-9]{32})?$/.test(raw.layout.artwork)))
     errors.push('شناسهٔ تصویر نادرست است.');
+  if(raw.layout?.badgeMode!==undefined&&!['text','icon','both'].includes(raw.layout.badgeMode))errors.push('شیوهٔ نمایش نشان معتبر نیست.');
+  if(raw.layout?.showTopChatter!==undefined&&typeof raw.layout.showTopChatter!=='boolean')errors.push('تنظیم نشان تاپ چتر معتبر نیست.');
   if (raw.layout?.mediaSize != null && (raw.layout.mediaSize < 0.6 || raw.layout.mediaSize > 2)) {
     errors.push('اندازه رسانه باید بین ۰٫۶ تا ۲ باشد.');
   }

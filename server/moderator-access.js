@@ -43,6 +43,8 @@ function guard(req,res,next){
   if(!access)return reject();
   req.grants=access;
   if(['GET','HEAD'].includes(req.method))return next();
+  // This only changes the authenticated moderator's own notice receipt.
+  if(req.method==='POST' && /^\/dashboard-announcements\/(?:claim|\d+\/(?:seen|dismiss))$/.test(req.path))return next();
   const path=req.path.toLowerCase();
   const group=path.split('/')[1];
   const key=sections[group];
