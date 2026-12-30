@@ -28,3 +28,11 @@
 .calendar-event-tools {display:flex;gap:6px;flex-wrap:wrap;min-width:0}
 .calendar-event-tools :is(a,button) {overflow-wrap:anywhere;max-width:100%;font-size:13px}
 @media(max-width:480px){.calendar-month{padding:8px}.calendar-month-nav h3{font-size:15px}.calendar-grid{gap:3px}.calendar-board .calendar-grid button{min-height:42px;border-radius:8px}.calendar-event-tools{flex:1 1 100%}}
+
+/* Explicit shrinkable tracks prevent intrinsic content from widening a phone viewport. */
+.calendar-board,.calendar-board .as-panel,.calendar-month,.calendar-agenda{grid-template-columns:minmax(0,1fr)}
+.calendar-month-nav{grid-template-columns:auto minmax(0,1fr) auto}
+.calendar-board .calendar-filters{min-width:0;max-width:100%}
+.calendar-board .as-line{min-width:0}
+.calendar-board .calendar-search input{width:0;min-width:0;flex:1 1 0}
+@media(max-width:480px){.calendar-board .as-panel{padding:clamp(12px,4vw,18px)}}

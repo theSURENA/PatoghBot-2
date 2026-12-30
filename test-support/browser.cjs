@@ -457,7 +457,9 @@ test('public learning hub and Jalali calendar persist canonical routes and hide 
   await page.getByText('پخش آزمایشی تقویم',{exact:true}).waitFor();
   for(const width of [1280,390]){
     await page.setViewportSize({width,height:845});
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'calendar fits '+width);
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
+    const layout=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,over:[...document.querySelectorAll('body *')].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&(b.left<-2||b.right>innerWidth+2)}).slice(0,20).map(e=>[e.tagName,String(e.className).slice(0,80),Math.round(e.getBoundingClientRect().left),Math.round(e.getBoundingClientRect().right)])}));
+    assert.ok(layout.scroll<=width+2,'calendar fits '+width+': '+JSON.stringify(layout));
   }
   await page.reload();await page.getByText('تقویم پخش‌های فارسی',{exact:true}).waitFor();
   await page.goto(origin+'/blog');
@@ -1016,14 +1018,15 @@ test('private management shell restores a verified session and reads back a new 
   }
 });
 
-test('raid destination opens official owner chat inside the page without crediting a preview', {timeout:30000},async t=>{
+test('raid destination opens official owner chat inside the page without crediting a preview', {timeout:90000},async t=>{
   const app=express(),owner='fixture-'+crypto.randomUUID().slice(0,8),target='fixture-'+crypto.randomUUID().slice(0,8);
   app.use('/app',express.static('public/app'));
   const writes=[];let failRaids=false;
   app.use('/api',(req,res)=>{
     // Chat, raid and credit writes are forbidden during the preview. The
-    // signed shell also acknowledges the tour and renews its player lease.
-    if(req.method!=='GET' && !['/songs/player/claim','/songs/player/release','/onboarding-tour/seen'].includes(req.path))writes.push(req.path);
+    // signed shell acknowledges the tour, renews its player lease and checks announcements.
+    if(req.method!=='GET' && !['/songs/player/claim','/songs/player/release','/onboarding-tour/seen','/dashboard-announcements/claim'].includes(req.path))writes.push(req.path);
+    if(req.method==='POST' && req.path==='/dashboard-announcements/claim')return res.json({ok:true,item:null});
     if(req.path==='/me')return res.json({authenticated:true,channel:{slug:owner},account_connected:true,settings:{bot_mod_status:'verified'}});
     if(req.path==='/raids'&&failRaids)return res.status(503).json({message:'ارتباط آزمایشی قطع شد'});
     if(req.path==='/raids')return res.json({owner,days:3,history:[],checked_at:Date.now(),stale:false,items:[

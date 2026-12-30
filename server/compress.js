@@ -3,6 +3,7 @@
 // اینترنت کند ایران دیر بالا می‌آمد. مسیرهای long-poll رویدادها مستثنی‌اند
 // تا پاسخ زنده معطل بافر نشود.
 const zlib = require('zlib');
+const { createHash } = require('node:crypto');
 
 const COMPRESSIBLE = /^(text\/|application\/(json|javascript|xml)|image\/svg)/;
 const SKIP_PATH = /\/events(\?|$)/;
@@ -15,7 +16,9 @@ const gzipCache = new Map();
 const GZIP_CACHE_MAX = 64;
 function gzipCached(buf, etag) {
   if (!etag) return zlib.gzipSync(buf, { level: 6 });
-  const key = `${etag}:${buf.length}`;
+  // Static weak ETags are based on size/mtime; separate files checked out
+  // together may have identical ETags. Key by actual body identity instead.
+  const key = createHash('sha256').update(buf).digest('base64url');
   const hit = gzipCache.get(key);
   if (hit) { gzipCache.delete(key); gzipCache.set(key, hit); return hit; }
   const gz = zlib.gzipSync(buf, { level: 6 });

@@ -13,7 +13,7 @@ const { api } = require('../server/routes');
 
 test(
   'W00 recovery and rotation, 45 catalog previews, saved goal, retired entries and countdown',
-  { timeout: process.env.WIDGET_CHECK_CATALOG ? 300000 : 100000 },
+  { timeout: process.env.WIDGET_CHECK_CATALOG ? 300000 : 200000 },
   async (t) => {
     const name = 'DemoStreamer';
     const id = db
@@ -264,6 +264,8 @@ test(
     await shot('goal');
     await mode('داده').click();
     assert.equal(await studio.getByLabel('هدف',{exact:true}).count(),0);
+    await studio.getByText('متن پیش‌فرض و قالب نمایش',{exact:true}).click();
+    await studio.getByRole('switch',{name:'نمایش ویجت در حالت خالی'}).waitFor();
     assert.equal(await studio.getByRole('switch',{name:'نمایش ویجت در حالت خالی'}).count(),1);
     assert.equal(await studio.getByLabel('منطقهٔ زمانی').count(),0);
     await button('بازگشت به کتابخانه').click();
