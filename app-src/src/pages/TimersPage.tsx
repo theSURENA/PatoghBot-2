@@ -156,7 +156,7 @@ export function TimersPage() {
         <div className="relative w-full sm:w-64">
           <Search className="w-4 h-4 text-[var(--text-muted)] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)}
-            placeholder="جستجو در تایمرها..."
+            aria-label="جستجو در تایمرها..." placeholder="جستجو در تایمرها..."
             className="glass-input w-full rounded-full pr-9 pl-4 py-1.5 text-xs" />
         </div>
       </div>
@@ -318,7 +318,7 @@ export function TimersPage() {
               type="text" maxLength={80}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="مثلاً یادآور دیسکورد"
+              aria-label="مثلاً یادآور دیسکورد" placeholder="مثلاً یادآور دیسکورد"
               className="glass-input w-full px-3.5 py-2.5 text-sm"
             />
           </div>
@@ -331,7 +331,7 @@ export function TimersPage() {
               rows={3}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="درود! برای هم‌بازی شدن به سرور دیسکورد ما سر بزنید..."
+              aria-label="درود! برای هم‌بازی شدن به سرور دیسکورد ما سر بزنید..." placeholder="درود! برای هم‌بازی شدن به سرور دیسکورد ما سر بزنید..."
               className="glass-input w-full px-3.5 py-2.5 text-xs sm:text-sm"
             />
             <div className="flex flex-wrap gap-1.5 mt-2">

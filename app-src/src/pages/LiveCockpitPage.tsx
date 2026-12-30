@@ -387,7 +387,7 @@ export function LiveCockpitPage() {
                 setStreamTitleDraft(e.target.value);
                 setMetaFeedback(null);
               }}
-              placeholder="عنوان استریم را بنویسید..."
+              aria-label="عنوان استریم را بنویسید..." placeholder="عنوان استریم را بنویسید..."
               className="glass-input w-full px-3 py-2 text-xs"
             />
 
@@ -421,7 +421,7 @@ export function LiveCockpitPage() {
                       setCatDropdownOpen(true);
                       setMetaFeedback(null);
                     }}
-                    placeholder="مثلاً: کانتر، گپ‌وگفت، Valorant..."
+                    aria-label="مثلاً: کانتر، گپ‌وگفت، Valorant..." placeholder="مثلاً: کانتر، گپ‌وگفت، Valorant..."
                     className="glass-input w-full pr-8 pl-3 py-2.5 text-xs"
                   />
                 </div>
@@ -563,7 +563,7 @@ export function LiveCockpitPage() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="جستجو در پیام‌ها..."
+                aria-label="جستجو در پیام‌ها..." placeholder="جستجو در پیام‌ها..."
                 className="glass-input w-full rounded-full pr-8 pl-3 py-1.5 text-xs"
               />
             </div>
@@ -742,7 +742,7 @@ export function LiveCockpitPage() {
                 type="text"
                 value={newQuickCmd}
                 onChange={(e) => setNewQuickCmd(e.target.value)}
-                placeholder="افزودن دستور سریع مثل !یوتیوب"
+                aria-label="افزودن دستور سریع مثل !یوتیوب" placeholder="افزودن دستور سریع مثل !یوتیوب"
                 className="glass-input px-3 py-1.5 text-xs flex-1"
               />
               <GlassButton onClick={handleAddQuickCmd} className="text-xs">
@@ -799,7 +799,7 @@ export function LiveCockpitPage() {
               type="text"
               value={messageInput}
               onChange={(e) => setMessageInput(e.target.value)}
-              placeholder="ارسال پیام در چت با اکانت خود یا اجرای دستور (!دلار)..."
+              aria-label="ارسال پیام در چت با اکانت خود یا اجرای دستور (!دلار)..." placeholder="ارسال پیام در چت با اکانت خود یا اجرای دستور (!دلار)..."
               className="glass-input flex-1 rounded-full px-4 py-2.5 text-xs sm:text-sm"
             />
 

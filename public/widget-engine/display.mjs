@@ -604,7 +604,7 @@ export function createDisplay(stage, card, copy) {
       }
       case 'W10':
         icon('❝');
-        model.subtitle = o.pin || event?.message || (preview ? sample().message : 'پیامی سنجاق نشده');
+        model.subtitle = o.pin || (o.keyword?.trim() || event?.source === 'test' ? event?.message : state?.message) || (preview ? sample().message : 'پیامی سنجاق نشده');
         break;
       case 'W11':
       case 'W41':

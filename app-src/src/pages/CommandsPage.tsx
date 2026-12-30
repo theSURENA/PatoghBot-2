@@ -163,7 +163,7 @@ export function CommandsPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="جستجو بر اساس نام یا متن..."
+            aria-label="جستجو بر اساس نام یا متن..." placeholder="جستجو بر اساس نام یا متن..."
             className="glass-input w-full rounded-full pr-9 pl-4 py-1.5 text-xs"
           />
         </div>
@@ -195,7 +195,7 @@ export function CommandsPage() {
                   type="text"
                   value={trigger}
                   onChange={(e) => setTrigger(e.target.value)}
-                  placeholder="مثلاً !سیستم"
+                  aria-label="مثلاً !سیستم" placeholder="مثلاً !سیستم"
                   className="glass-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -208,7 +208,7 @@ export function CommandsPage() {
                   rows={3}
                   value={response}
                   onChange={(e) => setResponse(e.target.value)}
-                  placeholder="درود $(sender)! لینک سرور دیسکورد ما..."
+                  aria-label="درود $(sender)! لینک سرور دیسکورد ما..." placeholder="درود $(sender)! لینک سرور دیسکورد ما..."
                   className="glass-input w-full rounded-xl px-3.5 py-2.5 text-xs sm:text-sm"
                 />
                 {/* Variable chips */}
@@ -357,7 +357,7 @@ export function CommandsPage() {
                               onChange={(e) =>
                                 setEditCustomDraft((p) => ({ ...p, trigger: e.target.value }))
                               }
-                              placeholder="نام دستور"
+                              aria-label="نام دستور" placeholder="نام دستور"
                               className="glass-input rounded-xl px-3 py-1.5"
                             />
                             <CommandRoles value={editCustomDraft.role} change={role => setEditCustomDraft(p => ({...p,role}))}/>
@@ -517,7 +517,7 @@ export function CommandsPage() {
                                 onChange={(e) =>
                                   setEditBuiltinDraft((p) => ({ ...p, trigger: e.target.value }))
                                 }
-                                placeholder="کلید دستور"
+                                aria-label="کلید دستور" placeholder="کلید دستور"
                                 className="glass-input rounded-xl px-3 py-1.5"
                               />
                               <div className="flex items-center gap-1.5">
@@ -558,7 +558,7 @@ export function CommandsPage() {
                               onChange={(e) =>
                                 setEditBuiltinDraft((p) => ({ ...p, description: e.target.value }))
                               }
-                              placeholder="توضیح دستور"
+                              aria-label="توضیح دستور" placeholder="توضیح دستور"
                               className="glass-input w-full rounded-xl px-3 py-1.5"
                             />
                             <input
@@ -567,7 +567,7 @@ export function CommandsPage() {
                               onChange={(e) =>
                                 setEditBuiltinDraft((p) => ({ ...p, sampleReply: e.target.value }))
                               }
-                              placeholder="نمونه پاسخ ربات"
+                              aria-label="نمونه پاسخ ربات" placeholder="نمونه پاسخ ربات"
                               className="glass-input w-full rounded-xl px-3 py-1.5"
                             />
                             <div className="flex gap-2">

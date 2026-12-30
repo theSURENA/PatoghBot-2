@@ -550,6 +550,7 @@ export function Special({ studio: s }: { studio: Studio }) {
         </>
       )}
       {o.qr != null && <Artwork config={c} patch={patch} />}
+      {k === 'W10' && <p>برای پین اتاق کنترل هر دو فیلد را خالی بگذارید. پیام ثابت اولویت دارد. کلیدواژه فقط پیام‌های منطبق را نمایش می‌دهد.</p>}
       <Fields schema={specific} values={o} patch={patch} />
       {k === 'W37' && <SeasonDates o={o} patch={patch} />}
       {k === 'W42' && <SoundLibrary o={o} patch={patch} />}

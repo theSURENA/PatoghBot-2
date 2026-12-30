@@ -16,7 +16,15 @@ type SettingsTab = 'bot' | 'socials' | 'moderators' | 'backup';
 export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab } = {}) {
   const { session, settings, updateSettings, restoreSettingsJson, showToast } = usePatogh();
   const [draft, setDraft] = useState<BotSettings>(settings);
-  React.useEffect(() => setDraft(settings), [settings]);
+  const [saving, setSaving] = useState(false);
+  const baseline = React.useRef(settings);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(settings);
+  React.useEffect(() => {
+    const previous = baseline.current;
+    baseline.current = settings;
+    setDraft(current => JSON.stringify(current) === JSON.stringify(previous) ? settings : current);
+  }, [settings]);
+  React.useEffect(() => { setDraft(settings); }, [session.channel, session.role]);
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   React.useEffect(() => {
     if(initialTab==='bot'&&sessionStorage.getItem('pb-open-social')==='1'){
@@ -28,7 +36,11 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    await updateSettings(draft);
+    if (saving) return;
+    setSaving(true);
+    try {
+      if (await updateSettings(draft)) setDraft(current => current === draft ? baseline.current : current);
+    } finally { setSaving(false); }
   };
 
   const handleExportBackup = () => {
@@ -58,7 +70,8 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
             { id: 'backup', label: 'پشتیبان‌گیری', icon: session.role==='moderator'?LockKeyhole:Archive, disabled:session.role==='moderator' },
           ]}
         />
-        {activeTab !== 'moderators' && <AmberButton type="submit" form="patogh-settings-form" className="px-5">
+        {dirty && activeTab !== 'moderators' && <GlassButton type="button" disabled={saving} onClick={() => setDraft(settings)}>لغو تغییرات ذخیره‌نشده</GlassButton>}
+        {activeTab !== 'moderators' && activeTab !== 'backup' && <AmberButton disabled={saving} aria-busy={saving} type="submit"  form="patogh-settings-form" className="px-5">
           <Save className="w-4 h-4" />
           ذخیره‌ی تنظیمات
         </AmberButton>}
@@ -266,7 +279,7 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
           >
             <div className="space-y-4 lg:space-y-5">
               <p className="pb-intro">
-                می‌توانید از تنظیمات کانال نسخهٔ پشتیبان بگیرید یا آن را از فایل JSON بازیابی کنید.
+                این فایل فقط پیش‌نویس تنظیمات ربات و لینک‌هاست. فرمان‌ها، تایمرها، ویجت‌ها و تاریخچهٔ کانال در آن نیستند.
               </p>
               <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-5">
                 <GlassCard className="space-y-4">
@@ -306,6 +319,7 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
                   <AmberButton
                     onClick={async () => {
                       if (await restoreSettingsJson(importText)) {
+                        setDraft(baseline.current);
                         setJsonModal(false);
                         setImportText('');
                       }

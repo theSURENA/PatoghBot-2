@@ -1,3 +1,4 @@
+import { donorStart } from '../data/donorPeriod';
 import { ActivityPlot, DashHeader, SupportMix } from '../components/StudioSignals';
 import {NetworkIcon} from '../components/NetworkIcon';
 import {lockedPage} from '../access';
@@ -77,7 +78,7 @@ export function DashboardPage() {
   const goalPct = donationGoal.targetAmount > 0
     ? Math.min(100, Math.round((donationGoal.currentAmount / donationGoal.targetAmount) * 100)) : null;
   const knownSocialFollowers = socialStats.reduce((a, i) => a + (i.followersCount ?? 0), 0);
-  const syncedSocial = socialStats.filter((i) => i.status === 'synced').length;
+  const syncedSocial = socialStats.filter((i) => i.updatedAt && i.status === 'synced').length;
 
   const maxChatVal = useMemo(
     () => Math.max(...reports.dailySeries.map((d) => d.messages), 1),
@@ -92,14 +93,16 @@ export function DashboardPage() {
   const topDonors = useMemo(() => {
     if (!session.isDemo) return realTopDonors.slice(0, topDonorCount);
     const map = new Map<string, number>();
+    const start = donorStart(topDonorPeriod);
     for (const d of donations) {
+      if (d.createdAtMs < start) continue;
       map.set(d.donorName, (map.get(d.donorName) ?? 0) + d.amount);
     }
     return Array.from(map.entries())
       .map(([name, total]) => ({ name, total, count: 0 }))
       .sort((a, b) => b.total - a.total)
       .slice(0, topDonorCount);
-  }, [donations, topDonorCount, realTopDonors, session.isDemo]);
+  }, [donations, topDonorPeriod, topDonorCount, realTopDonors, session.isDemo]);
 
   return (
     <div className="studio-home ob-dashboard space-y-6">
@@ -406,14 +409,14 @@ export function DashboardPage() {
                 <NetworkIcon id={item.platform}/><strong>{item.label}</strong>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                    item.status === 'synced'
+                    item.updatedAt && item.status === 'synced'
                       ? 'bg-[var(--success-soft)] text-[var(--success)]'
                       : item.status === 'unavailable'
                       ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
                       : 'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
                   }`}
                 >
-                  {item.status === 'synced'
+                  {item.updatedAt && item.status === 'synced'
                     ? 'به‌روزرسانی‌شده'
                     : item.status === 'unavailable'
                     ? 'در دسترس نیست'

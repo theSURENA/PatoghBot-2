@@ -61,7 +61,7 @@ export function ConnectionsPage() {
         <div className="pb-card-head"><h2><Radio size={20}/>وضعیت اتصال کانال</h2>
           {!session.isDemo&&<GlassButton aria-busy={checking} disabled={checking} onClick={()=>reset(n=>n+1)}><RefreshCw size={15}/>بررسی چت</GlassButton>}
         </div>
-        <div className="connect-signals">{checks.map(([name,ok])=><div key={name} data-ok={ok===true}><i/>{name}<small>{ok?'فعال':ok==null?'نامشخص':'بررسی شود'}</small></div>)}</div>
+        <div className="connect-signals">{checks.map(([name,ok])=><div key={name} data-ok={ok===true}><i/>{name}<small>{session.isDemo && name==='دریافت چت'?'چت نمایشی':ok?'فعال':ok==null?'نامشخص':'بررسی شود'}</small></div>)}</div>
       </GlassCard>
       {/* Steps 1 to 4 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-start">
@@ -77,7 +77,7 @@ export function ConnectionsPage() {
           <p className="pb-card-sub">
             برای تمدید دسترسی، دوباره با حساب استریم وارد شوید.
             {!session.isDemo && <span role="status" className="block">{listening === null ? 'وضعیت چت نامشخص است.' :
-              listening ? 'ارتباط سرور با چت کانال برقرار است و شناسه ثبت شده است.' : 'دریافت پیام از این اتاق هنوز تأیید نشده است.'}</span>}
+              listening ? 'شناسه ثبت شده است. اتصال چت برقرار است، دریافت آخرین پیام جداگانه تأیید می‌شود.' : 'دریافت پیام از این اتاق هنوز تأیید نشده است.'}</span>}
           </p>
           {mod?<GlassButton disabled><LockKeyhole size={16}/>اتصال مجدد با حساب استریمر</GlassButton>:<a
             href={KICK_OAUTH_START_URL}

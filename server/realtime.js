@@ -105,7 +105,7 @@ function publish(channelId, type, data) {
   if(type==='chat_update' && data?.deleted && data.id) {
     try{require('./widget-events').bus.emit('chatRemoved',channelId,data.id)}catch{}
   }
-  if (type === 'poll' || type === 'raffle') {
+  if (type === 'poll' || type === 'raffle' || type === 'pinned') {
     try { require('./widget-events').bus.emit('interaction',channelId,type); }
     catch { console.warn('[widgets] تازه‌سازی تعامل ناموفق بود'); }
   }

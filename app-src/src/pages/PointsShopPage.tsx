@@ -117,7 +117,7 @@ export function PointsShopPage() {
     pickNextViewerFromQueue,
     clearViewerQueue,
     settings,
-    updateSettings,
+    setPage,
   } = usePatogh();
 
   const [itemTitle, setItemTitle] = useState('');
@@ -224,7 +224,7 @@ export function PointsShopPage() {
             </li>)}
           </ol>
           <div className="rank-list" tabIndex={0} aria-label="رتبه‌های بینندگان">
-            {leaderboard.map(u=><div key={u.username}>
+            {leaderboard.slice(3).map(u=><div key={u.username}>
               <span>{formatFaNumber(u.rank)}</span><bdi>{u.username}</bdi>
               <small>{formatFaNumber(u.streakDays)} روز حضور</small><strong>{formatFaNumber(u.points)} <Coins size={15}/></strong>
               <i style={{width:Math.max(0,Math.min(100,u.points*100/Math.max(1,leaderboard[0].points)))+'%'}}/>
@@ -249,21 +249,9 @@ export function PointsShopPage() {
                 </strong>
               </div>
               {session.role === 'streamer' ? (
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="pb-segmented" role="group" aria-label="مقدار سکهٔ حضور">
-                    {([5, 10] as const).map((v) => (
-                      <button key={'c'+v} type="button" aria-pressed={settings.presenceCoins === v}
-                        onClick={() => void updateSettings({ ...settings, presenceCoins: v })}>{formatFaNumber(v)} سکه</button>
-                    ))}
-                  </div>
-                  <span className="text-[var(--text-muted)]">هر</span>
-                  <div className="pb-segmented" role="group" aria-label="بازهٔ سکهٔ حضور">
-                    {([5, 10] as const).map((v) => (
-                      <button key={'m'+v} type="button" aria-pressed={settings.presenceIntervalMin === v}
-                        onClick={() => void updateSettings({ ...settings, presenceIntervalMin: v })}>{formatFaNumber(v)} دقیقه</button>
-                    ))}
-                  </div>
-                </div>
+                <button type="button" className="glass-btn px-3 py-2" onClick={() => setPage('settings')}>
+                  تغییر نرخ در تنظیمات ربات
+                </button>
               ) : <p className="text-[11px] text-[var(--text-muted)]">نرخ حضور را فقط استریمر تغییر می‌دهد.</p>}
               <p className="text-[11px] leading-5 text-[var(--text-muted)]">
                 هر بینندهٔ فعال در چت، وقتی استریم زنده است، حداکثر یک‌بار در هر بازه این مقدار را می‌گیرد؛
@@ -319,7 +307,7 @@ export function PointsShopPage() {
               type="text"
               value={fromUser}
               onChange={(e) => setFromUser(e.target.value)}
-              placeholder="مبدأ (خالی برای هدیه)"
+              aria-label="مبدأ (خالی برای هدیه)" placeholder="مبدأ (خالی برای هدیه)"
               dir="ltr"
               className="glass-input w-full min-h-[38px] px-3 py-2 text-left"
             />
@@ -327,7 +315,7 @@ export function PointsShopPage() {
               type="text"
               value={toUser}
               onChange={(e) => setToUser(e.target.value)}
-              placeholder="نام کاربر مقصد"
+              aria-label="نام کاربر مقصد" placeholder="نام کاربر مقصد"
               dir="ltr"
               className="glass-input w-full min-h-[38px] px-3 py-2 text-left"
             />
@@ -372,14 +360,14 @@ export function PointsShopPage() {
               type="text"
               value={itemTitle}
               onChange={(e) => setItemTitle(e.target.value)}
-              placeholder="عنوان آیتم (مثلاً چالش بدون اسکوپ)"
+              aria-label="عنوان آیتم (مثلاً چالش بدون اسکوپ)" placeholder="عنوان آیتم (مثلاً چالش بدون اسکوپ)"
               className="glass-input w-full min-h-[38px] px-3.5 py-2 text-xs sm:text-sm"
             />
             <input
               type="text"
               value={itemDesc}
               onChange={(e) => setItemDesc(e.target.value)}
-              placeholder="توضیح کوتاه برای بیننده"
+              aria-label="توضیح کوتاه برای بیننده" placeholder="توضیح کوتاه برای بیننده"
               className="glass-input w-full min-h-[38px] px-3.5 py-2"
             />
             <div className="grid grid-cols-2 gap-2">
@@ -424,7 +412,7 @@ export function PointsShopPage() {
                   min={1}
                   value={itemStock}
                   onChange={(e) => setItemStock(e.target.value)}
-                  placeholder="نامحدود"
+                  aria-label="نامحدود" placeholder="نامحدود"
                   className="glass-input w-full min-h-[38px] px-2.5 py-2 tabular-nums"
                 />
               </div>
@@ -532,7 +520,7 @@ export function PointsShopPage() {
                       سقف هر کاربر: {item.maxPerUser ? formatFaNumber(item.maxPerUser) + ' بار' : 'نامحدود'}
                     </span>
                     <span className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)]">
-                      کول‌داون: {formatFaNumber(item.cooldownMinutes)} دقیقه
+                      تحویل پس از تأیید سفارش
                     </span>
                   </div>
 
@@ -543,7 +531,7 @@ export function PointsShopPage() {
                         value={editDraft.title || ''}
                         onChange={(e) => setEditDraft((p) => ({ ...p, title: e.target.value }))}
                         className="glass-input w-full min-h-[38px] px-3 py-1.5"
-                        placeholder="عنوان آیتم"
+                        aria-label="عنوان آیتم" placeholder="عنوان آیتم"
                       />
                       <input
                         type="text"
@@ -552,7 +540,7 @@ export function PointsShopPage() {
                           setEditDraft((p) => ({ ...p, description: e.target.value }))
                         }
                         className="glass-input w-full min-h-[38px] px-3 py-1.5"
-                        placeholder="توضیحات"
+                        aria-label="توضیحات" placeholder="توضیحات"
                       />
                       <div className="grid grid-cols-3 gap-2">
                         <input
@@ -562,7 +550,7 @@ export function PointsShopPage() {
                             setEditDraft((p) => ({ ...p, cost: Number(e.target.value) || 100 }))
                           }
                           className="glass-input min-h-[38px] px-2.5 py-1.5 tabular-nums"
-                          placeholder="سکه"
+                          aria-label="سکه" placeholder="سکه"
                         />
                         <input
                           type="number"
@@ -574,7 +562,7 @@ export function PointsShopPage() {
                             }))
                           }
                           className="glass-input min-h-[38px] px-2.5 py-1.5 tabular-nums"
-                          placeholder="موجودی (∞)"
+                          aria-label="موجودی (∞)" placeholder="موجودی (∞)"
                         />
                         <input
                           type="number"
@@ -587,7 +575,7 @@ export function PointsShopPage() {
                             }))
                           }
                           className="glass-input min-h-[38px] px-2.5 py-1.5 tabular-nums"
-                          placeholder="سقف نفر"
+                          aria-label="سقف نفر" placeholder="سقف نفر"
                         />
                       </div>
                       <div className="flex gap-2">
@@ -649,7 +637,7 @@ export function PointsShopPage() {
                     type="search"
                     value={leaderboardSearch}
                     onChange={(e) => setLeaderboardSearch(e.target.value)}
-                    placeholder="جستجوی نام کاربر..."
+                    aria-label="جستجوی نام کاربر..." placeholder="جستجوی نام کاربر..."
                     className="glass-input w-full min-h-[38px] pr-8 pl-3 py-1.5 text-xs"
                   />
                 </div>
@@ -662,31 +650,6 @@ export function PointsShopPage() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-            </div>
-
-            {/* Top 3 Podium */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {leaderboard.slice(0, 3).map((u) => (
-                <div
-                  key={u.username}
-                  className={`glass-panel p-4 space-y-1.5 border ${
-                    u.rank === 1 ? 'border-[var(--accent-border)]' : 'border-[var(--border-subtle)]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-[var(--accent-ink)]">
-                      نفر {formatFaNumber(u.rank)}
-                    </span>
-                    <Crown className={`w-4 h-4 ${u.rank === 1 ? 'text-[#F3EBD6]' : 'text-[var(--text-muted)]'}`} />
-                  </div>
-                  <div className="text-sm font-extrabold text-[var(--text-primary)]">
-                    <Bdi>{u.username}</Bdi>
-                  </div>
-                  <div className="text-lg font-black text-[var(--accent-ink)] tabular-nums">
-                    {formatFaNumber(u.points)} سکه
-                  </div>
-                </div>
-              ))}
             </div>
 
             {/* Full Leaderboard Table */}
@@ -870,21 +833,21 @@ export function PointsShopPage() {
               type="text"
               value={predTitle}
               onChange={(e) => setPredTitle(e.target.value)}
-              placeholder="سوال پیش‌بینی جدید"
+              aria-label="سوال پیش‌بینی جدید" placeholder="سوال پیش‌بینی جدید"
               className="glass-input min-h-[38px] px-3 py-2 text-xs sm:col-span-3"
             />
             <input
               type="text"
               value={predOptA}
               onChange={(e) => setPredOptA(e.target.value)}
-              placeholder="گزینه‌ی اول"
+              aria-label="گزینه‌ی اول" placeholder="گزینه‌ی اول"
               className="glass-input min-h-[38px] px-3 py-2 text-xs"
             />
             <input
               type="text"
               value={predOptB}
               onChange={(e) => setPredOptB(e.target.value)}
-              placeholder="گزینه‌ی دوم"
+              aria-label="گزینه‌ی دوم" placeholder="گزینه‌ی دوم"
               className="glass-input min-h-[38px] px-3 py-2 text-xs"
             />
             <AmberButton
@@ -937,7 +900,7 @@ export function PointsShopPage() {
               type="text"
               value={queueUser}
               onChange={(e) => setQueueUser(e.target.value)}
-              placeholder="نام کاربری بیننده"
+              aria-label="نام کاربری بیننده" placeholder="نام کاربری بیننده"
               dir="ltr"
               className="glass-input min-h-[38px] px-3 py-2 text-xs text-left flex-1 min-w-0"
             />
@@ -945,7 +908,7 @@ export function PointsShopPage() {
               type="text"
               value={queueNote}
               onChange={(e) => setQueueNote(e.target.value)}
-              placeholder="توضیح (رنک یا مود)"
+              aria-label="توضیح (رنک یا مود)" placeholder="توضیح (رنک یا مود)"
               className="glass-input min-h-[38px] px-3 py-2 text-xs flex-1 min-w-0"
             />
             <GlassButton

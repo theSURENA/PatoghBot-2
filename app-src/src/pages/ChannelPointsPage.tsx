@@ -203,7 +203,7 @@ export function ChannelPointsPage() {
               disabled={isModerator}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="نام پاداش (مثلاً تغییر نور استریم)"
+              aria-label="نام پاداش (مثلاً تغییر نور استریم)" placeholder="نام پاداش (مثلاً تغییر نور استریم)"
               className="glass-input w-full min-h-[38px] px-3.5 py-2 text-xs sm:text-sm"
             /></label>
             <label className="block text-[var(--text-secondary)]">توضیح برای بیننده<input
@@ -212,7 +212,7 @@ export function ChannelPointsPage() {
               disabled={isModerator}
               value={desc}
               onChange={(e) => setDesc(e.target.value)}
-              placeholder="توضیح کوتاه برای بیننده"
+              aria-label="توضیح کوتاه برای بیننده" placeholder="توضیح کوتاه برای بیننده"
               className="glass-input w-full min-h-[38px] px-3.5 py-2"
             /></label>
             <div className="grid grid-cols-2 gap-2">
@@ -221,7 +221,7 @@ export function ChannelPointsPage() {
                 disabled={isModerator} min={1}
                 value={cost}
                 onChange={(e) => setCost(Number(e.target.value) || 500)}
-                placeholder="هزینه"
+                aria-label="هزینه" placeholder="هزینه"
                 className="glass-input w-full min-h-[38px] px-2.5 py-2 tabular-nums"
               /></label>
               <div className="col-span-2 space-y-1.5">
@@ -382,7 +382,7 @@ export function ChannelPointsPage() {
                 disabled={isModerator || selectedReward.canManage === false}
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
-                placeholder="توضیح پاداش"
+                aria-label="توضیح پاداش" placeholder="توضیح پاداش"
                 className="glass-input flex-1 min-w-0 min-h-[38px] px-3 py-2 text-xs"
               />
               <AmberButton type="submit" disabled={selectedReward.canManage === false || isModerator} className="shrink-0">

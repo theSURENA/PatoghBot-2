@@ -6,7 +6,7 @@ const express = require('express');
 const { chromium } = require('playwright-core');
 
 test('cold dashboard does not wait on Kick rewards; source copy remains available during reward read', {timeout:30000}, async t=>{
-  const app=express();let rewardCalls=0,resolveRewards;
+  const app=express();let timerCalls=0,rewardCalls=0,resolveRewards;
   let hold=new Promise(resolve=>{resolveRewards=resolve});
   t.after(()=>resolveRewards());
   app.use('/app',express.static('public/app'));app.use(express.json());
@@ -14,6 +14,7 @@ test('cold dashboard does not wait on Kick rewards; source copy remains availabl
     const channel={id:8818,slug:'fixture_perf_channel'};
     if(req.path==='/me')return res.json({authenticated:true,role:'owner',channel,account_connected:true,settings:{bot_mod_status:'verified'},chatroom_id:'8818'});
     if(req.path==='/cockpit')return res.json({channel,status:{is_live:false},bot_mod_status:'verified',chat:[],events:[],counters:{},donations:[]});
+    if(req.path==='/timers') timerCalls++;
     if(req.path==='/channel-points'){
       rewardCalls++;await hold;return res.json({rewards:[{id:'perf-reward',title:'پاداش آزمون سرعت',cost:50,enabled:true}],actions:{}});
     }
@@ -27,6 +28,7 @@ test('cold dashboard does not wait on Kick rewards; source copy remains availabl
   await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   await page.goto(origin+'/app/#/dashboard');
   await page.locator('.studio-home').waitFor();
+  assert.equal(timerCalls,0,'timer list is only requested on its own route');
   assert.equal(rewardCalls,0,'unrelated Kick rewards not queried at startup');
   await page.getByRole('button',{name:'چنل‌پوینت',exact:true}).click();
   await page.getByText('در حال دریافت پاداش‌های چنل‌پوینت از Kick…',{exact:true}).waitFor();

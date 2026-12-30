@@ -24,9 +24,9 @@ const words=[
 const aliases={scene:'scene obs',W17a:'countdown timer',W17b:'donationthon subathon',W17c:'stopwatch',W17d:'clock',W17f:'pomodoro',W17g:'tasks'};
 const categories={
   'پیام و آلرت':'00 01 02 03 04','حمایت و هدف':'05 05b 05c 05d 05e 21 22 35','چت':'09 10 30 38',
-  'آمار':'06 07 25','زمان و شمارنده':'08 17 17a 17b 17c 17d 17f 17g','موسیقی':'23 42',
-  'صحنه و قاب':'11 12 13 14 15 18 24 26 33 37 41 scene','تعامل و بازی':'16 19 20 27 28 29 31 34',
-  'ابزار':'32 36 39 40 43 44 45','قدیمی':'17e',
+  'آمار':'06 07 25','زمان و شمارنده':'08 17 17a 17b 17c 17d 17f 17g','موسیقی':'23',
+  'صحنه و قاب':'11 12 13 14 15 18 24 26 33 37 32 scene','تعامل و بازی':'16 19 20 27 28 29 31 34',
+  'ابزارهای استودیو':'36 39 40 41 42 43 44 45','قدیمی':'17e',
 };
 const category=(id:string)=>Object.keys(categories).find(k=>categories[k].split(' ').includes(id.replace(/^W/,'')));
 const norm=(s:string)=>s.toLowerCase().replace(/دخترانه/g,'دخترونه').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[آأ]/g,'ا').replace(/[\s‌ـ]/g,'');
@@ -205,19 +205,19 @@ export function Hub({select}:{select:(id:string,look?:SampleLook)=>void}){
     select(id,look);
   };
   const subset=({mine,stars,recent})[view];
-  const shown=widgets.filter(w=>!hiddenWidgets.has(w.id)&&(!subset||subset.includes(w.id))&&(!group||category(w.id)===group)&&
+  const shown=widgets.filter(w=>!hiddenWidgets.has(w.id)&&(!subset||subset.includes(w.id))&&(group?category(w.id)===group:category(w.id)!=='ابزارهای استودیو')&&
     norm([w.id,names[w.id],w.title,category(w.id),aliases[w.id]||words[parseInt(w.id.slice(1))],w.fields.title[0]].join(' ')).includes(norm(q)));
   if(view==='recent')shown.sort((a,b)=>recent.indexOf(a.id)-recent.indexOf(b.id));
   const top=useRef<HTMLDivElement>(null);
   const move=(id:string)=>{pick(id);top.current?.scrollIntoView({block:'start'})};
   const groupIcons={'پیام و آلرت':Bell,'حمایت و هدف':Target,'چت':MessageCircle,'آمار':ChartNoAxesCombined,
-    'زمان و شمارنده':Clock3,'موسیقی':Music,'صحنه و قاب':Monitor,'تعامل و بازی':Gamepad2,'ابزار':Wrench,'قدیمی':LayoutGrid};
-  const order=['چت','پیام و آلرت','حمایت و هدف','زمان و شمارنده','صحنه و قاب','آمار','موسیقی','تعامل و بازی','ابزار'];
-  const groups=group?[group]:order;
+    'زمان و شمارنده':Clock3,'موسیقی':Music,'صحنه و قاب':Monitor,'تعامل و بازی':Gamepad2,'ابزارهای استودیو':Wrench,'قدیمی':LayoutGrid};
+  const order=['چت','پیام و آلرت','حمایت و هدف','زمان و شمارنده','صحنه و قاب','آمار','موسیقی','تعامل و بازی','ابزارهای استودیو'];
+  const groups=group?[group]:order.slice(0,-1);
   const renderWidget=(w:any)=>{
     const soon=soonWidgets.has(w.id),retired=w.id==='W17e'||soon,fav=stars.includes(w.id);
     const Icon=groupIcons[category(w.id)]||LayoutGrid;
-    const themes=collectionFor(w.id).filter(t=>themeCollection(t)!=='legacy').length;
+    const themes=category(w.id)==='ابزارهای استودیو'?0:collectionFor(w.id).filter(t=>themeCollection(t)!=='legacy').length;
     return <article className="wh-widget-row" key={w.id} data-unavailable={retired}>
       <button className="wh-widget-main" data-widget={w.id} disabled={retired} onClick={()=>!themes?open(w.id):move(w.id)}>
         <span className="wh-widget-icon"><Icon size={20}/></span><span className="wh-widget-copy"><strong>{names[w.id]||w.title}</strong>
@@ -240,11 +240,11 @@ export function Hub({select}:{select:(id:string,look?:SampleLook)=>void}){
       </div>
       <div className="wh-library-layout">
         <nav className="wh-category-nav" aria-label="دستهٔ ویجت">
-          <button type="button" aria-pressed={!group} onClick={()=>filter('')}><LayoutGrid/>همهٔ دسته‌ها<span>{digits(widgets.filter(w=>!hiddenWidgets.has(w.id)&&w.id!=='W17e').length)}</span></button>
+          <button type="button" aria-pressed={!group} onClick={()=>filter('')}><LayoutGrid/>خروجی‌های پخش<span>{digits(widgets.filter(w=>!hiddenWidgets.has(w.id)&&category(w.id)!=='ابزارهای استودیو'&&w.id!=='W17e').length)}</span></button>
           {order.map(k=>{const Icon=groupIcons[k];return <button key={k} type="button" aria-pressed={group===k} onClick={()=>filter(k)}><Icon/>{k}<span>{digits(widgets.filter(w=>!hiddenWidgets.has(w.id)&&category(w.id)===k).length)}</span></button>})}
         </nav>
         <div className="wh-widget-sections">
-          <div className="wh-library-meta"><span>{digits(shown.filter(w=>w.id!=='W17e').length)} ویجت</span>{(group||q)&&<button className="ws-link" onClick={()=>{filter('');search('')}}>پاک کردن فیلتر</button>}</div>
+          <div className="wh-library-meta"><span>{digits(shown.filter(w=>w.id!=='W17e').length)} {group==='ابزارهای استودیو'?'ابزار':'ویجت'}</span>{(group||q)&&<button className="ws-link" onClick={()=>{filter('');search('')}}>پاک کردن فیلتر</button>}</div>
           {groups.map(key=>{
             const entries=shown.filter(w=>category(w.id)===key);
             if(!entries.length)return null;

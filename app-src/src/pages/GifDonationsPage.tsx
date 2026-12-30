@@ -1,4 +1,3 @@
-import { PrivateInput } from '../components/PrivateInput';
 import { DonationAlertStudio } from './DonationAlertStudio';
 import { RedeemSource } from '../components/RedeemSource';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -12,10 +11,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
-import type { DonationPlatform } from '../types/patogh';
 import { findMatchingGifTier, formatFaNumber, formatToman } from '../utils/formatters';
 import { ActionChainEditor } from '../components/action-chain/ActionChainEditor';
-import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassCard, SegmentedTabs, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
@@ -23,9 +20,7 @@ import { SwitchToggle } from '../components/ui/SwitchToggle';
 export function GifDonationsPage() {
   const {
     session, donationGoal,
-    setDonationPlatform,
-    submitDonofaApiKey,
-    submitReymitToken,
+    setPage,
     gifTiers,
     addGifTier,
     updateGifTier,
@@ -39,8 +34,6 @@ export function GifDonationsPage() {
   const [tierTitle, setTierTitle] = useState('');
   const [tierMin, setTierMin] = useState(100000);
   const [tierMax, setTierMax] = useState<string>('');
-  const [donofaKeyInput, setDonofaKeyInput] = useState('');
-  const [reymitTokenInput, setReymitTokenInput] = useState('');
   const [simAmount, setSimAmount] = useState(250000);
   const [mode,setMode]=useState<'design'|'advanced'>('design');
 
@@ -57,8 +50,6 @@ export function GifDonationsPage() {
     setEditMax(selectedTier.maxAmount != null ? String(selectedTier.maxAmount) : '');
   }, [selectedTier?.id, selectedTier?.title, selectedTier?.minAmount, selectedTier?.maxAmount]);
 
-  const showDonofa = session.role!=='moderator' && (donationGoal.platform === 'donofa' || donationGoal.platform === 'both');
-  const showReymit = session.role!=='moderator' && (donationGoal.platform === 'reymit' || donationGoal.platform === 'both');
 
   const matchedSimTier = useMemo(
     () => findMatchingGifTier(gifTiers, simAmount),
@@ -89,90 +80,15 @@ export function GifDonationsPage() {
     <div className="space-y-5">
       <div className="pb-card-head"><div><h2><Sparkles className="w-5 h-5"/>استودیو گیف دونیت</h2><p className="pb-card-sub">برای هر بازه مبلغ، یک آلرت دلخواه با تم، گیف، صدا و موشن بسازید.</p></div><StatusBadge tone={gifTiers.some(t=>t.enabled)?'success':'muted'}>{formatFaNumber(gifTiers.filter(t=>t.enabled).length)} قانون فعال</StatusBadge></div>
       <RedeemSource tier={selectedTier?.id || ''}/>
-      <details className="glass-panel p-3 space-y-3">
-      <summary className="cursor-pointer font-bold text-sm"><HeartHandshake className="w-4 h-4 inline ml-1"/>اتصال درگاه حمایت · {donationGoal.platform==='both'?'دونوفا و ریمیت':donationGoal.platform==='donofa'?'دونوفا':'ریمیت'}</summary>
-      {/* Platform Selector: Donofa / Reymit / Both */}
-      <div className="pb-toolbar">
-        <p className="pb-intro">دونوفا، ریمیت یا هر دو را هم‌زمان متصل کنید؛ کلیدها فقط به سرور ارسال می‌شوند و در مرورگر ذخیره نمی‌گردند.</p>
-        <SegmentedTabs layoutId="gif-donation-platform" ariaLabel="درگاه گیف دونیت"
-          value={donationGoal.platform}
-          onChange={(v: DonationPlatform) => setDonationPlatform(v)}
-          items={[
-            { id: 'donofa', label: 'فقط دونوفا' },
-            { id: 'reymit', label: 'فقط ریمیت' },
-            { id: 'both', label: 'هر دو هم‌زمان' },
-          ]} />
+      <div className="glass-panel flex flex-wrap gap-3 items-center p-3 text-xs">
+        <HeartHandshake size={16}/>
+        <span>دونوفا · {donationGoal.hasApiKeyConfigured ? 'کلید ثبت شده' : 'ثبت نشده'}</span>
+        <span>ریمیت · {donationGoal.hasReymitTokenConfigured ? 'توکن ثبت شده' : 'ثبت نشده'}</span>
+        {session.role !== 'moderator' && <button type="button" className="glass-btn px-3 py-2"
+          onClick={() => { sessionStorage.setItem('pb-open-keys','1'); setPage('donations'); }}>
+          مدیریت درگاه‌ها و منبع دونیت
+        </button>}
       </div>
-      {(showDonofa || showReymit) && <GlassCard className="space-y-4">
-        <div className="pb-card-head">
-          <h2><HeartHandshake className="w-4 h-4" /> اتصال درگاه گیف دونیت</h2>
-        </div>
-
-        <div className={'grid grid-cols-1 gap-4' + (showDonofa && showReymit ? ' md:grid-cols-2' : '')}>
-          {showDonofa && (
-            <div className="glass-panel p-4 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[var(--text-primary)]">کلید خام دونوفا</span>
-                <StatusBadge tone={donationGoal.hasApiKeyConfigured ? 'success' : 'muted'}>
-                  {donationGoal.hasApiKeyConfigured ? 'متصل' : 'ثبت‌نشده'}
-                </StatusBadge>
-              </div>
-              <div className="flex gap-2">
-                <PrivateInput
-                  type="password"
-                  value={donofaKeyInput}
-                  onChange={(e) => setDonofaKeyInput(e.target.value)}
-                  placeholder="کلید خام دونوفا (بدون پیشوند Api)"
-                  dir="ltr"
-                  className="glass-input flex-1 px-3 py-2 text-xs text-left"
-                />
-                <AmberButton
-                  onClick={async () => {
-                    if (await submitDonofaApiKey(donofaKeyInput)) setDonofaKeyInput('');
-                  }}
-                  className="text-xs"
-                >
-                  ثبت کلید
-                </AmberButton>
-              </div>
-              <p className="pb-card-sub">
-                سرور پیشوند <Bdi mono>Api </Bdi> را به‌طور خودکار به درخواست اضافه می‌کند.
-              </p>
-            </div>
-          )}
-
-          {showReymit && (
-            <div className="glass-panel p-4 space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[var(--text-primary)]">توکن اختصاصی ریمیت (Reymit)</span>
-                <StatusBadge tone={donationGoal.hasReymitTokenConfigured ? 'success' : 'accent'}>
-                  {donationGoal.hasReymitTokenConfigured ? 'متصل' : 'در انتظار ثبت توکن'}
-                </StatusBadge>
-              </div>
-              <div className="flex gap-2">
-                <PrivateInput
-                  type="password"
-                  value={reymitTokenInput}
-                  onChange={(e) => setReymitTokenInput(e.target.value)}
-                  placeholder="کلید API ریمیت"
-                  dir="ltr"
-                  className="glass-input flex-1 px-3 py-2 text-xs text-left"
-                />
-                <AmberButton
-                  onClick={async () => {
-                    if (await submitReymitToken(reymitTokenInput)) setReymitTokenInput('');
-                  }}
-                  className="text-xs"
-                >
-                  اتصال ریمیت
-                </AmberButton>
-              </div>
-            </div>
-          )}
-        </div>
-      </GlassCard>}
-
-      </details>
       {/* Tiers + Add Tier with Min & Max bounds + Simulator */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <GlassCard className="lg:col-span-4 space-y-4">
@@ -183,7 +99,7 @@ export function GifDonationsPage() {
               type="text"
               value={tierTitle}
               onChange={(e) => setTierTitle(e.target.value)}
-              placeholder="عنوان قانون (مثلاً دونیت ۵۰۰ تا ۹۹۹ هزار تومان)"
+              aria-label="عنوان قانون (مثلاً دونیت ۵۰۰ تا ۹۹۹ هزار تومان)" placeholder="عنوان قانون (مثلاً دونیت ۵۰۰ تا ۹۹۹ هزار تومان)"
               className="glass-input w-full px-3.5 py-2 text-xs sm:text-sm"
             />
             <div className="grid grid-cols-2 gap-2">
@@ -206,7 +122,7 @@ export function GifDonationsPage() {
                   step={1}
                   value={tierMax}
                   onChange={(e) => setTierMax(e.target.value)}
-                  placeholder="بدون سقف"
+                  aria-label="بدون سقف" placeholder="بدون سقف"
                   className="glass-input w-full px-3 py-2 tabular-nums"
                 />
               </div>
@@ -335,7 +251,7 @@ export function GifDonationsPage() {
                   step={1}
                   value={editMax}
                   onChange={(e) => setEditMax(e.target.value)}
-                  placeholder="بدون سقف"
+                  aria-label="بدون سقف" placeholder="بدون سقف"
                   className="glass-input w-full px-3 py-2 tabular-nums"
                 />
               </div>

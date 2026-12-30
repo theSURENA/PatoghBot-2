@@ -190,8 +190,8 @@ test(
     await page.setViewportSize({ width: 390, height: 844 });
     await button('همهٔ ویجت‌ها').click();
     const available = await studio.locator('[data-widget]:enabled').evaluateAll(nodes=>nodes.map(el=>el.dataset.widget));
-    assert.equal(available.length,54);
-    assert.equal(new Set(available).size,54);
+    assert.equal(available.length,46);
+    assert.equal(new Set(available).size,46);
     assert.ok(await studio.getByRole('navigation',{name:'دستهٔ ویجت'}).isVisible());
     assert.equal(await studio.locator('.wh-widget-main[data-widget=W09]').count(),1);
     assert.ok(!available.includes('W17e')); // Retired, existing URLs remain readable.
@@ -376,7 +376,11 @@ test(
     await guest.close();
     await shot('draw');
     await button('همهٔ ویجت‌ها').click();
-    await open('W42');
+    await studio.getByRole('button',{name:/ابزارهای استودیو/}).click();
+    const tools = await studio.locator('[data-widget]:enabled').evaluateAll(nodes=>nodes.map(el=>el.dataset.widget));
+    assert.deepEqual(tools.sort(), ['W36','W39','W40','W41','W42','W43','W44','W45']);
+    assert.equal(new Set([...available,...tools]).size,54);
+    await studio.locator('[data-widget=W42]').click();
     await button('فالو').click();
     await button('علاقه به قطره آرام').click();
     await button('قطره آرام').click();

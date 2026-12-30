@@ -271,3 +271,9 @@ html body .studio-shell .studio-content :is(.glass-panel,.glass-card):has(>butto
 .pb-raid-count-preview .raid-placeholder-icon svg{width:20px;height:20px}
 @media(max-height:650px){.pb-raid-count-preview{display:none}}
 .pb-raid-count-preview .raid-fallback small{display:none}
+
+.studio-tabs [role=tab]:focus-visible, .glass-input:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: -2px;
+}
+.studio-tabs [aria-selected=true] { font-weight: 800; text-decoration: underline; text-underline-offset: 5px; }

@@ -237,7 +237,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
       <>
         {toggle('lightMode', 'حالت سبک')}
         {select('کاهش حرکت', 'reducedMotion', { auto: 'مطابق تنظیم دستگاه', on: 'روشن', off: 'خاموش' })}
-        <div className="ws-pair">
+        {['W09','W38'].includes(widget.id) ? <p>حرکت پیام را در تنظیمات جریان چت انتخاب کنید.</p> : <div className="ws-pair">
           <label>
             انیمیشن ورود
             <select
@@ -268,7 +268,7 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
               ))}
             </select>
           </label>
-        </div>
+        </div>}
         <label>
           حرکت نشانگر کناری
           <select value={anim.idle} onChange={(e) => edit({ animation: { ...anim, idle: e.target.value } })}>

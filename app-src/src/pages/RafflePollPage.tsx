@@ -494,7 +494,7 @@ export function RafflePollPage() {
                       setPrizeInput(e.target.value);
                       updateRaffleConfig({ prize: e.target.value });
                     }}
-                    placeholder="عنوان جایزه"
+                    aria-label="عنوان جایزه" placeholder="عنوان جایزه"
                     className="glass-input w-full px-3 py-2 text-xs"
                   />
                 </label>
@@ -506,7 +506,7 @@ export function RafflePollPage() {
                     value={keywordInput}
                     onChange={(e) => setKeywordInput(e.target.value)}
                     onBlur={() => { const clean = keywordInput.trim().replace(/^[!؟?]/, '').trim() || 'شرکت'; setKeywordInput(clean); updateRaffleConfig({ keyword: clean }); }}
-                    placeholder="شرکت (بدون !)"
+                    aria-label="شرکت (بدون !)" placeholder="شرکت (بدون !)"
                     className="glass-input w-full px-3 py-2 text-xs"
                   />
                 </label>
@@ -550,7 +550,7 @@ export function RafflePollPage() {
                     type="text"
                     value={demoEntry}
                     onChange={(e) => setDemoEntry(e.target.value)}
-                    placeholder="نام کاربری شرکت‌کننده"
+                    aria-label="نام کاربری شرکت‌کننده" placeholder="نام کاربری شرکت‌کننده"
                     dir="ltr"
                     className="glass-input flex-1 px-3 py-2 text-xs text-left min-w-0"
                   />
