@@ -57,7 +57,7 @@ main[data-companion]:not([data-companion=""]) .chat-line{
  line-height:1.55;border:0;border-radius:.72em;isolation:isolate
 }
 main[data-companion]:not([data-companion=""]) .chat-author{font-size:.93em;margin-inline-end:.28em}
-main[data-companion]:not([data-companion=""]) .chat-time{opacity:.78;font: .7em monospace}
+main[data-companion]:not([data-companion=""]) .chat-time{opacity:.78;font-size:.7em}
 main[data-companion]:not([data-companion=""]) .chat-role{font-size:.75em}
 main[data-companion]:not([data-companion=""]) .chat-prefix{font-size:.8em}
 main[data-companion]:not([data-companion=""])[data-spacing=compact] .chat-line{padding-block:.16em;margin-block:.32em}

@@ -7,7 +7,7 @@ import { inkSurface } from './ink.mjs';
 import { familyOf, playbackRule, keyframes } from './catalog.mjs';
 import { timerText } from './timers.mjs';
 import { chatMove, wordResult, winner } from './interactions.mjs';
-import { digits, formatNumber, formatAmount } from './format.mjs';
+import { digits, formatNumber, formatAmount, formatDateTime } from './format.mjs';
 import { alerts, accepts } from './catalog.mjs';
 import { chime } from './audio.mjs';
 
@@ -20,6 +20,7 @@ export function sample(kind = 'follow') {
   return {
     kind,
     source: 'test',
+    at: new Date().toISOString(),
     id: 'demo',
     actor: { displayName: 'بینندهٔ نمونه' },
     amount: { value: 120000, currency: 'IRT' },
@@ -549,8 +550,8 @@ export function createDisplay(stage, card, copy) {
           if(o.hideCommands&&message.trimStart().startsWith('!'))return false;
           if(c.layout.hideLinks&&/(?:https?:\/\/|www\.)/i.test(message))return false;
           if(suppress(v,c.layout))return false;
-          if(ttl && v.at && Number.isFinite(Date.parse(v.at))){
-            const left=Date.parse(v.at)+ttl-now;
+          if(!preview && ttl && v.at && Number.isFinite(+new Date(v.at))){
+            const left=+new Date(v.at)+ttl-now;
             if(left<=0)return false;
             wake=Math.min(wake,left);
           }
@@ -582,9 +583,13 @@ export function createDisplay(stage, card, copy) {
           const role=userRole(v);
           if(role && c.layout.highlightRole)line.dataset.special='true';
           if(role && c.layout.roles)line.append(node('span','chat-role',role+' '));
-          if(c.layout.timestamps && (preview||v.at)){
-            const at=preview ? new Date() : new Date(v.at);
-            if(Number.isFinite(+at))line.append(node('bdi','chat-time',fmt(at.toLocaleTimeString('en-GB',{timeZone:c.timeZone,hour:'2-digit',minute:'2-digit'}))+' '));
+          if(c.layout.timestamps){
+            const time=formatDateTime(v.at,c.numerals,c.timeZone,true);
+            if(time!=='—'){
+              const stamp=node('time','chat-time',time);
+              stamp.dir='ltr';
+              line.append(stamp,' ');
+            }
           }
           if(o.prefix) line.append(node('span','chat-prefix',fmt(o.prefix)+' · '));
           if(!c.layout.hideAuthor){
@@ -922,7 +927,7 @@ export function createDisplay(stage, card, copy) {
         seen.add(item.id);chatIds.add(item.id);
         const old=current.get(item.id);
         restored.push(old?.kind==='chat'&&old.message===item.message&&
-          JSON.stringify(old.actor)===JSON.stringify(item.actor)?old:item);
+          old.at===item.at&&JSON.stringify(old.actor)===JSON.stringify(item.actor)?old:item);
       }
       while(chatIds.size>160)chatIds.delete(chatIds.values().next().value);
       recent=[...restored,...recent.filter(item=>item.kind!=='chat'&&item.source!=='test')]

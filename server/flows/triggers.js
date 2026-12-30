@@ -92,8 +92,8 @@ const hasChat = db.prepare(
 const append = db.prepare(
   'INSERT OR IGNORE INTO flow_chat_inbox(channel,message,data,created) VALUES(?,?,?,?)',
 );
-function capture(channel, key, data) {
-  require('../widget-events').capture(channel,'chat',key,data);
+function capture(channel, key, data, at) {
+  require('../widget-events').capture(channel,'chat',key,data,at);
   if (hasChat.get(channel)) append.run(channel, key, JSON.stringify(data), Date.now());
 }
 const dispatchChat = db.transaction(() => {

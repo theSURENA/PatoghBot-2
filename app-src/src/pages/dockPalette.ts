@@ -10,6 +10,8 @@ type Palette = {
   primary: string;
   muted: string;
   accent: string;
+  message?: string;
+  action?: string;
   light: boolean;
 };
 
@@ -26,6 +28,11 @@ export const DOCK_PALETTES: Record<Theme, Palette> = {
   contrast:       { shell:'#000000', card:'#101010', raised:'#242424', input:'#000000', border:'#b5b5b5', primary:'#ffffff', muted:'#eeeeee', accent:'#FFEA36', light:false },
   paper:          { shell:'#eaf1fa', card:'#ffffff', raised:'#dfe9f5', input:'#ffffff', border:'#6f829b', primary:'#142841', muted:'#3e5069', accent:'#084B8C', light:true },
   terminal:       { shell:'#0b140b', card:'#142415', raised:'#243824', input:'#060d06', border:'#91b587', primary:'#f2ffea', muted:'#d3e9c9', accent:'#A9FF76', light:false },
+  // Original matte palettes: quieter surfaces and a separate, less intense
+  // solid action color. Text and focus keep the existing high contrast.
+  'telegram-night': { shell:'#151e27', card:'#1c2834', raised:'#293947', input:'#111b24', message:'#202d39', border:'#7b8fa2', primary:'#e1e9f1', muted:'#a5b8c6', accent:'#68a9da', action:'#2889da', light:false },
+  'graphite-warm': { shell:'#20201e', card:'#292927', raised:'#333430', input:'#1c1c1a', message:'#2e2f2c', border:'#888c81', primary:'#e8e5de', muted:'#b9b9af', accent:'#c4bb9e', action:'#998a68', light:false },
+  'sage-matte':    { shell:'#18221f', card:'#222e29', raised:'#2d3b34', input:'#141d19', message:'#26332d', border:'#879d8e', primary:'#e3ebe5', muted:'#b2c5b7', accent:'#8fbea7', action:'#6aab8f', light:false },
 };
 const hexPattern = /^#[0-9a-f]{6}$/i;
 function rgb(hex: string) {
@@ -52,7 +59,7 @@ const blend = (from:string,to:string,p:number) => {
 // necessary, checking every real background (including notices/hover).
 export function readableDockColor(color:string, palette:Palette, min=7):string {
   const valid = hexPattern.test(color) ? color : palette.accent;
-  const surfaces = [palette.shell,palette.card,palette.raised,palette.input, ...semanticSurfaces(palette)];
+  const surfaces = [palette.shell,palette.card,palette.raised,palette.input,palette.message ?? palette.card, ...semanticSurfaces(palette)];
   const end = palette.light ? '#000000' : '#ffffff';
   for(let i=0;i<=100;i++) {
     const candidate=blend(valid,end,i/100);
@@ -68,20 +75,31 @@ function semanticSurfaces(p:Palette){
 export function dockTheme(theme:Theme, selectedAccent:string) {
   const p = DOCK_PALETTES[theme] ?? DOCK_PALETTES['amber-glass'];
   const ink = readableDockColor(selectedAccent,p);
-  const fg = contrastRatio(ink,'#000000') >= contrastRatio(ink,'#ffffff') ? '#000000' : '#ffffff';
+  const foreground = (bg:string) => contrastRatio(bg,'#000000') >= contrastRatio(bg,'#ffffff') ? '#000000' : '#ffffff';
+  const fg = foreground(ink);
+  const action = p.action && typeof selectedAccent === 'string' && selectedAccent.toLowerCase() === p.accent.toLowerCase() ? p.action : ink;
+  const actionFg = foreground(action);
+  const message = p.message ?? p.card;
+  // Dividers between messages are decorative (not control outlines). Keep
+  // them quiet during long streams; preserve the high-contrast mode.
+  const divider = theme === 'contrast' ? p.border : blend(p.border,message,0.72);
+  const panelBorder = theme === 'contrast' ? p.border : blend(p.border,p.card,0.55);
   const [successBg,dangerBg]=semanticSurfaces(p);
   const success = readableDockColor(p.light?'#15643b':'#75dda8',p);
   const danger = readableDockColor(p.light?'#942139':'#ffafbc',p);
-  return { p, ink, fg, success, danger, successBg, dangerBg, variables: {
+  return { p, ink, fg, action, actionFg, message, divider, panelBorder, success, danger, successBg, dangerBg, variables: {
     '--dock-shell':p.shell,'--dock-card':p.card,'--dock-raised':p.raised,'--dock-input':p.input,
     '--dock-border':p.border,'--dock-fg':p.primary,'--dock-muted':p.muted,
-    '--dock-button-fg':fg,'--dock-success-bg':successBg,'--dock-danger-bg':dangerBg,
+    '--dock-message-bg':message,'--dock-divider':divider,'--dock-panel-border':panelBorder,'--dock-button-bg':action,
+    '--dock-button-fg':actionFg,'--dock-success-bg':successBg,'--dock-danger-bg':dangerBg,
     // Shared controls/dialogs/empty states inside the dock inherit these
     // local colors instead of the unrelated app-wide theme.
     '--bg-canvas':p.shell,'--bg-surface':p.card,'--bg-surface-solid':p.card,
     '--bg-elevated':p.raised,'--bg-elevated-solid':p.raised,
     '--glass-bg':p.card,'--glass-bg-strong':p.raised,
     '--glass-border':p.border,'--glass-border-strong':p.border,
+    '--ob-input':p.input,'--ob-card':p.card,'--ob-inner':p.raised,'--ob-selected':p.raised,
+    '--surface-card':p.card,'--surface-panel':p.raised,'--surface-panel-border':p.border,'--surface-chrome':p.shell,
     '--border-subtle':p.border,'--border-strong':p.border,
     '--text-primary':p.primary,'--text-secondary':p.muted,'--text-muted':p.muted,
     '--accent':ink,'--accent-ink':ink,'--accent-bright':ink,'--accent-fg':fg,

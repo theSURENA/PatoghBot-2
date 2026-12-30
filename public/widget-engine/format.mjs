@@ -76,13 +76,13 @@ function dateFormatter(timeZone) {
 }
 
 // ISO instant or milliseconds since epoch. Keep each timestamp in a dir=ltr island.
-export function formatDateTime(at, numerals = 'fa', timeZone = TEHRAN) {
+export function formatDateTime(at, numerals = 'fa', timeZone = TEHRAN, clockOnly = false) {
   if (at == null) return '—';
   const instant = new Date(at);
   if (!Number.isFinite(instant.getTime())) return '—';
   const parts = dateFormatter(timeZone).formatToParts(instant);
   const { year, month, day, hour, minute } = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-  return digits(`${year}/${month}/${day} — ${hour}:${minute}`, numerals);
+  return digits((clockOnly ? '' : `${year}/${month}/${day} — `) + `${hour}:${minute}`, numerals);
 }
 
 export function isHexColor(value) {

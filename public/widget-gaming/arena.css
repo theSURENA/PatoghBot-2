@@ -37,7 +37,7 @@ main[data-game]:not([data-game=""]) .entry.chat-line{
 }
 main[data-game]:not([data-game=""])[data-spacing=compact]{--breath:.1em}
 main[data-game]:not([data-game=""])[data-spacing=roomy]{--breath:.6em}
-main[data-game]:not([data-game=""]) .chat-time{font:600 .61em monospace;letter-spacing:.05em;color:var(--b);margin-inline-end:.28em}
+main[data-game]:not([data-game=""]) .chat-time{font-weight:600;font-size:.72em;color:var(--b);margin-inline-end:.28em}
 main[data-game]:not([data-game=""]) .chat-author{color:var(--nameColor,var(--a));font-size:.9em;font-weight:900}
 main[data-game]:not([data-game=""]) .chat-role{display:inline-block;font-size:.68em;font-weight:850;opacity:1;line-height:1.5;background:var(--badgeColor,var(--b));color:var(--s);padding:0 .4em;margin-inline-end:.32em}
 main[data-game]:not([data-game=""]) .chat-prefix{font-size:.76em;opacity:.85}

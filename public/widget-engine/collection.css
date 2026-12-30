@@ -29,6 +29,7 @@ main[data-spacing=compact] .chat-line{margin-block:.08em;padding-block:.08em}
 main[data-spacing=roomy] .chat-line{margin-block:.72em}
 .chat-line{overflow-wrap:anywhere;white-space:pre-wrap}
 .chat-time,.chat-role{font-size:.76em;opacity:.85}
+.chat-time{display:inline;direction:ltr;unicode-bidi:isolate;white-space:nowrap;overflow-wrap:normal;font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:0}
 .chat-role{color:var(--second)}
 main:not(.static)[data-design=post][data-newest-first=false] .entry:last-child,
 main:not(.static)[data-design=post][data-newest-first=true] .entry:first-child{animation:message-in var(--duration) ease-out}

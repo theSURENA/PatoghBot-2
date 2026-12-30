@@ -115,7 +115,7 @@
 .db-swatches i:first-child {
   width: 40%;
   height: 7px;
-  background: currentColor;
+  background: var(--swatch-action, currentColor);
 }
 .db-swatches i:last-of-type {
   width: 56%;
@@ -243,7 +243,7 @@
   padding: 7px;
 }
 .studio-dock .dock-feed > div {
-  border-bottom: 1px solid var(--dock-border);
+  border-bottom: 1px solid var(--dock-divider, var(--dock-border));
   border-radius: 8px;
   padding: 7px 5px;
   margin: 0;
@@ -292,14 +292,14 @@
 .studio-dock.dock-palette-shell {
   color: var(--dock-fg);
   background: var(--dock-shell);
-  border-color: var(--dock-border);
+  border-color: var(--dock-panel-border);
   backdrop-filter: none;
   box-shadow: none;
 }
 .studio-dock .dock-palette-card {
   color: var(--dock-fg);
   background: var(--dock-card);
-  border-color: var(--dock-border);
+  border-color: var(--dock-panel-border);
 }
 .studio-dock .dock-palette-text { color: var(--dock-fg) }
 .studio-dock .dock-palette-muted { color: var(--dock-muted) }
@@ -316,6 +316,7 @@
   border-color: var(--accent-ink);
   border-inline-start: 2px solid var(--accent-ink);
 }
+.studio-dock .dock-message { background: var(--dock-message-bg) }
 .studio-dock .dock-raised,
 .studio-dock .dock-message:hover { background: var(--dock-raised) }
 .studio-dock .dock-notice {

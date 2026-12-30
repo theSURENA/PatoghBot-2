@@ -380,7 +380,7 @@ export interface ObsDockConfig {
   lineHeight?: number;
   bold?: boolean;
   hiddenBadges?: ChatBadge[];
-  theme: WidgetThemePack | 'ocean' | 'forest' | 'sakura' | 'contrast' | 'paper' | 'terminal';
+  theme: WidgetThemePack | 'ocean' | 'forest' | 'sakura' | 'contrast' | 'paper' | 'terminal' | 'telegram-night' | 'graphite-warm' | 'sage-matte';
   accentColor: string;
   fontSize: number;
   layout: ObsDockLayout;

@@ -46,7 +46,7 @@ export function MusicLibrary({
   add: (data: Record<string, unknown>) => Promise<void>;
   enqueue: (list: Playlist) => Promise<boolean>;
 }) {
-  const { showToast } = usePatogh();
+  const { showToast, session } = usePatogh();
   const [tab, open] = useState<'lists' | 'files' | ''>('');
   const [data, set] = useState<Library>(blank);
   const [selected, select] = useState(0);
@@ -63,6 +63,9 @@ export function MusicLibrary({
   const locked = pending || busy || !ready;
   useEffect(() => {
     if (demo) return;
+    loaded(false);
+    set(blank);
+    fail('');
     let live = true;
     void load().then((r) => {
       if (!live) return;
@@ -74,7 +77,7 @@ export function MusicLibrary({
     return () => {
       live = false;
     };
-  }, [demo, refresh]);
+  }, [demo, refresh, session.channel]);
   const tracks = [board.current, ...board.queue, ...board.history]
     .filter((t) => t && (demo || t.audio_id))
     .map((t) => ({
@@ -233,7 +236,7 @@ export function MusicLibrary({
     </div>
   );
   return (
-    <section className="music-library">
+    <section className="music-library" aria-label="کتابخانهٔ موسیقی کانال">
       <div className="music-nav">
         <button aria-expanded={tab === 'lists'} onClick={() => open(tab === 'lists' ? '' : 'lists')}>
           <ListMusic size={17} />

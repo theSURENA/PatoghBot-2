@@ -172,7 +172,7 @@ export function ObsMonitorDockPreview({
     [config, obsDockConfig]
   );
 
-  const { p: themePalette, ink, fg, success, variables } = useMemo(
+  const { p: themePalette, ink, action, actionFg, success, variables } = useMemo(
     () => dockTheme(effective.theme, effective.accentColor),
     [effective.theme, effective.accentColor]
   );
@@ -759,7 +759,7 @@ export function ObsMonitorDockPreview({
             type="button"
             onClick={jumpToBottom}
             className="px-3.5 py-1 rounded-full text-xs font-extrabold text-[#1A1206] inline-flex items-center gap-1.5 shadow-lg animate-bounce"
-            style={{ backgroundColor: ink, color: fg }}
+            style={{ backgroundColor: action, color: actionFg }}
           >
             <ArrowDown className="w-3 h-3" />
             پیام جدید
@@ -903,7 +903,7 @@ export function ObsMonitorDockPreview({
                 <button
                   type="submit"
                   className="px-2.5 py-1.5 rounded-xl font-extrabold text-[#1A1206] inline-flex items-center gap-1 shrink-0"
-                  style={{ backgroundColor: ink, color: fg }}
+                  style={{ backgroundColor: action, color: actionFg }}
                 >
                   <Check className="w-3 h-3" />
                   اعمال
@@ -1030,7 +1030,7 @@ export function ObsMonitorDockPreview({
             <button
               type="submit"
               className="px-3 py-2 rounded-xl text-xs font-extrabold text-[#1A1206] inline-flex items-center gap-1 shrink-0"
-              style={{ backgroundColor: ink, color: fg }}
+              style={{ backgroundColor: action, color: actionFg }}
               aria-label="ارسال در چت" disabled={sending || !draft.trim()}
             >
               <Send className="w-3.5 h-3.5" />
@@ -1053,8 +1053,11 @@ export function ObsMonitorDockPreview({
 }
 
 export function ObsMonitorDockPage() {
+  const {obsDockConfig} = usePatogh();
+  const effective = resolveConfigFromQuery(obsDockConfig);
+  const {p, variables} = dockTheme(effective.theme,effective.accentColor);
   return (
-    <div className="min-h-screen w-full flex justify-center bg-[#0c0a12]">
+    <div className="min-h-screen w-full flex justify-center" style={{...variables,background:p.shell,color:p.primary,colorScheme:p.light?'light':'dark'} as React.CSSProperties}>
       {!new URLSearchParams(typeof location === 'undefined' ? '' : location.search).has('token') && <a className="fixed bottom-16 left-3 z-30 glass-btn p-2" href="/app/#/dock">بازگشت به داک</a>}
       <ObsMonitorDockPreview embedded={false} />
     </div>

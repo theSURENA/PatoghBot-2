@@ -451,3 +451,37 @@ test(
     }
   },
 );
+
+test('both chat overlays render the event clock left-to-right, unbroken and independent of browser timezone',{timeout:30000},async t=>{
+  const {settings}=require('../public/widget-engine/registry.mjs');
+  const app=express();
+  const at='2026-12-30T20:34:20Z';
+  const event={kind:'chat',source:'platform',id:'fixture-clock',at,actor:{displayName:'Test_۱۲_نام'.repeat(3)},message:'سلام mixed 123 '.repeat(5)};
+  app.get('/api/widget-source/events',(req,res)=>{
+    const kind=req.get('authorization').endsWith('x')?'W09':'W38';
+    const config=settings(kind);
+    config.layout.timestamps=true;
+    config.layout.lifetime=0;
+    config.numerals=kind==='W09'?'fa':'en';
+    config.timeZone=kind==='W09'?'Asia/Tehran':'UTC';
+    res.type('text/event-stream');
+    res.write('data: '+JSON.stringify({type:'snapshot',config,kind,revision:1,chatRecent:[event,{...event,id:'fixture-unknown',at:null}]})+'\n\n');
+  });
+  app.use(express.static('public'));
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections()});
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const context=await browser.newContext({timezoneId:'America/New_York',viewport:{width:320,height:500},reducedMotion:'reduce'});
+  for(const [suffix,expected] of [['x','۰۰:۰۴'],['y','20:34']]){
+    const page=await context.newPage();
+    await page.goto('http://127.0.0.1:'+server.address().port+'/widget-engine/#'+'a'.repeat(42)+suffix,{waitUntil:'domcontentloaded'});
+    const stamp=page.locator('.chat-time');
+    await stamp.waitFor({state:'visible',timeout:5000});
+    assert.equal(await stamp.count(),1,'missing timestamp must not be invented');
+    assert.equal(await stamp.textContent(),expected);
+    assert.deepEqual(await stamp.evaluate(el=>[el.dir,getComputedStyle(el).direction,getComputedStyle(el).whiteSpace,el.getBoundingClientRect().height>0]),['ltr','ltr','nowrap',true]);
+    await page.close();
+  }
+});
