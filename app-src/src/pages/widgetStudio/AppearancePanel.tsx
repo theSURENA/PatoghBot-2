@@ -130,6 +130,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
       <details className="ws-acc"><summary><Sparkles/>نسخه‌های شخصی این مرورگر</summary>
         <div className="ws-acc-body">
 
+          <p>الگوی ظاهری فقط در این مرورگر ذخیره می‌شود؛ برای ذخیرهٔ تنظیمات و خروجی OBS از دکمهٔ «ذخیرهٔ ویجت» بالای صفحه استفاده کنید.</p>
           <div className="ws-save-theme">
             <input
               value={newThemeName}
@@ -146,7 +147,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
                 setNewThemeName('');
               }}
             >
-              ذخیره تم من
+              ذخیرهٔ الگوی شخصی (محلی)
             </button>
           </div>
           <div className="ws-pair">
@@ -654,6 +655,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
           کپی و اعمال استایل
         </summary>
         <div className="ws-acc-body">
+          <p>الگوی ظاهری فقط در این مرورگر ذخیره می‌شود؛ برای ذخیرهٔ تنظیمات و خروجی OBS از دکمهٔ «ذخیرهٔ ویجت» بالای صفحه استفاده کنید.</p>
           <div className="ws-save-theme">
             <select value={copySource} onChange={(e) => setCopySource(e.target.value)}>
               {Array.from(registry.values())

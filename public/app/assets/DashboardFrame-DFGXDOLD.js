@@ -1,0 +1,1 @@
+import{t as e}from"./LayoutShell-M05ET3GH.js";import{n as t,t as n}from"./MiniPlayer-IIKnm77M.js";import{I as r}from"./motion-sH87N8Ee.js";var i=r();function a({children:r}){return(0,i.jsxs)(t,{children:[(0,i.jsx)(n,{}),(0,i.jsx)(e,{children:r})]})}export{a as default};
