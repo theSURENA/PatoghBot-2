@@ -92,5 +92,6 @@ test('sensitive response defaults precede routes and still allow explicit media 
 test('baseline CSP excludes plugin objects and retains existing media and frame sources', () => {
   const csp = entry.split('\n').find(line => line.includes("res.setHeader('Content-Security-Policy'"));
   assert.equal(csp.includes("object-src 'none'"), true);
+  assert.equal(csp.includes("base-uri 'none'"), true);
   assert.equal(csp.includes('${mediaSrc}${chatFrame}'), true);
 });

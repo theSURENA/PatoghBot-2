@@ -29,7 +29,7 @@ app.use((req, res, next) => {
   const fontSrc = (isWidgetPage || isAppPage) ? "font-src 'self' data: https://fonts.gstatic.com" : "font-src 'self'";
   const chatFrame = isAppPage ? "frame-src 'self' https://kick.com" + (isDashboard ? " https://www.youtube.com https://www.youtube-nocookie.com" : "") + "; " : '';
   const mediaSrc = isAppPage ? "media-src 'self' https: blob:; " : isWidgetPage ? "media-src 'self' https: data:; " : '';
-  res.setHeader('Content-Security-Policy', `default-src 'self'; object-src 'none'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}${chatFrame}base-uri 'self'; form-action 'self'`);
+  res.setHeader('Content-Security-Policy', `default-src 'self'; object-src 'none'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}${chatFrame}base-uri 'none'; form-action 'self'`);
   next();
 });
 
