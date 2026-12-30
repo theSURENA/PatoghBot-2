@@ -134,3 +134,6 @@ main[data-kind=W12][data-design=aperture] #card{width:96%}
 
 [data-kind=W46] [data-platform="platform"] .social-icon{inline-size:2.9em;background:#11161b;padding:.24em;border-radius:.28em}
 [data-kind=W46] .social-brand{display:block;width:100%;height:auto;object-fit:contain}
+
+/* The guest identity has the same purple color as cockpit/dock, regardless of theme. */
+main #copy .chat-role[data-badge=guest_streamer]{color:#c697ff!important;background:#4a2670!important;border:1px solid #c697ff77;padding:0 .42em;border-radius:.7em;font-weight:700}

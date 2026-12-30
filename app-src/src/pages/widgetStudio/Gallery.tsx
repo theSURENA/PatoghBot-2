@@ -6,6 +6,7 @@ import { digits, registry, settings, applySkinToConfig, getTheme } from './regis
 import { collectionFor, chooseDesign } from './design/themes.mjs';
 import { finishesFor, finishes, finishFor, liquidCompatible } from '../../../../public/widget-engine/collection.mjs';
 import { loadCustomThemes, readDemoStore, type useStudio } from './useStudio';
+import {usePreviewRecovery} from './usePreviewRecovery';
 
 import { themeCollections,collectionThemes,type ThemeCollection } from './libraryGroups';
 import { flowFor } from '../../../../public/widget-flow/presets.mjs';
@@ -131,15 +132,22 @@ const Tile=React.memo(function Tile({kind,t,active=false,autoActive=false,compac
     },entry=>setInView(entry.isIntersecting&&entry.intersectionRatio>.08));
     return ()=>{window.clearTimeout(mountTimer);remove()};
   },[]);
-  const [loaded,ready]=useState(false),[shown,showVariant]=useState(0);
+  const health=usePreviewRecovery(frame,kind,visible);
+  const {loaded,failed}=health;
+  const [shown,showVariant]=useState(0);
+  const previousManual=useRef(false);
   const chat=chatKind(kind),goal=kind.startsWith('W05');
   const variants=previewVariants(kind,t,carousel);
   const manualRunning=active&&inView,autoRunning=autoActive&&inView;
   const running=manualRunning||autoRunning;
   useEffect(()=>{if(previewing&&loaded&&!inView)onStop?.()},[previewing,loaded,inView]);
   useEffect(()=>{
-    if(!visible){ready(false);return}
-    if(!loaded)return;
+    if(manualRunning&&!previousManual.current&&failed)health.retry();
+    else if(manualRunning&&failed)onStop?.();
+    previousManual.current=manualRunning;
+  },[manualRunning,failed,health.retry]);
+  useEffect(()=>{
+    if(!visible||!loaded||failed)return;
     let alive=true;
     const timers:number[]=[];
     const later=(fn:()=>void,ms:number)=>timers.push(window.setTimeout(()=>{if(alive)fn()},ms));
@@ -205,11 +213,12 @@ const Tile=React.memo(function Tile({kind,t,active=false,autoActive=false,compac
       if(running&&onStop)later(onStop,4500);
     }
     return ()=>{alive=false;timers.forEach(id=>window.clearTimeout(id))};
-  },[kind,t?.id,running,manualRunning,autoRunning,visible,loaded,compact,carousel,variantStep]);
+  },[kind,t?.id,running,manualRunning,autoRunning,visible,loaded,compact,carousel,variantStep,health.epoch,failed]);
   const variant=variants[shown]||variants[0];
   return <span className="wh-canvas" ref={host} data-goal={goal&&t?.group==='ساده'} data-tall={['W09','W38','W06','W07'].includes(kind)}
-    data-carousel={carousel&&variants.length>1} data-variant={variant.id} data-variant-count={variants.length} data-in-view={inView} data-ready={loaded}>
-    {visible&&<iframe ref={frame} data-running={manualRunning} data-auto-running={autoRunning} title={'نمونهٔ '+(t?.nameFa||kind)} tabIndex={-1} aria-hidden="true" src="/widget-engine/?sandbox=demo" onLoad={()=>ready(true)}/>}
+    data-carousel={carousel&&variants.length>1} data-variant={variant.id} data-variant-count={variants.length} data-in-view={inView} data-ready={loaded&&!failed}>
+    {visible&&<iframe key={health.version} ref={frame} data-running={manualRunning&&!failed} data-auto-running={autoRunning&&!failed} title={'نمونهٔ '+(t?.nameFa||kind)} tabIndex={-1} aria-hidden="true" src="/widget-engine/?sandbox=demo" onLoad={health.onLoad}/>}
+    {failed&&<span className="wh-preview-unavailable" role="status">نمونه بارگذاری نشد. برای تلاش دوباره دکمهٔ پخش نمونه را بزن.</span>}
     {carousel&&variants.length>1&&<span className="wh-variant-label"><span>{variant.label}</span><bdi dir="ltr">{digits(shown+1)} / {digits(variants.length)}</bdi></span>}
   </span>;
 });

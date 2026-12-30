@@ -889,3 +889,60 @@ test('W46 social settings are isolated, strictly validated and persist public la
   assert.equal(settings('W45').options.socialAccounts,undefined);
   assert.equal(registry.get('scene').id,'scene');
 });
+
+test('widgets derive guest badges from real directory and known streamer evidence live and on reconnect',async t=>{
+  const {client,events}=await fixture(t);
+  const host=channel('guest_fixture_host'),other=channel('guest_fixture_other');
+  const {getChannel,recordKnownStreamer}=require('./channels');
+  const directory=require('./streamer-directory');
+  const now=Date.now(),guest=host+90000,known=guest+1;
+  db.prepare('INSERT INTO directory_streamers(slug,display_name,sources,kick_url,first_seen,updated_at) VALUES(?,?,?,?,?,?)')
+    .run('guest_fixture_verified','Fictional Guest','["kick"]','https://kick.com/guest_fixture_verified',now,now);
+  directory.refreshGuestIndex();
+  recordKnownStreamer(known,'guest_fixture_known','guest_fixture_known');
+  const apis=['W09','W38'].map(kind=>client(host,'owner',kind));
+  const links=[];
+  for(const owner of apis){
+    const base=await owner('/open',{});
+    const config={...base.config,layout:{...base.config.layout,roles:true,showGuestStreamer:true,badgeMode:'both'}};
+    await owner('/save',{revision:base.revision,config});
+    assert.equal((await owner()).config.layout.showGuestStreamer,true);
+    links.push((await owner('/link',{})).url);
+  }
+  const live=await Promise.all(links.map(url=>events(url)));
+  for(const stream of live)await stream('snapshot');
+  const send=async(uid,name,message,badges=[])=>require('./webhooks').onChat(getChannel(host),{
+    message_id:'guest-test-'+message,content:message,created_at:new Date().toISOString(),sender:{user_id:uid,username:name,identity:{badges:badges.map(type=>({type}))}}
+  });
+  for(const [uid,name,message,badges,expected] of [
+    [guest,'guest_fixture_verified','directory viewer',['moderator','subscriber'],true],
+    [known,'guest_fixture_known','known viewer',[],true],
+    [host,'guest_fixture_host','owner viewer',['broadcaster'],false],
+    [guest+2,'guest_fixture_unknown','unknown viewer',['guest_streamer'],false],
+  ]){
+    await send(uid,name,message,badges);
+    for(const stream of live){
+      const e=(await stream('activity')).event;
+      assert.equal(e.message,message);assert.equal(e.actor.badges.includes('guest_streamer'),expected,message);
+      if(expected)assert.ok(!e.actor.badges.includes('broadcaster'));
+      if(message==='directory viewer')assert.ok(e.actor.badges.includes('moderator')&&e.actor.badges.includes('subscriber'));
+      if(message==='known viewer')assert.equal(e.operator,false);
+    }
+  }
+  for(const link of links){
+    const read=await events(link),snap=await read('snapshot');
+    const rows=Object.fromEntries(snap.chatRecent.map(e=>[e.message,e]));
+    for(const msg of ['directory viewer','known viewer'])assert.ok(rows[msg].actor.badges.includes('guest_streamer'));
+    assert.ok(!rows['known viewer'].actor.badges.includes('broadcaster'));
+    assert.equal(rows['known viewer'].operator,false);
+    for(const msg of ['owner viewer','unknown viewer'])assert.ok(!rows[msg].actor.badges.includes('guest_streamer'));
+  }
+  const make=data=>require('./widget-events').makeEvent(host,'chat','x',{uid:guest,name:'fixture',...data});
+  assert.ok(!make({badges:['guest_streamer']}).actor.badges.includes('guest_streamer'));
+  assert.ok(!make({displayBadges:['bot'],guestStreamer:true}).actor.badges.includes('guest_streamer'));
+  assert.ok(!make({uid:host,guestStreamer:true}).actor.badges.includes('guest_streamer'));
+  const foreign=client(other,'owner','W09');await foreign('/open',{});
+  const read=await events((await foreign('/link',{})).url);
+  assert.deepEqual((await read('snapshot')).chatRecent,[]);
+  assert.throws(()=>settings('W09',{layout:{showGuestStreamer:'true'}},true));
+});

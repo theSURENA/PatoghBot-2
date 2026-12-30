@@ -50,9 +50,11 @@ function ChatData({studio:s,onQuick}:{studio:Studio;onQuick:()=>void}){
       {l.timestamps&&<Zone studio={s}/>}
       <Toggle label="پنهان کردن نام فرستنده" on={l.hideAuthor===true} change={v=>patch({hideAuthor:v})}/>
       <Toggle label="نمایش نشان‌های نقش‌ها" on={l.roles===true} change={v=>patch({roles:v})}/>
-      <Toggle label="نمایش نشان تاپ چتر" on={l.showTopChatter===true} change={v=>patch({showTopChatter:v})}/>
+      <Toggle label="نمایش نشان استریمر مهمان" on={l.showGuestStreamer??l.roles===true} change={v=>patch({showGuestStreamer:v})}/>
+      <small>نشان بنفش برای استریمر تأییدشده‌ای است که در کانال دیگری چت می‌کند؛ صاحب کانال و ربات شامل این نشان نیستند.</small>
+      <Toggle label="نمایش نشان تاپ چتر"  on={l.showTopChatter===true} change={v=>patch({showTopChatter:v})}/>
       <small>تاپ چتر بر اساس فعالیت واقعی جلسهٔ پخش تعیین می‌شود؛ در نبود آمار جلسه، این نشان ظاهر نمی‌شود.</small>
-      <label>شیوهٔ نمایش نشان<select value={l.badgeMode||'text'} onChange={e=>patch({badgeMode:e.target.value as 'text'|'icon'|'both'})} disabled={!l.roles&&!l.showTopChatter}>
+      <label>شیوهٔ نمایش نشان<select value={l.badgeMode||'text'} onChange={e=>patch({badgeMode:e.target.value as 'text'|'icon'|'both'})} disabled={!l.roles&&!l.showTopChatter&&!(l.showGuestStreamer??l.roles)}>
         <option value="text">متن / نوشته</option><option value="icon">فقط آیکن</option><option value="both">آیکن و متن</option>
       </select></label>
       <label>ماندگاری پیام (ثانیه)<input dir="ltr" inputMode="numeric" type="number" min={0} max={600} value={l.lifetime||0}

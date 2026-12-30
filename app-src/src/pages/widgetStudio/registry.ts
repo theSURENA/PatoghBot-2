@@ -124,6 +124,7 @@ export type LayoutConfig = {
   hideBot?: boolean;
   roles?: boolean;
   showTopChatter?: boolean;
+  showGuestStreamer?: boolean;
   badgeMode?: 'text'|'icon'|'both';
   timestamps?: boolean;
   direction?:'rtl'|'ltr'|'auto';

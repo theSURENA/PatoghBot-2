@@ -244,6 +244,7 @@ export function settings(id, input = {}, strict = false) {
     if(clean.showTitle!==undefined&&typeof clean.showTitle!=='boolean')delete clean.showTitle;
     if(clean.direction!==undefined&&!['auto','ltr','rtl'].includes(clean.direction))delete clean.direction;
     if(clean.badgeMode!==undefined&&!['text','icon','both'].includes(clean.badgeMode))delete clean.badgeMode;
+    if(clean.showGuestStreamer!==undefined&&typeof clean.showGuestStreamer!=='boolean')delete clean.showGuestStreamer;
     if(clean.showTopChatter!==undefined&&typeof clean.showTopChatter!=='boolean')delete clean.showTopChatter;
     input={...input,layout:clean};
   }
@@ -393,6 +394,7 @@ export function validateConfig(raw) {
   if(raw.layout?.showTitle!==undefined&&typeof raw.layout.showTitle!=='boolean')errors.push('نمایش عنوان معتبر نیست.');
   if(raw.layout?.direction!==undefined&&!['auto','ltr','rtl'].includes(raw.layout.direction))errors.push('جهت متن معتبر نیست.');
   if(raw.layout?.badgeMode!==undefined&&!['text','icon','both'].includes(raw.layout.badgeMode))errors.push('شیوهٔ نمایش نشان معتبر نیست.');
+  if(raw.layout?.showGuestStreamer!==undefined&&typeof raw.layout.showGuestStreamer!=='boolean')errors.push('تنظیم نشان استریمر مهمان معتبر نیست.');
   if(raw.layout?.showTopChatter!==undefined&&typeof raw.layout.showTopChatter!=='boolean')errors.push('تنظیم نشان تاپ چتر معتبر نیست.');
   if (raw.layout?.mediaSize != null && (raw.layout.mediaSize < 0.6 || raw.layout.mediaSize > 2)) {
     errors.push('اندازه رسانه باید بین ۰٫۶ تا ۲ باشد.');

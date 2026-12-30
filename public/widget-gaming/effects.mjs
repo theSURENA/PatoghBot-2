@@ -5,6 +5,7 @@ export function userRole(v) {
   if(v.kind==='donation' && v.amount)return 'حامی';
   if(b.includes('broadcaster'))return 'استریمر';
   if(v.operator || b.includes('moderator'))return 'مدیر';
+  if(b.includes('guest_streamer'))return 'استریمر مهمان';
   if(b.includes('vip'))return 'VIP';
   if(b.includes('subscriber'))return 'ساب';
   return '';
@@ -13,13 +14,14 @@ export function userRole(v) {
 const chatBadgeDefs={
   donor:['حامی','♡'],broadcaster:['استریمر','◆'],moderator:['مدیر','⬟'],vip:['VIP','◇'],
   subscriber:['ساب','★'],founder:['بنیان‌گذار','✦'],og:['OG','◈'],verified:['تأییدشده','✓'],
-  staff:['تیم پلتفرم','▣'],sub_gifter:['هدیه‌دهنده','🎁'],level:['لول','↑'],bot:['ربات','◉'],top_chatter:['تاپ چتر','♛']
+  staff:['تیم پلتفرم','▣'],sub_gifter:['هدیه‌دهنده','🎁'],level:['لول','↑'],bot:['ربات','◉'],top_chatter:['تاپ چتر','♛'],guest_streamer:['استریمر مهمان','◎']
 };
 export function chatBadges(v,l) {
   const actual=Array.isArray(v.actor?.badges)?v.actor.badges:[];
   const ordered=['broadcaster','moderator','vip','subscriber','founder','og','verified','staff','sub_gifter','level','bot'];
   const role=v.kind==='donation'&&v.amount?'donor':v.operator&&!actual.includes('broadcaster')?'moderator':null;
   const items=l.roles?[...new Set([role,...ordered.filter(k=>actual.includes(k))].filter(Boolean))].slice(0,4):[];
+  if((l.showGuestStreamer??l.roles)&&actual.includes('guest_streamer')&&!actual.includes('bot'))items.unshift('guest_streamer');
   if(l.showTopChatter&&actual.includes('top_chatter'))items.push('top_chatter');
   return items.map(key=>({key,label:chatBadgeDefs[key][0],icon:chatBadgeDefs[key][1]}));
 }

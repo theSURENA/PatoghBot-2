@@ -1562,3 +1562,7 @@ html body .studio-shell .widget-studio button.ws-toggle[role=switch]{background:
 .ws-liquid-swatch>span:nth-child(2){display:grid;flex:1;gap:2px}
 .ws-liquid-swatch>span:last-child{font-size:12px;color:var(--text-secondary)}
 .ws-liquid-sample{display:block;width:55px;height:38px;flex:none;border-radius:12px;background:radial-gradient(ellipse at 20% 0%,#fff9,transparent 50%),radial-gradient(ellipse at 90% 100%,#87c8ff72,transparent 60%),linear-gradient(155deg,#627eae,#16293f);box-shadow:inset 0 1px #fffd,inset 1px 0 #ffffff80,inset 0 -2px #fff4,inset -1px 0 #0005,0 3px 9px #0002}
+
+/* Report a failed sample without changing or disabling the actual widget. */
+.wh-preview-unavailable{position:absolute;inset:6px 6px 32px;display:grid;place-items:center;text-align:center;padding:14px;border-radius:8px;background:#171921ee;color:#f4eef5;font-size:13px;line-height:1.6}
+.ws-preview-unavailable{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--glass-border);border-radius:12px;color:var(--text-secondary);font-size:13px}
