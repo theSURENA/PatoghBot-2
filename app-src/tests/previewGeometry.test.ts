@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {placement,maxPlacementScale,centerFor,resizePlacement,sizeInRange} from '../src/pages/widgetStudio/previewGeometry.mjs';
+import {placement,maxPlacementScale,centerFor,resizePlacement,sizeInRange,alignPlacement,canvasViewportBox,canvasPlacement,validCanvasPlacement} from '../src/pages/widgetStudio/previewGeometry.mjs';
 
 const scenes=[{width:1920,height:1080},{width:1080,height:1920},{width:3840,height:2160},{width:320,height:3840},{width:3840,height:180}];
 const sources=[{width:600,height:200},{width:400,height:800},{width:3840,height:3840},{width:150,height:100}];
@@ -31,4 +31,30 @@ test('independent width and height resizing stays in schema range, maintains uni
   assert.equal(sizeInRange('not a number',150,3840,600),600);
   assert.equal(sizeInRange('',150,3840,600),600);
   assert.equal(sizeInRange('99999',150,3840,600),3840);
+});
+
+
+test('canvas viewport uses the exact preview logical box and letterboxes mismatched OBS sizes uniformly',()=>{
+  for(const scene of scenes)for(const source of sources){
+    const box=placement(scene,source,1,{x:.5,y:.5});
+    for(const h of ['left','center','right'])for(const v of ['top','center','bottom']){
+      const position=alignPlacement(scene,box,h,v);
+      const setting={version:1,...scene,...position,zoom:box.zoom};
+      assert.ok(validCanvasPlacement(setting));
+      const logical=placement(scene,source,setting.zoom,position);
+      const actual=canvasViewportBox(setting,source,scene);
+      for(const key of ['x','y','width','height','zoom'])assert.ok(Math.abs(logical[key]-actual[key])<1e-8,key);
+      const scaled=canvasViewportBox(setting,source,{width:scene.width/2,height:scene.height});
+      assert.ok(Math.abs(scaled.width-logical.width/2)<1e-8);
+      assert.ok(Math.abs(scaled.y-(logical.y/2+scene.height/4))<1e-8);
+    }
+  }
+});
+test('placement codec is additive, validates ranges and falls back to centered FHD for old configs',()=>{
+  assert.deepEqual(canvasPlacement(undefined),{version:1,width:1920,height:1080,x:.5,y:.5,zoom:1});
+  const base=canvasPlacement(undefined);
+  for(const patch of [{version:2},{width:0},{height:5000},{x:1.1},{y:-1},{zoom:0},{zoom:3},{width:'1920'},{extra:'x'}]){
+    assert.equal(validCanvasPlacement({...base,...patch}),false,JSON.stringify(patch));
+    assert.deepEqual(canvasPlacement({...base,...patch}),base);
+  }
 });

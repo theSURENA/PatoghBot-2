@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { placement, centerFor, resizePlacement, maxPlacementScale, sizeInRange } from './previewGeometry.mjs';
+import { placement, centerFor, resizePlacement, maxPlacementScale, sizeInRange, canvasPlacement, alignPlacement } from './previewGeometry.mjs';
 import './preview-canvas.css';
 import {
   Columns2,
@@ -14,11 +14,10 @@ import {
   Scan,
   Move,
   Maximize2,
-  RotateCcw,
   X,
 } from 'lucide-react';
 
-import { alerts, digits, type Config } from './registry';
+import { alerts, digits, type Config, type CanvasPlacement } from './registry';
 import type { useStudio } from './useStudio';
 type Studio = ReturnType<typeof useStudio>;
 export const supportsQuickSetup = (kind: string) =>
@@ -51,7 +50,12 @@ function Dimension({label,value,min,max,disabled,onCommit}:{label:string;value:n
     onChange={e=>setInput(e.target.value)} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();e.currentTarget.blur();}}}/></label>;
 }
 type Gesture = { pointer:number; axis:'move'|'width'|'height'|'both'; x:number;y:number; source:Size;
-  box:ReturnType<typeof placement>; zoom:number; initialPosition:Position; staged?:Size };
+  box:ReturnType<typeof placement>; staged?:Size; stagedPosition?:Position };
+const ALIGNMENTS = [
+  ['left','top','بالا چپ'],['center','top','بالا وسط'],['right','top','بالا راست'],
+  ['left','center','وسط چپ'],['center','center','وسط صحنه'],['right','center','وسط راست'],
+  ['left','bottom','پایین چپ'],['center','bottom','پایین وسط'],['right','bottom','پایین راست'],
+] as const;
 export function Preview({ studio: s }: { studio: Studio }) {
   const [loop, repeat] = useState(false);
   const [audible, sound] = useState(false);
@@ -61,13 +65,11 @@ export function Preview({ studio: s }: { studio: Studio }) {
   const serial=useRef(0);
   const [background, setBackground] = useState(3);
   const [full, setFull] = useState(false);
-  const [framePreset,setFramePreset]=useState('1920x1080');
-  const [sceneSize,setSceneSize]=useState<Size>({width:1920,height:1080});
+  const [customFrame,setCustomFrame]=useState(false);
   const [compare, setCompare] = useState(false);
   const [samplePercent,setPercent]=useState<number|null>(null);
   const [scenario,phase]=useState('mid');
-  const [zoom,scale]=useState(1);
-  const [pos,position]=useState<Position>(center);
+  const [pendingPosition,setPendingPosition]=useState<Position|null>(null);
   const [pendingSize,setPendingSize]=useState<Size|null>(null);
   const [displayScale,setDisplayScale]=useState(0);
   const canvas=useRef<HTMLDivElement>(null);
@@ -151,6 +153,15 @@ export function Preview({ studio: s }: { studio: Studio }) {
   useEffect(() => {
     setCompare(false);
   }, [s.draft]);
+  const currentLayout=canvasPlacement(config.canvasPlacement) as CanvasPlacement;
+  const sceneSize={width:currentLayout.width,height:currentLayout.height};
+  const framePreset=customFrame?'custom':FRAMES.find(p=>p.width===sceneSize.width&&p.height===sceneSize.height)?.id||'custom';
+  const zoom=currentLayout.zoom;
+  const pos=pendingPosition||{x:currentLayout.x,y:currentLayout.y};
+  const locked=compare||s.busy;
+  const editPlacement=(patch:Partial<CanvasPlacement>)=>{
+    if(!locked)s.edit({canvasPlacement:{...currentLayout,...patch}});
+  };
   const sourceSize:Size=pendingSize||{width:config.width,height:config.height};
   const box=placement(sceneSize,sourceSize,zoom,pos);
   const maxZoom=maxPlacementScale(sceneSize,sourceSize);
@@ -165,9 +176,9 @@ export function Preview({ studio: s }: { studio: Studio }) {
     return()=>observer.disconnect();
   },[sceneSize.width,sceneSize.height,full]);
   const chooseFrame=(id:string)=>{
-    setFramePreset(id);
+    setCustomFrame(id==='custom');
     const preset=FRAMES.find(p=>p.id===id);
-    if(preset)setSceneSize({width:preset.width,height:preset.height});
+    if(preset)editPlacement({width:preset.width,height:preset.height});
   };
   const logicalDelta=(e:React.PointerEvent,g:Gesture)=>{
     const r=canvas.current?.getBoundingClientRect();
@@ -175,26 +186,30 @@ export function Preview({ studio: s }: { studio: Studio }) {
     return fit>0?{x:(e.clientX-g.x)/fit,y:(e.clientY-g.y)/fit}:{x:0,y:0};
   };
   function begin(e:React.PointerEvent<HTMLElement>,axis:Gesture['axis']) {
-    if(e.button!==0||gesture.current||(axis!=='move'&&(compare||s.busy)))return;
+    if(e.button!==0||gesture.current||locked)return;
     e.preventDefault();e.stopPropagation();
     e.currentTarget.focus({preventScroll:true});
     e.currentTarget.setPointerCapture(e.pointerId);
-    gesture.current={pointer:e.pointerId,axis,x:e.clientX,y:e.clientY,source:sourceSize,box,zoom:box.zoom,initialPosition:pos};
+    gesture.current={pointer:e.pointerId,axis,x:e.clientX,y:e.clientY,source:sourceSize,box};
   }
   function move(e:React.PointerEvent<HTMLElement>){
     const g=gesture.current;if(!g||g.pointer!==e.pointerId)return;
     const delta=logicalDelta(e,g);
-    if(g.axis==='move'){position(centerFor(sceneSize,g.box,g.box.x+delta.x,g.box.y+delta.y));return;}
+    if(g.axis==='move'){
+      g.stagedPosition=centerFor(sceneSize,g.box,g.box.x+delta.x,g.box.y+delta.y);
+      setPendingPosition(g.stagedPosition);return;
+    }
     const next=resizePlacement(sceneSize,g.source,g.box,delta.x,delta.y,g.axis);
     g.staged={width:next.width,height:next.height};
-    setPendingSize(g.staged);position(next.position);
+    g.stagedPosition=next.position;setPendingSize(g.staged);setPendingPosition(next.position);
   }
   function finish(e:React.PointerEvent<HTMLElement>,cancel=false){
     const g=gesture.current;if(!g||g.pointer!==e.pointerId)return;
     gesture.current=null;
-    if(cancel){position(g.initialPosition);setPendingSize(null);return;}
-    if(g.staged&&!compare&&!s.busy&&(g.staged.width!==config.width||g.staged.height!==config.height))s.edit(g.staged);
-    setPendingSize(null);
+    if(!cancel&&!locked&&g.stagedPosition){
+      s.edit({...g.staged,canvasPlacement:{...currentLayout,...g.stagedPosition,zoom:g.box.zoom}});
+    }
+    setPendingSize(null);setPendingPosition(null);
   }
   function keyMove(e:React.KeyboardEvent<HTMLElement>,axis:Gesture['axis']){
     if(e.target!==e.currentTarget)return;
@@ -203,10 +218,10 @@ export function Preview({ studio: s }: { studio: Studio }) {
     const dy=e.key==='ArrowUp'?-delta:e.key==='ArrowDown'?delta:0;
     if(!dx&&!dy)return;
     e.preventDefault();e.stopPropagation();
-    if(axis==='move'){position(centerFor(sceneSize,box,box.x+dx,box.y+dy));return;}
-    if(compare||s.busy)return;
+    if(locked)return;
+    if(axis==='move'){editPlacement({...centerFor(sceneSize,box,box.x+dx,box.y+dy),zoom:box.zoom});return;}
     const next=resizePlacement(sceneSize,sourceSize,box,dx,dy,axis);
-    s.edit({width:next.width,height:next.height});position(next.position);
+    s.edit({width:next.width,height:next.height,canvasPlacement:{...currentLayout,...next.position,zoom:box.zoom}});
   }
   const changeSource=(key:keyof Size,value:number)=>{ if(!compare&&!s.busy)s.edit({[key]:value}); };
   const content = (
@@ -237,14 +252,14 @@ export function Preview({ studio: s }: { studio: Studio }) {
         </div>
       </div>
       <div className="ws-canvas-toolbar">
-        <label>اندازهٔ بوم پیش‌نمایش<select dir="ltr" aria-label="اندازهٔ بوم پیش‌نمایش" value={framePreset} onChange={e=>chooseFrame(e.target.value)}>
+        <label>اندازهٔ بوم پیش‌نمایش<select dir="ltr" aria-label="اندازهٔ بوم پیش‌نمایش" value={framePreset} disabled={locked} onChange={e=>chooseFrame(e.target.value)}>
           {FRAMES.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}<option value="custom">اندازهٔ سفارشی</option>
         </select></label>
         <div className="ws-canvas-tag"><Ratio size={15}/><bdi dir="ltr">{digits(sceneSize.width+' × '+sceneSize.height)}</bdi></div>
       </div>
       {framePreset==='custom'&&<div className="ws-canvas-custom">
-        <Dimension label="عرض بوم پیش‌نمایش" value={sceneSize.width} min={320} max={3840} onCommit={width=>setSceneSize(v=>({...v,width}))}/>
-        <Dimension label="ارتفاع بوم پیش‌نمایش" value={sceneSize.height} min={180} max={3840} onCommit={height=>setSceneSize(v=>({...v,height}))}/>
+        <Dimension label="عرض بوم پیش‌نمایش" value={sceneSize.width} min={320} max={3840} disabled={locked} onCommit={width=>editPlacement({width})}/>
+        <Dimension label="ارتفاع بوم پیش‌نمایش" value={sceneSize.height} min={180} max={3840} disabled={locked} onCommit={height=>editPlacement({height})}/>
       </div>}
       <div className="ws-canvas-surround">
         <div ref={canvas} data-chat={chat} className={'ws-stage ws-screen ws-logical-stage ws-view-' + background}
@@ -255,7 +270,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
             <iframe title="پیش‌نمایش ویجت" src="/widget-engine/?sandbox=demo" ref={frame}
               style={{width:sourceSize.width,height:sourceSize.height,left:0,top:0,transform:'scale('+(displayScale*box.zoom)+')',transformOrigin:'top left',pointerEvents:'none'}}
               onLoad={() => send()}/>
-            <div className="ws-placement-target" tabIndex={0} role="group" aria-label="جابجایی ویجت در بوم" aria-describedby="ws-placement-hint"
+            <div className="ws-placement-target" tabIndex={locked?-1:0} role="group" aria-disabled={locked} aria-label="جابجایی ویجت در بوم" aria-describedby="ws-placement-hint"
               onPointerDown={e=>begin(e,'move')} onPointerMove={move} onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)} onKeyDown={e=>keyMove(e,'move')}>
               <span className="ws-placement-badge" aria-hidden="true"><Move size={12}/></span>
               {!compare&&!s.busy&&(['width','height','both'] as const).map(axis=><button type="button" key={axis} className={'ws-resize-handle ws-resize-'+axis}
@@ -268,14 +283,26 @@ export function Preview({ studio: s }: { studio: Studio }) {
         </div>
       </div>
       <div className="ws-preview-geometry">
-        <div className="ws-geometry-header"><span><Maximize2 size={15}/> اندازهٔ واقعی منبع مرورگر (پیکسل)</span><bdi dir="ltr">{digits(sourceSize.width+' × '+sourceSize.height)}</bdi></div>
+        <div className="ws-geometry-header"><span><Maximize2 size={15}/> ابعاد رندر خود ویجت (پیکسل)</span><bdi dir="ltr">{digits(sourceSize.width+' × '+sourceSize.height)}</bdi></div>
         <div className="ws-geometry-controls">
           <Dimension label="عرض منبع OBS" value={sourceSize.width} min={150} max={3840} disabled={compare||s.busy} onCommit={n=>changeSource('width',n)}/>
           <Dimension label="ارتفاع منبع OBS" value={sourceSize.height} min={100} max={3840} disabled={compare||s.busy} onCommit={n=>changeSource('height',n)}/>
-          <label className="ws-zoom-control">بزرگ‌نمایی روی بوم <output>{digits(Math.round(box.zoom*100))}٪</output><input aria-label="بزرگ‌نمایی روی بوم" type="range" min={minZoom} max={maxZoom} step="any" value={box.zoom} onChange={e=>scale(+e.target.value)}/></label>
-          <button type="button" className="ws-link ws-center-button" onClick={()=>{scale(1);position(center)}}><RotateCcw size={14}/> وسط صحنه</button>
+          <label className="ws-zoom-control">مقیاس جای‌گذاری روی بوم <output>{digits(Math.round(box.zoom*100))}٪</output><input aria-label="بزرگ‌نمایی روی بوم" type="range" min={minZoom} max={maxZoom} step="any" value={box.zoom} disabled={locked} onChange={e=>editPlacement({zoom:+e.target.value})}/></label>
+          <button type="button" className="ws-link ws-center-button" disabled={locked} onClick={()=>editPlacement({zoom:Math.min(1,maxZoom)})}>مقیاس ۱۰۰٪ (تا حد جا شدن)</button>
         </div>
-        <p id="ws-placement-hint">برای جابه‌جایی ویجت آن را بکشید یا با کلیدهای جهت‌دار حرکت دهید؛ دستگیره‌ها ابعاد منبع را تغییر می‌دهند. ابعاد منبع ذخیره می‌شوند، اما اندازهٔ بوم، جابه‌جایی و مقیاس روی بوم فقط شبیه‌سازی جایگاه در OBS هستند.</p>
+        <div className="ws-layout-position">
+          <span>جانمایی سریع <bdi dir="ltr">X: {Math.round(box.x)} / Y: {Math.round(box.y)}</bdi></span>
+          <div className="ws-align-grid" role="group" aria-label="جانمایی سریع">
+            {ALIGNMENTS.map(([h,v,label])=>{
+              const aligned=alignPlacement(sceneSize,box,h,v);
+              const point=placement(sceneSize,sourceSize,box.zoom,aligned);
+              return <button type="button" key={h+v} dir="rtl" disabled={locked}
+                aria-pressed={Math.abs(point.x-box.x)<.5&&Math.abs(point.y-box.y)<.5}
+                onClick={()=>editPlacement({...aligned,zoom:box.zoom})}>{label}</button>;
+            })}
+          </div>
+        </div>
+        <p id="ws-placement-hint">ویجت را بکشید یا با کلیدهای جهت‌دار جابه‌جا کنید؛ دستگیره‌ها ابعاد واقعی خود ویجت را تغییر می‌دهند و مقیاس، اندازهٔ قرارگیری را بدون تغییر ابعاد رندر تنظیم می‌کند. اندازه و جایگاه با «ذخیرهٔ ویجت» ثبت می‌شوند و فقط لینک جدیدِ تمام‌بوم از آن‌ها استفاده می‌کند. لینک قدیمی همان رفتار قبلی را دارد.</p>
       </div>
       <div className="ws-line ws-stage-bar">
         <button
@@ -332,9 +359,9 @@ export function Preview({ studio: s }: { studio: Studio }) {
               ))}
             </select>
           </label>
-          <button className="ws-link" aria-pressed={fitted} onClick={() => {scale(fitted?1:maxZoom);position(center)}}>
+          <button className="ws-link" aria-pressed={fitted} disabled={locked} onClick={() => editPlacement({zoom:fitted?Math.min(1,maxZoom):maxZoom,...center})}>
             {fitted ? <Ratio /> : <Scan />}
-            {fitted ? 'اندازهٔ واقعی' : 'نمای نزدیک'}
+            {fitted ? 'مقیاس واقعی' : 'پرکردن بوم'}
           </button>
         </div>
       </div>

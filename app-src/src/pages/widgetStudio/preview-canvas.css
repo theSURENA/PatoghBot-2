@@ -37,3 +37,19 @@
 .widget-studio #ws-placement-hint{font-size:11px;color:var(--text-muted);line-height:1.8;margin:0}
 @media(max-width:680px){.widget-studio .ws-canvas-surround{padding:7px;--ws-preview-height:min(42dvh,380px)}.widget-studio .ws-preview-geometry{padding:9px}.widget-studio .ws-resize-handle{width:19px;height:19px}.widget-studio .ws-canvas-toolbar{gap:7px}.widget-studio .ws-canvas-tag{font-size:12px;min-height:35px}}
 .widget-studio .ws-logical-stage,.widget-studio .ws-placement-target,.widget-studio .ws-resize-handle{scroll-margin-top:210px}
+.widget-studio .ws-layout-position{display:grid;gap:6px;min-width:0}
+.widget-studio .ws-layout-position>span{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;color:var(--text-secondary);font-size:12px}
+.widget-studio .ws-layout-position bdi{color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.widget-studio .ws-align-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));direction:ltr;gap:5px}
+.widget-studio .ws-align-grid>button{min-width:0;min-height:30px;padding:4px 2px;border:1px solid var(--glass-border);border-radius:7px;background:var(--ob-input);color:var(--text-primary);font-size:11px}
+.widget-studio .ws-align-grid>button[aria-pressed=true],.widget-studio .ws-align-grid>button:hover:not(:disabled){border-color:var(--accent-border);color:var(--accent-ink);background:var(--accent-soft)}
+.widget-studio .ws-align-grid>button:disabled{opacity:.6}
+.widget-studio .ws-output-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:12px}
+.widget-studio .ws-output-choice{display:grid;align-content:start;gap:5px;padding:9px;min-width:0;border:1px solid var(--glass-border);border-radius:12px;background:var(--ob-inner)}
+.widget-studio .ws-output-choice>strong{font-size:13px;color:var(--text-primary)}
+.widget-studio .ws-output-choice>small{font-size:11px;line-height:1.7;color:var(--text-secondary)}
+.widget-studio .ws-output-choice>.ws-link{white-space:normal;justify-content:start;align-items:center;gap:5px;text-align:start;font-size:12px;min-height:35px}
+.widget-studio .ws-output-choice>.ws-link bdi{white-space:nowrap;font-variant-numeric:tabular-nums}
+.widget-studio .ws-output-choice>button:not(.ws-link){margin-top:4px;min-height:39px;padding:6px 8px;white-space:normal;font-size:12px}
+.widget-studio .ws-output-canvas{border-color:var(--accent-border);background:var(--accent-soft)}
+@media(max-width:680px){.widget-studio .ws-output-choices{grid-template-columns:1fr}}

@@ -17,3 +17,8 @@
 .widget-studio .ws-data-jump{white-space:normal;text-align:start;justify-content:flex-start;line-height:1.8}
 .widget-studio .ws-data-group{border-top:1px solid var(--glass-border);padding-top:9px;display:grid;gap:8px;min-width:0}
 .widget-studio .ws-data-group h4{margin:0;color:var(--accent-ink)}
+.widget-studio .ws-social-account{gap:9px}
+.widget-studio .ws-social-account-head{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0}
+.widget-studio .ws-social-account-head>span{font-size:11px}
+.widget-studio .ws-social-order{display:flex;gap:4px;margin-inline-start:auto}
+.widget-studio .ws-social-order>.ws-button{min-height:32px;padding:4px 7px;line-height:1}

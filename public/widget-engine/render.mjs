@@ -1,13 +1,14 @@
+import {canvasViewportBox} from './geometry.mjs';
 import {gradientCss} from './registry.mjs';
 import {beginFlow} from '../widget-flow/motion.mjs';
 import {hasEmotes} from '../widget-gaming/instruments.mjs';
 import {configure} from '../widget-gaming/stage.mjs';
 import {emblem} from '../widget-gaming/graphics.mjs';
 import {setup} from '../widget-gaming/effects.mjs';
-import { artFor, finishFor } from './collection.mjs';
+import { artFor, finishFor, liquidCompatible } from './collection.mjs';
 import {illustrate} from './landscapes.mjs';
 import { cssFontStack, ensureFont, fontWeight } from './fonts.mjs';
-import { digits, isHexColor } from './format.mjs';
+import { digits, isHexColor, alignText } from './format.mjs';
 import { inSeason } from './timers.mjs';
 import { playbackRule } from './catalog.mjs';
 import { createDisplay } from './display.mjs';
@@ -21,6 +22,9 @@ const stage = $('main'),
   sub = $('#sub'),
   custom = $('#custom');
 const demo = location.search === '?sandbox=demo';
+// Existing source URLs retain their scaling and offsets. The opt-in query
+// carries no credentials; the existing private token stays in the fragment.
+const canvasOutput = !demo && new URLSearchParams(location.search).get('canvas')==='1';
 const fixture = {};
 const display = createDisplay(stage, card, $('#copy'), fixture);
 let family,
@@ -64,9 +68,28 @@ function showStatus() {
 function fit() {
   if (!config || stage.hidden) return;
   const { width, height, offsetX, offsetY, textSize } = config;
-  const scale=Math.min(innerWidth/width,innerHeight/height);
-  const offset=(v,n,extent)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(0,(extent/scale-n)/2));
-  stage.style.transform='translate(-50%,-50%) scale('+scale+') translate('+offset(offsetX,width,innerWidth)+'px,'+offset(offsetY,height,innerHeight)+'px)';
+  if(canvasOutput){
+    const box=canvasViewportBox(config.canvasPlacement,{width,height},{width:innerWidth,height:innerHeight});
+    stage.dataset.output='canvas';
+    stage.style.setProperty('--source-width',width+'px');
+    // The editor iframe clips at its own viewport. Match that same clipping
+    // on the positioned live source so shadows/animated children cannot leak.
+    stage.style.overflow='hidden';
+    const badge=$('#test-label');
+    badge.style.left=(box.x+8*box.zoom)+'px';
+    badge.style.top=(box.y+5*box.zoom)+'px';
+    badge.style.transformOrigin='top left';
+    badge.style.transform='scale('+box.zoom+')';
+    stage.style.left=(box.x+box.width/2)+'px';
+    stage.style.top=(box.y+box.height/2)+'px';
+    // Rendering at source dimensions keeps text/vector detail and the same
+    // responsive layout as the editor's tight-size iframe.
+    stage.style.transform='translate(-50%,-50%) scale('+box.zoom+')';
+  }else{
+    const scale=Math.min(innerWidth/width,innerHeight/height);
+    const offset=(v,n,extent)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(0,(extent/scale-n)/2));
+    stage.style.transform='translate(-50%,-50%) scale('+scale+') translate('+offset(offsetX,width,innerWidth)+'px,'+offset(offsetY,height,innerHeight)+'px)';
+  }
   const measuring=isChat()||kind==='W01' && stage.dataset.game;
   if (measuring) stage.dataset.measuring='true';
   // Rolling cards keep text size by evicting older overflow first.
@@ -144,8 +167,11 @@ function paint() {
     reduced,
   );
   if (model.empty && (config.autoHideWhenEmpty || !config.showEmptyState)) stage.hidden = true;
-  $('strong').textContent = model.empty ? model.emptyLabel : model.title;
-  if(stage.dataset.game && isChat() && $('strong').textContent)$('strong').prepend(emblem(stage.dataset.game));
+  const title=card.querySelector('#copy > strong');
+  title.textContent = model.empty ? model.emptyLabel : model.title;
+  title.hidden = isChat() && (config.layout.showTitle===false || !config.title.trim());
+  if(stage.dataset.game && isChat() && !title.hidden && title.textContent)title.prepend(emblem(stage.dataset.game));
+  alignText(title,config,title.textContent);
   $('b').hidden = event?.source !== 'test' || stage.hidden;
   $('#demo-label').hidden = !demo || !sampleVisible || event?.source === 'test';
   if (!(
@@ -155,6 +181,7 @@ function paint() {
   ))
     sub.textContent = model.subtitle;
   if (kind === 'W23' && model.empty) sub.textContent = '';
+  alignText(sub,config,sub.textContent);
   if (box) box.setText(model.subtitle);
   fit();
   if(finish)finish();
@@ -189,11 +216,16 @@ function apply(input, enter) {
   stage.style.justifyContent = { left: 'flex-end', right: 'flex-start' }[c.anchor] || 'center';
   stage.style.alignItems = { top: 'flex-start', bottom: 'flex-end' }[c.anchor] || 'center';
   const glass = c.style === 'glass';
+  const lg=c.decor.liquidGlass, liquid=lg?.enabled&&liquidCompatible(kind,c);
+  stage.dataset.liquid=String(!!liquid);
+  stage.dataset.sheen=String(!!liquid&&!!lg.sheen&&!reduced);
+  if(liquid)for(const [key,value] of Object.entries({edge:lg.edge/100,blur:lg.blur+'px'}))
+    stage.style.setProperty('--liquid-'+key,value);
   const bg = resolve(
     c.bgColor,
     c.mode === 'light' ? '#FFFFFF' : c.style === 'block' ? '#0E0E12' : palette.bg,
   );
-  const alpha =
+  const alpha = liquid ? lg.opacity/100 :
     (reduced && glass) || c.style === 'block' || c.mode === 'light'
       ? 1
       : glass
@@ -258,7 +290,7 @@ function apply(input, enter) {
   title.style.webkitTextFillColor=grad(t.fill)?'transparent':'';
   title.style.textShadow=t.glow && isHexColor(t.glow.color)?'0 0 '+bounded(t.glow.blur,24)+'px '+t.glow.color:'';
   copy.style.backgroundColor=t.textBg?'#0007':'';
-  copy.dir=['ltr','rtl'].includes(layout.direction)?layout.direction:'rtl';
+  copy.dir=['ltr','rtl','auto'].includes(layout.direction)?layout.direction:'rtl';
   const cut=bounded(c.shape.clip,48)+'px';
   card.style.clipPath=!stage.dataset.design && +c.shape.clip>0 ?
     'polygon('+cut+' 0,100% 0,100% calc(100% - '+cut+'),calc(100% - '+cut+') 100%,0 100%,0 '+cut+')':'';
@@ -271,7 +303,7 @@ function apply(input, enter) {
   stage.dataset.flow=String(!reduced && !!c.texture.animated);
   stage.style.setProperty('--flow-time',(5/Math.max(.2,bounded(c.texture.speed,3)))+'s');
   stage.style.setProperty('--grain',(24-3*bounded(c.texture.amount,6))+'px');
-  copy.style.textAlign = ['center','end','start'].includes(t.align)?t.align:'';
+  copy.style.textAlign = ['center','end','start','left','right'].includes(t.align)?t.align:'';
   copy.style.lineHeight = String(Math.max(1, Math.min(2.5,Number(t.lineHeight)||1.5)));
   copy.style.letterSpacing = (Number(t.letterSpacing)||0)+'px';
   copy.style.webkitTextStroke = t.outline?'1px currentColor':'';

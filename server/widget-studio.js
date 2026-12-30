@@ -523,7 +523,14 @@ studio.post('/:kind/save', (req, res) => {
   const row = req.widget;
   let config;
   try {
-    config = settings(row.kind, req.body.config ?? null, true);
+    const incoming=req.body.config??null;
+    // Older open dashboard tabs omit the additive canvas setting. Preserve
+    // the current saved placement unless the client explicitly edits it.
+    const desired=incoming && typeof incoming==='object' && !Array.isArray(incoming) &&
+      !Object.hasOwn(incoming,'canvasPlacement')
+      ? {...incoming,canvasPlacement:settings(row.kind,JSON.parse(row.config)).canvasPlacement}
+      : incoming;
+    config = settings(row.kind, desired, true);
   } catch {
     throw httpError(400, 'مقدار تنظیمات معتبر نیست. متن و اندازه‌ها را بررسی کنید.');
   }

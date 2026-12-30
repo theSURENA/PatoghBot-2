@@ -74,7 +74,9 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
           <input type="number" min={1} max={10000} value={c.layout.bigTip??500}
             onChange={e=>s.edit({layout:{...c.layout,bigTip:Math.min(10000,Math.max(1,+e.target.value))}})}/>
         </label>}
-      {id !== 'W01' && (
+      {['W09','W38'].includes(id)&&<button type="button" className="ws-toggle" role="switch" aria-checked={c.layout.showTitle!==false}
+        onClick={()=>s.edit({layout:{...c.layout,showTitle:c.layout.showTitle===false}})}>نمایش عنوان چت<i/></button>}
+      {id !== 'W01' && (!['W09','W38'].includes(id)||c.layout.showTitle!==false) && (
         <label>
           عنوان روی تصویر
           <input value={c.title} maxLength={64} onChange={(e) => s.edit({ title: e.target.value })} />

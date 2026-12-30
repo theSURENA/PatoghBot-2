@@ -677,7 +677,7 @@ test('manual chat entry layouts show real vertical, mosaic and split geometry an
   assert.deepEqual(errors,[]);
 });
 
-test('logical widget preview canvas keeps the full source in bounds and saves real OBS dimensions', {timeout:65000}, async t=>{
+test('logical widget preview canvas keeps the full source in bounds and saves real OBS dimensions', {timeout:100000}, async t=>{
   const name='GeometryFixture';
   const id=db.prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)').run(name,name,Date.now()).lastInsertRowid;
   const app=express();
@@ -772,11 +772,62 @@ test('logical widget preview canvas keeps the full source in bounds and saves re
   await live.goto(link);await live.locator('strong').waitFor();
   const readBox=()=>({width:document.querySelector('main').style.width,height:document.querySelector('main').style.height,transform:document.querySelector('main').style.transform});
   assert.deepEqual(await live.evaluate(readBox),await preview.locator('html').evaluate(readBox));
+  assert.equal(saved.config.canvasPlacement.width,1440);assert.equal(saved.config.canvasPlacement.height,900);
+  const directPosition=await live.locator('main').evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]});
   await page.reload();await width.waitFor();assert.equal(+await width.inputValue(),finalWidth);assert.equal(+await height.inputValue(),finalHeight);
-  await page.setViewportSize({width:390,height:844});await checkFrame(1920,1080);
+  await checkFrame(1440,900);
+  const full=await browser.newPage({viewport:{width:1920,height:1080},reducedMotion:'reduce'});full.setDefaultTimeout(7500);
+  await full.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  let canvasLink='';
+  async function verifyPlaced(w,h,alignment){
+    await preset.selectOption(w+'x'+h);await checkFrame(w,h);
+    await studio.getByRole('group',{name:'جانمایی سریع'}).getByRole('button',{name:alignment,exact:true}).click();
+    await checkFrame(w,h);
+    const expected=await sourceBox.evaluate(el=>[+el.dataset.x,+el.dataset.y,+el.dataset.width,+el.dataset.height]);
+    const oldRevision=(await apiRead()).revision;
+    await button('ذخیرهٔ ویجت').click();await studio.getByText('ذخیره‌شده روی سرور',{exact:true}).waitFor();
+    const record=await apiRead();assert.ok(record.revision>oldRevision);
+    assert.equal(record.config.canvasPlacement.width,w);assert.equal(record.config.canvasPlacement.height,h);
+    await button('کپی لینک تمام‌بوم').click();
+    await page.waitForFunction(()=>navigator.clipboard.readText().then(x=>x.includes('/widget-engine/?canvas=1#')));
+    const copied=await page.evaluate(()=>navigator.clipboard.readText());
+    assert.equal(copied.replace('?canvas=1',''),link);
+    if(canvasLink)assert.equal(copied,canvasLink);else canvasLink=copied;
+    await full.setViewportSize({width:w,height:h});await full.goto(canvasLink);
+    const real=full.locator('main[data-output="canvas"]');await real.waitFor();
+    await full.waitForFunction(({expected})=>{
+      const r=document.querySelector('main[data-output="canvas"]')?.getBoundingClientRect();
+      return r&&[r.x,r.y,r.width,r.height].every((x,i)=>Math.abs(x-expected[i])<1.1);
+    },{expected});
+    const rendered=await real.evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]});
+    for(let i=0;i<4;i++)assert.ok(Math.abs(rendered[i]-expected[i])<1.1,[rendered,expected]);
+    // Text/card scale and geometry also match the logical editor iframe,
+    // not a responsive redesign based on the full browser viewport.
+    await full.evaluate(()=>document.fonts.ready);await preview.locator('html').evaluate(()=>document.fonts.ready);
+    const zoom=await sourceBox.evaluate(el=>+el.dataset.zoom);
+    const inner=await preview.locator('#card').evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]});
+    const actual=await full.locator('#card').evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]});
+    assert.ok(actual.every((value,i)=>Math.abs(value-(inner[i]*zoom+(i<2?expected[i]:0)))<2),JSON.stringify({actual,inner,zoom,expected}));
+    if(alignment==='بالا چپ')assert.ok(expected[0]<.01&&expected[1]<.01);
+    if(alignment==='پایین راست')assert.ok(Math.abs(expected[0]+expected[2]-w)<.01&&Math.abs(expected[1]+expected[3]-h)<.01);
+    await page.reload();await checkFrame(w,h);
+    const reopened=await sourceBox.evaluate(el=>[+el.dataset.x,+el.dataset.y,+el.dataset.width,+el.dataset.height]);
+    assert.deepEqual(reopened,expected);
+  }
+  await verifyPlaced(1920,1080,'بالا چپ');
+  await verifyPlaced(1080,1920,'پایین راست');
+  assert.deepEqual(await live.locator('main').evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}),directPosition);
+  // A stale client from before this feature must not reset the placement when
+  // it changes unrelated settings in its old config shape.
+  const current=await apiRead(),oldConfig={...current.config};delete oldConfig.canvasPlacement;
+  const oldSave=await page.context().request.post(origin+'/api/widget-studio/W00/save',{data:{revision:current.revision,config:oldConfig},headers:{'X-Patogh-Widget':'1'}});
+  assert.equal(oldSave.status(),200);
+  assert.deepEqual((await apiRead()).config.canvasPlacement,current.config.canvasPlacement);
+  await full.close();await live.close();await page.reload();await checkFrame(1080,1920);
+  await page.setViewportSize({width:390,height:844});await checkFrame(1080,1920);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
-  await button('تمام‌صفحه').click();await page.getByRole('dialog',{name:'پیش‌نمایش بزرگ'}).waitFor();await checkFrame(1920,1080);
-  await button('خروج از تمام‌صفحه').click();await checkFrame(1920,1080);
+  await button('تمام‌صفحه').click();await page.getByRole('dialog',{name:'پیش‌نمایش بزرگ'}).waitFor();await checkFrame(1080,1920);
+  await button('خروج از تمام‌صفحه').click();await checkFrame(1080,1920);
 });
 
 test('curated samples load only for local preview and show realistic synthetic chat, alerts and song metadata', {timeout:35000}, async t=>{
@@ -846,7 +897,7 @@ test('curated samples load only for local preview and show realistic synthetic c
   assert.deepEqual(errors,[]);
 });
 
-test('catalog hover/focus/touch cycles saved-theme geometry locally, with one active sample and immediate resets',{timeout:90000},async t=>{
+test('complete catalog auto-cycles real samples gently, keeps explicit play and saves only original theme',{timeout:150000},async t=>{
   const slug='FixtureFlowGallery',id=db.prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)').run(slug,slug,Date.now()).lastInsertRowid;
   const app=express();app.get('/widget-engine/sandbox.html',require('../server/widget-sandbox'));app.use(express.static('public'));app.use(express.json({limit:'128kb'}));
   app.use('/api/widget-source',require('../server/widget-studio').source);
@@ -872,88 +923,143 @@ test('catalog hover/focus/touch cycles saved-theme geometry locally, with one ac
     const grid=page.locator('.wh-theme-grid');await grid.locator('.wh-card').first().waitFor();
     return grid;
   }
+  const {collectionFor}=await import('../app-src/src/pages/widgetStudio/design/themes.mjs');
   const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'no-preference'});
   const grid=await open(page,'W09');
-  const card=grid.locator('article').first(),second=grid.locator('article').nth(1);
-  const canvas=card.locator('.wh-canvas'),sample=card.frameLocator('iframe');
+  const card=grid.locator('article').first(),canvas=card.locator('.wh-canvas'),sample=card.frameLocator('iframe');
+  assert.equal(await grid.locator('article').count(),collectionFor('W09').length);
+  assert.equal(await page.getByRole('button',{name:'پیشنهادی',exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:/نمایش همه|مشاهدهٔ همهٔ تم‌های/}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'همهٔ تم‌ها',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await grid.locator('iframe').count()<await grid.locator('article').count(),true);
   await card.locator('iframe').waitFor();
+  // Deliberately park the mouse outside the catalogue. Automatic animation
+  // must occur without hover or keyboard focus and use actual renderer flows.
   await page.mouse.move(2,2);
-  await card.scrollIntoViewIfNeeded();
-  // A deliberate hover must start even during the scroll quiet interval, and
-  // a late scroll event while the pointer is over the same card cannot abort it.
-  await page.evaluate(()=>window.dispatchEvent(new Event('scroll')));
-  await card.locator('.wh-card').hover();
-  await page.evaluate(()=>window.dispatchEvent(new Event('scroll')));
+  await page.evaluate(()=>{
+    const grid=document.querySelector('.wh-theme-grid');
+    const ids=[...grid.querySelectorAll('.wh-canvas[data-in-view=true][data-variant-count]')]
+      .filter(el=>Number(el.dataset.variantCount)>1).map(el=>el.closest('article').dataset.previewTheme);
+    window.autoProof={ids,seen:new Set(),max:0};
+    const record=()=>{
+      const state=window.autoProof;
+      state.max=Math.max(state.max,grid.querySelectorAll('iframe[data-auto-running=true]').length);
+      for(const el of grid.querySelectorAll('.wh-canvas[data-in-view=true]'))
+        if(el.dataset.variant!=='theme')state.seen.add(el.closest('article').dataset.previewTheme);
+    };
+    record();new MutationObserver(record).observe(grid,{attributes:true,subtree:true,attributeFilter:['data-variant','data-auto-running','data-in-view']});
+  });
+  await page.waitForFunction(()=>{
+    for(const canvas of document.querySelectorAll('.wh-theme-grid .wh-canvas[data-variant]:not([data-variant=theme])')){
+      const main=canvas.querySelector('iframe')?.contentDocument?.querySelector('main');
+      if(main?.dataset.chatFlow===canvas.dataset.variant&&main.querySelector('.chat-line'))return true;
+    }
+    return false;
+  });
+  await page.waitForFunction(()=>window.autoProof.ids.length>=2&&window.autoProof.ids.every(id=>window.autoProof.seen.has(id)),{},{timeout:30000});
+  assert.equal(await page.evaluate(()=>window.autoProof.max),1);
+  assert.equal(await grid.locator('iframe[data-running=true]').count(),0);
+  await featureShot(page,'patogh-widget-catalog');
+  // Explicit keyboard button play overrides its own auto phase rather than
+  // selecting/saving the theme; other previews stay bounded and independent.
+  const play=card.getByRole('button',{name:/پخش نمونهٔ/});
+  await play.focus();await page.keyboard.press('Enter');
   await card.locator('iframe[data-running=true]').waitFor();
   await card.locator('.wh-canvas[data-variant=stack]').waitFor();
-  await sample.locator('main[data-chat-flow=stack] .chat-line[data-arrived]').first().waitFor({timeout:20000});
-  assert.equal(await canvas.locator('.wh-variant-label>span').textContent(),'عمودی');
-  await featureShot(page,'patogh-widget-catalog');
+  await sample.locator('main[data-chat-flow=stack] .chat-line').first().waitFor();
   const design=await sample.locator('main').getAttribute('data-design');
   await card.locator('.wh-canvas[data-variant=strip]').waitFor();
   await sample.locator('main[data-chat-flow=strip] .chat-line').first().waitFor();
-  await featureShot(page,'patogh-widget-horizontal');
   assert.equal(await sample.locator('main').getAttribute('data-design'),design);
+  assert.equal(await card.locator('iframe[data-auto-running=true]').count(),0);
   assert.equal(await grid.locator('iframe[data-running=true]').count(),1);
-  await second.locator('.wh-card').hover();
-  await second.locator('iframe[data-running=true]').waitFor();
-  await card.locator('.wh-canvas[data-variant=theme]').waitFor();
-  assert.equal(await grid.locator('iframe[data-running=true]').count(),1);
-  await page.mouse.move(2,2);
-  await grid.locator('iframe[data-running=true]').waitFor({state:'detached'});
-  await page.waitForTimeout(2000);
-  assert.equal(await second.locator('.wh-canvas').getAttribute('data-variant'),'theme');
-  // Keyboard focus triggers the same carousel; focus outside resets it.
-  await page.keyboard.press('Tab');
-  await card.locator('.wh-card').focus();
-  await card.locator('iframe[data-running=true]').waitFor();
-  await card.locator('.wh-canvas[data-variant=stack]').waitFor();
-  await page.locator('.wh-search input').focus();
-  await grid.locator('iframe[data-running=true]').waitFor({state:'detached'});
-  // Scroll the active card fully out of the viewport: no background loop.
-  await card.locator('.wh-card').hover();
-  await card.locator('iframe[data-running=true]').waitFor();
+  assert.ok(await grid.locator('iframe[data-auto-running=true]').count()<=1);
+  await featureShot(page,'patogh-widget-horizontal');
+  // Offscreen cards unmount and stop even though all theme shells exist.
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
-  await grid.locator('iframe[data-running=true]').waitFor({state:'detached'});
+  await card.locator('iframe').waitFor({state:'detached'});
+  assert.equal(await grid.locator('article').count(),collectionFor('W09').length);
   await card.scrollIntoViewIfNeeded();
-  await page.mouse.move(2,2);
-  await page.waitForTimeout(350);
-  // System preference changes cancel animation; manual clicks still provide
-  // different static layouts (without running a carousel).
-  await card.locator('.wh-card').hover();
-  await card.locator('iframe[data-running=true]').waitFor();
+  await card.locator('iframe').waitFor();
+  // Reduced motion makes every auto sample static; explicit button still
+  // advances actual layout one click at a time.
   await page.emulateMedia({reducedMotion:'reduce'});
-  await grid.locator('iframe[data-running=true]').waitFor({state:'detached'});
+  await grid.locator('iframe[data-auto-running=true]').waitFor({state:'detached'});
   await card.locator('.wh-canvas[data-variant=theme]').waitFor();
-  const play=card.getByRole('button',{name:/پخش نمونهٔ/});
+  await page.waitForTimeout(1800);
+  assert.equal(await grid.locator('iframe[data-running=true],iframe[data-auto-running=true]').count(),0);
   await play.click();
   await card.locator('.wh-canvas[data-variant=stack]').waitFor();
   await sample.locator('main.static[data-chat-flow=stack] .chat-line').first().waitFor();
-  assert.equal(await grid.locator('iframe[data-running=true]').count(),0);
   await play.click();
   await card.locator('.wh-canvas[data-variant=strip]').waitFor();
   await sample.locator('main.static[data-chat-flow=strip] .chat-line').first().waitFor();
+  // Category and search still operate on the full catalog including archive.
+  await page.getByRole('button',{name:'آرشیو',exact:true}).click();
+  assert.equal(await grid.locator('article').count(),collectionFor('W09').filter(t=>t.group==='پالت‌های قدیمی').length);
+  await page.getByRole('button',{name:'همهٔ تم‌ها',exact:true}).click();
+  await page.locator('.wh-search input').fill('art-game-clutch');
+  assert.equal(await grid.locator('.wh-card[data-theme="art-game-clutch"]').count(),1);
+  assert.deepEqual(writes,[]);
+  await page.close();
+
+  // Auto progress and event variation are actual synthetic renderer outputs,
+  // not label swaps. New tabs are closed before starting the next observed UI.
+  const goalPage=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'no-preference'});
+  const goals=await open(goalPage,'W05');
+  assert.equal(await goals.locator('article').count(),collectionFor('W05').length);
+  await goalPage.mouse.move(2,2);
+  await goalPage.waitForFunction(()=>{
+    for(const el of document.querySelectorAll('.wh-theme-grid .wh-canvas[data-variant=end]')){
+      const main=el.querySelector('iframe')?.contentDocument?.querySelector('main');
+      if(main?.dataset.completed==='true')return true;
+    }
+    return false;
+  },{},{timeout:30000});
+  assert.ok(await goals.locator('iframe[data-auto-running=true]').count()<=1);
+  await goalPage.close();
+
+  const alertPage=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'no-preference'});
+  const alerts=await open(alertPage,'W01');
+  assert.equal(await alerts.locator('article').count(),collectionFor('W01').length);
+  await alertPage.mouse.move(2,2);
+  await alertPage.waitForFunction(()=>{
+    const pattern={follow:/دنبال/,sub:/ساب/,raid:/آمد/,gift:/هدیه/};
+    for(const el of document.querySelectorAll('.wh-theme-grid .wh-canvas[data-variant]')){
+      const re=pattern[el.dataset.variant];
+      const title=el.querySelector('iframe')?.contentDocument?.querySelector('main strong')?.textContent;
+      if(re?.test(title||''))return true;
+    }
+    return false;
+  },{},{timeout:30000});
+  await alertPage.close();
+
+  const pollPage=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'no-preference'});
+  await open(pollPage,'W19');
+  await pollPage.mouse.move(2,2);
+  await pollPage.waitForFunction(()=>{
+    for(const el of document.querySelectorAll('.wh-theme-grid .wh-canvas[data-variant=end]')){
+      if(el.querySelector('iframe')?.contentDocument?.querySelector('#sub')?.textContent.includes('پایان رأی‌گیری'))return true;
+    }
+    return false;
+  },{},{timeout:30000});
+  await pollPage.close();
   assert.deepEqual(writes,[]);
 
   const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
   const mGrid=await open(mobile,'W38',true),mCard=mGrid.locator('article').first();
   const mPlay=mCard.getByRole('button',{name:/پخش نمونهٔ/});
+  assert.equal(await mGrid.locator('article').count(),collectionFor('W38').length);
   await mPlay.tap();await mCard.locator('iframe[data-running=true]').waitFor();
-  // A touch scroll used to arrive just after the play handler and cancel the
-  // new manual preview. It must continue while its canvas is still visible.
   await mobile.evaluate(()=>window.dispatchEvent(new Event('scroll')));
-  await mCard.locator('iframe[data-running=true]').waitFor();
   await mCard.locator('.wh-canvas[data-variant=stack]').waitFor();
   await mCard.frameLocator('iframe').locator('main[data-chat-flow=stack] .chat-line').first().waitFor();
   assert.equal(await mGrid.locator('iframe[data-running=true]').count(),1);
   assert.ok(await mGrid.locator('iframe').count()<await mGrid.locator('article').count(),'offscreen catalog frames must not mount');
   assert.equal(await mobile.locator('.ws-screen').count(),0,'preview button does not open editor');
-  await mPlay.tap();
-  await mGrid.locator('iframe[data-running=true]').waitFor({state:'detached'});
-  await mCard.locator('.wh-canvas[data-variant=theme]').waitFor();
+  await mPlay.tap();await mGrid.locator('iframe[data-running=true]').waitFor({state:'detached'});
   assert.deepEqual(writes,[]);
-  // Selection remains separate and preserves the theme, not the temporary
-  // preview flow. Opening the real editor is the first allowed source write.
+  // Auto variants must never affect the chosen theme/config or the OBS link.
   const theme=await mCard.locator('.wh-card').getAttribute('data-theme');
   await mCard.locator('.wh-card').tap();
   await mobile.locator('.ws-screen iframe').waitFor();
@@ -1033,3 +1139,175 @@ test('widget Data tab saves real chat badge preferences and renders live and pre
 
 require("./widget-font-browser.cjs");
 require("./gradient-browser.cjs");
+
+test('liquid glass is an independent appearance finish saved to the actual source', {timeout:65000}, async t=>{
+  const name='LiquidFixture';
+  const id=db.prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)').run(name,name,Date.now()).lastInsertRowid;
+  const app=express();
+  app.get('/widget-engine/sandbox.html',require('../server/widget-sandbox'));
+  app.use(express.static('public'));
+  app.use(express.json({limit:'128kb'}));
+  app.use('/api/widget-source',require('../server/widget-studio').source);
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/widget-studio'))return next();
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug:name},account_connected:true,settings:{bot_mod_status:'verified'}});
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  app.use((err,req,res,next)=>res.status(err.httpStatus||err.status||500).json({message:'خطای آزمون'}));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'reduce'});page.setDefaultTimeout(10000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const studio=page.locator('.widget-studio');
+  await page.goto(origin+'/app/#/widgets?source=W00');
+  const preview=studio.frameLocator('.ws-screen iframe');
+  await preview.locator('strong').waitFor();
+  await studio.getByRole('tab',{name:'ظاهر',exact:true}).click();
+  const on=studio.getByRole('button',{name:/لیکویید گلس/});
+  const read=async()=>await (await page.context().request.get(origin+'/api/widget-studio/W00')).json();
+  const original=(await read()).config;
+  assert.equal(await on.getAttribute('aria-pressed'),'false');
+  await on.click();
+  await preview.locator('main[data-liquid=true] #liquid-surface').waitFor();
+  const range=studio.getByLabel('غلظت شیشه',{exact:true});
+  await range.fill('88');
+  const edge=studio.getByLabel('درخشش لبهٔ شیشه',{exact:true});
+  await edge.fill('65');
+  await studio.getByRole('button',{name:'انعکاس کوتاه هنگام ورود',exact:true}).click();
+  const inspected=async(frame)=>await frame.locator('#card').evaluate(card=>{
+    const stage=card.closest('main'),glass=card.querySelector('#liquid-surface');
+    const c=getComputedStyle(card),g=getComputedStyle(glass);
+    return {radius:c.borderRadius,clip:c.clipPath,surface:stage.style.getPropertyValue('--surface'),
+      edge:stage.style.getPropertyValue('--liquid-edge'),active:stage.dataset.liquid,
+      sheen:stage.dataset.sheen,background:g.backgroundImage,blur:c.backdropFilter,animation:g.animationName};
+  });
+  await preview.locator('main[data-liquid=true]').waitFor();
+  let p=await inspected(preview);
+  assert.equal(p.edge,'0.65');assert.equal(p.surface.slice(-2),'e0');assert.equal(p.sheen,'false');
+  assert.match(p.background,/radial-gradient/);assert.equal(p.animation,'none');
+  await featureShot(page,'widget-liquid-glass-editor');
+  await studio.getByRole('button',{name:'ذخیرهٔ ویجت',exact:true}).click();
+  await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+  const saved=(await read()).config;
+  assert.deepEqual(saved.decor.liquidGlass,{enabled:true,opacity:88,edge:65,blur:6,sheen:true});
+  for(const key of ['theme','skin','style','shape','frame','animation','layout','textColor','bgColor'])assert.deepEqual(saved[key],original[key],key);
+  const link=await page.request.post(origin+'/api/widget-studio/W00/link',{headers:{'X-Patogh-Widget':'1'},data:{}});
+  assert.ok(link.ok());const {url}=await link.json();
+  const source=await browser.newPage({viewport:{width:640,height:240},reducedMotion:'reduce'});
+  source.on('pageerror',e=>errors.push(e.message));
+  await source.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await source.goto(new URL(url,origin).href,{waitUntil:'domcontentloaded'});
+  await source.locator('main[data-liquid=true] #liquid-surface').waitFor();
+  assert.deepEqual(await inspected(source),p);
+  // The same source remains transparent and has visible optical treatment over
+  // light, dark and busy synthetic backgrounds without sampling external OBS layers.
+  for(const [name,bg] of [['dark','#10151f'],['light','#f8f8f8'],['busy','repeating-linear-gradient(45deg,#2a596f 0 12px,#f0cea5 12px 24px)']]){
+    await source.locator('html').evaluate((html,bg)=>{html.style.minHeight='100vh';html.style.background=bg},bg);
+    assert.equal((await inspected(source)).edge,'0.65');
+    if(name==='busy')assert.match(await source.locator('html').evaluate(e=>getComputedStyle(e).backgroundImage),/repeating-linear-gradient/);
+    await featureShot(source,'widget-liquid-glass-'+name);
+  }
+  await source.reload();await source.locator('main[data-liquid=true] #liquid-surface').waitFor();
+  assert.deepEqual(await inspected(source),p);
+  await page.reload();await studio.getByRole('tab',{name:'ظاهر',exact:true}).click();
+  assert.equal(await on.getAttribute('aria-pressed'),'true');
+  assert.equal(await range.inputValue(),'88');
+  await on.click();await preview.locator('main[data-liquid=false]').waitFor();
+  await studio.getByRole('button',{name:'ذخیرهٔ ویجت',exact:true}).click();
+  await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+  await source.reload();await source.locator('main[data-liquid=false]').waitFor();
+  assert.equal(await source.locator('#liquid-surface').isVisible(),false);
+  assert.deepEqual(errors,[]);
+});
+
+test('social W46 widget switches static, simultaneous and rotating accounts in actual saved OBS source', {timeout:75000},async t=>{
+  const id=db.prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)').run('SocialFixture','SocialFixture',Date.now()).lastInsertRowid;
+  const app=express();
+  app.get('/widget-engine/sandbox.html',require('../server/widget-sandbox'));
+  app.use(express.static('public'));
+  app.use(express.json({limit:'128kb'}));
+  app.use('/api/widget-source',require('../server/widget-studio').source);
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/widget-studio'))return next();
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug:'SocialFixture'},account_connected:true,settings:{bot_mod_status:'verified'}});
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  app.use((err,req,res,next)=>res.status(err.httpStatus||err.status||500).json({message:'خطای آزمون'}));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'});page.setDefaultTimeout(10000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const studio=page.locator('.widget-studio'),button=name=>studio.getByRole('button',{name,exact:true});
+  const apiRead=async()=>await (await page.context().request.get(origin+'/api/widget-studio/W46')).json();
+  const save=async()=>{await button('ذخیرهٔ تغییرات').click();await studio.getByText('ذخیره‌شده روی سرور',{exact:true}).waitFor()};
+  await page.goto(origin+'/app/#/widgets?source=W46');await studio.getByRole('tab',{name:'داده',exact:true}).click();
+  const preview=studio.frameLocator('.ws-screen iframe');
+  await preview.locator('.social-row').waitFor();
+  assert.match(await preview.locator('.social-row').innerText(),/نمونه/);
+  // No sample is sent to the real source before an account is explicitly saved.
+  let link=await page.request.post(origin+'/api/widget-studio/W46/link',{headers:{'X-Patogh-Widget':'1'},data:{}});
+  assert.ok(link.ok());const {url}=await link.json();
+  const source=await browser.newPage({viewport:{width:720,height:240},reducedMotion:'reduce'});
+  source.on('pageerror',e=>errors.push(e.message));
+  await source.goto(new URL(url,origin).href,{waitUntil:'domcontentloaded'});
+  await source.locator('main').waitFor({state:'hidden'});
+  assert.equal(await source.locator('.social-row').count(),0);
+  for(let i=1;i<=2;i++)await button('افزودن حساب اجتماعی').click();
+  await studio.getByLabel('نام کاربری حساب 1',{exact:true}).fill('@fixture_only');
+  await studio.getByLabel('نام نمایشی حساب 1',{exact:true}).fill('کانال نمونه');
+  await studio.getByLabel('پلتفرم حساب 2',{exact:true}).selectOption('telegram');
+  await studio.getByLabel('نام کاربری حساب 2',{exact:true}).fill('@fixture_group');
+  await studio.getByLabel('نام نمایشی حساب 2',{exact:true}).fill('گروه نمونه');
+  await button('هم‌زمان').click();
+  await preview.locator('.social-handle').filter({hasText:'@fixture_only'}).waitFor();
+  await preview.locator('.social-handle').filter({hasText:'@fixture_group'}).waitFor();
+  assert.equal(await preview.locator('.social-row').count(),2);
+  if(process.env.PB_FEATURE_SHOTS)await page.screenshot({path:process.env.PB_FEATURE_SHOTS+'/patogh-social-widget.png'});
+  await save();
+  await source.locator('.social-handle').filter({hasText:'@fixture_only'}).waitFor();
+  await source.locator('.social-handle').filter({hasText:'@fixture_group'}).waitFor();
+  assert.equal(await source.locator('.social-row').count(),2);
+  const persisted=await apiRead();
+  assert.equal(persisted.config.options.socialMode,'هم‌زمان');
+  assert.equal(persisted.config.options.socialAccounts[1].platform,'telegram');
+  await page.reload();await studio.getByRole('tab',{name:'داده',exact:true}).click();
+  assert.equal(await studio.getByLabel('نام کاربری حساب 2',{exact:true}).inputValue(),'@fixture_group');
+  await button('انتقال حساب 2 به بالا').click();
+  await button('تکی').click();
+  await preview.locator('.social-handle').filter({hasText:'@fixture_group'}).waitFor();
+  await save();
+  await source.locator('.social-handle').filter({hasText:'@fixture_only'}).waitFor({state:'detached'});
+  assert.equal(await source.locator('.social-handle').innerText(),'@fixture_group');
+  await button('چرخشی').click();
+  await studio.getByLabel('فاصلهٔ تغییر حساب').fill('2');
+  await studio.getByLabel('حرکت بین حساب‌ها').selectOption('لغزش');
+  await save();
+  await source.locator('.social-handle').filter({hasText:'@fixture_only'}).waitFor();
+  await source.locator('.social-handle').filter({hasText:'@fixture_group'}).waitFor();
+  assert.equal(await source.locator('.social-list').getAttribute('data-transition'),'بدون حرکت');
+  await studio.getByRole('switch',{name:'نمایش نشان پلتفرم',exact:true}).click();
+  await save();await source.locator('.social-icon').waitFor({state:'detached'});
+  await studio.getByLabel('پلتفرم حساب 1',{exact:true}).selectOption('platform');
+  await studio.getByRole('switch',{name:'نمایش نشان پلتفرم',exact:true}).click();
+  await button('تکی').click();await save();
+  const kick=source.locator('.social-row[data-platform=platform] img.social-brand');
+  await kick.waitFor();assert.equal(await kick.getAttribute('src'),'/img/brand/kick-logo.svg');
+  await kick.evaluate(img=>img.decode());
+  assert.ok(await kick.evaluate(img=>img.naturalWidth>0&&Math.abs(img.naturalWidth/img.naturalHeight-3)<.1));
+  await studio.getByRole('button',{name:'بازگشت به کتابخانه',exact:true}).click();
+  await page.locator('[data-widget=W46]').click();
+  const first=page.locator('.wh-theme-grid article').first();
+  await first.locator('iframe').waitFor();
+  await first.getByRole('button',{name:/پخش نمونهٔ/}).click();
+  await first.locator('.wh-canvas[data-variant=social-group]').waitFor({timeout:15000});
+  await first.frameLocator('iframe').locator('.social-list[data-mode="هم‌زمان"]').waitFor();
+  assert.deepEqual(errors,[]);
+});

@@ -48,6 +48,7 @@ import { AppearancePanel } from './AppearancePanel';
 import { Scene } from './Scene';
 import './studio.css';
 import { Preview, supportsQuickSetup } from './Stage';
+import { canvasPlacement } from './previewGeometry.mjs';
 import { QuickSetup } from './QuickSetup';
 
 import { AmberButton, GlassButton, SegmentedTabs, StatusBadge } from '../../components/ui/GlassPrimitives';
@@ -487,8 +488,9 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
     state = s.status;
   const num = (value: number) => digits(value, c.numerals);
   const date = (at: number) => formatDateTime(at, c.numerals, c.timeZone);
-  const dimensions = (config: Config) => config.width + ' × ' + config.height;
+  const dimensions = (config: Pick<Config,'width'|'height'>) => config.width + ' × ' + config.height;
   const active = s.document?.config || defaults;
+  const activeCanvas=canvasPlacement(active.canvasPlacement);
   const connection = s.offline
     ? 'ارتباط با سرور قطع است'
     : state?.connected
@@ -497,6 +499,11 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
         ? 'قطع'
         : 'در انتظار اتصال';
   const actionBlocked = s.busy || !!s.conflict || (!s.dirty && s.saved);
+  const linkBlocked=s.demo || s.dirty || s.busy || !!s.conflict;
+  async function copyDimensions(value:string){
+    try {await navigator.clipboard.writeText(value);showToast('ابعاد کپی شد.','success');}
+    catch {showToast('کپی نشد. ابعاد را دستی وارد کنید.','error');}
+  }
   const installActions = (
     <div className="pb-toolbar ws-heading">
       <div className="ws-actions">
@@ -576,48 +583,39 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
                   {connection}
                 </StatusBadge>
               </div>
-              <div className="ws-line">
-                <button
-                  className="ws-link"
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(dimensions(active));
-                      showToast('ابعاد کپی شد.', 'success');
-                    } catch {
-                      showToast('کپی نشد. ابعاد را دستی وارد کنید.', 'error');
-                    }
-                  }}
-                >
-                  <Monitor />
-                  ابعاد پیشنهادی <bdi dir="ltr">{digits(dimensions(active), c.numerals)}</bdi>
-                  <Copy />
-                </button>
-                <button className="ws-link" disabled={s.demo} onClick={() => setDialog('rotate')}>
-                  <RefreshCw />
-                  چرخش لینک
-                </button>
-              </div>
-              <div className="ws-actions">
-                <AmberButton
-                  className="flex-1"
-                  disabled={s.demo || s.dirty || s.busy || !!s.conflict}
-                  onClick={() => s.copy()}
-                >
-                  <Copy />
-                  کپی لینک خصوصی
-                </AmberButton>
-                {tab !== 3 && (
-                  <GlassButton className="flex-1" disabled={!s.canTest} onClick={s.test}>
-                    <Radio />
-                    تست روی استریم
+              <div className="ws-output-choices">
+                <div className="ws-output-choice">
+                  <strong>ویجت مستقیم</strong><small>سازگار با لینک و منابع قبلی؛ جایگاه را در OBS تنظیم کنید.</small>
+                  <button className="ws-link" onClick={()=>copyDimensions(dimensions(active))}>
+                    <Monitor /> ابعاد ویجت <bdi dir="ltr">{digits(dimensions(active),c.numerals)}</bdi><Copy />
+                  </button>
+                  <GlassButton disabled={linkBlocked} onClick={()=>s.copy()}>
+                    <Copy/> کپی لینک خصوصی
                   </GlassButton>
-                )}
+                </div>
+                <div className="ws-output-choice ws-output-canvas">
+                  <strong>تمام‌بوم · همان جایگاه پیش‌نمایش</strong><small>منبع مرورگر به اندازهٔ بوم؛ مکان و مقیاس ذخیره‌شده خودکار اعمال می‌شود.</small>
+                  <button className="ws-link" onClick={()=>copyDimensions(dimensions(activeCanvas))}>
+                    <Monitor /> ابعاد بوم OBS <bdi dir="ltr">{digits(dimensions(activeCanvas),c.numerals)}</bdi><Copy />
+                  </button>
+                  <AmberButton disabled={linkBlocked} onClick={()=>s.copy(false,false,true)}>
+                    <Copy/> کپی لینک تمام‌بوم
+                  </AmberButton>
+                </div>
               </div>
               <p>
                 {s.dirty
-                  ? 'اول تغییرات را ذخیره کن تا خروجی با پیش‌نمایش یکی باشد.'
-                  : 'در OBS از بخش Sources روی + بزن، Browser را انتخاب کن و لینک را در URL بگذار. لینک را فقط در نرم‌افزار پخش استفاده کن.'}
+                  ? 'اول تغییرات را ذخیره کن تا ابعاد و جایگاه خروجی تمام‌بوم با پیش‌نمایش یکی باشد.'
+                  : 'فقط یکی از دو لینک را روی استریم اضافه کن. برای تمام‌بوم، عرض و ارتفاع منبع مرورگر را دقیقاً برابر ابعاد بوم بگذار، Transform را Reset کن و منبع را در X:0 و Y:0 قرار بده.'}
               </p>
+              <div className="ws-actions">
+                <button className="ws-link" disabled={s.demo||s.busy} onClick={()=>setDialog('rotate')}>
+                  <RefreshCw /> چرخش لینک
+                </button>
+                {tab!==3&&<GlassButton className="flex-1" disabled={!s.canTest} onClick={s.test}>
+                  <Radio /> تست روی استریم
+                </GlassButton>}
+              </div>
               {s.document?.hasLink && !s.document.copyable && (
                 <p>کپی دوباره در این سرور ممکن نیست. لینک را در منبع مرورگر نگه دارید.</p>
               )}
@@ -746,8 +744,12 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
           <h4>نصب در Meld Studio</h4>
           <p>یک لایهٔ Browser اضافه کنید و لینک را در کادر نشانی بگذارید.</p>
           <p>
-            عرض را {num(active.width)} و ارتفاع را {num(active.height)} بگذارید. مقیاس را با تبدیل منبع تغییر
-            دهید تا نوشته‌ها تار نشوند.
+            برای «ویجت مستقیم»، عرض را {num(active.width)} و ارتفاع را {num(active.height)} بگذارید و جایگاه را در OBS تنظیم کنید.
+          </p>
+          <p>
+            برای «تمام‌بوم»، اندازهٔ پایهٔ بوم OBS را با {num(activeCanvas.width)} × {num(activeCanvas.height)} مطابقت دهید.
+            همین عرض و ارتفاع را برای Browser Source وارد کنید. Transform را Reset کنید و X و Y را صفر بگذارید؛ جایگاه را داخل استودیو ویجت ذخیره کنید.
+            بعد از تغییر ابعاد بوم در استودیو، عرض و ارتفاع Browser Source در OBS را هم دستی به‌روز کنید. برای هر ویجت فقط یکی از لینک‌ها را اضافه کنید.
           </p>
           <p>
             «تست روی استریم» را بزنید. اگر پیام را ندیدید، فعال بودن ویجت، اتصال و تازه بودن لینک را بررسی
@@ -779,7 +781,7 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
       )}
       {['rotate', 'confirm'].includes(dialog) && (
         <Dialog title="چرخش لینک خصوصی" close={close}>
-          <p>لینک قبلی بلافاصله باطل می‌شود. باید نشانی را در همهٔ منابع OBS و Meld جایگزین کنید.</p>
+          <p>هر دو حالت لینک مستقیم و تمام‌بوم بلافاصله باطل می‌شوند. نشانی تازهٔ حالت مورد استفاده را دوباره کپی و در OBS و Meld جایگزین کنید.</p>
           <div className="ws-actions">
             <button
               className="pb-btn-danger"

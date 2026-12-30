@@ -1,3 +1,4 @@
+import {SocialSettings} from './SocialSettings';
 import React,{useState} from 'react';
 import {Database} from 'lucide-react';
 import {alerts,options,settings,digits, type Config} from './registry';
@@ -147,7 +148,7 @@ export function DataSettingsPanel({studio:s,onQuick}:{studio:Studio;onQuick:()=>
   const quick=['W00','W01','W05','W05b','W05c','W05d','W05e','W09','W17a','W38'].includes(id);
   return <div className="ws-data-panel" aria-label="تنظیمات دادهٔ ویجت">
     <div className="ws-data-intro"><Database size={21}/><div><h4>داده و محتوای ویجت</h4><p>{s.demo?'تنظیمات آزمایشی است و به پخش واقعی وصل نیست.':'تنظیم داده‌های همین منبع؛ نمایش نمونهٔ پیش‌نمایش با آمار زنده فرق دارد.'}</p></div></div>
-    {id==='W01'?<AlertData studio={s}/>:chat?<ChatData studio={s} onQuick={onQuick}/>:id.startsWith('W05')?<GoalData studio={s} onQuick={onQuick}/>:dataOwnsSpecial(id)?
+    {id==='W46'?<SocialSettings studio={s}/>:id==='W01'?<AlertData studio={s}/>:chat?<ChatData studio={s} onQuick={onQuick}/>:id.startsWith('W05')?<GoalData studio={s} onQuick={onQuick}/>:dataOwnsSpecial(id)?
       <Section title="منبع و تنظیمات اختصاصی" hint={sourceHint(id)}><Special studio={s}/>{id==='W17a'&&<QuickJump onQuick={onQuick} label="مدت، آغاز، پایان و ساعت هدف در تنظیمات سریع"/>}<Mask studio={s}/>{hasTimeZone(id,c.options?.timer,c.options?.trigger,false)&&<Zone studio={s}/>}</Section>
       :<Section title="منبع این ویجت" hint={id==='W00'?'متن و عنوان خوشامد از تنظیمات سریع کنترل می‌شوند.':'ابزار یا صحنهٔ اختصاصی این ویجت در زبانهٔ اول قرار دارد.'}><QuickJump onQuick={onQuick} label="تنظیمات اختصاصی ویجت"/><Mask studio={s}/></Section>}
     <Section title="متن پیش‌فرض و قالب نمایش" open={false}>

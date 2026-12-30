@@ -156,3 +156,27 @@ export function seededRandom(seed = 'patogh') {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+// Choose a paragraph by its first strong letter; browser bidi still handles the content.
+export function textDirection(value) {
+  const first=String(value??'').match(/\p{Letter}/u)?.[0];
+  return !first?'':/[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u.test(first)?'rtl':'ltr';
+}
+const physical=v=>['left','right','center'].includes(v);
+export function languageAlignment(c,text) {
+  const dir=textDirection(text),t=c.typography||{};
+  const selected=dir==='rtl'?t.faAlign:dir==='ltr'?t.enAlign:'';
+  return physical(selected)?selected:physical(t.align)?t.align:
+    t.align==='end'?(c.layout?.direction==='ltr'?'right':'left'):'';
+}
+export function alignText(el,c,text,chat=false) {
+  const align=languageAlignment(c,text),d=c.layout?.direction;
+  el.style.setProperty('text-align',align,align?'important':'');
+  if(chat||el.tagName==='STRONG'){
+    el.style.marginLeft=align?align==='left'?'0':'auto':'';
+    el.style.marginRight=align?align==='right'?'0':'auto':'';
+    if(!chat)el.style.justifyContent=align;
+  }
+  if(chat)el.style.direction=el.dir=['ltr','rtl'].includes(d)?d:
+    d==='auto'||align?textDirection(text)||'rtl':'rtl';
+}

@@ -1,0 +1,27 @@
+/* Independent optical finish. No forced shape, palette, frame or new motion loop.
+   A transparent OBS source cannot sample/game-blur another OBS source. */
+#liquid-surface{display:none}
+main[data-liquid=true][data-chat-flow=""] #card{
+  isolation:isolate;backdrop-filter:blur(var(--liquid-blur,6px))
+}
+main[data-liquid=true][data-chat-flow=""] #liquid-surface{
+  display:block;position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(ellipse 90% 24% at 24% 0%,rgb(255 255 255 / calc(var(--liquid-edge,.55) * .55)),transparent 85%),
+    radial-gradient(ellipse 75% 44% at 94% 100%,color-mix(in srgb,var(--accent) 26%,transparent),transparent 85%),
+    linear-gradient(155deg,#ffffff16,transparent 43%,#00000016 100%);
+  box-shadow:inset 0 1px rgb(255 255 255 / calc(var(--liquid-edge,.55) * .92)),
+    inset 1px 0 rgb(255 255 255 / calc(var(--liquid-edge,.55) * .50)),
+    inset 0 -2px rgb(255 255 255 / calc(var(--liquid-edge,.55) * .23)),
+    inset -1px 0 #0004,inset 0 -.12em .5em #0002;
+}
+main[data-liquid=true][data-chat-flow]:not([data-chat-flow=""],[data-chat-flow=code]) #card #copy .entry.chat-line,
+main[data-liquid=true][data-chat-flow=code] #card #copy .visual{
+  box-shadow:inset 0 1px rgb(255 255 255 / calc(var(--liquid-edge,.55) * .88)),
+    inset 1px 0 rgb(255 255 255 / calc(var(--liquid-edge,.55) * .40)),
+    inset 0 -.12em .35em #0003,0 .13em .4em #0002;
+}
+/* Only one bounded reflection when the surface first enters. */
+main[data-liquid=true][data-sheen=true]:not(.static) #liquid-surface{animation:liquid-light .8s ease-out both}
+@keyframes liquid-light{from{opacity:.35}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){main[data-liquid=true] #liquid-surface{animation:none!important}}

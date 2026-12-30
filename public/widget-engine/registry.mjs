@@ -1,3 +1,4 @@
+import {DEFAULT_CANVAS_PLACEMENT, validCanvasPlacement} from './geometry.mjs';
 import {FONT_IDS} from './fonts.mjs';
 import {isHexColor} from './format.mjs';
 export const SCHEMA_VERSION = 2;
@@ -18,6 +19,9 @@ export const defaultColors = () => ({
   background:'#14101C', text:'#F4F1EA', muted:'#B6AEC4', accent:'#F5B544', border:'#3D314F',
   progress:'#F5B544', shadow:'#000000', secondary:'#C084FC', tertiary:'#FFE099', onAccent:'#1F1304', glow:'#F5B544'
 });
+const liquidDefault=()=>({enabled:false,opacity:90,edge:55,blur:6,sheen:false});
+const validLiquid=v=>!!v&&typeof v.enabled==='boolean'&&typeof v.sheen==='boolean'&&
+  [v.opacity,v.edge,v.blur].every(Number.isInteger)&&v.opacity>=84&&v.opacity<=100&&v.edge>=0&&v.edge<=100&&v.blur>=0&&v.blur<=8;
 function designDefaults() {
   return {
     skin:'glass-amber', customClass:'',
@@ -29,6 +33,8 @@ function designDefaults() {
       lineHeight: 1.5,
       letterSpacing: 0,
       align: 'start',
+      faAlign: 'default',
+      enAlign: 'default',
       transform: 'none',
       outline: false,
       shadow: true,
@@ -79,7 +85,7 @@ function designDefaults() {
       volume: 0.6,
     },
 
-    decor:{pattern:'none', edge:'none', glow:'none', rail:'none', railEdge:'start', backdropBlur:0}
+    decor:{pattern:'none', edge:'none', glow:'none', rail:'none', railEdge:'start', backdropBlur:0,liquidGlass:liquidDefault()}
   };
 }
 function simple(value,depth=0,limit=24) {
@@ -198,7 +204,11 @@ export function settings(id, input = {}, strict = false) {
   if (!widget || !input || typeof input !== 'object' || Array.isArray(input))
     throw new TypeError('تنظیمات نامعتبر است.');
   const fields = { ...base, width: range(widget.width, 150, 3840), height: range(widget.height, 100, 3840) };
+  if(id==='W46'){fields.showEmptyState=toggle(false);fields.autoHideWhenEmpty=toggle(true);}
   fields.schemaVersion = [2,v=>v===2];
+  // Versioned, additive placement. Old source links ignore this setting;
+  // older config versions can omit it and receive the centered FHD default.
+  fields.canvasPlacement = [{...DEFAULT_CANVAS_PLACEMENT}, validCanvasPlacement];
   for (const [key, initial] of Object.entries(designDefaults())) {
     if (key==='animation') Object.assign(initial,{enter:input.animIn||'scale',exit:input.animOut||'slide', speed:input.animSpeed||1});
     fields[key]=[initial, v=> typeof initial==='string'
@@ -210,12 +220,22 @@ export function settings(id, input = {}, strict = false) {
     if(key.endsWith('Gradient'))fields[key]=[initial,validGradient];
     if(key==='typography'){
       const accepts=fields[key][1];fields[key][1]=v=>accepts(v)&&(v.fill==null||validGradient(v.fill));
+      if(!strict&&input.typography) {
+        const clean={...input.typography};
+        if(!['start','end','left','right','center'].includes(clean.align))clean.align='start';
+        for(const name of ['faAlign','enAlign'])if(!['default','left','right','center'].includes(clean[name]))clean[name]='default';
+        input={...input,typography:clean};
+      }
       if(!strict&&input.typography?.fill!=null&&!validGradient(input.typography.fill))
         input={...input,typography:{...input.typography,fill:null}};
     }
   }
+  if(!strict&&input.decor&&!validLiquid(input.decor.liquidGlass))
+    input={...input,decor:{...input.decor,liquidGlass:liquidDefault()}};
   if(!strict&&input.layout){
     const clean={...input.layout};
+    if(clean.showTitle!==undefined&&typeof clean.showTitle!=='boolean')delete clean.showTitle;
+    if(clean.direction!==undefined&&!['auto','ltr','rtl'].includes(clean.direction))delete clean.direction;
     if(clean.badgeMode!==undefined&&!['text','icon','both'].includes(clean.badgeMode))delete clean.badgeMode;
     if(clean.showTopChatter!==undefined&&typeof clean.showTopChatter!=='boolean')delete clean.showTopChatter;
     input={...input,layout:clean};
@@ -340,6 +360,9 @@ export function validateConfig(raw) {
       }
     }
   }
+  const glass=raw.decor?.liquidGlass;
+  if(glass!==undefined&&!validLiquid(glass))
+    errors.push('تنظیمات شیشهٔ مایع معتبر نیست.');
   if (raw.frame?.thickness != null && (raw.frame.thickness < 1 || raw.frame.thickness > 8)) {
     errors.push('ضخامت قاب باید بین ۱ تا ۸ باشد.');
   }
@@ -358,6 +381,10 @@ export function validateConfig(raw) {
   if (raw.layout?.artwork !== undefined && (typeof raw.layout.artwork !== 'string' ||
       !/^(?:none|image:[a-f0-9]{32})?$/.test(raw.layout.artwork)))
     errors.push('شناسهٔ تصویر نادرست است.');
+  if(raw.typography?.align!==undefined&&!['start','end','left','right','center'].includes(raw.typography.align))errors.push('چینش متن معتبر نیست.');
+  for(const key of ['faAlign','enAlign'])if(raw.typography?.[key]!==undefined&&!['default','left','right','center'].includes(raw.typography[key]))errors.push('چینش زبان معتبر نیست.');
+  if(raw.layout?.showTitle!==undefined&&typeof raw.layout.showTitle!=='boolean')errors.push('نمایش عنوان معتبر نیست.');
+  if(raw.layout?.direction!==undefined&&!['auto','ltr','rtl'].includes(raw.layout.direction))errors.push('جهت متن معتبر نیست.');
   if(raw.layout?.badgeMode!==undefined&&!['text','icon','both'].includes(raw.layout.badgeMode))errors.push('شیوهٔ نمایش نشان معتبر نیست.');
   if(raw.layout?.showTopChatter!==undefined&&typeof raw.layout.showTopChatter!=='boolean')errors.push('تنظیم نشان تاپ چتر معتبر نیست.');
   if (raw.layout?.mediaSize != null && (raw.layout.mediaSize < 0.6 || raw.layout.mediaSize > 2)) {
