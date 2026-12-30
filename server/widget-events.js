@@ -41,6 +41,12 @@ function makeEvent(channel, type, key, data = {}, at = Date.now(), prefs = {}) {
     event.actor.badges = allowed.filter(b=>display?.includes(b));
     if (Number(data.uid) === Number(channel) && !event.actor.badges.includes('broadcaster'))
       event.actor.badges.push('broadcaster');
+    // Guest identity is provided only by the trusted directory-backed server
+    // view, never by a self-reported platform badge or message text.
+    if(data.guestStreamer===true && Number(data.uid)!==Number(channel) && !event.actor.badges.includes('bot')){
+      event.actor.badges=event.actor.badges.filter(b=>b!=='broadcaster');
+      event.actor.badges.push('guest_streamer');
+    }
     // Do not trust a raw platform/fixture badge named top_chatter. The live
     // hook supplies the existing server-computed session leader; backfill
     // uses one server lookup for the whole reconnect snapshot.

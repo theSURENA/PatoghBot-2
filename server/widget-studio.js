@@ -190,10 +190,20 @@ function recentChat(row, config) {
     WHERE channel_id=? AND widget_chat_public=1 AND deleted=0 AND flagged=0 AND created_at>=?
     ORDER BY created_at DESC,rowid DESC LIMIT 100`).all(row.channel_id,since);
   const topChatterId=require('./bot').topChatterOf(row.channel_id);
+  const {guestFields}=require('./streamer-directory');
+  const {getChannel,isKnownStreamer}=require('./channels');
+  const ownerSlug=getChannel(row.channel_id)?.slug||'';
+  const guests=new Map();
   return rows.map(r=>{
     let badges=[];
     try{badges=JSON.parse(r.badges||'[]').map(b=>String(typeof b==='string'?b:b?.type||''));}catch{}
-    return makeEvent(row.channel_id,'chat',r.id,{uid:r.sender_id,name:r.username,message:r.content,badges,topChatterId},r.created_at,prefs);
+    const key=r.sender_id+':'+r.username;
+    if(!guests.has(key))guests.set(key,guestFields(r.username,{senderId:r.sender_id,ownerId:row.channel_id,ownerSlug,knownStreamer:isKnownStreamer(r.sender_id,r.username)}).guest_streamer);
+    const guestStreamer=guests.get(key)===true;
+    // Stored display badges may contain a directory-derived broadcaster. It
+    // is not the broadcaster of this channel, nor a moderation entitlement.
+    if(guestStreamer)badges=badges.filter(b=>b!=='broadcaster');
+    return makeEvent(row.channel_id,'chat',r.id,{uid:r.sender_id,name:r.username,message:r.content,badges,guestStreamer,topChatterId},r.created_at,prefs);
   }).filter(event=>event && accepts(row.kind,config,event)).slice(0,30).map(event=>filtered(config,event));
 }
 function duration(kind, config, event) {

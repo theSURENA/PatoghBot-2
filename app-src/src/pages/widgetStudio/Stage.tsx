@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { placement, centerFor, resizePlacement, maxPlacementScale, sizeInRange, canvasPlacement, alignPlacement } from './previewGeometry.mjs';
 import './preview-canvas.css';
+import { inspectScale, inspectRasterQuality } from './pixelQuality.mjs';
 import {
   Columns2,
   Expand,
@@ -19,6 +20,7 @@ import {
 
 import { alerts, digits, type Config, type CanvasPlacement } from './registry';
 import type { useStudio } from './useStudio';
+import {usePreviewRecovery} from './usePreviewRecovery';
 type Studio = ReturnType<typeof useStudio>;
 export const supportsQuickSetup = (kind: string) =>
   ['W00', 'W01', 'W05', 'W05b', 'W05c', 'W05d', 'W05e', 'W09', 'W17a', 'W38'].includes(kind);
@@ -65,6 +67,12 @@ export function Preview({ studio: s }: { studio: Studio }) {
   const serial=useRef(0);
   const [background, setBackground] = useState(3);
   const [full, setFull] = useState(false);
+  const [inspect,setInspect]=useState(false);
+  const [inspectionZoom,setInspectionZoom]=useState<1|2>(1);
+  const [inspectionSource,setInspectionSource]=useState<'canvas'|'direct'>('canvas');
+  const [deviceScale,setDeviceScale]=useState(()=>typeof window==='undefined'?1:window.devicePixelRatio||1);
+  const [rasterWarnings,setRasterWarnings]=useState<ReturnType<typeof inspectRasterQuality>>([]);
+  const closeFull=()=>{setInspect(false);setFull(false);};
   const [customFrame,setCustomFrame]=useState(false);
   const [compare, setCompare] = useState(false);
   const [samplePercent,setPercent]=useState<number|null>(null);
@@ -81,6 +89,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
   const original: Config = s.document?.config || s.defaults;
   const config = compare ? original : s.draft;
   const kind = s.widget.id;
+  const health=usePreviewRecovery(frame,kind,true,String(full)+':'+String(inspect));
   const goal = kind.startsWith('W05');
   const chat = kind === 'W09' || kind === 'W38';
   const percent=samplePercent??(goal && +config.options.count>0
@@ -144,7 +153,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
       }, 3600);
       return () => window.clearInterval(id);
     }
-  }, [config, s.eventType, scenario, percent, full, loop, audible]);
+  }, [config, s.eventType, scenario, percent, full, inspect, loop, audible]);
 
   useEffect(() => {
     if (full) dialog.current?.showModal();
@@ -158,7 +167,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
   const framePreset=customFrame?'custom':FRAMES.find(p=>p.width===sceneSize.width&&p.height===sceneSize.height)?.id||'custom';
   const zoom=currentLayout.zoom;
   const pos=pendingPosition||{x:currentLayout.x,y:currentLayout.y};
-  const locked=compare||s.busy;
+  const locked=compare||s.busy||inspect;
   const editPlacement=(patch:Partial<CanvasPlacement>)=>{
     if(!locked)s.edit({canvasPlacement:{...currentLayout,...patch}});
   };
@@ -167,6 +176,24 @@ export function Preview({ studio: s }: { studio: Studio }) {
   const maxZoom=maxPlacementScale(sceneSize,sourceSize);
   const minZoom=Math.min(.025,maxZoom);
   const fitted=box.zoom===maxZoom;
+  const qualityScale=inspectionSource==='canvas'?box.zoom:1;
+  const qualityWidth=sourceSize.width*qualityScale,qualityHeight=sourceSize.height*qualityScale;
+  const pixelScale=inspectScale(qualityScale,deviceScale,inspectionZoom);
+  useEffect(()=>{
+    const refresh=()=>setDeviceScale(window.devicePixelRatio||1);
+    window.addEventListener('resize',refresh);
+    return()=>window.removeEventListener('resize',refresh);
+  },[]);
+  useEffect(()=>{
+    if(!inspect){setRasterWarnings([]);return;}
+    const measure=()=>{
+      const doc=frame.current?.contentDocument;
+      if(!doc)return;
+      const warnings=inspectRasterQuality(doc,qualityScale);
+      setRasterWarnings(previous=>JSON.stringify(previous)===JSON.stringify(warnings)?previous:warnings);
+    };
+    measure();const id=window.setInterval(measure,650);return()=>window.clearInterval(id);
+  },[inspect,config,qualityScale]);
   useLayoutEffect(()=>{
     const el=canvas.current;
     if(!el)return;
@@ -174,7 +201,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
     measure();
     const observer=new ResizeObserver(measure);observer.observe(el);
     return()=>observer.disconnect();
-  },[sceneSize.width,sceneSize.height,full]);
+  },[sceneSize.width,sceneSize.height,full,inspect]);
   const chooseFrame=(id:string)=>{
     setCustomFrame(id==='custom');
     const preset=FRAMES.find(p=>p.id===id);
@@ -242,15 +269,55 @@ export function Preview({ studio: s }: { studio: Studio }) {
             <Columns2 />
             {compare ? 'بازگشت به ویرایش' : 'مقایسه'}
           </button>
+          <button type="button" className="ws-link" aria-pressed={inspect}
+            onClick={()=>{if(inspect)setInspect(false);else{setInspectionZoom(1);setInspectionSource('canvas');setInspect(true);setFull(true)}}}>
+            <Scan size={15}/>{inspect?'بازگشت به بوم':'بررسی کیفیت ۱۰۰٪'}
+          </button>
           <button
             className="pb-icon-btn"
             aria-label={full ? 'خروج از تمام‌صفحه' : 'تمام‌صفحه'}
-            onClick={() => setFull(!full)}
+            onClick={() => full?closeFull():setFull(true)}
           >
             {full ? <X /> : <Expand />}
           </button>
         </div>
       </div>
+      {inspect ? <div className="ws-pixel-inspector">
+        <div className="ws-pixel-head">
+          <div><strong>بازبینی وضوح خروجی</strong>
+            <small>بدون کوچک‌سازی کل بوم؛ فقط خود ویجت در اندازهٔ پیکسلی خروجی دیده می‌شود.</small></div>
+          <div className="ws-pixel-zoom" role="group" aria-label="بزرگ‌نمایی بررسی کیفیت">
+            {([1,2] as const).map(value=><button type="button" key={value} aria-pressed={inspectionZoom===value}
+              onClick={()=>setInspectionZoom(value)}>{digits(value*100)}٪</button>)}
+          </div>
+        </div>
+        <div className="ws-pixel-zoom" role="group" aria-label="حالت خروجی برای بررسی">
+          <button type="button" aria-pressed={inspectionSource==='canvas'} onClick={()=>setInspectionSource('canvas')}>تمام‌بوم</button>
+          <button type="button" aria-pressed={inspectionSource==='direct'} onClick={()=>setInspectionSource('direct')}>ویجت مستقیم</button>
+        </div>
+        <div className="ws-pixel-details">
+          <span>رزولوشن رندر <bdi dir="ltr">{digits(sourceSize.width+' × '+sourceSize.height)}</bdi></span>
+          <span>ابعاد خروجی انتخاب‌شده <bdi dir="ltr">{digits(Math.round(qualityWidth)+' × '+Math.round(qualityHeight))}</bdi></span>
+        </div>
+        <div className="ws-pixel-scroll" tabIndex={0} aria-label="تصویر واقعی برای بررسی کیفیت">
+          <div className={'ws-pixel-output ws-view-'+background}
+            data-device-pixel-ratio={deviceScale} data-magnification={inspectionZoom}
+            data-output-width={qualityWidth} data-output-height={qualityHeight}
+            style={{width:sourceSize.width*pixelScale,height:sourceSize.height*pixelScale}}>
+            <iframe key={health.version} title="پیش‌نمایش ویجت" src="/widget-engine/?sandbox=demo" ref={frame}
+              style={{width:sourceSize.width,height:sourceSize.height,transform:'scale('+pixelScale+')'}}
+              onLoad={()=>{health.onLoad();send()}}/>
+            {!config.enabled&&<span>ویجت خاموش است</span>}
+          </div>
+        </div>
+        <p>در ۱۰۰٪ هر پیکسل خروجی برابر یک پیکسل فیزیکی صفحه است؛ برای دیدن جزئیات بیشتر ۲۰۰٪ را بزنید و تصویر را اسکرول کنید. این ابزار تنظیمات و مقیاس ذخیره‌شدهٔ OBS را تغییر نمی‌دهد.</p>
+        {rasterWarnings.length>0&&<div className="ws-pixel-warning" role="status">
+          {rasterWarnings.map((warning,i)=><span key={i}>
+            {warning.kind==='companion'?'تصویر تزئینی این تم':'تصویر/رسانهٔ ویجت'} از <bdi dir="ltr">{digits(warning.native.width+' × '+warning.native.height)}</bdi> به <bdi dir="ltr">{digits(warning.output.width+' × '+warning.output.height)}</bdi> پیکسل بزرگ شده و ممکن است نرم دیده شود.
+            {warning.kind==='companion'?' برای وضوح بیشتر، اندازهٔ تزئین را کمتر یا از تم برداری استفاده کنید.':' فایل با رزولوشن بالاتر استفاده کنید.'}
+          </span>)}
+        </div>}
+      </div>:<>
       <div className="ws-canvas-toolbar">
         <label>اندازهٔ بوم پیش‌نمایش<select dir="ltr" aria-label="اندازهٔ بوم پیش‌نمایش" value={framePreset} disabled={locked} onChange={e=>chooseFrame(e.target.value)}>
           {FRAMES.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}<option value="custom">اندازهٔ سفارشی</option>
@@ -267,9 +334,9 @@ export function Preview({ studio: s }: { studio: Studio }) {
           style={{aspectRatio:sceneSize.width+'/'+sceneSize.height,width:'min(100%, calc(var(--ws-preview-height) * '+(sceneSize.width/sceneSize.height)+'))'}}>
           <div className="ws-source-box" data-x={box.x} data-y={box.y} data-width={box.width} data-height={box.height} data-zoom={box.zoom}
             style={{left:box.x/sceneSize.width*100+'%',top:box.y/sceneSize.height*100+'%',width:box.width/sceneSize.width*100+'%',height:box.height/sceneSize.height*100+'%'}}>
-            <iframe title="پیش‌نمایش ویجت" src="/widget-engine/?sandbox=demo" ref={frame}
+            <iframe key={health.version} title="پیش‌نمایش ویجت" src="/widget-engine/?sandbox=demo" ref={frame}
               style={{width:sourceSize.width,height:sourceSize.height,left:0,top:0,transform:'scale('+(displayScale*box.zoom)+')',transformOrigin:'top left',pointerEvents:'none'}}
-              onLoad={() => send()}/>
+              onLoad={()=>{health.onLoad();send()}}/>
             <div className="ws-placement-target" tabIndex={locked?-1:0} role="group" aria-disabled={locked} aria-label="جابجایی ویجت در بوم" aria-describedby="ws-placement-hint"
               onPointerDown={e=>begin(e,'move')} onPointerMove={move} onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)} onKeyDown={e=>keyMove(e,'move')}>
               <span className="ws-placement-badge" aria-hidden="true"><Move size={12}/></span>
@@ -282,6 +349,10 @@ export function Preview({ studio: s }: { studio: Studio }) {
           {!config.enabled && <span>ویجت خاموش است</span>}
         </div>
       </div>
+      <p className="ws-preview-fit-note">
+        کل بوم در اندازهٔ {digits(Math.round(displayScale*100))}٪ روی این نمایشگر جا شده؛
+        برای دیدن کیفیت واقعی متن و تصویر، «بررسی کیفیت ۱۰۰٪» را بزنید.
+      </p>
       <div className="ws-preview-geometry">
         <div className="ws-geometry-header"><span><Maximize2 size={15}/> ابعاد رندر خود ویجت (پیکسل)</span><bdi dir="ltr">{digits(sourceSize.width+' × '+sourceSize.height)}</bdi></div>
         <div className="ws-geometry-controls">
@@ -304,6 +375,8 @@ export function Preview({ studio: s }: { studio: Studio }) {
         </div>
         <p id="ws-placement-hint">ویجت را بکشید یا با کلیدهای جهت‌دار جابه‌جا کنید؛ دستگیره‌ها ابعاد واقعی خود ویجت را تغییر می‌دهند و مقیاس، اندازهٔ قرارگیری را بدون تغییر ابعاد رندر تنظیم می‌کند. اندازه و جایگاه با «ذخیرهٔ ویجت» ثبت می‌شوند و فقط لینک جدیدِ تمام‌بوم از آن‌ها استفاده می‌کند. لینک قدیمی همان رفتار قبلی را دارد.</p>
       </div>
+      </>}
+      {health.failed&&<div className="ws-preview-unavailable" role="alert"><span>پیش‌نمایش بارگذاری نشد؛ تنظیمات ویجت دست‌نخورده است.</span><button type="button" className="ws-button" onClick={health.retry}>تلاش دوباره برای پیش‌نمایش</button></div>}
       <div className="ws-line ws-stage-bar">
         <button
           className="ws-button"
@@ -359,10 +432,10 @@ export function Preview({ studio: s }: { studio: Studio }) {
               ))}
             </select>
           </label>
-          <button className="ws-link" aria-pressed={fitted} disabled={locked} onClick={() => editPlacement({zoom:fitted?Math.min(1,maxZoom):maxZoom,...center})}>
+          {!inspect&&<button className="ws-link" aria-pressed={fitted} disabled={locked} onClick={() => editPlacement({zoom:fitted?Math.min(1,maxZoom):maxZoom,...center})}>
             {fitted ? <Ratio /> : <Scan />}
             {fitted ? 'مقیاس واقعی' : 'پرکردن بوم'}
-          </button>
+          </button>}
         </div>
       </div>
       {chat&&<div className="wh-compose">
@@ -428,7 +501,7 @@ export function Preview({ studio: s }: { studio: Studio }) {
       <dialog
         className="ws-theatre ws-panel"
         ref={dialog}
-        onCancel={() => setFull(false)}
+        onCancel={closeFull}
         aria-label="پیش‌نمایش بزرگ"
       >
         {full && content}

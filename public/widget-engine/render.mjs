@@ -149,7 +149,8 @@ function paint() {
     const now = Date.now(),
       day = 86400000;
     schedule = setTimeout(paint, day - ((now + 12600000) % day) + 50);
-    if (!event && !inSeason(config.options, now)) {
+    if (!event && !sampleVisible && !inSeason(config.options, now)) {
+      stage.dataset.kind=kind;
       stage.hidden = true;
       updatePulse();
       showStatus();

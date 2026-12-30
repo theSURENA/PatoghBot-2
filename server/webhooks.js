@@ -387,7 +387,7 @@ async function onChat(channel, p, sourceRoom = null) {
     badges:rawBadges.map(b=>String(b.type).toLowerCase()),
     // Display badges may include the directory's normalized streamer mark;
     // keep raw platform badges above for all operator/flow permission gates.
-    displayBadges:view.badges.map(b=>b.type),topChatterId
+    displayBadges:view.badges.map(b=>b.type),guestStreamer:view.guest_streamer===true,topChatterId
   },createdAt);
   realtime.publish(channel.id, 'chat', view);
   realtime.publish(channel.id, 'counters', {});

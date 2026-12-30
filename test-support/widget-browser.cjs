@@ -828,6 +828,49 @@ test('logical widget preview canvas keeps the full source in bounds and saves re
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
   await button('تمام‌صفحه').click();await page.getByRole('dialog',{name:'پیش‌نمایش بزرگ'}).waitFor();await checkFrame(1080,1920);
   await button('خروج از تمام‌صفحه').click();await checkFrame(1080,1920);
+  const beforeQuality=await apiRead();
+  async function quality(editor,expectedDpr){
+    const widget=editor.locator('.widget-studio');
+    await widget.getByRole('button',{name:'بررسی کیفیت ۱۰۰٪',exact:true}).click();
+    const dialog=widget.getByRole('dialog',{name:'پیش‌نمایش بزرگ'});
+    const output=dialog.locator('.ws-pixel-output');
+    await output.waitFor();
+    const iframe=output.frameLocator('iframe');await iframe.locator('main').waitFor();
+    async function inspectPixels(magnification){
+      const result=await output.evaluate(el=>{
+        const r=el.getBoundingClientRect(),f=el.querySelector('iframe'),inner=f.getBoundingClientRect();
+        return {dpr:+el.dataset.devicePixelRatio,mag:+el.dataset.magnification,output:[+el.dataset.outputWidth,+el.dataset.outputHeight],
+          pixelBox:[r.width*devicePixelRatio,r.height*devicePixelRatio],renderedBox:[inner.width*devicePixelRatio,inner.height*devicePixelRatio],
+          source:[f.contentWindow.innerWidth,f.contentWindow.innerHeight]};
+      });
+      assert.equal(result.dpr,expectedDpr);assert.equal(result.mag,magnification);
+      assert.deepEqual(result.source,[finalWidth,finalHeight]);
+      assert.ok(result.pixelBox.every((value,i)=>Math.abs(value-result.output[i]*magnification)<1.5),JSON.stringify(result));
+      assert.ok(result.renderedBox.every((value,i)=>Math.abs(value-result.output[i]*magnification)<1.5),JSON.stringify(result));
+    }
+    await inspectPixels(1);
+    await dialog.getByRole('group',{name:'بزرگ‌نمایی بررسی کیفیت'}).getByRole('button',{name:'۲۰۰٪',exact:true}).click();
+    await inspectPixels(2);
+    const modes=dialog.getByRole('group',{name:'حالت خروجی برای بررسی'});
+    await modes.getByRole('button',{name:'ویجت مستقیم',exact:true}).click();
+    await inspectPixels(2);
+    assert.deepEqual(await output.evaluate(el=>[+el.dataset.outputWidth,+el.dataset.outputHeight]),[finalWidth,finalHeight]);
+    await dialog.getByRole('button',{name:'بازگشت به بوم',exact:true}).click();
+    await dialog.locator('.ws-logical-stage[data-frame-width="1080"][data-frame-height="1920"]').waitFor();
+    await dialog.getByRole('button',{name:'خروج از تمام‌صفحه'}).click();
+    await widget.getByText('ذخیره‌شده روی سرور',{exact:true}).waitFor();
+  }
+  await page.setViewportSize({width:1280,height:900});await quality(page,1);
+  const retina=await browser.newPage({viewport:{width:1280,height:900},deviceScaleFactor:2,reducedMotion:'reduce'});
+  retina.setDefaultTimeout(7500);
+  await retina.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await retina.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await retina.goto(origin+'/app/#/widgets?source=W00');
+  await retina.locator('.ws-logical-stage iframe').waitFor();
+  await quality(retina,2);await retina.close();
+  const afterQuality=await apiRead();
+  assert.equal(afterQuality.revision,beforeQuality.revision);
+  assert.deepEqual(afterQuality.config,beforeQuality.config);
 });
 
 test('curated samples load only for local preview and show realistic synthetic chat, alerts and song metadata', {timeout:35000}, async t=>{
@@ -1050,7 +1093,17 @@ test('complete catalog auto-cycles real samples gently, keeps explicit play and 
   const mGrid=await open(mobile,'W38',true),mCard=mGrid.locator('article').first();
   const mPlay=mCard.getByRole('button',{name:/پخش نمونهٔ/});
   assert.equal(await mGrid.locator('article').count(),collectionFor('W38').length);
+  // A play control can remain visibly tappable while its canvas has just
+  // passed above the mobile viewport and the iframe is still near-mounted.
+  // Previously this cancelled the new manual preview immediately.
+  const mCanvas=mCard.locator('.wh-canvas');
+  await mCanvas.scrollIntoViewIfNeeded();
+  await mCard.locator('.wh-canvas[data-in-view=true][data-ready=true]').waitFor();
+  await mCanvas.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().bottom-3));
+  await mCard.locator('.wh-canvas[data-in-view=false][data-ready=true]').waitFor();
+  assert.ok(await mPlay.evaluate(el=>el.getBoundingClientRect().top>=0&&el.getBoundingClientRect().bottom<=innerHeight));
   await mPlay.tap();await mCard.locator('iframe[data-running=true]').waitFor();
+  await mCard.locator('.wh-canvas[data-in-view=true]').waitFor();
   await mobile.evaluate(()=>window.dispatchEvent(new Event('scroll')));
   await mCard.locator('.wh-canvas[data-variant=stack]').waitFor();
   await mCard.frameLocator('iframe').locator('main[data-chat-flow=stack] .chat-line').first().waitFor();
@@ -1100,16 +1153,22 @@ test('widget Data tab saves real chat badge preferences and renders live and pre
   };
   await page.goto(origin+'/app/#/widgets?source=W09');await mode('داده').click();
   await toggle('نمایش نشان‌های نقش‌ها',true);
+  await toggle('نمایش نشان استریمر مهمان',false);
+  await toggle('نمایش نشان استریمر مهمان',true);
   await toggle('نمایش نشان تاپ چتر',true);
   await studio.getByLabel('شیوهٔ نمایش نشان').selectOption('both');
   await toggle('ساعت پیام',true);
   const preview=studio.frameLocator('.ws-screen iframe');
   await preview.locator('.chat-role[data-badge="top_chatter"] .chat-badge-icon').waitFor();
   await preview.locator('.chat-role[data-badge="top_chatter"] .chat-badge-label').waitFor();
+  const guestPreview=preview.locator('.chat-role[data-badge="guest_streamer"]');
+  await guestPreview.locator('.chat-badge-icon').waitFor();
+  await guestPreview.locator('.chat-badge-label').waitFor();
+  assert.equal(await guestPreview.first().evaluate(el=>getComputedStyle(el).color),'rgb(198, 151, 255)');
   if(process.env.PB_FEATURE_SHOTS)await page.screenshot({path:process.env.PB_FEATURE_SHOTS+'/widget-data-chat.png',fullPage:true});
   await button('ذخیرهٔ ویجت').click();
   await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
-  const saved=await apiRead();assert.equal(saved.config.layout.showTopChatter,true);assert.equal(saved.config.layout.badgeMode,'both');
+  const saved=await apiRead();assert.equal(saved.config.layout.showGuestStreamer,true);assert.equal(saved.config.layout.showTopChatter,true);assert.equal(saved.config.layout.badgeMode,'both');
   await page.reload();await mode('داده').click();
   assert.equal(await studio.getByRole('switch',{name:'نمایش نشان تاپ چتر',exact:true}).getAttribute('aria-checked'),'true');
   assert.equal(await studio.getByLabel('شیوهٔ نمایش نشان').inputValue(),'both');
@@ -1117,6 +1176,7 @@ test('widget Data tab saves real chat badge preferences and renders live and pre
   assert.ok(link.ok());const {url}=await link.json();
   const source=await browser.newPage({viewport:{width:640,height:640}});
   await source.goto(new URL(url,origin).href,{waitUntil:'domcontentloaded'});
+  require('../server/channels').recordKnownStreamer(id+9900,'viewer_fixture_badge','viewer_fixture_badge');
   await require('../server/webhooks').onChat(require('../server/channels').getChannel(id),{
     message_id:'badge-fixture',content:'پیام آزمایشی',created_at:new Date().toISOString(),
     sender:{user_id:id+9900,username:'viewer_fixture_badge',identity:{badges:[{type:'subscriber'}]}}
@@ -1125,6 +1185,13 @@ test('widget Data tab saves real chat badge preferences and renders live and pre
   await top.locator('.chat-badge-icon').waitFor();
   await top.locator('.chat-badge-label').waitFor();
   await source.locator('.chat-role[data-badge="subscriber"]').waitFor();
+  const guestSource=source.locator('.chat-role[data-badge="guest_streamer"]');
+  await guestSource.locator('.chat-badge-icon').waitFor();
+  await guestSource.locator('.chat-badge-label').waitFor();
+  assert.equal(await guestSource.evaluate(el=>getComputedStyle(el).color),'rgb(198, 151, 255)');
+  assert.equal(await source.locator('.chat-role[data-badge="broadcaster"]').count(),0);
+  await source.reload();
+  await guestSource.locator('.chat-badge-label').waitFor();
   await toggle('نمایش نشان‌های نقش‌ها',false);
   await studio.getByLabel('شیوهٔ نمایش نشان').selectOption('icon');
   await button('ذخیرهٔ ویجت').click();
@@ -1133,6 +1200,18 @@ test('widget Data tab saves real chat badge preferences and renders live and pre
   await source.locator('.chat-role[data-badge="subscriber"]').waitFor({state:'detached'});
   await top.locator('.chat-badge-label').waitFor({state:'detached'});
   await top.locator('.chat-badge-icon').waitFor();
+  await guestSource.locator('.chat-badge-label').waitFor({state:'detached'});
+  await guestSource.locator('.chat-badge-icon').waitFor();
+  await studio.getByLabel('شیوهٔ نمایش نشان').selectOption('text');
+  await button('ذخیرهٔ ویجت').click();
+  await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+  await guestSource.locator('.chat-badge-label').waitFor();
+  await guestSource.locator('.chat-badge-icon').waitFor({state:'detached'});
+  await toggle('نمایش نشان استریمر مهمان',false);
+  await button('ذخیرهٔ ویجت').click();
+  await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
+  await guestSource.waitFor({state:'detached'});
+  await top.locator('.chat-badge-label').waitFor();
   await page.goto(origin+'/app/#/widgets?source=W01');await mode('داده').click();
   if(process.env.PB_FEATURE_SHOTS)await page.screenshot({path:process.env.PB_FEATURE_SHOTS+'/widget-data-alert.png',fullPage:true});
 });
@@ -1310,4 +1389,110 @@ test('social W46 widget switches static, simultaneous and rotating accounts in a
   await first.locator('.wh-canvas[data-variant=social-group]').waitFor({timeout:15000});
   await first.frameLocator('iframe').locator('.social-list[data-mode="هم‌زمان"]').waitFor();
   assert.deepEqual(errors,[]);
+});
+
+
+test('seasonal widget remains visible in selected Studio samples outside the scheduled live dates', {timeout:30000}, async t=>{
+  const {settings}=require('../public/widget-engine/registry.mjs');
+  const app=express();
+  app.get('/season-preview',(_req,res)=>res.send('<iframe src="/widget-engine/?sandbox=demo" style="width:640px;height:360px"></iframe>'));
+  app.use(express.static('public'));
+  const config=settings('W37');
+  config.reducedMotion='on';
+  config.options.firstDay='1400/01/01';config.options.lastDay='1400/01/03';
+  app.get('/api/widget-source/events',(_req,res)=>{
+    res.set('Content-Type','text/event-stream');
+    res.write('data: '+JSON.stringify({type:'snapshot',kind:'W37',revision:1,config,stream:{live:true}})+'\n\n');
+    res.flushHeaders();
+  });
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const preview=await browser.newPage({viewport:{width:1000,height:650}});
+  await preview.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await preview.goto(origin+'/season-preview');
+  const send=scenario=>preview.evaluate(({config,scenario})=>document.querySelector('iframe').contentWindow.postMessage({kind:'W37',config,scenario,muted:true,test:false},location.origin),{config,scenario});
+  await send('mid');
+  const main=preview.frameLocator('iframe').locator('main[data-kind=W37]');
+  await main.waitFor({state:'visible'});
+  await preview.frameLocator('iframe').getByText('DEMO',{exact:true}).waitFor();
+  await send('empty');await main.waitFor({state:'hidden'});
+  await send('mid');await main.waitFor({state:'visible'});
+  // The same date range still suppresses the real browser source. A selected
+  // preview must not relax the stream's schedule or invent a live event.
+  const source=await browser.newPage({viewport:{width:640,height:360}});
+  await source.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await source.goto(origin+'/widget-engine/#'+'a'.repeat(43),{waitUntil:'domcontentloaded'});
+  await source.locator('main').waitFor({state:'attached'});
+  await source.waitForFunction(()=>document.querySelector('main').style.width==='1920px');
+  assert.equal(await source.locator('main').isVisible(),false);
+  await source.close();
+});
+
+test('catalog and editor recover a dropped renderer load without changing saved widget settings', {timeout:45000}, async t=>{
+  const slug='FixturePreviewRecovery',id=db.prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)').run(slug,slug,Date.now()).lastInsertRowid;
+  const app=express();app.get('/widget-engine/sandbox.html',require('../server/widget-sandbox'));app.use(express.static('public'));app.use(express.json({limit:'128kb'}));
+  app.use('/api/widget-source',require('../server/widget-studio').source);
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/widget-studio'))return next();
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug},account_connected:true,settings:{bot_mod_status:'verified'}});
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  app.use((err,req,res,next)=>res.status(err.httpStatus||err.status||500).json({message:'خطای آزمون'}));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'reduce'});
+  const writes=[];page.on('request',r=>{if(r.method()!=='GET'&&r.url().includes('/api/widget-studio/'))writes.push(r.url())});
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  let dropped=false,droppedTheme='';
+  await page.route('**/*',async r=>{
+    const url=new URL(r.request().url());
+    if(url.origin!==origin)return r.abort();
+    if(url.pathname==='/widget-engine/render.mjs'&&!dropped){
+      dropped=true;
+      const embed=await r.request().frame().frameElement();
+      droppedTheme=await embed.evaluate(el=>el.closest('article').dataset.previewTheme);
+      return r.abort();
+    }
+    return r.continue();
+  });
+  await page.goto(origin+'/app/#/widgets');
+  await page.locator('[data-widget="W09"]').click();
+  await page.locator('.wh-theme-grid iframe').first().waitFor();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.wh-theme-grid iframe')].some(f=>f.contentDocument?.querySelector('main[data-kind=W09]')));
+  assert.ok(dropped&&droppedTheme,'the local module request was deliberately interrupted');
+  const recovered=page.locator('article[data-preview-theme="'+droppedTheme+'"]');
+  await recovered.frameLocator('iframe').locator('main[data-kind=W09] .chat-line').first().waitFor({timeout:12000});
+  assert.equal(await recovered.locator('.wh-preview-unavailable').count(),0);
+  assert.deepEqual(writes,[],'passive recovery must never mutate the widget source');
+  await page.close();
+
+  // The single editor iframe also fails silently on a broken module request.
+  // It retries at most once, reports the failure, and offers a user retry.
+  const editor=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'reduce'});
+  await editor.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  let fail=true,attempts=0;
+  await editor.route('**/*',r=>{
+    const url=new URL(r.request().url());
+    if(url.origin!==origin)return r.abort();
+    if(url.pathname==='/widget-engine/render.mjs'){
+      attempts++;
+      if(fail)return r.abort();
+    }
+    return r.continue();
+  });
+  await editor.goto(origin+'/app/#/widgets?source=W09');
+  const view=editor.locator('.widget-studio');
+  const unavailable=view.getByText('پیش‌نمایش بارگذاری نشد؛ تنظیمات ویجت دست‌نخورده است.',{exact:true});
+  await unavailable.waitFor({timeout:14000});
+  assert.equal(attempts,2,'one initial attempt and one automatic retry only');
+  const before=await (await editor.context().request.get(origin+'/api/widget-studio/W09')).json();
+  await editor.waitForTimeout(1800);assert.equal(attempts,2);
+  fail=false;
+  await view.getByRole('button',{name:'تلاش دوباره برای پیش‌نمایش',exact:true}).click();
+  await view.frameLocator('.ws-screen iframe').locator('main[data-kind=W09] .chat-line').first().waitFor({timeout:12000});
+  await unavailable.waitFor({state:'hidden'});
+  const after=await (await editor.context().request.get(origin+'/api/widget-studio/W09')).json();
+  assert.deepEqual(after.config,before.config);
+  assert.equal(after.revision,before.revision);
 });

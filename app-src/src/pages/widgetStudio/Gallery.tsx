@@ -6,6 +6,7 @@ import { digits, registry, settings, applySkinToConfig, getTheme } from './regis
 import { collectionFor, chooseDesign } from './design/themes.mjs';
 import { finishesFor, finishes, finishFor, liquidCompatible } from '../../../../public/widget-engine/collection.mjs';
 import { loadCustomThemes, readDemoStore, type useStudio } from './useStudio';
+import {usePreviewRecovery} from './usePreviewRecovery';
 
 import { themeCollections,collectionThemes,type ThemeCollection } from './libraryGroups';
 import { flowFor } from '../../../../public/widget-flow/presets.mjs';
@@ -131,15 +132,31 @@ const Tile=React.memo(function Tile({kind,t,active=false,autoActive=false,compac
     },entry=>setInView(entry.isIntersecting&&entry.intersectionRatio>.08));
     return ()=>{window.clearTimeout(mountTimer);remove()};
   },[]);
-  const [loaded,ready]=useState(false),[shown,showVariant]=useState(0);
+  const health=usePreviewRecovery(frame,kind,visible);
+  const {loaded,failed}=health;
+  const [shown,showVariant]=useState(0);
+  const previousManual=useRef(false);
   const chat=chatKind(kind),goal=kind.startsWith('W05');
   const variants=previewVariants(kind,t,carousel);
   const manualRunning=active&&inView,autoRunning=autoActive&&inView;
   const running=manualRunning||autoRunning;
-  useEffect(()=>{if(previewing&&loaded&&!inView)onStop?.()},[previewing,loaded,inView]);
+  const playedInView=useRef(false);
   useEffect(()=>{
-    if(!visible){ready(false);return}
-    if(!loaded)return;
+    if(!previewing){playedInView.current=false;return}
+    if(inView){playedInView.current=true;return}
+    // A visible mobile play button can sit below its near-mounted canvas.
+    // Wait for the deliberate scroll/observer update before cancelling, but
+    // never animate offscreen (manualRunning still requires inView).
+    const timer=window.setTimeout(()=>onStop?.(),playedInView.current?180:1000);
+    return ()=>window.clearTimeout(timer);
+  },[previewing,inView]);
+  useEffect(()=>{
+    if(manualRunning&&!previousManual.current&&failed)health.retry();
+    else if(manualRunning&&failed)onStop?.();
+    previousManual.current=manualRunning;
+  },[manualRunning,failed,health.retry]);
+  useEffect(()=>{
+    if(!visible||!loaded||failed)return;
     let alive=true;
     const timers:number[]=[];
     const later=(fn:()=>void,ms:number)=>timers.push(window.setTimeout(()=>{if(alive)fn()},ms));
@@ -205,11 +222,12 @@ const Tile=React.memo(function Tile({kind,t,active=false,autoActive=false,compac
       if(running&&onStop)later(onStop,4500);
     }
     return ()=>{alive=false;timers.forEach(id=>window.clearTimeout(id))};
-  },[kind,t?.id,running,manualRunning,autoRunning,visible,loaded,compact,carousel,variantStep]);
+  },[kind,t?.id,running,manualRunning,autoRunning,visible,loaded,compact,carousel,variantStep,health.epoch,failed]);
   const variant=variants[shown]||variants[0];
   return <span className="wh-canvas" ref={host} data-goal={goal&&t?.group==='ساده'} data-tall={['W09','W38','W06','W07'].includes(kind)}
-    data-carousel={carousel&&variants.length>1} data-variant={variant.id} data-variant-count={variants.length} data-in-view={inView} data-ready={loaded}>
-    {visible&&<iframe ref={frame} data-running={manualRunning} data-auto-running={autoRunning} title={'نمونهٔ '+(t?.nameFa||kind)} tabIndex={-1} aria-hidden="true" src="/widget-engine/?sandbox=demo" onLoad={()=>ready(true)}/>}
+    data-carousel={carousel&&variants.length>1} data-variant={variant.id} data-variant-count={variants.length} data-in-view={inView} data-ready={loaded&&!failed}>
+    {visible&&<iframe key={health.version} ref={frame} data-running={manualRunning&&!failed} data-auto-running={autoRunning&&!failed} title={'نمونهٔ '+(t?.nameFa||kind)} tabIndex={-1} aria-hidden="true" src="/widget-engine/?sandbox=demo" onLoad={health.onLoad}/>}
+    {failed&&<span className="wh-preview-unavailable" role="status">نمونه بارگذاری نشد. برای تلاش دوباره دکمهٔ پخش نمونه را بزن.</span>}
     {carousel&&variants.length>1&&<span className="wh-variant-label"><span>{variant.label}</span><bdi dir="ltr">{digits(shown+1)} / {digits(variants.length)}</bdi></span>}
   </span>;
 });
@@ -234,12 +252,18 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
   const sheet=useRef<HTMLDialogElement>(null);
   const activate=(next:Preview)=>{activeRef.current=next;setPreview(next)};
   const stop=(id='')=>{if(activeRef.current.id&&(!id||activeRef.current.id===id))activate(emptyPreview)};
-  const manual=(id:string,steps:number)=>{
+  const manual=(id:string,steps:number,trigger:HTMLButtonElement)=>{
     const previous=activeRef.current;
+    const staticMode=matchMedia('(prefers-reduced-motion: reduce)').matches&&steps>1;
     stop();
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches&&steps>1){
-      activate({id,mode:'static',step:((previous.id===id&&previous.mode==='static'?previous.step:0)+1)%steps});
-    }else if(previous.id!==id||previous.mode!=='manual')activate({id,mode:'manual',step:0});
+    if(!staticMode&&previous.id===id&&previous.mode==='manual')return;
+    // Bring the preview itself into view, not only its play control.
+    const canvas=trigger.closest('article')?.querySelector<HTMLElement>('.wh-canvas');
+    const rect=canvas?.getBoundingClientRect();
+    if(canvas&&rect&&(canvas.dataset.inView!=='true'||rect.top<0||rect.bottom>innerHeight))
+      canvas.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+    if(staticMode)activate({id,mode:'static',step:((previous.id===id&&previous.mode==='static'?previous.step:0)+1)%steps});
+    else activate({id,mode:'manual',step:0});
   };
   useEffect(()=>{
     const media=matchMedia('(prefers-reduced-motion: reduce)');
@@ -347,7 +371,7 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
         const selected=!view&&preview.id===t.id,active=selected&&preview.mode!=='static';
         const cycling=!view&&!selected&&!reduced&&auto.pulse===t.id;
         return <article key={t.id} data-preview-theme={t.id} data-selected={current===t.id} data-previewing={selected}
-          onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))stop(t.id)}}>
+          onBlur={e=>{if(e.relatedTarget instanceof Node&&!e.currentTarget.contains(e.relatedTarget))stop(t.id)}}>
           <button className="wh-card" data-theme={t.id} aria-pressed={current===t.id} onClick={()=>{stop();onChoose({theme:t,keep})}}>
             <Tile kind={kind} t={t} carousel active={active} autoActive={cycling} previewing={selected} variantStep={selected?preview.step:reduced?0:auto.steps[t.id]||0} onStop={selected?()=>stop(t.id):undefined}/>
             <span className="wh-caption"><span className="wh-theme-title"><strong>{t.nameFa}</strong><span>{t.group}</span></span><small>{groupOf(t)?.join(' · ')||t.descriptionFa||t.group}</small><span className="wh-choose">{current===t.id?'تم فعلی':'انتخاب تم'} <ChevronLeft size={14}/></span></span>
@@ -355,7 +379,7 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
           <div className="wh-theme-actions">
             <small>{variants.length>1?'حالت‌های نمونه · '+digits(variants.length):'پیش‌نمایش و مقایسه'}</small>
             <button className="wh-tool-icon" aria-label={'مقایسهٔ '+t.nameFa} title="افزودن به مقایسه" aria-pressed={pins.some(v=>v.id===t.id)} onClick={()=>togglePin(t)}><Columns2/></button>
-            <button className="wh-tool-icon" aria-label={'پخش نمونهٔ '+t.nameFa} title={reduced&&variants.length>1?'نمونهٔ ثابت بعدی':selected&&preview.mode==='manual'?'توقف نمونه':'پخش حالت‌های نمونه'} aria-pressed={selected&&preview.mode==='manual'} onClick={()=>manual(t.id,variants.length)}>{selected&&preview.mode==='manual'?<Square/>:<Play/>}</button>
+            <button className="wh-tool-icon" aria-label={'پخش نمونهٔ '+t.nameFa} title={reduced&&variants.length>1?'نمونهٔ ثابت بعدی':selected&&preview.mode==='manual'?'توقف نمونه':'پخش حالت‌های نمونه'} aria-pressed={selected&&preview.mode==='manual'} onClick={e=>manual(t.id,variants.length,e.currentTarget)}>{selected&&preview.mode==='manual'?<Square/>:<Play/>}</button>
           </div>
           {t.isCustom&&remove&&<button className="ws-link" onClick={()=>{stop(t.id);remove(t.id)}}>حذف تم شخصی</button>}
         </article>

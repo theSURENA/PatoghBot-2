@@ -5,7 +5,7 @@ import { alerts, familyOf } from '../widget-engine/catalog.mjs';
 const cast = [
   { displayName: 'آوا · مهتاب', badges: ['moderator'] },
   { displayName: 'Pixel & Pebble', badges: ['subscriber','top_chatter'] },
-  { displayName: 'کیان · موج', badges: [] },
+  { displayName: 'کیان · موج', badges: ['guest_streamer'] },
   { displayName: 'Nima · Cloud', badges: ['vip'] },
   { displayName: 'ترنم · آبی', badges: [] },
   { displayName: 'Moss & Moon', badges: ['subscriber'] },

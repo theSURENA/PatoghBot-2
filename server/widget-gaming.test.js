@@ -88,3 +88,13 @@ test('creator overlays stay local and lightweight',t=>{
   t.diagnostic(bytes+' bytes compressed');
   assert.ok(bytes<22000);
 });
+
+test('guest streamer role has its own independent badge switch and cannot imply moderation',()=>{
+  const {chatBadges,userRole}=require('../public/widget-gaming/effects.mjs');
+  const event={actor:{badges:['guest_streamer','subscriber']},operator:false};
+  assert.equal(userRole(event),'استریمر مهمان');
+  assert.deepEqual(chatBadges(event,{roles:true}).map(b=>b.key),['guest_streamer','subscriber']);
+  assert.deepEqual(chatBadges(event,{roles:true,showGuestStreamer:false}).map(b=>b.key),['subscriber']);
+  assert.deepEqual(chatBadges(event,{roles:false,showGuestStreamer:true}).map(b=>b.key),['guest_streamer']);
+  assert.deepEqual(chatBadges({...event,actor:{badges:['bot','guest_streamer']}},{roles:true}).map(b=>b.key),['bot']);
+});
