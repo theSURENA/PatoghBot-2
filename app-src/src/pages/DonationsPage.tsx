@@ -211,7 +211,7 @@ export function DonationsPage() {
               </label>
               <input
                 type="text"
-                value={goalTitle}
+                aria-label="عنوان هدف" value={goalTitle}
                 onChange={(e) => setGoalTitle(e.target.value)}
                 className="glass-input w-full px-3.5 py-2 text-xs sm:text-sm"
               />
@@ -224,7 +224,7 @@ export function DonationsPage() {
                 type="number"
                 min={50000}
                 step={50000}
-                value={goalTarget}
+                aria-label="مبلغ هدف به تومان" value={goalTarget}
                 onChange={(e) => setGoalTarget(Number(e.target.value) || 1000000)}
                 className="glass-input w-full px-3.5 py-2 text-xs tabular-nums"
               />
@@ -360,7 +360,7 @@ export function DonationsPage() {
             type="number"
             min={10000}
             step={10000}
-            value={testAmount}
+            aria-label="مبلغ حمایت نمایشی به تومان" value={testAmount}
             onChange={(e) => setTestAmount(Number(e.target.value) || 50000)}
             className="glass-input sm:col-span-3 px-3 py-1.5 text-xs tabular-nums"
           />

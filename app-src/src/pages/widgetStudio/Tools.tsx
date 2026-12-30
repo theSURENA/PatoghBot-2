@@ -76,12 +76,17 @@ export function Health({ blocked }) {
     [note, setNote] = useState(''),
     [tick, refresh] = useState(0);
   useEffect(() => {
+    setRows([]);
+    setNote('');
     if (blocked) return;
     let active = true;
     async function run() {
       const response = await requestApi<any>(base + 'diagnostics/health', { cache: 'no-store', headers });
       if (!active) return;
-      if (!response.data?.items) return setNote(message);
+      if (!response.ok || !Array.isArray(response.data?.items)) {
+        setRows([]);
+        return setNote(message);
+      }
       setRows(response.data.items);
       const font = new FontFace('Probe', 'url(/fonts/Dastkhat-widget.woff2)');
       await font.load().then(
@@ -102,10 +107,11 @@ export function Health({ blocked }) {
   }, [tick, blocked]);
   return (
     <div>
+      <p>{blocked ? 'در دمو وضعیت منبع واقعی بررسی نمی‌شود.' : 'اتصال منبع و تأیید شروع پخش صف بررسی می‌شوند. دیده‌شدن تصویر یا شنیده‌شدن صدا در OBS را جداگانه بررسی کنید.'}</p>
       <button className="ws-button" disabled={blocked} onClick={() => refresh(tick + 1)}>
         بررسی دوبارهٔ منابع
       </button>
-      <small>{note}</small>
+      <small role="status">{note}</small>
       {rows
         .filter((r) => registry.has(r.kind))
         .map((r) => (
@@ -118,6 +124,9 @@ export function Health({ blocked }) {
                 : r.lastSeen
                   ? 'ارتباط قطع است'
                   : 'در انتظار نصب'}
+            {r.lastSeen && ' · آخرین ارتباط ثبت‌شده ' + new Date(r.lastSeen).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})}
+            {r.lastPlayedAt ? ' · آخرین تأیید پخش صف ' + new Date(r.lastPlayedAt).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'}) : ' · تأیید پخش صف ثبت نشده'}
+            {r.queue.pending > 0 && ' · در انتظار ' + digits(r.queue.pending)}
             {r.queue.paused ? ' · صف متوقف است' : ''}
             {r.queue.stale ? ' · پیام منقضی دارد' : ''}
           </p>

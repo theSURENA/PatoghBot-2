@@ -437,7 +437,10 @@ studio.post('/profiles/import', ready, (req, res) => {
 studio.get('/diagnostics/health', ready, (req, res) => {
   const rows = db
     .prepare(
-      'SELECT id,kind,last_seen,token_hash FROM widget_sources WHERE channel_id=? AND deleted_at IS NULL',
+      `SELECT id,kind,last_seen,token_hash,
+       (SELECT MAX(finished_at) FROM widget_queue_events
+        WHERE widget_id=widget_sources.id AND status='played') AS last_played_at
+       FROM widget_sources WHERE channel_id=? AND deleted_at IS NULL`,
     )
     .all(req.channel.id);
   res.json({
@@ -446,6 +449,7 @@ studio.get('/diagnostics/health', ready, (req, res) => {
       connected: !!listeners.get(row.id)?.size,
       linked: !!row.token_hash,
       lastSeen: row.last_seen,
+      lastPlayedAt: row.last_played_at,
       queue: queue.status(row.id),
     })),
   });

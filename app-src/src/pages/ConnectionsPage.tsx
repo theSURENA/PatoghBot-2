@@ -1,5 +1,4 @@
 import { PrivateInput } from '../components/PrivateInput';
-import { TelegramLink } from '../components/TelegramLink';
 import React, { useState } from 'react';
 import {
   Check,
@@ -146,7 +145,7 @@ export function ConnectionsPage() {
               {connections.telegramConnected ? 'متصل' : 'ثبت‌نشده'}
             </StatusBadge>
           </div>
-          {session.isDemo ? <GlassButton onClick={()=>setPage('telegram')}><Send size={15}/>پیش‌نمایش امکانات تلگرام</GlassButton> : <TelegramLink />}
+          <GlassButton onClick={()=>setPage('telegram')}><Send size={15}/>{session.isDemo ? 'پیش‌نمایش امکانات تلگرام' : 'مدیریت اتصال و اعلان‌های تلگرام'}</GlassButton>
         </GlassCard>
 
         {/* Step 4 */}

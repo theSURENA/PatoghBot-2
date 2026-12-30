@@ -1,3 +1,4 @@
+import { DEMO_COMMAND_TEMPLATES } from '../data/demoData';
 import { CommandRoles, roleText } from '../components/CommandRoles';
 import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -38,6 +39,12 @@ export function CommandsPage() {
   } = usePatogh();
 
   const [tab, setTab] = useState<'builtin' | 'custom'>('builtin');
+  React.useEffect(() => {
+    if (sessionStorage.getItem('pb-open-command-templates') === '1') {
+      sessionStorage.removeItem('pb-open-command-templates');
+      setTab('custom');
+    }
+  }, []);
   const [builtinGroup, setBuiltinGroup] = useState<'all' | BuiltinGroup>('all');
   const [search, setSearch] = useState('');
   const [trigger, setTrigger] = useState('');
@@ -186,6 +193,17 @@ export function CommandsPage() {
               ساخت دستور سفارشی جدید
             </div>
 
+            <div className="space-y-2">
+              <p className="pb-card-sub">انتخاب قالب فقط فرم را پر می‌کند. پیش از ثبت، متن و دسترسی را بررسی کنید.</p>
+              <div className="flex flex-wrap gap-2">
+                {DEMO_COMMAND_TEMPLATES.map(t => <GlassButton key={t.id} type="button" title={t.description}
+                  disabled={saving} onClick={() => {
+                    if ((trigger || response) && !confirm('قالب جایگزین پیش‌نویس فعلی شود؟')) return;
+                    setTrigger(t.trigger);
+                    setResponse(t.response);
+                  }}><Bdi>{t.trigger}</Bdi></GlassButton>)}
+              </div>
+            </div>
             <form onSubmit={handleSubmit} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">

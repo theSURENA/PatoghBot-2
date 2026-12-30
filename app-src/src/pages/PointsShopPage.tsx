@@ -520,7 +520,7 @@ export function PointsShopPage() {
                       سقف هر کاربر: {item.maxPerUser ? formatFaNumber(item.maxPerUser) + ' بار' : 'نامحدود'}
                     </span>
                     <span className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)]">
-                      تحویل پس از تأیید سفارش
+                      {item.iconKey === 'mic' ? 'متن سفارش پس از تأیید وارد صف خواندن می‌شود' : 'تحویل دستی توسط کانال'}
                     </span>
                   </div>
 
