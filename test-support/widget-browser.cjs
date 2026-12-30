@@ -1496,3 +1496,49 @@ test('catalog and editor recover a dropped renderer load without changing saved 
   assert.deepEqual(after.config,before.config);
   assert.equal(after.revision,before.revision);
 });
+
+test('chat overflow preserves requested readable type across original and themed layouts; canvas origin is pixel aligned',{timeout:55000},async t=>{
+  const app=express();app.use(express.static('public'));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:640,height:330},reducedMotion:'reduce'});
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  const results=[];
+  for(const [kind,theme,flow,newestFirst] of [
+    ['W09','inherit','original',true],['W09','studio-pixel','original',false],
+    ['W38','art-cherry','original',true],['W38','art-arcade','original',false],
+    ['W09','inherit','stack',true],['W38','inherit','strip',false],
+    ['W09','inherit','splitcard',true],['W38','inherit','tiles',false]
+  ]){
+    await page.goto(origin+'/widget-engine/?sandbox=demo');
+    await page.evaluate(async({kind,theme,flow,newestFirst})=>{
+      const m=await import('/widget-engine/registry.mjs');
+      const c=m.settings(kind,{});
+      const config={...c,theme,width:640,height:330,textSize:36,font:'Estedad',layout:{...c.layout,chatFlow:flow,newestFirst},options:{...c.options,limit:12},reducedMotion:'on'};
+      window.postMessage({kind,config,scenario:'empty',muted:true,eventType:'chat'},location.origin);
+    },{kind,theme,flow,newestFirst});
+    await page.locator('main[data-kind="'+kind+'"]').waitFor({state:'attached'});
+    await page.evaluate(async kind=>{
+      for(let i=0;i<10;i++){
+        window.postMessage({kind,relay:true,muted:true,event:{id:'fixture-quality-'+i,kind:'chat',source:'platform',at:Date.now()+i,actor:{displayName:'کاربر نمونه '+i},message:'این پیام نمونه برای بررسی وضوح متن فارسی در چت است '+i}},location.origin);
+        await new Promise(r=>setTimeout(r,20));
+      }
+      await document.fonts.ready;
+    },kind);
+    await page.waitForFunction(()=>Array.from(document.querySelectorAll('.chat-message')).some(n=>/[9۹]/.test(n.textContent)));
+    const measured=await page.evaluate(()=>{
+      const m=document.querySelector('main'),c=document.querySelector('#card');
+      const b=m.getBoundingClientRect();return{size:parseFloat(m.style.fontSize),render:m.dataset.renderedTextSize,transform:getComputedStyle(m).transform,x:b.x,y:b.y,scroll:c.scrollHeight,height:c.clientHeight,rows:[...document.querySelectorAll('.chat-message')].map(el=>el.textContent)};
+    });
+    results.push({kind,theme,flow,size:measured.size});
+    assert.ok(measured.size>=30,JSON.stringify({kind,theme,flow,measured}));
+    assert.equal(measured.render,measured.size+'px');
+    assert.equal(measured.transform,'none');
+    assert.equal(measured.x,0);assert.equal(measured.y,0);
+    assert.ok(measured.scroll<=measured.height+1,JSON.stringify(measured));
+    assert.ok(measured.rows.some(x=>/[9۹]/.test(x)),JSON.stringify(measured));
+  }
+  console.log('Quality font sizes:',JSON.stringify(results));
+});

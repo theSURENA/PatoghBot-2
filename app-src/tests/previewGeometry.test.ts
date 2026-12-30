@@ -58,3 +58,21 @@ test('placement codec is additive, validates ranges and falls back to centered F
     assert.deepEqual(canvasPlacement({...base,...patch}),base);
   }
 });
+
+test('native widget output aligns physical origin without transform or saved geometry changes',async()=>{
+  const {outputFit}=await import('../../public/widget-engine/output-fit.mjs');
+  const view={width:1920,height:1080}, box={x:639.5,y:439.5,width:641,height:201,zoom:1};
+  const one=outputFit(box,view,1);
+  assert.deepEqual(one,{left:640,top:440,transform:'none'});
+  const two=outputFit(box,view,2);
+  assert.deepEqual(two,{left:639.5,top:439.5,transform:'none'});
+  assert.equal(box.x,639.5);assert.equal(box.zoom,1);
+  for(const dpr of [1,1.25,2,3]){
+    const edge={x:1920-101.3,y:1080-53.7,width:101.3,height:53.7,zoom:1.37};
+    const actual=outputFit(edge,view,dpr);
+    assert.ok(Math.abs(actual.left*dpr-Math.round(actual.left*dpr))<1e-8);
+    assert.ok(actual.left+edge.width<=view.width+1e-8);
+    assert.ok(actual.top+edge.height<=view.height+1e-8);
+    assert.equal(actual.transform,'scale(1.37)');
+  }
+});
