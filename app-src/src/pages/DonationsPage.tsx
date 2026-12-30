@@ -381,15 +381,6 @@ export function DonationsPage() {
         </div>
 
           </>)}
-        {currentStreamDonations.length === 0 ? (
-          <SurfaceState compact title="در این استریم هنوز دونیتی ثبت نشده است">پس از واریز، اینجا نمایش داده می‌شود.</SurfaceState>
-        ) : (
-          <div className="space-y-2.5">
-            {currentStreamDonations.map((don) => (
-              <DonationRow key={don.platform+':'+don.id} don={don} />
-            ))}
-          </div>
-        )}
       </GlassCard>
 
       {/* Overall Recent Donations History */}

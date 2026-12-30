@@ -86,6 +86,19 @@ export function SegmentedTabs<T extends string>({
             type="button"
             role="tab" disabled={item.disabled} data-locked={!!item.disabled}
             aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            onKeyDown={e => {
+              const buttons = Array.from(e.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+              const i = buttons.indexOf(e.currentTarget);
+              const step = getComputedStyle(e.currentTarget).direction === 'rtl' ? -1 : 1;
+              const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 :
+                e.key === 'ArrowRight' ? i + step : e.key === 'ArrowLeft' ? i - step : null;
+              if (next === null) return;
+              e.preventDefault();
+              const target = buttons[(next + buttons.length) % buttons.length];
+              target.focus();
+              target.click();
+            }}
             onClick={() => onChange(item.id)}
           >
             {active && (

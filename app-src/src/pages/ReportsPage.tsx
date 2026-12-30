@@ -142,6 +142,7 @@ export function ReportsPage() {
 
   const handleDownloadJson = () => {
     const payload = {
+      scope: { totals: range, topDonors: 'recent donations', topCommands: 'available usage counts', topChatters: 'available leaderboard', comparison: 'today, week and month' },
       exportedAt: new Date().toISOString(),
       range,
       totals,
@@ -390,7 +391,7 @@ export function ReportsPage() {
           <div className="pb-card-head">
             <h2>
               <Terminal className="w-4 h-4" />
-              پراستفاده‌ترین دستورها
+              پراستفاده‌ترین دستورها · کل شمارنده‌ها
             </h2>
           </div>
           <div className="space-y-2">
@@ -420,7 +421,7 @@ export function ReportsPage() {
           <div className="pb-card-head">
             <h2>
               <Users className="w-4 h-4" />
-              فعال‌ترین بیننده‌های چت
+              فعال‌ترین بیننده‌های چت · آخرین جدول
             </h2>
           </div>
           <div className="space-y-2">
@@ -453,7 +454,7 @@ export function ReportsPage() {
           <div className="pb-card-head">
             <h2>
               <Crown className="w-4 h-4" />
-              برترین حامیان دونیت
+              برترین حامیان · آخرین حمایت‌های موجود
             </h2>
           </div>
           <div className="space-y-2">

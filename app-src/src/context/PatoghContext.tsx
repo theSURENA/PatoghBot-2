@@ -836,12 +836,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           channel:slug,displayName:slug,avatarInitials:slug.slice(0,2),plan:'free'} as UserSession);
         return;
       }
-      const [meRes, statusRes, yaldaRes, announcementRes] = await Promise.all([
-        patoghApi.getMe(),
+      void Promise.all([
         patoghApi.getStatus(),
         adminAuthApi.getYaldaStatus(),
         adminApi.getAnnouncement(),
-      ]);
+      ]).then(([statusRes, yaldaRes, announcementRes]) => {
       if (cancelled) return;
       if (yaldaRes.ok && yaldaRes.data) {
         setYaldaEnabled(Boolean(yaldaRes.data.enabled));
@@ -866,6 +865,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         });
       }
 
+      }).catch(() => {});
+      const meRes = await patoghApi.getMe();
+      if (cancelled) return;
       // Management never needs a streamer bootstrap or its preview slices.
       if (page === 'admin') return;
 
@@ -891,7 +893,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setDonationGoal({ title: 'هدف دونیت', currentAmount: 0, targetAmount: 0, lastSyncedAt: '', hasApiKeyConfigured: false, hasReymitTokenConfigured: false, platform: 'donofa', donofaStatus: 'pending' });
         setTelegramConfig(telegramDefaults);
         setBuiltinCommands([]);
-        const [full, builtin] = await Promise.all([patoghApi.getMeFull(), requestApi<any>('/api/commands/builtins')]);
+        const full = await patoghApi.getMeFull();
         if (cancelled) return;
         // Never combine an earlier identity with another tab's new account.
         if (!full.ok || !full.data?.channel || full.data.channel.slug !== slug ||
@@ -903,7 +905,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         setHasActiveSession(true);
         bindWebChannel(full.data.channel.id);
         setAdminViewingChannel(full.data.role === 'admin' ? slug : null);
-        if (Array.isArray(builtin.data?.items)) setBuiltinCommands(mapBuiltins(builtin.data.items));
+        void requestApi<any>('/api/commands/builtins').then(builtin => {
+          if (!cancelled && Array.isArray(builtin.data?.items)) setBuiltinCommands(mapBuiltins(builtin.data.items));
+        });
         const planId = full.data?.plan?.id || meRes.data.channel?.plan || 'free';
         setSession({
           authenticated: true,
@@ -931,28 +935,20 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           chatroomId: String(full.data?.chatroom_id || ''), telegramConnected: false, telegramHandle: '', reymitConnected: false,
           donofaConnected: !!full.data?.donofa_ready, botConnected: !!full.data?.bot_connected } as ConnectionStatus));
 
-        const [dashRes, cockRes, cmdRes, timerRes, modRes, setupRes, notifRes, histRes, widRes, gifRes, songRes, repRes, tgRes, donRes, rewRes, rafRes, monRes, ovlRes] =
-          await Promise.all([
-            patoghApi.getDashboard(), patoghApi.getCockpit(), patoghApi.getCommands(),
-            patoghApi.getTimers(), patoghApi.getModerators(), patoghApi.getSetup(),
-            patoghApi.getNotifications(), patoghApi.getHistory(), patoghApi.getWidgets(),
-            patoghApi.getDonationGif(), patoghApi.getSongs(), patoghApi.getReports(), patoghApi.getTelegram(), patoghApi.getDonations(), patoghApi.getRewards(), patoghApi.getRaffles(), patoghApi.getMonitorToken(), patoghApi.getOverlayToken(),
-          ]);
+        const [cockRes, dashRes] = await Promise.all([patoghApi.getCockpit(), patoghApi.getDashboard()]);
         if (cancelled) return;
         const dash: any = dashRes.data; const cock: any = cockRes.data;
         setBoardUnavailable(!dashRes.ok || !dash);
-        setReportsUnavailable(!repRes.ok && !dash?.stats);
+        setReportsUnavailable(!dash?.stats);
         setBackendReachable(Boolean(cock?.status));
         if (cock?.status) applyMiniAppStatus(cock);
         if (!cock && !dash) showToast('دریافت داده‌های زنده ناموفق بود. اتصال را بررسی کنید.', 'error');
         if (dash?.events || cock?.events) setEvents(mapEvents(dash?.events || cock?.events));
         if (dash?.leaderboard) setLeaderboard(mapLeaderboard(dash.leaderboard));
-        if (repRes.data?.stats) setReports(mapReports(repRes.data.stats));
-        else if (dash?.stats) setReports(mapReports(dash.stats));
+        if (dash?.stats) setReports(mapReports(dash.stats));
         if (dash?.donations || cock?.donations) setDonations(mapDonations(dash?.donations || cock?.donations, cock?.status?.started_at));
         const synced = dash?.donofa_status || full.data?.donofa_status;
         setConnections(prev => ({ ...prev, reymitConnected: !!dash?.reymit_status?.configured,
-          telegramConnected: !!tgRes.data?.linked,
           card: Array.isArray(dash?.connection_card) ? dash.connection_card : prev.card }));
         setDonationGoal(prev => ({ ...prev, platform: dash?.donation_platform || 'donofa',
           hasReymitTokenConfigured: !!dash?.reymit_status?.configured,
@@ -974,44 +970,86 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           viewers: counters?.viewers ?? status?.viewers ?? 0,
 
           title: status?.title || prev.title, category: status?.category_name || status?.category || prev.category }));
-        if (cmdRes.data?.items) setCustomCommands(mapCommands(cmdRes.data.items));
-        if (timerRes.data?.items) setTimers(mapTimers(timerRes.data.items));
-        const mods = modRes.data?.items || modRes.data?.moderators || modRes.data;
-        if (Array.isArray(mods)) setModerators(mapModerators(mods));
-        const notifs = mapNotifications(notifRes.data);
-        if (notifs) setNotifications(notifs);
-        if (histRes.data?.items) setAuditLog(histRes.data.items.map((h: any) => ({
-          id: String(h.id), actor: h.actor || '', actorRole: h.actor_role || h.role || 'streamer',
-          action: h.details || h.action || '', timestamp: h.created_at ? faTime(h.created_at) : '' })));
-        if (widRes.data?.widgets) setWidgets(mapWidgets(widRes.data.widgets));
-        const rules = gifRes.data?.rules || gifRes.data?.items || [];
-        if (Array.isArray(rules)) setGifTiers(rules.map(gifFromServer));
-        const songs = songRes.data;
-        if (songs) {
-          const q = songs.queue || songs.items || [];
-          setSongQueue(q.map((s: any) => ({ id: String(s.id), title: s.title || '', artist: s.channel || '',
-            requestedBy: s.requested_by || '', duration: s.duration || '', url: s.url, coverTone: '#2A5C42' })));
-          if (songs.now_playing || songs.current) { const s = songs.now_playing || songs.current;
-            setNowPlaying({ id: String(s.id), title: s.title || '', artist: s.channel || '',
-              requestedBy: s.requested_by || '', duration: s.duration || '', url: s.url, coverTone: '#2A5C42' }); }
-        }
-        if (tgRes.data) setTelegramConfig((prev) => ({ ...prev, ...tgRes.data.preferences, connected: !!tgRes.data.linked }));
-        if (Array.isArray(donRes.data?.items)) setDonations(mapDonations(donRes.data.items, (donRes.data as any)?.stream?.started_at || null));
-        if (Array.isArray(rewRes.data?.items)) setShopItems(rewRes.data.items.map(shopFromServer));
-        if (rafRes.data?.items) setRaffle(prev => ({ ...prev, winnerHistory: rafRes.data.items
-          .filter((a: any) => a.winner_username).flatMap((a: any) => (a.winners?.length ? a.winners : [{username:a.winner_username}]).map((w:any) => ({ id: a.id+'-'+w.username, username: w.username,
-            prize: a.title, drawnAt: faTime(a.ended_at), weightMode: a.weightingMode || 'equal' }))) }));
-        if (rafRes.data?.active) { const a = rafRes.data.active;
-          setRaffle((prev) => ({ ...prev, active: true, serverId: String(a.id),
-            winnerCount: a.winnerCount || 1, weightingMode: a.weightingMode || 'equal', excludePreviousWinners: !!a.excludePreviousWinners, spinDurationSec: a.spinDurationSec || prev.spinDurationSec || 5, prize: a.title || prev.prize, keyword: a.keyword ? String(a.keyword).replace(/^!/, '') : prev.keyword,
-            entries: (a.entries || []).map((e: any) => e.username || e), winner: a.winner_username || null })); }
+        setLoadingSession(false);
+        // Settle independent modules separately so one timeout cannot stall another.
+        const load = <T,>(request: Promise<T>, apply: (result: T) => void) => {
+          void request.then(result => { if (!cancelled) apply(result); }).catch(() => {
+            if (!cancelled) showToast('بارگیری بخشی از اطلاعات ناموفق بود.', 'error');
+          });
+        };
+        load(patoghApi.getReports(), result => {
+          if (result.data?.stats) {
+            setReportsUnavailable(false);
+            setReports(withLiveCounters(mapReports(result.data.stats), liveCounters.current));
+          }
+        });
+        load(patoghApi.getSetup(), setupRes => {
+          setOnboarding(prev => ({ ...prev,
+            donationConnected: !!full.data?.donofa_ready || !!dash?.reymit_status?.configured,
+            modVerified: (cock?.bot_mod_status ?? setupRes.data?.steps?.find((step: any) => step.id === 'bot_mod')?.mod_status ?? full.data?.settings?.bot_mod_status) === 'verified' }));
+        });
+        load(patoghApi.getCommands(), cmdRes => {
+          if (cmdRes.data?.items) setCustomCommands(mapCommands(cmdRes.data.items));
+        });
+        load(patoghApi.getModerators(), modRes => {
+          const mods = modRes.data?.items || modRes.data?.moderators || modRes.data;
+          if (Array.isArray(mods)) setModerators(mapModerators(mods));
+        });
+        load(patoghApi.getNotifications(), notifRes => {
+          const notifs = mapNotifications(notifRes.data);
+          if (notifs) setNotifications(notifs);
+        });
+        load(patoghApi.getHistory(), histRes => {
+          if (histRes.data?.items) setAuditLog(histRes.data.items.map((h: any) => ({
+            id: String(h.id), actor: h.actor || '', actorRole: h.actor_role || h.role || 'streamer',
+            action: h.details || h.action || '', timestamp: h.created_at ? faTime(h.created_at) : '' })));
+        });
+        load(patoghApi.getWidgets(), widRes => {
+          if (widRes.data?.widgets) setWidgets(mapWidgets(widRes.data.widgets));
+          setOnboarding(prev => ({ ...prev, firstWidgetCreated: !!widRes.data?.widgets?.length }));
+        });
+        load(patoghApi.getDonationGif(), gifRes => {
+          const rules = gifRes.data?.rules || gifRes.data?.items || [];
+          if (Array.isArray(rules)) setGifTiers(rules.map(gifFromServer));
+        });
+        load(patoghApi.getSongs(), songRes => {
+          const songs = songRes.data;
+          if (songs) {
+            const q = songs.queue || songs.items || [];
+            setSongQueue(q.map((s: any) => ({ id: String(s.id), title: s.title || '', artist: s.channel || '',
+              requestedBy: s.requested_by || '', duration: s.duration || '', url: s.url, coverTone: '#2A5C42' })));
+            if (songs.now_playing || songs.current) { const s = songs.now_playing || songs.current;
+              setNowPlaying({ id: String(s.id), title: s.title || '', artist: s.channel || '',
+                requestedBy: s.requested_by || '', duration: s.duration || '', url: s.url, coverTone: '#2A5C42' }); }
+          }
+        });
+        load(patoghApi.getTelegram(), tgRes => {
+          if (tgRes.data) setTelegramConfig((prev) => ({ ...prev, ...tgRes.data.preferences, connected: !!tgRes.data.linked }));
+          setConnections(prev => ({ ...prev, telegramConnected: !!tgRes.data?.linked }));
+        });
+        load(patoghApi.getDonations(), donRes => {
+          if (Array.isArray(donRes.data?.items)) setDonations(mapDonations(donRes.data.items, (donRes.data as any)?.stream?.started_at || null));
+        });
+        load(patoghApi.getRewards(), rewRes => {
+          if (Array.isArray(rewRes.data?.items)) setShopItems(rewRes.data.items.map(shopFromServer));
+        });
+        load(patoghApi.getRaffles(), rafRes => {
+          if (rafRes.data?.items) setRaffle(prev => ({ ...prev, winnerHistory: rafRes.data.items
+            .filter((a: any) => a.winner_username).flatMap((a: any) => (a.winners?.length ? a.winners : [{username:a.winner_username}]).map((w:any) => ({ id: a.id+'-'+w.username, username: w.username,
+              prize: a.title, drawnAt: faTime(a.ended_at), weightMode: a.weightingMode || 'equal' }))) }));
+          if (rafRes.data?.active) { const a = rafRes.data.active;
+            setRaffle((prev) => ({ ...prev, active: true, serverId: String(a.id),
+              winnerCount: a.winnerCount || 1, weightingMode: a.weightingMode || 'equal', excludePreviousWinners: !!a.excludePreviousWinners, spinDurationSec: a.spinDurationSec || prev.spinDurationSec || 5, prize: a.title || prev.prize, keyword: a.keyword ? String(a.keyword).replace(/^!/, '') : prev.keyword,
+              entries: (a.entries || []).map((e: any) => e.username || e), winner: a.winner_username || null })); }
 
-        setConnections((prev) => ({ ...prev,
-          obsMonitorToken: monRes.data?.token || (monRes.data?.url ? String(monRes.data.url).split('token=')[1] : '') || '' } as ConnectionStatus));
-        if (ovlRes.data?.token) setRaffle((prev) => ({ ...prev, obsOverlayToken: ovlRes.data.token }));
-        setOnboarding(prev => ({ ...prev, firstWidgetCreated: !!widRes.data?.widgets?.length,
-          donationConnected: !!full.data?.donofa_ready || !!dash?.reymit_status?.configured,
-          modVerified: (cock?.bot_mod_status ?? setupRes.data?.steps?.find((step: any) => step.id === 'bot_mod')?.mod_status ?? full.data?.settings?.bot_mod_status) === 'verified' }));
+        });
+        load(patoghApi.getMonitorToken(), monRes => {
+          setConnections((prev) => ({ ...prev,
+            obsMonitorToken: monRes.data?.token || (monRes.data?.url ? String(monRes.data.url).split('token=')[1] : '') || '' } as ConnectionStatus));
+        });
+        load(patoghApi.getOverlayToken(), ovlRes => {
+          if (ovlRes.data?.token) setRaffle((prev) => ({ ...prev, obsOverlayToken: ovlRes.data.token }));
+        });
       }
     }
     void bootstrap().catch(() => {
@@ -1029,6 +1067,17 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   // Kick rewards may require a slow external API. They belong only to
   // Channel Points; fetching them on every dashboard startup blocks even
   // unrelated chat/dock navigation. Scope the result to this session.
+  useEffect(() => {
+    if (page !== 'timers' || loadingSession || session.isDemo || !session.authenticated) return;
+    let active = true;
+    void patoghApi.getTimers().then(result => {
+      if (!active) return;
+      if (result.data?.items) setTimers(mapTimers(result.data.items));
+      else showToast('دریافت تایمرها ناموفق بود.', 'error');
+    });
+    return () => { active = false; };
+  }, [page, loadingSession, session.channel, session.isDemo, session.authenticated]);
+
   useEffect(() => {
     if (page !== 'channel-points' || loadingSession || session.isDemo || !session.authenticated ||
         rewardLoadedScope === rewardScope) return;

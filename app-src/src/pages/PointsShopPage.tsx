@@ -224,7 +224,7 @@ export function PointsShopPage() {
             </li>)}
           </ol>
           <div className="rank-list" tabIndex={0} aria-label="رتبه‌های بینندگان">
-            {leaderboard.map(u=><div key={u.username}>
+            {leaderboard.slice(3).map(u=><div key={u.username}>
               <span>{formatFaNumber(u.rank)}</span><bdi>{u.username}</bdi>
               <small>{formatFaNumber(u.streakDays)} روز حضور</small><strong>{formatFaNumber(u.points)} <Coins size={15}/></strong>
               <i style={{width:Math.max(0,Math.min(100,u.points*100/Math.max(1,leaderboard[0].points)))+'%'}}/>
@@ -532,7 +532,7 @@ export function PointsShopPage() {
                       سقف هر کاربر: {item.maxPerUser ? formatFaNumber(item.maxPerUser) + ' بار' : 'نامحدود'}
                     </span>
                     <span className="px-2 py-0.5 rounded-md bg-[var(--bg-elevated)]">
-                      کول‌داون: {formatFaNumber(item.cooldownMinutes)} دقیقه
+                      تحویل پس از تأیید سفارش
                     </span>
                   </div>
 
@@ -662,31 +662,6 @@ export function PointsShopPage() {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-            </div>
-
-            {/* Top 3 Podium */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {leaderboard.slice(0, 3).map((u) => (
-                <div
-                  key={u.username}
-                  className={`glass-panel p-4 space-y-1.5 border ${
-                    u.rank === 1 ? 'border-[var(--accent-border)]' : 'border-[var(--border-subtle)]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-[var(--accent-ink)]">
-                      نفر {formatFaNumber(u.rank)}
-                    </span>
-                    <Crown className={`w-4 h-4 ${u.rank === 1 ? 'text-[#F3EBD6]' : 'text-[var(--text-muted)]'}`} />
-                  </div>
-                  <div className="text-sm font-extrabold text-[var(--text-primary)]">
-                    <Bdi>{u.username}</Bdi>
-                  </div>
-                  <div className="text-lg font-black text-[var(--accent-ink)] tabular-nums">
-                    {formatFaNumber(u.points)} سکه
-                  </div>
-                </div>
-              ))}
             </div>
 
             {/* Full Leaderboard Table */}

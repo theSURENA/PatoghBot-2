@@ -916,8 +916,8 @@ export const DEMO_DONATIONS: DonationRecord[] = [
     donorName: 'پارسا',
     amount: 180000,
     message: 'انرژی مثبت برای ادامه هفته!',
-    timestamp: '۲ روز پیش',
-    createdAtMs: now - 51 * 60 * 60_000,
+    timestamp: '۳۸ روز پیش',
+    createdAtMs: now - 38 * 86400000,
     platform: 'reymit',
     isCurrentStream: false,
   },
@@ -1521,12 +1521,22 @@ export const DEMO_REPORTS: ReportsData = {
     { label: 'جمعه', jalaliDate: '۱۴۰۳/۱۲/۲۵', messages: 2480, commands: 428, newFollowers: 52, donationsTotal: 1000000 },
   ],
   monthlyDonations: [
-    { label: 'هفته اول اسفند', amount: 4900000 },
-    { label: 'هفته دوم اسفند', amount: 6150000 },
-    { label: 'هفته سوم اسفند', amount: 7300000 },
-    { label: 'هفته چهارم اسفند', amount: 6450000 },
+    { label: 'هفته اول ماه', amount: 4900000 },
+    { label: 'هفته دوم ماه', amount: 6150000 },
+    { label: 'هفته سوم ماه', amount: 7300000 },
+    { label: 'هفته چهارم ماه', amount: 6450000 },
   ],
 };
+
+const reportDays = DEMO_REPORTS.dailySeries;
+reportDays.forEach((row, i) => {
+  const date = new Date(now - (reportDays.length - i - 1) * 86400000);
+  row.label = date.toLocaleDateString('fa-IR', { weekday: 'long', timeZone: 'Asia/Tehran' });
+  row.jalaliDate = date.toLocaleDateString('fa-IR', { timeZone: 'Asia/Tehran' });
+});
+DEMO_REPORTS.week.commandsRun = reportDays.reduce((total, row) => total + row.commands, 0);
+DEMO_REPORTS.week.messages = reportDays.reduce((total, row) => total + row.messages, 0);
+DEMO_REPORTS.week.donationsTotal = reportDays.reduce((total, row) => total + row.donationsTotal, 0);
 
 export const DEMO_SETTINGS: BotSettings = {
   botEnabled: true,
