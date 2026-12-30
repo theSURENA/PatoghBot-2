@@ -82,3 +82,14 @@ test('channel-points form does not reset mid-typing; Kick-made rewards labeled',
   assert.match(page, /canManage === false/);
   assert.match(page, /زمان انتظار ندارد/);
 });
+
+test('media layout is optional, bounded and preserved in stored action config',()=>{
+  const base={type:'video',source:{kind:'upload',value:'a'.repeat(32)},duration_ms:7234,duration_mode:'auto'};
+  const config=redeemActions.validateConfig({steps:[{...base,media_layout:{x:95,y:-5,width:44,height:50,fit:'cover'}},base,{type:'image',source:{kind:'url',value:'https://example.com/a.png'},media_layout:{x:0,y:0,width:'bad',height:50}}]});
+  assert.equal(config.steps[0].duration_ms,7234);
+  assert.equal(config.steps[0].duration_mode,'auto');
+  assert.deepEqual(config.steps[0].media_layout,{x:56,y:0,width:44,height:50,fit:'cover'});
+  assert.equal(config.steps[1].media_layout,undefined);
+  assert.equal(config.steps[2].media_layout,undefined);
+  assert.equal(redeemActions.validateConfig({steps:[{...base,duration_ms:100000}]}).steps[0].duration_ms,60000);
+});

@@ -33,3 +33,11 @@
 .cp-preview-light .cp-preview-idle{color:#15221e;background:#fff2}
 
 @font-face{font-family:'Dastkhat';src:url('/fonts/Dastkhat-widget.woff2') format('woff2');font-weight:400 900;font-display:swap}
+
+.cp-media-editable{border-radius:0;pointer-events:auto}
+.cp-media-box{position:absolute;display:grid;place-items:center;outline:1px solid var(--accent-ink);outline-offset:-1px;cursor:move;touch-action:none;background:#131d2555;pointer-events:auto;z-index:2}
+.cp-media-box video,.cp-media-box img{display:block;width:100%;height:100%;min-height:0;pointer-events:none}
+.cp-media-placeholder{font-size:12px;color:white}
+.cp-media-resize{position:absolute;right:0;bottom:0;width:22px;height:22px;background:var(--accent-ink);border:2px solid #111;cursor:nwse-resize;touch-action:none}
+
+.cp-media-suggested{position:absolute;top:2px;left:2px;background:#111b;color:#fff;padding:2px 5px;font-size:10px;pointer-events:none}

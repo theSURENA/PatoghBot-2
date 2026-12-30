@@ -18,6 +18,7 @@ import { formatFaNumber, reorderActionSteps } from '../../utils/formatters';
 import { usePatogh } from '../../context/PatoghContext';
 import { RedeemMediaInput, mediaKind } from './RedeemMediaInput';
 import { RedeemPreview } from './RedeemPreview';
+import { MediaDuration } from './MediaDuration';
 
 const KIND_META: Record<
   ActionStepKind,
@@ -89,7 +90,9 @@ export function ActionChainEditor({
   const [runningId,setRunningId] = useState<string|null>(null);
   const [uploading,setUploading] = useState(false);
   const stepsRef=useRef(steps);stepsRef.current=steps;
-  function uploadBusy(busy:boolean){setUploading(busy);onUploadBusy?.(busy)}
+  const [durationPending,setDurationPending]=useState(false);
+  useEffect(()=>{onUploadBusy?.(uploading||durationPending)},[uploading,durationPending,onUploadBusy]);
+  function uploadBusy(busy:boolean){setUploading(busy)}
 
   useEffect(() => {
     if (!steps.some((s) => s.id === selectedId)) {
@@ -114,7 +117,8 @@ export function ActionChainEditor({
           ? 'عملیات روی صحنه برای {user} اجرا شد!'
           : kind === 'audio' ? 'ding' : '',
       delaySec: 0,
-      durationSec: 4,
+      durationSec: kind==='audio' && donationAmount===undefined ? .5 : 4,
+      ...(donationAmount===undefined&&['audio','video'].includes(kind)?{durationMode:'auto' as const}:{}),
       position: 'center',
       scalePercent: 100,
       animation: 'pop', animationOut:'fade', volume:.9, size:'md',
@@ -293,7 +297,7 @@ export function ActionChainEditor({
                   className="glass-input w-full rounded-xl px-3 py-2 text-xs"
                 />
               </div>
-              {mediaKind(selectedStep) ? <RedeemMediaInput key={selectedStep.id} step={selectedStep} demo={session.isDemo} onPatch={patch=>updateStep(selectedStep.id,patch)} onBusy={uploadBusy}/> : <div className="sm:col-span-2">
+              {mediaKind(selectedStep) ? <RedeemMediaInput key={'source-'+selectedStep.id} step={selectedStep} demo={session.isDemo} autoDuration={donationAmount===undefined} onPatch={patch=>updateStep(selectedStep.id,patch)} onBusy={uploadBusy}/> : <div className="sm:col-span-2">
                 <label className="block text-[11px] text-[var(--text-muted)] mb-1">{selectedStep.kind==='webhook'?'آدرس HTTPS وب‌هوک':'متن اکشن'}
                 <input type="text" maxLength={selectedStep.kind==='webhook'?600:300} value={selectedStep.content} dir={selectedStep.kind==='webhook'?'ltr':undefined}
                   onChange={e=>updateStep(selectedStep.id,{content:e.target.value})} className="glass-input w-full rounded-xl px-3 py-2 text-xs"/></label>
@@ -301,7 +305,7 @@ export function ActionChainEditor({
               </div>}
               {['audio','video','tts'].includes(selectedStep.kind)&&<label className="sm:col-span-2">بلندی صدا: {formatFaNumber(Math.round((selectedStep.volume??.9)*100))}٪
                 <input type="range" min={0} max={100} step={5} value={Math.round((selectedStep.volume??.9)*100)} onChange={e=>updateStep(selectedStep.id,{volume:Number(e.target.value)/100})} className="w-full accent-[var(--accent-ink)]"/></label>}
-              {(['video','image'].includes(selectedStep.kind)||selectedStep.style?.alert)&&<label>اندازه روی صحنه<select className="glass-input w-full p-2" value={selectedStep.size??'md'} onChange={e=>updateStep(selectedStep.id,{size:e.target.value as ActionStep['size']})}>{[['sm','کوچک'],['md','متوسط'],['lg','بزرگ'],['full','تمام‌صفحه']].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>}
+              {(['video','image'].includes(selectedStep.kind)||selectedStep.style?.alert)&&<label>اندازه روی صحنه<select className="glass-input w-full p-2" value={selectedStep.size??'md'} onChange={e=>updateStep(selectedStep.id,{size:e.target.value as ActionStep['size'],mediaLayout:null})}>{[['sm','کوچک'],['md','متوسط'],['lg','بزرگ'],['full','تمام‌صفحه']].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>}
               {selectedStep.style?.alert && donationAmount!==undefined&&<div className="sm:col-span-2 glass-panel p-3"><p>این اکشن با تم حمایت اجرا می‌شود. رنگ، قلم، گیف و صدای هم‌زمان در طراحی سریع تنظیم می‌شوند.</p><button className="glass-btn mt-2 p-2" type="button" onClick={onDesign}>ویرایش طرح حمایت</button><button className="glass-btn mt-2 mx-2 p-2" type="button" onClick={()=>updateStep(selectedStep.id,{style:{...selectedStep.style,alert:undefined},original:{...selectedStep.original,style:undefined}})}>بازگشت به متن ساده</button></div>}
               {['text','tts'].includes(selectedStep.kind)&&!selectedStep.style?.alert&&<div className="sm:col-span-2 grid grid-cols-2 gap-3 glass-panel p-3">
                 <label>اندازه نوشته<input type="range" min={14} max={120} value={selectedStep.style?.font_size??40} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,font_size:Number(e.target.value)}})} className="w-full accent-[var(--accent-ink)]"/><span>{formatFaNumber(selectedStep.style?.font_size??40)} px</span></label>
@@ -321,7 +325,7 @@ export function ActionChainEditor({
                 <select
                   value={selectedStep.position}
                   onChange={(e) =>
-                    updateStep(selectedStep.id, { position: e.target.value as StagePosition })
+                    updateStep(selectedStep.id, { position: e.target.value as StagePosition, mediaLayout:null })
                   }
                   className="glass-input w-full rounded-xl px-3 py-2 text-xs"
                 >
@@ -371,7 +375,7 @@ export function ActionChainEditor({
                 />
               </div>
 
-              <div>
+              {donationAmount===undefined&&['audio','video'].includes(selectedStep.kind)?<MediaDuration key={'duration-'+selectedStep.id} step={selectedStep} onPatch={patch=>updateStep(selectedStep.id,patch)} onPending={setDurationPending}/>:<div>
                 <label className="block text-[11px] text-[var(--text-muted)] mb-1">
                   مدت نمایش (ثانیه): {formatFaNumber(selectedStep.durationSec)}
                 </label>
@@ -386,14 +390,14 @@ export function ActionChainEditor({
                   }
                   className="w-full accent-[var(--accent-ink)]"
                 />
-              </div>
+              </div>}
             </div>
           </div>
         )}
       </div>
 
       <div className="lg:col-span-6 space-y-3 min-w-0 lg:sticky lg:top-3">
-        <RedeemPreview steps={steps} selectedStep={selectedStep} sampleVars={sampleVars} donationAmount={donationAmount} onRunning={setRunningId}/>
+        <RedeemPreview steps={steps} selectedStep={selectedStep} sampleVars={sampleVars} donationAmount={donationAmount} onRunning={setRunningId} pending={uploading||durationPending} onLayout={donationAmount===undefined&&selectedStep?layout=>updateStep(selectedStep.id,{mediaLayout:layout}):undefined}/>
         <div className="glass-panel p-3 text-xs flex items-center justify-between"><span>اکشن‌های فعال</span><strong>{formatFaNumber(steps.filter(s=>s.enabled!==false).length)} / {formatFaNumber(12)}</strong></div>
       </div>
     </div>

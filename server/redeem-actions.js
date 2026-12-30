@@ -81,6 +81,13 @@ const clampInt = (v, min, max, dflt) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : dflt;
 };
+// Percentages in physical (left/top) canvas coordinates; positive bounded box.
+function normalizeMediaLayout(layout) {
+  if (!layout || typeof layout !== 'object' || !['x','y','width','height'].every(k => typeof layout[k] === 'number' && Number.isFinite(layout[k]))) return null;
+  const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, Math.round(n * 100) / 100));
+  const width = clamp(layout.width, 2, 100), height = clamp(layout.height, 2, 100);
+  return { x: clamp(layout.x, 0, 100 - width), y: clamp(layout.y, 0, 100 - height), width, height, fit: layout.fit === 'cover' ? 'cover' : 'contain' };
+}
 const pick = (v, list, dflt) => (list.includes(v) ? v : dflt);
 const hexOr = (v, dflt) => (/^#[0-9a-fA-F]{6}$/.test(String(v || '')) ? String(v) : dflt);
 
@@ -182,6 +189,11 @@ function normalizeStep(raw, index) {
     },
     url: '',
   };
+  if (['sound','video'].includes(type) && ['auto','manual'].includes(s.duration_mode)) step.duration_mode = s.duration_mode;
+  if (['video','image'].includes(type)) {
+    const layout = normalizeMediaLayout(s.media_layout);
+    if (layout) step.media_layout = layout;
+  }
   if (['sound', 'video', 'image'].includes(type)) {
     const kind = pick(s.source?.kind, ['builtin', 'url', 'upload'], type === 'sound' ? 'builtin' : 'url');
     let value = String(s.source?.value || '').trim().slice(0, 600);

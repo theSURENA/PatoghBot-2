@@ -1488,6 +1488,12 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   const response=await upload;assert.equal(response.status(),200);
   const media=(await response.json()).media;
   await page.getByText('فایل آماده است؛ زنجیره را ذخیره کنید.').waitFor();
+  await page.getByRole('button',{name:'تمام بوم',exact:true}).click();
+  await page.getByRole('spinbutton',{name:'عرض رسانه',exact:true}).fill('960');
+  await page.getByRole('spinbutton',{name:'ارتفاع رسانه',exact:true}).fill('540');
+  await page.getByRole('button',{name:'وسط بوم',exact:true}).click();
+  assert.equal(await page.getByRole('spinbutton',{name:'از چپ رسانه',exact:true}).inputValue(),'480');
+  assert.equal(await page.getByRole('spinbutton',{name:'از بالا رسانه',exact:true}).inputValue(),'270');
   await page.getByRole('button',{name:'صحنه آزمایشی',exact:true}).click();
   assert.equal(await page.locator('.cp-preview-box').evaluate(el=>getComputedStyle(el).position),'relative');
   await page.getByRole('button',{name:'تست همین اکشن'}).click();
@@ -1495,13 +1501,14 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   await page.waitForFunction(()=>document.querySelector('.cp-preview-stage img')?.naturalWidth>0);
   if(process.env.PATOGH_CP_SCREENSHOT)await page.screenshot({path:process.env.PATOGH_CP_SCREENSHOT});
   assert.ok(await page.locator('.cp-preview-stage img').getAttribute('src')=== '/api/redeem-media/'+media.id);
+  assert.deepEqual(await page.locator('.cp-preview-stage .redeem-layer').evaluate(el=>[el.style.left,el.style.top,el.style.width,el.style.height]),['25%','25%','50%','50%']);
   await page.getByRole('button',{name:'توقف پخش'}).click();
   assert.equal(await page.locator('.cp-preview-stage img').count(),0);
   await page.getByRole('button',{name:'پخش صدا',exact:true}).click();
   await page.getByRole('button',{name:'فایل از دستگاه',exact:true}).click();
   const voiceUpload=page.waitForResponse(r=>r.url().endsWith('/channel-points/media')&&r.request().method()==='POST');
-  // Valid original 4-second silent PCM WAV; no external media or copyrighted audio.
-  const pcm=Buffer.alloc(8000*2*4), wav=Buffer.alloc(44+pcm.length);
+  // Valid original 7-second silent PCM WAV; no external media or copyrighted audio.
+  const pcm=Buffer.alloc(8000*2*7), wav=Buffer.alloc(44+pcm.length);
   wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);
   wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
   wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);
@@ -1509,15 +1516,54 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   await page.locator('input[type=file]').setInputFiles({name:'fixture-voice.wav',mimeType:'audio/wav',buffer:wav});
   const voice=(await (await voiceUpload).json()).media;
   await page.getByText('فایل آماده است؛ زنجیره را ذخیره کنید.').waitFor();
+  await page.waitForFunction(()=>document.querySelector('input[aria-label="مدت پخش به ثانیه"]')?.value==='7');
+  await page.getByRole('button',{name:'دستی',exact:true}).click();
+  await page.getByRole('spinbutton',{name:'مدت پخش به ثانیه'}).fill('8');
+  assert.equal(await page.getByRole('spinbutton',{name:'مدت پخش به ثانیه'}).inputValue(),'8');
+  await page.getByRole('button',{name:'خودکار (پیشنهاد فایل)',exact:true}).click();
+  assert.equal(await page.getByRole('spinbutton',{name:'مدت پخش به ثانیه'}).inputValue(),'7');
   await page.getByRole('button',{name:'تست همین اکشن'}).click();
   await page.waitForFunction(()=>window.__cpAudio?.readyState>=2&&!window.__cpAudio.paused);
   assert.ok((await page.evaluate(()=>window.__cpAudio.src)).endsWith('/api/redeem-media/'+voice.id));
   await page.getByRole('button',{name:'توقف پخش'}).click();
   await page.waitForFunction(()=>window.__cpAudio.paused);
+  // Original silent blue 3.4s WebM, generated for this test. Test actual metadata,
+  // pointer drag, resize/contain and persisted video geometry, not a mock image.
+  await page.getByRole('button',{name:'پخش ویدیو',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('section[aria-label="منبع رسانه"]').length===1&&document.querySelector('.cp-media-box'));
+  await page.locator('section[aria-label="منبع رسانه"]').getByRole('button',{name:'فایل از دستگاه',exact:true}).click();
+  const clipUpload=page.waitForResponse(r=>r.url().endsWith('/channel-points/media')&&r.request().method()==='POST');
+  const clip=Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAT4EU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggTi7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuNy4xMDNXQYxMYXZmNjEuNy4xMDNEiYhAqpAAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WI7PkqwjSeMsGcgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QF9eEA4JCwgSC6gRiagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjcuMTAzc3PWY8CLY8WI7PkqwjSeMsFnyKFFo4dFTkNPREVSRIeUTGF2YzYxLjE5LjEwMSBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAzLjQwMDAwMDAwMAAfQ7Z1QznngQCjvYEAAIDQAgCdASogABgAAEcIhYWIhYSIAgICdaoD+AIIIQg9AP7/TRL//FhX8WFfxYV/8WFf/PzO7cX85gCjlYEAZACxAQABEBAAGAAYWC/0AAhwAKOVgQDIALEBAAEQEAAYABhYL/QACHAAo5WBASwAsQEAARAQABgAGFgv9AAIcACjlYEBkACxAQABEBAAGAAYWC/0AAhwAKOVgQH0ALEBAAEQEAAYABhYL/QACHAAo5WBAlgAsQEAARAQABgAGFgv9AAIcACjlYECvACxAQABEBAUYABhYL/QACHAAKOVgQMgALEBAAEQEAAYABhYL/QACHAAo5WBA4QAsQEAARAQABgAGFgv9AAIcACjlYED6ACxAQABEBAAGAAYWC/0AAhwAKOVgQRMALEBAAEQEAAYABhYL/QACHAAo5WBBLAAsQEAARAQABgAGFgv9AAIcACjlYEFFACxAQABEBAAGAAYWC/0AAhwAKOVgQV4ALEBAAEQEAAYABhYL/QACHAAo5WBBdwAsQEAARAQABgAGFgv9AAIcACjlYEGQACxAQABEBAAGAAYWC/0AAhwAKOVgQakALEBAAEQEAAYABhYL/QACHAAo5WBBwgAsQEAARAQFGAAYWC/0AAhwACjlYEHbACxAQABEBAAGAAYWC/0AAhwAKOVgQfQALEBAAEQEAAYABhYL/QACHAAo5WBCDQAsQEAARAQABgAGFgv9AAIcACjlYEImACxAQABEBAAGAAYWC/0AAhwAKOVgQj8ALEBAAEQEAAYABhYL/QACHAAo5WBCWAAsQEAARAQABgAGFgv9AAIcACjlYEJxACxAQABEBAAGAAYWC/0AAhwAKOVgQooALEBAAEQEAAYABhYL/QACHAAo5WBCowAsQEAARAQABgAGFgv9AAIcACjlYEK8ACxAQABEBAAGAAYWC/0AAhwAKOVgQtUALEBAAEQEBRgAGFgv9AAIcAAo5WBC7gAsQEAARAQABgAGFgv9AAIcACjlYEMHACxAQABEBAAGAAYWC/0AAhwAKOVgQyAALEBAAEQEAAYABhYL/QACHAAo5WBDOQAsQEAARAQABgAGFgv9AAIcAAcU7trkbuPs4EAt4r3gQHxggGj8IED','base64');
+  await page.locator('input[type=file]').setInputFiles({name:'fixture-blue.webm',mimeType:'video/webm',buffer:clip});
+  const clipRes=await clipUpload;assert.equal(clipRes.status(),200);
+  const video=(await clipRes.json()).media;
+  await page.waitForFunction(()=>Math.abs(Number(document.querySelector('input[aria-label="مدت پخش به ثانیه"]')?.value)-3.4)<.01);
+  await page.getByRole('button',{name:'تمام بوم',exact:true}).click();
+  await page.getByRole('spinbutton',{name:'عرض رسانه',exact:true}).fill('960');
+  await page.getByRole('spinbutton',{name:'ارتفاع رسانه',exact:true}).fill('540');
+  await page.getByRole('button',{name:'وسط بوم',exact:true}).click();
+  const canvasBox=page.locator('.cp-preview-box');await canvasBox.scrollIntoViewIfNeeded();
+  const canvas=await canvasBox.boundingBox(), mediaBox=await page.locator('.cp-media-box').boundingBox();
+  await page.mouse.move(mediaBox.x+mediaBox.width/2,mediaBox.y+mediaBox.height/2);
+  await page.mouse.down();await page.mouse.move(mediaBox.x+mediaBox.width/2-canvas.width*.13,mediaBox.y+mediaBox.height/2,{steps:4});await page.mouse.up();
+  const moved=Number(await page.getByRole('spinbutton',{name:'از چپ رسانه',exact:true}).inputValue());assert.ok(moved<480&&moved>0);
+  await page.getByRole('button',{name:'تست همین اکشن'}).click();
+  await page.waitForFunction(()=>{const v=document.querySelector('.cp-preview-stage video');return v?.readyState>=2&&!v.paused});
+  assert.equal(await page.locator('.cp-preview-stage video').evaluate(el=>getComputedStyle(el).objectFit),'contain');
+  await page.getByRole('button',{name:'توقف پخش'}).click();
   await wait('PUT','/old/actions',page.getByText('ذخیره زنجیره'));
   await page.getByText('ذخیره زنجیره').waitFor({state:'hidden'});
   await page.reload();await edit.click();
   const cfg=actions.getAction(id,'old');assert.equal(cfg.steps[1].source.kind,'upload');assert.equal(cfg.steps[1].source.value,media.id);assert.equal(cfg.steps[2].source.value,voice.id);
+  assert.equal(cfg.steps[2].duration_ms,7000);assert.equal(cfg.steps[2].duration_mode,'auto');
+  assert.deepEqual(cfg.steps[1].media_layout,{x:25,y:25,width:50,height:50,fit:'contain'});
+  assert.equal(cfg.steps[3].source.value,video.id);assert.ok(Math.abs(cfg.steps[3].duration_ms-3400)<10);
+  assert.equal(cfg.steps[3].duration_mode,'auto');assert.equal(cfg.steps[3].media_layout.width,50);
+  assert.ok(Math.abs(cfg.steps[3].media_layout.x-moved/1920*100)<.1);
+  // Same stored rectangle on an actual isolated OBS-source page.
+  await output.evaluate(step=>{const stage=document.querySelector('#redeemStage');stage.replaceChildren();void window.PBRedeem.playChain(stage,{steps:[step]});},cfg.steps[3]);
+  await output.locator('#redeemStage video').waitFor();
+  assert.equal(await output.locator('#redeemStage .redeem-layer').evaluate(el=>el.style.width),'50%');
   await close.click();
   await page.getByRole('dialog').waitFor({state:'hidden'});
   await page.getByPlaceholder(/نام پاداش/).fill('دوم');
