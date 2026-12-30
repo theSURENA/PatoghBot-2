@@ -1093,7 +1093,17 @@ test('complete catalog auto-cycles real samples gently, keeps explicit play and 
   const mGrid=await open(mobile,'W38',true),mCard=mGrid.locator('article').first();
   const mPlay=mCard.getByRole('button',{name:/پخش نمونهٔ/});
   assert.equal(await mGrid.locator('article').count(),collectionFor('W38').length);
+  // A play control can remain visibly tappable while its canvas has just
+  // passed above the mobile viewport and the iframe is still near-mounted.
+  // Previously this cancelled the new manual preview immediately.
+  const mCanvas=mCard.locator('.wh-canvas');
+  await mCanvas.scrollIntoViewIfNeeded();
+  await mCard.locator('.wh-canvas[data-in-view=true][data-ready=true]').waitFor();
+  await mCanvas.evaluate(el=>window.scrollBy(0,el.getBoundingClientRect().bottom-3));
+  await mCard.locator('.wh-canvas[data-in-view=false][data-ready=true]').waitFor();
+  assert.ok(await mPlay.evaluate(el=>el.getBoundingClientRect().top>=0&&el.getBoundingClientRect().bottom<=innerHeight));
   await mPlay.tap();await mCard.locator('iframe[data-running=true]').waitFor();
+  await mCard.locator('.wh-canvas[data-in-view=true]').waitFor();
   await mobile.evaluate(()=>window.dispatchEvent(new Event('scroll')));
   await mCard.locator('.wh-canvas[data-variant=stack]').waitFor();
   await mCard.frameLocator('iframe').locator('main[data-chat-flow=stack] .chat-line').first().waitFor();
