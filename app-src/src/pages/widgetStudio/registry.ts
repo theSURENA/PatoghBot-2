@@ -254,6 +254,7 @@ export type Snapshot = Status & {
   inherited?: string;
   kind: string;
   revision: number;
+  updatedAt: number;
   config: Config;
   deletedAt: number | null;
   hasLink: boolean;

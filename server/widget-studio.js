@@ -434,6 +434,21 @@ studio.post('/profiles/import', ready, (req, res) => {
   if (added.includes('W45')) refreshProfile(req.channel.id);
   res.json({ added, kept });
 });
+// Listing saved editor configurations is distinct from connection health.
+// Opening an editor initializes a source, but must not be reported as saved.
+studio.get('/library', ready, (req, res) => {
+  const rows = db.prepare(
+    'SELECT id,kind,config,revision,updated_at,deleted_at,token_hash FROM widget_sources WHERE channel_id=? ORDER BY updated_at DESC',
+  ).all(req.channel.id);
+  res.json({items: rows.filter(row => registry.has(row.kind)).map(row => {
+    const config = settings(row.kind, JSON.parse(row.config));
+    return {
+      id: row.id, kind: row.kind, theme: config.theme, revision: row.revision, updatedAt: row.updated_at,
+      deletedAt: row.deleted_at, enabled: config.enabled, linked: !!row.token_hash,
+      saved: row.revision > 1 || !isDeepStrictEqual(config, settings(row.kind)) || !!row.token_hash,
+    };
+  })});
+});
 studio.get('/diagnostics/health', ready, (req, res) => {
   const rows = db
     .prepare(

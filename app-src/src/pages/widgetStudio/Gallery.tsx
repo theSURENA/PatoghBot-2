@@ -184,19 +184,20 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
   </section>;
 }
 
-export function Hub({select}:{select:(id:string,look?:SampleLook)=>void}){
+export function Hub({select,initialView=''}:{select:(id:string,look?:SampleLook)=>void;initialView?:string}){
   const {session}=usePatogh();
   const key='studio-hub:'+(session.isDemo?'demo':session.channel);
   const [stars,star]=useState(()=>read(key+':stars')),[recent]=useState(()=>read(key+':recent'));
-  const [mine,owned]=useState<string[]>([]),[error,note]=useState('');
-  const [kind,pick]=useState(''),[q,search]=useState(''),[group,filter]=useState(''),[view,setView]=useState('');
+  const [mine,owned]=useState<string[]>([]),[entries,setEntries]=useState<Record<string,any>>({}),[error,note]=useState(''),[loading,setLoading]=useState(true);
+  const [kind,pick]=useState(''),[q,search]=useState(''),[group,filter]=useState(''),[view,setView]=useState(initialView);
   useEffect(()=>{
-    if(session.isDemo){owned(Object.keys(readDemoStore()));return}
+    if(session.isDemo){const store=readDemoStore();owned(Object.keys(store));setEntries(Object.fromEntries(Object.entries(store).map(([id,c])=>[id,{theme:c.theme,enabled:c.enabled,saved:true}])));setLoading(false);return}
     let active=true;
-    requestApi<any>('/api/widget-studio/diagnostics/health',{cache:'no-store'}).then(r=>{
+    requestApi<any>('/api/widget-studio/library',{cache:'no-store'}).then(r=>{
       if(!active)return;
-      if(r.data?.items)owned(r.data.items.map(w=>w.kind));
-      else note('فهرست ویجت‌های من دریافت نشد.');
+      if(r.data?.items){const items=r.data.items.map(w=>{let draft=false;try{draft=!!localStorage.getItem('widget-draft:'+w.id)}catch{}return {...w,draft}}).filter(w=>w.saved||w.deletedAt||w.draft);owned(items.map(w=>w.kind));setEntries(Object.fromEntries(items.map(w=>[w.kind,w])));}
+      else note('فهرست ویجت‌های من دریافت نشد. صفحه را دوباره بارگذاری کنید.');
+      setLoading(false);
     });
     return ()=>{active=false};
   },[key]);
@@ -205,7 +206,7 @@ export function Hub({select}:{select:(id:string,look?:SampleLook)=>void}){
     select(id,look);
   };
   const subset=({mine,stars,recent})[view];
-  const shown=widgets.filter(w=>!hiddenWidgets.has(w.id)&&(!subset||subset.includes(w.id))&&(group?category(w.id)===group:category(w.id)!=='ابزارهای استودیو')&&
+  const shown=widgets.filter(w=>!hiddenWidgets.has(w.id)&&(!subset||subset.includes(w.id))&&(group?category(w.id)===group:view==='mine'||category(w.id)!=='ابزارهای استودیو')&&
     norm([w.id,names[w.id],w.title,category(w.id),aliases[w.id]||words[parseInt(w.id.slice(1))],w.fields.title[0]].join(' ')).includes(norm(q)));
   if(view==='recent')shown.sort((a,b)=>recent.indexOf(a.id)-recent.indexOf(b.id));
   const top=useRef<HTMLDivElement>(null);
@@ -213,15 +214,15 @@ export function Hub({select}:{select:(id:string,look?:SampleLook)=>void}){
   const groupIcons={'پیام و آلرت':Bell,'حمایت و هدف':Target,'چت':MessageCircle,'آمار':ChartNoAxesCombined,
     'زمان و شمارنده':Clock3,'موسیقی':Music,'صحنه و قاب':Monitor,'تعامل و بازی':Gamepad2,'ابزارهای استودیو':Wrench,'قدیمی':LayoutGrid};
   const order=['چت','پیام و آلرت','حمایت و هدف','زمان و شمارنده','صحنه و قاب','آمار','موسیقی','تعامل و بازی','ابزارهای استودیو'];
-  const groups=group?[group]:order.slice(0,-1);
+  const groups=group?[group]:view==='mine'?order:order.slice(0,-1);
   const renderWidget=(w:any)=>{
     const soon=soonWidgets.has(w.id),retired=w.id==='W17e'||soon,fav=stars.includes(w.id);
     const Icon=groupIcons[category(w.id)]||LayoutGrid;
     const themes=category(w.id)==='ابزارهای استودیو'?0:collectionFor(w.id).filter(t=>themeCollection(t)!=='legacy').length;
     return <article className="wh-widget-row" key={w.id} data-unavailable={retired}>
-      <button className="wh-widget-main" data-widget={w.id} disabled={retired} onClick={()=>!themes?open(w.id):move(w.id)}>
+      <button className="wh-widget-main" data-widget={w.id} disabled={retired} onClick={()=>view==='mine'||!themes?open(w.id):move(w.id)}>
         <span className="wh-widget-icon"><Icon size={20}/></span><span className="wh-widget-copy"><strong>{names[w.id]||w.title}</strong>
-          <small>{retired?'به زودی':themes?digits(themes)+' تم قابل انتخاب':'تنظیم و تست مستقیم'}</small></span>
+          <small>{view==='mine'&&entries[w.id] ? (entries[w.id].deletedAt?'حذف شده · بازیابی':!entries[w.id].saved?'پیش‌نویس این مرورگر · ادامهٔ ویرایش':(getTheme(entries[w.id].theme)?.nameFa||entries[w.id].theme)+' · '+(entries[w.id].enabled?'فعال':'غیرفعال')+(entries[w.id].draft?' · پیش‌نویس ذخیره‌نشده':'')+(entries[w.id].updatedAt?' · '+new Date(entries[w.id].updatedAt).toLocaleDateString('fa-IR'):'')) : retired?'به زودی':themes?digits(themes)+' تم قابل انتخاب':'تنظیم و تست مستقیم'}</small></span>
         {!retired&&<ChevronLeft className="wh-widget-arrow" size={17}/>}
       </button>
       {!retired&&<div className="wh-widget-actions">
@@ -236,7 +237,7 @@ export function Hub({select}:{select:(id:string,look?:SampleLook)=>void}){
       <header className="wh-library-heading"><div><small>ابزار استریم</small><h2>کتابخانهٔ ویجت‌ها</h2><p>ویجت را انتخاب کن، تم مناسبش را پیدا کن و برای OBS آماده‌اش کن.</p></div></header>
       <div className="wh-library-toolbar">
         <label className="wh-search"><Search/><input placeholder="جست‌وجوی ویجت، مثلاً چت یا Goal" value={q} onChange={e=>search(e.target.value)}/></label>
-        <nav className="wh-view-tabs" aria-label="نمای کتابخانه">{Object.entries({'':'همه',mine:'ویجت‌های من',stars:'علاقه‌مندی‌ها',recent:'اخیر'}).map(([v,label])=><button type="button" key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{label}</button>)}</nav>
+        <nav className="wh-view-tabs" aria-label="نمای کتابخانه">{Object.entries({'':'همه',mine:'ویجت‌های من',stars:'علاقه‌مندی‌ها',recent:'اخیر'}).map(([v,label])=><button type="button" key={v} aria-pressed={view===v} onClick={()=>{setView(v);filter('');search('')}}>{label}</button>)}</nav>
       </div>
       <div className="wh-library-layout">
         <nav className="wh-category-nav" aria-label="دستهٔ ویجت">
@@ -255,7 +256,7 @@ export function Hub({select}:{select:(id:string,look?:SampleLook)=>void}){
               {extra.length>0&&<details className="wh-variants"><summary>هدف‌های دیگر <span>{digits(extra.length)} منبع مستقل</span></summary><div className="wh-widget-grid">{extra.map(renderWidget)}</div></details>}
             </section>
           })}
-          {view==='mine'&&error?<p role="alert">{error}</p>:!shown.filter(w=>w.id!=='W17e').length&&<p role="status" className="wh-empty">موردی پیدا نشد.</p>}
+          {view==='mine'&&loading?<p role="status">در حال دریافت ویجت‌های ذخیره‌شده…</p>:view==='mine'&&error?<p role="alert">{error}</p>:!shown.filter(w=>w.id!=='W17e').length&&<p role="status" className="wh-empty">{view==='mine'?'هنوز ویجتی ذخیره نشده است. از بخش همه، یک ویجت را انتخاب و ذخیره کنید.':'موردی پیدا نشد.'}</p>}
         </div>
       </div>
     </>}
@@ -267,7 +268,7 @@ export function Gallery({studio:s,select}:any){
   const [browsing,browse]=useState(false);
   const t=getTheme(s.draft.theme);
   return <div className="wh-head">
-    <button className="ws-button" disabled={s.busy} onClick={()=>{if(!s.dirty||confirm('از پیش‌نویس ذخیره‌نشده خارج می‌شوی؟'))select('')}}><ArrowRight/>همهٔ ویجت‌ها</button>
+    {s.document?.deletedAt&&<button className="ws-button" disabled={s.busy} onClick={()=>{if(!s.dirty||confirm('تغییرات هنوز روی OBS ذخیره نشده‌اند. از ویرایش خارج می‌شوید؟'))select('')}}><ArrowRight/>بازگشت به کتابخانه</button>}
     <h2>{s.widget.title}</h2>
     {!s.document?.deletedAt && collectionFor(kind).length>0&&<>
       <button className="ws-button" disabled={s.busy} onClick={()=>{browse(true);modal.current?.showModal()}}><Sparkles/>{t?.nameFa||'ظاهر فعلی'} · تغییر تم</button>

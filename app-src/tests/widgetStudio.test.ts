@@ -161,3 +161,45 @@ test('widget hub separates tools from public outputs, marks W26 as coming soon a
   assert.match(html,/چت زنده/);
   assert.doesNotMatch(html,/<iframe|\/widget-engine\/#/);
 });
+
+import { options, alerts, ruleFields, validFields } from '../../public/widget-engine/catalog.mjs';
+test('every scalar widget option and alert rule accepts its advertised schema values',()=>{
+  let optionCount=0,probes=0;
+  const candidates=(key:string,value:any,min:number,max:number):any[]=>{
+    if(Array.isArray(value))return value;
+    if(typeof value==='boolean')return [false,true];
+    if(typeof value==='number')return [value,min,max];
+    if(typeof value==='string'){
+      if(key.endsWith('Color'))return ['', '#123456'];
+      if(key==='media')return ['', 'image:'+'a'.repeat(32),'video:'+'b'.repeat(32)];
+      if(key==='audio')return ['', 'c'.repeat(32)];
+      if(key==='favorites')return ['', 'قطره آرام'];
+      if(key==='qr')return ['', '0101'];
+      if(['firstDay','lastDay'].includes(key))return [value]; // dates require pair-aware cases
+      return ['',value,'ت'.repeat(min)];
+    }
+    return [];
+  };
+  for(const [id] of registry){
+    if(id==='W00')continue;
+    for(const [key,[,value,min,max]] of Object.entries(options(id)) as any){
+      optionCount++;
+      for(const v of new Set(candidates(key,value,min,max))){
+        const before=settings(id);before.options[key]=v;
+        const saved=settings(id,JSON.parse(JSON.stringify(before)),true);
+        assert.deepEqual(settings(id,saved).options[key],v,id+' '+key);probes++;
+      }
+    }
+  }
+  for(const type of Object.keys(alerts)){
+    const schema=ruleFields(type);
+    for(const [key,[,value,min,max]] of Object.entries(schema) as any){
+      for(const v of new Set(candidates(key,value,min,max))){
+        const before=settings('W01');before.rules[type][key]=v;
+        assert.ok(validFields(before.rules[type],schema),type+' '+key);
+        assert.deepEqual(settings('W01',settings('W01',before,true)).rules[type][key],v);probes++;
+      }
+    }
+  }
+  assert.ok(optionCount>=517);assert.ok(probes>=3226);
+});

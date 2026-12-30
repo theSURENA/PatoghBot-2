@@ -787,3 +787,32 @@ test('health reports queue playback timestamps without credentials or payloads',
   assert.equal(result.lastPlayedAt, now);
   assert.deepEqual(Object.keys(result).sort(), ['connected','kind','lastPlayedAt','lastSeen','linked','queue']);
 });
+
+test('saved library separates initializing from a confirmed write and preserves isolated channels', async t=>{
+  const {client}=await fixture(t);
+  const a=channel('SavedLibraryA'),b=channel('SavedLibraryB');
+  const owner=client(a,'owner','W09'),library=client(a,'owner','library');
+  await client(a,'moderator','library')('',undefined,403);
+  const original=await owner('/open',{});
+  const initialized=(await library()).items.find(w=>w.kind==='W09');
+  assert.equal(initialized.saved,false);
+  assert.equal(initialized.id,original.id);
+  const saved=await owner('/save',{revision:original.revision,config:{...original.config,title:'چت من',textSize:28}});
+  const confirmed=await owner();
+  assert.equal(confirmed.revision,saved.revision);
+  assert.equal(confirmed.config.title,'چت من');
+  const item=(await library()).items.find(w=>w.kind==='W09');
+  assert.equal(item.saved,true);assert.equal(item.revision,saved.revision);
+  assert.equal(item.theme,confirmed.config.theme);assert.equal(item.updatedAt,confirmed.updatedAt);
+  assert.equal(item.enabled,confirmed.config.enabled);
+  assert.ok(!('config' in item)&&!('token' in item)&&!('sealed_link' in item));
+  assert.equal((await client(b,'owner','library')()).items.length,0);
+  await owner('/save',{revision:saved.revision,config:{...confirmed.config,textSize:999}},400);
+  assert.equal((await owner()).revision,saved.revision);
+  await owner('/delete',{revision:saved.revision});
+  const deleted=(await library()).items.find(w=>w.kind==='W09');
+  assert.ok(deleted.deletedAt);
+  await owner('/restore',{revision:deleted.revision});
+  assert.equal((await owner()).id,original.id);
+  assert.equal((await owner()).config.textSize,28);
+});

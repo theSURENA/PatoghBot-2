@@ -464,21 +464,23 @@ export default function WidgetStudioPage() {
     return registry.has(id) && !hiddenWidgets.has(id) && !soonWidgets.has(id) ? id : '';
   };
   const [kind, choose] = useState(initial);
+  const [hubView,setHubView]=useState(()=>new URLSearchParams(location.hash.split('?')[1]).get('view')==='mine'?'mine':'');
 
   const { session } = usePatogh();
   const pending=useRef<SampleLook|undefined>(undefined);
-  function select(id: string,look?:SampleLook) {
+  function select(id: string,look?:SampleLook,view='') {
+    setHubView(view);
     pending.current=id==='scene'?undefined:look;
     const u = new URL(location.href);
-    u.hash = id ? '/widgets?source=' + id : '/widgets';
+    u.hash = id ? '/widgets?source=' + id : '/widgets'+(view==='mine'?'?view=mine':'');
     history.replaceState(history.state, '', u);
     choose(id);
     window.scrollTo({top:0,behavior:'instant'});
   }
-  if (!kind) return <Hub key={session.channel} select={select}/>;
+  if (!kind) return <Hub key={session.channel} initialView={hubView} select={select}/>;
   return <Editor key={session.channel + ':' + kind} kind={kind} select={select} pending={pending} />;
 }
-function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:SampleLook)=>void; pending:{current:SampleLook|undefined} }) {
+function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:SampleLook,view?:string)=>void; pending:{current:SampleLook|undefined} }) {
   const s = useStudio(kind),
     { widget, defaults } = s,
     { showToast } = usePatogh();
@@ -520,7 +522,7 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
       : state?.lastSeen
         ? 'قطع'
         : 'در انتظار اتصال';
-  const actionBlocked = !s.dirty || s.busy || !!s.conflict || s.demo;
+  const actionBlocked = s.busy || !!s.conflict || (!s.dirty && s.saved);
   const installActions = (
     <div className="pb-toolbar ws-heading">
       <div className="ws-actions">
@@ -544,6 +546,7 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
   if (!s.demo && !s.document)
     return (
       <div className="widget-studio ws-panel glass-card" role="status">
+        <GlassButton onClick={()=>select('')}>بازگشت به کتابخانه</GlassButton>
         {s.loadingError || 'در حال دریافت ویجت…'}
         {s.loadingError && (
           <button className="ws-button" onClick={s.reload}>
@@ -567,7 +570,16 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
     );
   return (
     <div dir="rtl" className="widget-studio wh-editor space-y-5">
-      <Gallery studio={s} select={select} />
+      <div className="ws-editor-header"><Gallery studio={s} select={select} />
+      <div className="ws-save-bar glass-card" aria-label="ذخیره و مدیریت ویجت">
+        <div role="status">{s.busy?'در حال بررسی ذخیره…':s.conflict?'تعارض نسخه‌ها':s.saveError?s.saveError:s.dirty?'تغییرات ذخیره‌نشده':s.saved?(s.demo?'ذخیره‌شده فقط در این مرورگر':'ذخیره‌شده روی سرور'):'هنوز ذخیره نشده'}</div>
+        <div className="ws-actions">
+          <GlassButton disabled={s.busy} onClick={()=>{if(!s.dirty||confirm('تغییرات هنوز ذخیره نشده‌اند. از ویرایش خارج می‌شوید؟'))select('')}}>بازگشت به کتابخانه</GlassButton>
+          <AmberButton disabled={actionBlocked} onClick={()=>s.save()}><Save/>{s.demo?'ذخیرهٔ آزمایشی':'ذخیرهٔ ویجت'}</AmberButton>
+          <GlassButton disabled={s.busy} onClick={()=>{if(!s.dirty||confirm('تغییرات هنوز ذخیره نشده‌اند. از ویرایش خارج می‌شوید؟'))select('',undefined,'mine')}}>ویجت‌های من</GlassButton>
+        </div>
+      </div>
+      </div>
       <div className="ws-layout">
         <div className="ws-monitor">
           <Preview studio={s} />
@@ -718,7 +730,7 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
             ) : s.saveError ? (
               <div role="alert">
                 <p>{s.saveError}</p>
-                <button className="ws-link" disabled={s.deferred} onClick={s.defer}>
+                <button className="ws-link" disabled={s.deferred || !s.dirty} onClick={s.defer}>
                   {s.deferred ? 'در انتظار اتصال' : 'نگه‌داشتن تغییر تا وصل شدن'}
                 </button>
               </div>
@@ -727,7 +739,7 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
             ) : null}
             <div className="ws-actions">
               {s.demo ? (
-                <small>تغییرات اینجا روی پخش اثر نمی‌گذارند.</small>
+                <small>ذخیرهٔ آزمایشی در بالای صفحه فقط در این مرورگر انجام می‌شود.</small>
               ) : (
                 <AmberButton className="flex-1" disabled={actionBlocked} onClick={s.save}>
                   <Save />

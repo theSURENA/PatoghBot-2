@@ -127,6 +127,7 @@ export function useStudio(kind: string) {
     }
     return defaults;
   });
+  const [demoSaved,setDemoSaved] = useState<Config | undefined>(() => demo ? readDemoStore()[kind] : undefined);
   const [versions, setVersions] = useState<Version[]>([]);
   const [past, setPast] = useState<Config[]>([]);
   const [future, setFuture] = useState<Config[]>([]);
@@ -140,7 +141,7 @@ export function useStudio(kind: string) {
   const [manualLink, setManualLink] = useState('');
   const [customThemes, setCustomThemes] = useState<CustomTheme[]>(() => loadCustomThemes());
   const [favoriteSkins, setFavoriteSkins] = useState<string[]>(() => loadFavoriteSkins());
-  const dirty = !!document && !same(draft, document.config);
+  const dirty = demo ? !same(draft, demoSaved || defaults) : !!document && !same(draft, document.config);
   useEffect(()=>{
     if (!dirty) return;
     const leave=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};
@@ -149,14 +150,6 @@ export function useStudio(kind: string) {
   },[dirty]);
   const key = 'widget-draft:' + document?.id;
   const writing = useRef(false);
-
-  // همگام‌سازی پیش‌نویس در حالت نمایشی با localStorage (patogh-widgets-v2)
-  useEffect(() => {
-    if (!demo) return;
-    const store = readDemoStore();
-    store[kind] = draft;
-    writeDemoStore(store);
-  }, [demo, kind, draft]);
 
   function accept(data: Snapshot) {
     const migrated = settings(kind, data.config);
@@ -222,6 +215,8 @@ export function useStudio(kind: string) {
   function edit(patch: Partial<Config>) {
     setPast((list) => [...list.slice(-49), draft]);
     setFuture([]);
+    setSaveError('');
+    setDeferred(false);
     setDraft((prev) => ({ ...prev, ...patch }));
   }
 
@@ -306,7 +301,7 @@ export function useStudio(kind: string) {
     if(!saveCustomThemes(next))return showToast('ذخیره در این مرورگر ممکن نشد.','error');
     setCustomThemes(next);
 
-    showToast(`تم «${clean}» ذخیره شد.`, 'success');
+    showToast(`تم «${clean}» فقط در کتابخانهٔ شخصی این مرورگر ذخیره شد.`, 'success');
   }
 
   function deleteCustomTheme(id: string) {
@@ -365,15 +360,14 @@ export function useStudio(kind: string) {
     }
   }
   useEffect(() => {
-    if (saveError && dirty) cache();
-    if (!dirty && saveError) {
-      setSaveError('');
+    if (document && dirty) cache();
+    if (document && !dirty) {
+      // A rejected explicit save of an unchanged initial config is still an
+      // error. Only a later edit, explicit discard, or verified save clears it.
       setDeferred(false);
-      try {
-        localStorage.removeItem(key);
-      } catch {}
+      try { localStorage.removeItem(key); } catch {}
     }
-  }, [draft, dirty, saveError]);
+  }, [draft, dirty, document?.id]);
 
   function discard() {
     accept(conflict || document);
@@ -382,37 +376,52 @@ export function useStudio(kind: string) {
     } catch {}
   }
   async function save() {
-    if (writing.current || !document || conflict) return;
+    if (demo) {
+      try {
+        const payload = JSON.stringify({...readDemoStore(), [kind]: draft});
+        localStorage.setItem(STORAGE_V2_KEY,payload);
+        if (localStorage.getItem(STORAGE_V2_KEY)!==payload) throw Error();
+        setDemoSaved(draft);setSaveError('');
+        showToast('نسخهٔ آزمایشی در این مرورگر ذخیره شد؛ روی OBS اثری ندارد.','success');
+        return true;
+      } catch {
+        setSaveError('ذخیرهٔ آزمایشی در این مرورگر ممکن نشد.');
+        return false;
+      }
+    }
+    if (writing.current || !document || conflict) return false;
     writing.current = true;
     setBusy(true);
     setDeferred(false);
     try {
-      const write = await api<{ revision: number }>('/save', { revision: document.revision, config: draft });
-      const read = await api<Snapshot>();
-      if (!read.data?.config || (!write.ok && !same(settings(kind,read.data.config), settings(kind,draft)))) {
+      let desired:Config;
+      try { desired=settings(kind,draft,true) }
+      catch {
         cache();
-        if (read.data?.revision > document.revision) setConflict(read.data);
-        setSaveError(
-          write.ok
-            ? 'ذخیره هنوز تأیید نشده. دوباره بررسی کنید.'
-            : 'ذخیره نشد. ' + message(write.error, 'اتصال را بررسی کنید.'),
-        );
-        return;
+        setSaveError('مقدار یکی از تنظیمات معتبر نیست. متن، رنگ و اندازه‌ها را بررسی کنید.');
+        return false;
       }
-      const changed =
-        !same(settings(kind,read.data.config), settings(kind,draft)) || (write.ok && read.data.revision !== write.data.revision);
-      if(changed){
-        cache();setConflict(read.data);setSaveError('نسخهٔ سرور با پیش‌نویس فرق دارد.');
-        return;
+      const write = await api<{ revision: number }>('/save', { revision: document.revision, config: desired });
+      const read = await api<Snapshot>();
+      const advanced=!!read.data?.config && read.data.revision > document.revision;
+      const verified=advanced && same(settings(kind,read.data.config),desired) &&
+        (!write.ok || read.data.revision === write.data?.revision);
+      if (!verified) {
+        cache();
+        if (advanced) setConflict(read.data);
+        setSaveError(advanced ? 'نسخهٔ سرور با پیش‌نویس فرق دارد.'
+          : write.ok ? 'ذخیره هنوز تأیید نشده. دوباره بررسی کنید.'
+          : 'ذخیره نشد. ' + message(write.error, 'اتصال را بررسی کنید.'));
+        return false;
       }
       accept(read.data);
       try {
         localStorage.removeItem(key);
       } catch {}
       showToast(
-        changed ? 'مقدار سرور فرق داشت. نسخهٔ سرور را می‌بینید.' : 'ذخیره شد و از سرور بازخوانی شد.',
-        changed ? 'info' : 'success',
+        'ذخیره شد و از سرور بازخوانی شد.', 'success',
       );
+      return true;
     } finally {
       writing.current = false;
       setBusy(false);
@@ -507,6 +516,7 @@ export function useStudio(kind: string) {
   }
   return {
     demo,
+    saved: demo ? !!demoSaved : !!document && (document.revision>1 || !same(document.config,defaults) || document.hasLink),
     widget,
     defaults,
     eventType,
