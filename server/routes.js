@@ -2248,7 +2248,7 @@ api.post('/songs/search', songSearchLimit, wrap(async (req, res) => {
   requireSongs(req);
   const query = str(req.body?.query, 500);
   if (!query) throw httpError(400, 'نام آهنگ را بنویس');
-  const found = await songs.searchAudio(query,getSettings(req.channel.id).song.max_duration_sec,undefined,req.channel.id);
+  const found = await songs.searchAudio(query,getSettings(req.channel.id).song.max_duration_sec,undefined,req.channel.id, ['audio','youtube'].includes(req.body?.provider) ? req.body.provider : 'auto');
   if (!found.ok) throw httpError(422,found.message);
   res.json({ ok: true, items: found.items });
 }));
@@ -2259,13 +2259,18 @@ api.post('/songs', songSearchLimit, wrap(async (req, res) => {
   const requestedBy = actorOf(req).actor;
   const body=req.body||{};
   const selected=body.audio_id!==undefined;
+  const videoSelected=body.video_id!==undefined;
+  if(selected && videoSelected)throw httpError(400,'فقط یک نسخه را انتخاب کنید.');
   const query=str(body.query || body.video?.title || body.title,500);
-  if (!selected && !query) throw httpError(400,'نام آهنگ را بنویس');
+  if (!selected && !videoSelected && !query) throw httpError(400,'نام آهنگ را بنویس');
   if (selected && (typeof body.audio_id!=='string' || !/^[a-zA-Z0-9_-]{3,40}$/.test(body.audio_id))) throw httpError(400,'شناسه آهنگ معتبر نیست.');
-  const result = selected
+  if(videoSelected && (typeof body.video_id!=='string' || !/^[A-Za-z0-9_-]{11}$/.test(body.video_id)))throw httpError(400,'شناسه ویدیو معتبر نیست.');
+  const result = videoSelected
+    ? await songs.addByVideoId(req.channel.id,body.video_id,requestedBy)
+    : selected
     ? await songs.addByAudioId(req.channel.id, body.audio_id, requestedBy)
     : await songs.requestSong(req.channel.id,query,requestedBy,
-      { source: 'dashboard', bypassLimits: true });
+      { source: 'dashboard', bypassLimits: true, provider: ['audio','youtube'].includes(body.provider) ? body.provider : 'auto' });
   if (!result.ok) throw httpError(422, result.message);
   publishSongs(req.channel.id);
   res.json({ ok: true, song: result.song, position: result.position, now_playing: result.now_playing, view: songs.view(req.channel.id) });
@@ -2319,7 +2324,7 @@ api.post('/songs/:id/audio',wrap(async(req,res)=>{
   requireSongs(req);
   const id=req.channel.id, current=songs.currentOf(id);
   if (!current || current.audio_id || current.id!==Number(req.params.id)) throw httpError(409,'آهنگ فعلی تغییر کرده است.');
-  const found=await songs.searchAudio(current.title,getSettings(id).song.max_duration_sec,undefined,id);
+  const found=await songs.searchAudio(current.title,getSettings(id).song.max_duration_sec,undefined,id,'audio');
   if(!found.ok) throw httpError(422,found.message);
   const item=found.items[0];
   if(!db.prepare("UPDATE songs SET audio_id=?,title=?,duration_sec=?,channel_title=? WHERE channel_id=? AND id=? AND status='playing' AND audio_id IS NULL")

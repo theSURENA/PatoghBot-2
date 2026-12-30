@@ -57,6 +57,7 @@ const DEFAULT_SETTINGS = {
     show_card: true,
     card_position: 'bottom-right',
     video_visible: false,
+    youtube_enabled: false,
   },
 };
 
@@ -79,6 +80,7 @@ function normalizeSongSettings(raw) {
     show_card: s.show_card !== false,
     card_position: SONG_CARD_POSITIONS.includes(s.card_position) ? s.card_position : base.card_position,
     video_visible: s.video_visible === true,
+    youtube_enabled: s.youtube_enabled === true,
   };
 }
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit' });

@@ -25,6 +25,7 @@ import { AmberButton, GlassButton, SegmentedTabs, StatusBadge } from '../compone
 import { SurfaceState } from '../components/ui/SurfaceState';
 import { normalizeBoard, usePlayer, type Track, type Board } from '../components/MiniPlayer';
 import { MusicLibrary } from './MusicLibrary';
+import {YouTubePlayer} from '../components/YouTubePlayer';
 const modes = { site: 'پخش در سایت', off: 'فقط صف' };
 const fa = (n: number) => n.toLocaleString('fa-IR');
 function TrackInfo({ track }: { track: Track }) {
@@ -40,6 +41,7 @@ function TrackInfo({ track }: { track: Track }) {
         </>
       )}
       <p className="text-xs leading-6 text-[var(--text-muted)]">
+        {track.video_id && !track.audio_id ? 'YouTube · ' : track.audio_id?.startsWith('local_') ? 'فایل کانال · ' : track.audio_id ? 'Audius · ' : ''}
         {track.requested_by ? (
           <>
             درخواست <bdi>{track.requested_by}</bdi>
@@ -142,8 +144,9 @@ export function SongsPage() {
   const volume = level ?? board?.volume ?? 80;
   const searchVersion = useRef(0);
   const [query, search] = useState('');
+  const [provider,setProvider]=useState<'auto'|'audio'|'youtube'>('auto');
   const [results, setResults] = useState<
-    Array<{ audio_id: string; title: string; channel_title: string; duration_sec: number }>
+    Array<{ audio_id?: string; video_id?: string; title: string; channel_title: string; duration_sec: number }>
   >([]);
   const [searching, setSearching] = useState(false);
   const [busy, wait] = useState(false);
@@ -250,7 +253,7 @@ export function SongsPage() {
     setRequestError('');
     const r = await requestApi<{ items: typeof results }>('/api/songs/search', {
       method: 'POST',
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({ query,provider }),
     });
     setSearching(false);
     if (searchVersion.current !== version) return;
@@ -281,7 +284,9 @@ export function SongsPage() {
     void write('/reorder', { ids });
   };
 
-  const playing = !!source && !paused && !error && message === 'در حال پخش';
+  const videoId=current?.audio_id ? null : current?.video_id;
+  const videoEligible=!!(settings.youtube_enabled&&board.youtube_configured&&videoId);
+  const playing = (!!source || videoEligible) && !paused && !error && message === 'در حال پخش';
   const statusText = error
     ? 'ارتباط قطع است'
     : !current
@@ -294,8 +299,8 @@ export function SongsPage() {
             ? 'نمایش بی‌صدا'
             : !claimed
               ? 'پخش در تب دیگر'
-              : !audioId
-                ? 'درخواست قدیمی'
+              : !audioId && !videoEligible
+                ? 'درخواست تصویری غیرفعال یا قدیمی'
                 : message || 'در انتظار پخش';
   const activeCount = queue.length + Number(!!current);
   const full = activeCount >= settings.queue_cap;
@@ -344,7 +349,9 @@ export function SongsPage() {
               {current ? <TrackInfo track={current} /> : <p>منتظر اولین درخواست</p>}
             </div>
           </div>
-          {!session.isDemo && site && current && !audioId && (
+          {!session.isDemo && site && videoEligible && !engine.host && <YouTubePlayer/>}
+          {!session.isDemo && site && videoId && !videoEligible && <p className="pb-card-sub">پلیر رسمی یوتیوب فعال نیست؛ می‌توانید نسخه صوتی مجاز را پیدا کنید.</p>}
+          {!session.isDemo && site && current && !audioId && !videoEligible && (
             <GlassButton disabled={busy} onClick={() => write('/' + current.id + '/audio', {})}>
               یافتن نسخهٔ صوتی با همین نام
             </GlassButton>
@@ -518,11 +525,29 @@ export function SongsPage() {
             </form>
           ) : (
             <>
+              <div className="glass-panel p-3 space-y-2">
+                <label className="flex items-center gap-2 text-xs leading-6">
+                  <input type="checkbox" checked={!!settings.youtube_enabled} disabled={busy || !board.youtube_configured}
+                    onChange={e=>{if(!e.target.checked)setProvider('auto');void write('/settings',{youtube_enabled:e.target.checked});}}/>
+                  فعال کردن پلیر رسمی یوتیوب (فقط برای محتوای دارای مجوز استفاده)
+                </label>
+                {!board.youtube_configured&&<p className="pb-card-sub">جستجوی یوتیوب هنوز در سرور تنظیم نشده است؛ فایل‌های کانال و Audius مستقل باقی می‌مانند.</p>}
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                منبع درخواست
+                <select className="glass-input rounded-lg px-2 py-1" aria-label="منبع درخواست" value={provider}
+                  disabled={busy||searching}
+                  onChange={e=>{searchVersion.current++;setProvider(e.target.value as typeof provider);setResults([]);setRequestError('');}}>
+                  <option value="auto">خودکار؛ اول صوت، سپس یوتیوب</option>
+                  <option value="audio">فقط فایل صوتی و Audius</option>
+                  <option value="youtube" disabled={!settings.youtube_enabled||!board.youtube_configured}>فقط یوتیوب</option>
+                </select>
+              </label>
               <form
                 className="flex flex-wrap gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!busy && !searching && !full && query.trim()) void add({ query });
+                  if (!busy && !searching && !full && query.trim()) void add({ query,provider });
                 }}
               >
                 <input
@@ -557,7 +582,7 @@ export function SongsPage() {
                     اشتباه نیاید.
                   </p>
                   {results.map((item) => (
-                    <div key={item.audio_id} className="glass-panel flex flex-wrap items-center gap-3 p-3.5">
+                    <div key={item.audio_id || item.video_id} className="glass-panel flex flex-wrap items-center gap-3 p-3.5">
                       <div className="min-w-0 flex-1 basis-48">
                         <strong
                           dir="auto"
@@ -566,7 +591,7 @@ export function SongsPage() {
                           {item.title}
                         </strong>
                         <span className="text-xs leading-6 text-[var(--text-muted)]">
-                          <bdi>{item.channel_title}</bdi> · {item.audio_id.startsWith('local_') ? 'فایل کانال' : 'Audius'}
+                          <bdi>{item.channel_title}</bdi> · {item.video_id ? 'YouTube' : item.audio_id?.startsWith('local_') ? 'فایل کانال' : 'Audius'}
                           {!!item.duration_sec &&
                             ' · ' +
                               fa(Math.floor(item.duration_sec / 60)) +
@@ -577,7 +602,7 @@ export function SongsPage() {
                       <AmberButton
                         disabled={busy || full}
                         className="min-h-[34px] px-3 py-1 text-xs"
-                        onClick={() => add({ audio_id: item.audio_id })}
+                        onClick={() => add(item.video_id ? {video_id:item.video_id} : {audio_id:item.audio_id})}
                       >
                         <Plus size={15} /> افزودن همین نسخه
                       </AmberButton>
@@ -590,8 +615,8 @@ export function SongsPage() {
           {requestError && <p className="p-3 glass-panel text-[13px] leading-7 text-[var(--danger)]" role="alert">{requestError}</p>}
           {full && <p className="pb-card-sub" role="status">ظرفیت صف کامل است؛ ابتدا یک نوبت را حذف یا پخش کنید.</p>}
           <p className="pb-card-sub">
-            با Enter نزدیک‌ترین نسخهٔ قابل پخش از فایل‌های کانال یا Audius به صف می‌رود.
-            لینک YouTube فقط برای شناسایی عنوان است؛ صدا از آن دریافت نمی‌شود.
+            با Enter نسخهٔ مرتبط از منبع انتخابی وارد صف می‌شود.
+            یوتیوب فقط از پلیر رسمی همراه تصویر پخش می‌شود؛ برخی ویدیوها محدودیت پخش دارند.
             برای انتخاب دستی «دیدن نسخه‌ها» را بزنید.
           </p>
           {session.role !== 'moderator' && (

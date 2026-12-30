@@ -3,6 +3,7 @@
 const library = require('./music-library');
 const db = require('./db');
 const youtube = require('./youtube');
+const youtubeData = require('./youtube-data');
 const { getSettings, isFeatureEnabled } = require('./channels');
 
 const CLAIM_TTL_MS = 15000;
@@ -73,6 +74,7 @@ function view(channelId) {
   return {
     enabled: isFeatureEnabled(settings, 'song_queue'),
     settings: settings.song,
+    youtube_configured: youtubeData.configured(),
     paused: !!st.paused,
     volume: st.volume,
     current,
@@ -99,8 +101,8 @@ function addResolved(channelId, item, requestedBy, { source = 'chat', bypassLimi
   if (!(item?.audio_id && /^[a-zA-Z0-9_-]{3,40}$/.test(item.audio_id)) && !(item?.video_id && youtube.VIDEO_ID.test(item.video_id))) {
     return { ok: false, message: 'شناسه آهنگ معتبر نیست.' };
   }
-  if (item.audio_id && (!Number.isFinite(Number(item.duration_sec)) || Number(item.duration_sec) < 1)) {
-    return { ok: false, message: 'مدت فایل صوتی معتبر نیست.' };
+  if (!Number.isFinite(Number(item.duration_sec)) || Number(item.duration_sec) < 1) {
+    return { ok: false, message: 'مدت قطعه معتبر نیست.' };
   }
   if (Number(item.duration_sec) > cfg.max_duration_sec) {
     return {
@@ -247,7 +249,7 @@ function inputLink(term) {
   } catch { /* explicit error below */ }
   return { invalid:true };
 }
-async function searchAudio(query, maxSeconds, fetchImpl = globalThis.fetch, channelId) {
+async function searchAudio(query, maxSeconds, fetchImpl = globalThis.fetch, channelId, provider = 'auto') {
   let term = String(query || '').trim().slice(0, 500);
   if (!term) return { ok: false, message: 'نام آهنگ را وارد کنید.' };
   const link = inputLink(term);
@@ -260,6 +262,17 @@ async function searchAudio(query, maxSeconds, fetchImpl = globalThis.fetch, chan
     if(deadline.aborted)return Promise.reject(Error('Song lookup timed out'));
     return fetchImpl(url,{...options,signal:options.signal?AbortSignal.any([deadline,options.signal]):deadline});
   };
+  const videoAllowed=channelId && getSettings(channelId).song.youtube_enabled;
+  const videoLookup=async (id) => {
+    if(!videoAllowed)return {ok:false,message:'پخش رسمی یوتیوب در تنظیمات کانال فعال نیست.'};
+    try {
+      const items=id ? [await youtubeData.video(id,maxSeconds,bounded)].filter(Boolean) : ranked(term,await youtubeData.search(term,maxSeconds,bounded,fetchImpl===globalThis.fetch));
+      return items.length ? {ok:true,items} : {ok:false,message:'ویدیوی مرتبط، عمومی و قابل جاسازی در محدودهٔ زمانی کانال پیدا نشد.'};
+    } catch(e) { return {ok:false,message:youtubeData.errorMessage(e)}; }
+  };
+  if (link?.video) return provider==='audio' ? {ok:false,message:'لینک یوتیوب فقط در پلیر رسمی قابل استفاده است.'} : videoLookup(link.video);
+  if (provider==='youtube' && link?.audius) return {ok:false,message:'لینک Audius را در حالت صوتی وارد کنید.'};
+  if (provider==='youtube') return videoLookup();
   if (link?.audius) {
     try {
       const data=await audiusMetadata('resolve',{url:link.audius},bounded);
@@ -267,12 +280,7 @@ async function searchAudio(query, maxSeconds, fetchImpl = globalThis.fetch, chan
       return item?{ok:true,items:[item]}:{ok:false,message:'این لینک قطعهٔ عمومی قابل پخش در محدودهٔ زمانی کانال نیست.'};
     } catch(e) { return {ok:false,message:audioError(e.providerStatus)}; }
   }
-  if (link?.video) {
-    const info = await youtube.videoInfo(link.video, { fetchImpl: bounded }).catch(() => null);
-    if (!info?.item?.title) return { ok: false, message: 'عنوان لینک پیدا نشد. نام آهنگ و خواننده را وارد کنید.' };
-    // YouTube is metadata identification only, not a playback source.
-    term = info.item.title.slice(0,200);
-  } else term=term.slice(0,200);
+  term=term.slice(0,200);
   const own=channelId ? library.files(channelId).filter(t=>t.duration_sec<=maxSeconds) : [];
   const local=ranked(term,own);
   if(local.length)return {ok:true,items:local};
@@ -284,21 +292,38 @@ async function searchAudio(query, maxSeconds, fetchImpl = globalThis.fetch, chan
     const normalized=clean(term);
     if(!ranked(term,tracks).length && normalized && normalized!==term.toLowerCase() && !deadline.aborted)
       tracks=[...tracks,...await audiusSearch(normalized,maxSeconds,bounded)];
-  } catch(e) { return {ok:false,message:audioError(e.providerStatus)}; }
+  } catch(e) {
+    if(provider==='auto' && videoAllowed && youtubeData.configured())return videoLookup();
+    return {ok:false,message:audioError(e.providerStatus)};
+  }
   const unique=[...new Map(tracks.map(t=>[t.audio_id,t])).values()];
   const first=ranked(term,unique);
   if(first.length)return {ok:true,items:first};
+  if(provider==='auto' && videoAllowed && youtubeData.configured())return videoLookup();
   return {ok:false,message:unique.length?
     'نسخهٔ مطمئنی پیدا نشد. آهنگ اشتباه وارد صف نشد. نام خواننده را هم بنویسید.':
     'نسخهٔ صوتی قابل پخش در محدودهٔ زمانی کانال پیدا نشد. می‌توانید فایل مجاز خود را از کتابخانه اضافه کنید.'};
 }
 
-async function requestSong(channelId, query, requestedBy, { source = 'chat', bypassLimits = false, fetchImpl } = {}) {
+async function requestSong(channelId, query, requestedBy, { source = 'chat', bypassLimits = false, fetchImpl, provider = 'auto' } = {}) {
   const settings = getSettings(channelId);
   if (!isFeatureEnabled(settings, 'song_queue')) return { ok: false, message: 'صف آهنگ در این کانال غیرفعال است.' };
-  const found = await searchAudio(query, settings.song.max_duration_sec, fetchImpl, channelId);
+  // Reject full queues and already-limited viewers before consuming provider
+  // search quota. addResolved repeats the checks after the asynchronous lookup.
+  const cfg=settings.song, active=queueOf(channelId);
+  if(active.length>=cfg.queue_cap)return {ok:false,message:'صف آهنگ پر است. کمی بعد دوباره تلاش کن.'};
+  if(!bypassLimits){
+    const user=String(requestedBy||'').toLowerCase();
+    const mine=active.filter(s=>String(s.requested_by||'').toLowerCase()===user);
+    if(mine.length>=cfg.per_user_limit)return {ok:false,message:`@${requestedBy} ظرفیت درخواست‌های شما پر است.`};
+    const last=lastRequestAt.get(`${channelId}:${user}`)||0;
+    const wait=Math.ceil((cfg.user_cooldown_sec*1000-(Date.now()-last))/1000);
+    if(wait>0)return {ok:false,message:`@${requestedBy} برای درخواست بعدی ${wait} ثانیه صبر کن.`};
+  }
+  const found = await searchAudio(query, settings.song.max_duration_sec, fetchImpl, channelId, provider);
   if (!found.ok) return found;
   const item=found.items[0];
+  if(item.video_id&&!getSettings(channelId).song.youtube_enabled)return {ok:false,message:'پخش رسمی یوتیوب در تنظیمات کانال غیرفعال شده است.'};
   return addResolved(channelId, item, requestedBy, { source, bypassLimits });
 }
 
@@ -318,6 +343,18 @@ async function addByAudioId(channelId, audioId, requestedBy, { fetchImpl = globa
       return { ok:false,message:'این نسخه قابل پخش نیست یا از سقف زمانی کانال بلندتر است.' };
     return addResolved(channelId,item,requestedBy,{source:'dashboard',bypassLimits:true});
   } catch(e) { return {ok:false,message:audioError(e.providerStatus)}; }
+}
+
+async function addByVideoId(channelId, id, requestedBy, {fetchImpl=globalThis.fetch}={}) {
+  if(!youtube.VIDEO_ID.test(String(id||'')))return {ok:false,message:'شناسه ویدیو معتبر نیست.'};
+  const settings=getSettings(channelId);
+  if(!settings.song.youtube_enabled)return {ok:false,message:'پخش رسمی یوتیوب در تنظیمات کانال فعال نیست.'};
+  try {
+    const item=await youtubeData.video(id,settings.song.max_duration_sec,fetchImpl);
+    if(!getSettings(channelId).song.youtube_enabled)return {ok:false,message:'پخش رسمی یوتیوب در تنظیمات کانال غیرفعال شده است.'};
+    return item ? addResolved(channelId,item,requestedBy,{source:'dashboard',bypassLimits:true})
+      : {ok:false,message:'این ویدیو عمومی یا قابل جاسازی نیست یا از سقف زمانی کانال بلندتر است.'};
+  } catch(e) { return {ok:false,message:youtubeData.errorMessage(e)}; }
 }
 
 function enqueuePlaylist(id,key,revision,requestedBy){
@@ -457,7 +494,7 @@ function wrongSong(channelId, username) {
 }
 
 module.exports = {
-  enqueuePlaylist, view, queueOf, historyOf, currentOf, ensureCurrent, addResolved, requestSong, searchAudio, addByAudioId, relevance,
+  enqueuePlaylist, view, queueOf, historyOf, currentOf, ensureCurrent, addResolved, requestSong, searchAudio, addByAudioId, addByVideoId, relevance,
   finishCurrent, control, removeSong, reorder, claim, release, playerEnded,
   voteSkip, wrongSong, CLAIM_TTL_MS,
 };
