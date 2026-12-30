@@ -47,7 +47,6 @@ test('matchRule: highest threshold wins, max inclusive, disabled ignored', () =>
 
 test('CRUD validation: bad ranges / empty steps / 404 / rule cap', () => {
   assert.throws(() => donationGif.create(C, { min_amount: -1, config: textCfg() }), /حداقل مبلغ/);
-  assert.throws(() => donationGif.create(C, { min_amount: 50000, max_amount: 50000, config: textCfg() }), /حداکثر مبلغ/);
   assert.throws(() => donationGif.create(C, { min_amount: 50000, max_amount: 1000, config: textCfg() }), /حداکثر مبلغ/);
   assert.throws(() => donationGif.create(C, { min_amount: 0, config: { steps: [] } }), /حداقل یک اکشن/);
   assert.throws(() => donationGif.create(C, { min_amount: 0 }), /حداقل یک اکشن/);
@@ -272,4 +271,45 @@ test('donation alert snapshot reuses W01 safely, preserves typography and owns m
   assert.equal(payload.steps[0].style.alert.config.theme,'art-game-ember');
   assert.equal(payload.amount,250000);
   assert.equal(donationGif.runForDonation(id,{donor:'حامی نمونه',amount:250000,externalId:'local-only'}),null);
+});
+
+test('rule engine: exact, maximum, any, legacy ties, priority, provider, message, fallback and durable edits', () => {
+  const ch=18997;
+  db.prepare('INSERT INTO channels (id, slug, username, created_at) VALUES (?, ?, ?, ?)').run(ch,'rule-fixture','rule-fixture',Date.now());
+  const create=(min,max,criteria,title,steps)=>donationGif.create(ch,{min_amount:min,max_amount:max,criteria,title,config:steps||textCfg()});
+  const old=create(100000,null,undefined,'old');
+  const same=create(100000,150000,undefined,'old narrow');
+  assert.equal(donationGif.matchRule(ch,100000).id,old.id); // OLD backend tie was oldest, not smallest max.
+  const criteria=(mode,patch={})=>({mode,priority:0,provider:'any',messageMode:'any',messageText:'',...patch});
+  const exact=create(100000,100000,criteria('exact',{priority:10}),'exact');
+  const max=create(0,50000,criteria('maximum',{priority:3}),'max');
+  const fallback=create(0,null,criteria('fallback',{priority:1000}),'default');
+  const any=create(0,null,criteria('any',{provider:'foreign',priority:2}),'foreign');
+  const keyword=create(50000,120000,criteria('between',{priority:20,provider:'reymit',messageMode:'contains',messageText:'كيک'}),'keyword');
+  assert.equal(donationGif.get(ch,exact.id).criteria.mode,'exact');
+  assert.equal(donationGif.matchRule(ch,100000).id,exact.id);
+  assert.equal(donationGif.matchRule(ch,100001).id,old.id);
+  assert.equal(donationGif.matchRule(ch,50000).id,max.id);
+  assert.equal(donationGif.matchRule(ch,50001).id,fallback.id);
+  assert.equal(donationGif.matchRule(ch,{amount:75000,source:'foreign'}).id,any.id);
+  assert.equal(donationGif.matchRule(ch,{amount:100000,source:'reymit',message:'سلام کیک!'}).id,keyword.id);
+  assert.equal(donationGif.matchRule(ch,{amount:100000,source:'donofa',message:'کیک'}).id,exact.id);
+  assert.equal(donationGif.matchRule(ch,{amount:100000,source:'reymit',message:''}).id,exact.id);
+  for(const amount of [0,-1,1.3,NaN,Infinity,'100000',1e12+1])assert.equal(donationGif.runForDonation(ch,{amount}),null);
+  assert.throws(()=>create(0,null,criteria('fallback'),'duplicate'),/پیش‌فرض/);
+  assert.throws(()=>create(100001,100000,criteria('exact'),'bad'),/حداکثر/);
+  assert.throws(()=>create(1.5,null,criteria('minimum'),'bad'),/مبلغ/);
+  assert.throws(()=>create(100000,100000,criteria('exact',{messageMode:'contains',messageText:' '}),'bad'),/شرط/);
+  const updated=donationGif.update(ch,keyword.id,{steps:textCfg().steps,title:'changed'});
+  assert.equal(updated.criteria.messageText,'كيک');
+  assert.equal(updated.title,'changed');
+  assert.equal(donationGif.matchRule(ch,{amount:100000,source:'reymit',message:'کیک'}).id,keyword.id);
+  donationGif.update(ch,exact.id,{enabled:false});
+  assert.equal(donationGif.matchRule(ch,100000).id,old.id);
+  // A test never sends chat / webhooks, and uses the amount supplied.
+  assert.throws(()=>donationGif.testRun(ch,old.id,{amount:75000,source:'foreign',verify_match:true,message:'نمونه'}),/منطبق/);
+  const sample=donationGif.testRun(ch,old.id,{amount:123456,source:'donofa',verify_match:true,message:'نمونه'});
+  const payload=JSON.parse(db.prepare('SELECT payload_json FROM redeem_action_runs WHERE id=?').get(sample.run_id).payload_json);
+  assert.equal(payload.amount,123456);
+  assert.equal(payload.message,'نمونه');
 });
