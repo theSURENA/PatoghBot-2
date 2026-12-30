@@ -231,6 +231,12 @@
   }
 }
 
+/* Dashboard forms and fixed editors need immediate focus/scroll positioning.
+   In particular, smooth root scrolling can continue after a reward editor
+   closes, moving the next form control out of the viewport during a click.
+   The public landing page keeps its intentional smooth scrolling. */
+html:has(.studio-shell[data-page="channel-points"]) { scroll-behavior: auto; }
+
 /* Studio content, including mixed Persian and Latin chat on narrow screens. */
 .studio-content { overflow-wrap: anywhere; }
 .studio-content :where(input, textarea, select, fieldset, form, .glass-panel, .glass-card) { min-width: 0; max-width: 100%; }

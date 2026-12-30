@@ -1516,8 +1516,14 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   await page.reload();await edit.click();
   const cfg=actions.getAction(id,'old');assert.equal(cfg.steps[1].source.kind,'upload');assert.equal(cfg.steps[1].source.value,media.id);assert.equal(cfg.steps[2].source.value,voice.id);
   await close.click();
+  await page.getByRole('dialog').waitFor({state:'hidden'});
   await page.getByPlaceholder(/نام پاداش/).fill('دوم');
-  await page.getByRole('button',{name:'انتخاب رنگ آبی (ساخت)',exact:true}).click();
+  const createBlue=page.getByRole('button',{name:'انتخاب رنگ آبی (ساخت)',exact:true});
+  // Guard against scroll/focus motion from a just-closed, tall reward editor.
+  // A 720px viewport also makes at least part of the form scrollable.
+  await page.setViewportSize({width:1280,height:720});
+  await createBlue.click();
+  assert.equal(await createBlue.getAttribute('aria-pressed'),'true');
   await wait('POST','',page.getByText('افزودن پاداش جدید'));
   assert.equal(items.find(r=>r.id==='new').background_color,'#35A7FF');
   await page.getByText('ویرایش مشخصات پاداش «دوم»').waitFor();

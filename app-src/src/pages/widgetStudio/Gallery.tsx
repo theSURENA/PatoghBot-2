@@ -173,7 +173,7 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
   const emptyPreview:Preview={id:'',mode:'',step:0};
   const [preview,setPreview]=useState<Preview>(emptyPreview);
   const activeRef=useRef<Preview>(emptyPreview);
-  const waiting=useRef<{id:string;timer:number}|null>(null);
+  const waiting=useRef<{id:string;mode:'hover'|'focus';timer:number}|null>(null);
   const lastScroll=useRef(0);
   const [reduced,setReduced]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
   const sheet=useRef<HTMLDialogElement>(null);
@@ -187,7 +187,7 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
     if(activeRef.current.id===id&&activeRef.current.mode==='manual')return;
     if(activeRef.current.id===id||waiting.current?.id===id)return;
     stop();
-    waiting.current={id,timer:window.setTimeout(()=>{
+    waiting.current={id,mode,timer:window.setTimeout(()=>{
       waiting.current=null;
       if(!document.hidden)activate({id,mode,step:0});
     },180)};
@@ -205,7 +205,15 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
     const hide=()=>{if(document.hidden)stop()};
     const blur=()=>stop();
     // Scrolling under a stationary pointer must not start new card previews.
-    const scroll=()=>{lastScroll.current=Date.now();if(activeRef.current.mode!=='focus')stop()};
+    const scroll=()=>{
+      lastScroll.current=Date.now();
+      // A touch/keyboard play button can receive a click while the browser is
+      // still delivering the scroll that brought it into view. Only passive
+      // mouse previews cancel on any scroll. Explicit previews are stopped by
+      // the tile's actual visibility observer once their canvas leaves view.
+      if(activeRef.current.mode==='hover')stop(activeRef.current.id);
+      if(waiting.current?.mode==='hover')stop(waiting.current.id);
+    };
     window.addEventListener('scroll',scroll,{capture:true,passive:true});
     media.addEventListener('change',change);document.addEventListener('visibilitychange',hide);window.addEventListener('blur',blur);
     return ()=>{

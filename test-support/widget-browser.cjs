@@ -933,6 +933,10 @@ test('catalog hover/focus/touch cycles saved-theme geometry locally, with one ac
   const mGrid=await open(mobile,'W38',true),mCard=mGrid.locator('article').first();
   const mPlay=mCard.getByRole('button',{name:/پخش نمونهٔ/});
   await mPlay.tap();await mCard.locator('iframe[data-running=true]').waitFor();
+  // A touch scroll used to arrive just after the play handler and cancel the
+  // new manual preview. It must continue while its canvas is still visible.
+  await mobile.evaluate(()=>window.dispatchEvent(new Event('scroll')));
+  await mCard.locator('iframe[data-running=true]').waitFor();
   await mCard.locator('.wh-canvas[data-variant=stack]').waitFor();
   await mCard.frameLocator('iframe').locator('main[data-chat-flow=stack] .chat-line').first().waitFor();
   assert.equal(await mGrid.locator('iframe[data-running=true]').count(),1);
