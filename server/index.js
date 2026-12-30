@@ -20,12 +20,13 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   const miniPage = require('./mini-entry').paths.includes(req.path);
-  const scriptSrc = miniPage ? "script-src 'self' https://telegram.org" : "script-src 'self'";
+  const isDashboard = req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
+  const scriptSrc = miniPage ? "script-src 'self' https://telegram.org" : isDashboard ? "script-src 'self' https://www.youtube.com https://s.ytimg.com" : "script-src 'self'";
   const isWidgetPage = req.path === '/widgets' || req.path.startsWith('/widgets/') || req.path.startsWith('/widget/');
   const isAppPage = req.path==='/assistant-sponsor.html' || miniPage || ['/monitor.html','/obs-monitor','/raffle-overlay'].includes(req.path) || req.path === app.locals.managementEntry || req.path === '/' || req.path === '/app' || req.path.startsWith('/app/');
   const styleSrc = (isWidgetPage || isAppPage) ? "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com" : "style-src 'self'";
   const fontSrc = (isWidgetPage || isAppPage) ? "font-src 'self' data: https://fonts.gstatic.com" : "font-src 'self'";
-  const chatFrame = isAppPage ? "frame-src 'self' https://kick.com; " : '';
+  const chatFrame = isAppPage ? "frame-src 'self' https://kick.com" + (isDashboard ? " https://www.youtube.com https://www.youtube-nocookie.com" : "") + "; " : '';
   const mediaSrc = isAppPage ? "media-src 'self' https: blob:; " : isWidgetPage ? "media-src 'self' https: data:; " : '';
   res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}${chatFrame}base-uri 'self'; form-action 'self'`);
   next();

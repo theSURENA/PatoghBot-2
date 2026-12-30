@@ -8,6 +8,7 @@ import { requestApi } from '../api/client';
 export type Track = {
   id: number;
   audio_id: string | null;
+  video_id?: string | null;
   channel_title: string | null;
   title: string;
   requested_by: string | null;
@@ -16,8 +17,10 @@ export type Track = {
 };
 export type Board = {
   enabled: boolean;
+  youtube_configured?: boolean;
   settings: {
     mode: string;
+    youtube_enabled?: boolean;
     queue_cap: number;
     per_user_limit: number;
     user_cooldown_sec: number;
@@ -39,6 +42,7 @@ export function normalizeBoard(raw: any): Board | null {
       ? {
           id: Number(t.id),
           audio_id: typeof t.audio_id === 'string' ? t.audio_id : null,
+          video_id: typeof t.video_id === 'string' && /^[A-Za-z0-9_-]{11}$/.test(t.video_id) ? t.video_id : null,
           channel_title: typeof t.channel_title === 'string' ? t.channel_title : null,
           title: String(t.title || 'بدون عنوان'),
           requested_by: typeof t.requested_by === 'string' && t.requested_by ? t.requested_by : null,
@@ -49,8 +53,10 @@ export function normalizeBoard(raw: any): Board | null {
   const list = (v: any) => (Array.isArray(v) ? (v.map(track).filter(Boolean) as Track[]) : []);
   return {
     enabled: raw.enabled !== false,
+    youtube_configured: raw.youtube_configured === true,
     settings: {
       mode: String(raw.settings.mode || 'site'),
+      youtube_enabled: raw.settings.youtube_enabled === true,
       queue_cap: Number(raw.settings.queue_cap) || 50,
       per_user_limit: Number(raw.settings.per_user_limit) || 3,
       user_cooldown_sec: Number(raw.settings.user_cooldown_sec) || 0,
@@ -231,11 +237,11 @@ function useEngine() {
     else play();
   }, [currentId, source, board?.paused, play]);
 
-  const finish = async () => {
-    if (!currentId || !claimed) return;
+  const finish = async (expectedId = currentId, errored = false) => {
+    if (!expectedId || expectedId !== currentId || !claimed) return;
     const r = await requestApi<{ view: Board }>('/api/songs/player/ended', {
       method: 'POST',
-      body: JSON.stringify({ channel, player_id: playerId, song_id: currentId }),
+      body: JSON.stringify({ channel, player_id: playerId, song_id: expectedId, error: errored }),
     });
     const next = normalizeBoard(r.data?.view);
     if (r.ok && next) accept(next);
@@ -311,6 +317,7 @@ export function MiniPlayer() {
   useEffect(() => setDismissed(false), [current?.id]);
   if (page === 'songs' || dismissed || !board?.enabled || !current || board.settings.mode === 'off')
     return null;
+  const video = !current.audio_id && !!current.video_id;
   const retry = !!source && !board.paused && message !== 'در حال پخش';
   return (
     <div
@@ -345,15 +352,16 @@ export function MiniPlayer() {
         </button>
         <button
           type="button"
-          aria-label={retry ? 'شروع پخش' : board.paused ? 'ادامهٔ پخش' : 'مکث'}
+          aria-label={video ? 'باز کردن پلیر تصویری یوتیوب' : retry ? 'شروع پخش' : board.paused ? 'ادامهٔ پخش' : 'مکث'}
           className="amber-cta w-9 h-9 rounded-full flex items-center justify-center shrink-0"
           onClick={() => {
+            if (video) { setPage('songs'); return; }
             if (retry) play();
             else if (board.paused) void control('resume');
             else void control('pause');
           }}
         >
-          {board.paused || retry ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+          {video || board.paused || retry ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
         </button>
         <button
           type="button"

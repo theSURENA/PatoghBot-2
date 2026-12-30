@@ -1789,6 +1789,94 @@ test('music playback by title survives navigation and a saved playlist survives 
   assert.equal(require('../server/songs').currentOf(id),null);
   assert.equal((await page.request.get(url)).status(),404);
 });
+
+test('hybrid queue uses only a visible official-player adapter, preserves lease and advances with a synthetic ended event', {timeout:45000}, async t=>{
+  const id=-50303,slug='fixture_hybrid_player';
+  db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)').run(id,slug,slug,'fixture',Date.now());
+  require('../server/channels').updateSettings(id,{bot_mod_status:'verified',song:{mode:'site',youtube_enabled:true}});
+  const key=process.env.YOUTUBE_DATA_API_KEY;
+  process.env.YOUTUBE_DATA_API_KEY='synthetic-key-for-browser-test';
+  t.after(()=>{if(key===undefined)delete process.env.YOUTUBE_DATA_API_KEY;else process.env.YOUTUBE_DATA_API_KEY=key;});
+  const songs=require('../server/songs');
+  const originalFetch=global.fetch;
+  const ids=['fixture001a','fixture002a'];
+  global.fetch=async (input,opts)=>{
+    const u=new URL(input?.url||input);
+    if(u.hostname!=='www.googleapis.com')return originalFetch(input,opts);
+    if(u.pathname==='/youtube/v3/search')return {ok:true,json:async()=>({items:[{id:{videoId:ids[0]}}]})};
+    if(u.pathname==='/youtube/v3/videos')return {ok:true,json:async()=>({items:u.searchParams.get('id').split(',').filter(id=>ids.includes(id)).map((id)=>({
+      id,snippet:{title:id===ids[0]?'Synthetic fixture first':'Synthetic fixture second',channelTitle:'Synthetic provider',liveBroadcastContent:'none'},
+      status:{embeddable:true,privacyStatus:'public',uploadStatus:'processed'},contentDetails:{duration:'PT1M15S'}
+    }))})};
+    throw Error('unexpected external endpoint');
+  };
+  t.after(()=>{global.fetch=originalFetch;});
+  const app=express();
+  app.use('/app',express.static('public/app'));
+  app.use(express.json());
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/songs')||req.path==='/me')return next();
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  app.use((err,req,res,next)=>res.status(err.httpStatus||err.status||500).json({message:err.message}));
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
+  page.setDefaultTimeout(9000);
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  // No real YouTube request or protected media. The official adapter's
+  // contract is exercised with a synthetic UI/event fixture.
+  await page.context().route('**/*',r=>{
+    if(r.request().url()==='https://www.youtube.com/iframe_api')return r.fulfill({contentType:'application/javascript',body:`
+      window.YT={Player:class{
+        constructor(host,opts){this.host=host;this.opts=opts;host.dataset.syntheticVideo=opts.videoId;
+          const button=document.createElement('button');button.textContent='Synthetic end';button.onclick=()=>opts.events.onStateChange({data:0,target:this});host.append(button);
+          setTimeout(()=>opts.events.onReady({target:this}),20);}
+        playVideo(){this.opts.events.onStateChange({data:1,target:this});}
+        pauseVideo(){this.opts.events.onStateChange({data:2,target:this});}
+        setVolume(n){this.host.dataset.volume=n;}
+        getCurrentTime(){return 2;}getDuration(){return 75;}
+        destroy(){this.host.remove();}
+      }};
+      window.onYouTubeIframeAPIReady();
+    `});
+    return new URL(r.request().url()).origin===origin?r.continue():r.abort();
+  });
+  await page.goto(origin+'/app/#/songs');
+  const query=page.getByLabel('نام آهنگ یا نام خواننده');
+  await page.getByLabel('منبع درخواست').selectOption('youtube');
+  await query.fill('Synthetic fixture first');
+  await page.getByRole('button',{name:'دیدن نسخه‌ها'}).click();
+  await page.getByRole('button',{name:'افزودن همین نسخه'}).click();
+  await page.getByText('Synthetic fixture first',{exact:true}).first().waitFor();
+  await query.fill('https://youtu.be/fixture002a');
+  await query.press('Enter');
+  await page.getByText('Synthetic fixture second',{exact:true}).first().waitFor();
+  assert.equal(songs.view(id).queue[0].video_id,'fixture002a');
+  const holder=page.getByLabel('پلیر رسمی یوتیوب',{exact:true});
+  await holder.scrollIntoViewIfNeeded();
+  await page.locator('[data-synthetic-video="fixture001a"]').waitFor();
+  await page.getByRole('button',{name:'شروع / ادامه ویدیو'}).click();
+  assert.equal(await page.locator('audio[src]').count(),0);
+  await page.getByRole('button',{name:'Synthetic end'}).click();
+  await page.locator('[data-synthetic-video="fixture002a"]').waitFor();
+  assert.equal(songs.view(id).current.video_id,'fixture002a');
+  assert.equal(songs.view(id).history[0].status,'done');
+  await page.evaluate(()=>location.hash='/telegram');
+  await page.locator('[data-synthetic-video]').waitFor({state:'detached'});
+  assert.equal(await page.locator('audio[src]').count(),0);
+  assert.equal(songs.view(id).current.video_id,'fixture002a');
+  await page.evaluate(()=>location.hash='/songs');
+  await page.getByLabel('پلیر رسمی یوتیوب',{exact:true}).scrollIntoViewIfNeeded();
+  await page.locator('[data-synthetic-video="fixture002a"]').waitFor();
+  await page.getByRole('button',{name:'آهنگ بعدی'}).click();
+  await page.locator('[data-synthetic-video]').waitFor({state:'detached'});
+  assert.equal(songs.view(id).current,null);
+});
+
 require('./assistant-browser.cjs');
 require('./raid-browser.cjs');
 require('./performance-browser.cjs');
