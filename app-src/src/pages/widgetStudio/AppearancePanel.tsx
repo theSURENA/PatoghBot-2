@@ -161,7 +161,7 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
           {poorContrast&&<div className="ws-gradient-note" role="status">در بعضی بخش‌های رنگی کنتراست پایین است؛ برای خوانایی بهتر رنگ‌ها را تنظیم کنید.
             <button type="button" className="ws-button" onClick={()=>updateColors({text:readableText(bgStops)})}>متن خواناتر</button>
           </div>}
-          {(c.bgOpacity<1||c.style==='bare'||c.style==='glass')&&<small className="ws-gradient-note">خوانایی روی زمینهٔ شفاف به تصویر استریم هم بستگی دارد.</small>}
+          {(c.bgOpacity<1||c.style==='bare'||c.style==='glass'||(bgGrad.enabled&&[bgGrad.fromOpacity,bgGrad.middleOpacity,bgGrad.toOpacity].some(v=>v!==undefined&&v<100)))&&<small className="ws-gradient-note">خوانایی روی زمینهٔ شفاف به تصویر استریم هم بستگی دارد.</small>}
           <div className="ws-color-grid ws-hex-grid">
             {roles.map(([key,label])=><HexColorControl key={key} label={label} value={colors[key]} onChange={value=>updateColors({[key]:value})}/>)}
           </div>

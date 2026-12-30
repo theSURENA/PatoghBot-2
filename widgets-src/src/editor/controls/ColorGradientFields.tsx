@@ -208,7 +208,8 @@ export const GradientField: React.FC<{
             </div>
 
             {value.stops.map((stop, idx) => (
-              <div key={idx} className="flex items-center gap-2">
+              <div key={idx} className="space-y-1">
+                <div className="flex items-center gap-2">
                 <input
                   type="color"
                   value={stop.color}
@@ -251,6 +252,10 @@ export const GradientField: React.FC<{
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
+                </div>
+                <SliderField label={`شفافیت ایستگاه ${idx + 1}`} value={100 - (stop.opacity ?? 100)} min={0} max={100} unit="٪" onChange={pct=>{
+                  const next=[...value.stops];next[idx]={...stop,opacity:100-pct};onChange({...value,stops:next});
+                }}/>
               </div>
             ))}
           </div>

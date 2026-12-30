@@ -767,3 +767,5 @@ main[data-progress-gradient=true] .meter:not(.ring) .fill{background-image:var(-
 main[data-progress-gradient=true] .meter.ring{background-image:conic-gradient(from var(--ring-angle),var(--ring-from) 0%,var(--ring-mid) calc(var(--pct) * .5),var(--ring-to) var(--pct),#8884 0)}
 
 main #copy, main #copy :is(strong,#sub,.entry,.chat-author,.chat-message,.chat-time,.activity-main,.time-face,.fill) {font-synthesis:none;font-weight:var(--font-weight,700)!important}
+
+main[data-progress-gradient-alpha=true] .meter:not(.ring) .fill,main[data-progress-gradient-alpha=true] .meter.ring{background-color:transparent}

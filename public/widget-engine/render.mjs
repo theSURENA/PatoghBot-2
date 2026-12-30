@@ -1,5 +1,5 @@
 import {canvasViewportBox} from './geometry.mjs';
-import {gradientCss} from './registry.mjs';
+import {gradientCss,gradientStops,gradientStopCss,gradientHasAlpha} from './registry.mjs';
 import {beginFlow} from '../widget-flow/motion.mjs';
 import {hasEmotes} from '../widget-gaming/instruments.mjs';
 import {configure} from '../widget-gaming/stage.mjs';
@@ -249,8 +249,12 @@ function apply(input, enter) {
   const progressImage=grad(c.progressGradient), bgImage=grad(c.backgroundGradient);
   stage.style.setProperty('--bg-gradient',c.style==='bare'?'':bgImage);
   const g=c.progressGradient;
-  if(progressImage)for(const [key,value] of Object.entries({from:g.from,to:g.to,
-    mid:g.middle||'color-mix(in srgb,'+g.from+','+g.to+')',angle:g.angle+'deg'}))stage.style.setProperty('--ring-'+key,value);
+  if(progressImage){
+    const stops=gradientStops(g).map(gradientStopCss),from=stops[0],to=stops.at(-1);
+    for(const [key,value] of Object.entries({from,to,mid:stops.length===3?stops[1]:'color-mix(in srgb,'+from+','+to+')',angle:g.angle+'deg'}))stage.style.setProperty('--ring-'+key,value);
+  }
+  stage.dataset.bgGradientAlpha=String(c.style!=='bare'&&gradientHasAlpha(c.backgroundGradient));
+  stage.dataset.progressGradientAlpha=String(gradientHasAlpha(c.progressGradient));
   stage.dataset.progressGradient=String(!!progressImage);
   stage.dataset.bgGradient=String(!!bgImage&&c.style!=='bare');
   const f = c.frame, t=c.typography, layout=c.layout;
@@ -276,7 +280,12 @@ function apply(input, enter) {
   stage.style.setProperty('--progress',progressImage||(isHexColor(c.colors.progress)&&!(c.colors.progress===c.colors.accent&&c.colors.accent!==c.accent)?c.colors.progress:accent));
   stage.style.setProperty('--texture-opacity',String(c.texture.opacity));
   stage.style.setProperty('--texture-scale',Math.max(3,Number(c.texture.scale)*9||9)+'px');
-  card.style.backgroundImage = c.style==='bare'?'':bgImage;
+  // The alpha must reveal the OBS scene, not the old opaque color underneath.
+  const alphaGradient=stage.dataset.bgGradientAlpha==='true';
+  const rowGradient=alphaGradient&&isChat()&&!!stage.dataset.chatFlow&&!stage.dataset.art;
+  stage.dataset.rowGradient=String(rowGradient);
+  card.style.backgroundImage = c.style==='bare'||rowGradient?'':bgImage;
+  card.style.backgroundColor = alphaGradient?'transparent':'';
   card.style.borderWidth = c.style==='bare'?'':(outline ? f.thickness : c.shape.borderWidth)+'px';
   card.style.borderColor = outline && isHexColor(f.color) ? f.color : '';
   card.style.borderStyle = c.style==='bare'?'':(['solid','dashed','dotted','double','none'].includes(c.shape.borderStyle)?c.shape.borderStyle:'solid');
