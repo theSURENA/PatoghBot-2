@@ -19,3 +19,14 @@ test('new local media, dynamics and text styling survive canonical mapping',()=>
   assert.equal(result.size,'lg');
   assert.equal(result.animation_in,'none');
 });
+
+test('media canvas and auto duration survive mapping; resetting the canvas removes old geometry',()=>{
+  const layout={x:10,y:20,width:44,height:35,fit:'contain'};
+  const original={id:'clip',type:'video',source:{kind:'upload',value:'a'.repeat(32)},duration_mode:'auto',duration_ms:7234,media_layout:layout};
+  const [step]=serverStepsToSpa({steps:[original]});
+  assert.equal(step.durationSec,7.234);assert.equal(step.durationMode,'auto');assert.deepEqual(step.mediaLayout,layout);
+  const [roundtrip]=spaStepsToServer([step]);
+  assert.equal(roundtrip.duration_ms,7234);assert.equal(roundtrip.duration_mode,'auto');assert.deepEqual(roundtrip.media_layout,layout);
+  const [reset]=spaStepsToServer([{...step,mediaLayout:null,durationMode:'manual',durationSec:9}]);
+  assert.equal(reset.media_layout,undefined);assert.equal(reset.duration_mode,'manual');assert.equal(reset.duration_ms,9000);
+});

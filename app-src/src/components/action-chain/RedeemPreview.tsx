@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Play, Square, MonitorPlay, Eye } from 'lucide-react';
-import type { ActionStep } from '../../types/patogh';
+import type { ActionStep, RedeemMediaLayout } from '../../types/patogh';
 import { spaStepsToServer } from '../../api/rewardSteps';
 import { AmberButton, GlassButton } from '../ui/GlassPrimitives';
+import {MediaCanvas,MediaCanvasControls} from './MediaCanvas';
 
 type Renderer = {playChain: (stage: HTMLElement, payload: any, options: {signal:AbortSignal;onStep:(i:number)=>void;onError:(s:string)=>void})=>Promise<void>};
-export function RedeemPreview({steps,selectedStep,sampleVars,onRunning,donationAmount}:{
-  steps:ActionStep[];selectedStep:ActionStep|null;sampleVars:Record<string,string>;donationAmount?:number;onRunning:(id:string|null)=>void
+export function RedeemPreview({steps,selectedStep,sampleVars,onRunning,donationAmount,onLayout,pending=false}:{
+  steps:ActionStep[];selectedStep:ActionStep|null;sampleVars:Record<string,string>;donationAmount?:number;onRunning:(id:string|null)=>void;onLayout?:(layout:RedeemMediaLayout|null)=>void;pending?:boolean
 }) {
   const box=useRef<HTMLDivElement>(null),stage=useRef<HTMLDivElement>(null);
   const controller=useRef<AbortController|null>(null);
@@ -42,6 +43,7 @@ export function RedeemPreview({steps,selectedStep,sampleVars,onRunning,donationA
     catch{if(controller.current===c)setError('اجرای پیش‌نمایش انجام نشد.')}
     finally{if(controller.current===c){controller.current=null;setRunning(false);onRunning(null);stage.current?.replaceChildren()}}
   }
+  const editable=onLayout&&selectedStep&&['video','image'].includes(selectedStep.kind);
   return <section className="space-y-3">
     <div className="flex items-center justify-between gap-2 flex-wrap">
       <div><h3 className="font-bold flex items-center gap-2"><MonitorPlay className="w-4 h-4 text-[var(--accent-ink)]"/>پیش‌نمایش واقعی صحنه</h3><span className="text-[11px] text-[var(--text-muted)]">موتور مشترک با OBS · فقط روی این صفحه</span></div>
@@ -50,16 +52,18 @@ export function RedeemPreview({steps,selectedStep,sampleVars,onRunning,donationA
     <div className="pb-segmented flex-wrap" role="group" aria-label="پس‌زمینه پیش‌نمایش">
       {[['dark','تیره'],['light','روشن'],['transparent','شفاف'],['scene','صحنه آزمایشی']].map(([key,title])=><button type="button" key={key} data-active={background===key} onClick={()=>setBackground(key)}>{title}</button>)}
     </div>
-    <div ref={box} className={'cp-preview-box cp-preview-'+background}>
+    <div ref={box} className={'cp-preview-box cp-preview-'+background+(editable?' cp-media-editable':'')}>
       {background==='scene'&&<div className="cp-preview-art" aria-hidden="true"><div/><div/><div/><span>صحنهٔ نمونه</span></div>}
       <div ref={stage} className="redeem-stage cp-preview-stage" style={{width:1920,height:1080,transform:'scale('+scale+')',transformOrigin:'top left'}} aria-label="خروجی آزمایشی"/>
-      {!running&&<div className="cp-preview-idle"><Eye className="w-6 h-6"/><span>برای دیدن و شنیدن خروجی واقعی، پخش را بزنید.</span></div>}
+      {editable&&selectedStep&&onLayout&&<MediaCanvas key={selectedStep.id} step={selectedStep} box={box} running={running} onLayout={onLayout}/>}
+      {!running&&!editable&&<div className="cp-preview-idle"><Eye className="w-6 h-6"/><span>برای دیدن و شنیدن خروجی واقعی، پخش را بزنید.</span></div>}
     </div>
     <div className="flex flex-wrap gap-2">
       {running?<GlassButton type="button" onClick={stop}><Square className="w-4 h-4"/>توقف پخش</GlassButton>:<>
-      <AmberButton type="button" disabled={!steps.some(s=>s.enabled!==false)} onClick={()=>void play(steps)}><Play className="w-4 h-4"/>پخش کل زنجیره</AmberButton>
-      <GlassButton type="button" disabled={!selectedStep||selectedStep.enabled===false} onClick={()=>selectedStep&&void play([selectedStep])}>تست همین اکشن</GlassButton></>}
+      <AmberButton type="button" disabled={pending||!steps.some(s=>s.enabled!==false)} onClick={()=>void play(steps)}><Play className="w-4 h-4"/>پخش کل زنجیره</AmberButton>
+      <GlassButton type="button" disabled={pending||!selectedStep||selectedStep.enabled===false} onClick={()=>selectedStep&&void play([selectedStep])}>تست همین اکشن</GlassButton></>}
     </div>
+    {editable&&selectedStep&&onLayout&&<MediaCanvasControls step={selectedStep} running={running} onLayout={onLayout}/>}
     <details className="glass-panel p-3 space-y-2 text-xs">
       <summary className="cursor-pointer">{donationAmount===undefined?'داده‌های آزمون (بدون خرج امتیاز)':'داده‌های آزمون (فقط محلی)'}</summary>
       <label className="block">نام بیننده<input className="glass-input w-full p-2" value={who} onChange={e=>setWho(e.target.value)}/></label>

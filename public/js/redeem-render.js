@@ -170,6 +170,12 @@
         node.style.width = SIZE[step.size] || SIZE.md;
         node.style.maxWidth = '100%';
         node.style.maxHeight = step.size === 'full' ? '96%' : '80%';
+        if (step.media_layout) {
+          const {x,y,width,height,fit} = step.media_layout;
+          // Same percent box as the editor, independent of canvas resolution.
+          Object.assign(layer.style,{inset:'auto',left:x+'%',top:y+'%',width:width+'%',height:height+'%',padding:'0',overflow:'hidden'});
+          Object.assign(node.style,{width:'100%',height:'100%',maxWidth:'100%',maxHeight:'100%',objectFit:fit==='cover'?'cover':'contain',borderRadius:'0',boxShadow:'none'});
+        }
         node.addEventListener('error', () => error('رسانه بارگیری یا پخش نشد.'), {once:true});
         if (step.type === 'video') {
           media = node;

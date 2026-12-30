@@ -45,8 +45,8 @@ function readData(file:File):Promise<string> {
     reader.readAsDataURL(file);
   });
 }
-export function RedeemMediaInput({step,demo,onPatch,onBusy,uploadOnly=false}:{
-  step:ActionStep; demo:boolean; onPatch:(p:Partial<ActionStep>)=>void; onBusy?:(busy:boolean)=>void;uploadOnly?:boolean
+export function RedeemMediaInput({step,demo,onPatch,onBusy,uploadOnly=false,autoDuration=false}:{
+  step:ActionStep; demo:boolean; onPatch:(p:Partial<ActionStep>)=>void; onBusy?:(busy:boolean)=>void;uploadOnly?:boolean;autoDuration?:boolean
 }) {
   const kind=mediaKind(step)!;
   const format=FORMATS[kind];
@@ -71,7 +71,7 @@ export function RedeemMediaInput({step,demo,onPatch,onBusy,uploadOnly=false}:{
     return()=>{active=false};
   },[kind,demo,libraryOpen,refresh,source.kind]);
   function choose(next:RedeemMediaSource,previewUrl?:string) {
-    onPatch({source:next,content:next.value,previewUrl});setMode(next.kind);setError('');setNotice('');
+    onPatch({source:next,content:next.value,previewUrl,...(autoDuration&&kind!=='image'&&step.durationMode!=='manual'?{durationMode:'auto' as const}:{})});setMode(next.kind);setError('');setNotice('');
   }
   async function upload(file?:File) {
     if (!file || busy) return;

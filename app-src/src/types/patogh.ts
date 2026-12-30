@@ -184,6 +184,8 @@ export type StageAnimation = 'fade' | 'slide' | 'pop' | 'bounce' | 'none' | 'gla
 export type RedeemMediaSource = { kind: 'builtin' | 'url' | 'upload'; value: string };
 export type RedeemTextStyle = { font_size?: number; color?: string; outline_color?: string; outline_width?: number; bg?: string; font?: string; weight?: number; line_height?: number; align?: string; transparent?: boolean; alert?: {version: number; volume?:number; config: Record<string, any>} };
 
+export type RedeemMediaLayout = { x: number; y: number; width: number; height: number; fit: 'contain' | 'cover' };
+
 export interface ActionStep {
   original?: Record<string, any>;
   enabled?: boolean;
@@ -193,6 +195,8 @@ export interface ActionStep {
   content: string;
   delaySec: number;
   durationSec: number;
+  durationMode?: 'auto' | 'manual';
+  mediaLayout?: RedeemMediaLayout | null;
   position: StagePosition;
   scalePercent: number;
   animation: StageAnimation;
