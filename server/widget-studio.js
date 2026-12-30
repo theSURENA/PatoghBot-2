@@ -95,6 +95,16 @@ function refreshScene(row) {
 }
 function interaction(row) {
   const { kind, channel_id: id } = row;
+  if (kind === 'W10') {
+    const source = read(id, kind);
+    if (!source || source.deleted_at) return null;
+    const config = settings(kind, JSON.parse(source.config));
+    const { prefs, state } = require('./assistant/store').read(id);
+    if (!config.enabled || config.options.pin || config.options.keyword || prefs.privacy || state.panic) return null;
+    const pin = db.prepare(`SELECT content FROM chat_messages WHERE channel_id=? AND pinned=1
+      AND widget_chat_public=1 AND deleted=0 AND flagged=0 ORDER BY created_at DESC LIMIT 1`).get(id);
+    return pin ? { message: filtered(config, { kind: 'chat', message: pin.content }).message } : null;
+  }
   if (kind === 'W06') {
     const source = read(id, kind);
     return source && !source.deleted_at
@@ -125,7 +135,7 @@ function interaction(row) {
   if (kind === 'scene') {
     const states = {};
     for (const l of JSON.parse(row.config).layers)
-      if (!l.hidden && ['W06', 'W19', 'W20'].includes(l.kind))
+      if (!l.hidden && ['W06', 'W10', 'W19', 'W20'].includes(l.kind))
         states[l.kind] = interaction({ kind: l.kind, channel_id: id });
     return states;
   }
@@ -133,7 +143,7 @@ function interaction(row) {
 }
 bus.on('interaction', (channel, type) => {
   if (!queue) return;
-  for (const kind of [type === 'poll' ? 'W19' : 'W20', 'scene']) {
+  for (const kind of [type === 'pinned' ? 'W10' : type === 'poll' ? 'W19' : 'W20', 'scene']) {
     const row = read(channel, kind);
     if (row && !row.deleted_at && listeners.has(row.id))
       publish(row.id, { type: 'interaction', value: interaction(row) });
@@ -293,6 +303,7 @@ bus.on('event', (channel, event) => {
 });
 
 bus.on('chatRemoved',(channel,key)=>{
+  bus.emit('interaction', channel, 'pinned');
   const event=makeEvent(channel,'chat',key);
   for(const kind of ['W09','W38']){
     const row=read(channel,kind);
@@ -567,7 +578,7 @@ studio.post('/:kind/save', (req, res) => {
     });
   } else {
     publish(row.id, { type: 'patch', revision, patch });
-    if (row.kind === 'W06') publish(row.id, { type: 'interaction', value: interaction(row) });
+    if (row.kind === 'W06' || row.kind === 'W10') publish(row.id, { type: 'interaction', value: interaction(row) });
     refreshScene(row);
   }
   if (row.kind !== 'W45' && previous.theme !== config.theme && config.theme === 'inherit')

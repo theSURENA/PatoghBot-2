@@ -150,12 +150,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { PatoghProvider } from '../src/context/PatoghContext';
 import { Hub } from '../src/pages/widgetStudio/Gallery';
 
-test('widget hub lists all public entries, marks W26 as coming soon and creates no account sources or frames on initial render',()=>{
+test('widget hub separates tools from public outputs, marks W26 as coming soon and creates no account sources or frames on initial render',()=>{
   const html=renderToStaticMarkup(createElement(PatoghProvider,{
     children:createElement(Hub,{select:()=>assert.fail('automatic selection')})
   }));
   const ids=Array.from(html.matchAll(/data-widget="([^"]+)"/g),m=>m[1]).sort();
-  assert.deepEqual(ids,Array.from(registry.keys()).filter(id=>id!=='scene'&&id!=='W24'&&id!=='W17e').sort());
+  assert.deepEqual(ids,Array.from(registry.keys()).filter(id=>!['scene','W24','W17e','W36','W39','W40','W41','W42','W43','W44','W45'].includes(id)).sort());
   assert.match(html,/<button[^>]*data-widget="W26"[^>]*disabled[^>]*>[^]*?به زودی/);
   assert.doesNotMatch(html,/data-widget="W17e"/); // retired direct URLs remain valid; no clutter in picker
   assert.match(html,/چت زنده/);

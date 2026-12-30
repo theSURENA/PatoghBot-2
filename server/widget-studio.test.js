@@ -740,3 +740,27 @@ test('chat reaches cockpit snapshot, private dock and widget SSE; reconnect rest
   assert.ok(cockpit.chat.some(m=>m.id==='audit-missed'));
   assert.ok(!cockpit.chat.some(m=>m.id==='audit-private-b'||m.id==='audit-visible'));
 });
+
+test('W10 follows eligible channel pins, reconnects and clears on delete', async t => {
+  const { client, events } = await fixture(t);
+  const id = channel('SyntheticPinChannel');
+  const owner = client(id, 'owner', 'W10');
+  const { config } = await owner('/open', {});
+  const { accepts } = require('../public/widget-engine/catalog.mjs');
+  const chat = { kind: 'chat', message: 'fixture' };
+  assert.equal(accepts('W10', config, chat), false);
+  assert.equal(accepts('W10', { ...config, options: { keyword: 'fix' } }, chat), true);
+  const { url } = await owner('/link', {});
+  const next = await events(url);
+  assert.equal((await next('snapshot')).interaction, null);
+  db.prepare(`INSERT INTO chat_messages (id,channel_id,sender_id,username,content,created_at,pinned,widget_chat_public)
+    VALUES ('fixture-pin',?,42,'SyntheticViewer','fixture',?,1,1)`).run(id, Date.now());
+  const realtime = require('./realtime');
+  realtime.publish(id, 'pinned', chat);
+  assert.equal((await next('interaction')).value.message, 'fixture');
+  const again = await events(url);
+  assert.equal((await again('snapshot')).interaction.message, 'fixture');
+  db.prepare("UPDATE chat_messages SET deleted=1 WHERE id='fixture-pin'").run();
+  realtime.publish(id, 'chat_update', { id: 'fixture-pin', deleted: true });
+  assert.equal((await again('interaction')).value, null);
+});
