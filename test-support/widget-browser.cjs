@@ -12,7 +12,7 @@ const session = require('../server/session');
 const { api } = require('../server/routes');
 
 test(
-  'W00 recovery and rotation, 45 catalog previews, saved goal, retired entries and countdown',
+  'W00 recovery and rotation, 46 catalog previews, saved goal, retired entries and countdown',
   { timeout: process.env.WIDGET_CHECK_CATALOG ? 300000 : 200000 },
   async (t) => {
     const name = 'DemoStreamer';
@@ -210,25 +210,25 @@ test(
     await page.setViewportSize({ width: 390, height: 844 });
     await button('بازگشت به کتابخانه').click();
     const available = await studio.locator('[data-widget]:enabled').evaluateAll(nodes=>nodes.map(el=>el.dataset.widget));
-    assert.equal(available.length,46);
-    assert.equal(new Set(available).size,46);
+    assert.equal(available.length,47);
+    assert.equal(new Set(available).size,47);
     assert.ok(await studio.getByRole('navigation',{name:'دستهٔ ویجت'}).isVisible());
     assert.equal(await studio.locator('.wh-widget-main[data-widget=W09]').count(),1);
     assert.ok(!available.includes('W17e')); // Retired, existing URLs remain readable.
-    for (const id of ['W00','W01','W05','W09','W17a']) assert.ok(available.includes(id));
+    for (const id of ['W00','W01','W05','W09','W17a','W46']) assert.ok(available.includes(id));
     await studio.getByPlaceholder('جست‌وجوی ویجت، مثلاً چت یا Goal').fill('alert');
     assert(await studio.locator('[data-widget=W01]').isVisible());
     await studio.getByPlaceholder('جست‌وجوی ویجت، مثلاً چت یا Goal').fill('');
     await shot('catalog');
     await studio.locator('[data-widget=W09]').click();
     await button('گیمینگ').click();
-    await studio.locator('.wh-more').click();
+    assert.equal(await studio.locator('.wh-more').count(),0);
     assert.equal(await studio.locator('[data-theme^="art-game-"]').count(),27);
-    // Previews mount only near the viewport. Expanding the gallery scrolls to the bottom.
+    // All theme cards are present; preview frames mount only near the viewport.
     await studio.locator('[data-theme=art-game-clutch]').scrollIntoViewIfNeeded();
     await studio.frameLocator('[data-theme=art-game-clutch] iframe').locator('main[data-game=clutch] .chat-line').first().waitFor();
     await button('تصویری و کاراکتری').click();
-    await studio.locator('.wh-more').click();
+    assert.equal(await studio.locator('.wh-more').count(),0);
     assert.equal(await studio.locator('[data-theme]').count(),20);
     await studio.locator('.wh-search input').fill('دخترونه');
     await studio.locator('[data-theme=art-cherry]').scrollIntoViewIfNeeded();
@@ -307,7 +307,7 @@ test(
     await page.setViewportSize({ width: 1440, height: 940 });
     await shot('timer');
     const frame = studio.frameLocator('.ws-stage iframe');
-    for (let i = 1; i <= 45; i++) {
+    for (let i = 1; i <= 46; i++) {
       const kind = 'W' + String(i).padStart(2, '0');
       const { settings } = require('../public/widget-engine/registry.mjs');
       await page
@@ -401,7 +401,7 @@ test(
     await studio.getByRole('button',{name:/ابزارهای استودیو/}).click();
     const tools = await studio.locator('[data-widget]:enabled').evaluateAll(nodes=>nodes.map(el=>el.dataset.widget));
     assert.deepEqual(tools.sort(), ['W36','W39','W40','W41','W42','W43','W44','W45']);
-    assert.equal(new Set([...available,...tools]).size,54);
+    assert.equal(new Set([...available,...tools]).size,55);
     await studio.locator('[data-widget=W42]').click();
     await button('فالو').click();
     await button('علاقه به قطره آرام').click();
