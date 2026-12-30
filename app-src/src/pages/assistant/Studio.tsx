@@ -118,6 +118,7 @@ function Preferences({ d, send }: any) {
 }
 export default function Studio() {
   const { session, setPage } = usePatogh();
+  const [phase, setPhase] = useState(0);
   const [d, update] = useState<any>(),
     [busy, lock] = useState(false),
     [tab, select] = useState('now'),
@@ -195,6 +196,16 @@ export default function Studio() {
     return (
       <div className="assistant">
         <Panel title="دستیار استریم">
+          <p>تمرین محلی · هیچ پیامی به کانال ارسال نمی‌شود.</p>
+          <div className="flex flex-wrap gap-2">
+            {['پیش از پخش','حین پخش','پس از پخش'].map((label, i) =>
+              <button key={label} type="button" aria-pressed={phase===i} onClick={() => setPhase(i)}>{label}</button>)}
+          </div>
+          <p aria-live="polite">{[
+            'تمرین آماده‌سازی · عنوان، دستهٔ بازی و دسترسی ربات را در اتاق کنترل بررسی کن.',
+            'تمرین نگهبان · دو پیام مشابه رسیده است. متن را مرور کن و پیش از هر اقدام دربارهٔ نویسنده تصمیم بگیر.',
+            'تمرین مرور · از بین رویدادهای نمونه، یک لحظهٔ مهم را برای برنامهٔ بعدی یادداشت کن.'
+          ][phase]}</p>
           <p>برای مرور رویدادهای واقعی، تنظیم نگهبان و مدیریت برنامه، با حساب کانال وارد شو.</p>
           <button onClick={() => setPage('login')}>ورود</button>
         </Panel>

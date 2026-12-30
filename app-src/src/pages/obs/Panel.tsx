@@ -214,7 +214,7 @@ export default function Panel() {
         <GlassCard className="ob-health space-y-3">
           <div className="pb-card-head"><h3><Activity className="w-4 h-4" /> سلامت استریم</h3></div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {health.map(([name, value, Icon]) => (
+            {health.filter(([, value]) => value !== '—' && value !== 'نامشخص').map(([name, value, Icon]) => (
               <div key={name} className="glass-panel p-3 space-y-1">
                 <small className="flex items-center gap-1 text-[var(--text-muted)]"><Icon className="w-3.5 h-3.5" />{name}</small>
                 <strong className="block text-lg"><bdi>{value}</bdi></strong>

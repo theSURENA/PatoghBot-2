@@ -353,7 +353,7 @@ export function DonationsPage() {
             type="text"
             value={testDonor}
             onChange={(e) => setTestDonor(e.target.value)}
-            placeholder="نام حامی"
+            aria-label="نام حامی" placeholder="نام حامی"
             className="glass-input sm:col-span-3 px-3 py-1.5 text-xs"
           />
           <input
@@ -368,7 +368,7 @@ export function DonationsPage() {
             type="text"
             value={testMsg}
             onChange={(e) => setTestMsg(e.target.value)}
-            placeholder="پیام دونیت آزمایشی"
+            aria-label="پیام دونیت آزمایشی" placeholder="پیام دونیت آزمایشی"
             className="glass-input sm:col-span-4 px-3 py-1.5 text-xs"
           />
           <AmberButton

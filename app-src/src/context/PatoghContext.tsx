@@ -939,7 +939,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
         const dash: any = dashRes.data; const cock: any = cockRes.data;
         setBoardUnavailable(!dashRes.ok || !dash);
-        setReportsUnavailable(!dash?.stats);
+        setReportsUnavailable(false);
         setBackendReachable(Boolean(cock?.status));
         if (cock?.status) applyMiniAppStatus(cock);
         if (!cock && !dash) showToast('دریافت داده‌های زنده ناموفق بود. اتصال را بررسی کنید.', 'error');
@@ -970,6 +970,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           viewers: counters?.viewers ?? status?.viewers ?? 0,
 
           title: status?.title || prev.title, category: status?.category_name || status?.category || prev.category }));
+        setOnboarding(prev => ({ ...prev,
+          modVerified: (cock?.bot_mod_status ?? full.data?.settings?.bot_mod_status) === 'verified',
+          donationConnected: !!full.data?.donofa_ready || !!dash?.reymit_status?.configured }));
         setLoadingSession(false);
         // Settle independent modules separately so one timeout cannot stall another.
         const load = <T,>(request: Promise<T>, apply: (result: T) => void) => {
@@ -978,15 +981,14 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           });
         };
         load(patoghApi.getReports(), result => {
+          setReportsUnavailable(!result.ok && !dash?.stats);
           if (result.data?.stats) {
-            setReportsUnavailable(false);
             setReports(withLiveCounters(mapReports(result.data.stats), liveCounters.current));
           }
         });
         load(patoghApi.getSetup(), setupRes => {
-          setOnboarding(prev => ({ ...prev,
-            donationConnected: !!full.data?.donofa_ready || !!dash?.reymit_status?.configured,
-            modVerified: (cock?.bot_mod_status ?? setupRes.data?.steps?.find((step: any) => step.id === 'bot_mod')?.mod_status ?? full.data?.settings?.bot_mod_status) === 'verified' }));
+          const status = setupRes.data?.steps?.find((step: any) => step.id === 'bot_mod')?.mod_status;
+          if (!cock?.bot_mod_status && status) setOnboarding(prev => ({ ...prev, modVerified: status === 'verified' }));
         });
         load(patoghApi.getCommands(), cmdRes => {
           if (cmdRes.data?.items) setCustomCommands(mapCommands(cmdRes.data.items));
