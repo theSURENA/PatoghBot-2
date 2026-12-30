@@ -3,6 +3,17 @@ const db = require('./db');
 const realtime = require('./realtime');
 const { httpError } = require('./errors');
 
+function priorWinners(channelId, rules) {
+  const excluded = new Set();
+  if (rules.excludePreviousWinners) {
+    for (const old of db.prepare("SELECT winner_id,winners FROM raffles WHERE channel_id=? AND winner_id IS NOT NULL").all(channelId)) {
+      excluded.add(old.winner_id);
+      for (const winner of JSON.parse(old.winners || '[]')) excluded.add(winner.kick_user_id);
+    }
+  }
+  return excluded;
+}
+
 function activeRaffle(channelId) {
   const row = db.prepare("SELECT * FROM raffles WHERE channel_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1").get(channelId);
   if (!row) return null;
@@ -13,7 +24,11 @@ function activeRaffle(channelId) {
       OR COALESCE((SELECT m.badges FROM chat_messages m WHERE m.channel_id = ? AND m.sender_id = e.kick_user_id
       ORDER BY m.created_at DESC LIMIT 1), '') LIKE '%"moderator"%' THEN 1 ELSE 0 END AS boosted
     FROM raffle_entries e WHERE e.raffle_id = ? ORDER BY e.created_at ASC`).all(channelId, channelId, channelId, row.id);
-  return { ...row, ...JSON.parse(row.rules || "{}"), entries_count: entries.length, entries };
+  const rules = JSON.parse(row.rules || '{}');
+  const excluded = priorWinners(channelId, rules);
+  return { ...row, ...rules, entries_count: entries.length,
+    entries: entries.map(entry => ({ ...entry, eligible: !excluded.has(entry.kick_user_id) })) };
+
 }
 
 function listRaffles(channelId, limit = 10) {
@@ -68,13 +83,7 @@ function drawRaffle(channelId, raffleId) {
   const entries = db.prepare('SELECT kick_user_id, username FROM raffle_entries WHERE raffle_id = ? ORDER BY created_at ASC').all(r.id);
   if (!entries.length) throw httpError(409, 'هنوز کسی در قرعه‌کشی شرکت نکرده است');
   const rules = JSON.parse(r.rules || '{}');
-  const excluded = new Set();
-  if (rules.excludePreviousWinners) {
-    for (const old of db.prepare("SELECT winner_id,winners FROM raffles WHERE channel_id=? AND winner_id IS NOT NULL").all(channelId)) {
-      excluded.add(old.winner_id);
-      for (const winner of JSON.parse(old.winners || '[]')) excluded.add(winner.kick_user_id);
-    }
-  }
+  const excluded = priorWinners(channelId, rules);
   const points = db.prepare('SELECT points FROM users WHERE channel_id=? AND kick_user_id=?');
   const badges = db.prepare('SELECT badges FROM chat_messages WHERE channel_id=? AND sender_id=? ORDER BY created_at DESC LIMIT 1');
   const pool = entries.filter(e => !excluded.has(e.kick_user_id)).map(entry => {

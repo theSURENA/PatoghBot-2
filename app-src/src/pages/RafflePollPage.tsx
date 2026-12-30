@@ -102,6 +102,8 @@ export function RafflePollPage() {
   const [pollQuestion, setPollQuestion] = useState('');
   const [pollOptsRaw, setPollOptsRaw] = useState('Counter-Strike 2\nValorant\nگپ‌وگفت');
 
+  const drawing = useRef(false);
+  const [drawEntries, setDrawEntries] = useState<string[]>([]);
   const spinTimersRef = useRef<number[]>([]);
   const audioCtxRef = useRef<AudioContext | null>(null);
 
@@ -191,8 +193,8 @@ export function RafflePollPage() {
   );
 
   const previouslyWonSet = useMemo(
-    () => new Set(raffle.winnerHistory.map((h) => h.username)),
-    [raffle.winnerHistory]
+    () => new Set(!session.isDemo && raffle.excludedEntries ? raffle.excludedEntries : raffle.winnerHistory.map((h) => h.username)),
+    [session.isDemo, raffle.excludedEntries, raffle.winnerHistory]
   );
 
   const eligiblePool = useMemo(() => {
@@ -270,14 +272,16 @@ export function RafflePollPage() {
   };
 
   const handleSpinDraw = async () => {
-    if (raffle.entries.length === 0 || spinning) return;
+    if (!raffle.active || drawing.current || raffle.entries.length === 0 || spinning) return;
     if (eligiblePool.length === 0) {
       showToast('همهٔ شرکت‌کننده‌ها قبلاً برنده شده‌اند.', 'error');
       return;
     }
 
     // Select weighted winners beforehand so the wheel lands accurately on the primary winner
+    drawing.current = true;
     const pool = [...eligiblePool];
+    setDrawEntries(pool);
     const targetCount = Math.min(Math.max(1, raffle.winnerCount), pool.length);
     const remaining = [...pool];
     const picked: string[] = [];
@@ -285,7 +289,7 @@ export function RafflePollPage() {
     if (!session.isDemo) {
       setSpinning(true);
       const winner = await drawRaffleWinner();
-      if (!winner) { setSpinning(false); return; }
+      if (!winner) { drawing.current = false; setSpinning(false); return; }
       picked.push(winner);
     }
     for (let i = 0; session.isDemo && i < targetCount && remaining.length > 0; i += 1) {
@@ -314,8 +318,12 @@ export function RafflePollPage() {
     }
 
     const primaryWinner = picked[0];
-    const sliceIndex = Math.max(0, raffle.entries.indexOf(primaryWinner));
-    const sliceDeg = 360 / raffle.entries.length;
+    if (!pool.includes(primaryWinner)) {
+      pool.push(primaryWinner);
+      setDrawEntries([...pool]);
+    }
+    const sliceIndex = pool.indexOf(primaryWinner);
+    const sliceDeg = 360 / pool.length;
     const sliceCenterClockwise = sliceIndex * sliceDeg + sliceDeg / 2;
     const desiredMod = (360 - (sliceCenterClockwise % 360)) % 360;
     const currentMod = ((wheelAngle % 360) + 360) % 360;
@@ -336,6 +344,7 @@ export function RafflePollPage() {
       window.clearInterval(countdown);
       setSpinLeft(0);
       if (session.isDemo) void drawRaffleWinner(picked);
+      drawing.current = false;
       setSpinning(false);
       setStageCelebrationOpen(true);
       playWinnerFanfare();
@@ -399,8 +408,12 @@ export function RafflePollPage() {
               <div><small>واژهٔ ورود</small><bdi>{raffle.keyword}</bdi></div>
             </div>
             <div className="draw-wheel glass-panel p-4 sm:p-5 flex flex-col items-center gap-4 relative overflow-hidden">
+              {raffle.active && <p role="status" className="text-sm">
+                {formatFaNumber(eligiblePool.length)} نفر مجاز از {formatFaNumber(raffle.entries.length)}
+                {eligiblePool.length < raffle.entries.length && ' · برندگان قبلی از گردونه کنار گذاشته شدند'}
+              </p>}
               <RouletteWheelVisual
-                entries={raffle.entries}
+                entries={spinning || (!raffle.active && drawEntries.includes(raffle.winner ?? "")) ? drawEntries : eligiblePool}
                 rotationDeg={wheelAngle}
                 spinning={spinning}
                 sizePx={326}
@@ -456,7 +469,7 @@ export function RafflePollPage() {
               <div className="flex flex-wrap justify-center gap-2.5 w-full pt-1">
                 <AmberButton
                   onClick={handleSpinDraw}
-                  disabled={spinning || !raffle.active || raffle.entries.length === 0}
+                  disabled={spinning || !raffle.active || !eligiblePool.length}
                   className="min-w-[210px]"
                 >
                   <Sparkles className="w-4 h-4" />
@@ -677,13 +690,13 @@ export function RafflePollPage() {
                       key={entry.user}
                       className={`glass-panel px-3 py-1.5 border text-xs inline-flex items-center gap-2 ${
                         entry.excluded
-                          ? 'border-[var(--border-subtle)] text-[var(--text-muted)] opacity-60 line-through'
+                          ? 'border-[var(--border-subtle)] text-[var(--text-muted)] opacity-80'
                           : 'border-transparent text-[var(--text-primary)]'
                       }`}
                     >
                       <Bdi className="font-bold">{entry.user}</Bdi>
                       <span className="text-[10.5px] font-bold text-[var(--accent-ink)] tabular-nums">
-                        {session.isDemo ? formatFaNumber(entry.chancePercent)+'٪' : ''}
+                        {entry.excluded ? 'برندهٔ قبلی' : session.isDemo ? formatFaNumber(entry.chancePercent)+'٪' : ''}
                       </span>
                     </div>
                   ))}
