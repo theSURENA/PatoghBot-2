@@ -5,15 +5,15 @@ import { spaStepsToServer } from '../../api/rewardSteps';
 import { AmberButton, GlassButton } from '../ui/GlassPrimitives';
 
 type Renderer = {playChain: (stage: HTMLElement, payload: any, options: {signal:AbortSignal;onStep:(i:number)=>void;onError:(s:string)=>void})=>Promise<void>};
-export function RedeemPreview({steps,selectedStep,sampleVars,onRunning}:{
-  steps:ActionStep[];selectedStep:ActionStep|null;sampleVars:Record<string,string>;onRunning:(id:string|null)=>void
+export function RedeemPreview({steps,selectedStep,sampleVars,onRunning,donationAmount}:{
+  steps:ActionStep[];selectedStep:ActionStep|null;sampleVars:Record<string,string>;donationAmount?:number;onRunning:(id:string|null)=>void
 }) {
   const box=useRef<HTMLDivElement>(null),stage=useRef<HTMLDivElement>(null);
   const controller=useRef<AbortController|null>(null);
   const [scale,setScale]=useState(0.25),[running,setRunning]=useState(false),[error,setError]=useState(''),[note,setNote]=useState('');
   const [background,setBackground]=useState('dark');
-  const [who,setWho]=useState(sampleVars['{user}'] || 'بینندهٔ نمونه');
-  const [input,setInput]=useState(sampleVars['{input}'] || 'درخواست نمونه');
+  const [who,setWho]=useState((donationAmount!==undefined?sampleVars['{name}']:sampleVars['{user}']) || 'بینندهٔ نمونه');
+  const [input,setInput]=useState(donationAmount!==undefined?sampleVars['{message}'] || 'پیام نمونه':sampleVars['{input}'] || 'درخواست نمونه');
   const [reward,setReward]=useState(sampleVars['{reward}'] || 'پاداش نمونه');
   useEffect(()=>{
     const target=box.current;if(!target)return;
@@ -31,8 +31,8 @@ export function RedeemPreview({steps,selectedStep,sampleVars,onRunning}:{
     const renderer=(window as any).PBRedeem as Renderer;
     if(!renderer||!stage.current){setError('موتور پیش‌نمایش بارگیری نشد.');return}
     const c=new AbortController();controller.current=c;setRunning(true);
-    const vars={...sampleVars,'{user}':who,'{name}':sampleVars['{name}']||who,'{reward}':reward,'{input}':input,'{cost}':sampleVars['{cost}']||'۱۰۰۰'};
-    const payload={username:who,reward_title:reward,input,cost:1000,steps:spaStepsToServer(visible).map((st,i)=>{
+    const vars={...sampleVars,'{user}':who,'{name}':donationAmount!==undefined?who:sampleVars['{name}']||who,'{reward}':reward,'{input}':input,...(donationAmount!==undefined?{'{message}':input}:{}),'{cost}':sampleVars['{cost}']||'۱۰۰۰'};
+    const payload={username:who,reward_title:reward,input,cost:1000,...(donationAmount!==undefined?{donor:who,amount:donationAmount,message:input}:{}),steps:spaStepsToServer(visible).map((st,i)=>{
       const result={...st};
       if(['text','tts'].includes(st.type)) result.text=Object.entries(vars).reduce((str,[key,v])=>str.split(key).join(v),String(st.template||''));
       if(visible[i].previewUrl) result.media_url=visible[i].previewUrl;
@@ -61,10 +61,10 @@ export function RedeemPreview({steps,selectedStep,sampleVars,onRunning}:{
       <GlassButton type="button" disabled={!selectedStep||selectedStep.enabled===false} onClick={()=>selectedStep&&void play([selectedStep])}>تست همین اکشن</GlassButton></>}
     </div>
     <details className="glass-panel p-3 space-y-2 text-xs">
-      <summary className="cursor-pointer">داده‌های آزمون (بدون خرج امتیاز)</summary>
+      <summary className="cursor-pointer">{donationAmount===undefined?'داده‌های آزمون (بدون خرج امتیاز)':'داده‌های آزمون (فقط محلی)'}</summary>
       <label className="block">نام بیننده<input className="glass-input w-full p-2" value={who} onChange={e=>setWho(e.target.value)}/></label>
-      <label className="block">نام پاداش<input className="glass-input w-full p-2" value={reward} onChange={e=>setReward(e.target.value)}/></label>
-      <label className="block">متن درخواست<input className="glass-input w-full p-2" value={input} onChange={e=>setInput(e.target.value)}/></label>
+      {donationAmount===undefined&&<label className="block">نام پاداش<input className="glass-input w-full p-2" value={reward} onChange={e=>setReward(e.target.value)}/></label>}
+      <label className="block">{donationAmount===undefined?'متن درخواست':'پیام حمایت'}<input className="glass-input w-full p-2" value={input} onChange={e=>setInput(e.target.value)}/></label>
     </details>
     {note&&<p role="status" className="text-xs text-[var(--text-secondary)]">{note}</p>}
     {error&&<p role="alert" className="text-xs text-[var(--danger)]">{error}</p>}

@@ -30,6 +30,7 @@ const db = require('./db');
 const { httpError } = require('./errors');
 const { getSettings, isBotEnabled } = require('./channels');
 const { log } = require('./log');
+const { normalizeDonationAlert } = require('../public/js/donation-alert.mjs');
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS channel_points_actions (
@@ -151,6 +152,7 @@ function normalizeStep(raw, index) {
   }
   const type = pick(s.type, TYPES, null);
   if (!type) throw httpError(400, `نوع اکشن شماره ${index + 1} معتبر نیست`);
+  const alert = type==='text' ? normalizeDonationAlert(s.style?.alert) : null;
   const step = {
     id: String(s.id || `step-${index + 1}`).slice(0, 40),
     type,
@@ -171,6 +173,12 @@ function normalizeStep(raw, index) {
       outline_color: hexOr(s.style?.outline_color, '#0B0D10'),
       outline_width: clampInt(s.style?.outline_width, 0, 12, 3),
       bg: hexOr(s.style?.bg, '#0B0D10'),
+      ...(s.style?.font ? {font:pick(s.style.font,['Vazirmatn','Dastkhat','Anton','Tahoma'],'Vazirmatn')} : {}),
+      ...(s.style?.weight!=null ? {weight:pick(Number(s.style.weight),[400,700,900],900)} : {}),
+      ...(s.style?.line_height!=null ? {line_height:clampInt(Number(s.style.line_height)*10,10,25,15)/10} : {}),
+      ...(s.style?.align ? {align:pick(s.style.align,['start','center','end'],'center')} : {}),
+      ...(s.style?.transparent===true ? {transparent:true} : {}),
+      ...(alert ? {alert} : {}),
     },
     url: '',
   };
@@ -331,6 +339,15 @@ function listMedia(channelId) {
 }
 function assertOwnedMedia(channelId, config) {
   for (const step of config.steps || []) {
+    const donationRule = step.style?.alert?.config?.rules?.donation;
+    if (donationRule) {
+      const media = donationRule.media?.split(':');
+      const assets = [...(media?.length===2 ? [[media[0],media[1]]] : []), ...(donationRule.audio ? [['sound',donationRule.audio]] : [])];
+      for(const [kind,id] of assets) {
+        const row=db.prepare('SELECT kind FROM redeem_media WHERE channel_id = ? AND id = ?').get(channelId,id);
+        if(!row || row.kind!==kind) throw httpError(400,'فایل آلرت با این کانال سازگار نیست؛ دوباره انتخاب کنید.');
+      }
+    }
     if (step.source?.kind !== 'upload') continue;
     const row = db.prepare('SELECT kind FROM redeem_media WHERE channel_id = ? AND id = ?').get(channelId, step.source.value);
     if (!row || row.kind !== step.type) throw httpError(400, 'فایل با این اکشن یا کانال سازگار نیست؛ دوباره انتخاب کنید.');

@@ -257,7 +257,8 @@ test('UI: chat-like list, builder, preview, redeem overlay page wired', () => {
   assert.match(js, /previewCpActions/);
   const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'redeem-overlay.html'), 'utf8');
   assert.match(page, /redeem-overlay\.js\?v=3/);
-  assert.match(page, /overlay\.css\?v=8/);
+  assert.match(page, /overlay\.css\?v=9/);
+  assert.match(page, /redeem-render\.js\?v=3/);
 });
 
 test('uploaded voice can be listed, saved, reloaded and queued; cross-channel and wrong-type references fail', async () => {

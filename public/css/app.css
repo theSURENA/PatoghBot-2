@@ -2250,3 +2250,5 @@ body.yalda-on .hero-copy,body.yalda-on .hero .mock{position:relative;z-index:1}
   .yalda-melon{width:82px}
 }
 .yalda-only[hidden]{display:none!important}
+
+@font-face{font-family:'Dastkhat';src:url('/fonts/Dastkhat-widget.woff2') format('woff2');font-weight:400 900;font-display:swap}

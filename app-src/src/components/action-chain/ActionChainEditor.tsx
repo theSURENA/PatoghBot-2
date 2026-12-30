@@ -66,12 +66,15 @@ interface ActionChainEditorProps {
   onChange: (next: ActionStep[]) => void;
   sampleVars?: Record<string, string>;
   onUploadBusy?: (busy:boolean)=>void;
+  donationAmount?:number;
+  onDesign?:()=>void;
 }
 
 export function ActionChainEditor({
   steps,
   onChange,
   onUploadBusy,
+  donationAmount,onDesign,
   sampleVars = {
     '{user}': 'pb_demo_01',
     '{name}': 'بیننده',
@@ -298,9 +301,15 @@ export function ActionChainEditor({
               </div>}
               {['audio','video','tts'].includes(selectedStep.kind)&&<label className="sm:col-span-2">بلندی صدا: {formatFaNumber(Math.round((selectedStep.volume??.9)*100))}٪
                 <input type="range" min={0} max={100} step={5} value={Math.round((selectedStep.volume??.9)*100)} onChange={e=>updateStep(selectedStep.id,{volume:Number(e.target.value)/100})} className="w-full accent-[var(--accent-ink)]"/></label>}
-              {['video','image'].includes(selectedStep.kind)&&<label>اندازه روی صحنه<select className="glass-input w-full p-2" value={selectedStep.size??'md'} onChange={e=>updateStep(selectedStep.id,{size:e.target.value as ActionStep['size']})}>{[['sm','کوچک'],['md','متوسط'],['lg','بزرگ'],['full','تمام‌صفحه']].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>}
-              {['text','tts'].includes(selectedStep.kind)&&<div className="sm:col-span-2 grid grid-cols-2 gap-3 glass-panel p-3">
+              {(['video','image'].includes(selectedStep.kind)||selectedStep.style?.alert)&&<label>اندازه روی صحنه<select className="glass-input w-full p-2" value={selectedStep.size??'md'} onChange={e=>updateStep(selectedStep.id,{size:e.target.value as ActionStep['size']})}>{[['sm','کوچک'],['md','متوسط'],['lg','بزرگ'],['full','تمام‌صفحه']].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>}
+              {selectedStep.style?.alert && donationAmount!==undefined&&<div className="sm:col-span-2 glass-panel p-3"><p>این اکشن با تم حمایت اجرا می‌شود. رنگ، قلم، گیف و صدای هم‌زمان در طراحی سریع تنظیم می‌شوند.</p><button className="glass-btn mt-2 p-2" type="button" onClick={onDesign}>ویرایش طرح حمایت</button><button className="glass-btn mt-2 mx-2 p-2" type="button" onClick={()=>updateStep(selectedStep.id,{style:{...selectedStep.style,alert:undefined},original:{...selectedStep.original,style:undefined}})}>بازگشت به متن ساده</button></div>}
+              {['text','tts'].includes(selectedStep.kind)&&!selectedStep.style?.alert&&<div className="sm:col-span-2 grid grid-cols-2 gap-3 glass-panel p-3">
                 <label>اندازه نوشته<input type="range" min={14} max={120} value={selectedStep.style?.font_size??40} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,font_size:Number(e.target.value)}})} className="w-full accent-[var(--accent-ink)]"/><span>{formatFaNumber(selectedStep.style?.font_size??40)} px</span></label>
+                <label>قلم<select className="glass-input w-full p-2" value={selectedStep.style?.font||'Vazirmatn'} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,font:e.target.value}})}>{[['Vazirmatn','وزیرمتن'],['Dastkhat','دست‌خط'],['Anton','آنتون'],['Tahoma','تاهوما']].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
+                <label>وزن<select className="glass-input w-full p-2" value={selectedStep.style?.weight||900} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,weight:Number(e.target.value)}})}>{[400,700,900].map(v=><option key={v} value={v}>{v}</option>)}</select></label>
+                <label>فاصله خطوط<input type="range" min={1} max={2.5} step={.1} value={selectedStep.style?.line_height||1.5} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,line_height:Number(e.target.value)}})} className="w-full accent-[var(--accent-ink)]"/></label>
+                <label>تراز<select className="glass-input w-full p-2" value={selectedStep.style?.align||'center'} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,align:e.target.value}})}>{[['start','راست'],['center','مرکز'],['end','چپ']].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>
+                <label><input type="checkbox" checked={selectedStep.style?.transparent===true} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,transparent:e.target.checked}})}/> پس‌زمینه شفاف</label>
                 <label>ضخامت حاشیه<input type="range" min={0} max={12} value={selectedStep.style?.outline_width??3} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,outline_width:Number(e.target.value)}})} className="w-full accent-[var(--accent-ink)]"/></label>
                 {([['color','رنگ نوشته','#FFFFFF'],['outline_color','رنگ حاشیه','#0B0D10'],['bg','پس‌زمینه نوشته','#0B0D10']] as const).map(([field,label,dflt])=><label key={field} className="flex items-center justify-between gap-2">{label}<input type="color" value={selectedStep.style?.[field]??dflt} onChange={e=>updateStep(selectedStep.id,{style:{...selectedStep.style,[field]:e.target.value}})}/></label>)}
               </div>}
@@ -384,7 +393,7 @@ export function ActionChainEditor({
       </div>
 
       <div className="lg:col-span-6 space-y-3 min-w-0 lg:sticky lg:top-3">
-        <RedeemPreview steps={steps} selectedStep={selectedStep} sampleVars={sampleVars} onRunning={setRunningId}/>
+        <RedeemPreview steps={steps} selectedStep={selectedStep} sampleVars={sampleVars} donationAmount={donationAmount} onRunning={setRunningId}/>
         <div className="glass-panel p-3 text-xs flex items-center justify-between"><span>اکشن‌های فعال</span><strong>{formatFaNumber(steps.filter(s=>s.enabled!==false).length)} / {formatFaNumber(12)}</strong></div>
       </div>
     </div>

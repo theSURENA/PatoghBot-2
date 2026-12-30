@@ -45,13 +45,13 @@ function readData(file:File):Promise<string> {
     reader.readAsDataURL(file);
   });
 }
-export function RedeemMediaInput({step,demo,onPatch,onBusy}:{
-  step:ActionStep; demo:boolean; onPatch:(p:Partial<ActionStep>)=>void; onBusy?:(busy:boolean)=>void
+export function RedeemMediaInput({step,demo,onPatch,onBusy,uploadOnly=false}:{
+  step:ActionStep; demo:boolean; onPatch:(p:Partial<ActionStep>)=>void; onBusy?:(busy:boolean)=>void;uploadOnly?:boolean
 }) {
   const kind=mediaKind(step)!;
   const format=FORMATS[kind];
   const source=stepSource(step);
-  const [mode,setMode]=useState(step.previewUrl ? 'upload' : source.kind);
+  const [mode,setMode]=useState(uploadOnly || step.previewUrl ? 'upload' : source.kind);
   const [library,setLibrary]=useState<MediaRow[]>([]);
   const [busy,setBusy]=useState(false), [error,setError]=useState(''), [notice,setNotice]=useState('');
   const [refresh,setRefresh]=useState(0);
@@ -99,9 +99,9 @@ export function RedeemMediaInput({step,demo,onPatch,onBusy}:{
   const picked=library.find(x=>x.id===source.value);
   return <section className="space-y-2 sm:col-span-2" aria-label="منبع رسانه">
     <div className="pb-segmented flex-wrap" role="group" aria-label="روش انتخاب رسانه">
-      {kind==='sound'&&<button type="button" data-active={mode==='builtin'} disabled={busy} onClick={()=>choose({kind:'builtin',value:'ding'})}><Music2 className="w-4 h-4"/>صداهای آماده</button>}
+      {kind==='sound'&&!uploadOnly&&<button type="button" data-active={mode==='builtin'} disabled={busy} onClick={()=>choose({kind:'builtin',value:'ding'})}><Music2 className="w-4 h-4"/>صداهای آماده</button>}
       <button type="button" data-active={mode==='upload'} disabled={busy} onClick={()=>{setMode('upload');setLibraryOpen(true)}}><Upload className="w-4 h-4"/>فایل از دستگاه</button>
-      <button type="button" data-active={mode==='url'} disabled={busy} onClick={()=>{if(source.kind!=='url'||step.previewUrl)choose({kind:'url',value:''});else setMode('url')}}><Link2 className="w-4 h-4"/>لینک مستقیم</button>
+      {!uploadOnly&&<button type="button" data-active={mode==='url'} disabled={busy} onClick={()=>{if(source.kind!=='url'||step.previewUrl)choose({kind:'url',value:''});else setMode('url')}}><Link2 className="w-4 h-4"/>لینک مستقیم</button>}
     </div>
     {mode==='builtin' && kind==='sound' && <label className="block">صدای آماده<select aria-label="صدای آماده" className="glass-input w-full px-3 py-2" value={source.kind==='builtin'?source.value:'ding'} onChange={e=>choose({kind:'builtin',value:e.target.value})}>{Object.entries(SOUNDS).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>}
     {mode==='url'&&<label className="block">لینک مستقیم HTTPS<input dir="ltr" type="url" aria-label="لینک مستقیم رسانه" className="glass-input w-full px-3 py-2" value={source.kind==='url'?source.value:''} placeholder="https://…" onChange={e=>choose({kind:'url',value:e.target.value})}/></label>}
@@ -115,7 +115,7 @@ export function RedeemMediaInput({step,demo,onPatch,onBusy}:{
         {libraryError?<p role="alert">{libraryError}</p>:library.length?library.map(row=><button key={row.id} type="button" className="glass-panel p-2 text-start break-words" disabled={busy} onClick={()=>choose({kind:'upload',value:row.id})}>{row.name || 'فایل بدون نام'} · {Math.ceil(row.size/1024).toLocaleString('fa')} کیلوبایت</button>):<small>فایلی از این نوع پیدا نشد.</small>}
       </div>}</>}
     </div>}
-    {(source.kind==='upload'||step.previewUrl)&&<p className="text-[var(--accent-ink)] break-all">{picked?.name || (step.previewUrl?'فایل آزمایشی محلی':'فایل انتخاب‌شدهٔ کانال')}</p>}
+    {((source.kind==='upload'&&source.value)||step.previewUrl)&&<p className="text-[var(--accent-ink)] break-all">{picked?.name || (step.previewUrl?'فایل آزمایشی محلی':'فایل انتخاب‌شدهٔ کانال')}</p>}
     {busy&&<p role="status">در حال بارگذاری و بررسی فایل…</p>}{notice&&<p role="status">{notice}</p>}{error&&<p role="alert" className="text-[var(--danger)]">{error}</p>}
   </section>;
 }

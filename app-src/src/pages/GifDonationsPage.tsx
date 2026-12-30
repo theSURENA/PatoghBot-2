@@ -1,4 +1,5 @@
 import { PrivateInput } from '../components/PrivateInput';
+import { DonationAlertStudio } from './DonationAlertStudio';
 import { RedeemSource } from '../components/RedeemSource';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -31,6 +32,7 @@ export function GifDonationsPage() {
     deleteGifTier,
     toggleGifTier,
     updateGifTierSteps,
+    commitGifTierSteps,
   } = usePatogh();
 
   const [selectedTierId, setSelectedTierId] = useState(gifTiers[0]?.id ?? '');
@@ -40,6 +42,7 @@ export function GifDonationsPage() {
   const [donofaKeyInput, setDonofaKeyInput] = useState('');
   const [reymitTokenInput, setReymitTokenInput] = useState('');
   const [simAmount, setSimAmount] = useState(250000);
+  const [mode,setMode]=useState<'design'|'advanced'>('design');
 
   const selectedTier = gifTiers.find((t) => t.id === selectedTierId) ?? gifTiers[0] ?? null;
 
@@ -84,7 +87,10 @@ export function GifDonationsPage() {
 
   return (
     <div className="space-y-5">
+      <div className="pb-card-head"><div><h2><Sparkles className="w-5 h-5"/>استودیو گیف دونیت</h2><p className="pb-card-sub">برای هر بازه مبلغ، یک آلرت دلخواه با تم، گیف، صدا و موشن بسازید.</p></div><StatusBadge tone={gifTiers.some(t=>t.enabled)?'success':'muted'}>{formatFaNumber(gifTiers.filter(t=>t.enabled).length)} قانون فعال</StatusBadge></div>
       <RedeemSource tier={selectedTier?.id || ''}/>
+      <details className="glass-panel p-3 space-y-3">
+      <summary className="cursor-pointer font-bold text-sm"><HeartHandshake className="w-4 h-4 inline ml-1"/>اتصال درگاه حمایت · {donationGoal.platform==='both'?'دونوفا و ریمیت':donationGoal.platform==='donofa'?'دونوفا':'ریمیت'}</summary>
       {/* Platform Selector: Donofa / Reymit / Both */}
       <div className="pb-toolbar">
         <p className="pb-intro">دونوفا، ریمیت یا هر دو را هم‌زمان متصل کنید؛ کلیدها فقط به سرور ارسال می‌شوند و در مرورگر ذخیره نمی‌گردند.</p>
@@ -166,12 +172,12 @@ export function GifDonationsPage() {
         </div>
       </GlassCard>}
 
+      </details>
       {/* Tiers + Add Tier with Min & Max bounds + Simulator */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <GlassCard className="lg:col-span-4 space-y-4">
-          <div className="pb-card-head">
-            <h3><Plus className="w-4 h-4" /> قانون مبلغی جدید (کف و سقف دقیق)</h3>
-          </div>
+          <details className="space-y-3" open={gifTiers.length===0?true:undefined}>
+          <summary className="cursor-pointer font-bold text-sm"><Plus className="w-4 h-4 inline ml-1"/> ساخت قانون مبلغی جدید</summary>
           <form onSubmit={handleCreateTier} className="space-y-3 text-xs">
             <input
               type="text"
@@ -186,7 +192,7 @@ export function GifDonationsPage() {
                 <input
                   type="number"
                   min={1000}
-                  step={10000}
+                  step={1}
                   value={tierMin}
                   onChange={(e) => setTierMin(Number(e.target.value) || 50000)}
                   className="glass-input w-full px-3 py-2 tabular-nums"
@@ -197,7 +203,7 @@ export function GifDonationsPage() {
                 <input
                   type="number"
                   min={1000}
-                  step={10000}
+                  step={1}
                   value={tierMax}
                   onChange={(e) => setTierMax(e.target.value)}
                   placeholder="بدون سقف"
@@ -210,6 +216,7 @@ export function GifDonationsPage() {
             </AmberButton>
           </form>
 
+          </details>
           {/* Range Matching Simulator */}
           <div className="glass-panel p-3.5 space-y-2 text-xs">
             <div className="font-bold text-[var(--accent-ink)] inline-flex items-center gap-1.5">
@@ -219,7 +226,8 @@ export function GifDonationsPage() {
             <input
               type="number"
               min={1000}
-              step={10000}
+              step={1}
+              aria-label="مبلغ آزمون دونیت"
               value={simAmount}
               onChange={(e) => setSimAmount(Number(e.target.value) || 0)}
               className="glass-input w-full px-3 py-1.5 tabular-nums"
@@ -234,31 +242,32 @@ export function GifDonationsPage() {
                 <span className="text-[var(--danger)] font-bold">هیچ قانون فعالی در این بازه نیست</span>
               )}
             </div>
+            {matchedSimTier&&<button type="button" className="glass-btn px-3 py-2 w-full" onClick={()=>setSelectedTierId(matchedSimTier.id)}>باز کردن قانون منطبق</button>}
           </div>
         </GlassCard>
 
         <GlassCard className="lg:col-span-8 space-y-3">
           <div className="pb-card-head">
-            <h3><Sparkles className="w-4 h-4" /> قوانین مبلغی فعال</h3>
+            <h3><Sparkles className="w-4 h-4" /> قوانین مبلغی</h3>
             <span className="pb-card-sub">بالاترین قانون منطبق در بازه اجرا می‌شود</span>
           </div>
           {gifTiers.length === 0 && (
             <SurfaceState compact title="قانون مبلغی‌ای ساخته نشده است">از فرم کنار صفحه اولین قانون گیف دونیت را بسازید.</SurfaceState>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className={'grid grid-cols-1 gap-3 '+(gifTiers.length>2?'md:grid-cols-3':gifTiers.length===2?'md:grid-cols-2':'')}>
             {gifTiers.map((tier) => {
               const isSelected = tier.id === selectedTier?.id;
               return (
                 <div
                   key={tier.id}
                   onClick={() => setSelectedTierId(tier.id)}
-                  aria-pressed={isSelected}
+                  role="group" aria-label={tier.title}
                   className={`glass-panel cursor-pointer p-3.5 space-y-2 border transition-colors ${
                     isSelected ? 'border-[var(--accent-border)]' : 'border-transparent'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="text-xs font-bold text-[var(--text-primary)]">{tier.title}</div>
+                    <button type="button" aria-pressed={isSelected} className="text-xs font-bold text-[var(--text-primary)] text-start" onClick={()=>setSelectedTierId(tier.id)}>{tier.title}</button>
                     <div onClick={(e) => e.stopPropagation()}>
                       <SwitchToggle
                         checked={tier.enabled}
@@ -274,7 +283,7 @@ export function GifDonationsPage() {
                       : ' به بالا'}
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)]">
-                    {formatFaNumber(tier.steps.length)} مرحله روی صحنه
+                    {formatFaNumber(tier.steps.length)} مرحله · {tier.steps.some(s=>s.style?.alert)?'تم حمایت':'زنجیره سفارشی'}
                   </div>
                 </div>
               );
@@ -286,10 +295,9 @@ export function GifDonationsPage() {
       {selectedTier && (
         <GlassCard className="space-y-5">
           {/* Editable Min / Max Bounds for Selected Tier */}
-          <form
-            onSubmit={handleSaveTierBounds}
-            className="glass-panel p-4 space-y-3"
-          >
+          <details className="glass-panel p-3 space-y-3">
+          <summary className="cursor-pointer font-bold text-sm">تنظیمات بازه · {selectedTier.title}</summary>
+          <form onSubmit={handleSaveTierBounds} className="space-y-3">
             <div className="pb-card-head">
               <h3><Pencil className="w-4 h-4" /> ویرایش بازه‌ی مبلغی «{selectedTier.title}»</h3>
               <button type="button" className="pb-btn-danger" onClick={() => deleteGifTier(selectedTier.id)}>
@@ -313,7 +321,7 @@ export function GifDonationsPage() {
                 <input
                   type="number"
                   min={1000}
-                  step={10000}
+                  step={1}
                   value={editMin}
                   onChange={(e) => setEditMin(Number(e.target.value) || 50000)}
                   className="glass-input w-full px-3 py-2 tabular-nums"
@@ -324,7 +332,7 @@ export function GifDonationsPage() {
                 <input
                   type="number"
                   min={1000}
-                  step={10000}
+                  step={1}
                   value={editMax}
                   onChange={(e) => setEditMax(e.target.value)}
                   placeholder="بدون سقف"
@@ -338,17 +346,20 @@ export function GifDonationsPage() {
                 </AmberButton>
               </div>
             </div>
-          </form>
-
-          <div>
+          </form></details>
+          <SegmentedTabs layoutId="gif-design-mode" ariaLabel="حالت طراحی گیف دونیت" value={mode} onChange={(v:'design'|'advanced')=>setMode(v)} items={[{id:'design',label:'طراحی سریع با تم حمایت'},{id:'advanced',label:'ویرایش پیشرفته اکشن‌ها'}]}/>
+          {mode==='design'?<DonationAlertStudio key={selectedTier.id} tier={selectedTier} amount={simAmount} demo={session.isDemo} onSave={steps=>commitGifTierSteps(selectedTier.id,steps)}/>:<div>
             <div className="pb-card-head mb-3">
               <h2>ویرایش زنجیره‌ی اکشن برای «{selectedTier.title}»</h2>
             </div>
-            <ActionChainEditor
+            <ActionChainEditor key={selectedTier.id}
               steps={selectedTier.steps}
+              donationAmount={simAmount}
+              onDesign={()=>setMode('design')}
+              sampleVars={{'{name}':'حامی نمونه','{user}':'حامی نمونه','{amount}':formatFaNumber(simAmount),'{message}':'درود! استریم امشب عالیه'}}
               onChange={(nextSteps) => updateGifTierSteps(selectedTier.id, nextSteps)}
             />
-          </div>
+          </div>}
         </GlassCard>
       )}
     </div>

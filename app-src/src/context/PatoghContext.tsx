@@ -223,6 +223,7 @@ interface PatoghContextValue {
   deleteGifTier: (id: string) => void;
   toggleGifTier: (id: string) => void;
   updateGifTierSteps: (id: string, steps: ActionStep[]) => void;
+  commitGifTierSteps: (id:string, steps:ActionStep[])=>Promise<boolean>;
 
   raffle: RaffleState;
   startRaffle: (prize: string, keyword: string) => void;
@@ -1935,9 +1936,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
   // newer typing, and a failed save must leave the draft editable.
   const gifTimers = useRef(new Map<string, number>());
   const gifWrites = useRef(new Map<string, Promise<boolean>>());
-  const saveGif = useCallback((id: string, patch: Partial<GifDonationTier>, remove = false) => {
+  const saveGif = useCallback((id: string, patch: Partial<GifDonationTier>, remove = false, verifiedSteps = false) => {
     const apply = (row?: GifDonationTier) => setGifTiers(prev => !row ? prev.filter(r => r.id !== id)
-      : id ? prev.map(r => r.id === id ? { ...row, steps: r.steps } : r) : [...prev, row]);
+      : id ? prev.map(r => r.id === id ? { ...row, steps: verifiedSteps&&!gifTimers.current.has(id)?row.steps:r.steps } : r) : [...prev, row]);
     if (session.isDemo) {
       if (remove) apply();
       else if (!id) apply({ ...patch, id: String(Date.now()) } as GifDonationTier);
@@ -2001,6 +2002,11 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       void saveGif(id, { steps });
     }, 450));
   }, [saveGif, session.isDemo]);
+
+  const commitGifTierSteps = useCallback((id:string,steps:ActionStep[])=>{
+    clearTimeout(gifTimers.current.get(id));gifTimers.current.delete(id);
+    return saveGif(id,{steps},false,true);
+  },[saveGif]);
 
   const startRaffle = useCallback(
     async (prize: string, keyword: string) => {
@@ -3427,6 +3433,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       deleteGifTier,
       toggleGifTier,
       updateGifTierSteps,
+      commitGifTierSteps,
       raffle,
       startRaffle,
       updateRaffleConfig,
@@ -3688,6 +3695,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       updateDonationGoal,
       updateGifTier,
       updateGifTierSteps,
+      commitGifTierSteps,
       updateObsDockConfig,
       updateRaffleConfig,
       updateSettings,
