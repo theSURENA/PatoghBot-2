@@ -384,7 +384,7 @@ async function onChat(channel, p, sourceRoom = null) {
 
   if (!flagged && !isPatoghBot && !paired.matched && paired.reason!=='not_privileged') require('./flows/triggers').capture(channel.id,p.message_id,{
     uid:Number(s.user_id),name:s.username,message:content,badges:rawBadges.map(b=>String(b.type).toLowerCase())
-  });
+  },createdAt);
   realtime.publish(channel.id, 'chat', view);
   realtime.publish(channel.id, 'counters', {});
 

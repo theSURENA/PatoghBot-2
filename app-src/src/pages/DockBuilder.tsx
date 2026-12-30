@@ -32,9 +32,12 @@ const DOCK_THEMES: Array<{ id: ObsDockConfig['theme']; label: string; accent: st
   { id: 'contrast', label: 'کنتراست بالا', accent: '#FFEA36' },
   { id: 'paper', label: 'کاغذ آبی', accent: '#084B8C' },
   { id: 'terminal', label: 'ترمینال', accent: '#A9FF76' },
+  { id: 'telegram-night', label: 'تلگرام شب', accent: DOCK_PALETTES['telegram-night'].accent },
+  { id: 'graphite-warm', label: 'گرافیت گرم', accent: DOCK_PALETTES['graphite-warm'].accent },
+  { id: 'sage-matte', label: 'سبز مریم‌گلی', accent: DOCK_PALETTES['sage-matte'].accent },
 ];
 
-const DOCK_ACCENTS = ['#ACF3DB', '#F5B544', '#F3EBD6', '#8B7CF6', '#34D399', '#60A5FA'];
+const DOCK_ACCENTS = ['#ACF3DB', '#F5B544', '#F3EBD6', '#8B7CF6', '#34D399', '#60A5FA', ...(['telegram-night','graphite-warm','sage-matte'] as const).map(t=>DOCK_PALETTES[t].accent)];
 
 const DOCK_LAYOUTS: Array<{ id: ObsDockLayout; label: string }> = [
   { id: 'chat-top', label: 'چت بالا + هدف و رویداد پایین' },
@@ -222,6 +225,7 @@ export function DockBuilder({ inDialog = false }: { inDialog?: boolean }) {
                         style={
                           {
                             '--tone': readableDockColor(t.accent, DOCK_PALETTES[t.id]),
+                            '--swatch-action': DOCK_PALETTES[t.id].action ?? readableDockColor(t.accent, DOCK_PALETTES[t.id]),
                             background: DOCK_PALETTES[t.id].card,
                           } as React.CSSProperties
                         }

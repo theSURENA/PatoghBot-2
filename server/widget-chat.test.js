@@ -58,6 +58,10 @@ test('chat coalesces bursts, reuses rows, resumes after a dropped stream and sto
   const send=data=>stream.enqueue(encoder.encode('data: '+JSON.stringify(data)+'\r\n\r\n'));
   const config=chooseDesign('W09',settings('W09'),themes[0]);
   config.layout.hideLinks=true;
+  config.layout.timestamps=true;
+  config.layout.lifetime=0;
+  config.numerals='fa';
+  config.timeZone='Asia/Tehran';
   const globals={
     window:win,document:doc,innerWidth:400,innerHeight:800,navigator:{onLine:true},
     location:{search:'',hash:'#'+'x'.repeat(43)},addEventListener:win.addEventListener.bind(win),
@@ -81,11 +85,14 @@ test('chat coalesces bursts, reuses rows, resumes after a dropped stream and sto
     for(let i=0;i<200;i++){if(condition())return;await wait(10)}
     assert.fail('Timed out waiting for the widget stream');
   };
-  const msg=(id,message='پیام')=>send({type:'activity',event:{id:'sample-'+id,kind:'chat',source:'platform',actor:{displayName:'همراه'},message,at:new Date().toISOString()}});
+  const msg=(id,message='پیام')=>send({type:'activity',event:{id:'sample-'+id,kind:'chat',source:'platform',actor:{displayName:'همراه'},message,at:'2026-12-30T20:34:20Z'}});
   await import('../public/widget-engine/render.mjs');
   await until(()=>title.textContent==='منتظر نخستین پیام');
   const rows=copy.querySelector('.visual').children;
   msg(1);await until(()=>rows.length===1);
+  const stamp=rows[0].querySelector('.chat-time');
+  assert.equal(stamp.textContent,'۰۰:۰۴');
+  assert.equal(stamp.dir,'ltr');
   const original=rows[0];msg(1);msg(2);msg(3,'www.example.test');await until(()=>rows.length===2);
   assert.equal(rows[0],original);
   const before=frames;

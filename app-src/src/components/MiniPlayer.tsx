@@ -154,6 +154,10 @@ function useEngine() {
       popup.host?.ownerDocument.defaultView?.close();
       return;
     }
+    seq.current++;
+    claim(false);
+    set(undefined);
+    fail('');
     let pending = false,
       stopped = false,
       expiry = 0;

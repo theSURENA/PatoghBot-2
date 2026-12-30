@@ -2183,7 +2183,7 @@ require('./studio-routes')(api, {
 });
 
 // ---- Song queue (batch 12): Audius search, audio only, one player ----
-const songSearchLimit = rateLimit({ windowMs: 60e3, max: 30 });
+const songSearchLimit = rateLimit({ windowMs: 60e3, max: 30, key:req=>req.channel.id });
 
 function requireSongs(req) {
   if (!isFeatureEnabled(getSettings(req.channel.id), 'song_queue')) {
@@ -2246,7 +2246,7 @@ api.get('/songs', (req, res) => res.json(songs.view(req.channel.id)));
 
 api.post('/songs/search', songSearchLimit, wrap(async (req, res) => {
   requireSongs(req);
-  const query = str(req.body.query, 150);
+  const query = str(req.body?.query, 500);
   if (!query) throw httpError(400, 'نام آهنگ را بنویس');
   const found = await songs.searchAudio(query,getSettings(req.channel.id).song.max_duration_sec,undefined,req.channel.id);
   if (!found.ok) throw httpError(422,found.message);
@@ -2257,9 +2257,14 @@ api.post('/songs', songSearchLimit, wrap(async (req, res) => {
   requireSongs(req);
   // Who added the song comes from the real actor (owner/moderator), never client input.
   const requestedBy = actorOf(req).actor;
-  const result = req.body.audio_id
-    ? await songs.addByAudioId(req.channel.id, str(req.body.audio_id, 40), requestedBy)
-    : await songs.requestSong(req.channel.id,str(req.body.query || req.body.video?.title || req.body.title,200),requestedBy,
+  const body=req.body||{};
+  const selected=body.audio_id!==undefined;
+  const query=str(body.query || body.video?.title || body.title,500);
+  if (!selected && !query) throw httpError(400,'نام آهنگ را بنویس');
+  if (selected && (typeof body.audio_id!=='string' || !/^[a-zA-Z0-9_-]{3,40}$/.test(body.audio_id))) throw httpError(400,'شناسه آهنگ معتبر نیست.');
+  const result = selected
+    ? await songs.addByAudioId(req.channel.id, body.audio_id, requestedBy)
+    : await songs.requestSong(req.channel.id,query,requestedBy,
       { source: 'dashboard', bypassLimits: true });
   if (!result.ok) throw httpError(422, result.message);
   publishSongs(req.channel.id);

@@ -27,7 +27,7 @@ main[data-chat-flow]:not([data-chat-flow=""]) #copy .entry .chat-author{
   display:inline;color:var(--ink)!important;background:none;font-size:.92em;
   padding:0;clip-path:none;font-weight:850;margin:0;
 }
-main[data-chat-flow]:not([data-chat-flow=""]) #copy .chat-time{float:none;font: .64em monospace!important;opacity:.92}
+main[data-chat-flow]:not([data-chat-flow=""]) #copy .chat-time{float:none;font-size:.72em!important;opacity:.92}
 main[data-chat-flow]:not([data-chat-flow=""]) #copy .chat-role{
   font-size:.7em;color:var(--badgeColor,var(--ink));display:inline-block;background:var(--tint);
   border-radius:.45em;padding:0 .45em;margin-inline-end:.34em;vertical-align:.08em;

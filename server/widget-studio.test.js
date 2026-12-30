@@ -705,17 +705,20 @@ test('chat reaches cockpit snapshot, private dock and widget SSE; reconnect rest
   assert.deepEqual(start.chatRecent,[]);
   const hooks=require('./webhooks'),{getChannel}=require('./channels');
   const monitor=require('./monitor'),aToken=monitor.rotate(a),bToken=monitor.rotate(b);
-  const post=async (id,msg,content='message fixture',badge=[])=>hooks.onChat(getChannel(id),{
-    message_id:msg,content,created_at:new Date().toISOString(),
+  const post=async (id,msg,content='message fixture',badge=[],at=new Date().toISOString())=>hooks.onChat(getChannel(id),{
+    message_id:msg,content,created_at:at,
     sender:{user_id:id+9000,username:'viewer_fixture',identity:{badges:badge}},
   });
-  await post(a,'audit-visible','visible marker');
+  const originalAt=new Date(Date.now()-120000).toISOString();
+  await post(a,'audit-visible','visible marker',[],originalAt);
   const push=await stream('activity');
   assert.equal(push.event.message,'visible marker');
+  assert.equal(push.event.at,originalAt);
   await post(a,'audit-visible','visible marker');
   await post(b,'audit-private-b','other marker');
   // Simulate arrival while the OBS source is disconnected, then reconnect.
-  await post(a,'audit-missed','missed marker');
+  const missedAt=new Date(Date.now()-60000).toISOString();
+  await post(a,'audit-missed','missed marker',[],missedAt);
   const pair=require('./mod-pair-code').createModPairCode(a);
   await post(a,'audit-pair',pair.code,['moderator'].map(type=>({type})));
   db.prepare('UPDATE chat_messages SET deleted=1 WHERE channel_id=? AND id=?').run(a,'audit-visible');
@@ -724,6 +727,7 @@ test('chat reaches cockpit snapshot, private dock and widget SSE; reconnect rest
   const reconnect=await events(aLink);
   const snap=await reconnect('snapshot');
   assert.deepEqual(snap.chatRecent.map(e=>e.message),['missed marker']);
+  assert.equal(snap.chatRecent[0].at,missedAt);
   assert.doesNotMatch(JSON.stringify(snap.chatRecent),/other marker/);
   const foreign=await events(bLink);
   assert.deepEqual((await foreign('snapshot')).chatRecent.map(e=>e.message),['other marker']);

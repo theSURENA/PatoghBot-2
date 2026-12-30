@@ -701,8 +701,8 @@ test('song requests persist across reload, site player advances on audio end and
   });
   const fetchImpl=async()=>({ok:true,json:async()=>({data:[{id:'offlineA',title:'آهنگ اول',duration:15,is_streamable:true}]})});
   assert.equal((await songs.requestSong(id,'آهنگ اول','fixture_pb_987',{fetchImpl})).song.audio_id,'offlineA');
-  songs.addResolved(id,{audio_id:'offlineB',title:'آهنگ دوم'},'fixture_pb_988');
-  songs.addResolved(id,{audio_id:'offlineC',title:'آهنگ سوم'},'fixture_pb_989');
+  assert.equal(songs.addResolved(id,{audio_id:'offlineB',title:'آهنگ دوم',duration_sec:15},'fixture_pb_988').ok,true);
+  assert.equal(songs.addResolved(id,{audio_id:'offlineC',title:'آهنگ سوم',duration_sec:15},'fixture_pb_989').ok,true);
   await page.goto(origin+'/app/#/songs');
   await page.getByText('آهنگ اول',{exact:true}).waitFor();
   assert.equal(await page.locator('video,iframe[title*="یوتیوب"]').count(),0);
@@ -1729,6 +1729,20 @@ test('music playback by title survives navigation and a saved playlist survives 
   await query.press('Enter');
   const playing=()=>page.waitForFunction(()=>[...document.querySelectorAll('audio')].some(a=>a.currentSrc.includes('/songs/media/')&&!a.paused&&a.currentTime>0));
   await playing();
+  // The actual authenticated add entry point handles unsupported links and
+  // offline provider errors without phantom rows; no external media is loaded.
+  const songsFixture=require('../server/songs');
+  const before=songsFixture.queueOf(id).length;
+  await query.fill('https://example.invalid/audio.mp3');
+  await query.press('Enter');
+  await page.getByRole('alert').filter({hasText:'لینک معتبر'}).waitFor();
+  assert.equal(songsFixture.queueOf(id).length,before);
+  await query.fill('fictional unavailable recording');
+  await query.press('Enter');
+  await page.getByRole('alert').filter({hasText:'ارتباط با سرویس صوتی برقرار نشد'}).waitFor();
+  assert.equal(songsFixture.queueOf(id).length,before);
+  assert.equal(await query.inputValue(),'fictional unavailable recording');
+  await query.fill('');
   const url=origin+'/api/songs/media/'+require('../server/songs').currentOf(id).audio_id;
   const partial=await page.request.get(url,{headers:{Range:'bytes=0-43'}});
   assert.equal(partial.status(),206);
@@ -1778,6 +1792,7 @@ test('music playback by title survives navigation and a saved playlist survives 
 require('./assistant-browser.cjs');
 require('./raid-browser.cjs');
 require('./performance-browser.cjs');
+require('./dock-theme-browser.cjs');
 
 test('control room websocket and private dock poll keep receiving chat during a slow snapshot', {timeout:30000}, async t=>{
   const id=18901, other=18902;

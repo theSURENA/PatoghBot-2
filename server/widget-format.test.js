@@ -42,3 +42,12 @@ test('Jalali dates follow the specified zone across leap day and Nowruz', () => 
   assert.equal(formatDateTime(null), '—');
   assert.equal(formatDateTime('invalid'), '—');
 });
+
+test('chat clock shows a stable 24-hour HH:mm using chosen numerals and zone', () => {
+  const instant = '2026-12-30T20:34:20Z';
+  assert.equal(formatDateTime(instant, 'fa', 'Asia/Tehran', true), '۰۰:۰۴');
+  assert.equal(formatDateTime(Date.parse(instant), 'en', 'UTC', true), '20:34');
+  assert.equal(formatDateTime(instant, 'en', 'Unknown/Area', true), '00:04');
+  assert.equal(formatDateTime(null, 'fa', 'Asia/Tehran', true), '—');
+  assert.equal(formatDateTime('invalid', 'en', 'UTC', true), '—');
+});

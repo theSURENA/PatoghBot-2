@@ -127,7 +127,7 @@ function updateDemo(b: Board, path: string, data: Record<string, unknown>): Boar
     requested_by: null,
     status: 'queued',
   };
-  return b.current ? { ...b, queue: [...b.queue, item] } : { ...b, current: item };
+  return b.current || b.settings.mode === 'off' ? { ...b, queue: [...b.queue, item] } : { ...b, current: item };
 }
 
 export function SongsPage() {
@@ -147,24 +147,34 @@ export function SongsPage() {
   >([]);
   const [searching, setSearching] = useState(false);
   const [busy, wait] = useState(false);
+  const writes = useRef(false);
+  const [requestError, setRequestError] = useState('');
+  const activeChannel = useRef(session.channel);
+  activeChannel.current = session.channel;
   useEffect(() => {
     if (audio.current) audio.current.volume = volume / 100;
   }, [volume, audio, source]);
 
   async function write(path: string, body: Record<string, unknown>) {
-    if (busy) return false;
+    if (writes.current) return false;
     if (session.isDemo) {
       setDemo((b) => b && updateDemo(b, path, body));
       return true;
     }
+    const channel = session.channel;
+    writes.current = true;
     wait(true);
+    setRequestError('');
     try {
       const r = await requestApi<{ view?: Board; song?: Track; inserted?: number[] }>('/api/songs' + path, {
         method: path === '/settings' ? 'PUT' : 'POST',
         body: JSON.stringify(body),
       });
+      if (activeChannel.current !== channel) return false;
       if (!r.ok || !r.data) {
-        showToast(r.error || 'درخواست ثبت نشد.', 'error');
+        const reason = r.error || 'درخواست ثبت نشد.';
+        setRequestError(reason);
+        showToast(reason, 'error');
         return false;
       }
       let view = normalizeBoard(r.data.view);
@@ -172,13 +182,16 @@ export function SongsPage() {
         const ids = r.data.inserted ?? [r.data.song?.id];
         const check = await requestApi<Board>('/api/songs', { cache: 'no-store' });
         const saved = normalizeBoard(check.data);
+        if (activeChannel.current !== channel) return false;
         if (
           !check.ok ||
           !saved ||
           !ids.length ||
-          !ids.every((id) => id && [saved.current, ...saved.queue].some((t) => t?.id === id))
+          !ids.every((id) => id && [saved.current, ...saved.queue, ...saved.history].some((t) => t?.id === id))
         ) {
-          showToast('ثبت در صف تأیید نشد. پیش از تکرار، صف را بررسی کن.', 'error');
+          const reason = 'ثبت در صف با بازخوانی تأیید نشد. پیش از تکرار، صف و تاریخچه را بررسی کن.';
+          setRequestError(reason);
+          showToast(reason, 'error');
           reload();
           return false;
         }
@@ -191,6 +204,7 @@ export function SongsPage() {
       if (path === '/settings') {
         const check = await requestApi<Board>('/api/songs', { cache: 'no-store' });
         view = normalizeBoard(check.data);
+        if (activeChannel.current !== channel) return false;
         if (
           !check.ok ||
           !view ||
@@ -209,6 +223,7 @@ export function SongsPage() {
       }
       return true;
     } finally {
+      writes.current = false;
       wait(false);
     }
   }
@@ -232,6 +247,7 @@ export function SongsPage() {
     const version = ++searchVersion.current;
     setSearching(true);
     setResults([]);
+    setRequestError('');
     const r = await requestApi<{ items: typeof results }>('/api/songs/search', {
       method: 'POST',
       body: JSON.stringify({ query }),
@@ -239,7 +255,9 @@ export function SongsPage() {
     setSearching(false);
     if (searchVersion.current !== version) return;
     if (!r.ok || !r.data?.items?.length) {
-      showToast(r.error || 'نتیجهٔ مطمئنی پیدا نشد؛ نام خواننده را هم بنویسید.', 'error');
+      const reason = r.error || 'نتیجهٔ مطمئنی پیدا نشد؛ نام خواننده را هم بنویسید.';
+      setRequestError(reason);
+      showToast(reason, 'error');
       return;
     }
     setResults(r.data.items.slice(0, 8));
@@ -279,6 +297,8 @@ export function SongsPage() {
               : !audioId
                 ? 'درخواست قدیمی'
                 : message || 'در انتظار پخش';
+  const activeCount = queue.length + Number(!!current);
+  const full = activeCount >= settings.queue_cap;
   const total = queue.reduce((sum, t) => sum + (t.duration_sec || 0), 0);
   return (
     <div className="song-desk space-y-4">
@@ -472,7 +492,7 @@ export function SongsPage() {
               درخواست‌ها
             </h2>
             <StatusBadge tone="accent">
-              {fa(queue.length)} از {fa(settings.queue_cap)} نوبت
+              {fa(activeCount)} از {fa(settings.queue_cap)} نوبت
             </StatusBadge>
           </div>
           {session.isDemo ? (
@@ -491,7 +511,7 @@ export function SongsPage() {
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
-              <AmberButton type="submit" disabled={!query.trim() || queue.length >= settings.queue_cap}>
+              <AmberButton type="submit" disabled={!query.trim() || full}>
                 <Plus size={16} />
                 افزودن
               </AmberButton>
@@ -502,15 +522,15 @@ export function SongsPage() {
                 className="flex flex-wrap gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!busy && !searching) void add({ query });
+                  if (!busy && !searching && !full && query.trim()) void add({ query });
                 }}
               >
                 <input
                   className="glass-input min-w-0 flex-1 rounded-[14px] px-3.5 py-2.5 text-sm"
                   aria-label="نام آهنگ یا نام خواننده"
-                  placeholder="نام آهنگ یا نام خواننده"
+                  placeholder="نام، خواننده یا لینک آهنگ"
                   dir="auto"
-                  maxLength={150}
+                  maxLength={500}
                   disabled={busy}
                   required
                   value={query}
@@ -518,11 +538,12 @@ export function SongsPage() {
                     searchVersion.current++;
                     search(e.target.value);
                     setResults([]);
+                    setRequestError('');
                   }}
                 />
-                <AmberButton disabled={busy || searching || !query.trim()} type="submit">
+                <AmberButton disabled={busy || searching || full || !query.trim()} type="submit" aria-busy={busy}>
                   <Plus size={16} />
-                  افزودن به صف
+                  {busy ? 'در حال ثبت…' : 'افزودن به صف'}
                 </AmberButton>
                 <GlassButton disabled={busy || searching || !query.trim()} onClick={find}>
                   <Search size={16} />
@@ -545,7 +566,7 @@ export function SongsPage() {
                           {item.title}
                         </strong>
                         <span className="text-xs leading-6 text-[var(--text-muted)]">
-                          <bdi>{item.channel_title}</bdi>
+                          <bdi>{item.channel_title}</bdi> · {item.audio_id.startsWith('local_') ? 'فایل کانال' : 'Audius'}
                           {!!item.duration_sec &&
                             ' · ' +
                               fa(Math.floor(item.duration_sec / 60)) +
@@ -554,7 +575,7 @@ export function SongsPage() {
                         </span>
                       </div>
                       <AmberButton
-                        disabled={busy}
+                        disabled={busy || full}
                         className="min-h-[34px] px-3 py-1 text-xs"
                         onClick={() => add({ audio_id: item.audio_id })}
                       >
@@ -566,8 +587,12 @@ export function SongsPage() {
               )}
             </>
           )}
+          {requestError && <p className="p-3 glass-panel text-[13px] leading-7 text-[var(--danger)]" role="alert">{requestError}</p>}
+          {full && <p className="pb-card-sub" role="status">ظرفیت صف کامل است؛ ابتدا یک نوبت را حذف یا پخش کنید.</p>}
           <p className="pb-card-sub">
-            با Enter نزدیک‌ترین نتیجه به صف می‌رود. برای انتخاب دستی «دیدن نسخه‌ها» را بزن.
+            با Enter نزدیک‌ترین نسخهٔ قابل پخش از فایل‌های کانال یا Audius به صف می‌رود.
+            لینک YouTube فقط برای شناسایی عنوان است؛ صدا از آن دریافت نمی‌شود.
+            برای انتخاب دستی «دیدن نسخه‌ها» را بزنید.
           </p>
           {session.role !== 'moderator' && (
             <MusicLibrary
