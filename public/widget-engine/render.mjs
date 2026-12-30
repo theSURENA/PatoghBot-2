@@ -1,4 +1,5 @@
 import {canvasViewportBox} from './geometry.mjs';
+import {outputFit} from './output-fit.mjs';
 import {gradientCss,gradientStops,gradientStopCss,gradientHasAlpha} from './registry.mjs';
 import {beginFlow} from '../widget-flow/motion.mjs';
 import {hasEmotes} from '../widget-gaming/instruments.mjs';
@@ -68,50 +69,61 @@ function showStatus() {
 function fit() {
   if (!config || stage.hidden) return;
   const { width, height, offsetX, offsetY, textSize } = config;
+  const viewport={width:innerWidth,height:innerHeight};
+  let output;
   if(canvasOutput){
-    const box=canvasViewportBox(config.canvasPlacement,{width,height},{width:innerWidth,height:innerHeight});
+    output=canvasViewportBox(config.canvasPlacement,{width,height},viewport);
     stage.dataset.output='canvas';
     stage.style.setProperty('--source-width',width+'px');
     // The editor iframe clips at its own viewport. Match that same clipping
     // on the positioned live source so shadows/animated children cannot leak.
     stage.style.overflow='hidden';
-    const badge=$('#test-label');
-    badge.style.left=(box.x+8*box.zoom)+'px';
-    badge.style.top=(box.y+5*box.zoom)+'px';
-    badge.style.transformOrigin='top left';
-    badge.style.transform='scale('+box.zoom+')';
-    stage.style.left=(box.x+box.width/2)+'px';
-    stage.style.top=(box.y+box.height/2)+'px';
-    // Rendering at source dimensions keeps text/vector detail and the same
-    // responsive layout as the editor's tight-size iframe.
-    stage.style.transform='translate(-50%,-50%) scale('+box.zoom+')';
   }else{
     const scale=Math.min(innerWidth/width,innerHeight/height);
     const offset=(v,n,extent)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(0,(extent/scale-n)/2));
-    stage.style.transform='translate(-50%,-50%) scale('+scale+') translate('+offset(offsetX,width,innerWidth)+'px,'+offset(offsetY,height,innerHeight)+'px)';
+    output={width:width*scale,height:height*scale,zoom:scale,
+      x:(innerWidth-width*scale)/2+offset(offsetX,width,innerWidth)*scale,
+      y:(innerHeight-height*scale)/2+offset(offsetY,height,innerHeight)*scale};
   }
-  const measuring=isChat()||kind==='W01' && stage.dataset.game;
+  const aligned=outputFit(output,viewport,window.devicePixelRatio);
+  Object.assign(stage.style,{left:aligned.left+'px',top:aligned.top+'px',
+    transformOrigin:'top left',transform:aligned.transform});
+  if(canvasOutput){
+    const badge=$('#test-label');
+    badge.style.left=(aligned.left+8*output.zoom)+'px';
+    badge.style.top=(aligned.top+5*output.zoom)+'px';
+    badge.style.transformOrigin='top left';
+    badge.style.transform='scale('+output.zoom+')';
+  }
+  const chat=isChat();
+  const measuring=chat||kind==='W01' && stage.dataset.game;
   if (measuring) stage.dataset.measuring='true';
-  // Rolling cards keep text size by evicting older overflow first.
-  if (isChat()&&['stack','tiles','splitcard'].includes(stage.dataset.chatFlow)) {
-    stage.style.fontSize=textSize+'px';
+  const overHeight=()=>card.scrollHeight>card.clientHeight+1;
+  const overWidth=()=>card.scrollWidth>card.clientWidth+1;
+  stage.style.fontSize=textSize+'px';
+  // Keep the requested type size in every chat theme, not just stack/tiles.
+  // A flood of lines must retire older rows before it can reduce legibility.
+  // Rows are still in display's retained event map and can reappear after resize.
+  if(chat){
     const list=card.querySelector('.visual');
-    while(list.childElementCount>1&&card.scrollHeight>card.clientHeight+1)
-      (config.layout.newestFirst?list.lastElementChild:list.firstElementChild).remove();
+    while(list?.childElementCount>1&&overHeight()){
+      const rows=[...list.children];
+      const leaving=rows.find(row=>row.classList.contains('leaving'));
+      (leaving||(config.layout.newestFirst?list.lastElementChild:list.firstElementChild)).remove();
+    }
+    // Horizontal strip intentionally clips its off-screen history; do not
+    // treat scroll width as a reason to shrink its text.
+    const widthOverflow=()=>stage.dataset.chatFlow!=='strip'&&overWidth();
+    for(let size=textSize;size>10&&(overHeight()||widthOverflow());size--){
+      stage.style.fontSize=(size-1)+'px';
+    }
+  }else{
+    for(let size=textSize;size>=10;size-=2){
+      stage.style.fontSize=size+'px';
+      if(!overHeight()&&!overWidth())break;
+    }
   }
-  for (let size = textSize; size >= 10; size -= 2) {
-    stage.style.fontSize = size + 'px';
-    if (isChat() && size<=18) break;
-    if (card.scrollHeight <= card.clientHeight + 1 && card.scrollWidth <= card.clientWidth + 1) break;
-  }
-  // Keep newest rows whole.
-  if (kind==='W09'||kind==='W38') {
-    const list=card.querySelector('.visual');
-    while(list.childElementCount>1 && card.scrollHeight>card.clientHeight+1)
-      (config.layout.newestFirst ? list.lastElementChild : list.firstElementChild).remove();
-    while (list.childElementCount===1 && card.scrollHeight>card.clientHeight+1 && parseFloat(stage.style.fontSize)>10)
-      stage.style.fontSize=(parseFloat(stage.style.fontSize)-1)+'px';
-  }
+  stage.dataset.renderedTextSize=stage.style.fontSize;
   if(measuring)delete stage.dataset.measuring;
 }
 function animate(enter) {
@@ -212,7 +224,7 @@ function apply(input, enter) {
   stage.style.fontFamily = cssFontStack(c.font);
   const actualWeight=fontWeight(c.font,c.typography?.weight);
   stage.style.setProperty('--font-weight',actualWeight);
-  ensureFont(c.font,document,actualWeight).then(()=>{if(config===c)fit();});
+  ensureFont(c.font,document,actualWeight).then(()=>{if(config===c){if(isChat())paint();else fit();}});
   stage.style.color = resolve(c.textColor, palette.text);
   stage.style.justifyContent = { left: 'flex-end', right: 'flex-start' }[c.anchor] || 'center';
   stage.style.alignItems = { top: 'flex-start', bottom: 'flex-end' }[c.anchor] || 'center';
@@ -387,7 +399,11 @@ function play(next,sequence=0) {
   );
 }
 stage.addEventListener('chat-expire',paint);
-window.addEventListener('resize', fit);
+let resizeFrame=0;
+window.addEventListener('resize',()=>{
+  if(resizeFrame)return;
+  resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(config&&!stage.hidden&&isChat())paint();else fit();});
+});
 document.fonts.ready.then(fit);
 
 if (demo) {
