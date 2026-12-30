@@ -1,4 +1,4 @@
-import { quickOptionKeys } from './controlPolicy';
+import { dataSchema, optionSections } from './dataPolicy';
 import { SeasonDates, SoundLibrary, Screens } from './Library';
 import { goal, resetGoal, restoreGoal } from '../../../../public/widget-engine/goals.mjs';
 import { Draw } from './Draw';
@@ -471,42 +471,7 @@ export function Special({ studio: s }: { studio: Studio }) {
   const patch = (p) => s.edit({ options: { ...o, ...p } });
   const type = s.eventType,
     rule = c.rules?.[type];
-  const { sound, volume, filter, ...specific } = options(k);
-  // Quick setup owns these fields; every config key has one editable home.
-  for (const key of quickOptionKeys(k)) delete specific[key];
-  // Legacy goal shape is a fallback; a selected model/instrument takes precedence.
-  if (k.startsWith('W05') && (c.layout.instrument || c.layout.model || c.theme.startsWith('art-'))) delete specific.shape;
-  for (const key of ['baseline', 'priorBaseline', 'priorCount', 'resetAt']) delete specific[key];
-  if (k === 'W06') {
-    const hidden =
-      o.label === 'رویدادهای اخیر'
-        ? ['medal', 'template', 'hideZero', 'period', 'speed']
-        : ['event', 'order'];
-    for (const key of hidden) delete specific[key];
-  }
-  delete specific.frames;
-  delete specific.favorites;
-  delete specific.variants;
-  if (o.variants?.length)
-    for (const key of ['threshold', 'premium', 'special', 'headline']) delete specific[key];
-  delete specific.qr;
-  delete specific.pixels;
-  delete specific.board;
-  delete specific.start;
-  delete specific.elapsed;
-  if (k.startsWith('W17')) {
-    if (k !== 'W17') delete specific.timer;
-    if (o.timer !== 'دوناتون')
-      for (const key of ['extra', 'maxSeconds', 'addFollow', 'addSub', 'addCurrency']) delete specific[key];
-    if (o.timer !== 'افطار و سحر') for (const key of ['method', 'city', 'both']) delete specific[key];
-    if (o.timer !== 'تمرکز و استراحت') for (const key of ['work', 'rest']) delete specific[key];
-    if (o.timer !== 'کارها') delete specific.list;
-    if (!['شمارش معکوس', 'دوناتون'].includes(o.timer))
-      for (const key of ['seconds', 'finish', 'zeroSound']) delete specific[key];
-    if (!['شمارش معکوس', 'دوناتون', 'کرنومتر', 'تمرکز و استراحت'].includes(o.timer)) delete specific.trigger;
-    if (o.trigger !== 'ساعت هدف' && !(o.timer === 'افطار و سحر' && o.method === 'دستی'))
-      delete specific.clock;
-  }
+  const specific = dataSchema(k,o,c.layout,c.theme);
   const step = (n: number) =>
     patch({ count: Math.max(k.startsWith('W05') ? -1e12 : 0, Math.min(1e12, o.count + n * (o.step || 1))) });
   return (
@@ -551,7 +516,7 @@ export function Special({ studio: s }: { studio: Studio }) {
       )}
       {o.qr != null && <Artwork config={c} patch={patch} />}
       {k === 'W10' && <p>برای پین اتاق کنترل هر دو فیلد را خالی بگذارید. پیام ثابت اولویت دارد. کلیدواژه فقط پیام‌های منطبق را نمایش می‌دهد.</p>}
-      <Fields schema={specific} values={o} patch={patch} />
+      {optionSections(specific).map(group=><section key={group.label} className="ws-data-group"><h4>{group.label}</h4><Fields schema={group.fields} values={o} patch={patch}/></section>)}
       {k === 'W37' && <SeasonDates o={o} patch={patch} />}
       {k === 'W42' && <SoundLibrary o={o} patch={patch} />}
       {['W11', 'W41'].includes(k) && <Screens o={o} patch={patch} />}

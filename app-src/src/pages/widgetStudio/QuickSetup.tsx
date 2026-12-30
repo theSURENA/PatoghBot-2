@@ -1,4 +1,5 @@
-import { flows,flowFor } from '../../../../public/widget-flow/presets.mjs';
+import { flowFor } from '../../../../public/widget-flow/presets.mjs';
+import { flows,flowSizes } from './chatFlowCatalog.mjs';
 import React from 'react';
 import { applyThemeToConfig, modelsFor, settings, type Config } from './registry';
 import type { ScenePack } from './scenePacks';
@@ -34,6 +35,8 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
   const effectiveFlow = c.layout.chatFlow || (!c.theme.startsWith('art-') && c.layout.model ? 'original' : '');
   const chatFlow=flowFor(c.theme,effectiveFlow);
   const automatic = !effectiveFlow;
+  const size=flowSizes[chatFlow]||((c.width===1200&&c.height===164)&&flowSizes.strip);
+  const forcedSplit=['reply','label','strip','stack','tiles','splitcard','code'].includes(chatFlow);
 
   const fields = isGoal ? ['target', 'count'] : id === 'W09' || id === 'W38' ? ['limit'] : [];
   return (
@@ -50,8 +53,8 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
             {k==='original'?'حالت قبلی':flows[k][0]}</button>)}
         </div>
         <small>{flows[chatFlow]?.[1]||'چیدمان اصلی تم'}</small>
-        {(chatFlow==='strip'||(c.width===1200&&c.height===164))&&<div className="wh-head">
-          <button type="button" aria-pressed={c.width===1200&&c.height===164} onClick={()=>s.edit({width:1200,height:164})}>عریض · <bdi dir="ltr">۱۲۰۰ × ۱۶۴</bdi></button>
+        {size&&<div className="wh-head">
+          <button type="button" aria-pressed={c.width===size.width&&c.height===size.height} onClick={()=>s.edit({width:size.width,height:size.height})}>{size.label} · <bdi dir="ltr">{size.width.toLocaleString('fa-IR',{useGrouping:false})} × {size.height.toLocaleString('fa-IR',{useGrouping:false})}</bdi></button>
           <button type="button" onClick={()=>s.edit({width:s.defaults.width,height:s.defaults.height})}>ابعاد پیش‌فرض</button>
           <small>بعد از ذخیره، ابعاد منبع را در OBS هم تنظیم کن.</small>
         </div>}
@@ -141,10 +144,6 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
             <button type="button" className="ws-toggle" role="switch" aria-checked={!!c.layout.noBubble}
               onClick={()=>s.edit({layout:{...c.layout,noBubble:!c.layout.noBubble}})}>بدون قاب پیام<i/></button>
           </>}
-          <label>ماندگاری پیام به ثانیه (صفر یعنی بدون محدودیت)
-            <input type="number" min={0} max={600} value={c.layout.lifetime||0}
-              onChange={e=>s.edit({layout:{...c.layout,lifetime:Math.min(600,Math.max(0,+e.target.value))}})}/>
-          </label>
           <button
             type="button"
             className="ws-toggle"
@@ -157,14 +156,8 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
           </button>
           {(
             [
-              ['hideBot','پنهان کردن ربات‌ها'],
-              ['hideSystem','پنهان کردن پیام‌های سیستمی'],
-              ['showTips','نمایش نام و مبلغ حمایت در چت مستقل'],
-              ['hideLinks','پنهان کردن پیام‌های دارای لینک'],
-              ['timestamps','ساعت پیام'],
               ['roles','نشان نقش‌ها'],
               ['highlightRole','برجسته کردن نقش ویژه'],
-              ['hideAuthor', 'پنهان کردن نام فرستنده'],
               ['newestFirst', 'پیام تازه در بالا'],
               ['separateLine', 'نام و پیام در دو سطر'],
             ] as const
@@ -174,7 +167,9 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
               className="ws-toggle"
               role="switch"
               key={field}
-              aria-checked={c.layout[field] === true}
+              aria-checked={field==='separateLine'&&forcedSplit ? true : c.layout[field] === true}
+              disabled={field==='separateLine'&&forcedSplit}
+              title={field==='separateLine'&&forcedSplit?'این چیدمان نام و متن را جدا نمایش می‌دهد.':undefined}
               onClick={() => s.edit({ layout: { ...c.layout, [field]: !c.layout[field] } })}
             >
               {label}

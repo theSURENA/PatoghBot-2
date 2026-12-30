@@ -1,4 +1,3 @@
-// Coordinates are integers on a fixed grid, independent of the device pixel ratio.
 export const brushes = ['قلم', 'ماژیک', 'پیکان', 'دایره', 'ضربدر', 'پاک‌کن'];
 export function validStroke(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false;

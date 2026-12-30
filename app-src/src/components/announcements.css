@@ -1,0 +1,66 @@
+/* Dashboard announcement – compact Studio visual language; no image fetch or HTML injection. */
+.pa-dialog {
+  --pa-mark: var(--accent-ink);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  inline-size: min(440px, calc(100% - 30px));
+  max-block-size: min(82dvh, 700px);
+  overflow: auto;
+  border: 1px solid var(--glass-border);
+  border-radius: 27px;
+  background: var(--ob-card, #181923);
+  color: var(--text-primary);
+  box-shadow: 0 25px 85px #03040b88;
+  isolation: isolate;
+}
+.pa-dialog[open] { animation: pa-enter .24s cubic-bezier(.2,.75,.3,1) both; }
+.pa-dialog::backdrop { background: #03040ab0; backdrop-filter: blur(5px); }
+.pa-card {
+  --pa-mark: var(--accent-ink);
+  position: relative;
+  overflow: hidden;
+  padding: 27px 26px 18px;
+  text-align: start;
+  color: var(--text-primary);
+  background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb,var(--pa-mark) 15%, transparent), transparent 47%);
+}
+.pa-card[data-tone=update] {--pa-mark:#49bfa1;}
+.pa-card[data-tone=maintenance] {--pa-mark:#70a4db;}
+.pa-card[data-tone=warning] {--pa-mark:#eca664;}
+.pa-hero {display:flex;align-items:center;gap:12px;padding-inline-end:36px;margin-block-end:18px}
+.pa-medallion {
+  display:grid;place-items:center; flex:none;width:54px;height:54px;border-radius:17px;
+  color:var(--pa-mark);background:color-mix(in srgb,var(--pa-mark) 13%,var(--ob-card));
+  border:1px solid color-mix(in srgb,var(--pa-mark) 32%,transparent);
+  box-shadow: inset 0 1px 0 #ffffff18;
+}
+.pa-kicker {font-size:12px;color:var(--text-secondary);font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pa-kicker>span:first-child { width:7px;height:7px;background:var(--pa-mark);border-radius:99px }
+.pa-divider {border-inline-start:1px solid var(--glass-border);height:12px}
+.pa-card h2 {font-size:clamp(1.15rem, 4vw, 1.4rem);line-height:1.7;font-weight:800;margin:0 0 10px; overflow-wrap:anywhere;unicode-bidi:plaintext}
+.pa-copy {font-size:14px;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext;color:var(--text-secondary);margin:0;text-align:start}
+.pa-close {
+  position:absolute;inset-inline-end:15px;inset-block-start:15px;z-index:1;
+  display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--glass-border);border-radius:12px;color:var(--text-secondary);background:var(--ob-card);
+}
+.pa-close:hover {color:var(--text-primary);background:var(--accent-soft)}
+.pa-actions {display:grid;gap:10px;padding:0 26px 24px}
+.pa-actions>button {justify-content:center;min-block-size:42px}
+.pa-actions small {text-align:center;font-size:11px;line-height:1.75;color:var(--text-muted)}
+.pa-preview {border-radius:22px;border:1px solid var(--glass-border);overflow:hidden;background:var(--ob-card);box-shadow:0 5px 24px #00000015}
+.pa-composer {display:grid;gap:16px}
+.pa-composer-grid {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:17px;align-items:start}
+.pa-field {display:grid;gap:6px;min-width:0;font-size:12px;font-weight:700;color:var(--text-secondary)}
+.pa-field input,.pa-field select,.pa-field textarea {inline-size:100%;min-inline-size:0;padding:10px 12px;border-radius:12px;color:var(--text-primary);font-weight:500}
+.pa-composer textarea {min-block-size:112px;resize:vertical}
+.pa-choice-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pa-confirm {display:grid;gap:10px;padding:12px;border:1px solid var(--accent-border);border-radius:14px;background:var(--accent-soft)}
+.pa-history {display:grid;gap:8px}
+.pa-history article {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border:1px solid var(--glass-border);padding:10px 12px;border-radius:14px}
+.pa-history h4 {font-size:13px;font-weight:750;overflow-wrap:anywhere}
+.pa-history small {font-size:11px;color:var(--text-muted)}
+@keyframes pa-enter {from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@media(max-width:740px){.pa-composer-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.pa-dialog[open]{animation:none}.pa-dialog::backdrop{backdrop-filter:none}}

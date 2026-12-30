@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'motion/react';
-import { ArrowLeft, ArrowUp, Copy, Check, ChevronDown, Menu, X } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Copy, Check, ChevronDown, Menu, X, CalendarDays, BookOpen } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
 import { PatoghLogo } from '../components/ui/PatoghLogo';
 import { YaldaHero } from '../components/ui/YaldaHero';
@@ -8,6 +8,7 @@ import { StudioTour } from '../components/landing/StudioTour';
 import { AwardsLink, OneAwards } from '../components/landing/OneAwards';
 import { voteEnd } from '../components/landing/vote';
 import './landing.css';
+import './public-resources.css';
 import { StudioDesk } from '../components/landing/StudioDesk';
 
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -213,9 +214,9 @@ export function LandingPage() {
             <button type="button" onClick={() => go('lp-features')}>
               امکانات
             </button>
-            <button type="button" onClick={() => visitPublic('guide')}>
-              راهنما
-            </button>
+            <a href="/blog">آموزش</a>
+            <a href="/calendar">تقویم</a>
+            <button type="button" onClick={() => visitPublic('guide')}>راهنما</button>
             <button type="button" onClick={() => go('lp-faq')}>
               پرسش‌ها
             </button>
@@ -263,9 +264,9 @@ export function LandingPage() {
               <button type="button" onClick={() => go('lp-features')}>
                 امکانات
               </button>
-              <button type="button" onClick={() => visitPublic('guide')}>
-                راهنما
-              </button>
+              <a href="/blog">آموزش</a>
+              <a href="/calendar">تقویم</a>
+              <button type="button" onClick={() => visitPublic('guide')}>راهنما</button>
               <button type="button" onClick={() => go('lp-faq')}>
                 پرسش‌ها
               </button>
@@ -329,6 +330,19 @@ export function LandingPage() {
           <YaldaHero />
         </div>
 
+        <section className="lp-section lp-resource-strip" aria-label="آموزش و تقویم پاتوق">
+          <div className="lp-resource-box">
+            <span className="lp-resource-symbol" aria-hidden="true"><BookOpen size={25}/></span>
+            <div><p className="lp-eyebrow">مرکز آموزش</p><h2>راه ساده‌ترِ استریم</h2><p>راهنماهای ابزارها و شروع سریع، در یک جای مشخص.</p></div>
+            <a href="/blog" className="lp-text-action">دیدن آموزش‌ها <ArrowLeft size={16}/></a>
+          </div>
+          <div className="lp-resource-box lp-resource-calendar">
+            <span className="lp-resource-symbol" aria-hidden="true"><CalendarDays size={25}/></span>
+            <div><span className="lp-resource-soon">به‌زودی</span><h2>تقویم پخش روی صفحهٔ اصلی</h2><p>نمای ویژهٔ رویدادها و پخش‌ها اینجا تکمیل می‌شود؛ تقویم را از صفحهٔ خودش ببین.</p></div>
+            <a className="lp-text-action" href="/calendar">رفتن به تقویم <ArrowLeft size={16}/></a>
+          </div>
+        </section>
+
         <FaqAccordion />
 
         {/* Compact Closing CTA */}
@@ -367,6 +381,8 @@ export function LandingPage() {
           </button>
 
           <div className="lp-footer-links">
+            <a href="/blog">مرکز آموزش</a>
+            <a href="/calendar">تقویم پخش</a>
             {!hasActiveSession && (
               <button type="button" onClick={() => enterDemoMode('cockpit')}>
                 نسخهٔ نمایشی

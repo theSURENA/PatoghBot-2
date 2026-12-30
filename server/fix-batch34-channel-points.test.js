@@ -146,6 +146,8 @@ test('unverified writes cannot report success or remove a previous action', asyn
   actions.setAction(91001,id,{steps});
   channelPoints._setApiForTest(async (_, opts) => opts.method ? {} : {data:[{id,title:'قدیمی'}]});
   await assert.rejects(channelPoints.updateReward(91001,id,{title:'جدید'}),/تأیید/);
+  // Upstream PATCH may return success while the subsequent GET disagrees.
+  await assert.rejects(channelPoints.updateReward(91001,id,{background_color:'#112233'}),/تأیید/);
   await assert.rejects(channelPoints.deleteReward(91001,id),/تأیید/);
   const saved=actions.getAction(91001,id);
   assert.equal(saved.trigger,'accept');

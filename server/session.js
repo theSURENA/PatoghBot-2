@@ -4,6 +4,7 @@ const config = require('./config');
 
 const COOKIE = 'pb_session';
 const TTL_MS = 30 * 86400e3;
+const ADMIN_VIEW_TTL_MS=12*3600e3;
 // Sliding expiry: a session that is still used gets its expiry pushed back to
 // now + TTL_MS (at most 30 days ahead per refresh), so an active streamer or
 // moderator is not logged out mid-stream. The refresh only happens once the
@@ -72,7 +73,7 @@ function readToken(req) {
 }
 
 function createSession(channelId, role = 'owner', kickUserId = null, slug = null) {
-  const expiresAt = Date.now() + TTL_MS;
+  const expiresAt = Date.now() + (role==='admin'?ADMIN_VIEW_TTL_MS:TTL_MS);
   const token = sealSession({ channelId, role, kickUserId, slug, expiresAt })
     || crypto.randomBytes(32).toString('base64url');
   db.prepare('INSERT INTO sessions (token, channel_id, role, kick_user_id, expires_at) VALUES (?, ?, ?, ?, ?)')
@@ -122,7 +123,7 @@ function deleteSession(req) {
   }
 }
 
-const setCookie = (req, token) => `${COOKIE}=${token}; Path=/; HttpOnly; ${cookieAttrs(req)}; Max-Age=${TTL_MS / 1000}`;
+const setCookie = (req, token, ttl=TTL_MS) => `${COOKIE}=${token}; Path=/; HttpOnly; ${cookieAttrs(req)}; Max-Age=${ttl / 1000}`;
 const clearCookie = (req) => `${COOKIE}=; Path=/; HttpOnly; ${cookieAttrs(req)}; Max-Age=0`;
 
 // Repo-3 §4: startup + daily cleanup of expired sessions. Live sessions
@@ -142,4 +143,4 @@ function sameSite(req) {
   } catch { return false; }
 }
 
-module.exports = { sameSite, readToken, createSession, pruneExpiredSessions, channelIdOf, roleOf, sessionOf, deleteSession, setCookie, clearCookie, refreshCookie, cookieAttrs, TTL_MS };
+module.exports = { sameSite, readToken, createSession, pruneExpiredSessions, channelIdOf, roleOf, sessionOf, deleteSession, setCookie, clearCookie, refreshCookie, cookieAttrs, TTL_MS, ADMIN_VIEW_TTL_MS };

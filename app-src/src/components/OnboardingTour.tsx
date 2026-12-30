@@ -1,6 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { channelPost } from '../api/client';
-import { HelpCircle, X } from 'lucide-react';
+import { HelpCircle, X, Compass, ChevronLeft } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
 import type { AppPage } from '../types/patogh';
 
@@ -42,30 +42,58 @@ const TOUR: { page: AppPage; title: string; body: string }[] = [
 const tourKey = (channel: string) => `patogh:tour:v1:${channel.toLowerCase()}`;
 
 export function SectionHelpButton() {
-  const { page } = usePatogh();
+  const { page, session, setPaletteOpen } = usePatogh();
   const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const restore = useRef(true);
+  const outsideDown = useRef(false);
+  const id=useId();
   const help = SECTION_HELP[page];
-  useEffect(() => { setOpen(false); }, [page]);
+  // The old fixed overlay was a child of the sticky / backdrop-filtered
+  // header and its "viewport" was only the height of the header. A native
+  // modal lives in the top layer, so it cannot be obscured by that header,
+  // sidebar or the mobile dock. It also makes background controls inert.
+  const hide=(focus=true)=>{
+    restore.current=focus;
+    if(dialog.current?.open)dialog.current.close();
+    setOpen(false);
+  };
+  useEffect(() => { hide(false); }, [page]);
   if (!help) return null;
+  const tourAvailable=session.authenticated&&!session.isDemo&&!!session.channel;
+  const show=()=>{
+    const el=dialog.current;
+    if(!el||el.open)return;
+    restore.current=true;
+    el.showModal();setOpen(true);closeButton.current?.focus({preventScroll:true});
+  };
+  const isOutside=(e:React.PointerEvent<HTMLDialogElement>|React.MouseEvent<HTMLDialogElement>)=>{
+    const r=e.currentTarget.getBoundingClientRect();
+    return e.target===e.currentTarget&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);
+  };
   return <>
-    <button type="button" onClick={() => setOpen(true)} aria-label={`راهنمای بخش ${help.title}`}
-      className="glass-btn w-9 h-9 rounded-full flex items-center justify-center shrink-0" title="راهنمای این بخش">
+    <button ref={trigger} type="button" onClick={show} aria-label={`راهنمای بخش ${help.title}`} aria-haspopup="dialog"
+      aria-expanded={open} aria-controls={id} className="glass-btn w-9 h-9 rounded-full flex items-center justify-center shrink-0" title="راهنمای این بخش">
       <HelpCircle className="w-4 h-4" />
     </button>
-    {open && <div className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-3" role="dialog" aria-label={`راهنمای ${help.title}`} onClick={() => setOpen(false)}>
-      <div className="glass-card w-full max-w-md p-5 space-y-3 text-sm leading-7" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between">
-          <h2 className="font-extrabold">راهنمای {help.title}</h2>
-          <button type="button" aria-label="بستن راهنما" onClick={() => setOpen(false)} className="glass-btn w-8 h-8 rounded-full flex items-center justify-center"><X className="w-4 h-4" /></button>
+    <dialog ref={dialog} id={id} className="pb-section-help-dialog" aria-labelledby={id+'-heading'} aria-describedby={id+'-body'} aria-modal="true"
+      onCancel={e=>{e.preventDefault();hide();}}
+      onClose={()=>{if(dialog.current?.open)return;setOpen(false);if(restore.current)trigger.current?.focus({preventScroll:true});}}
+      onPointerDown={e=>{outsideDown.current=isOutside(e);}}
+      onClick={e=>{if(outsideDown.current&&isOutside(e))hide();outsideDown.current=false;}}
+      onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();e.stopPropagation();hide(false);setPaletteOpen(true);}}}>
+      <section className="pb-section-help-body">
+        <div className="pb-section-help-heading"><span className="pb-section-help-icon"><HelpCircle size={23}/></span><div><small>راهنمای بخش</small><h2 id={id+'-heading'}>راهنمای {help.title}</h2></div>
+          <button ref={closeButton} type="button" aria-label="بستن راهنما" onClick={()=>hide()} className="glass-btn pb-section-help-close"><X size={20}/></button>
         </div>
-        <p className="text-[var(--text-secondary)]">{help.body}</p>
-        <ol className="list-decimal pr-5 space-y-1">{help.steps.map((s) => <li key={s}>{s}</li>)}</ol>
-        <button type="button" className="glass-btn rounded-xl px-3 py-2 w-full"
-          onClick={() => { setOpen(false); window.dispatchEvent(new CustomEvent('patogh:start-tour')); }}>
-          شروع تور آشنایی از اول
-        </button>
-      </div>
-    </div>}
+        <p id={id+'-body'} className="pb-section-help-description">{help.body}</p>
+        <ol className="pb-section-help-steps">{help.steps.map((step,i)=><li key={step}><span aria-hidden="true">{(i+1).toLocaleString('fa-IR')}</span><p>{step}</p></li>)}</ol>
+        {tourAvailable ? <button type="button" className="amber-cta pb-section-help-tour" onClick={()=>{hide(false);window.dispatchEvent(new CustomEvent('patogh:start-tour'));}}><Compass size={17}/> شروع تور آشنایی از اول <ChevronLeft size={17}/></button>
+          : <p className="pb-section-help-demo">تور آشنایی پس از ورود به حساب در دسترس است.</p>}
+      </section>
+    </dialog>
   </>;
 }
 

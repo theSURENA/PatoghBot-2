@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Play, Search } from 'lucide-react';
-import { FONT_OPTIONS, ensureFontLoaded } from '../../design-system/fonts';
+import { FONT_OPTIONS, ensureFontLoaded, getFontOption } from '../../design-system/fonts';
 import { SKINS } from '../../design-system/skins';
 import type { AnimationType, PositionAnchor, SkinId } from '../../contract/types';
 import { FA } from '../../i18n/fa';
@@ -105,20 +105,20 @@ export const FontField: React.FC<{
   }, [value]);
 
   return (
-    <FieldShell label={label} helper="فونت انتخاب‌شده به‌صورت تنبل (Lazy) بارگذاری می‌شود">
+    <FieldShell label={label} helper="فقط قلم‌های فارسی نصب‌شده روی سرور نمایش داده می‌شوند.">
       <div className="relative mb-1.5">
         <Search className="w-3.5 h-3.5 text-[#66727F] absolute right-2.5 top-1/2 -translate-y-1/2" />
         <input
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="جستجوی فونت فارسی یا لاتین…"
+          placeholder="جستجوی قلم فارسی…"
           className="w-full rounded-lg bg-[#0B0D10] border border-[#232B36] focus:border-[#B5F23D] focus:outline-none pr-8 pl-3 py-1.5 text-[12.5px] text-[#F2F5F7]"
         />
       </div>
       <div className="max-h-[210px] overflow-y-auto space-y-1 border border-[#232B36] rounded-lg p-1.5 bg-[#0B0D10]">
         {filtered.map((f) => {
-          const active = f.id === value;
+          const active = f.id === getFontOption(value).id;
           return (
             <button
               key={f.id}
@@ -135,7 +135,7 @@ export const FontField: React.FC<{
             >
               <span className="text-[13px] truncate">{f.label}</span>
               <span className={`text-[11px] shrink-0 ${active ? 'text-[#0B0D10]' : 'text-[#66727F]'}`}>
-                {f.category === 'persian' ? 'فارسی' : 'لاتین'}
+                فارسی
               </span>
             </button>
           );

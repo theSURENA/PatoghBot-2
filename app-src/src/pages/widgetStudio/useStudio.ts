@@ -401,7 +401,9 @@ export function useStudio(kind: string) {
         setSaveError('مقدار یکی از تنظیمات معتبر نیست. متن، رنگ و اندازه‌ها را بررسی کنید.');
         return false;
       }
-      const write = await api<{ revision: number }>('/save', { revision: document.revision, config: desired });
+      const changedGoalSource=kind.startsWith('W05')&&desired.options.source!=='دستی'&&desired.options.source!==document.config.options.source;
+      const write = await api<{ revision: number }>('/save', { revision: document.revision, config: desired,
+        ...(changedGoalSource?{goalExpectedTotal:desired.options.baseline}:{}) });
       const read = await api<Snapshot>();
       const advanced=!!read.data?.config && read.data.revision > document.revision;
       const verified=advanced && same(settings(kind,read.data.config),desired) &&

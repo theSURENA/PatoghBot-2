@@ -198,3 +198,5 @@ html.pure-render-mode {
     transition-duration: 120ms !important;
   }
 }
+
+.pb-widget-frame,.pb-widget-frame :is(div,span,bdi,p,strong,time,b) {font-synthesis:none;font-weight:var(--pb-font-weight,700)!important}

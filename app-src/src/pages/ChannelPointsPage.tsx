@@ -8,6 +8,8 @@ import { ActionChainEditor } from '../components/action-chain/ActionChainEditor'
 import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
+import { KickRewardColorPicker } from '../components/KickRewardColorPicker';
+import { KICK_REWARD_DEFAULT_COLOR, normalizeKickRewardColor } from '../utils/kickRewardColor';
 
 const REWARD_ICONS = {
   flame: Flame,
@@ -63,6 +65,9 @@ export function ChannelPointsPage() {
   const [cooldownSec, setCooldownSec] = useState(60);
   const [iconKey, setIconKey] = useState<ChannelPointReward['iconKey']>('sparkles');
   const [desc, setDesc] = useState('');
+  const [backgroundColor, setBackgroundColor] = useState(KICK_REWARD_DEFAULT_COLOR);
+  const [editing, setEditing] = useState(false);
+  const [savingDetails, setSavingDetails] = useState(false);
 
   const selectedReward =
     channelRewards.find((r) => r.id === selectedId) ?? channelRewards[0] ?? null;
@@ -71,6 +76,7 @@ export function ChannelPointsPage() {
   const [editDesc, setEditDesc] = useState('');
   const [editCost, setEditCost] = useState(1000);
   const [editCooldown, setEditCooldown] = useState(60);
+  const [editBackgroundColor, setEditBackgroundColor] = useState('');
   const [editIconKey, setEditIconKey] = useState<ChannelPointReward['iconKey']>('flame');
 
   const selectedIdRef = selectedReward?.id;
@@ -81,10 +87,11 @@ export function ChannelPointsPage() {
     setEditCost(selectedReward.cost);
     setEditCooldown(selectedReward.cooldownSec);
     setEditIconKey(selectedReward.iconKey);
-    // Only on selection change: depending on the whole object reset the
-    // form mid-typing whenever context refreshed the rewards array.
+    setEditBackgroundColor(normalizeKickRewardColor(selectedReward.backgroundColor) ?? '');
+    // Reset on selection/open, not every context refresh; the draft must
+    // not disappear mid-typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedIdRef]);
+  }, [selectedIdRef, editing]);
 
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState<'all'|'enabled'|'disabled'|'locked'>('all');
@@ -93,23 +100,24 @@ export function ChannelPointsPage() {
   const [chainOptions,setChainOptions]=useState<Record<string,{trigger:'arrival'|'accept';gap_ms:number}>>({});
   const options=selectedReward ? chainOptions[selectedReward.id] ?? {trigger:selectedReward.actionTrigger??'arrival',gap_ms:selectedReward.actionGapMs??800} : {trigger:'arrival' as const,gap_ms:800};
   const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState(false);
   useEffect(() => {
     if (!editing) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !uploading) setEditing(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !uploading && !savingDetails) setEditing(false); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editing,uploading]);
+  }, [editing,uploading,savingDetails]);
   const [saving, setSaving] = useState(false);
   const [drafts, setDrafts] = useState<Record<string,ChannelPointReward['steps']>>({});
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    const color = normalizeKickRewardColor(backgroundColor);
+    if (!title.trim() || !color || isModerator) return;
     if (creating) return;
     setCreating(true);
     const id = await addChannelReward({
       title: title.trim(),
       iconKey,
+      backgroundColor: color,
       cost,
       cooldownSec: Math.max(5, cooldownSec),
       enabled: true,
@@ -134,18 +142,25 @@ export function ChannelPointsPage() {
     setEditing(true);
     setTitle('');
     setDesc('');
+    setBackgroundColor(KICK_REWARD_DEFAULT_COLOR);
   };
 
-  const handleSaveSelectedDetails = (e: React.FormEvent) => {
+  const handleSaveSelectedDetails = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedReward || !editTitle.trim()) return;
-    updateChannelReward(selectedReward.id, {
+    if (!selectedReward || !editTitle.trim() || isModerator || selectedReward.canManage === false || savingDetails) return;
+    const color = normalizeKickRewardColor(editBackgroundColor);
+    if (!color && (editBackgroundColor.trim() || normalizeKickRewardColor(selectedReward.backgroundColor))) return;
+    const colorChanged = !!color && color !== normalizeKickRewardColor(selectedReward.backgroundColor);
+    setSavingDetails(true);
+    await updateChannelReward(selectedReward.id, {
       title: editTitle.trim(),
       description: editDesc.trim(),
       cost: Math.max(1, editCost),
       cooldownSec: Math.max(5, editCooldown),
       iconKey: editIconKey,
+      ...(colorChanged ? {backgroundColor: color} : {}),
     });
+    setSavingDetails(false);
   };
 
   const [cloning, setCloning] = useState(false);
@@ -229,7 +244,8 @@ export function ChannelPointsPage() {
                 <IconPicker value={iconKey} onChange={setIconKey} disabled={isModerator} />
               </div>
             </div>
-            <AmberButton type="submit" disabled={isModerator || creating} className="w-full">
+            <KickRewardColorPicker context="ساخت" value={backgroundColor} onChange={setBackgroundColor} disabled={isModerator || creating} title={title} cost={cost}/>
+            <AmberButton type="submit" disabled={isModerator || creating || !normalizeKickRewardColor(backgroundColor)} className="w-full">
               افزودن پاداش جدید
             </AmberButton>
             {isModerator && (
@@ -262,6 +278,10 @@ export function ChannelPointsPage() {
                     <div className="text-xs font-bold text-[var(--text-primary)] truncate">{rw.title}</div>
                     <p className="text-[11px] text-[var(--text-secondary)] truncate">{rw.description}</p>
                   </div>
+                  {normalizeKickRewardColor(rw.backgroundColor) && <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]" title="رنگ تأییدشدهٔ پاداش در Kick">
+                    <span aria-hidden="true" className="w-4 h-4 rounded-md border border-[var(--border-subtle)]" style={{backgroundColor: normalizeKickRewardColor(rw.backgroundColor)!}}/>
+                    <bdi className="font-mono" dir="ltr">{normalizeKickRewardColor(rw.backgroundColor)}</bdi>
+                  </span>}
                   <span className="text-[11px] font-bold text-[var(--accent-ink)] tabular-nums whitespace-nowrap">
                     {formatFaNumber(rw.cost)} پوینت
                   </span>
@@ -293,7 +313,7 @@ export function ChannelPointsPage() {
       {selectedReward && editing && (
         <div className="fixed inset-0 z-50 grid place-items-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm"
           role="dialog" aria-modal="true" aria-label={`ویرایش پاداش ${selectedReward.title}`}
-          onClick={() => {if(!uploading)setEditing(false)}}>
+          onClick={() => {if(!uploading&&!savingDetails)setEditing(false)}}>
         <div className="w-full max-w-6xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl"
           onClick={(e) => e.stopPropagation()}>
         <GlassCard className="space-y-5">
@@ -304,11 +324,11 @@ export function ChannelPointsPage() {
             <div className="pb-card-head">
               <h3><Pencil className="w-4 h-4" />ویرایش مشخصات پاداش «{selectedReward.title}»</h3>
               <span className="inline-flex flex-wrap gap-2">
-              <GlassButton type="button" onClick={() => {if(!uploading)setEditing(false)}}>
+              <GlassButton type="button" onClick={() => {if(!uploading&&!savingDetails)setEditing(false)}}>
                 <X className="w-3.5 h-3.5" /> بستن
               </GlassButton>
               <button
-                type="button" className="pb-btn-danger" disabled={isModerator || selectedReward.canManage === false || saving || uploading}
+                type="button" className="pb-btn-danger" disabled={isModerator || selectedReward.canManage === false || saving || uploading || savingDetails}
                 onClick={() => { if (confirm("این پاداش و زنجیرهٔ آن حذف شود؟")) deleteChannelReward(selectedReward.id); }}
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -323,7 +343,7 @@ export function ChannelPointsPage() {
                 <input
                   type="text"
                   maxLength={50}
-                  disabled={isModerator || selectedReward.canManage === false}
+                  disabled={isModerator || selectedReward.canManage === false || savingDetails}
                   value={editTitle}
                   onChange={(e) => setEditTitle(e.target.value)}
                   className="glass-input w-full min-h-[38px] px-3 py-2"
@@ -334,7 +354,7 @@ export function ChannelPointsPage() {
                 <input
                   type="number"
                   min={1}
-                  disabled={isModerator || selectedReward.canManage === false} value={editCost}
+                  disabled={isModerator || selectedReward.canManage === false || savingDetails} value={editCost}
                   onChange={(e) => setEditCost(Number(e.target.value) || 100)}
                   className="glass-input w-full min-h-[38px] px-3 py-2 tabular-nums"
                 />
@@ -347,13 +367,19 @@ export function ChannelPointsPage() {
               </div>
               <div>
                 <label className="block text-[11px] text-[var(--text-muted)] mb-1">نشان کارت در پاتوق (روی پخش اثری ندارد)</label>
-                <IconPicker value={editIconKey} onChange={(key) => {
+                <IconPicker value={editIconKey} disabled={savingDetails} onChange={(key) => {
                   setEditIconKey(key);
                   if (isModerator || selectedReward.canManage === false) updateChannelReward(selectedReward.id, { iconKey: key });
                 }} />
               </div>
             </div>
 
+            <KickRewardColorPicker context="ویرایش" value={editBackgroundColor} onChange={setEditBackgroundColor}
+              disabled={isModerator || selectedReward.canManage === false || savingDetails}
+              title={editTitle} cost={editCost} allowEmpty={!normalizeKickRewardColor(selectedReward.backgroundColor)}/>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              رنگ تأییدشده از Kick: <bdi dir="ltr" className="font-mono">{normalizeKickRewardColor(selectedReward.backgroundColor) ?? '—'}</bdi>
+            </p>
             {selectedReward.canManage == null && !isModerator && (
               <div className="glass-panel px-3.5 py-3 border border-[var(--border-subtle)] text-xs leading-6 space-y-2">
                 <p>هنوز معلوم نیست Kick اجازه‌ی ویرایش مشخصات این جایزه را به پاتوق می‌دهد یا نه. می‌توانید با همان مشخصات و اکشن‌ها نسخه‌ی پاتوقی بسازید.</p>
@@ -365,7 +391,7 @@ export function ChannelPointsPage() {
             )}
             {selectedReward.canManage === false && (
               <div className="glass-panel px-3.5 py-3 border border-[var(--accent-border)] text-[var(--accent-ink)] text-xs leading-6 font-semibold space-y-2">
-                <p>Kick اجازه‌ی ویرایش، روشن/خاموش‌کردن و حذف این جایزه را به پاتوق نمی‌دهد؛ ورود دوباره این را حل نمی‌کند. نام و هزینه را در داشبورد Kick تغییر دهید، یا نسخه‌ی پاتوقی‌اش را با همین مشخصات و اکشن‌ها بسازید. زنجیره‌ی اکشن و نشان کارت در پاتوق همچنان قابل ویرایش است.</p>
+                <p>Kick اجازه‌ی ویرایش، روشن/خاموش‌کردن و حذف این جایزه را به پاتوق نمی‌دهد؛ ورود دوباره این را حل نمی‌کند. نام، هزینه و رنگ را در داشبورد Kick تغییر دهید، یا نسخه‌ی پاتوقی‌اش را با همین مشخصات و اکشن‌ها بسازید. زنجیره‌ی اکشن و نشان کارت در پاتوق همچنان قابل ویرایش است.</p>
                 {!isModerator && (
                   <GlassButton type="button" disabled={cloning} onClick={handleCloneExternal}>
                     <CopyPlus className="w-3.5 h-3.5" />
@@ -379,15 +405,15 @@ export function ChannelPointsPage() {
               <input
                 type="text"
                 maxLength={200}
-                disabled={isModerator || selectedReward.canManage === false}
+                disabled={isModerator || selectedReward.canManage === false || savingDetails}
                 value={editDesc}
                 onChange={(e) => setEditDesc(e.target.value)}
                 aria-label="توضیح پاداش" placeholder="توضیح پاداش"
                 className="glass-input flex-1 min-w-0 min-h-[38px] px-3 py-2 text-xs"
               />
-              <AmberButton type="submit" disabled={selectedReward.canManage === false || isModerator} className="shrink-0">
+              <AmberButton type="submit" disabled={selectedReward.canManage === false || isModerator || savingDetails || (!normalizeKickRewardColor(editBackgroundColor) && (!!editBackgroundColor.trim() || !!normalizeKickRewardColor(selectedReward.backgroundColor)))} aria-busy={savingDetails} className="shrink-0">
                 <Check className="w-3.5 h-3.5" />
-                ذخیره مشخصات ریوارد
+                {savingDetails ? 'در حال تأیید از Kick…' : 'ذخیره مشخصات ریوارد'}
               </AmberButton>
             </div>
           </form>
@@ -429,7 +455,7 @@ export function ChannelPointsPage() {
             </fieldset>
           </div>
           <div className="flex justify-end">
-            <GlassButton type="button" onClick={() => {if(!uploading)setEditing(false)}}>بستن پنجره</GlassButton>
+            <GlassButton type="button" onClick={() => {if(!uploading&&!savingDetails)setEditing(false)}}>بستن پنجره</GlassButton>
           </div>
         </GlassCard>
         </div>

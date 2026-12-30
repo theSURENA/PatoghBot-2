@@ -9,3 +9,16 @@ data
 # fun.json is shipped content, not runtime data
 !server/data/
 !server/data/fun.json
+# Never ship backups or temporary recovery plaintext
+**/*.pbk
+**/*.pbk.verified.json
+**/.pb-create-*
+**/.pb-rehearsal-*
+**/*.db.bak*
+**/*.db.backup*
+**/*.sqlite
+**/*.sqlite3
+**/*.sqlite-wal
+**/*.sqlite-shm
+**/*.sqlite3-wal
+**/*.sqlite3-shm

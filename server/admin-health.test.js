@@ -96,13 +96,16 @@ test('GET /admin/api/health returns resources, version, backup, services', async
   assert.ok(r.version.node.startsWith('v'));
   assert.equal(r.backup.name, 'test.db.bak');
   assert.ok(body.database.size_bytes > 0);
+  assert.equal(fs.statSync(process.env.DB_PATH).mode & 0o777, 0o600);
   const keys = body.services.map((s) => s.key);
   for (const k of ['database', 'kick_chat', 'telegram', 'donofa', 'directory', 'support', 'backup']) {
     assert.ok(keys.includes(k), `service ${k}`);
   }
   const backupSvc = body.services.find((s) => s.key === 'backup');
-  assert.equal(backupSvc.ok, true);
-  assert.ok(backupSvc.last_success_at > 0);
+  assert.equal(r.backup.verified, false);
+  assert.equal(r.backup.state, 'legacy_unverified');
+  assert.equal(backupSvc.ok, false);
+  assert.equal(backupSvc.last_success_at, null);
   for (const svc of body.services) assert.ok(svc.label && typeof svc.ok === 'boolean');
 });
 
@@ -150,9 +153,7 @@ test('TOTP setup returns otpauth for browser QR; enable + login gate work', asyn
   assert.equal(enableRes.status, 200);
   assert.equal(enabled.recovery_codes.length, 8);
 
-  const status = await adminGet('/totp/status');
-  assert.equal(status.body.enabled, true);
-  assert.ok(status.body.enabled_at > 0);
+  assert.equal((await adminGet('/totp/status')).status,403);
 
   // Login without the second factor is refused with totp_required…
   const noCode = await fetch(`${base}/admin/api/login`, {
@@ -161,12 +162,51 @@ test('TOTP setup returns otpauth for browser QR; enable + login gate work', asyn
   });
   assert.equal(noCode.status, 401);
   assert.equal((await noCode.json()).error, 'totp_required');
-  // …and succeeds with a fresh code.
+  // …and succeeds with a fresh code. Capture the exact code so a wall-clock
+  // step boundary cannot turn a replay test into a different valid code.
+  const enrolledAt=Date.now();
+  const enrollmentCode=totp.code(setup.secret,enrolledAt);
   const withCode = await fetch(`${base}/admin/api/login`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ admin_key: process.env.ADMIN_KEY, totp_code: totp.code(setup.secret) }),
+    body: JSON.stringify({ admin_key: process.env.ADMIN_KEY, totp_code: enrollmentCode, remember_device:true }),
   });
   assert.equal(withCode.status, 200);
+  const signed=(await withCode.json()).token;
+  const cookie=withCode.headers.get('set-cookie').split(';')[0];
+  assert.match(withCode.headers.get('set-cookie'),/HttpOnly/);
+  assert.match(withCode.headers.get('set-cookie'),/Secure/);
+  const status=await fetch(`${base}/admin/api/totp/status`,{headers:{authorization:`Bearer ${signed}`}});
+  const state=await status.json();
+  assert.equal(state.enabled,true);assert.equal(state.trusted_devices,1);
+  const again=await fetch(`${base}/admin/api/login`,{method:'POST',headers:{'content-type':'application/json',cookie},body:JSON.stringify({admin_key:process.env.ADMIN_KEY})});
+  assert.equal(again.status,200);
+  const otherToken=(await again.json()).token;
+  const replay=await fetch(`${base}/admin/api/login`,{method:'POST',headers:{'content-type':'application/json',cookie},body:JSON.stringify({totp_code:enrollmentCode})});
+  assert.equal(replay.status,401);
+  // A valid adjacent rolling code may authenticate only the trusted browser.
+  const fresh=totp.code(setup.secret,enrolledAt+30000);
+  const noDevice=await fetch(`${base}/admin/api/login`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({totp_code:fresh})});
+  assert.equal(noDevice.status,403);
+  const codeOnly=await fetch(`${base}/admin/api/login`,{method:'POST',headers:{'content-type':'application/json',cookie},body:JSON.stringify({totp_code:fresh})});
+  assert.equal(codeOnly.status,200);
+  const token=(await codeOnly.json()).token;
+  const auth={authorization:`Bearer ${token}`,'content-type':'application/json'};
+  const logout=await fetch(`${base}/admin/api/logout`,{method:'POST',headers:auth,body:'{}'});
+  assert.equal(logout.status,200);
+  assert.equal((await fetch(`${base}/admin/api/overview`,{headers:auth})).status,403);
+  const raw=await fetch(`${base}/admin/api/overview`,{headers});
+  assert.equal(raw.status,403);
+  // Operational read-only connector remains usable.
+  assert.equal((await adminGet('/logs')).status,200);
+  const viewAs=session.createSession(8001,'admin');
+  const ownerCookie=session.createSession(8001,'owner');
+  assert.ok(db.prepare('SELECT 1 FROM sessions WHERE token=?').get(viewAs));
+  const forget=await fetch(`${base}/admin/api/totp/forget-devices`,{method:'POST',headers:{authorization:`Bearer ${signed}`,'content-type':'application/json'},body:'{}'});
+  assert.equal(forget.status,200);
+  assert.equal(db.prepare('SELECT 1 FROM sessions WHERE token=?').get(viewAs),undefined);
+  assert.ok(db.prepare('SELECT 1 FROM sessions WHERE token=?').get(ownerCookie));
+  assert.equal((await fetch(`${base}/admin/api/overview`,{headers:{authorization:`Bearer ${otherToken}`}})).status,403);
+  assert.equal((await fetch(`${base}/admin/api/login`,{method:'POST',headers:{'content-type':'application/json',cookie},body:JSON.stringify({admin_key:process.env.ADMIN_KEY})})).status,401);
 });
 
 test('GET /api/mod-code reports verified flag for the polling UI', async () => {

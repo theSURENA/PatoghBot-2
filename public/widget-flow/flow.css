@@ -153,3 +153,72 @@ main[data-measuring=true] #card #copy .chat-line{
   transform:none!important;translate:none!important;rotate:none!important;scale:none!important
 }
 main[data-chat-flow]:not([data-chat-flow=""]) #card #copy .chat-line:not([data-arrived]){animation:none}
+
+/* Manual layouts — no changes to any theme's automatic/default flow. */
+main:is([data-chat-flow=stack],[data-chat-flow=tiles],[data-chat-flow=splitcard]) #card #copy .visual:not(:empty){
+  min-width:0;max-width:100%;gap:var(--chat-gap,.48em);direction:inherit;
+}
+main:is([data-chat-flow=stack],[data-chat-flow=tiles],[data-chat-flow=splitcard]) #card #copy .visual .entry.chat-line{
+  margin:0;direction:inherit;unicode-bidi:isolate;clip-path:none;mask:none;transform:none;overflow-wrap:anywhere;
+}
+main:is([data-chat-flow=stack],[data-chat-flow=tiles],[data-chat-flow=splitcard]) #card #copy .entry .chat-message{
+  display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;unicode-bidi:isolate;
+}
+main:is([data-chat-flow=stack],[data-chat-flow=tiles],[data-chat-flow=splitcard]) #card #copy .entry br{display:none}
+/* Same capsule material and silhouette as the horizontal strip; vertical queue. */
+main[data-chat-flow=stack] #card #copy .visual:not(:empty){display:flex;flex-direction:column;align-items:stretch}
+main[data-chat-flow=stack] #card #copy .visual .entry.chat-line{
+  flex:0 0 auto;width:100%;padding:.3em .9em;
+  border-radius:1.3em;background:linear-gradient(115deg,var(--light-ink),var(--paper) 48%);border:1px solid var(--edge-ink)
+}
+/* Mosaic, explicitly two columns except on narrow configured dimensions. */
+main[data-chat-flow=tiles] #card #copy .visual:not(:empty){
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;
+}
+main[data-chat-flow=tiles][data-flow-compact=true] #card #copy .visual:not(:empty){grid-template-columns:minmax(0,1fr)}
+main[data-chat-flow=tiles] #card #copy .visual .entry.chat-line{
+  width:100%;padding:.52em .65em;border-radius:.55em;border:1px solid var(--edge-ink);
+  background:linear-gradient(135deg,var(--light-ink),var(--paper) 54%);
+}
+main[data-chat-flow=tiles] #card #copy .entry .chat-message{margin-block-start:.16em}
+main[data-chat-flow=tiles] #card #copy .visual .entry[data-special]{border-start-start-radius:.15em;border-block-start:2px solid var(--second,var(--accent))}
+/* Editorial split: real metadata container, message text separately isolated. */
+main[data-chat-flow=splitcard] #card #copy .visual:not(:empty){display:flex;flex-direction:column}
+main[data-chat-flow=splitcard] #card #copy .visual .entry.chat-line{
+  display:grid;grid-template-columns:minmax(0,32%) minmax(0,1fr);gap:.55em;
+  align-items:center;width:100%;padding:.46em .7em;
+  border-radius:.35em;border:1px solid var(--edge-ink);background:var(--paper);
+}
+main[data-chat-flow=splitcard] #card #copy .entry .chat-meta{
+  display:flex;flex-wrap:wrap;align-items:center;align-content:center;gap:.14em .3em;min-width:0;
+  padding-inline-end:.5em;border-inline-end:1px solid var(--edge-ink);overflow-wrap:anywhere;
+}
+main[data-chat-flow=splitcard] #card #copy .entry .chat-message{grid-column:2}
+main[data-chat-flow=splitcard] #card #copy .entry[data-meta=false]{grid-template-columns:minmax(0,1fr)}
+main[data-chat-flow=splitcard] #card #copy .entry[data-meta=false] .chat-message{grid-column:1}
+main[data-chat-flow=splitcard][data-flow-compact=true] #card #copy .entry.chat-line{grid-template-columns:minmax(0,1fr);gap:.18em}
+main[data-chat-flow=splitcard][data-flow-compact=true] #card #copy .entry .chat-meta{border-inline-end:0;padding-inline-end:0;border-block-end:1px solid var(--edge-ink);padding-block-end:.2em}
+main[data-chat-flow=splitcard][data-flow-compact=true] #card #copy .entry .chat-message{grid-column:1}
+main:is([data-chat-flow=stack],[data-chat-flow=tiles],[data-chat-flow=splitcard])[data-plain=true] #card #copy .visual .entry.chat-line {
+  background:transparent;box-shadow:none;border:0;padding:.06em .25em;
+}
+main[data-chat-flow=splitcard][data-plain=true] #card #copy .entry .chat-meta{border:0}
+main[data-motion=stack]{--entry:flow-stack;--stack-start:2.2em}
+main[data-motion=stack][data-newest-first=true]{--stack-start:-2.2em}
+main[data-motion=tiles]{--entry:flow-tile}
+main[data-motion=splitcard]{--entry:flow-split;--split-start:1.25em}
+main[data-motion=splitcard][data-flow-direction=ltr]{--split-start:-1.25em}
+@keyframes flow-stack {from{opacity:0;transform:translateY(var(--stack-start))}}
+@keyframes flow-tile {from{opacity:0;transform:translateY(.6em) scale(.96)}}
+@keyframes flow-split {from{opacity:0;transform:translateX(var(--split-start))}}
+/* Horizontal capsules follow the explicit layout direction; keep the
+   existing RTL geometry as the default. The fade is always at the old end. */
+main[data-chat-flow=strip][data-flow-direction=ltr] #card #copy .visual:not(:empty){
+  direction:ltr;mask-image:linear-gradient(270deg,#000 94%,transparent)
+}
+main[data-chat-flow=strip][data-flow-direction=ltr][data-newest-first=true] #card #copy .visual{
+  mask-image:linear-gradient(90deg,#000 94%,transparent)
+}
+main[data-chat-flow=strip][data-flow-direction=ltr] #card #copy .entry.chat-line{direction:ltr}
+main[data-motion=strip][data-flow-direction=ltr]{--start:3em}
+main[data-motion=strip][data-flow-direction=ltr][data-newest-first=true]{--start:-3em}

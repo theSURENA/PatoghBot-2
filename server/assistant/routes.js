@@ -88,8 +88,14 @@ function create(c, b) {
       'زمان برنامه باید در یک سال آینده باشد.',
     );
   const e = {};
-  if (['calendar', 'collab'].includes(k))
+  if (['calendar', 'collab'].includes(k)) {
     check(due && b.confirm === true && canShare(c), 'انتشار عمومی را تأیید کن.');
+    e.eventType = k === 'collab' ? 'collaboration' : (b.eventType || 'stream');
+    check(['stream','competition','shared','special','collaboration'].includes(e.eventType), 'نوع رویداد معتبر نیست.');
+    e.game = clean(str(b.game || '', 70));
+    e.language = clean(str(b.language || '', 30));
+    e.style = clean(str(b.style || '', 60));
+  }
   if (k === 'cue') {
     check(['reminder', 'scene', 'queue', 'title', 'flow', 'raffle'].includes(b.action));
     e.action = b.action;
@@ -258,13 +264,13 @@ async function action(req) {
       return change(c, id, 'done', { ...r.extra, end: now, stats });
     }
     case 'remind': {
-      check(
-        get(
-          "SELECT id FROM assistant_cards WHERE id=? AND kind IN ('calendar','collab') AND status='open' AND due>?",
-          id,
-          now,
-        ),
+      const event = get(
+        "SELECT channel FROM assistant_cards WHERE id=? AND kind IN ('calendar','collab') AND status='open' AND due>?",
+        id, now,
       );
+      // A remembered or guessed ID must not revive a now-private event.
+      // Its existing reminder can always be removed by the subscribing channel.
+      if (b.on) check(event && canShare(event.channel), 'این برنامه در تقویم عمومی در دسترس نیست.');
       if (b.on) check(require('../telegram').chatOf(c), 'ابتدا تلگرام را به این کانال وصل کن.');
       if (b.on) run('INSERT OR IGNORE INTO assistant_reminders VALUES(?,?)', c, id);
       else run('DELETE FROM assistant_reminders WHERE channel=? AND card=?', c, id);
@@ -309,6 +315,7 @@ async function action(req) {
   }
 }
 function routes(api, wrap, audit) {
+  require('./story').routes(api, wrap);
   api.use('/assistant', (req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     allowed(req);

@@ -369,6 +369,7 @@ test('Bot OAuth callback rejects a non-bot account and stores nothing', async ()
   assert.equal(cb.status, 302);
   const loc = cb.headers.get('location');
   assert.match(loc, /^\/[a-zA-Z0-9_-]{20,96}\?auth=failed&failure=[a-f0-9]{32}$/);
+  assert.equal(new URL(loc,'https://patoghbot.ir').pathname,require('./management-entry').entryPath());
   const failureId = new URL(`http://127.0.0.1${loc}`).searchParams.get('failure');
   const failureRes = await fetch(`${base}/auth/kick/failure/${failureId}`);
   assert.equal(failureRes.status, 200);
@@ -424,7 +425,8 @@ test('Bot OAuth start without an admin ticket is refused (streamers cannot conne
   });
   assert.equal(res.status, 302);
   const loc = res.headers.get('location');
-  assert.match(loc, /^\/[a-zA-Z0-9_-]{20,96}\?auth=failed&failure=[a-f0-9]{32}$/);
+  assert.match(loc, /^\/dashboard\.html\?auth=failed&failure=[a-f0-9]{32}$/);
+  assert.notEqual(new URL(loc,'https://patoghbot.ir').pathname,require('./management-entry').entryPath());
   const failureId = new URL(`http://127.0.0.1${loc}`).searchParams.get('failure');
   const failureJson = await (await fetch(`${base}/auth/kick/failure/${failureId}`)).json();
   assert.equal(failureJson.error_code, 'bot_connect_admin_only');
@@ -441,5 +443,5 @@ test('Bot OAuth start without an admin ticket is refused (streamers cannot conne
     headers: { 'x-forwarded-host': 'patoghbot.ir', 'x-forwarded-proto': 'https' },
   });
   const replayLoc = replay.headers.get('location');
-  assert.match(replayLoc, /^\/[a-zA-Z0-9_-]{20,96}\?auth=failed&failure=[a-f0-9]{32}$/);
+  assert.match(replayLoc, /^\/dashboard\.html\?auth=failed&failure=[a-f0-9]{32}$/);
 });

@@ -161,3 +161,6 @@ main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy #sub{font-si
 main[data-kind^=W05][data-simple]:not([data-simple=""]) #card #copy #sub:empty{display:block}
 main[data-kind^=W05][data-simple]:not([data-simple=""])[data-narrow=true] #card #copy:has([data-percent]) strong{padding-left:4em}
 main[data-kind^=W05][data-simple]:not([data-simple=""])[data-narrow=true] #card #copy:has([data-percent]) #sub{padding-left:0}
+main[data-bg-gradient=true][data-kind^=W05][data-plot=rail] #card #copy{background-image:var(--bg-gradient)}
+main[data-bg-gradient=true][data-kind^=W05]:is([data-plot=dial],[data-plot=tank]) #card #copy::before{background-image:var(--bg-gradient)}
+main[data-progress-gradient=true][data-kind^=W05][data-plot=base] #card .meter:not(.ring) .fill{background-image:var(--progress)}

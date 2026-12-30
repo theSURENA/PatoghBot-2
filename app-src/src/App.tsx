@@ -20,12 +20,12 @@ const LandingPage = chunk(() => import('./pages/LandingPage').then(m => ({defaul
 const LoginPage = chunk(() => import('./pages/LoginPage').then(m => ({default:m.LoginPage})));
 const CommandPalette = chunk(() => import('./components/ui/CommandPalette').then(m => ({default:m.CommandPalette})));
 const SupportChatWidget = chunk(() => import('./components/ui/SupportChatWidget').then(m => ({default:m.SupportChatWidget})));
-const DashboardFrame = chunk(() => import('./components/DashboardFrame'));
+const DashboardFrame = chunk(() => Promise.all([import('./components/DashboardFrame'),import('./components/announcements.css')]).then(([m])=>m));
 const SongsPage = chunk(() => Promise.all([import('./pages/SongsPage'), import('./pages/songs.css')]).then(([m])=>m));
 const Automations = chunk(() => Promise.all([import('./pages/automations'), import('./pages/assistant/style.css')]).then(([m])=>m));
 const Raids = chunk(() => import('./pages/StreamTools').then(m => ({default:m.Raids})));
-const PublicPages = chunk(() => import('./pages/PublicPages').then(m => ({ default: m.PublicPages })));
-const LiveCockpitPage = chunk(() => Promise.all([import('./pages/LiveCockpitPage'), import('./components/ui/live-pulse.css')]).then(([m]) => ({ default: m.LiveCockpitPage })));
+const PublicPages = chunk(() => Promise.all([import('./pages/PublicPages'),import('./pages/public-resources.css'),import('./pages/assistant/style.css'),import('./pages/assistant/calendar.css')]).then(([m])=>({default:m.PublicPages})));
+const LiveCockpitPage = chunk(() => Promise.all([import('./pages/LiveCockpitPage'), import('./components/ui/live-pulse.css'),import('./pages/assistant/style.css'),import('./pages/assistant/story.css')]).then(([m]) => ({ default: m.LiveCockpitPage })));
 const DashboardPage = chunk(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
 const ObsPage = chunk(() => import('./pages/obs/Panel'));
 const CommandsPage = chunk(() => import('./pages/CommandsPage').then(m => ({ default: m.CommandsPage })));
@@ -38,14 +38,14 @@ const DonationsPage = chunk(() => import('./pages/DonationsPage').then(m => ({ d
 const WidgetStudioPage = chunk(() => import('./pages/widgetStudio/WidgetStudioPage'));
 const DockBuilder = chunk(() => Promise.all([import('./pages/DockBuilder'), import('./pages/dock.css')]).then(([m]) => ({ default: m.DockBuilder })));
 const ConnectionsPage = chunk(() => import('./pages/ConnectionsPage').then(m => ({ default: m.ConnectionsPage })));
-const Assistant=chunk(()=>Promise.all([import('./pages/assistant/Studio'), import('./pages/assistant/style.css')]).then(([m])=>m));
+const Assistant=chunk(()=>Promise.all([import('./pages/assistant/Studio'), import('./pages/assistant/style.css'),import('./pages/assistant/story.css'),import('./pages/assistant/calendar.css')]).then(([m])=>m));
 const ReportsPage = chunk(() => import('./pages/ReportsPage').then(m => ({ default: m.ReportsPage })));
 const TelegramPage = chunk(() => import('./pages/TelegramPage').then(m => ({ default: m.TelegramPage })));
 const SettingsPage = chunk(() => import('./pages/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const BillingPage = chunk(() => import('./pages/BillingPage').then(m => ({ default: m.BillingPage })));
 const SupportGuidePage = chunk(() => import('./pages/SupportGuidePage').then(m => ({ default: m.SupportGuidePage })));
-const TelegramMiniAppPage = chunk(() => Promise.all([import('./pages/TelegramMiniAppPage'), import('./components/ui/live-pulse.css')]).then(([m])=>({ default: m.TelegramMiniAppPage })));
-const AdminPanelPage = chunk(() => import('./pages/AdminPanelPage').then(m => ({ default: m.AdminPanelPage })));
+const TelegramMiniAppPage = chunk(() => Promise.all([import('./pages/TelegramMiniAppPage'), import('./components/ui/live-pulse.css'),import('./pages/assistant/style.css'),import('./pages/assistant/story.css'),import('./pages/assistant/calendar.css')]).then(([m])=>({ default: m.TelegramMiniAppPage })));
+const AdminPanelPage = chunk(() => Promise.all([import('./pages/AdminPanelPage'),import('./pages/admin-office.css'),import('./components/announcements.css')]).then(([m])=>({default:m.AdminPanelPage})));
 const NotFoundPage = chunk(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 const ObsMonitorDockPage = chunk(() => Promise.all([import('./pages/ObsMonitorDockPage'), import('./pages/dock.css')]).then(([m])=>({ default: m.ObsMonitorDockPage })));
 const RaffleOverlayPage = chunk(() => import('./pages/RaffleOverlayPage').then(m => ({ default: m.RaffleOverlayPage })));
@@ -98,7 +98,7 @@ function AppRouter() {
     hasActiveSession && session.authenticated && !session.isDemo;
   React.useEffect(() => {
     if (!redirectLogin) return;
-    window.history.replaceState(null, '', '/#/dashboard');
+    window.history.replaceState(null, '', '/app/#/dashboard');
     setPage('dashboard');
   }, [redirectLogin, setPage]);
   if (sessionUnavailable && (normalLogin || !isChromeless)) {

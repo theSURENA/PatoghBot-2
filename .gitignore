@@ -11,3 +11,16 @@ dist/
 *.log
 .DS_Store
 coverage/
+# Runtime backup archives, verification receipts and private work areas
+*.pbk
+*.pbk.verified.json
+.pb-create-*/
+.pb-rehearsal-*/
+*.db.bak*
+*.db.backup*
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm

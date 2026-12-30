@@ -1,5 +1,5 @@
 'use strict';
-const { chmodSync } = require('node:fs');
+const { closeSync, openSync, unlinkSync } = require('node:fs');
 const { randomUUID } = require('node:crypto');
 const { installQueue } = require('./widget-queue');
 
@@ -9,9 +9,18 @@ function backup(db, direction) {
   if (db.memory) return;
   const path = db.name + '.widgets-v1-' + direction + '-' + randomUUID() + '.db';
   // A consistent snapshot including pages in the WAL. Fail closed on disk errors.
-  db.prepare('VACUUM INTO ?').run(path);
-  chmodSync(path, 0o600);
-  return path;
+  // VACUUM accepts an empty existing destination. Create it with restrictive
+  // permissions first; unlike chmod-after-write this never exposes a raw
+  // migration snapshot while SQLite is writing it.
+  closeSync(openSync(path, 'wx', 0o600));
+  try {
+    db.prepare('VACUUM INTO ?').run(path);
+    return path;
+  } catch (error) {
+    // This is our newly-created incomplete snapshot, never an older backup.
+    try { unlinkSync(path); } catch { /* original error remains primary */ }
+    throw error;
+  }
 }
 
 function installStats(db) {

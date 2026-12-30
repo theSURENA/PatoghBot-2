@@ -1,8 +1,6 @@
 import {instrumentThemes} from '../widget-gaming/instruments.mjs';
-// Stable ids only. No account data or DOM dependencies in the compatibility contract.
 import { familyOf } from './catalog.mjs';
 
-// The first twenty entries map to the 5 × 4 companion atlas, in reading order.
 export const artworks = [
   ["cherry", "چری‌کت", "W00 W01 W05 W09 W10 W17 W23 W38", "کاوایی", "هدست صورتی و پیام‌های پنجه‌ای", "FFF1E9", "AF184B", "17664B", "pop", "462034", "دخترونه کیوت گربه kawaii cat cute cozy pink"],
   ["luna", "لونا", "W00 W01 W05 W09 W10 W17 W23 W38", "گوتیک", "پروانهٔ شب با آویز کریستالی", "1B1030", "FFDC94", "CFA6FF", "fade", "FFF5E3", "دخترونه پروانه گوتیک بنفش moth goth celestial dark"],

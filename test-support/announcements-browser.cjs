@@ -1,0 +1,80 @@
+const {featureShot}=require('./feature-shots.cjs');
+require('./offline.cjs');
+const test=require('node:test'),assert=require('node:assert/strict'),{once}=require('node:events'),crypto=require('node:crypto');
+const express=require('express'), {chromium}=require('playwright-core'), db=require('../server/db');
+const session=require('../server/session'), {api}=require('../server/routes');
+const store=require('../server/dashboard-announcements');
+
+test('dashboard popup preview and explicit publish, display escaped content, persist closing and revoke', {timeout:50000},async t=>{
+  const old=process.env.ADMIN_KEY,key='fixture-'+crypto.randomUUID();
+  process.env.ADMIN_KEY=key;
+  t.after(()=>{if(old===undefined)delete process.env.ADMIN_KEY;else process.env.ADMIN_KEY=old});
+  const id=39690,slug='fixture-popup-'+id;
+  db.prepare('INSERT INTO channels(id,slug,username,access_token,created_at) VALUES(?,?,?,?,?)').run(id,slug,slug,'fixture',Date.now());
+  require('../server/channels').updateSettings(id,{bot_mod_status:'verified',onboarding_tour_seen_at:Date.now()});
+  const app=express(),entry=require('../server/management-entry');
+  app.use(express.json());app.use('/app',express.static('public/app'));
+  app.get('/',(_,res)=>res.sendFile('public/app/index.html',{root:process.cwd()}));
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/dashboard-announcements')||req.path==='/session')return next();
+    if(req.path==='/me'){
+      const me=session.sessionOf(req);
+      return res.json(me?{authenticated:true,channel:{id,slug},account_connected:true,role:'owner',settings:{bot_mod_status:'verified',onboarding_tour_seen_at:Date.now()}}:{authenticated:false});
+    }
+    res.json({items:[],widgets:[],queue:[],chat:[],counters:{},status:{},enabled:false});
+  },api);
+  entry.mount(app);app.use('/admin',require('../server/admin-routes'));
+  app.use((err,_,res,next)=>res.status(err.httpStatus||500).json({message:err.message}));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const admin=await browser.newPage({viewport:{width:1360,height:850}});
+  admin.setDefaultTimeout(9000);
+  const isolate=async page=>page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await isolate(admin);
+  const auth=await admin.request.post(origin+'/admin/api/login',{data:{admin_key:key}});
+  assert.equal(auth.status(),200);
+  const token=(await auth.json()).token;
+  await admin.addInitScript(token=>sessionStorage.setItem('patogh_admin_token',token),token);
+  await admin.goto(origin+entry.entryPath());
+  await admin.getByRole('tab',{name:'اعلان سراسری',exact:true}).click();
+  const composer=admin.locator('.pa-composer');
+  const title=process.env.PB_FEATURE_SHOTS?'خبر تازه از پاتوق':'اعلان آزمایشی '+crypto.randomUUID().slice(0,8),message=process.env.PB_FEATURE_SHOTS?'ویژگی‌های جدید ویجت و استوری آماده‌اند. از بخش ابزارهای استریم می‌توانید آن‌ها را امتحان کنید.':'<img src=x onerror=alert(1)> فقط متن';
+  await composer.getByLabel('عنوان',{exact:true}).fill(title);
+  await composer.getByLabel('متن پیام',{exact:true}).fill(message);
+  await composer.getByRole('button',{name:'بررسی و آماده‌سازی انتشار'}).click();
+  assert.equal(store.list().filter(a=>a.title===title).length,0);
+  await featureShot(admin,'patogh-admin-announcement');
+  await composer.getByRole('button',{name:'تأیید و انتشار پاپ‌آپ'}).click();
+  await composer.locator('.pa-history').getByText(title,{exact:true}).waitFor();
+  const item=store.list().find(a=>a.title===title);
+  assert.ok(item);
+
+  const dashboard=await browser.newPage({viewport:{width:390,height:800}});
+  dashboard.setDefaultTimeout(12000);await isolate(dashboard);
+  await dashboard.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  await dashboard.goto(origin+'/app/#/commands');
+  await dashboard.bringToFront();
+  const notice=dashboard.getByRole('dialog',{name:title,exact:true});
+  await notice.waitFor();
+  await featureShot(dashboard,'patogh-dashboard-announcement');
+  assert.equal(await notice.locator('img').count(),0);
+  assert.equal(await notice.locator('.pa-copy').innerText(),message);
+  assert.equal(await dashboard.evaluate(()=>document.documentElement.scrollWidth),390);
+  const ack=dashboard.waitForResponse(r=>r.url().includes('/dashboard-announcements/'+item.id+'/dismiss'));
+  await dashboard.keyboard.press('Escape');
+  assert.equal((await ack).status(),200);
+  await notice.waitFor({state:'hidden'});
+  assert.equal(store.list().find(a=>a.id===item.id).dismissed_count,1);
+  const claim=dashboard.waitForResponse(r=>r.url().includes('/dashboard-announcements/claim'));
+  await dashboard.reload();await dashboard.bringToFront();
+  assert.equal((await (await claim).json()).item,null);
+  assert.equal(await notice.count(),0);
+
+  await admin.bringToFront();
+  const history=admin.locator('.pa-history article').filter({hasText:title});
+  await history.getByRole('button',{name:'توقف نمایش'}).click();
+  await history.getByRole('button',{name:'تأیید توقف'}).click();
+  await history.getByText('متوقف شده',{exact:true}).waitFor();
+  assert.ok(store.list().find(a=>a.id===item.id).withdrawn_at);
+});

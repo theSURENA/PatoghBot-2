@@ -36,10 +36,16 @@ function makeEvent(channel, type, key, data = {}, at = Date.now(), prefs = {}) {
     months: Math.trunc(amount) || 1,
   };
   if (type === 'chat' && !prefs.privacy) {
-    const allowed = ['broadcaster','moderator','vip','subscriber','bot','system'];
-    event.actor.badges = allowed.filter(b=>data.badges?.includes(b));
+    const allowed = ['broadcaster','moderator','vip','subscriber','founder','og','verified','staff','sub_gifter','level','bot','system'];
+    const display = Array.isArray(data.displayBadges) ? data.displayBadges : data.badges;
+    event.actor.badges = allowed.filter(b=>display?.includes(b));
     if (Number(data.uid) === Number(channel) && !event.actor.badges.includes('broadcaster'))
       event.actor.badges.push('broadcaster');
+    // Do not trust a raw platform/fixture badge named top_chatter. The live
+    // hook supplies the existing server-computed session leader; backfill
+    // uses one server lookup for the whole reconnect snapshot.
+    if(Number.isSafeInteger(data.topChatterId)&&data.topChatterId>0&&Number(data.uid)===data.topChatterId&&!event.actor.badges.includes('bot'))
+      event.actor.badges.push('top_chatter');
   }
   if (Number.isSafeInteger(data.tier) && data.tier > 0) event.actor.tier = data.tier;
   if (finance) event.amount = { value: amount, currency: 'IRT' };

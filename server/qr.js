@@ -28,16 +28,7 @@ const QR_RETURN_COOKIE = 'pb_qr_return';
 const QR_RETURN_RE = /^\/qr\.html\?code=[A-HJ-NP-Z2-9]{8}$/;
 const clearReturnCookie = `${QR_RETURN_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
 
-function requestOrigin(req) {
-  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
-  if (host) {
-    const xfProto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
-    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
-    const proto = xfProto || (req.secure || (!isLocal && /\.run\.app$/i.test(host)) ? 'https' : (req.protocol || 'http'));
-    return `${proto}://${host}`;
-  }
-  return config.publicUrl;
-}
+const {requestOrigin}=require('./request-origin');
 
 function qrReturnPath(req) {
   const header = req.headers.cookie || '';

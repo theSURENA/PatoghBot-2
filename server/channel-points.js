@@ -49,7 +49,7 @@ function scopeState(channelId) {
 }
 
 const SCOPE_GUIDANCE = 'برای مدیریت چنل‌پوینت‌ها، دسترسی channel:rewards:read و channel:rewards:write باید در پنل توسعه‌دهنده‌ی Kick (Developer Portal) برای اپ فعال شود و بعد استریمر یک‌بار دوباره با حساب Kick وارد شود تا دسترسی تازه گرفته شود.';
-const NOT_OWNED_GUIDANCE = 'Kick اجازه‌ی ویرایش، روشن/خاموش‌کردن و حذف این جایزه را به پاتوق نمی‌دهد؛ ورود دوباره و اسکوپ این مورد را حل نمی‌کند. نام و هزینه را در داشبورد Kick تغییر دهید، یا در پاتوق یک نسخه‌ی تازه با همین مشخصات بسازید و نسخه‌ی قدیمی را در داشبورد Kick خاموش/حذف کنید. زنجیره‌ی اکشن و نشان کارت در پاتوق همچنان قابل ویرایش است.';
+const NOT_OWNED_GUIDANCE = 'Kick اجازه‌ی ویرایش، روشن/خاموش‌کردن و حذف این جایزه را به پاتوق نمی‌دهد؛ ورود دوباره و اسکوپ این مورد را حل نمی‌کند. نام، هزینه و رنگ را در داشبورد Kick تغییر دهید، یا در پاتوق یک نسخه‌ی تازه با همین مشخصات بسازید و نسخه‌ی قدیمی را در داشبورد Kick خاموش/حذف کنید. زنجیره‌ی اکشن و نشان کارت در پاتوق همچنان قابل ویرایش است.';
 
 function manageabilityOf(channelId) {
   const out = {};
@@ -146,8 +146,10 @@ function rewardInput(body, { partial = false } = {}) {
     if (description.length > 200) throw httpError(400, 'توضیح جایزه حداکثر ۲۰۰ حرف می‌تواند باشد');
     out.description = description;
   } else if (!partial) out.description = '';
-  if (b.background_color !== undefined && b.background_color !== null && b.background_color !== '') {
-    const color = String(b.background_color).trim();
+  // Omitting the field preserves Kick's default/existing color. An
+  // explicitly supplied value must be a six-digit hex, never silently ignored.
+  if (b.background_color !== undefined) {
+    const color = typeof b.background_color === 'string' ? b.background_color.trim() : '';
     if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw httpError(400, 'رنگ جایزه باید به شکل #rrggbb باشد');
     out.background_color = color;
   }

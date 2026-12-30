@@ -58,16 +58,7 @@ const tg = express.Router();
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const str = (v, max) => String(v ?? '').trim().slice(0, max);
 const firstParam = (v) => (Array.isArray(v) ? v[0] : v);
-const baseUrl = (req) => {
-  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
-  if (host) {
-    const xfProto = String(req.get('x-forwarded-proto') || '').split(',')[0].trim().toLowerCase();
-    const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
-    const proto = xfProto || (req.secure || (!isLocal && /\.run\.app$/i.test(host)) ? 'https' : (req.protocol || 'http'));
-    return `${proto}://${host}`;
-  }
-  return config.publicUrl;
-};
+const {requestOrigin:baseUrl}=require('./request-origin');
 const SONG_STATUS = ['queued', 'playing', 'done', 'skipped'];
 const COMMAND_NAME = /^[\p{L}\p{N}_]{1,30}$/u;
 const channelLinks = require('./channel-links');
@@ -157,7 +148,8 @@ auth.get('/kick/start', authLimit, (req, res) => {
         failStage: 'before_authorize',
         providerSide: false,
         redirectUri: activeRedirect,
-        returnTo: require('./management-entry').entryPath(),
+        // Do not expose the private management URL to a missing/replayed
+        // bot-connect ticket. Only a verified bot OAuth state may return there.
       });
     }
     scope = config.kick.scopes;
@@ -185,7 +177,7 @@ auth.get('/kick/callback', authLimit, async (req, res) => {
   const activeRedirect = resolvedRedirectUri(req);
   const callbackSummary = {
     query_keys: Object.keys(req.query || {}),
-    state: state || null,
+    has_state: Boolean(state),
     has_code: Boolean(rawCode),
     code_length: String(rawCode || '').length,
     error: rawError ? oauthField(rawError, 160) : null,
@@ -381,12 +373,14 @@ api.use((req,res,next)=>{
   next();
 }, requireChannel, moderatorLimits, (req,res,next)=>{
   if (req.role !== 'owner' || ['GET','HEAD','OPTIONS'].includes(req.method) ||
+    (req.method === 'POST' && /^\/dashboard-announcements\/(?:claim|\d+\/(?:seen|dismiss))$/.test(req.path)) ||
     ['/logout','/connection/verify','/chat/test','/chat/chatroom','/chat/followers','/mod-code','/onboarding/claim'].includes(req.path.toLowerCase().replace(/\/$/,''))) return next();
   const status=getSettings(req.channel.id);
   if ((status.bot_setup_pending || status.bot_mod_status === 'not_mod') && status.bot_mod_status !== 'verified')
     return res.status(403).json({message:'ابتدا دسترسی مدیریت پاتوق‌بات را در چت کانال تأیید کن.'});
   next();
 });
+require('./dashboard-announcements-routes').dashboard(api);
 require('./assistant/routes').routes(api,wrap,auditReq);
 api.use('/widget-studio', require('./widget-studio').studio);
 

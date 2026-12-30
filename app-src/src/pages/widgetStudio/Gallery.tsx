@@ -8,7 +8,8 @@ import { finishesFor, finishes, finishFor } from '../../../../public/widget-engi
 import { loadCustomThemes, readDemoStore, type useStudio } from './useStudio';
 
 import { themeCollections,themeCollection,collectionThemes,recommendedThemes,type ThemeCollection } from './libraryGroups';
-import { flowFor, flows } from '../../../../public/widget-flow/presets.mjs';
+import { flowFor } from '../../../../public/widget-flow/presets.mjs';
+import { flows, themeFlows } from './chatFlowCatalog.mjs';
 
 type Studio = ReturnType<typeof useStudio>;
 export type SampleLook={theme:any;keep:boolean};
@@ -42,47 +43,120 @@ function preferred(kind:string){
 }
 
 // Only mount visible sources. No copied settings, link, actor, custom code or media.
-function Tile({kind,t,active=false,compact=true}:{kind:string;t:any;active?:boolean;compact?:boolean}){
+type PreviewVariant={id:string;label:string;flow?:string;enter?:string};
+const chatKind=(id:string)=>id==='W09'||id==='W38';
+const safeEntries:PreviewVariant[]=[
+  {id:'fade',enter:'fade',label:'محو نرم'},
+  {id:'slide-up',enter:'slide-up',label:'ورود از پایین'},
+  {id:'scale',enter:'scale',label:'بزرگ شدن آرام'},
+  {id:'wipe-left',enter:'wipe-left',label:'باز شدن از کنار'},
+];
+function previewVariants(kind:string,t:any,carousel:boolean):PreviewVariant[]{
+  const base:PreviewVariant={id:'theme',label:'چیدمان خود تم'};
+  if(!carousel)return [base];
+  if(chatKind(kind)){
+    const original=flowFor(t.baseTheme||t.id);
+    base.label=original&&flows[original]?'خود تم · '+flows[original][0]:base.label;
+    // Start with the new horizontal/vertical pair and other clearly
+    // different geometries, then demonstrate the remaining supported flows.
+    const order=['stack','strip','tiles','splitcard','reply','rail','focus','label','code','ticket','clear','comic'];
+    return [base,...order.filter(id=>id!==original).map(id=>({id,label:flows[id][0],flow:id}))];
+  }
+  // The real renderer honors these entry effects on welcome and non-gaming
+  // alert cards. Goal meters and game alerts keep their own event preview.
+  if(kind==='W00'||(kind==='W01'&&!t.gaming&&!String(t.baseTheme||t.id).startsWith('art-game-'))){
+    const original=t.design?.animation?.enter;
+    return [{...base,label:'ورود خود تم'},...safeEntries.filter(v=>v.id!==original)];
+  }
+  return [base];
+}
+
+function Tile({kind,t,active=false,compact=true,carousel=false,previewing=false,variantStep=0,onStop}:{
+  kind:string;t:any;active?:boolean;compact?:boolean;carousel?:boolean;previewing?:boolean;variantStep?:number;onStop?:()=>void
+}){
   const host=useRef<HTMLSpanElement>(null),frame=useRef<HTMLIFrameElement>(null);
-  const [visible,show]=useState(false);
+  const [visible,show]=useState(false),[inView,setInView]=useState(false);
   useEffect(()=>{
+    if(!host.current)return;
+    // Idle samples are loaded only near the viewport. A running sample must
+    // actually be in the viewport (not merely within the preload margin).
     const observer=new IntersectionObserver(([entry])=>show(entry.isIntersecting),{rootMargin:'60px'});
-    observer.observe(host.current!);
-    return ()=>observer.disconnect();
+    const actual=new IntersectionObserver(([entry])=>setInView(entry.isIntersecting&&entry.intersectionRatio>.08),{threshold:[0,.08]});
+    observer.observe(host.current);actual.observe(host.current);
+    return ()=>{observer.disconnect();actual.disconnect()};
   },[]);
-  const [loaded,ready]=useState(false);
-  const chat=kind==='W09'||kind==='W38';
-  const goal=kind.startsWith('W05');
-  const send=(sequence=0)=>{
-    if(!frame.current)return;
-    const c=chooseDesign(kind,settings(kind),t);
-    c.reducedMotion=active?'auto':'on';
-    // Gallery thumbnails show a readable sample viewport; actual editor and comparison keep configured dimensions.
-    if(chat&&compact){c.width=420;c.height=460;c.options.limit=4;}
-    if(kind==='W26'&&t?.key==='derby')Object.assign(c.options,{modeLabel:'نتیجه',left:2,right:1});
-    if(kind==='W06'&&t?.key==='stand')c.options.label='برترین حامیان';
-    if(kind==='W03')c.options.badge=true;
-    if(kind.startsWith('W17')&&active)c.options.trigger='باز شدن منبع';
-    if(kind==='W17c'&&!active)c.options.elapsed=83;
-    if(kind==='W17b')c.options.seconds=5990;
-    if(kind==='W17a'&&!active)c.options.elapsed=18;
-    if(kind==='scene')c.layers=['W00','W05','W17a'].map((id,i)=>({
-      kind:id,name:id,config:chooseDesign(id,settings(id),preferred(id)),x:90+i*550,y:120+i*320,w:680,h:245,locked:false,hidden:false,group:0,
-    }));
-    const test=active&&!goal&&(!chat||sequence>0);
-    const goalPercent=goal&&active?[8,26,48,72,100][sequence]:65;
-    frame.current.contentWindow?.postMessage({kind,config:c,muted:true,eventType:chat?'chat':'donation',test,sequence,goalPercent},location.origin);
-  };
+  const [loaded,ready]=useState(false),[shown,showVariant]=useState(0);
+  const chat=chatKind(kind),goal=kind.startsWith('W05');
+  const variants=previewVariants(kind,t,carousel);
+  const running=active&&inView;
+  useEffect(()=>{if(previewing&&loaded&&!inView)onStop?.()},[previewing,loaded,inView]);
   useEffect(()=>{
     if(!visible){ready(false);return}
     if(!loaded)return;
-    send();
-    if(!active||(!chat&&!goal))return;
-    const timers=[1,2,3,4].map(n=>window.setTimeout(()=>send(n),120+(n-1)*850));
-    return ()=>timers.forEach(id=>window.clearTimeout(id));
-  },[kind,t?.id,active,visible,loaded,compact]);
-  return <span className="wh-canvas" ref={host} data-goal={goal&&t?.group==='ساده'} data-tall={['W09','W38','W06','W07'].includes(kind)}>
-    {visible&&<iframe ref={frame} data-running={active} title={'نمونهٔ '+(t?.nameFa||kind)} tabIndex={-1} aria-hidden="true" src="/widget-engine/?sandbox=demo" onLoad={()=>ready(true)}/>}
+    let alive=true;
+    const timers:number[]=[];
+    const later=(fn:()=>void,ms:number)=>timers.push(window.setTimeout(()=>{if(alive)fn()},ms));
+    function send(variant:PreviewVariant,sequence:number,test:boolean,goalPercent=65){
+      if(!alive||!frame.current)return;
+      const c=chooseDesign(kind,settings(kind),t);
+      c.reducedMotion=running?'auto':'on';
+      // No continuous decorative motion in a catalog thumbnail, including
+      // while the one interactive sample is showing an entrance.
+      c.animation={...c.animation,idle:'none'};
+      c.frame={...c.frame,animated:false};
+      c.texture={...c.texture,animated:false};
+      if(variant.flow){
+        c.layout.chatFlow=variant.flow;
+        if(c.animIn==='none')c.animIn='fade';
+      }
+      if(variant.enter){
+        c.animIn=variant.enter;c.animation.enter=variant.enter;
+      }
+      if(chat&&compact){
+        const layout=variant.flow||flowFor(c.theme);
+        c.width=layout==='strip'?760:layout==='tiles'?600:layout==='splitcard'?560:420;
+        c.height=layout==='strip'?180:layout==='tiles'?380:layout==='splitcard'?400:460;
+        c.options.limit=4;
+      }
+      if(kind==='W26'&&t?.key==='derby')Object.assign(c.options,{modeLabel:'نتیجه',left:2,right:1});
+      if(kind==='W06'&&t?.key==='stand')c.options.label='برترین حامیان';
+      if(kind==='W03')c.options.badge=true;
+      if(kind.startsWith('W17')&&running)c.options.trigger='باز شدن منبع';
+      if(kind==='W17c'&&!running)c.options.elapsed=83;
+      if(kind==='W17b')c.options.seconds=5990;
+      if(kind==='W17a'&&!running)c.options.elapsed=18;
+      if(kind==='scene')c.layers=['W00','W05','W17a'].map((id,i)=>({
+        kind:id,name:id,config:chooseDesign(id,settings(id),preferred(id)),x:90+i*550,y:120+i*320,w:680,h:245,locked:false,hidden:false,group:0,
+      }));
+      // Same isolated renderer and synthetic fixture contract as before.
+      frame.current.contentWindow?.postMessage({kind,config:c,muted:true,eventType:chat?'chat':'donation',test,sequence,goalPercent},location.origin);
+    }
+    const chosen=variantStep%variants.length;
+    if(running&&carousel&&variants.length>1){
+      const phase=(index:number)=>{
+        const v=variants[index];
+        showVariant(index);
+        // Reset the frame before the first new fixture for every layout:
+        // renderer intentionally retains text/geometry on seq>1.
+        send(v,0,false);
+        later(()=>send(v,1,true),100);
+        if(chat)later(()=>send(v,2,true),770);
+        later(()=>{if(index+1<variants.length)phase(index+1);else onStop?.()},chat?1800:2200);
+      };
+      phase(0);
+    }else{
+      const v=variants[chosen];showVariant(chosen);
+      send(v,0,running&&!chat&&!goal,running&&goal?8:65);
+      if(running&&(chat||goal))for(const n of [1,2,3,4])later(()=>send(v,n,chat,goal?[8,26,48,72,100][n]:65),120+(n-1)*850);
+      if(running&&onStop)later(onStop,4500);
+    }
+    return ()=>{alive=false;timers.forEach(id=>window.clearTimeout(id))};
+  },[kind,t?.id,running,visible,loaded,compact,carousel,variantStep]);
+  const variant=variants[shown]||variants[0];
+  return <span className="wh-canvas" ref={host} data-goal={goal&&t?.group==='ساده'} data-tall={['W09','W38','W06','W07'].includes(kind)}
+    data-carousel={carousel&&variants.length>1} data-variant={variant.id}>
+    {visible&&<iframe ref={frame} data-running={running} title={'نمونهٔ '+(t?.nameFa||kind)} tabIndex={-1} aria-hidden="true" src="/widget-engine/?sandbox=demo" onLoad={()=>ready(true)}/>}
+    {carousel&&variants.length>1&&<span className="wh-variant-label"><span>{variant.label}</span><bdi dir="ltr">{digits(shown+1)} / {digits(variants.length)}</bdi></span>}
   </span>;
 }
 
@@ -94,33 +168,74 @@ function Backdrop({value,set}){
 function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
   const chat=kind==='W09'||kind==='W38',goal=kind.startsWith('W05');
   const [flow,layout]=useState(''),[pins,pin]=useState<any[]>([]),[view,compare]=useState(false);
-  const [hover,point]=useState(''),[replay,again]=useState(0);
+  const [replay,again]=useState(0);
+  type Preview={id:string;mode:'hover'|'focus'|'manual'|'static'|'';step:number};
+  const emptyPreview:Preview={id:'',mode:'',step:0};
+  const [preview,setPreview]=useState<Preview>(emptyPreview);
+  const activeRef=useRef<Preview>(emptyPreview);
+  const waiting=useRef<{id:string;mode:'hover'|'focus';timer:number}|null>(null);
+  const lastScroll=useRef(0);
+  const [reduced,setReduced]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
   const sheet=useRef<HTMLDialogElement>(null);
-  const hoverTime=useRef<number>(0);
-  const over=(id:string)=>{
-    window.clearTimeout(hoverTime.current);
-    if(!id){point('');return}
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-    hoverTime.current=window.setTimeout(()=>point(id),230);
+  const activate=(next:Preview)=>{activeRef.current=next;setPreview(next)};
+  const stop=(id='')=>{
+    if(waiting.current&&(!id||waiting.current.id===id)){window.clearTimeout(waiting.current.timer);waiting.current=null}
+    if(activeRef.current.id&&(!id||activeRef.current.id===id))activate(emptyPreview);
   };
-  useEffect(()=>()=>window.clearTimeout(hoverTime.current),[]);
+  const over=(id:string,mode:'hover'|'focus')=>{
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches||mode==='hover'&&Date.now()-lastScroll.current<260)return;
+    if(activeRef.current.id===id&&activeRef.current.mode==='manual')return;
+    if(activeRef.current.id===id||waiting.current?.id===id)return;
+    stop();
+    waiting.current={id,mode,timer:window.setTimeout(()=>{
+      waiting.current=null;
+      if(!document.hidden)activate({id,mode,step:0});
+    },180)};
+  };
+  const manual=(id:string,steps:number)=>{
+    const previous=activeRef.current;
+    stop();
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches&&steps>1){
+      activate({id,mode:'static',step:((previous.id===id&&previous.mode==='static'?previous.step:0)+1)%steps});
+    }else if(previous.id!==id||previous.mode!=='manual')activate({id,mode:'manual',step:0});
+  };
+  useEffect(()=>{
+    const media=matchMedia('(prefers-reduced-motion: reduce)');
+    const change=()=>{setReduced(media.matches);stop()};
+    const hide=()=>{if(document.hidden)stop()};
+    const blur=()=>stop();
+    // Scrolling under a stationary pointer must not start new card previews.
+    const scroll=()=>{
+      lastScroll.current=Date.now();
+      // A touch/keyboard play button can receive a click while the browser is
+      // still delivering the scroll that brought it into view. Only passive
+      // mouse previews cancel on any scroll. Explicit previews are stopped by
+      // the tile's actual visibility observer once their canvas leaves view.
+      if(activeRef.current.mode==='hover')stop(activeRef.current.id);
+      if(waiting.current?.mode==='hover')stop(waiting.current.id);
+    };
+    window.addEventListener('scroll',scroll,{capture:true,passive:true});
+    media.addEventListener('change',change);document.addEventListener('visibilitychange',hide);window.addEventListener('blur',blur);
+    return ()=>{
+      if(waiting.current)window.clearTimeout(waiting.current.timer);
+      media.removeEventListener('change',change);document.removeEventListener('visibilitychange',hide);window.removeEventListener('blur',blur);window.removeEventListener('scroll',scroll,true);
+    };
+  },[]);
   const groupOf=(t:any)=>chat?flows[flowFor(t.id)]:null;
   const togglePin=(t:any)=>pin(list=>list.some(v=>v.id===t.id)?list.filter(v=>v.id!==t.id):[...list.slice(-1),t]);
 
   const [collection,setCollection]=useState<ThemeCollection>('recommended'),[style,setStyle]=useState(''),[motion,setMotion]=useState(''),[query,search]=useState('');
   const [bg,setBg]=useState('neutral'),[count,limit]=useState(12),[keep,preserve]=useState(false);
-  const [playing,play]=useState('');
   const base=collectionThemes(kind,themes,collection,!!query.trim()||!!motion||!!flow||!!style);
   const styles=Array.from(new Set<string>(base.map(t=>t.group).filter(Boolean)));
   const list=base.filter(t=>(!flow||flowFor(t.id)===flow)&&(!style||t.group===style)&&(!motion||t.motion===motion)&&
     norm([t.nameFa,t.id,t.descriptionFa,t.group,...(groupOf(t)||[]),...(t.tags||[])].join(' ')).includes(norm(query)));
   const clear=()=>{search('');setMotion('');layout('');setStyle('')};
-  useEffect(()=>{limit(12);play('')},[collection,style,motion,query,flow]);
-  useEffect(()=>{if(playing){const timer=setTimeout(()=>play(''),4500);return ()=>clearTimeout(timer)}},[playing]);
+  useEffect(()=>{limit(12);stop()},[kind,collection,style,motion,query,flow]);
   return <section className="wh-browser wh-library" data-bg={bg}>
     <header className="wh-library-heading">
       <div className="wh-library-title"><button className="pb-icon-btn" title="بازگشت" aria-label="بازگشت" onClick={back}><ArrowRight/></button>
-      <div><small>کتابخانهٔ ویجت‌ها / {category(kind)}</small><h2>{names[kind]||registry.get(kind).title}</h2><p>تمی انتخاب کن و تمام جزئیاتش را در استودیو شخصی‌سازی کن.</p></div></div>
+      <div><small>کتابخانهٔ ویجت‌ها / {category(kind)}</small><h2>{names[kind]||registry.get(kind).title}</h2><p>تمی انتخاب کن و تمام جزئیاتش را در استودیو شخصی‌سازی کن.</p>{chat&&<p className="wh-preview-hint">روی تم بمان یا دکمهٔ نمونه را بزن تا چیدمان‌ها و ورود پیام‌ها را با همان ظاهر ببینی. {reduced?'با هر بار زدن دکمه، نمونهٔ ثابت بعدی را می‌بینی.':'انتخاب تم، چیدمان اصلی آن را باز می‌کند.'}</p>}</div></div>
       {edit&&<button className="ws-button" onClick={edit}><SlidersHorizontal/>باز کردن تنظیمات فعلی</button>}
     </header>
     <div className="wh-library-toolbar">
@@ -130,7 +245,7 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
         <div className="wh-filter-panel">
           <label>زیرسبک<select aria-label="زیرسبک" value={style} onChange={e=>setStyle(e.target.value)}><option value="">همه</option>{styles.map(g=><option key={g}>{g}</option>)}</select></label>
           {chat&&<label>مدل ورود پیام<select aria-label="مدل ورود پیام" value={flow} onChange={e=>layout(e.target.value)}>
-            <option value="">همهٔ مدل‌ها</option>{Object.entries(flows).map(([k,v])=><option key={k} value={k}>{String(v[0])}</option>)}</select></label>}
+            <option value="">همهٔ مدل‌ها</option>{Object.entries(themeFlows).map(([k,v])=><option key={k} value={k}>{String(v[0])}</option>)}</select></label>}
           <label>میزان حرکت<select aria-label="میزان حرکت" value={motion} onChange={e=>setMotion(e.target.value)}>
             <option value="">همهٔ حرکت‌ها</option><option value="quiet">کم‌حرکت</option><option value="soft">نرم</option><option value="bold">پرانرژی</option></select></label>
           <button type="button" className="ws-link" onClick={clear}>پاک کردن فیلترها</button>
@@ -150,7 +265,7 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
     {pins.length>0&&<div className="wh-pins" role="group" aria-label="مقایسهٔ طرح‌ها">
       {pins.map(t=><button key={t.id} onClick={()=>togglePin(t)}>{t.nameFa} ×</button>)}
       {pins.length===1?<small>یک طرح دیگر برای مقایسه انتخاب کن</small>:
-      <button className="ws-button" onClick={()=>{compare(true);sheet.current?.showModal()}}><Columns2/>دیدن کنار هم</button>}
+      <button className="ws-button" onClick={()=>{stop();compare(true);sheet.current?.showModal()}}><Columns2/>دیدن کنار هم</button>}
     </div>}
     <dialog className="wh-modal wh-duo" aria-label="مقایسهٔ دو تم" ref={sheet} onClose={()=>compare(false)}>
       {view&&<>
@@ -164,19 +279,26 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
       </>}
     </dialog>
     <div className="wh-grid wh-theme-grid">
-      {list.slice(0,count).map(t=><article key={t.id} data-selected={current===t.id}
-        onMouseEnter={()=>over(t.id)} onMouseLeave={()=>over('')}>
-        <button className="wh-card" data-theme={t.id} onFocus={e=>{if(e.target.matches(':focus-visible'))over(t.id)}} onBlur={()=>over('')} aria-pressed={current===t.id} onClick={()=>onChoose({theme:t,keep})}>
-          <Tile kind={kind} t={t} active={!view&&(playing||hover)===t.id}/>
-          <span className="wh-caption"><span className="wh-theme-title"><strong>{t.nameFa}</strong><span>{t.group}</span></span><small>{groupOf(t)?.join(' · ')||t.descriptionFa||t.group}</small><span className="wh-choose">{current===t.id?'تم فعلی':'انتخاب تم'} <ChevronLeft size={14}/></span></span>
-        </button>
-        <div className="wh-theme-actions">
-          <small>پیش‌نمایش و مقایسه</small>
-          <button className="wh-tool-icon" aria-label={'مقایسهٔ '+t.nameFa} title="افزودن به مقایسه" aria-pressed={pins.some(v=>v.id===t.id)} onClick={()=>togglePin(t)}><Columns2/></button>
-          <button className="wh-tool-icon" aria-label={'پخش نمونهٔ '+t.nameFa} title="پخش نمونه" aria-pressed={playing===t.id} onClick={()=>{over('');play(playing===t.id?'':t.id)}}>{playing===t.id?<Square/>:<Play/>}</button>
-        </div>
-        {t.isCustom&&remove&&<button className="ws-link" onClick={()=>remove(t.id)}>حذف تم شخصی</button>}
-      </article>)}
+      {list.slice(0,count).map(t=>{
+        const variants=previewVariants(kind,t,true);
+        const selected=!view&&preview.id===t.id,active=selected&&preview.mode!=='static';
+        return <article key={t.id} data-selected={current===t.id} data-previewing={selected}
+          onPointerEnter={e=>{if(e.pointerType==='mouse')over(t.id,'hover')}}
+          onPointerMove={e=>{if(e.pointerType==='mouse')over(t.id,'hover')}}
+          onPointerLeave={e=>{if(e.pointerType==='mouse')stop(t.id)}}
+          onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))stop(t.id)}}>
+          <button className="wh-card" data-theme={t.id} onFocus={e=>{if(e.target.matches(':focus-visible'))over(t.id,'focus')}} aria-pressed={current===t.id} onClick={()=>{stop();onChoose({theme:t,keep})}}>
+            <Tile kind={kind} t={t} carousel active={active} previewing={selected} variantStep={selected?preview.step:0} onStop={()=>stop(t.id)}/>
+            <span className="wh-caption"><span className="wh-theme-title"><strong>{t.nameFa}</strong><span>{t.group}</span></span><small>{groupOf(t)?.join(' · ')||t.descriptionFa||t.group}</small><span className="wh-choose">{current===t.id?'تم فعلی':'انتخاب تم'} <ChevronLeft size={14}/></span></span>
+          </button>
+          <div className="wh-theme-actions">
+            <small>{variants.length>1?'حالت‌های نمونه · '+digits(variants.length):'پیش‌نمایش و مقایسه'}</small>
+            <button className="wh-tool-icon" aria-label={'مقایسهٔ '+t.nameFa} title="افزودن به مقایسه" aria-pressed={pins.some(v=>v.id===t.id)} onClick={()=>togglePin(t)}><Columns2/></button>
+            <button className="wh-tool-icon" aria-label={'پخش نمونهٔ '+t.nameFa} title={reduced&&variants.length>1?'نمونهٔ ثابت بعدی':selected&&preview.mode==='manual'?'توقف نمونه':'پخش حالت‌های نمونه'} aria-pressed={selected&&preview.mode==='manual'} onClick={()=>manual(t.id,variants.length)}>{selected&&preview.mode==='manual'?<Square/>:<Play/>}</button>
+          </div>
+          {t.isCustom&&remove&&<button className="ws-link" onClick={()=>{stop(t.id);remove(t.id)}}>حذف تم شخصی</button>}
+        </article>
+      })}
     </div>
     {!list.length&&<p className="wh-empty" role="status">تمی با این مشخصات پیدا نشد. <button className="ws-link" onClick={()=>{clear();setCollection('all')}}>نمایش همهٔ تم‌ها</button></p>}
     {count<list.length&&<button className="ws-button wh-more" onClick={()=>limit(list.length)}>نمایش همه ({digits(list.length)})</button>}

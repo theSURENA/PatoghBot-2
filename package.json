@@ -15,6 +15,10 @@
     "release:check": "node scripts/release.js",
     "release:build": "node scripts/release.js --write",
     "release:prune": "node scripts/prune-release-assets.js",
+    "backup:create": "node scripts/backup.js create",
+    "backup:rehearse": "node scripts/backup.js rehearse",
+    "backup:extract": "node scripts/backup.js extract",
+    "backup:retention": "node scripts/backup.js retention-plan",
     "build:app": "npm --prefix app-src run build",
     "lint:app": "tsc --noEmit -p app-src/tsconfig.json",
     "dev:app": "npm --prefix app-src run dev"

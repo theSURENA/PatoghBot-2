@@ -1,0 +1,21 @@
+# EXAMPLE ONLY. Review paths, service user, and private environment before install.
+[Unit]
+Description=PatoghBot encrypted backup and recovery verification
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=patoghbot
+Group=patoghbot
+WorkingDirectory=/opt/patoghbot
+EnvironmentFile=/etc/patoghbot/backup.env
+ExecStart=/usr/bin/node /opt/patoghbot/scripts/backup.js create
+UMask=0077
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/patoghbot
+# Backup WAL snapshot may need access to SQLite sidecar paths. Customize
+# ReadWritePaths to the actual private DB, media and backup directories.
+TimeoutStartSec=30min

@@ -20,16 +20,24 @@
         </div>
       </div>
 
-      <form id="loginForm" class="adm-gate-form" autocomplete="off">
-        <label class="adm-label" for="adminKeyInput">کلید مالک (ADMIN_KEY)</label>
-        <input id="adminKeyInput" class="adm-input ltr" type="password" name="admin_key" placeholder="کلید محرمانه مالک را وارد کنید" required autocomplete="current-password">
+      <form id="loginForm" class="adm-gate-form" method="post" action="/admin/api/login" autocomplete="off">
+        <label class="adm-label" for="adminLoginMethod">روش ورود</label>
+        <select id="adminLoginMethod" class="adm-input">
+          <option value="password">رمز مدیریت</option>
+          <option value="authenticator">Authenticator (دستگاه تأییدشده)</option>
+          <option value="enroll">تأیید دستگاه جدید</option>
+        </select>
+        <div id="adminKeyField">
+          <label class="adm-label" for="adminKeyInput">کلید مالک (ADMIN_KEY)</label>
+          <input id="adminKeyInput" class="adm-input ltr" type="password" name="admin_key" placeholder="کلید محرمانه مالک را وارد کنید" required autocomplete="current-password">
+        </div>
         <div id="totpField" hidden>
           <label class="adm-label" for="totpInput">کد Google Authenticator یا کد بازیابی</label>
           <input id="totpInput" class="adm-input ltr" type="text" name="totp_code" inputmode="numeric" autocomplete="one-time-code" placeholder="کد ۶ رقمی">
         </div>
         <div id="gateNotice" class="adm-alert ok" role="status" hidden></div>
         <div id="gateError" class="adm-alert bad" role="alert" hidden>دسترسی نداری</div>
-        <button id="loginSubmitBtn" class="btn primary full" type="submit">ورود به پنل مالک</button>
+        <button id="loginSubmitBtn" class="btn primary full" type="submit" disabled>ورود به پنل مالک</button>
       </form>
       <p class="adm-gate-note">نشست مدیریت فقط در حافظه موقت این صفحه نگهداری می‌شود و تمام عملیات ثبت می‌گردد.</p>
     </section>

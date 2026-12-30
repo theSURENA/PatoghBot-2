@@ -7,6 +7,7 @@
 @font-face {
   font-family: Vazirmatn;
   src: url(/fonts/Vazirmatn-Regular.woff2) format('woff2');
+  font-weight: 400;
   font-display: swap;
 }
 * {
@@ -106,15 +107,35 @@ strong {
 #custom {
   height: 2em;
 }
-b {
-  position: absolute;
+#test-label {
+  position: fixed;
   top: 5px;
   left: 8px;
+  z-index: 10;
+  pointer-events: none;
   background: #ffcd72;
   color: #1e1424;
-  font: 700 14px/1.6 sans-serif;
+  font: 700 14px/1.6 Dastkhat, sans-serif;
+  min-height: 22px;
+  min-width: 42px;
+  text-align: center;
   padding: 0 7px;
   border-radius: 5px;
+}
+#demo-label {
+  position: fixed;
+  top: 6px;
+  left: 6px;
+  z-index: 10;
+  background: #211624;
+  color: #ffcd72;
+  border: 1px solid #ffcd7270;
+  font: 700 10px/1.45 Dastkhat, sans-serif;
+  min-height: 15px;
+  text-align: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  pointer-events: none;
 }
 aside {
   position: absolute;
@@ -742,3 +763,7 @@ main[data-chat-flow=""][data-game=""][data-badge-color] #copy .chat-role {color:
 main[data-chat-flow=""][data-game=""][data-plain=true] #copy .entry.chat-line {
   background:none;box-shadow:none;border:0;clip-path:none;padding:.1em;
 }
+main[data-progress-gradient=true] .meter:not(.ring) .fill{background-image:var(--progress)}
+main[data-progress-gradient=true] .meter.ring{background-image:conic-gradient(from var(--ring-angle),var(--ring-from) 0%,var(--ring-mid) calc(var(--pct) * .5),var(--ring-to) var(--pct),#8884 0)}
+
+main #copy, main #copy :is(strong,#sub,.entry,.chat-author,.chat-message,.chat-time,.activity-main,.time-face,.fill) {font-synthesis:none;font-weight:var(--font-weight,700)!important}

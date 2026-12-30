@@ -9,7 +9,7 @@ import {
 } from '../../../../public/widget-engine/registry.mjs';
 
 export { digits, formatDateTime, contrastRatio, isHexColor } from '../../../../public/widget-engine/format.mjs';
-export { FONTS, FONT_GROUPS, cssFontStack, ensureFont } from '../../../../public/widget-engine/fonts.mjs';
+export { FONTS, FONT_GROUPS, cssFontStack, ensureFont, getFontDef, fontWeight } from '../../../../public/widget-engine/fonts.mjs';
 export {
   STYLE_FAMILIES,
   PATTERNS,
@@ -51,10 +51,13 @@ export type DesignColors = {
   glow: string;
 };
 
+export { gradientCss, validGradient } from '../../../../public/widget-engine/registry.mjs';
+
 export type GradientConfig = {
   enabled: boolean;
   angle: number;
   from: string;
+  middle?: string | null;
   to: string;
 };
 
@@ -115,6 +118,8 @@ export type LayoutConfig = {
   hideLinks?: boolean;
   hideBot?: boolean;
   roles?: boolean;
+  showTopChatter?: boolean;
+  badgeMode?: 'text'|'icon'|'both';
   timestamps?: boolean;
   direction?:'rtl'|'ltr';
   hideAuthor?: boolean;

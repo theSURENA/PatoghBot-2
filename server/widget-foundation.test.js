@@ -19,11 +19,13 @@ test('migration backs up WAL state, is idempotent and rolls back without touchin
     "CREATE TABLE channels(id INTEGER PRIMARY KEY); INSERT INTO channels VALUES(1); CREATE TABLE widget_instances(name TEXT); INSERT INTO widget_instances VALUES('پیام')",
   );
   const before = migrate(db);
+  assert.equal(fs.statSync(before).mode & 0o777, 0o600);
   assert.equal(migrate(db), undefined);
   db.prepare(
     "INSERT INTO widget_sources(id,channel_id,kind,revision,config,updated_at) VALUES(?,1,'W00',1,'{}',0)",
   ).run('sample');
   const after = rollback(db);
+  assert.equal(fs.statSync(after).mode & 0o777, 0o600);
   const old = new Database(before, { readonly: true });
   const archived = new Database(after, { readonly: true });
   try {

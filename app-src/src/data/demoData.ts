@@ -517,6 +517,7 @@ export const DEMO_VIEWER_QUEUE: ViewerQueueItem[] = [
 export const DEMO_CHANNEL_POINTS: ChannelPointReward[] = [
   {
     id: 'cp-1',
+    backgroundColor: '#F59E0B',
     title: 'انفجار کهربایی روی صحنه',
     iconKey: 'flame',
     cost: 1200,
@@ -572,6 +573,7 @@ export const DEMO_CHANNEL_POINTS: ChannelPointReward[] = [
   },
   {
     id: 'cp-2',
+    backgroundColor: '#8250DF',
     title: 'خواندن پیام با TTS فارسی',
     iconKey: 'mic',
     cost: 2000,
@@ -605,6 +607,7 @@ export const DEMO_CHANNEL_POINTS: ChannelPointReward[] = [
   },
   {
     id: 'cp-3',
+    backgroundColor: '#16A3D9',
     title: 'آهنگ درخواستی ویژه',
     iconKey: 'music',
     cost: 800,

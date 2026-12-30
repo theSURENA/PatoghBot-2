@@ -24,10 +24,13 @@ import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard } from '../components/ui/GlassPrimitives';
 import { PublicChrome } from '../components/ui/PublicChrome';
 
-import {Calendar} from './assistant/Planner';
+import {Calendar} from './assistant/CalendarBoard';
+import { PublicBlog } from './PublicBlog';
+import './landing.css';
 const PUBLIC_TABS: Array<{ id: PublicTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'pricing', label: 'تعرفه‌ها', icon: Crown },
   { id: 'calendar', label:'تقویم پخش',icon:Activity },
+  { id: 'blog', label:'مرکز آموزش',icon:BookOpen },
   { id: 'guide', label: 'راهنما و قالب‌ها', icon: BookOpen },
   { id: 'docs', label: 'مستندات', icon: Code2 },
   { id: 'leaderboard', label: 'لیدربورد', icon: Trophy },
@@ -127,16 +130,18 @@ export function PublicPages() {
       <div className="public-layout">
         <nav className="public-sections" aria-label="بخش‌های عمومی">
           {PUBLIC_TABS.map(({id,icon:Icon,label})=>(
-            <button key={id} onClick={()=>setPublicTab(id)} aria-current={publicTab===id?'page':undefined}>
+            id==='calendar'||id==='blog' ? <a key={id} href={'/'+id} aria-current={publicTab===id?'page':undefined}><Icon className="size-[18px]"/>{label}</a>
+            : <button key={id} onClick={()=>setPublicTab(id)} aria-current={publicTab===id?'page':undefined}>
               <Icon className="size-[18px]"/>{label}
             </button>
           ))}
         </nav>
-        <select aria-label="بخش‌های عمومی" className="public-select" value={publicTab} onChange={(e)=>setPublicTab(e.target.value as PublicTab)}>
+        <select aria-label="بخش‌های عمومی" className="public-select" value={publicTab} onChange={(e)=>{const v=e.target.value as PublicTab;if(v==='calendar'||v==='blog') location.assign('/'+v);else setPublicTab(v)}}>
           {PUBLIC_TABS.map(({id,label})=><option key={id} value={id}>{label}</option>)}
         </select>
         <div className="public-sheet" key={publicTab}>
         {publicTab==='calendar'&&<Calendar/>}
+        {publicTab==='blog'&&<PublicBlog/>}
         {/* PRICING (ONLY Free and Pro — Pro highlighted, price = به‌زودی) */}
         {publicTab === 'pricing' && (
           <div className="space-y-8">

@@ -1,7 +1,7 @@
 // رندرر زنده ویجت‌ها داخل sandbox iframe با پشتیبانی کامل از تم، اسکین، قاب، بافت، ذرات و مدل‌های چیدمان
 
 import { digits, hexToRgba, isHexColor, seededRandom } from '../../../../../public/widget-engine/format.mjs';
-import { cssFontStack, ensureFont } from '../../../../../public/widget-engine/fonts.mjs';
+import { cssFontStack, ensureFont, fontWeight } from '../../../../../public/widget-engine/fonts.mjs';
 import { PARTICLE_TEXTURES } from './decor.mjs';
 import { normalizeModel } from './models.mjs';
 import { theme as defaultTheme, getTheme } from './themes.mjs';
@@ -384,7 +384,7 @@ export function renderWidget(target, payload = {}) {
     cfg.reducedMotion === 'on' ||
     (cfg.reducedMotion !== 'off' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  ensureFont(cfg.font, document);
+  ensureFont(cfg.font, document, cfg.typography?.weight);
   applyCustomCss(cfg.customCss);
 
   clearNode(target);
@@ -425,7 +425,7 @@ export function renderWidget(target, payload = {}) {
   setVar('--w-glow', pal.glow);
   setVar('--w-shadow', pal.shadow);
   setVar('--w-title-size', `${cfg.textSize || 18}px`);
-  setVar('--w-weight', cfg.typography?.weight || 700);
+  setVar('--w-weight', fontWeight(cfg.font,cfg.typography?.weight));
   setVar('--w-line-height', cfg.typography?.lineHeight || 1.5);
   setVar('--w-align', cfg.typography?.align || 'start');
   setVar('--w-transform', cfg.typography?.transform || 'none');

@@ -16,6 +16,8 @@ export function setupFlow(stage,kind,c){
   const chat=kind==='W09'||kind==='W38';
   const flow=chat?flowFor(c.theme,c.layout.chatFlow||(c.layout.model&&!c.theme.startsWith('art-')?'original':'')):'';
   stage.dataset.chatFlow=flow;
+  stage.dataset.flowDirection=c.layout.direction==='ltr'?'ltr':'rtl';
+  stage.dataset.flowCompact=String(c.width<Math.max(300,11*c.textSize));
   const key=c.theme.replace(/^(art-|studio-)/,'');
   stage.dataset.motion=chat&&c.layout.chatFlow!=='original' ? flow||(Object.hasOwn(byTheme,key)?byTheme[key]:'clear') : '';
   stage.style.setProperty('--beat',Math.max(145,Math.min(700,(c.layout.intensity==='cinematic'?550:385)/c.animSpeed))+'ms');
@@ -52,7 +54,7 @@ export function beginFlow(stage,event,reduced){
     }
     for(const [row,x,y] of moved){
       row.shiftEffect=row.animate([{translate:x+'px '+y+'px'},{translate:'0px 0px'}],
-        {duration:mode==='strip'?335:195,easing:'cubic-bezier(.2,.7,.25,1)'});
+        {duration:['strip','stack'].includes(mode)?335:195,easing:'cubic-bezier(.2,.7,.25,1)'});
     }
   };
 }

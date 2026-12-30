@@ -166,3 +166,34 @@ test('guardian, privacy and clips are channel scoped', () => {
   assert.equal(s.read(a.id).state.focus, null);
   assert.equal(s.clean('آزمایش ۰۱۲۳۴۵۶۷۸۹').trim(), 'آزمایش [شماره]');
 });
+
+test('calendar visibility rechecks removed public eligibility and denies new reminders for hidden programs',async()=>{
+  const a=setup(), b=setup();
+  const post=await a.act({op:'add',kind:'calendar',title:'unpublished-after-change',due:Date.now()+900000,confirm:true});
+  s.save(a.id,{availability:'همکاری'},0);
+  assert.ok(s.publicBoard().items.some(row=>row.id===post.id));
+  const directory=require('./streamer-directory');
+  const saved=directory.isExcluded;
+  const ownSlug='demo_'+a.id;
+  directory.isExcluded=(slug)=>slug===ownSlug||saved(slug);
+  try {
+    assert.ok(!s.publicBoard().items.some(row=>row.id===post.id));
+    assert.ok(!s.publicBoard().profiles.some(row=>row.slug===ownSlug));
+    await assert.rejects(b.act({op:'remind',id:post.id,on:true}),/تقویم عمومی/);
+    await b.act({op:'remind',id:post.id,on:false});
+    assert.equal(s.card(a.id,post.id).status,'open','hide does not delete or mutate the stored record');
+  } finally {directory.isExcluded=saved;}
+});
+
+test('calendar event kinds and consented searchable metadata survive save; unrecognised types fail',async()=>{
+  const a=setup();
+  const due=Date.now()+900000;
+  const card=await a.act({op:'add',kind:'calendar',title:'مسابقهٔ آزمایشی',eventType:'competition',game:'بازی آزمایشی',language:'فارسی',style:'رقابتی',due,confirm:true});
+  const row=s.publicBoard().items.find(x=>x.id===card.id);
+  assert.equal(row.eventType,'competition');
+  assert.deepEqual([row.game,row.language,row.style],['بازی آزمایشی','فارسی','رقابتی']);
+  assert.ok(!('extra' in row));
+  await assert.rejects(a.act({op:'add',kind:'calendar',title:'نوع نامعتبر',eventType:'unknown',due,confirm:true}));
+  const legacy=s.add(a.id,'calendar','رویداد سابق',due);
+  assert.equal(s.publicBoard().items.find(x=>x.id===legacy).eventType,'stream');
+});

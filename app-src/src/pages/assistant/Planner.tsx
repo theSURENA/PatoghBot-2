@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { requestApi } from '../../api/client';
+import { Calendar } from './CalendarBoard';
+export { Calendar } from './CalendarBoard';
 import { Panel, Row, date, fa, download, clock } from './shared';
 const names = {
   promise: 'قول و یادآوری',
@@ -20,72 +21,6 @@ const actions = {
   raffle: 'شروع قرعه‌کشی',
   queue: 'باز کردن صف بازی',
 };
-export function Calendar({ d, send }: any) {
-  const [board, update] = useState<any>(),
-    [error, fail] = useState(''),
-    [search, filter] = useState('');
-  useEffect(() => {
-    if (!d)
-      requestApi<any>('/api/calendar').then((r) =>
-        r.ok ? update(r.data) : fail(r.error || 'برنامه دریافت نشد.'),
-      );
-  }, []);
-  const data = d?.board || board;
-  if (!data?.profiles || !data?.items) return <p>{error || 'در حال دریافت تقویم…'}</p>;
-  const matches = (x) => Object.values(x).join(' ').toLowerCase().includes(search.trim().toLowerCase());
-  return (
-    <div dir="rtl" className="assistant">
-      <Panel title="تقویم پخش‌های فارسی">
-        <p>زمان‌ها به وقت تهران هستند. برنامه‌ها را خود استریمرها منتشر می‌کنند.</p>
-        <input
-          placeholder="جستجوی بازی، زبان یا کانال"
-          value={search}
-          onChange={(e) => filter(e.target.value)}
-        />
-        {!data.items.filter(matches).length && <p>برنامه‌ای پیدا نشد.</p>}
-        {data.items.filter(matches).map((x) => {
-          const on = d?.reminders?.includes(x.id);
-          return (
-            <Row key={x.id} title={x.title} detail={date(x.due) + ' · ' + names[x.kind]}>
-              <a
-                className="as-link"
-                target="_blank"
-                rel="noreferrer"
-                href={'https://kick.com/' + encodeURIComponent(x.slug)}
-              >
-                <bdi>{x.slug}</bdi>
-              </a>
-              {send && (
-                <button onClick={() => send({ op: 'remind', id: x.id, on: !on })}>
-                  {on ? 'لغو یادآوری' : 'یادآوری تلگرام'}
-                </button>
-              )}
-            </Row>
-          );
-        })}
-      </Panel>
-      <Panel title="پیدا کردن هم‌تیمی">
-        {!data.profiles.filter(matches).length && <p>در حال حاضر کسی آمادگی خود را ثبت نکرده است.</p>}
-        {data.profiles.filter(matches).map((x) => (
-          <Row
-            key={x.slug}
-            title={<bdi>{x.slug}</bdi>}
-            detail={[x.availability, x.mood, x.language].filter(Boolean).join(' · ')}
-          >
-            <a
-              className="as-link"
-              rel="noreferrer"
-              target="_blank"
-              href={'https://kick.com/' + encodeURIComponent(x.slug)}
-            >
-              دیدن کانال
-            </a>
-          </Row>
-        ))}
-      </Panel>
-    </div>
-  );
-}
 function Form({ kinds, d, send }: any) {
   const [kind, pick] = useState(kinds[0]),
     [action, select] = useState('reminder'),
@@ -131,6 +66,17 @@ function Form({ kinds, d, send }: any) {
           required
           maxLength={140}
         />
+        {pub&&<>
+          {kind==='calendar'&&<label>نوع رویداد عمومی
+            <select name="eventType">
+              <option value="stream">استریم عادی</option><option value="competition">مسابقه</option>
+              <option value="shared">رویداد مشترک</option><option value="special">پخش مناسبتی</option>
+            </select>
+          </label>}
+          <input name="game" maxLength={70} placeholder="بازی یا موضوع (اختیاری)" aria-label="بازی یا موضوع برنامه"/>
+          <input name="language" maxLength={30} placeholder="زبان پخش (اختیاری)" aria-label="زبان برنامه"/>
+          <input name="style" maxLength={60} placeholder="سبک پخش (اختیاری)" aria-label="سبک برنامه"/>
+        </>}
         {kind !== 'profile' && (
           <label>
             زمان به وقت تهران {pub ? '' : '· اختیاری'}
@@ -197,7 +143,7 @@ function Form({ kinds, d, send }: any) {
         {pub && (
           <label className="as-toggle">
             <input required type="checkbox" name="confirm" />
-            نام کانال و این برنامه در دسترس عموم باشد
+            نام کانال، عنوان و جزئیات این برنامه در دسترس عموم باشد
           </label>
         )}
         <button className="as-primary">{pub ? 'انتشار برنامه' : 'افزودن'}</button>
@@ -281,9 +227,7 @@ export function Planner({ d, send, network = false }: any) {
             </Row>
           ))}
         </Panel>
-        {network ? (
-          <Calendar {...{ d, send }} />
-        ) : (
+        {!network && (
           <Panel title="آخرین فعالیت‌ها">
             {!d.history.length && <p>موارد بسته‌شده اینجا دیده می‌شوند.</p>}
             {d.history.map((x) => (
@@ -342,7 +286,7 @@ export function Planner({ d, send, network = false }: any) {
               در تنظیمات، وضعیت همکاری و سبک پخش را انتخاب کن. با ثبت برنامه، نام کانال و توضیحاتت برای همه
               نمایش داده می‌شود.
             </p>
-            <a className="as-link" href="/#/public?tab=calendar" target="_blank" rel="noreferrer">
+            <a className="as-link" href="/calendar" target="_blank" rel="noreferrer">
               باز کردن تقویم عمومی
             </a>
           </Panel>
@@ -355,6 +299,7 @@ export function Planner({ d, send, network = false }: any) {
           </Panel>
         )}
       </div>
+      {network && <div className="calendar-full"><Calendar {...{d,send}}/></div>}
     </div>
   );
 }

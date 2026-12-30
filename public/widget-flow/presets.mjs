@@ -1,15 +1,5 @@
 // Display choices are independent of palette, chat moderation and OBS source dimensions.
-export const flows = {
-  reply:['گفت‌وگو','حباب از دو طرف'],
-  rail:['خط زمان','رشد شاخه از نقطهٔ اتصال'],
-  strip:['افقی','ورود از کنار و عقب رفتن صف'],
-  code:['کنسول','نمایان شدن واژه‌ها از راست'],
-  focus:['پیام آخر','تمرکز روی تازه‌ترین پیام'],
-  comic:['کمیک','فرود ضربه‌ای و جهش کوتاه'],
-  label:['برچسب','اول نام، بعد متن'],
-  clear:['بدون قاب','محو نرم روی تصویر'],
-  ticket:['برگه','باز شدن از لبهٔ بالا'],
-};
+// Keep automatic theme mappings unchanged; studio-only layouts are explicit.
 const families={
   reply:'post duel abyss spirit bloom orbit kawaii-pastel pastel-cloud',
   rail:'beacon zone rune rank tide neon-purple cyber-owl',
@@ -24,7 +14,7 @@ const families={
 const byKey=Object.fromEntries(Object.entries(families).flatMap(([flow,keys])=>keys.split(' ').map(k=>[k,flow])));
 export function flowFor(theme,choice){
   if(choice==='original')return '';
-  if(Object.hasOwn(flows,choice))return choice;
+  if(Object.hasOwn(families,choice)||['stack','tiles','splitcard'].includes(choice))return choice;
   return byKey[String(theme).replace(/^(art-game-|art-|studio-)/,'')]||'';
 }
 export const simpleBars = {

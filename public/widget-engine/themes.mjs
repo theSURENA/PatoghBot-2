@@ -1,4 +1,3 @@
-// Original palettes. All patterns are local CSS or geometric primitives.
 const rows = [
   ['مینیمال', '0B0B0C', '4C8DFF', 'DFE4EB', 2, 180, 'line'],
   ['نئون', '0A0614', 'A020F0', '22E0D0', 12, 200, 'scan'],

@@ -21,6 +21,7 @@ const intervalMs = 500;
 let queue;
 const { accepts, alerts, familyOf, playbackRule } = require('../public/widget-engine/catalog.mjs');
 const { bus, makeEvent } = require('./widget-events');
+const { sampleForWidget } = require('../public/widget-samples/fixtures.mjs');
 const aggregate = new Set(['W05', 'W08', 'W17', 'W21', 'W22', 'W35']);
 const queued = new Set(['W01', 'W02', 'W04']);
 const windows = new Map();
@@ -188,10 +189,11 @@ function recentChat(row, config) {
   const rows=db.prepare(`SELECT id,username,sender_id,content,badges,created_at FROM chat_messages
     WHERE channel_id=? AND widget_chat_public=1 AND deleted=0 AND flagged=0 AND created_at>=?
     ORDER BY created_at DESC,rowid DESC LIMIT 100`).all(row.channel_id,since);
+  const topChatterId=require('./bot').topChatterOf(row.channel_id);
   return rows.map(r=>{
     let badges=[];
     try{badges=JSON.parse(r.badges||'[]').map(b=>String(typeof b==='string'?b:b?.type||''));}catch{}
-    return makeEvent(row.channel_id,'chat',r.id,{uid:r.sender_id,name:r.username,message:r.content,badges},r.created_at,prefs);
+    return makeEvent(row.channel_id,'chat',r.id,{uid:r.sender_id,name:r.username,message:r.content,badges,topChatterId},r.created_at,prefs);
   }).filter(event=>event && accepts(row.kind,config,event)).slice(0,30).map(event=>filtered(config,event));
 }
 function duration(kind, config, event) {
@@ -552,6 +554,15 @@ studio.post('/:kind/save', (req, res) => {
   const previous = JSON.parse(row.config);
   const patch = Object.fromEntries(Object.entries(config).filter(([k, v]) => !isDeepStrictEqual(previous[k], v)));
   db.transaction(() => {
+    // A draft can outlive incoming events from the old source. New clients
+    // supply the baseline they saw; reject a stale switch instead of mixing
+    // incompatible units or modifying a config behind the readback check.
+    if (row.kind.startsWith('W05') && previous.options?.source!==config.options.source &&
+        config.options.source!=='دستی' && Object.hasOwn(req.body,'goalExpectedTotal')) {
+      if (!Number.isSafeInteger(req.body.goalExpectedTotal) || req.body.goalExpectedTotal!==config.options.baseline ||
+          req.body.goalExpectedTotal!==total(row.id))
+        throw httpError(409,'در زمان ویرایش مقدار منبع قبلی تغییر کرده است. در زبانهٔ داده، شروع دوبارهٔ هدف را انتخاب و مجدداً ذخیره کنید.');
+    }
     if (row.kind === 'scene') {
       const create = db.prepare(
         'INSERT INTO widget_sources(id,channel_id,kind,config,revision,updated_at) VALUES(?,?,?,?,1,?) ON CONFLICT(channel_id,kind) DO NOTHING',
@@ -693,14 +704,13 @@ studio.post(
       throw httpError(400, 'شناسهٔ تست معتبر نیست.');
     if (!JSON.parse(req.widget.config).enabled) throw httpError(409, 'ابتدا ویجت را فعال کنید.');
     const { id } = req.widget;
-    const sample = testEvent(req.body.id);
-    if (req.widget.kind !== 'W00') {
-      sample.actor.displayName = 'بینندهٔ نمونه';
-      sample.kind = Object.hasOwn(alerts, req.body.event) ? req.body.event : 'follow';
-      sample.amount = { value: 120000, currency: 'IRT' };
-      sample.months = 3;
-      sample.count = 4;
-    }
+    // This route is an explicit user-confirmed delivery test only. Passive
+    // gallery/editor previews never call it. Keep the caller's id for dedup.
+    const sample = req.widget.kind === 'W00' ? testEvent(req.body.id) : {
+      ...sampleForWidget(req.widget.kind, Object.hasOwn(alerts, req.body.event) ? req.body.event : 'follow',
+        0, Date.now(), JSON.parse(req.widget.config).options),
+      id: req.body.id,
+    };
     const item = queue.enqueue(id, sample);
     pump(id);
     res.json({ ...item, ...status(id) });

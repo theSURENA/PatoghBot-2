@@ -1,8 +1,8 @@
-import { Activity, Server, Radio } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Activity, Server, Radio, HeartHandshake, FileText, SlidersHorizontal, ListChecks, Users, DatabaseBackup } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type ComponentType } from 'react';
 import { requestAdmin } from '../api/admin';
 import { usePatogh } from '../context/PatoghContext';
-import { GlassCard, AmberButton, GlassButton } from '../components/ui/GlassPrimitives';
+import { GlassCard, AmberButton, GlassButton, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SurfaceState } from '../components/ui/SurfaceState';
 import { formatFaNumber as n, formatToman } from '../utils/formatters';
 
@@ -46,6 +46,9 @@ function usePanel<T>(endpoint:Endpoint, params:Record<string,string>={}) {
     !data?<SurfaceState kind="loading" compact title="در حال دریافت اطلاعات…"/>:null;
   return {data,state,save,busy,read};
 }
+function OfficeHeading({icon:Icon,title,subtitle,children}:{icon:ComponentType<{size?:number}>;title:string;subtitle:string;children?:ReactNode}) {
+  return <div className="admin-block-heading"><span className="admin-card-icon"><Icon size={19}/></span><div><h2>{title}</h2><p>{subtitle}</p></div>{children}</div>;
+}
 function Pages({data,select}:{data?:Page<unknown>;select:(p:number)=>void}){
   if(!data)return null;
   if(data.total===0)return null;
@@ -58,6 +61,7 @@ function Pages({data,select}:{data?:Page<unknown>;select:(p:number)=>void}){
 type Overview={errors_24h:number;api_usage:{today:{total_requests:number;error_requests:number}};
   streamers:{actual_streamers:number;live_viewers:number;telegram_linked:number;directory_total:number}};
 type Health={server:{uptime_sec:number;memory_mb:number;node:string};database:{ok:boolean;size_kb:number};
+  resources?:{backup?:{verified?:boolean;verified_at?:number|null;state?:string;local_only?:boolean;modified_at?:number}|null};
   kick:{chat_ws:{connected:boolean}};telegram:{configured:boolean};donofa:{connected_channels:number;configured_channels:number}};
 export function AdminHealth({openLogs}:{openLogs:()=>void}){
   const overview=usePanel<Overview>('overview');
@@ -84,7 +88,7 @@ export function AdminHealth({openLogs}:{openLogs:()=>void}){
     ]}
   ]:[];
   return <GlassCard className="admin-health">
-    <div className="pb-card-head"><h2>وضعیت سرویس‌ها و سرور</h2><button className="pb-admin-jump" onClick={openLogs}>مشاهدهٔ لاگ‌ها ←</button></div>
+    <OfficeHeading icon={Activity} title="وضعیت سرویس‌ها و سرور" subtitle="شاخص‌های واقعی زیرساخت و اتصال‌ها"><button className="pb-admin-jump" onClick={openLogs}>مشاهدهٔ لاگ‌ها ←</button></OfficeHeading>
     {health.state}{overview.state}
     <div className="admin-breakdown">
      {groups.map(({title,Icon,rows})=><section key={title}>
@@ -92,6 +96,7 @@ export function AdminHealth({openLogs}:{openLogs:()=>void}){
        <dl>{rows.map(([key,value,alert])=><div key={String(key)}><dt>{key}</dt><dd data-alert={!!alert}><bdi>{value}</bdi></dd></div>)}</dl>
      </section>)}
     </div>
+    {h && <div className="admin-backup-status"><span className="admin-card-icon"><DatabaseBackup size={19}/></span><div><strong>پشتیبان دیتابیس</strong><p>{h.resources?.backup?.modified_at ? 'آخرین نسخهٔ محلی: '+time(h.resources.backup.modified_at) : 'نسخهٔ محلی قابل گزارش نیست.'} {h.resources?.backup?.verified_at ? '· آخرین بررسی: '+time(h.resources.backup.verified_at) : ''} · پشتیبان خارج از سرور در این نما تأیید نشده است.</p></div><StatusBadge tone={h.resources?.backup?.state==='verified'&&h.resources.backup.verified?'success':h.resources?.backup?.state==='stale'?'accent':'muted'}>{h.resources?.backup?.state==='verified'&&h.resources.backup.verified?'بازگردانی محلی تأیید شده':h.resources?.backup?.state==='stale'?'نیاز به بازبینی':'تأیید نشده'}</StatusBadge></div>}
     <a className="text-sm text-[var(--accent-ink)] inline-block py-2" target="_blank" rel="noreferrer"
       href={location.pathname.replace(/\/$/,'')+'/tools'}>ابزارهای تکمیلی پلن، اعلان تلگرام و راهنما (ورود با کلید)</a>
   </GlassCard>
@@ -102,7 +107,7 @@ export function DonationLedger(){
   const [q,search]=useState(''), [days,period]=useState('1'), [source,provider]=useState(''), [page,go]=useState(1);
   const {data,state}=usePanel<Page<Donation>&{amount:number;channels:number}>('donations',{q,days,source,page:String(page)});
   return <GlassCard className="admin-ledger space-y-4">
-    <h2>گردش حمایت‌ها</h2>
+    <OfficeHeading icon={HeartHandshake} title="گردش حمایت‌ها" subtitle="مرور حمایت‌های ثبت‌شده با بازه و منبع دلخواه"/>
     <div className="grid sm:grid-cols-3 gap-3">
       <input className={field} placeholder="جست‌وجوی کانال" value={q} onChange={e=>{search(e.target.value);go(1)}}/>
       <select aria-label="بازهٔ گزارش" className={field} value={days} onChange={e=>{period(e.target.value);go(1)}}>
@@ -130,7 +135,7 @@ export function DonationLedger(){
 type Flag={key:string;label:string;enabled:boolean;description:string};
 export function FeatureControls(){
   const {data,state,busy,save}=usePanel<{items:Flag[]}>('flags');
-  return <GlassCard className="feature-grid"><h2>دسترسی سراسری قابلیت‌ها</h2>{state}
+  return <GlassCard className="feature-grid"><OfficeHeading icon={SlidersHorizontal} title="دسترسی سراسری قابلیت‌ها" subtitle="فعال‌سازی یا توقف هر قابلیت برای همهٔ کانال‌ها"/>{state}
     {data?.items.filter(f=>f.key!=='yalda_theme' && !f.key.includes('widget')).map(f=>
       <div data-flag={f.enabled} className="glass-panel flex flex-wrap gap-3 p-3 items-center justify-between" key={f.key}>
         <div><strong>{f.label}</strong><p className="text-xs text-[var(--text-secondary)]">{f.description}</p></div>
@@ -150,7 +155,7 @@ export function GlobalCommands(){
   const patch=(p:Partial<Command>)=>set(old=>({...old,...p}));
   return <div className="command-office">
     <GlassCard className="space-y-4">
-    <h2>{draft.id?'ویرایش دستور':'دستور سراسری جدید'}</h2>
+    <OfficeHeading icon={FileText} title={draft.id?'ویرایش دستور':'دستور سراسری جدید'} subtitle="نام، پاسخ، دسترسی و فاصلهٔ اجرای دستور را تعیین کنید."/>
     <form className="grid sm:grid-cols-2 gap-3" onSubmit={async e=>{
       e.preventDefault();
       const ok=await save(draft.id?'commands/'+draft.id:'commands',draft.id?'PATCH':'POST',draft,fresh=>
@@ -174,7 +179,7 @@ export function GlobalCommands(){
     </form>{state}
     </GlassCard>
     <GlassCard className="space-y-3">
-    <div className="pb-card-head"><h2>دستورهای سراسری</h2><span>{data&&n(data.total)}</span></div>
+    <OfficeHeading icon={ListChecks} title="دستورهای سراسری" subtitle="دستورهای ثبت‌شده و تعداد استفاده از آن‌ها">{data&&<StatusBadge tone="accent">{n(data.total)} دستور</StatusBadge>}</OfficeHeading>
     {data?.total===0 && <p>هنوز دستوری ثبت نشده است.</p>}
     {data?.items.map(c=><div key={c.id} className="glass-panel p-3 space-y-2 text-sm">
       <div className="flex items-center justify-between"><strong><bdi>!{c.name}</bdi> · {c.enabled?'فعال':'خاموش'} · {n(c.uses||0)} اجرا</strong>
@@ -191,7 +196,7 @@ export function OperationsLog(){
   const audit=level==='audit';
   const {data,state}=usePanel<Page<Log>>(audit?'audit':'logs',{level,page:String(page)});
   return <GlassCard className="space-y-3">
-    <h2>رویدادهای سرور و مدیریت</h2>
+    <OfficeHeading icon={Activity} title="رویدادهای سرور و مدیریت" subtitle="فیلتر و مرور خطاها، هشدارها و تاریخچهٔ فعالیت مدیر"/>
     <select className={field} aria-label="نوع گزارش" value={level} onChange={e=>{filter(e.target.value);go(1)}}>
       <option value="error">خطاها</option><option value="warn">هشدارها</option><option value="info">اطلاع‌رسانی</option>
       <option value="">همهٔ لاگ‌ها</option><option value="audit">تاریخچهٔ تغییرات مدیریت</option>
@@ -213,7 +218,7 @@ export function ChannelOperations(){
   const [planPending,setPlanPending]=useState(false);
   const [full,setFull]=useState<Record<number,unknown>>({});
   const {data,state,busy,save,read:reload}=usePanel<Page<Streamer>>('streamers',{q,page:String(page),plan:filter,live:filter==='live'?'1':'',issues:filter==='issues'?'1':''});
-  return <GlassCard className="space-y-4 text-sm"><div className="pb-card-head"><h2>کانال‌ها و اشتراک‌ها</h2>{data&&<span>{n(data.total)} کانال</span>}</div>
+  return <GlassCard className="space-y-4 text-sm"><OfficeHeading icon={Users} title="کانال‌ها و اشتراک‌ها" subtitle="مدیریت پلن‌ها و دسترسی ربات با جزئیات هر کانال">{data&&<StatusBadge tone="accent">{n(data.total)} کانال</StatusBadge>}</OfficeHeading>
     <div className="grid sm:grid-cols-3 gap-3 items-end">
       <input className={field} value={q} placeholder="جست‌وجوی استریمر" onChange={e=>{search(e.target.value);go(1)}}/>
       <select aria-label="فیلتر کانال" className={field} value={filter} onChange={e=>{select(e.target.value);go(1)}}>
@@ -224,11 +229,12 @@ export function ChannelOperations(){
     </div>{state}
     {data?.total===0 && <p className="admin-blank">کانالی با این مشخصات پیدا نشد.</p>}
     {data?.items.map(c=><div className="admin-channel glass-panel p-4 space-y-3" key={c.id}>
-      <div className="flex flex-wrap gap-3 items-center"><strong className="text-[var(--accent-ink)]"><bdi>{c.slug}</bdi></strong>
-        <span>{c.plan==='free'?'رایگان':c.plan} {c.plan_expires_at?' تا '+time(c.plan_expires_at):''}</span>
-        {c.is_live&&<span className="text-[var(--success)]">زنده · {n(c.viewers)} بیننده · {c.title}</span>}</div>
-      <p>{n(c.messages_today)} پیام امروز · {n(c.commands_count)} دستور · {n(c.timers_count)} تایمر</p>
-      <p className="text-[var(--text-secondary)]">{c.kick_connected?'حساب متصل':'حساب قطع'} · {c.moderator_verified?'ماد تأیید شده':'ماد تأیید نشده'} · تلگرام {c.telegram_linked?'متصل':'قطع'} · دونوفا {c.donofa_configured?'تنظیم شده':'تنظیم نشده'}</p>
+      <div className="admin-channel-header"><span className="admin-channel-avatar"><Users size={20}/></span><div className="admin-channel-identity"><strong><bdi>{c.slug}</bdi></strong><p>{c.plan_expires_at?'انقضا: '+time(c.plan_expires_at):'اطلاعات کانال'}</p></div>
+        <StatusBadge tone={c.plan==='free'?'muted':'accent'}>{c.plan==='free'?'رایگان':c.plan}</StatusBadge>
+        {c.is_live&&<StatusBadge tone="success">زنده · {n(c.viewers)} بیننده</StatusBadge>}</div>
+      {c.is_live&&c.title&&<p className="admin-channel-live-title"><Radio size={15}/><bdi>{c.title}</bdi></p>}
+      <dl className="admin-channel-statline"><div><dt>پیام امروز</dt><dd>{n(c.messages_today)}</dd></div><div><dt>دستورها</dt><dd>{n(c.commands_count)}</dd></div><div><dt>تایمرها</dt><dd>{n(c.timers_count)}</dd></div></dl>
+      <div className="admin-channel-connections"><StatusBadge tone={c.kick_connected?'success':'muted'}>{c.kick_connected?'حساب متصل':'حساب قطع'}</StatusBadge><StatusBadge tone={c.moderator_verified?'success':'muted'}>{c.moderator_verified?'ماد تأیید شده':'ماد تأیید نشده'}</StatusBadge><StatusBadge tone={c.telegram_linked?'success':'muted'}>تلگرام {c.telegram_linked?'متصل':'قطع'}</StatusBadge><StatusBadge tone={c.donofa_configured?'success':'muted'}>دونوفا {c.donofa_configured?'تنظیم شده':'تنظیم نشده'}</StatusBadge></div>
       <div className="flex flex-wrap gap-2">
         <GlassButton disabled={planPending || busy || (c.plan==='free' && (!Number.isInteger(days)||days<1||days>365))} onClick={async()=>{
           const plan=c.plan==='free'?'pro':'free';

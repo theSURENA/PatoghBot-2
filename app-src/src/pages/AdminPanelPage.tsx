@@ -1,3 +1,5 @@
+import { AdminDeployment } from './AdminDeployment';
+import AdminAnnouncementComposer from './AdminAnnouncementComposer';
 import {AdminSecondFactor} from './AdminSecondFactor';
 import {AdminHealth, ChannelOperations, DonationLedger, GlobalCommands, FeatureControls, OperationsLog} from './AdminOperations';
 import { adminApi, requestAdmin } from '../api/admin';
@@ -10,6 +12,9 @@ import {
   Bug,
   CheckCircle2,
   Crown,
+  ChevronLeft,
+  GitBranch,
+  Rocket,
   Eye,
   EyeOff,
   FileText,
@@ -37,11 +42,11 @@ import type { AdminBroadcast } from '../types/patogh';
 import { formatFaNumber, formatToman } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
 import { PatoghLogo } from '../components/ui/PatoghLogo';
-import { AmberButton, GlassButton, GlassCard, SegmentedTabs, StatusBadge } from '../components/ui/GlassPrimitives';
+import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 
 type AdminTab =
-  | 'overview'
+  | 'overview' | 'deployment'
   | 'streamers'
   | 'broadcast'
   | 'support'
@@ -50,25 +55,32 @@ type AdminTab =
   | 'logs'
   | 'bot';
 
-const ADMIN_TABS: Array<{
-  id: AdminTab;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { id: 'overview', label: 'نمای کلی', icon: Activity },
-  { id: 'streamers', label: 'استریمرها و پلن', icon: Users },
-  { id: 'donations', label: 'حمایت‌ها', icon: Heart },
-  { id: 'commands', label: 'دستورها', icon: FileText },
-  { id: 'flags', label: 'تنظیمات سراسری', icon: Activity },
-  { id: 'broadcast', label: 'اعلان سراسری', icon: Megaphone },
-  { id: 'support', label: 'پشتیبانی و باگ', icon: Headphones },
-  { id: 'directory', label: 'دایرکتوری فارسی', icon: Globe },
-  { id: 'logs', label: 'لاگ و سلامت', icon: FileText },
-  { id: 'bot', label: 'اکانت بات', icon: Bot },
+const ADMIN_GROUPS: Array<{ label: string; items: Array<{ id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }> }> = [
+  { label: 'مرکز فرمان', items: [
+    { id: 'overview', label: 'نمای کلی', icon: Activity },
+    { id: 'deployment', label: 'انتشار و نسخه', icon: Rocket },
+  ] },
+  { label: 'کانال‌ها و جامعه', items: [
+    { id: 'streamers', label: 'استریمرها و پلن', icon: Users },
+    { id: 'directory', label: 'دایرکتوری فارسی', icon: Globe },
+    { id: 'donations', label: 'حمایت‌ها', icon: Heart },
+  ] },
+  { label: 'ارتباطات و ربات', items: [
+    { id: 'broadcast', label: 'اعلان سراسری', icon: Megaphone },
+    { id: 'support', label: 'پشتیبانی و باگ', icon: Headphones },
+    { id: 'commands', label: 'دستورها', icon: FileText },
+    { id: 'bot', label: 'اکانت بات', icon: Bot },
+  ] },
+  { label: 'زیرساخت و تنظیمات', items: [
+    { id: 'flags', label: 'تنظیمات سراسری', icon: ShieldCheck },
+    { id: 'logs', label: 'لاگ و سلامت', icon: Server },
+  ] },
 ];
+const ADMIN_TABS = ADMIN_GROUPS.flatMap(group => group.items);
 
 const guide:Record<AdminTab,string>={
  overview:'وضعیت سرویس‌ها، فعالیت کانال‌ها و موارد نیازمند رسیدگی',
+ deployment:'مقایسهٔ نسخهٔ اجراشده، شاخهٔ main و مسیر امن انتشار روی سرور',
  streamers:'مدیریت اشتراک، دسترسی ربات و وضعیت اتصال هر کانال',
  donations:'بررسی مبالغ و تعداد پرداخت‌ها به تفکیک کانال و سرویس',
  commands:'تعریف پاسخ‌ها و سطح دسترسی دستورهای مشترک کانال‌ها',
@@ -117,6 +129,7 @@ export function AdminPanelPage() {
   const [keyInput, setKeyInput] = useState('');
   const [totpInput, setTotpInput] = useState('');
   const [showKey, setShowKey] = useState(false);
+  const [loginMethod,setLoginMethod]=useState<'password'|'authenticator'|'enroll'>('password');
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   useEffect(()=>{window.scrollTo({top:0,behavior:'instant'})},[activeTab]);
@@ -212,13 +225,16 @@ export function AdminPanelPage() {
 
   const handleKeySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!keyInput.trim()) return;
+    const needKey=loginMethod!=='authenticator';
+    const needCode=loginMethod!=='password';
+    if ((needKey&&!keyInput.trim()) || (needCode&&!totpInput.trim())) return;
     const isUnclaimed = adminAuthStatus?.mode === 'unclaimed';
-    const ok = isUnclaimed ? await claimAdminKey(keyInput) : await verifyAdminKey(keyInput, totpInput);
+    const ok = isUnclaimed ? await claimAdminKey(keyInput) : await verifyAdminKey(needKey?keyInput:'',needCode?totpInput:'');
     if (ok) {
       setKeyInput('');
       setTotpInput('');
       setShowKey(false);
+      setLoginMethod('password');
     }
   };
 
@@ -244,12 +260,23 @@ export function AdminPanelPage() {
             <p className="text-xs text-[var(--text-secondary)] leading-6">
               {isUnclaimed
                 ? 'کلید ادمین هنوز روی سرور تنظیم نشده است. یک کلید امن (حداقل ۶ کاراکتر) انتخاب کنید تا روی سرور ثبت شود.'
-                : 'کلید مدیریت را برای ورود وارد کنید.'}
+                : 'روش ورود را انتخاب کنید. روی دستگاه مورد اعتماد، رمز یا کد Authenticator کافی است.'}
             </p>
           </div>
 
+          {!isUnclaimed && <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="روش ورود">
+            {([
+              ['password','رمز مدیریت'],
+              ['authenticator','Authenticator'],
+              ['enroll','تأیید دستگاه'],
+            ] as const).map(([method,label])=><button key={method} type="button"
+              aria-pressed={loginMethod===method} className={loginMethod===method?'amber-cta rounded-xl px-2 py-2 text-xs':'glass-btn rounded-xl px-2 py-2 text-xs'}
+              onClick={()=>{setLoginMethod(method);setKeyInput('');setTotpInput('');setShowKey(false);}}>{label}</button>)}
+          </div>}
+          {loginMethod==='enroll'&&!isUnclaimed&&<p className="text-xs text-[var(--text-secondary)] leading-6">فقط روی دستگاه شخصی، یک‌بار رمز و کد را وارد کنید تا برای ۳۰ روز مورد اعتماد باشد.</p>}
+          {loginMethod==='authenticator'&&!isUnclaimed&&<p className="text-xs text-[var(--text-secondary)] leading-6">ورود با کد فقط روی دستگاهی که قبلاً تأیید کرده‌اید ممکن است.</p>}
           <form onSubmit={handleKeySubmit} className="space-y-3.5">
-            <div className="relative">
+            {(isUnclaimed || loginMethod!=='authenticator') && <div className="relative">
               <input
                 type={showKey ? 'text' : 'password'}
                 dir="ltr"
@@ -257,7 +284,7 @@ export function AdminPanelPage() {
                 onChange={(e) => setKeyInput(e.target.value)}
                 placeholder={isUnclaimed ? 'کلید جدید، حداقل ۶ نویسه' : 'کلید مدیریت'}
                 className="glass-input w-full rounded-xl pl-10 pr-4 py-3 text-sm text-left"
-                autoComplete="off"
+                autoComplete="current-password"
                 autoFocus
               />
               <button
@@ -268,9 +295,9 @@ export function AdminPanelPage() {
               >
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
-            </div>
+            </div>}
 
-            <input dir="ltr" value={totpInput} onChange={(e)=>setTotpInput(e.target.value)} placeholder="کد Google Authenticator یا بازیابی (اگر فعال است)" className="glass-input w-full rounded-xl px-4 py-3 text-sm text-left" autoComplete="one-time-code" />
+            {!isUnclaimed && loginMethod!=='password' && <input dir="ltr" aria-label="کد Authenticator" value={totpInput} onChange={(e)=>setTotpInput(e.target.value.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)%16)))} placeholder={loginMethod==='enroll'?'کد Authenticator یا بازیابی':'کد شش‌رقمی Authenticator'} className="glass-input w-full rounded-xl px-4 py-3 text-sm text-left" autoComplete="one-time-code" inputMode={loginMethod==='authenticator'?'numeric':undefined} maxLength={loginMethod==='authenticator'?6:12} />}
             {adminAuthError && (
               <SurfaceState compact kind="error" title={adminAuthError}/>
             )}
@@ -281,7 +308,7 @@ export function AdminPanelPage() {
                 ? 'در حال بررسی...'
                 : isUnclaimed
                 ? 'ثبت کلید و ورود به پنل ادمین'
-                : 'تایید کلید و ورود'}
+                : 'تأیید و ورود'}
             </AmberButton>
           </form>
 
@@ -307,34 +334,40 @@ export function AdminPanelPage() {
     <div className="studio-admin min-h-screen px-4 sm:px-6 lg:px-8 py-5 pb-16">
       <div className="admin-grid">
        <aside className="admin-rail">
-        <div className="admin-brand"><PatoghLogo size="sm"/><span><ShieldCheck size={15}/> مدیریت</span></div>
-          <div className="pb-admin-nav">
-            <label>بخش مدیریت
-              <select value={activeTab} onChange={e=>setActiveTab(e.target.value as AdminTab)}>
-                {ADMIN_TABS.map(t=><option key={t.id} value={t.id}>{t.label}{t.id==='support' && pending>0 ? ' · '+formatFaNumber(pending) : ''}</option>)}
-              </select>
-            </label>
-            <SegmentedTabs
-              layoutId="admin-main-tabs"
-              ariaLabel="بخش‌های مدیریت"
-              value={activeTab}
-              onChange={setActiveTab}
-              items={ADMIN_TABS.map((t) => ({
-                id: t.id,
-                label: t.label,
-                icon: t.icon,
-                count:
-                  t.id === 'support' && (adminOverview.openTickets || 0) + (adminOverview.newBugs || 0) > 0
-                    ? (adminOverview.openTickets || 0) + (adminOverview.newBugs || 0)
-                    : undefined,
-              }))}
-            />
+        <div className="admin-brand"><PatoghLogo size="sm"/><span className="admin-security-tag"><ShieldCheck size={14}/> مدیریت</span></div>
+        <div className="admin-rail-caption"><h2>اتاق مدیریت</h2><p>کنترل و نظارت بر پاتوق</p></div>
+        <div className="pb-admin-nav">
+          <label>بخش مدیریت
+            <select value={activeTab} onChange={e=>setActiveTab(e.target.value as AdminTab)}>
+              {ADMIN_GROUPS.map(group => <optgroup key={group.label} label={group.label}>
+                {group.items.map(t => <option key={t.id} value={t.id}>{t.label}{t.id==='support' && pending>0 ? ' · '+formatFaNumber(pending) : ''}</option>)}
+              </optgroup>)}
+            </select>
+          </label>
+          <div className="admin-nav-groups" role="tablist" aria-label="بخش‌های مدیریت" aria-orientation="vertical">
+            {ADMIN_GROUPS.map(group => <div className="admin-nav-group" key={group.label} role="presentation">
+              <span className="admin-nav-label" role="presentation">{group.label}</span>
+              {group.items.map(t => <button type="button" role="tab" key={t.id} aria-label={t.label} aria-selected={activeTab===t.id} tabIndex={activeTab===t.id?0:-1}
+                  onClick={()=>setActiveTab(t.id)} onKeyDown={e=>{
+                    const all=Array.from(e.currentTarget.closest('[role=tablist]')!.querySelectorAll<HTMLButtonElement>('[role=tab]'));
+                    const i=all.indexOf(e.currentTarget);
+                    const next=e.key==='Home'?0:e.key==='End'?all.length-1:e.key==='ArrowDown'||e.key==='ArrowLeft'?i+1:e.key==='ArrowUp'||e.key==='ArrowRight'?i-1:null;
+                    if(next===null)return; e.preventDefault(); const tab=all[(next+all.length)%all.length];tab.focus();tab.click();
+                  }}>
+                <t.icon className="admin-nav-icon"/><span>{t.label}</span>
+                {t.id==='support' && pending>0 && <span className="admin-nav-count" title="تیکت و باگ باز">{formatFaNumber(pending)}</span>}
+                {activeTab===t.id && <span className="admin-nav-mark" aria-hidden="true"/>}
+              </button>)}
+            </div>)}
           </div>
+        </div>
+        <div className="admin-rail-foot"><span className="admin-rail-foot-icon"><Lock size={16}/></span><div><strong>نشست مدیریت</strong><p>دسترسی محدود به مدیر</p></div></div>
        </aside>
        <main className="admin-pane space-y-5" data-tool={activeTab}>
         <header className="admin-head">
           <span className="admin-symbol" aria-hidden="true">{ADMIN_TABS.map(t=>t.id===activeTab?<t.icon key={t.id} className="size-6"/>:null)}</span>
-          <div>
+          <div className="admin-head-copy">
+           <div className="admin-breadcrumb"><span>مرکز مدیریت</span><ChevronLeft size={14}/><span>{ADMIN_GROUPS.find(g=>g.items.some(t=>t.id===activeTab))?.label}</span></div>
            <h1>{ADMIN_TABS.find(t=>t.id===activeTab)?.label}</h1>
            <p>{guide[activeTab]}</p>
            <div role="status" className="admin-state" data-ready={!adminError&&adminDataSource==='live'}>
@@ -460,6 +493,11 @@ export function AdminPanelPage() {
               </GlassCard>
             </div>
 
+            <div className="admin-release-launch">
+              <span className="admin-release-launch-icon"><Rocket size={23}/></span>
+              <div><h2>نسخهٔ سایت و انتشار تغییرات</h2><p>آخرین تغییرات main، نسخهٔ داشبورد روی سرور و مسیر امن انتشار</p></div>
+              <AmberButton onClick={()=>setActiveTab('deployment')}><GitBranch size={16}/> بررسی انتشار <ChevronLeft size={15}/></AmberButton>
+            </div>
             <AdminHealth key={version} openLogs={()=>setActiveTab('logs')}/>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Service Health Summary */}
@@ -561,6 +599,7 @@ export function AdminPanelPage() {
           </div>
         )}
 
+        {activeTab === 'deployment' && <AdminDeployment key={version} openLogs={()=>setActiveTab('logs')}/>}
         {activeTab === 'streamers' && <ChannelOperations key={version}/>}
         {activeTab === 'donations' && <DonationLedger key={version}/>}
         {activeTab === 'commands' && <GlobalCommands key={version}/>}
@@ -587,6 +626,8 @@ export function AdminPanelPage() {
             </>)}
         {/* TAB 3: Global Broadcast */}
         {activeTab === 'broadcast' && (
+          <>
+          <AdminAnnouncementComposer/>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <GlassCard className="lg:col-span-7 space-y-4">
               <div className="flex items-center justify-between gap-2">
@@ -663,6 +704,7 @@ export function AdminPanelPage() {
               </div>
             </GlassCard>
           </div>
+          </>
         )}
 
         {/* TAB 4: Support Tickets & !باگ Reports */}

@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { registry, settings } = require('../public/widget-engine/registry.mjs');
-const { createDisplay, sample } = require('../public/widget-engine/display.mjs');
+const { createDisplay } = require('../public/widget-engine/display.mjs');
+const fixture = require('../public/widget-samples/fixtures.mjs');
 const { artFor } = require('../public/widget-engine/collection.mjs');
 const { collectionFor, chooseDesign } = require('../app-src/src/pages/widgetStudio/design/themes.mjs');
 
@@ -31,12 +32,12 @@ function draw(kind,id,preview,amount=65,patch={}) {
   const c=chooseDesign(kind,settings(kind),collectionFor(kind).find(t=>t.id===id));
   stage.dataset.design=artFor(kind,id).key;
   Object.assign(c.layout,patch);
-  const display=createDisplay(stage,card,copy);
+  const display=createDisplay(stage,card,copy,fixture);
   display.setMute(true);
   display.setPreview(preview);
   display.setSample('donation',amount,'گفت‌وگو Game ۱۲۳ '.repeat(12),'mid');
   if(!preview && kind==='W05')display.setTotal(c.options.target*amount/100);
-  if(!preview && kind==='W09')display.setRecent(['!test','www.example.test','<em>متن</em>'].map(message=>({...sample(),source:'platform',kind:'chat',message})));
+  if(!preview && kind==='W09')display.setRecent(['!test','www.example.test','<em>متن</em>'].map(message=>({...fixture.sampleEvent(),source:'platform',kind:'chat',message})));
   const model=registry.get(kind).render(c,null,String);
   try {
     display.paint(kind,c,null,model,true);
@@ -63,10 +64,10 @@ test('illustrated preview and source use identical SVG and goal labels at, below
   }
   assert.ok(draw('W01','art-burst',false).hidden);
   assert.equal(draw('W23','art-record',false).model.empty,true);
-  assert.ok(draw('W23','art-record',true).subtitle.textContent.includes('نمونه'));
+  assert.ok(draw('W23','art-record',true).subtitle.textContent.includes('خیالی'));
   const chat=draw('W09','art-post',false,0,{hideLinks:true});
   assert.equal(chat.visual.children.length,1);
   assert.equal(chat.visual.lastElementChild.lastElementChild.tag,'bdi');
   assert.equal(chat.visual.lastElementChild.lastElementChild.textContent,'<em>متن</em>');
-  assert.equal(draw('W09','art-post',true).visual.children.length,3);
+  assert.equal(draw('W09','art-post',true).visual.children.length,6);
 });
