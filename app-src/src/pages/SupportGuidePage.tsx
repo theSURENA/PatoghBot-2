@@ -1,9 +1,10 @@
+import { lockedPage } from '../access';
 import { requestApi } from '../api/client';
 import type { SupportTicket } from '../types/patogh';
 import React, { useMemo, useState } from 'react';
 import { BookOpen, LifeBuoy, MessageCircle, Plus, Search, Terminal, Ticket } from 'lucide-react';
 import { usePatogh } from '../context/PatoghContext';
-import { DEMO_COMMAND_TEMPLATES, DEMO_HELP_ARTICLES } from '../data/demoData';
+import { DEMO_HELP_ARTICLES } from '../data/demoData';
 import { formatFaNumber } from '../utils/formatters';
 import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard, StatusBadge } from '../components/ui/GlassPrimitives';
@@ -12,7 +13,7 @@ import { SurfaceState } from '../components/ui/SurfaceState';
 export function SupportGuidePage({readOnly = false}: {readOnly?: boolean}) {
   const {
     session, setPage, loadingSession,
-    addCustomCommand,
+
     setSupportChatOpen,
     showToast,
   } = usePatogh();
@@ -63,7 +64,7 @@ export function SupportGuidePage({readOnly = false}: {readOnly?: boolean}) {
     <div className="space-y-5">
       <div className="pb-toolbar">
         <p className="pb-intro">
-          پاسخ سریع از دستیار هوشمند بگیرید، قالب دستور نصب کنید یا تیکت ثبت کنید.
+          پاسخ سریع از دستیار هوشمند بگیرید، قالب دستور انتخاب کنید یا تیکت ثبت کنید.
         </p>
         <AmberButton onClick={() => setSupportChatOpen(true)} className="shrink-0">
           <MessageCircle className="w-4 h-4" />
@@ -120,36 +121,14 @@ export function SupportGuidePage({readOnly = false}: {readOnly?: boolean}) {
           </SurfaceState>
         )}
 
-        {!readOnly && (
-          <div className="pb-section-head">
-            <h2 className="inline-flex items-center gap-2">
-              <Terminal className="h-4 w-4 text-[var(--accent-ink)]" />
-              قالب‌های آماده‌ی دستور
-            </h2>
-            <p>نصب یک‌کلیک در دستورها</p>
-          </div>
+        {!readOnly && !lockedPage(session,'commands') && (
+          <GlassButton onClick={() => {
+            sessionStorage.setItem('pb-open-command-templates','1');
+            setPage('commands');
+          }}>
+            <Terminal size={16}/> انتخاب قالب در دستورهای سفارشی
+          </GlassButton>
         )}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-5">
-          {!readOnly && DEMO_COMMAND_TEMPLATES.map((tpl) => (
-            <GlassCard key={tpl.id} className="flex flex-col justify-between gap-3">
-              <div className="space-y-1.5">
-                <Bdi mono className="text-sm font-bold text-[var(--accent-ink)]">
-                  {tpl.trigger}
-                </Bdi>
-                <p className="pb-card-sub">{tpl.description}</p>
-              </div>
-              <GlassButton
-                onClick={async () => {
-                  await addCustomCommand(tpl.trigger, tpl.response, 'everyone', 15);
-                }}
-                className="w-full"
-              >
-                <Plus className="w-4 h-4" />
-                نصب یک‌کلیک در دستورها
-              </GlassButton>
-            </GlassCard>
-          ))}
-        </div>
       </div>
 
       {!enabled ? (

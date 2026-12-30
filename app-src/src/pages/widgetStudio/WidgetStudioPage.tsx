@@ -371,9 +371,13 @@ function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
   return (
     <>
       <p>
-        تست روی استریم با نشان <bdi>TEST</bdi> سه ثانیه نمایش داده می‌شود و در آمار کانال نمی‌آید.
+        نمونه با نشان <bdi>TEST</bdi> وارد صف منبع می‌شود. نمایش آن را در خروجی بررسی کنید.
       </p>
-      <button className="ws-button ws-test" disabled={!s.canTest} onClick={s.test}>
+      {!s.canTest && <p role="status">{s.demo ? 'در دمو فقط پیش‌نمایش محلی در دسترس است.' :
+        s.offline ? 'اتصال سرور را بررسی کنید.' : s.conflict ? 'ابتدا تعارض نسخه‌ها را برطرف کنید.' :
+        s.dirty ? 'ابتدا تغییرات را ذخیره کنید.' : !s.document?.config.enabled ? 'ابتدا منبع را فعال کنید.' :
+        'درخواست در حال پردازش است.'}</p>}
+      <button className="ws-button ws-test"  disabled={!s.canTest} onClick={s.test}>
         <Radio />
         تست روی استریم
       </button>

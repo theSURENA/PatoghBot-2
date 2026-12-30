@@ -39,3 +39,9 @@ test('default event sound and message filter only appear for event-driven widget
   assert.deepEqual(eventControls('W05',{source:'دستی'}),{event:false,volume:true});
   assert.deepEqual(eventControls('W17a',{timer:'شمارش معکوس'}),{event:false,volume:true});
 });
+
+test('W10 exposes event controls only for live keyword matching', () => {
+  assert.equal(eventControls('W10',{}).event,false);
+  assert.equal(eventControls('W10',{keyword:'hello'}).event,true);
+  assert.equal(eventControls('W10',{keyword:'hello',pin:'fixed'}).event,false);
+});

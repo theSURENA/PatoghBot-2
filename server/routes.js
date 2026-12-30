@@ -1573,6 +1573,9 @@ api.get('/social/stats', wrap(async (req, res) => {
 
 api.get('/reports', (req, res) => {
   const id = req.channel.id;
+  if (req.query.rankingDays !== undefined) {
+    return res.set('Cache-Control', 'no-store').json(reports.rankings(id, Number(req.query.rankingDays)));
+  }
   res.json({
     sessions: reports.reportsOf(id),
     week: reports.weekStrip(id),

@@ -151,6 +151,19 @@ function periodLabel(period, now = Date.now()) {
   return 'همه';
 }
 
+function rankings(channelId, days, now = Date.now()) {
+  if (![1, 3, 7].includes(days)) throw require('./errors').httpError(400, 'بازهٔ گزارش معتبر نیست');
+  const from = dayStart(now) - (days - 1) * DAY;
+  const donors = aggregateDonors(donationRows(channelId, from, now + 1)
+    .filter(row => row.time_known !== 0 && row.donor && row.donor.trim() !== 'ناشناس'));
+  return {
+    days, from, through: now, timeZone: 'Asia/Tehran',
+    topDonors: donors.slice(0, 5).map(({ donor, total, count }) => ({ name: donor, total, count })),
+    topChatters: topChattersBetween(channelId, from, now + 1)
+      .map(({ username, messages }) => ({ username, messagesCount: messages })),
+  };
+}
+
 function topDonators(channelId, { limit = 5, period = 'all' } = {}) {
   const lim = [3, 5, 10].includes(Number(limit)) ? Number(limit) : 5;
   const per = ['all', 'month', 'week', 'today'].includes(period) ? period : 'all';
@@ -323,4 +336,4 @@ function dashboardStats(channelId, { followers = null, now = Date.now() } = {}) 
   };
 }
 
-module.exports = { dashboardStats, rangeStats, reportsOf, weekStrip, highlightsOf, topDonators, searchReports, searchCsv, periodStart, periodLabel, jalaliParts };
+module.exports = { rankings, dashboardStats, rangeStats, reportsOf, weekStrip, highlightsOf, topDonators, searchReports, searchCsv, periodStart, periodLabel, jalaliParts };

@@ -16,7 +16,6 @@ import {
 import { usePatogh } from '../context/PatoghContext';
 import {
   buildReportCsv,
-  formatDurationMinutes,
   formatFaNumber,
   formatToman,
 } from '../utils/formatters';
@@ -24,6 +23,8 @@ import { Bdi } from '../components/ui/Bdi';
 import { AmberButton, GlassButton, GlassCard, SegmentedTabs, StatusBadge } from '../components/ui/GlassPrimitives';
 import { SurfaceState } from '../components/ui/SurfaceState';
 
+import { donorStart } from '../data/donorPeriod';
+import { requestApi } from '../api/client';
 import { chatWindows } from '../utils/chatWindows';
 
 type RangePreset = '7d' | '3d' | '1d';
@@ -65,7 +66,7 @@ function StatCard({ label, value, hint, hintTone = 'success', icon: Icon, valueC
 }
 
 export function ReportsPage() {
-  const { reports, customCommands, leaderboard, donations, chatMessages, showToast } = usePatogh();
+  const { reports, customCommands, session, donations, chatMessages, showToast } = usePatogh();
   const [range, setRange] = useState<RangePreset>('7d');
   const [metric, setMetric] = useState<ChartMetric>('messages');
 
@@ -95,9 +96,9 @@ export function ReportsPage() {
   const weekDailyAvg = useMemo(() => {
     const divisor = Math.max(1, reports.dailySeries.length);
     return {
-      messages: Math.round(reports.week.messages / divisor),
-      commands: Math.round(reports.week.commandsRun / divisor),
-      donations: Math.round(reports.week.donationsTotal / divisor),
+      messages: Math.round(reports.dailySeries.reduce((n,d)=>n+d.messages,0) / divisor),
+      commands: Math.round(reports.dailySeries.reduce((n,d)=>n+d.commands,0) / divisor),
+      donations: Math.round(reports.dailySeries.reduce((n,d)=>n+d.donationsTotal,0) / divisor),
     };
   }, [reports.dailySeries.length, reports.week]);
 
@@ -112,24 +113,55 @@ export function ReportsPage() {
     [customCommands]
   );
 
-  const topChatters = useMemo(
-    () => [...leaderboard].sort((a, b) => b.messagesCount - a.messagesCount).slice(0, 5),
-    [leaderboard]
-  );
-
-  const topDonors = useMemo(() => {
-    const map = new Map<string, { name: string; total: number; count: number }>();
+  type Ranking = {
+    days: number; from: number; through: number;
+    topDonors: {name:string; total:number; count:number}[];
+    topChatters: {username:string; messagesCount:number}[];
+  };
+  const days = parseInt(range, 10);
+  const key = JSON.stringify([session.channel, session.role, days, session.isDemo]);
+  const [remote, setRemote] = useState<{key:string; value:Ranking|null}>();
+  React.useEffect(() => {
+    if (session.isDemo) return;
+    let live = true;
+    setRemote(undefined);
+    void requestApi<Ranking>('/api/reports?rankingDays=' + days, { cache: 'no-store' }).then(result => {
+      const r = result.data;
+      if (live) setRemote({key, value: result.ok && r?.days === days && Array.isArray(r.topDonors)
+        && Array.isArray(r.topChatters) ? r : null});
+    }).catch(() => { if (live) setRemote({key, value:null}); });
+    return () => { live = false; };
+  }, [key, days, session.isDemo]);
+  const ranks = useMemo(() => {
+    if (!session.isDemo) return remote?.key === key ? remote.value : undefined;
+    const through = Date.now();
+    const from = donorStart('today', through) - (days - 1) * 86400000;
+    const map = new Map<string, Ranking['topDonors'][number]>();
     for (const d of donations) {
-      const prev = map.get(d.donorName) ?? { name: d.donorName, total: 0, count: 0 };
-      prev.total += d.amount;
-      prev.count += 1;
-      map.set(d.donorName, prev);
+      if (!(d.createdAtMs >= from && d.createdAtMs <= through) || !d.donorName || d.donorName === 'ناشناس') continue;
+      const row = map.get(d.donorName) ?? {name:d.donorName, total:0, count:0};
+      row.total += d.amount;
+      row.count++;
+      map.set(row.name, row);
     }
-    return [...map.values()].sort((a, b) => b.total - a.total).slice(0, 5);
-  }, [donations]);
+    const chat = new Map<string, number>();
+    for (const m of chatMessages) {
+      if (!m.deleted && m.timestampMs >= from && m.timestampMs <= through && !m.badges.includes('bot'))
+        chat.set(m.username, (chat.get(m.username) ?? 0) + 1);
+    }
+    return {from, through, days,
+      topDonors: [...map.values()].sort((a,b) => b.total-a.total).slice(0,5),
+      topChatters: [...chat].map(([username,messagesCount])=>({username,messagesCount}))
+        .sort((a,b) => b.messagesCount-a.messagesCount).slice(0,5)};
+  }, [remote, key, days, session.isDemo, donations, chatMessages]);
+  const topDonors = ranks?.topDonors ?? [];
+  const topChatters = ranks?.topChatters ?? [];
+  const rankNote = ranks === undefined ? 'دریافت رتبه‌ها…' : ranks === null ? 'رتبه‌ها در دسترس نیستند.' : '';
+  const period = days === 1 ? 'امروز' : formatFaNumber(days) + ' روز اخیر';
+  const bounds = filteredDays.length ? filteredDays[0].jalaliDate + ' تا ' + filteredDays.at(-1)!.jalaliDate : 'بدون داده';
 
   const handleDownloadCsv = () => {
-    const csv = buildReportCsv(filteredDays);
+    const csv = buildReportCsv(filteredDays, { range, exportedAt: new Date().toISOString() });
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -142,7 +174,7 @@ export function ReportsPage() {
 
   const handleDownloadJson = () => {
     const payload = {
-      scope: { totals: range, topDonors: 'recent donations', topCommands: 'available usage counts', topChatters: 'available leaderboard', comparison: 'today, week and month' },
+      scope: { totals: range, timeZone: 'Asia/Tehran', bounds, topDonors: 'dated named donations in range', topCommands: 'all available usage counts', topChatters: 'stored chat in range', rankingFrom: ranks?.from, rankingThrough: ranks?.through, demo: session.isDemo, comparison: 'today, week and month' },
       exportedAt: new Date().toISOString(),
       range,
       totals,
@@ -153,12 +185,11 @@ export function ReportsPage() {
       },
       dailySeries: filteredDays,
       topCommands: topCommands.map((c) => ({ trigger: c.trigger, usageCount: c.usageCount })),
-      topChatters: topChatters.map((u) => ({
+      topChatters: ranks ? topChatters.map((u) => ({
         username: u.username,
         messagesCount: u.messagesCount,
-        points: u.points,
-      })),
-      topDonors,
+      })) : null,
+      topDonors: ranks?.topDonors ?? null,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: 'application/json;charset=utf-8;',
@@ -173,6 +204,7 @@ export function ReportsPage() {
   };
 
   const activeMetric = METRIC_META[metric];
+  if (!filteredDays.length) return <SurfaceState title="دادهٔ روزانه در دسترس نیست">گزارش و خروجی پس از دریافت دادهٔ روزانه فعال می‌شوند.</SurfaceState>;
 
   return (
     <div className="space-y-5">
@@ -202,19 +234,20 @@ export function ReportsPage() {
         </div>
       </div>
 
+      <p className="pb-card-sub" role="status">{bounds} · ساعت تهران · رتبه‌ها فقط از پیام‌های ثبت‌شده و حمایت‌های نام‌دار با زمان مشخص محاسبه می‌شوند. فرمان‌ها شمارندهٔ کل دارند. CSV فقط ردیف‌های روزانه را دارد. {rankNote}</p>
       {/* Period Summary */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard
           label="جمع پیام‌ها"
           icon={MessageSquare}
           value={formatFaNumber(totals.messages)}
-          hint={reports.today.messagesDelta}
+          hint={days === 1 ? reports.today.messagesDelta : period}
         />
         <StatCard
           label="اجرای دستورها"
           icon={Terminal}
           value={formatFaNumber(totals.commands)}
-          hint={reports.today.commandsDelta}
+          hint={days === 1 ? reports.today.commandsDelta : period}
         />
         <StatCard
           label="دنبال‌کننده‌ی جدید"
@@ -229,7 +262,7 @@ export function ReportsPage() {
           icon={HeartHandshake}
           value={formatToman(totals.donations)}
           valueClassName="text-[var(--accent-ink)]"
-          hint={`${reports.today.donationsDelta} نسبت به دوره‌ی قبل`}
+          hint={days === 1 ? reports.today.donationsDelta : period}
         />
       </div>
 
@@ -332,7 +365,7 @@ export function ReportsPage() {
             <TrendingUp className="w-4 h-4" />
             مقایسه‌ی دوره‌ای
           </h2>
-          <span className="pb-card-sub">امروز در برابر میانگین هفته و کل ماه</span>
+          <span className="pb-card-sub">امروز در برابر میانگین هفت روز اخیر و کل ماه</span>
         </div>
         <div className="grid grid-cols-1 gap-3 text-[13px] md:grid-cols-3">
           <div className="glass-panel space-y-1.5 p-3.5">
@@ -346,7 +379,7 @@ export function ReportsPage() {
               </span>
             </div>
             <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-              میانگین روزانه‌ی هفته: {formatFaNumber(weekDailyAvg.messages)} · کل ماه:{' '}
+              میانگین روزانهٔ هفت روز اخیر: {formatFaNumber(weekDailyAvg.messages)} · کل ماه:{' '}
               {formatFaNumber(reports.month.messages)}
             </div>
           </div>
@@ -362,7 +395,7 @@ export function ReportsPage() {
               </span>
             </div>
             <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-              میانگین روزانه‌ی هفته: {formatFaNumber(weekDailyAvg.commands)} · کل ماه:{' '}
+              میانگین روزانهٔ هفت روز اخیر: {formatFaNumber(weekDailyAvg.commands)} · کل ماه:{' '}
               {formatFaNumber(reports.month.commandsRun)}
             </div>
           </div>
@@ -378,7 +411,7 @@ export function ReportsPage() {
               </span>
             </div>
             <div className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-              میانگین هفته: {formatToman(weekDailyAvg.donations)} · ساعت تماشا امروز:{' '}
+              میانگین هفت روز اخیر: {formatToman(weekDailyAvg.donations)} · ساعت تماشا امروز:{' '}
               {formatFaNumber(reports.today.watchHours)} ساعت ({reports.today.watchDelta})
             </div>
           </div>
@@ -421,11 +454,11 @@ export function ReportsPage() {
           <div className="pb-card-head">
             <h2>
               <Users className="w-4 h-4" />
-              فعال‌ترین بیننده‌های چت · آخرین جدول
+              فعال‌ترین بیننده‌های چت · {period}
             </h2>
           </div>
           <div className="space-y-2">
-            {topChatters.length === 0 && <SurfaceState compact title="هنوز بیننده‌ای در چت فعال نشده است" />}
+            {topChatters.length === 0 && <SurfaceState compact title={rankNote || "در این بازه پیامی ثبت نشده است"} />}
             {topChatters.map((u, idx) => (
               <div
                 key={u.username}
@@ -439,7 +472,7 @@ export function ReportsPage() {
                     <Bdi>{u.username}</Bdi>
                   </div>
                   <div className="text-[10px] text-[var(--text-muted)]">
-                    {formatDurationMinutes(u.watchMinutes)}
+                    {period}
                   </div>
                 </div>
                 <span className="text-[11px] font-bold text-[var(--accent-ink)] tabular-nums">
@@ -454,11 +487,11 @@ export function ReportsPage() {
           <div className="pb-card-head">
             <h2>
               <Crown className="w-4 h-4" />
-              برترین حامیان · آخرین حمایت‌های موجود
+              برترین حامیان · {period}
             </h2>
           </div>
           <div className="space-y-2">
-            {topDonors.length === 0 && <SurfaceState compact title="هنوز حمایتی ثبت نشده است" />}
+            {topDonors.length === 0 && <SurfaceState compact title={rankNote || "در این بازه حمایت نام‌دار ثبت نشده است"} />}
             {topDonors.map((d, idx) => (
               <div
                 key={d.name}

@@ -247,6 +247,7 @@ export interface RaffleState {
   prize: string;
   entries: string[];
   spinDurationSec: number;
+  excludedEntries?: string[];
   entryWeights?: Record<string, number>;
   winner: string | null;
   lastWinners: string[];

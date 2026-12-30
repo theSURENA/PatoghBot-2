@@ -764,3 +764,22 @@ test('W10 follows eligible channel pins, reconnects and clears on delete', async
   realtime.publish(id, 'chat_update', { id: 'fixture-pin', deleted: true });
   assert.equal((await again('interaction')).value, null);
 });
+
+test('health reports queue playback timestamps without credentials or payloads', async t => {
+  const { client } = await fixture(t);
+  const id = channel('FixtureHealthProbe');
+  await client(id, 'owner', 'W39')('/open', {});
+  const diagnostics = client(id, 'owner', 'diagnostics');
+  const initial = (await diagnostics('/health')).items.find(row => row.kind === 'W39');
+  assert.equal(initial.lastPlayedAt, null);
+  assert.equal(initial.connected, false);
+  assert.equal(initial.linked, false);
+  const source = db.prepare("SELECT id FROM widget_sources WHERE channel_id=? AND kind='W39'").get(id);
+  db.prepare('INSERT OR IGNORE INTO widget_queue_state(widget_id) VALUES(?)').run(source.id);
+  const now = Date.now();
+  db.prepare(`INSERT INTO widget_queue_events(widget_id,event_id,event_at,priority,protected,status,finished_at)
+    VALUES(?,'fixture',?,0,0,'played',?)`).run(source.id, now, now);
+  const result = (await diagnostics('/health')).items.find(row => row.kind === 'W39');
+  assert.equal(result.lastPlayedAt, now);
+  assert.deepEqual(Object.keys(result).sort(), ['connected','kind','lastPlayedAt','lastSeen','linked','queue']);
+});

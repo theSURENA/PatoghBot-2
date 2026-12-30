@@ -1,0 +1,1 @@
+function e(e,t=Date.now()){if(e===`all`)return 0;let n=864e5,r=126e5,i=Math.floor((t+r)/n)*n-r;if(e===`week`)return i-(new Date(t+r).getUTCDay()+1)%7*n;if(e===`month`){let e=new Intl.DateTimeFormat(`en-u-ca-persian`,{day:`numeric`,timeZone:`Asia/Tehran`});return i-(Number(e.format(t))-1)*n}return i}export{e as t};

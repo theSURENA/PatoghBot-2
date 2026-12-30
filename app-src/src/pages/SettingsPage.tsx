@@ -124,7 +124,7 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
                     </label>
                     <input
                       type="text"
-                      value={draft.welcomeMessage}
+                      aria-label="متن خوش‌آمد" value={draft.welcomeMessage}
                       onChange={(e) => setDraft((p) => ({ ...p, welcomeMessage: e.target.value }))}
                       className="glass-input w-full px-3.5 py-2.5 text-sm"
                     />
@@ -154,7 +154,7 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
                     </label>
                     <input
                       type="text"
-                      value={draft.donationThanksTemplate}
+                      aria-label="الگوی تشکر دونیت" value={draft.donationThanksTemplate}
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, donationThanksTemplate: e.target.value }))
                       }
@@ -202,7 +202,7 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
                       disabled={session.role === 'moderator'}
                       min={0}
                       max={10000}
-                      value={draft.dailyBonusPoints}
+                      aria-label="جایزهٔ روزانهٔ اولین پیام" value={draft.dailyBonusPoints}
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, dailyBonusPoints: Number(e.target.value) }))
                       }
@@ -311,7 +311,7 @@ export function SettingsPage({ initialTab = 'bot' }: { initialTab?: SettingsTab 
                       <textarea
                     rows={4}
                     dir="ltr"
-                    value={importText}
+                    aria-label="فایل تنظیمات JSON" value={importText}
                     onChange={(e) => setImportText(e.target.value)}
                     placeholder='{"botEnabled": true, ...}'
                     className="glass-input w-full p-3 text-[13px] font-mono text-left"

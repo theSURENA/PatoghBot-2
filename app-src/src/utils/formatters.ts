@@ -211,12 +211,12 @@ export function buildSocialCommands(socials: SocialLinks): CustomCommand[] {
   return created;
 }
 
-export function buildReportCsv(days: ActivityDay[]): string {
-  const header = 'تاریخ جلالی,روز,تعداد پیام,اجرای دستور,دنبال‌کننده جدید,مجموع دونیت (تومان)';
+export function buildReportCsv(days: ActivityDay[], scope?: {range:string; exportedAt:string}): string {
+  const header = 'تاریخ جلالی,روز,تعداد پیام,اجرای دستور,دنبال‌کننده جدید,مجموع دونیت (تومان)' + (scope ? ',بازه,منطقه زمانی,زمان تهیه UTC' : '');
   const rows = days.map((d) => {
     const safeDate = `"${d.jalaliDate.replace(/"/g, '""')}"`;
     const safeLabel = `"${d.label.replace(/"/g, '""')}"`;
-    return `${safeDate},${safeLabel},${d.messages},${d.commands},${d.newFollowers},${d.donationsTotal}`;
+    return `${safeDate},${safeLabel},${d.messages},${d.commands},${d.newFollowers},${d.donationsTotal}` + (scope ? `,${scope.range},Asia/Tehran,${scope.exportedAt}` : '');
   });
   return `\uFEFF${[header, ...rows].join('\n')}`;
 }

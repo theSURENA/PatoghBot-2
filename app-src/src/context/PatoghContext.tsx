@@ -1042,6 +1042,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           if (rafRes.data?.active) { const a = rafRes.data.active;
             setRaffle((prev) => ({ ...prev, active: true, serverId: String(a.id),
               winnerCount: a.winnerCount || 1, weightingMode: a.weightingMode || 'equal', excludePreviousWinners: !!a.excludePreviousWinners, spinDurationSec: a.spinDurationSec || prev.spinDurationSec || 5, prize: a.title || prev.prize, keyword: a.keyword ? String(a.keyword).replace(/^!/, '') : prev.keyword,
+              excludedEntries: (a.entries || []).filter((e:any) => e.eligible === false).map((e:any) => e.username),
               entries: (a.entries || []).map((e: any) => e.username || e), winner: a.winner_username || null })); }
 
         });
@@ -1116,7 +1117,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         winnerCount: a.winnerCount || prev.winnerCount,
         weightingMode: a.weightingMode || prev.weightingMode,
         excludePreviousWinners: typeof a.excludePreviousWinners === 'boolean' ? a.excludePreviousWinners : prev.excludePreviousWinners,
-        entries: (a.entries || []).map((e: any) => e.username),
+        excludedEntries: (a.entries || []).filter((e:any) => e.eligible === false).map((e:any) => e.username),
+              entries: (a.entries || []).map((e: any) => e.username),
         entryWeights: Object.fromEntries((a.entries || []).map((e: any) => [e.username,
           a.weightingMode === 'sub-2x' ? (e.boosted ? 2 : 1)
           : a.weightingMode === 'points' ? Math.max(1, Math.round((Number(e.points) || 0) / 3000)) : 1])) }
