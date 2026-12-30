@@ -11,6 +11,7 @@ const { log } = require('./log');
 const { DAY, dayStart, getChannel, getSettings, updateSettings, isFeatureEnabled } = require('./channels');
 
 const { httpError } = require('./errors');
+const usernameLink = require('./telegram-username-link');
 
 const API = () => `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN || config.telegram.token}`;
 const LINK_TTL_MS = 10 * 60e3;
@@ -45,7 +46,7 @@ async function processUpdate(u) {
   const type = m?.chat?.type;
   if (!m?.text || !m.text.trim().startsWith('/')) return true;
   if (!['private', 'group', 'supergroup'].includes(type)) return true;
-  await handle(m.chat.id, m.text, { fromUserId: m.from?.id ?? null, chatType: type });
+  await handle(m.chat.id, m.text, { fromUserId: m.from?.id ?? null, fromUsername: m.from?.username, fromIsBot: m.from?.is_bot, chatType: type });
   return true;
 }
 async function webhookInfo() {
@@ -372,6 +373,7 @@ function createLinkCode(channelId, opts = {}) {
     db.prepare("DELETE FROM telegram_link_codes WHERE (channel_id = ? AND role = 'moderator' AND kick_user_id = ?) OR expires_at < ?")
       .run(channelId, kickUserId, Date.now());
   } else {
+    usernameLink.cancel(channelId);
     db.prepare("DELETE FROM telegram_link_codes WHERE (channel_id = ? AND role = 'owner') OR expires_at < ?")
       .run(channelId, Date.now());
   }
@@ -400,6 +402,7 @@ function consumeLinkCode(code, chatId, fromUserId = null) {
   }
 
   db.transaction(() => {
+    usernameLink.cancel(row.channel_id);
     db.prepare('DELETE FROM telegram_links WHERE chat_id = ?').run(String(chatId));
     db.prepare(`INSERT INTO telegram_links (channel_id, chat_id, owner_tg_user_id, linked_at) VALUES (?, ?, ?, ?)
       ON CONFLICT(channel_id) DO UPDATE SET chat_id = excluded.chat_id, owner_tg_user_id = excluded.owner_tg_user_id, linked_at = excluded.linked_at`)
@@ -423,6 +426,8 @@ function chatOf(channelId) {
 }
 
 function unlink(channelId) {
+  usernameLink.cancel(channelId);
+  db.prepare("DELETE FROM telegram_link_codes WHERE channel_id=? AND role='owner'").run(channelId);
   db.prepare('DELETE FROM telegram_links WHERE channel_id = ?').run(channelId);
 }
 
@@ -442,6 +447,10 @@ async function handle(chatId, text, meta = {}) {
   if (name === '/start') {
     if (isPrivate) await sendBannerOnce(chatId);
     if (!arg.trim()) {
+      const proof = usernameLink.proofForStart(chatId, meta);
+      if (proof) {
+        return send(chatId, 'اگر خودتان در پنل پاتوق درخواست اتصال با نام کاربری داده‌اید، این کد یک‌بارمصرف را فقط در همان پنل وارد کنید. کد را برای هیچ شخصی نفرستید. با ارسال کد در پنل، اتصال تأیید می‌شود.\n' + proof, cockpitMarkup());
+      }
       return send(
         chatId,
         'درود. برای اتصال چت یا گروه، از صفحه اتصال‌های PatoghBot دکمه «اتصال به تلگرام» را بزنید یا کد یک‌بارمصرف اتصال را بفرستید.',

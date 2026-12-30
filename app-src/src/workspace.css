@@ -135,3 +135,8 @@
   .studio-bar .account-channel{display:none}
   .studio-bar .account-channel-menu{display:block;overflow-wrap:anywhere;width:fit-content;max-width:100%}
 }
+
+/* The official KICK wordmark remains 3:1 on both theme palettes. */
+.kick-wordmark{display:inline-flex;align-items:center;justify-content:center;flex:none;background:#0b0e0f;padding:5px 7px;border-radius:6px;line-height:0}
+.kick-wordmark img{display:block;width:48px;height:16px;max-width:none;object-fit:contain}
+.network-logo[data-network=kick]{width:auto;background:transparent;border-radius:6px}

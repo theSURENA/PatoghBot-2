@@ -34,7 +34,14 @@ test('ورود: دکمهٔ Kick با لوگوی SVG، بدون توضیح است
   assert.match(login, /href=\{KICK_OAUTH_START_URL\}/);
   assert.doesNotMatch(login, /(?:ورود با حساب|اتصال حساب) Kick/);
   assert.match(login, /<KickLogo \/>/);
-  assert.match(login, /<svg viewBox="0 0 24 24"/);
+  const official = read('public/img/brand/kick-logo.svg');
+  const component = read('app-src/src/components/ui/KickLogo.tsx');
+  const network = read('app-src/src/components/NetworkIcon.tsx');
+  assert.match(official, /viewBox="0 0 72 24"/);
+  assert.equal((official.match(/<path fill="#53FC18"/g) || []).length, 4);
+  assert.equal(require('node:crypto').createHash('sha256').update(official).digest('hex'), '7c4081d39dfac777f80e7a10baf8f2d36a5eb99cd2f101576010abd5d6bf89f4');
+  assert.match(component, /src="\/img\/brand\/kick-logo.svg" width=\{48\} height=\{16\}/);
+  assert.match(network, /<KickLogo \/>/);
   assert.doesNotMatch(login, /استریمرها در چت کانال/);
   assert.doesNotMatch(login, /مادریتورها کانال را/);
   assert.doesNotMatch(login, /ورود با حساب استریم/);

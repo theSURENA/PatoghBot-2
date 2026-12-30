@@ -11,21 +11,11 @@ import { KICK_OAUTH_START_URL } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
 import { GlassButton, GlassCard, SegmentedTabs } from '../components/ui/GlassPrimitives';
 import { PatoghLogo } from '../components/ui/PatoghLogo';
+import { KickLogo } from '../components/ui/KickLogo';
 import { LoadingBars } from '../components/ui/SurfaceState';
 import { QrLogin } from '../components/QrLogin';
 
 type LoginTab = 'streamer' | 'qr';
-
-// Kick mark as inline SVG (green tile + black K) so the login button carries
-// the real brand without an external asset.
-export function KickLogo({ className = 'w-5 h-5' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} role="img" aria-label="نشان پلتفرم پخش">
-      <rect width="24" height="24" rx="5" fill="#53FC18" />
-      <path fill="#0B0E0F" d="M6.2 4.5h3.4v5.1l4.7-5.1h4.4l-5.6 6 5.9 9h-4.1l-4.1-6.3-1.2 1.3v5H6.2z" />
-    </svg>
-  );
-}
 
 export function LoginPage() {
   const { setPage, theme, toggleTheme, enterDemoMode } = usePatogh();

@@ -285,6 +285,7 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
   const { publicCopy, hasAccessClaim } = require('../server/public-copy');
   const app = express();
   app.use('/app', express.static('public/app'));
+  app.use('/img', express.static('public/img'));
   app.get(['/', '/blog', '/calendar'], (_, res) => res.sendFile('public/app/index.html', { root: process.cwd() }));
   app.get('/api/watch/fixture-pb', (_, res) => res.json({channel:'fixture-pb', top:[{username:'pb_demo_04',minutes:73,streak:3,points:42}]}));
   app.use('/api', (_, res) => res.json({ authenticated: false, enabled: false, items: [], profiles: [] }));
@@ -313,8 +314,10 @@ test('public copy stays clean in every login mode, FAQ, public tab, HTML shell a
       const body = doc.body.cloneNode(true);
       body.querySelectorAll('style,script').forEach(node => node.remove());
       const attributes = ['aria-label', 'title', 'alt', 'placeholder', 'data-title'];
+      // Only the exact official brand image's accessible name is exempt;
+      // the rest of the public copy is still subject to the original rules.
       const values = [...doc.querySelectorAll(attributes.map(a => '[' + a + ']').join(','))]
-        .flatMap(el => attributes.map(a => el.getAttribute(a)).filter(Boolean));
+        .flatMap(el => attributes.map(a => a === 'alt' && el.matches('img[src="/img/brand/kick-logo.svg"]') && el.getAttribute(a) === 'Kick' ? '' : el.getAttribute(a)).filter(Boolean));
       const meta = [...doc.querySelectorAll('meta[content]')].map(el => el.content);
       return [doc.title, ...meta, ...values, body.textContent].join('\n').replace(/[ \t]+/g, ' ').replace(/\n\s*\n/g, '\n');
     }, html);
@@ -2029,6 +2032,7 @@ test('hybrid queue uses only a visible official-player adapter, preserves lease 
 
 require('./assistant-browser.cjs');
 require('./story-browser.cjs');
+require('./telegram-username-browser.cjs');
 require('./raid-browser.cjs');
 require('./performance-browser.cjs');
 require('./dock-theme-browser.cjs');
@@ -2274,6 +2278,51 @@ test('dashboard header help opens above the sticky header, supports dismissal an
     await page.getByRole('button',{name:'شروع تور آشنایی از اول',exact:true}).click();
     const tour=page.getByRole('dialog',{name:'تور آشنایی پاتوق‌بات',exact:true});await tour.waitFor();
     await page.waitForURL(/#\/cockpit/);await tour.getByRole('button',{name:'رد کردن تور'}).click();await tour.waitFor({state:'hidden'});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    assert.deepEqual(errors,[]);await page.close();
+  }
+});
+
+test('official KICK wordmark renders without squashing in login and social stats across themes and viewport sizes', {timeout:60000}, async t=>{
+  const app=express();
+  app.use(express.static('public'));
+  app.use('/api',(req,res)=>{
+    if(req.path==='/me')return res.json(req.query.fixture || req.headers.cookie?.includes('pb_fixture=1')?{authenticated:true,channel:{slug:'fixture-brand'},account_connected:true,settings:{bot_mod_status:'verified'}}:{authenticated:false});
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  });
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  for(const width of [1440,390]){
+    const page=await browser.newPage({viewport:{width,height:850},reducedMotion:'reduce'});page.setDefaultTimeout(9000);
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+    const assertLogo=async locator=>{
+      await locator.waitFor();
+      await locator.evaluate(img=>img.decode());
+      const geometry=await locator.evaluate(img=>({width:img.getBoundingClientRect().width,height:img.getBoundingClientRect().height,naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight,bg:getComputedStyle(img.parentElement).backgroundColor}));
+      assert.equal(geometry.width,48);assert.equal(geometry.height,16);
+      assert.equal(geometry.naturalWidth/geometry.naturalHeight,3);
+      assert.equal(geometry.bg,'rgb(11, 14, 15)');
+    };
+    await page.goto(origin+'/app/#/login');
+    const login=page.getByRole('img',{name:'Kick',exact:true});
+    await assertLogo(login);
+    await featureShot(page,'patogh-kick-logo-login-'+width);
+    for(const light of [true,false]){
+      await page.evaluate(v=>document.documentElement.classList.toggle('dark',!v),light);
+      await assertLogo(login);
+    }
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    await page.context().addCookies([{name:'pb_fixture',value:'1',url:origin}]);
+    await page.goto(origin+'/app/#/dashboard');
+    await page.reload();
+    await page.getByRole('tab',{name:/شبکه‌های اجتماعی/}).click();
+    const social=page.locator('.network-logo[data-network=kick] img');
+    await social.scrollIntoViewIfNeeded();await assertLogo(social);
+    assert.equal(await social.getAttribute('alt'),'Kick');
+    await featureShot(page,'patogh-kick-logo-dashboard-'+width);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
     assert.deepEqual(errors,[]);await page.close();
   }
