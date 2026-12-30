@@ -701,8 +701,8 @@ test('song requests persist across reload, site player advances on audio end and
   });
   const fetchImpl=async()=>({ok:true,json:async()=>({data:[{id:'offlineA',title:'آهنگ اول',duration:15,is_streamable:true}]})});
   assert.equal((await songs.requestSong(id,'آهنگ اول','fixture_pb_987',{fetchImpl})).song.audio_id,'offlineA');
-  songs.addResolved(id,{audio_id:'offlineB',title:'آهنگ دوم'},'fixture_pb_988');
-  songs.addResolved(id,{audio_id:'offlineC',title:'آهنگ سوم'},'fixture_pb_989');
+  assert.equal(songs.addResolved(id,{audio_id:'offlineB',title:'آهنگ دوم',duration_sec:15},'fixture_pb_988').ok,true);
+  assert.equal(songs.addResolved(id,{audio_id:'offlineC',title:'آهنگ سوم',duration_sec:15},'fixture_pb_989').ok,true);
   await page.goto(origin+'/app/#/songs');
   await page.getByText('آهنگ اول',{exact:true}).waitFor();
   assert.equal(await page.locator('video,iframe[title*="یوتیوب"]').count(),0);
