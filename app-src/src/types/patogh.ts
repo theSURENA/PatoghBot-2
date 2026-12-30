@@ -222,11 +222,20 @@ export interface ChannelPointReward {
 
 export type DonationPlatform = 'donofa' | 'reymit' | 'both';
 
+export type GifRuleMode = 'exact' | 'between' | 'minimum' | 'maximum' | 'any' | 'fallback';
+export interface GifRuleCriteria {
+  mode: GifRuleMode;
+  priority: number;
+  provider: 'any' | 'donofa' | 'reymit' | 'foreign';
+  messageMode: 'any' | 'present' | 'absent' | 'contains';
+  messageText: string;
+}
 export interface GifDonationTier {
   id: string;
   title: string;
   minAmount: number;
   maxAmount?: number | null;
+  criteria?: GifRuleCriteria;
   enabled: boolean;
   steps: ActionStep[];
 }

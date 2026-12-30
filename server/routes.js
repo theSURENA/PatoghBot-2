@@ -1214,7 +1214,7 @@ api.delete('/donation-gif/rules/:id', (req, res) => {
   res.json({ ok: true });
 });
 api.post('/donation-gif/rules/:id/test', (req, res) => {
-  const run = donationGif.testRun(req.channel.id, req.params.id);
+  const run = donationGif.testRun(req.channel.id, req.params.id, req.body || {});
   auditReq(req, 'donation_gif_test', `تست قانون گیف دونیت #${str(req.params.id, 20)}`);
   res.json({ ok: true, run });
 });

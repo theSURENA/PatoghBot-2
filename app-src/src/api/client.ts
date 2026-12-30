@@ -167,6 +167,7 @@ export const patoghApi = {
   putChannelRewardActions: (id: string, steps: unknown[], options?: {trigger?: 'arrival' | 'accept'; gap_ms?: number}) => requestApi<any>(`/api/channel-points/rewards/${encodeURIComponent(id)}/actions`, { method: 'PUT', body: JSON.stringify({ steps, ...options }) }),
   createGifRule: (payload: Record<string, unknown>) => requestApi<any>('/api/donation-gif/rules', { method: 'POST', body: JSON.stringify(payload) }),
   updateGifRule: (id: string, payload: Record<string, unknown>) => requestApi<any>(`/api/donation-gif/rules/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  testGifRule: (id: string, sample: {amount:number;message:string;source:string;verify_match:boolean}) => requestApi<any>(`/api/donation-gif/rules/${encodeURIComponent(id)}/test`, { method: 'POST', body: JSON.stringify(sample) }),
   deleteGifRule: (id: string) => requestApi<any>(`/api/donation-gif/rules/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   createRaffle: (payload: Record<string, unknown>) => requestApi<any>('/api/raffles', { method: 'POST', body: JSON.stringify(payload) }),
   drawRaffle: (id: string) => requestApi<any>(`/api/raffles/${encodeURIComponent(id)}/draw`, { method: 'POST', body: '{}' }),

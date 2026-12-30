@@ -1,3 +1,4 @@
+import { evaluateRules, legacyCriteria } from '../../../public/js/donation-rule.mjs';
 import type {
   ActionStep,
   ActivityDay,
@@ -227,24 +228,15 @@ export function normalizeCommandTrigger(raw: string): string {
   return trimmed.startsWith('!') ? trimmed : `!${trimmed}`;
 }
 
-export function findMatchingGifTier(
-  tiers: GifDonationTier[],
-  amount: number
-): GifDonationTier | null {
-  const eligible = tiers
-    .filter(
-      (t) =>
-        t.enabled &&
-        amount >= t.minAmount &&
-        (t.maxAmount == null || t.maxAmount <= 0 || amount <= t.maxAmount)
-    )
-    .sort((a, b) => {
-      if (b.minAmount !== a.minAmount) return b.minAmount - a.minAmount;
-      const aMax = a.maxAmount ?? Number.POSITIVE_INFINITY;
-      const bMax = b.maxAmount ?? Number.POSITIVE_INFINITY;
-      return aMax - bMax;
-    });
-  return eligible[0] ?? null;
+export function gifCriteria(tier: GifDonationTier) {
+  return tier.criteria ?? legacyCriteria(tier.minAmount,tier.maxAmount ?? null);
+}
+export function evaluateGifTiers(tiers:GifDonationTier[], event:{amount:number;source?:string;message?:string}) {
+  const match=evaluateRules(tiers.map(t=>({...t,min_amount:t.minAmount,max_amount:t.maxAmount??null,criteria:gifCriteria(t)})),event);
+  return {winner: tiers.find(t=>t.id===match.winner?.id)??null, ranked:match.ranked.map(r=>r.id as string),results:match.results};
+}
+export function findMatchingGifTier(tiers:GifDonationTier[],amount:number):GifDonationTier|null {
+  return evaluateGifTiers(tiers,{amount}).winner;
 }
 
 export function reorderActionSteps(

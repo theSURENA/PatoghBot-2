@@ -63,6 +63,7 @@ import type {
   DonationPlatform,
   DonationRecord,
   GifDonationTier,
+  GifRuleCriteria,
   LeaderboardUser,
   ModeratorItem,
   ObsDockConfig,
@@ -218,8 +219,8 @@ interface PatoghContextValue {
   updateChannelRewardSteps: (id: string, steps: ActionStep[], options?: {trigger: 'arrival' | 'accept'; gap_ms: number}) => Promise<boolean>;
 
   gifTiers: GifDonationTier[];
-  addGifTier: (title: string, minAmount: number, maxAmount?: number | null) => Promise<boolean>;
-  updateGifTier: (id: string, patch: Partial<Omit<GifDonationTier, 'id'>>) => void;
+  addGifTier: (title: string, minAmount: number, maxAmount?: number | null, criteria?:GifRuleCriteria, steps?:ActionStep[]) => Promise<boolean>;
+  updateGifTier: (id: string, patch: Partial<Omit<GifDonationTier, 'id'>>) => Promise<boolean>;
   deleteGifTier: (id: string) => void;
   toggleGifTier: (id: string) => void;
   updateGifTierSteps: (id: string, steps: ActionStep[]) => void;
@@ -376,7 +377,7 @@ const VALID_PAGES: AppPage[] = [
 
 function gifFromServer(r: any): GifDonationTier {
   return { id: String(r.id), title: r.title || `قانون ${r.min_amount}`, minAmount: r.min_amount,
-    maxAmount: r.max_amount, enabled: r.enabled, steps: serverStepsToSpa(r.config) };
+    maxAmount: r.max_amount, criteria:r.criteria, enabled: r.enabled, steps: serverStepsToSpa(r.config) };
 }
 
 function shopFromServer(r: any): ShopItem {
@@ -2000,7 +2001,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }
     const run = async () => {
       const body = { title: patch.title, min_amount: patch.minAmount, max_amount: patch.maxAmount,
-        enabled: patch.enabled, steps: patch.steps && spaStepsToServer(patch.steps) };
+        enabled: patch.enabled, criteria:patch.criteria, steps: patch.steps && spaStepsToServer(patch.steps) };
       const res = remove ? await patoghApi.deleteGifRule(id) : id ? await patoghApi.updateGifRule(id, body) : await patoghApi.createGifRule(body);
       if (!res.ok || !res.data?.ok || (!remove && !res.data.rule)) {
         showToast(res.error || 'ذخیرهٔ قانون دونیت انجام نشد.', 'error');
@@ -2025,13 +2026,13 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     return pending;
   }, [session.isDemo, showToast]);
 
-  const addGifTier = useCallback((title: string, minAmount: number, maxAmount?: number | null) => {
-    if (!title.trim() || minAmount <= 0 || (maxAmount != null && maxAmount <= minAmount)) {
+  const addGifTier = useCallback((title: string, minAmount: number, maxAmount?: number | null, criteria?:GifRuleCriteria, steps?:ActionStep[]) => {
+    if (!title.trim() || !Number.isSafeInteger(minAmount) || minAmount < 0 || minAmount > 1e12 || (maxAmount != null && (!Number.isSafeInteger(maxAmount) || maxAmount < minAmount || maxAmount > 1e12))) {
       showToast('عنوان و بازهٔ مبلغ معتبر وارد کنید.', 'error');
       return Promise.resolve(false);
     }
-    return saveGif('', { title: title.trim(), minAmount, maxAmount: maxAmount ?? null, enabled: true,
-      steps: [{ id: `gt-new-${Date.now()}`, kind: 'text', title: 'نمایش پیام روی استریم',
+    return saveGif('', { title: title.trim(), minAmount, maxAmount: maxAmount ?? null, criteria, enabled: true,
+      steps: steps ?? [{ id: `gt-new-${Date.now()}`, kind: 'text', title: 'نمایش پیام روی استریم',
         content: '{name} مبلغ {amount} تومان حمایت کرد — {message}', delaySec: 0, durationSec: 5,
         position: 'center', scalePercent: 100, animation: 'glass-bloom' }] });
   }, [saveGif, showToast]);
