@@ -51,7 +51,7 @@ export type DesignColors = {
   glow: string;
 };
 
-export { gradientCss, validGradient } from '../../../../public/widget-engine/registry.mjs';
+export { gradientCss, validGradient, gradientHasAlpha } from '../../../../public/widget-engine/registry.mjs';
 
 export type GradientConfig = {
   enabled: boolean;
@@ -59,6 +59,9 @@ export type GradientConfig = {
   from: string;
   middle?: string | null;
   to: string;
+  fromOpacity?: number;
+  middleOpacity?: number;
+  toOpacity?: number;
 };
 
 export type TypographyConfig = {

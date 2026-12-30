@@ -1,5 +1,5 @@
 import {simpleBars} from '../widget-flow/presets.mjs';
-import {validGradient} from '../widget-engine/registry.mjs';
+import {validGradient,gradientStops} from '../widget-engine/registry.mjs';
 // SVG coordinates are fixed design units. Only bounded numeric progress enters the SVG.
 const many=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('');
 const clip=p=>Math.max(0,Math.min(100,Number(p)||0));
@@ -126,9 +126,9 @@ export function gameMeter(host,key,pct,marks=[],gradient){
    // SVG coordinates interpret the same direction as CSS: 0° up, 90° right.
    const x=Math.sin(rad)*50,y=-Math.cos(rad)*50;
    for(const [k,v] of Object.entries({x1:50-x,y1:50-y,x2:50+x,y2:50+y}))grad.setAttribute(k,v+'%');
-   grad.replaceChildren(...[gradient.from,gradient.middle,gradient.to].filter(Boolean).map((color,i,stops)=>{
+   grad.replaceChildren(...gradientStops(gradient).map(({color,opacity},i,stops)=>{
      const stop=document.createElementNS(svg.namespaceURI,'stop');
-     stop.setAttribute('offset',String(i/(stops.length-1)));stop.setAttribute('stop-color',color);return stop;
+     stop.setAttribute('offset',String(i/(stops.length-1)));stop.setAttribute('stop-color',color);stop.setAttribute('stop-opacity',String(opacity/100));return stop;
    }));
    // Solid geometric bars also use the custom gradient inside the moving
    // progress window. Keep the unfilled track and motif accents intact.

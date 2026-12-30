@@ -21,3 +21,6 @@
 .ws-gradient-angle span{display:flex;justify-content:space-between;font-size:11px}
 .ws-gradient-angle input[type=range]{width:100%;min-width:0}
 .ws-gradient-note{font-size:10px;line-height:1.6;color:var(--muted)}
+
+.ws-gradient-preview{overflow:hidden;background:conic-gradient(#627080 25%,#b3b9c0 0 50%,#627080 0 75%,#b3b9c0 0) 0 0/12px 12px}.ws-gradient-preview>div{width:100%;height:100%}
+.ws-gradient-alpha-group{display:grid;gap:5px;padding:7px;border:1px solid var(--line);border-radius:8px}.ws-gradient-alpha-group strong{font-size:11px}.ws-gradient-alpha-group small{font-size:10px;color:var(--muted)}.ws-gradient-alpha{display:grid!important;gap:2px;min-width:0}.ws-gradient-alpha span{display:flex;justify-content:space-between;font-size:11px}.ws-gradient-alpha input{width:100%;min-width:0}

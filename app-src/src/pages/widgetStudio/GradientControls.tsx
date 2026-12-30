@@ -59,7 +59,11 @@ export function GradientControls({label,value,onChange,palette,solid,note}:{labe
   const current={...value,angle:((value.angle%360)+360)%360};
   const patch=(next:Partial<GradientConfig>)=>onChange({...current,...next});
   const [from,to,third]=palette;
-  const resetPalette=()=>patch({from:toHex(from),to:toHex(to),middle:third?toHex(third):null});
+  const resetPalette=()=>patch({from:toHex(from),to:toHex(to),middle:third?toHex(third):null,fromOpacity:100,middleOpacity:100,toOpacity:100});
+  const alpha=(key:'fromOpacity'|'middleOpacity'|'toOpacity',name:string)=>{
+    const transparency=100-(value[key]??100);
+    return <label className="ws-gradient-alpha"><span>{name}<b dir="ltr">{transparency}%</b></span><input type="range" min={0} max={100} step={1} value={transparency} aria-label={label+' شفافیت '+name} onChange={e=>patch({[key]:100-Number(e.target.value)})}/></label>;
+  };
   return <section className="ws-gradient-control" aria-label={label}>
     <div className="ws-gradient-heading">
       <strong>{label}</strong>
@@ -68,16 +72,17 @@ export function GradientControls({label,value,onChange,palette,solid,note}:{labe
         <button type="button" aria-pressed={value.enabled} onClick={()=>patch({enabled:true})}>گرادیان</button>
       </div>
     </div>
-    <div className="ws-gradient-preview" aria-label={label+' پیش‌نمایش'} style={{background:gradientCss(value)||toHex(solid)}}/>
+    <div className="ws-gradient-preview" aria-label={label+' پیش‌نمایش'}><div style={{background:gradientCss(value)||toHex(solid)}}/></div>
     {value.enabled&&<>
       <div className="ws-gradient-stops">
         <HexColorControl label={label+' شروع'} displayLabel="شروع" value={value.from} onChange={from=>patch({from})}/>
         {value.middle&&<HexColorControl label={label+' میانی'} displayLabel="میانی" value={value.middle} onChange={middle=>patch({middle})}/>}
         <HexColorControl label={label+' پایان'} displayLabel="پایان" value={value.to} onChange={to=>patch({to})}/>
       </div>
+      <div className="ws-gradient-alpha-group"><strong>شفافیت رنگ‌ها</strong><small>۰٪ مات · ۱۰۰٪ کاملاً شفاف</small>{alpha('fromOpacity','شروع')}{value.middle&&alpha('middleOpacity','میانی')}{alpha('toOpacity','پایان')}</div>
       <div className="ws-gradient-actions">
-        <button type="button" className="ws-button" onClick={()=>patch({middle:value.middle?null:toHex(third||value.to)})}>{value.middle?'حذف رنگ میانی':'+ رنگ میانی'}</button>
-        <button type="button" className="ws-button" onClick={()=>patch({from:value.to,to:value.from})}>⇄ جابه‌جایی</button>
+        <button type="button" className="ws-button" onClick={()=>patch({middle:value.middle?null:toHex(third||value.to),...(value.middleOpacity!==undefined?{middleOpacity:100}:{})})}>{value.middle?'حذف رنگ میانی':'+ رنگ میانی'}</button>
+        <button type="button" className="ws-button" onClick={()=>patch({from:value.to,to:value.from,fromOpacity:value.toOpacity??100,toOpacity:value.fromOpacity??100})}>⇄ جابه‌جایی</button>
         <button type="button" className="ws-button" onClick={resetPalette}>پالت فعلی</button>
       </div>
       <label className="ws-gradient-angle">

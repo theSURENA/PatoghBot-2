@@ -36,3 +36,17 @@ test('invalid nested gradient colors, angles, type and arbitrary properties reje
     assert.equal(settings('W05',{typography:{...settings('W05').typography,fill:bad}}).typography.fill,null);
   }
 });
+
+// 100 is the old opaque behavior. A zero-alpha stop is a real transparent
+// color, rather than a fallback to the solid background.
+test('independent transparent stops persist in all gradient types and reject invalid alpha',()=>{
+  const g={enabled:true,angle:90,from:'#00AAFF',middle:'#BADA55',to:'#CC00FF',fromOpacity:100,middleOpacity:50,toOpacity:0};
+  const input={backgroundGradient:g,progressGradient:g,typography:{...settings('W05').typography,fill:g}};
+  const saved=settings('W05',JSON.parse(JSON.stringify(input)),true);
+  for(const out of [saved.backgroundGradient,saved.progressGradient,saved.typography.fill])assert.deepEqual(out,g);
+  assert.equal(gradientCss(g),'linear-gradient(90deg,#00AAFF,#BADA5580,#CC00FF00)');
+  for(const bad of [-1,101,12.5,'50',null,{},NaN]){
+    assert.equal(gradientCss({...g,toOpacity:bad}),'');
+    assert.throws(()=>settings('W05',{backgroundGradient:{...g,toOpacity:bad}},true),TypeError);
+  }
+});

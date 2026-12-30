@@ -222,3 +222,7 @@ main[data-chat-flow=strip][data-flow-direction=ltr][data-newest-first=true] #car
 main[data-chat-flow=strip][data-flow-direction=ltr] #card #copy .entry.chat-line{direction:ltr}
 main[data-motion=strip][data-flow-direction=ltr]{--start:3em}
 main[data-motion=strip][data-flow-direction=ltr][data-newest-first=true]{--start:-3em}
+
+/* A translucent user fill replaces the material, not geometry or text. */
+main[data-row-gradient=true]:not([data-plain=true],[data-chat-flow=clear],[data-chat-flow=code]) #card #copy .visual .entry.chat-line,
+main[data-row-gradient=true][data-chat-flow=code]:not([data-plain=true]) #card #copy .visual{background-image:var(--bg-gradient);background-color:transparent;background-size:auto}

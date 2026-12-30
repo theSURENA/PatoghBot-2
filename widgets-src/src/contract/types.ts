@@ -106,6 +106,7 @@ export type PositionAnchor =
 export interface GradientStop {
   color: string;
   position: number; // 0-100
+  opacity?: number; // 0-100, legacy stops default to 100
 }
 
 export interface GradientConfig {

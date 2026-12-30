@@ -13,7 +13,7 @@ export function gradientToCss(g: GradientConfig | null | undefined): string | nu
   const stopsStr = g.stops
     .slice()
     .sort((a, b) => a.position - b.position)
-    .map((s) => `${s.color} ${s.position}%`)
+    .map((s) => `${typeof s.opacity === 'number' && Number.isFinite(s.opacity) && s.opacity < 100 ? hexToRgba(s.color, s.opacity / 100) : s.color} ${s.position}%`)
     .join(', ');
   if (g.type === 'radial') {
     return `radial-gradient(circle, ${stopsStr})`;

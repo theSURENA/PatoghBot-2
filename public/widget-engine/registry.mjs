@@ -4,16 +4,23 @@ import {isHexColor} from './format.mjs';
 export const SCHEMA_VERSION = 2;
 // Only known properties and hex colors can reach CSS/SVG. Old two-stop
 // documents remain valid; an optional third stop is strictly validated.
-const gradientKeys = ['enabled','angle','from','middle','to'];
+const gradientKeys = ['enabled','angle','from','middle','to','fromOpacity','middleOpacity','toOpacity'];
+const opacityKeys=['fromOpacity','middleOpacity','toOpacity'];
 export function validGradient(v) {
   return !!v && typeof v==='object' && !Array.isArray(v) &&
     Object.keys(v).every(k=>gradientKeys.includes(k)) && typeof v.enabled==='boolean' &&
     Number.isInteger(v.angle) && v.angle>=-360 && v.angle<=360 &&
-    isHexColor(v.from) && isHexColor(v.to) && (v.middle==null || isHexColor(v.middle));
+    isHexColor(v.from) && isHexColor(v.to) && (v.middle==null || isHexColor(v.middle)) &&
+    opacityKeys.every(k=>!(k in v)||(Number.isInteger(v[k])&&v[k]>=0&&v[k]<=100));
 }
+export function gradientStops(v) {
+  return ['from','middle','to'].filter(k=>v[k]).map(k=>({color:v[k],opacity:v[k+'Opacity']??100}));
+}
+export const gradientStopCss=({color,opacity})=>opacity===100?color:color+Math.round(opacity*255/100).toString(16).padStart(2,'0');
+export const gradientHasAlpha=v=>!!v?.enabled&&validGradient(v)&&gradientStops(v).some(s=>s.opacity<100);
 export function gradientCss(v) {
   return v?.enabled && validGradient(v) ? 'linear-gradient('+v.angle+'deg,'+
-    [v.from,v.middle,v.to].filter(Boolean).join(',')+')' : '';
+    gradientStops(v).map(gradientStopCss).join(',')+')' : '';
 }
 export const defaultColors = () => ({
   background:'#14101C', text:'#F4F1EA', muted:'#B6AEC4', accent:'#F5B544', border:'#3D314F',
@@ -350,7 +357,7 @@ export function validateConfig(raw) {
     return { ok: false, errors: ['ساختار فایل معتبر نیست.'] };
   }
   if (['backgroundGradient','progressGradient'].some(k=>raw[k]!==undefined&&!validGradient(raw[k])) ||
-      (raw.typography?.fill!=null&&!validGradient(raw.typography.fill))) errors.push('گرادیان باید دو یا سه رنگ HEX و زاویهٔ معتبر داشته باشد.');
+      (raw.typography?.fill!=null&&!validGradient(raw.typography.fill))) errors.push('گرادیان باید دو یا سه رنگ HEX، زاویه و شفافیت معتبر داشته باشد.');
   const colorKeys = ['background', 'text', 'muted', 'accent', 'border', 'progress', 'shadow', 'secondary', 'tertiary', 'onAccent', 'glow'];
   if (raw.colors && typeof raw.colors === 'object') {
     for (const k of colorKeys) {

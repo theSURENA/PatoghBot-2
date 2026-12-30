@@ -115,6 +115,27 @@ test('three-stop widget gradient, solid HEX edit, preview, persisted OBS source 
   await expectImage(source.locator('#copy strong'),title);
   if(process.env.PB_FEATURE_SHOTS)await source.screenshot({path:path.join(process.env.PB_FEATURE_SHOTS,'widget-gradient-obs.png')});
 
+  // Explicit alpha must reveal the scene behind the card, not its old solid fill.
+  const opacity=async (label,stop,value)=>group(label).getByLabel(label+' شفافیت '+stop,{exact:true}).fill(String(value));
+  await opacity('پس‌زمینه','شروع',100);
+  await opacity('پس‌زمینه','میانی',50);
+  await opacity('پس‌زمینه','پایان',0);
+  await opacity('پیشرفت','پایان',100);
+  const faded=/linear-gradient\(45deg, rgba\(16, 32, 64, 0\), rgba\(34, 51, 85, 0\.5(?:0[12])?\), rgb\(51, 68, 85\)\)/;
+  await expectImage(frame.locator('#card'),faded);
+  assert.equal(await frame.locator('#card').evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
+  assert.equal(await frame.locator('#copy strong').evaluate(e=>getComputedStyle(e).opacity),'1');
+  await studio.getByRole('button',{name:'ذخیرهٔ تغییرات',exact:true}).click();
+  await studio.getByText('ذخیره‌شده روی سرور',{exact:true}).waitFor();
+  assert.equal((await read()).config.backgroundGradient.fromOpacity,0);
+  await expectImage(source.locator('#card'),faded);
+  assert.equal(await source.locator('#card').evaluate(e=>getComputedStyle(e).backgroundColor),'rgba(0, 0, 0, 0)');
+  await page.reload();
+  await studio.getByRole('tab',{name:'ظاهر',exact:true}).click();
+  if(await section.getAttribute('open')===null)await section.locator('summary').click();
+  assert.equal(await group('پس‌زمینه').getByLabel('پس‌زمینه شفافیت شروع',{exact:true}).inputValue(),'100');
+  if(process.env.PB_FEATURE_SHOTS){await group('پس‌زمینه').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(process.env.PB_FEATURE_SHOTS,'widget-gradient-transparent.png')});}
+
   // Ring and custom SVG bars use the same saved gradient without rotating URL.
   let current=await read();
   await post('/save',{revision:current.revision,config:{...current.config,options:{...current.config.options,shape:'حلقه'},layout:{...current.config.layout,model:''}}});
@@ -126,6 +147,24 @@ test('three-stop widget gradient, solid HEX edit, preview, persisted OBS source 
   const svg=source.locator('svg.fund-track');
   await svg.waitFor({state:'attached'});
   assert.deepEqual(await svg.locator('#fund-light stop').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('stop-color'))),['#00CCFF','#8844DD','#FFAA00']);
+  assert.deepEqual(await svg.locator('#fund-light stop').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('stop-opacity'))),['1','1','0']);
   assert.equal((await post('/link',{})).url,link);
+  // A vertical chat layout has individual message surfaces. The user gradient
+  // must be applied to those surfaces and leave the message text fully opaque.
+  const chatPost=async(p,data)=>{const r=await page.context().request.post(origin+'/api/widget-studio/W09'+p,{data,headers:{'X-Patogh-Widget':'1'}});assert.equal(r.status(),200,await r.text());return r.json();};
+  const chat=await chatPost('/open',{});
+  await chatPost('/save',{revision:chat.revision,config:settings('W09',{...chat.config,theme:'amber',style:'clean',backgroundGradient:{enabled:true,angle:90,from:'#102040',to:'#334455',fromOpacity:0,toOpacity:100},layout:{...chat.config.layout,chatFlow:'stack',plain:false}})});
+  const chatLink=(await chatPost('/link',{})).url;
+  await page.goto(origin+'/app/#/widgets?source=W09');
+  await page.reload();
+  const chatPattern=/linear-gradient\(90deg, rgba\(16, 32, 64, 0\), rgb\(51, 68, 85\)\)/;
+  await expectImage(frame.locator('.chat-line').first(),chatPattern);
+  await source.goto(origin+chatLink);
+  await source.locator('main[data-kind=W09]').waitFor({state:'attached'});
+  await require('../server/webhooks').onChat(require('../server/channels').getChannel(id),{message_id:'fixture-grad-alpha',content:'سلام تست شفافیت',created_at:new Date().toISOString(),sender:{user_id:90019,username:'Fixture_Alpha',identity:{badges:[]}}});
+  const row=source.locator('.chat-line').filter({hasText:'سلام تست شفافیت'}).first();
+  await expectImage(row,chatPattern);
+  assert.equal(await row.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+  assert.equal(await row.locator('.chat-message').evaluate(el=>getComputedStyle(el).opacity),'1');
   assert.deepEqual(errors,[]);
 });
