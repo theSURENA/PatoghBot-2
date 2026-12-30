@@ -3,6 +3,7 @@ import { CheckCircle2, Copy, QrCode, Send } from 'lucide-react';
 import { requestApi } from '../api/client';
 import { usePatogh } from '../context/PatoghContext';
 import { AmberButton, GlassButton } from './ui/GlassPrimitives';
+import { TelegramUsernameLink } from './TelegramUsernameLink';
 
 type Link = { url: string; bot_username: string; code: string; issued_at: number; expires_at: number };
 
@@ -15,6 +16,9 @@ export function TelegramLink() {
   const [left, setLeft] = useState(0);
   const [testing, test] = useState(false);
   const moderator = session.role === 'moderator';
+  useEffect(() => {
+    if (!moderator && !telegramConfig.connected) setLinked(false);
+  }, [moderator, telegramConfig.connected]);
   useEffect(() => {
     if (!link) return;
     let active = true,
@@ -87,6 +91,7 @@ export function TelegramLink() {
 
   return (
     <div className="space-y-3 text-xs leading-6">
+      <TelegramUsernameLink key={session.channel} />
       <p>برای اتصال از لینک، کد یا QR استفاده کن. کد خصوصی و یک‌بارمصرف است و ۱۰ دقیقه اعتبار دارد.</p>
       <div className="flex flex-wrap gap-2 items-center">
         <AmberButton disabled={busy} onClick={make}>

@@ -1303,6 +1303,31 @@ api.get('/donations/platform', (req, res) => {
   });
 });
 
+const telegramUsernameLink = require('./telegram-username-link');
+const telegramUsernameBeginLimit = rateLimit({ windowMs: 60_000, max: 3, key: req => req.channel.id });
+const telegramUsernameConfirmLimit = rateLimit({ windowMs: 60_000, max: 6, key: req => req.channel.id });
+function requirePersonalTelegramOwner(req, res, next) {
+  if (req.role !== 'owner') return res.status(403).json({message:'این روش فقط برای حساب خود صاحب کانال است.'});
+  if (!adminStore.isFlagEnabled('telegram_bot')) return res.status(503).json({message:'ربات تلگرام موقتاً غیرفعال است.'});
+  next();
+}
+api.post('/telegram/username-link', requirePersonalTelegramOwner, telegramUsernameBeginLimit, wrap(async (req, res) => {
+  const bot = await telegram.botUsername();
+  if (!bot) throw httpError(503, 'ربات تلگرام در دسترس نیست.');
+  const challenge = telegramUsernameLink.begin(req.channel.id, session.readToken(req), req.body?.username);
+  res.json({ ...challenge, url: `https://t.me/${bot}` });
+}));
+api.delete('/telegram/username-link', requirePersonalTelegramOwner, (req, res) => {
+  res.json(telegramUsernameLink.cancelForSession(req.channel.id, session.readToken(req)));
+});
+api.post('/telegram/username-link/confirm', requirePersonalTelegramOwner, telegramUsernameConfirmLimit, (req, res, next) => {
+  try {
+    const result = telegramUsernameLink.confirm(req.channel.id, session.readToken(req), req.body?.code);
+    auditReq(req, 'telegram_link', 'تأیید اتصال خصوصی تلگرام با نام کاربری');
+    res.json(result);
+  } catch (error) { next(error); }
+});
+
 api.post('/telegram/link', requireOwner, wrap(async (req, res) => {
   if (!adminStore.isFlagEnabled('telegram_bot')) {
     throw httpError(503, 'ربات تلگرام در حال حاضر توسط مالک سایت موقتاً غیرفعال است');

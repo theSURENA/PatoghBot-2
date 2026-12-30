@@ -285,7 +285,7 @@ interface PatoghContextValue {
   sendTelegramTest: () => Promise<void>;
   telegramConfig: TelegramConfig;
   updateTelegramConfig: (patch: Partial<TelegramConfig>) => Promise<boolean>;
-  confirmTelegramLink: () => void;
+  confirmTelegramLink: (connected?: boolean) => void;
 
   reports: ReportsData;
   topDonors: Array<{ name: string; total: number; count: number }>;
@@ -2929,9 +2929,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     [session.isDemo, showToast]
   );
 
-  const confirmTelegramLink = useCallback(() => {
-    setConnections(prev => ({ ...prev, telegramConnected: true }));
-    setTelegramConfig(prev => ({ ...prev, connected: true }));
+  const confirmTelegramLink = useCallback((connected = true) => {
+    setConnections(prev => ({ ...prev, telegramConnected: connected }));
+    setTelegramConfig(prev => ({ ...prev, connected }));
   }, []);
 
   const updateTelegramConfig = useCallback(
