@@ -1,6 +1,6 @@
 const { hasAccessClaim, publicCopy } = require('./public-copy');
-process.on('uncaughtException', (e) => console.error('uncaughtException', e));
-process.on('unhandledRejection', (e) => console.error('unhandledRejection', e));
+const diagnostics = require('./diagnostics');
+diagnostics.registerFailureLogs(process);
 
 const path = require('path');
 const http = require('http');
@@ -29,9 +29,11 @@ app.use((req, res, next) => {
   const fontSrc = (isWidgetPage || isAppPage) ? "font-src 'self' data: https://fonts.gstatic.com" : "font-src 'self'";
   const chatFrame = isAppPage ? "frame-src 'self' https://kick.com" + (isDashboard ? " https://www.youtube.com https://www.youtube-nocookie.com" : "") + "; " : '';
   const mediaSrc = isAppPage ? "media-src 'self' https: blob:; " : isWidgetPage ? "media-src 'self' https: data:; " : '';
-  res.setHeader('Content-Security-Policy', `default-src 'self'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}${chatFrame}base-uri 'self'; form-action 'self'`);
+  res.setHeader('Content-Security-Policy', `default-src 'self'; object-src 'none'; img-src 'self' data: https:; ${scriptSrc}; ${styleSrc}; connect-src 'self' wss: ws: https://kick.com; ${fontSrc}; ${mediaSrc}${chatFrame}base-uri 'self'; form-action 'self'`);
   next();
 });
+
+app.use(['/api', '/auth', '/qr', '/admin'], require('./private-response'));
 
 app.get('/widget-engine/sandbox.html', require('./widget-sandbox'));
 app.use('/widget-engine', (req, res, next) => {
@@ -519,9 +521,8 @@ try {
     modVerify.verifyAllModerators().catch((e) => log('warn', 'server', `بررسی مادریتور هنگام استارت: ${e.message}`));
     setInterval(() => { modVerify.verifyAllModerators().catch(() => {}); }, 30 * 60e3).unref();
   });
-} catch (e) {
-  startupError = `${e.message}\n${(e.stack || '').split('\n').slice(0, 6).join('\n')}`.slice(0, 2000);
-  console.error('startup failed', e);
+} catch {
+  startupError = diagnostics.startupFailure();
 }
 
 // Round-4 §15 — a browser navigation to an unknown path gets the HTML 404
