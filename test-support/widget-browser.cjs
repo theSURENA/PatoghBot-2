@@ -877,7 +877,13 @@ test('catalog hover/focus/touch cycles saved-theme geometry locally, with one ac
   const card=grid.locator('article').first(),second=grid.locator('article').nth(1);
   const canvas=card.locator('.wh-canvas'),sample=card.frameLocator('iframe');
   await card.locator('iframe').waitFor();
+  await page.mouse.move(2,2);
+  await card.scrollIntoViewIfNeeded();
+  // A deliberate hover must start even during the scroll quiet interval, and
+  // a late scroll event while the pointer is over the same card cannot abort it.
+  await page.evaluate(()=>window.dispatchEvent(new Event('scroll')));
   await card.locator('.wh-card').hover();
+  await page.evaluate(()=>window.dispatchEvent(new Event('scroll')));
   await card.locator('iframe[data-running=true]').waitFor();
   await card.locator('.wh-canvas[data-variant=stack]').waitFor();
   await sample.locator('main[data-chat-flow=stack] .chat-line[data-arrived]').first().waitFor({timeout:20000});

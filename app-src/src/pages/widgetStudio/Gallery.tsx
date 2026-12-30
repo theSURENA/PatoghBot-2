@@ -175,6 +175,7 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
   const activeRef=useRef<Preview>(emptyPreview);
   const waiting=useRef<{id:string;mode:'hover'|'focus';timer:number}|null>(null);
   const lastScroll=useRef(0);
+  const pointer=useRef<{x:number;y:number}|null>(null);
   const [reduced,setReduced]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches);
   const sheet=useRef<HTMLDialogElement>(null);
   const activate=(next:Preview)=>{activeRef.current=next;setPreview(next)};
@@ -182,15 +183,35 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
     if(waiting.current&&(!id||waiting.current.id===id)){window.clearTimeout(waiting.current.timer);waiting.current=null}
     if(activeRef.current.id&&(!id||activeRef.current.id===id))activate(emptyPreview);
   };
+  const underPointer=(id:string)=>{
+    const point=pointer.current;
+    return !!point&&document.elementFromPoint(point.x,point.y)?.closest('article[data-preview-theme]')?.getAttribute('data-preview-theme')===id;
+  };
   const over=(id:string,mode:'hover'|'focus')=>{
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches||mode==='hover'&&Date.now()-lastScroll.current<260)return;
-    if(activeRef.current.id===id&&activeRef.current.mode==='manual')return;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches||activeRef.current.mode==='manual')return;
     if(activeRef.current.id===id||waiting.current?.id===id)return;
     stop();
-    waiting.current={id,mode,timer:window.setTimeout(()=>{
+    const begin=()=>{
+      if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches||mode==='hover'&&!underPointer(id)){
+        waiting.current=null;return;
+      }
+      const rest=260-(Date.now()-lastScroll.current);
+      if(mode==='hover'&&rest>0){
+        waiting.current={id,mode,timer:window.setTimeout(begin,rest)};return;
+      }
       waiting.current=null;
-      if(!document.hidden)activate({id,mode,step:0});
-    },180)};
+      activate({id,mode,step:0});
+    };
+    waiting.current={id,mode,timer:window.setTimeout(begin,180)};
+  };
+  const hover=(id:string,e:React.PointerEvent<HTMLElement>)=>{
+    if(e.pointerType!=='mouse')return;
+    const previous=pointer.current;
+    pointer.current={x:e.clientX,y:e.clientY};
+    // A scroll may synthesize pointerenter without any physical movement.
+    // Only motion to a new coordinate requests another passive preview.
+    if(previous?.x===e.clientX&&previous?.y===e.clientY)return;
+    over(id,'hover');
   };
   const manual=(id:string,steps:number)=>{
     const previous=activeRef.current;
@@ -207,18 +228,22 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
     // Scrolling under a stationary pointer must not start new card previews.
     const scroll=()=>{
       lastScroll.current=Date.now();
-      // A touch/keyboard play button can receive a click while the browser is
-      // still delivering the scroll that brought it into view. Only passive
-      // mouse previews cancel on any scroll. Explicit previews are stopped by
-      // the tile's actual visibility observer once their canvas leaves view.
-      if(activeRef.current.mode==='hover')stop(activeRef.current.id);
-      if(waiting.current?.mode==='hover')stop(waiting.current.id);
+      // Keep a deliberate hover through a late scroll event if its pointer
+      // still hits the same card. Cancel when scroll moves the card away.
+      if(activeRef.current.mode==='hover'&&!underPointer(activeRef.current.id))stop(activeRef.current.id);
+      if(waiting.current?.mode==='hover'&&!underPointer(waiting.current.id))stop(waiting.current.id);
     };
+    const track=(event:PointerEvent)=>{
+      if(event.pointerType==='mouse')pointer.current={x:event.clientX,y:event.clientY};
+    };
+    // Bubble after React's article handlers so they can compare the last
+    // physical coordinates, including movements outside the gallery.
+    window.addEventListener('pointermove',track,{passive:true});
     window.addEventListener('scroll',scroll,{capture:true,passive:true});
     media.addEventListener('change',change);document.addEventListener('visibilitychange',hide);window.addEventListener('blur',blur);
     return ()=>{
       if(waiting.current)window.clearTimeout(waiting.current.timer);
-      media.removeEventListener('change',change);document.removeEventListener('visibilitychange',hide);window.removeEventListener('blur',blur);window.removeEventListener('scroll',scroll,true);
+      media.removeEventListener('change',change);document.removeEventListener('visibilitychange',hide);window.removeEventListener('blur',blur);window.removeEventListener('scroll',scroll,true);window.removeEventListener('pointermove',track);
     };
   },[]);
   const groupOf=(t:any)=>chat?flows[flowFor(t.id)]:null;
@@ -282,9 +307,9 @@ function ThemeGrid({kind,themes,onChoose,back,current='',remove,edit}:any){
       {list.slice(0,count).map(t=>{
         const variants=previewVariants(kind,t,true);
         const selected=!view&&preview.id===t.id,active=selected&&preview.mode!=='static';
-        return <article key={t.id} data-selected={current===t.id} data-previewing={selected}
-          onPointerEnter={e=>{if(e.pointerType==='mouse')over(t.id,'hover')}}
-          onPointerMove={e=>{if(e.pointerType==='mouse')over(t.id,'hover')}}
+        return <article key={t.id} data-preview-theme={t.id} data-selected={current===t.id} data-previewing={selected}
+          onPointerEnter={e=>hover(t.id,e)}
+          onPointerMove={e=>hover(t.id,e)}
           onPointerLeave={e=>{if(e.pointerType==='mouse')stop(t.id)}}
           onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node))stop(t.id)}}>
           <button className="wh-card" data-theme={t.id} onFocus={e=>{if(e.target.matches(':focus-visible'))over(t.id,'focus')}} aria-pressed={current===t.id} onClick={()=>{stop();onChoose({theme:t,keep})}}>
