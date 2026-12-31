@@ -1611,6 +1611,9 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   await page.reload();
   await page.locator('.glass-panel').filter({has:page.getByText('دوم',{exact:true})}).getByRole('button',{name:'ویرایش',exact:true}).click();
   await page.getByText('ویرایش مشخصات پاداش «دوم»').waitFor();
+  // The dialog header commits before React hydrates the selected reward's editable state.
+  // Wait for the persisted true flag (not just the title); failure still fails this test.
+  await page.getByRole('switch',{name:'دریافت متن بیننده هنگام ویرایش',exact:true,checked:true}).waitFor();
   assert.equal(await page.getByRole('switch',{name:'دریافت متن بیننده هنگام ویرایش',exact:true}).getAttribute('aria-checked'),'true');
   await page.getByRole('switch',{name:'دریافت متن بیننده هنگام ویرایش',exact:true}).click();
   await wait('PATCH','/new',page.getByText('ذخیره مشخصات ریوارد'));
