@@ -45,12 +45,15 @@ test('online encrypted backup folds committed WAL, authenticates data and rehear
   // and leave live records untouched.
   f.db.prepare('UPDATE channels SET token=? WHERE id=1').run('fixture-live-after-backup');
   const extracted = path.join(f.dir, 'isolated-restoration');
+  const restoreStart = process.hrtime.bigint();
   const verify = await backup.rehearse({ archive: result.archive, key: f.key, output: extracted });
   assert.equal(verify.files, 2);
   const restoredDb = new Database(path.join(extracted, 'database.sqlite'), { readonly: true });
   try { assert.equal(restoredDb.prepare('SELECT token FROM channels WHERE id=1').get().token, 'fixture-only-sensitive-value'); }
   finally { restoredDb.close(); }
   assert.deepEqual(fs.readFileSync(path.join(extracted, 'music', f.mediaId)), f.media);
+  const restoreMs = Number(process.hrtime.bigint() - restoreStart) / 1e6;
+  t.diagnostic('synthetic_restore_and_readback_ms=' + restoreMs.toFixed(2));
   assert.equal(f.db.prepare('SELECT token FROM channels WHERE id=1').get().token, 'fixture-live-after-backup');
   await assert.rejects(backup.rehearse({ archive: result.archive, key: f.key, output: extracted }), /must not exist/);
   assert.equal(backup.managedBackups(f.backupDir, f.key)[0].state, 'verified');
