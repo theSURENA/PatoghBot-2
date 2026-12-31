@@ -376,6 +376,7 @@ export function ChannelPointsPage() {
                   className="glass-input w-full min-h-[38px] px-3 py-2 tabular-nums"
                 />
               </div>
+              <small className="sm:col-span-2 lg:col-span-3 text-[11px] text-[var(--text-muted)]">پاداش کانال در Kick زمان انتظار ندارد.</small>
               <div className="sm:col-span-2 lg:col-span-3">
                 <label className="block text-[11px] text-[var(--text-muted)] mb-1">نشان کارت در پاتوق</label>
                 <IconPicker value={editIconKey} disabled={savingDetails} onChange={(key) => {
