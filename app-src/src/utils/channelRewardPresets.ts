@@ -27,8 +27,8 @@ export const REWARD_PRESETS: readonly RewardPreset[] = [
   { category: 'show', title: 'لحظهٔ افتخار', description: 'نامت برای چند ثانیه روی استریم نمایش داده می‌شود.', cost: 2500, iconKey: 'sparkles', backgroundColor: '#D0A347', requiresInput: false, template: 'لحظهٔ افتخار: {user}' },
   { category: 'show', title: 'تغییر حس استریم', description: 'یک پیام برای تغییر حال‌وهوای استریم انتخاب کن؛ تغییر نور خودکار نیست.', cost: 1500, iconKey: 'flame', backgroundColor: '#ED6C83', requiresInput: true, template: 'حال‌وهوای پیشنهادی {user}: {input}' },
   { category: 'show', title: 'درود ویژه', description: 'یک درود ویژه با نام تو روی تصویر پخش می‌شود.', cost: 800, iconKey: 'sparkles', backgroundColor: '#35BCA2', requiresInput: false, template: 'درود ویژه به {user}!' },
-  { category: 'loyalty', manualBadge: 'VIP', title: 'درخواست بج VIP', description: 'درخواست بج VIP کیک؛ اعطا فقط به‌صورت دستی توسط صاحب کانال و پس از بررسی انجام می‌شود.', cost: 25000, iconKey: 'sparkles', backgroundColor: '#AB54E6', requiresInput: false, template: 'درخواست VIP از {user} بررسی شد.' },
-  { category: 'loyalty', manualBadge: 'OG', title: 'درخواست بج OG', description: 'درخواست بج OG کیک؛ ویژه اعضای قدیمی، فقط با بررسی و اعطای دستی صاحب کانال.', cost: 50000, iconKey: 'flame', backgroundColor: '#D39335', requiresInput: false, template: 'درخواست OG از {user} بررسی شد.' },
+  { category: 'loyalty', manualBadge: 'VIP', title: 'درخواست بج VIP', description: 'درخواست بج VIP در Kick؛ اعطا فقط به‌صورت دستی توسط صاحب کانال و پس از بررسی انجام می‌شود.', cost: 25000, iconKey: 'sparkles', backgroundColor: '#AB54E6', requiresInput: false, template: 'درخواست VIP از {user} بررسی شد.' },
+  { category: 'loyalty', manualBadge: 'OG', title: 'درخواست بج OG', description: 'درخواست بج OG در Kick؛ ویژه اعضای قدیمی، فقط با بررسی و اعطای دستی صاحب کانال.', cost: 50000, iconKey: 'flame', backgroundColor: '#D39335', requiresInput: false, template: 'درخواست OG از {user} بررسی شد.' },
 ];
 
 // Hints are derived from the native title/description so they survive reload.
