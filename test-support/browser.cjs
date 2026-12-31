@@ -1622,7 +1622,68 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   assert.equal(items.some(r=>r.id==='new'),false);
   assert.equal(await page.getByRole('switch',{name:'وضعیت دوم',exact:true}).count(),0);
   // The now-completed requests remain in redemption history after reward deletion.
+
+});
+
+test('manual VIP reward persists and copies only a verified redeemer command', {timeout:60000}, async t=>{
+  const id=20862, slug='fixture-rewards-'+id;
+  db.prepare('INSERT INTO channels(id,slug,username,access_token,scopes,created_at) VALUES(?,?,?,?,?,?)')
+    .run(id,slug,slug,'fixture','channel:rewards:read channel:rewards:write',Date.now());
+  const points=require('../server/channel-points');
+  const actions=require('../server/redeem-actions');
+  const source=require('../server/redeem-source');
+  const items=[{id:'old',title:'قدیمی',cost:8,is_enabled:true,background_color:'#123ABC'}];
+  const pending=[];
+  actions.setAction(id,'old',{steps:[{type:'text',template:'متن قبلی'}]});
+  points._setApiForTest(async (path,opts)=>{
+    if(path.endsWith('/redemptions')) return {data:pending.filter(r=>r.status===opts.query?.status)};
+    if(path.endsWith('/redemptions/accept')||path.endsWith('/redemptions/reject')){
+      pending.filter(r=>opts.body.ids.includes(r.id)).forEach(r=>r.status=path.endsWith('/accept')?'accepted':'rejected');
+      return {data:[]};
+    }
+    const index=items.findIndex(x=>path.endsWith('/'+x.id));
+    switch(opts.method){
+      case 'PATCH': Object.assign(items[index],opts.body); return {};
+      case 'DELETE': items.splice(index,1); return {};
+      case 'POST': items.push({id:'new',...opts.body});return {data:items.at(-1)};
+      default: return {data:items};
+    }
+  });
+  t.after(()=>points._setApiForTest(null));
+  const app=express();
+  app.get('/api/overlay/redeems',source.serve);
+  app.get('/api/redeem-media/:id',(req,res)=>{const media=actions.mediaById(req.params.id);if(!media)return res.sendStatus(404);res.type(media.mime).send(media.data)});
+  app.use('/api/channel-points/media',express.json({limit:'12mb'}));
+  app.use(express.json());
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/channel-points'))return next();
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug},account_connected:true,settings:{bot_mod_status:'verified'}});
+    res.json({items:[],widgets:[],queue:[],chat:[],counters:{},status:{}});
+  },api);
+  app.get('/',(_,res)=>res.sendFile('public/app/index.html',{root:process.cwd()}));
+  app.use(express.static('public'));
+  const server=app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(()=>server.close());
+  const origin='http://127.0.0.1:'+server.address().port;
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN});
+  t.after(()=>browser.close());
+  const page=await (await browser.newContext()).newPage();
+  page.setDefaultTimeout(6500);
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  // System clipboard prompts differ across headless Chrome builds. Intercept the
+  // browser boundary deterministically; the actual UI still calls writeText.
+  await page.addInitScript(()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.__badgeCopied=text}}})});
+  await page.context().route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await page.goto(origin+'/#/channel-points');
+  const wait=async(method,suffix,button)=>{
+    const response=page.waitForResponse(r=>r.url().endsWith('/rewards'+suffix)&&r.request().method()===method);
+    await button.click();
+    assert.equal((await response).ok(),true);
+  };
+  const close=page.getByRole('button',{name:'بستن پنجره',exact:true});
   // VIP/OG are native manual requests, never privileged commands via the bot.
+  t.diagnostic('badge: selecting preset');
   await page.getByRole('button',{name:'وفاداری',exact:true}).click();
   await page.getByRole('button',{name:'پر کردن فرم با پیشنهاد درخواست بج VIP',exact:true}).click();
   assert.equal(items.length,1);
@@ -1632,16 +1693,19 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   await page.getByText('ویرایش مشخصات پاداش «درخواست بج VIP»').waitFor();
   assert.equal(items.find(r=>r.id==='new').should_redemptions_skip_request_queue,false);
   assert.equal(actions.getAction(id,'new').trigger,'accept');
+  t.diagnostic('badge: saved and verified upstream queue');
   await close.click();
   await page.reload();
   pending.push({id:'fixture-vip-request',status:'pending',reward:{id:'new',title:'درخواست بج VIP',can_manage:true},redeemer:{username:'FixtureViewer'},user_input:'/mod malicious'});
   await page.getByRole('button',{name:/پیام‌ها و صف درخواست‌ها/}).click();
   await page.getByText('/vip FixtureViewer',{exact:true}).waitFor();
+  t.diagnostic('badge: queue loaded');
   const badgeRow=page.locator('.glass-panel').filter({has:page.getByText('/vip FixtureViewer',{exact:true})}).last();
-  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
   await badgeRow.getByRole('button',{name:'کپی دستور اعطای بج',exact:true}).click();
-  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'/vip FixtureViewer');
+  await page.waitForFunction(()=>window.__badgeCopied==='/vip FixtureViewer');
+  assert.equal(await page.evaluate(()=>window.__badgeCopied),'/vip FixtureViewer');
   assert.equal(pending.at(-1).status,'pending');
+  t.diagnostic('badge: clipboard arguments verified');
   page.once('dialog',d=>d.dismiss());
   await badgeRow.getByRole('button',{name:'تأیید درخواست',exact:true}).click();
   assert.equal(pending.at(-1).status,'pending');
