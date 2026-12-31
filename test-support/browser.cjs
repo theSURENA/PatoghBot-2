@@ -1394,9 +1394,14 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   const actions=require('../server/redeem-actions');
   const source=require('../server/redeem-source');
   const items=[{id:'old',title:'قدیمی',cost:8,is_enabled:true,background_color:'#123ABC'}];
+  const pending=[];
   actions.setAction(id,'old',{steps:[{type:'text',template:'متن قبلی'}]});
   points._setApiForTest(async (path,opts)=>{
-    if(path.endsWith('/redemptions')) return {data:[]};
+    if(path.endsWith('/redemptions')) return {data:pending.filter(r=>r.status===opts.query?.status)};
+    if(path.endsWith('/redemptions/accept')||path.endsWith('/redemptions/reject')){
+      pending.filter(r=>opts.body.ids.includes(r.id)).forEach(r=>r.status=path.endsWith('/accept')?'accepted':'rejected');
+      return {data:[]};
+    }
     const index=items.findIndex(x=>path.endsWith('/'+x.id));
     switch(opts.method){
       case 'PATCH': Object.assign(items[index],opts.body); return {};
@@ -1437,6 +1442,7 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   };
   const edit=page.getByRole('button',{name:'ویرایش',exact:true});
   const close=page.getByRole('button',{name:'بستن پنجره',exact:true});
+  const chain=()=>page.getByRole('tab',{name:'اکشن و پیش‌نمایش',exact:true}).click();
   await edit.click();
   await page.locator('input[maxlength="50"][value="قدیمی"]').fill('ویرایش');
   const editHex = page.getByRole('textbox',{name:'کد HEX رنگ Kick (ویرایش)',exact:true});
@@ -1460,12 +1466,14 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   assert.equal(await savedSwatch.locator('span').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(171, 18, 205)');
   await wait('PATCH','/old',page.getByRole('switch',{name:'وضعیت ویرایش'}));
   await edit.click();
+  await chain();
   await page.locator('fieldset input[value="متن قبلی"]').last().fill('پیام تازه {reward}');
   await wait('PUT','/old/actions',page.getByText('ذخیره زنجیره'));
   await page.getByText('ذخیره زنجیره').waitFor({state:'hidden'});
   await page.reload();
   await edit.click();
   assert.equal(await page.getByRole('textbox',{name:'کد HEX رنگ Kick (ویرایش)',exact:true}).inputValue(),'#AB12CD');
+  await chain();
   await page.locator('fieldset input[value="پیام تازه {reward}"]').waitFor();
   if(process.env.PATOGH_CP_TEXT_SCREENSHOT){await page.getByRole('button',{name:'تست همین اکشن'}).click();await page.locator('.cp-preview-stage .redeem-text').waitFor();await page.screenshot({path:process.env.PATOGH_CP_TEXT_SCREENSHOT});await page.getByRole('button',{name:'توقف پخش'}).click();}
   await close.click();
@@ -1480,6 +1488,7 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   // Upload an original, tiny inert PNG through the real authenticated API
   // and use the exact OBS renderer in the draft preview.
   await edit.click();
+  await chain();
   await page.getByRole('button',{name:'تصویر / گیف',exact:true}).click();
   await page.getByRole('button',{name:'فایل از دستگاه',exact:true}).click();
   const upload=page.waitForResponse(r=>r.url().endsWith('/channel-points/media')&&r.request().method()==='POST');
@@ -1566,6 +1575,9 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   assert.equal(await output.locator('#redeemStage .redeem-layer').evaluate(el=>el.style.width),'50%');
   await close.click();
   await page.getByRole('dialog').waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'پر کردن فرم با پیشنهاد پیام روی استریم',exact:true}).click();
+  assert.equal(items.length,1, 'picking a preset is a local draft only');
+  assert.equal(await page.getByRole('switch',{name:'دریافت متن بیننده هنگام ساخت',exact:true}).getAttribute('aria-checked'),'true');
   await page.getByPlaceholder(/نام پاداش/).fill('دوم');
   const createBlue=page.getByRole('button',{name:'انتخاب رنگ آبی (ساخت)',exact:true});
   // Guard against scroll/focus motion from a just-closed, tall reward editor.
@@ -1575,12 +1587,41 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   assert.equal(await createBlue.getAttribute('aria-pressed'),'true');
   await wait('POST','',page.getByText('افزودن پاداش جدید'));
   assert.equal(items.find(r=>r.id==='new').background_color,'#35A7FF');
+  assert.equal(items.find(r=>r.id==='new').is_user_input_required,true);
+  assert.equal(items.find(r=>r.id==='new').should_redemptions_skip_request_queue,false);
   await page.getByText('ویرایش مشخصات پاداش «دوم»').waitFor();
+  assert.equal(actions.getAction(id,'new').trigger,'accept');
+  assert.match(actions.getAction(id,'new').steps[0].template,/\{input\}/);
+  assert.equal(await page.getByRole('switch',{name:'دریافت متن بیننده هنگام ویرایش',exact:true}).getAttribute('aria-checked'),'true');
+  await close.click();
+  pending.push({id:'fixture-text-request',status:'pending',reward:{id:'new',title:'دوم',can_manage:true},redeemer:{username:'بیننده نمونه'},user_input:'متن درخواست آزمایشی'});
+  pending.push({id:'fixture-reject-request',status:'pending',reward:{id:'new',title:'دوم',can_manage:true},redeemer:{username:'بیننده نمونه دیگر'},user_input:'درخواست دوم آزمایشی'});
+  await page.getByRole('button',{name:/پیام‌ها و صف درخواست‌ها/}).click();
+  const requestRow=page.locator('.glass-panel').filter({has:page.getByText('متن درخواست آزمایشی',{exact:true})});
+  await requestRow.waitFor();
+  assert.equal(await output.locator('#redeemStage .redeem-text').filter({hasText:'متن درخواست آزمایشی'}).count(),0);
+  await requestRow.getByRole('button',{name:'تأیید درخواست',exact:true}).click();
+  await page.getByText('تصمیم در Kick ثبت و از صف بازخوانی شد.',{exact:true}).waitFor();
+  await output.locator('#redeemStage .redeem-text').filter({hasText:'متن درخواست آزمایشی'}).waitFor({timeout:7000});
+  assert.equal(pending[0].status,'accepted');
+  const rejectRow=page.locator('.glass-panel').filter({has:page.getByText('درخواست دوم آزمایشی',{exact:true})});
+  await rejectRow.getByRole('button',{name:'رد درخواست',exact:true}).click();
+  await rejectRow.waitFor({state:'hidden'});
+  assert.equal(pending[1].status,'rejected');
+  await page.reload();
+  await page.locator('.glass-panel').filter({has:page.getByText('دوم',{exact:true})}).getByRole('button',{name:'ویرایش',exact:true}).click();
+  await page.getByText('ویرایش مشخصات پاداش «دوم»').waitFor();
+  assert.equal(await page.getByRole('switch',{name:'دریافت متن بیننده هنگام ویرایش',exact:true}).getAttribute('aria-checked'),'true');
+  await page.getByRole('switch',{name:'دریافت متن بیننده هنگام ویرایش',exact:true}).click();
+  await wait('PATCH','/new',page.getByText('ذخیره مشخصات ریوارد'));
+  assert.equal(items.find(r=>r.id==='new').is_user_input_required,false);
   page.once('dialog',d=>d.accept());
-  await wait('DELETE','/new',page.getByText('حذف این پاداش'));
+  await wait('DELETE','/new',page.getByRole('button',{name:'حذف این پاداش',exact:true}));
   await page.reload();
   await page.getByRole('switch',{name:'وضعیت ویرایش'}).waitFor();
-  assert.equal(await page.getByText('دوم',{exact:true}).count(),0);
+  assert.equal(items.some(r=>r.id==='new'),false);
+  assert.equal(await page.getByRole('switch',{name:'وضعیت دوم',exact:true}).count(),0);
+  // The now-completed requests remain in redemption history after reward deletion.
 });
 
 test('mobile demo opens and leaves the mini app without contacting linked Telegram accounts', {timeout:30000}, async t=>{

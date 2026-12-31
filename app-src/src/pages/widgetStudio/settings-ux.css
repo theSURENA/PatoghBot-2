@@ -1,0 +1,60 @@
+/* Studio inspector: clear task-based sections, with one active state and no horizontal overflow. */
+.widget-studio.wh-editor .ws-mode-tabs {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:4px;
+  margin:12px 0 8px;
+  overflow:visible;
+}
+.widget-studio.wh-editor .ws-mode-tabs > button {
+  min-width:0;
+  min-height:40px;
+  padding:7px 4px;
+  white-space:nowrap;
+  font-size:13px;
+}
+.widget-studio.wh-editor .ws-mode-tabs svg {display:inline-block;flex-shrink:0;width:15px;height:15px}
+.widget-studio.wh-editor .ws-settings-intro {
+  display:grid;
+  gap:4px;
+  border-inline-start:2px solid var(--accent-border);
+  padding-inline-start:10px;
+  margin:8px 0 12px;
+}
+.widget-studio.wh-editor .ws-settings-intro strong {font-size:15px;color:var(--text-primary)}
+.widget-studio.wh-editor .ws-settings-intro small {line-height:1.75;color:var(--text-secondary)}
+.widget-studio.wh-editor .ws-bottom .ws-actions {gap:8px}
+.widget-studio.wh-editor .ws-settings .wh-scroll .ws-fields > .ws-acc {margin:0}
+.widget-studio.wh-editor .ws-settings .wh-scroll .ws-fields .quick-setup:empty {display:none}
+.widget-studio.wh-editor .ws-settings .wh-scroll .ws-fields .quick-setup {min-width:0}
+@media(min-width:1051px) and (min-height:720px) {
+  .widget-studio.wh-editor .ws-settings-intro {margin:5px 0 8px}
+}
+@media(max-width:620px) {
+  .widget-studio.wh-editor .ws-mode-tabs > button {min-height:42px}
+  .widget-studio.wh-editor .ws-bottom {
+    position:sticky;
+    bottom:0;
+    z-index:3;
+    background:var(--ob-card);
+    padding:10px 0 max(10px,env(safe-area-inset-bottom));
+  }
+}
+.widget-studio.wh-editor .ws-mode-tabs:has(> button:nth-child(5):last-child) {grid-template-columns:repeat(6,minmax(0,1fr))}
+.widget-studio.wh-editor .ws-mode-tabs:has(> button:nth-child(5):last-child) > button {grid-column:span 2}
+.widget-studio.wh-editor .ws-mode-tabs:has(> button:nth-child(5):last-child) > button:nth-last-child(-n+2) {grid-column:span 3}
+.widget-studio.wh-editor .ws-settings .wh-flow [role=group] {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:4px;
+}
+.widget-studio.wh-editor .ws-settings .wh-flow [role=group] button {
+  min-width:0;padding:5px 3px;min-height:36px;font-size:12px;
+}
+.widget-studio.wh-editor .ws-settings .ws-data-panel {gap:7px}
+.widget-studio.wh-editor .ws-settings .ws-data-section > .ws-acc-body {gap:7px;padding:8px 10px}
+.widget-studio.wh-editor .ws-settings .ws-data-section[open] > .ws-acc-body {margin-block:0 6px}
+.widget-studio.wh-editor .ws-settings .quick-setup {gap:8px}
+.widget-studio.wh-editor .ws-settings .quick-setup label :is(input:not([type=color],[type=range]),select) {margin-top:4px;min-height:40px;padding-block:6px}
+.widget-studio.wh-editor .ws-settings .quick-setup .ws-toggle {margin-bottom:0}
+.widget-studio.wh-editor .ws-settings .ws-acc > summary {min-height:36px;padding-block:6px}

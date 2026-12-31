@@ -1,0 +1,21 @@
+/* Discovery cards share the same skin, fixtures and renderer as the theme library.
+ * Saved-widget rows and Studio-only tools remain compact lists. */
+.widget-studio .wh-hub-card-copy { display:flex;align-items:center;text-align:start;gap:10px;min-width:0;width:100%; }
+.widget-studio .wh-widget-row[data-showroom=true] { display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:8px;padding:8px; }
+.widget-studio .wh-widget-row[data-showroom=true] > .wh-widget-main { display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;padding:0; }
+.widget-studio .wh-widget-row[data-showroom=true] .wh-hub-card-copy { padding:0 3px; }
+.widget-studio .wh-hub-preview { display:grid;gap:0;min-width:0;width:100%;overflow:hidden;border:1px solid var(--glass-border);border-radius:11px;background:var(--ob-inner); }
+.widget-studio .wh-hub-preview .wh-canvas,
+.widget-studio .wh-hub-preview .wh-canvas[data-tall=true] { height:clamp(150px,13vw,190px);border-radius:0;background:radial-gradient(ellipse at 50% 30%,#272e33,#171d21 86%); }
+.widget-studio .wh-hub-preview .wh-canvas iframe,
+.widget-studio .wh-hub-preview .wh-canvas[data-tall=true] iframe { height:100%; }
+.widget-studio .wh-hub-preview .wh-canvas[data-carousel=true] iframe { height:calc(100% - 25px);top:calc(50% - 12px); }
+.widget-studio .wh-hub-preview .wh-variant-label { font-size:10px;padding:2px 6px;bottom:3px; }
+.widget-studio .wh-hub-look { display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;min-width:0;font-size:11px;line-height:1.55;color:var(--text-secondary); }
+.widget-studio .wh-hub-look span { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.widget-studio .wh-hub-look small { color:var(--text-muted);font-size:10px;white-space:nowrap; }
+.widget-studio .wh-widget-row[data-showroom=true] > .wh-widget-actions { border-top:1px solid var(--glass-border);padding:6px 2px 0;justify-content:flex-end; }
+.widget-studio .wh-hub-action-hint { color:var(--accent-ink);font-size:12px;margin-inline-end:auto; }
+.widget-studio .wh-showroom-toggle { flex:none; }
+.widget-studio .wh-widget-main:focus-visible { outline:2px solid var(--accent-ink);outline-offset:3px; }
+@media(max-width:620px) {.widget-studio .wh-hub-preview .wh-canvas,.widget-studio .wh-hub-preview .wh-canvas[data-tall=true] { height:170px; }}

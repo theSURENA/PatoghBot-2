@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Columns2, Square, ArrowRight, Heart, Play, Search, SlidersHorizontal, Sparkles, Bell, Target, MessageCircle, ChartNoAxesCombined, Clock3, Music, Monitor, Gamepad2, Wrench, ChevronLeft, Filter, LayoutGrid } from 'lucide-react';
+import { Columns2, Square, ArrowRight, Heart, Play, Pause, Search, SlidersHorizontal, Sparkles, Bell, Target, MessageCircle, ChartNoAxesCombined, Clock3, Music, Monitor, Gamepad2, Wrench, ChevronLeft, Filter, LayoutGrid } from 'lucide-react';
 import { usePatogh } from '../../context/PatoghContext';
 import { requestApi } from '../../api/client';
 import { digits, registry, settings, applySkinToConfig, getTheme } from './registry';
@@ -11,6 +11,7 @@ import {usePreviewRecovery} from './usePreviewRecovery';
 import { themeCollections,collectionThemes,type ThemeCollection } from './libraryGroups';
 import { flowFor } from '../../../../public/widget-flow/presets.mjs';
 import { flows, themeFlows } from './chatFlowCatalog.mjs';
+import { hubThemeDeck, hubInterval, hubPreviewKindsWithoutTheme } from './hubPreview';
 
 type Studio = ReturnType<typeof useStudio>;
 export type SampleLook={theme:any;keep:boolean};
@@ -97,6 +98,7 @@ function previewVariants(kind:string,t:any,carousel:boolean):PreviewVariant[]{
   if(kind==='W27')return [{...base,label:'چیدمان خود تم'},{id:'tasks',label:'فهرست کارها',options:{format:'وظایف',list:''}},{id:'bingo',label:'بینگو',options:{format:'بینگو',list:''}}];
   if(kind==='W28')return [{...base,label:'انتخاب نمونه'},{id:'draw-2',label:'انتخاب دوم',options:{draw:1}},{id:'draw-3',label:'انتخاب سوم',options:{draw:2}}];
   if(kind==='W46')return [{...base,label:'حساب تکی',options:{socialMode:'تکی'}},{id:'social-group',label:'حساب‌های هم‌زمان',options:{socialMode:'هم‌زمان',socialLayout:'افقی'}},{id:'social-column',label:'حساب‌های عمودی',options:{socialMode:'هم‌زمان',socialLayout:'عمودی'}},{id:'social-rotate',label:'حساب‌های چرخشی',options:{socialMode:'چرخشی',socialInterval:2}}];
+  if(kind==='W16')return [{...base,label:'رگبار شکلک'},{id:'small-rain',label:'شکلک‌های کمتر',options:{particles:7}},{id:'full-rain',label:'رگبار پرتر',options:{particles:28}}];
   if(kind==='W23')return [{...base,label:'آهنگ نمونه'},{id:'track-2',label:'آهنگ بعدی',options:{list:'مدار کاغذی · پروژهٔ فرضیِ ماه'}},{id:'track-3',label:'آهنگ سوم',options:{list:'Sky in a Bottle · Imaginary Lantern'}}];
   if(['W17a','W17b','W17c','W17f'].includes(kind))return [{...base,label:'زمان عادی'},{id:'start',label:'شروع زمان',scenario:'start',options:{elapsed:0}},{id:'end',label:'پایان زمان',scenario:'end'}];
   return [base];
@@ -115,8 +117,8 @@ function observeTile(el:Element,near:(entry:IntersectionObserverEntry)=>void,vie
     if(!tileObservers.size){nearObserver?.disconnect();viewObserver?.disconnect();nearObserver=viewObserver=undefined}
   };
 }
-const Tile=React.memo(function Tile({kind,t,active=false,autoActive=false,compact=true,carousel=false,previewing=false,variantStep=0,onStop}:{
-  kind:string;t:any;active?:boolean;autoActive?:boolean;compact?:boolean;carousel?:boolean;previewing?:boolean;variantStep?:number;onStop?:()=>void
+const Tile=React.memo(function Tile({kind,t,active=false,autoActive=false,compact=true,carousel=false,previewing=false,variantStep=0,onStop,onAvailability,hub=false}:{
+  kind:string;t:any;active?:boolean;autoActive?:boolean;compact?:boolean;carousel?:boolean;previewing?:boolean;variantStep?:number;onStop?:()=>void;onAvailability?:(ready:boolean)=>void;hub?:boolean
 }){
   const host=useRef<HTMLSpanElement>(null),frame=useRef<HTMLIFrameElement>(null);
   const [visible,show]=useState(false),[inView,setInView]=useState(false);
@@ -134,6 +136,7 @@ const Tile=React.memo(function Tile({kind,t,active=false,autoActive=false,compac
   },[]);
   const health=usePreviewRecovery(frame,kind,visible);
   const {loaded,failed}=health;
+  useEffect(()=>{onAvailability?.(inView&&loaded&&!failed)},[inView,loaded,failed,onAvailability]);
   const [shown,showVariant]=useState(0);
   const previousManual=useRef(false);
   const chat=chatKind(kind),goal=kind.startsWith('W05');
@@ -185,6 +188,8 @@ const Tile=React.memo(function Tile({kind,t,active=false,autoActive=false,compac
       if(kind==='W26'&&t?.key==='derby')Object.assign(c.options,{modeLabel:'نتیجه',left:2,right:1});
       if(kind==='W06'&&t?.key==='stand')c.options.label='برترین حامیان';
       if(kind==='W03')c.options.badge=true;
+      if(hub&&kind==='W46'){c.showEmptyState=true;c.autoHideWhenEmpty=false;}
+      if(hub&&kind==='W31')c.options.fadeAfter=0;
       if(kind.startsWith('W17')&&running&&!variant.scenario)c.options.trigger='باز شدن منبع';
       if(kind==='W17c'&&!running&&!variant.scenario)c.options.elapsed=83;
       if(kind==='W17b')c.options.seconds=5990;
@@ -205,7 +210,7 @@ const Tile=React.memo(function Tile({kind,t,active=false,autoActive=false,compac
         // Reset the frame before the first new fixture for every layout:
         // renderer intentionally retains text/geometry on seq>1.
         send(v,0,false);
-        if(chat||['W00','W01','W02','W04'].includes(kind))later(()=>send(v,1,true),100);
+        if(chat||['W00','W01','W02','W04','W16'].includes(kind))later(()=>send(v,1,true),100);
         if(chat)later(()=>send(v,2,true),770);
         later(()=>{if(index+1<variants.length)phase(index+1);else onStop?.()},chat?2800:3000);
       };
@@ -213,7 +218,7 @@ const Tile=React.memo(function Tile({kind,t,active=false,autoActive=false,compac
     }else if(autoRunning){
       const v=variants[chosen];showVariant(chosen);
       send(v,0,false);
-      if(chat||['W00','W01','W02','W04'].includes(kind))later(()=>send(v,1,true),100);
+      if(chat||['W00','W01','W02','W04','W16'].includes(kind))later(()=>send(v,1,true),100);
       if(chat)later(()=>send(v,2,true),760);
     }else{
       const v=variants[chosen];showVariant(chosen);
@@ -221,14 +226,57 @@ const Tile=React.memo(function Tile({kind,t,active=false,autoActive=false,compac
       if(running&&(chat||goal))for(const n of [1,2,3,4])later(()=>send(v,n,chat,goal?[8,26,48,72,100][n]:65),120+(n-1)*850);
       if(running&&onStop)later(onStop,4500);
     }
+    if(hub&&kind==='W31')later(()=>{
+      // A local simulated pen stroke, never the active studio drawing or API.
+      const target=frame.current?.contentWindow;
+      target?.postMessage({kind,ink:{clear:true}},location.origin);
+      target?.postMessage({kind,ink:{tool:'قلم',points:[1800,5200,3100,3800,4500,5700,6000,3400,7800,5300],color:'#95e9bd',thickness:22,opacity:1}},location.origin);
+    },240);
     return ()=>{alive=false;timers.forEach(id=>window.clearTimeout(id))};
-  },[kind,t?.id,running,manualRunning,autoRunning,visible,loaded,compact,carousel,variantStep,health.epoch,failed]);
+  },[kind,t?.id,running,manualRunning,autoRunning,visible,loaded,compact,carousel,variantStep,health.epoch,failed,hub]);
   const variant=variants[shown]||variants[0];
   return <span className="wh-canvas" ref={host} data-goal={goal&&t?.group==='ساده'} data-tall={['W09','W38','W06','W07'].includes(kind)}
     data-carousel={carousel&&variants.length>1} data-variant={variant.id} data-variant-count={variants.length} data-in-view={inView} data-ready={loaded&&!failed}>
     {visible&&<iframe key={health.version} ref={frame} data-running={manualRunning&&!failed} data-auto-running={autoRunning&&!failed} title={'نمونهٔ '+(t?.nameFa||kind)} tabIndex={-1} aria-hidden="true" src="/widget-engine/?sandbox=demo" onLoad={health.onLoad}/>}
-    {failed&&<span className="wh-preview-unavailable" role="status">نمونه بارگذاری نشد. برای تلاش دوباره دکمهٔ پخش نمونه را بزن.</span>}
+    {failed&&<span className="wh-preview-unavailable" role="status">{hub?'نمونه بارگذاری نشد؛ برای دیدن تم‌ها کارت را باز کنید.':'نمونه بارگذاری نشد. برای تلاش دوباره دکمهٔ پخش نمونه را بزن.'}</span>}
     {carousel&&variants.length>1&&<span className="wh-variant-label"><span>{variant.label}</span><bdi dir="ltr">{digits(shown+1)} / {digits(variants.length)}</bdi></span>}
+  </span>;
+});
+
+// One small timer per *visible, ready* card. No timer for unmounted,
+// offscreen or paused sources. A bounded pulse shows entry motion briefly.
+const HubPreview=React.memo(function HubPreview({kind,allowed}:{kind:string;allowed:boolean}){
+  const [deck]=useState(()=>hubThemeDeck(kind,collectionFor(kind),lead[kind]));
+  const [step,setStep]=useState(0),[pulse,setPulse]=useState(false),[available,setAvailable]=useState(false);
+  const [hover,setHover]=useState(false),[focused,setFocused]=useState(false);
+  const host=useRef<HTMLSpanElement>(null);
+  useEffect(()=>{
+    const button=host.current?.closest('button');if(!button)return;
+    const focus=()=>setFocused(true),blur=()=>setFocused(false);
+    const enter=()=>setHover(true),leave=()=>setHover(false);
+    button.addEventListener('focus',focus);button.addEventListener('blur',blur);
+    button.addEventListener('mouseenter',enter);button.addEventListener('mouseleave',leave);
+    return ()=>{button.removeEventListener('focus',focus);button.removeEventListener('blur',blur);
+      button.removeEventListener('mouseenter',enter);button.removeEventListener('mouseleave',leave)};
+  },[]);
+  const current=deck[step%Math.max(1,deck.length)];
+  const canRotate=available&&allowed&&!hover&&!focused&&(deck.length>1||previewVariants(kind,current,true).length>1);
+  useEffect(()=>{
+    // Focus and pointer keep the current design still while the viewer reads it.
+    if(!canRotate){setPulse(false);return}
+    const timer=window.setTimeout(()=>{setStep(i=>i+1);setPulse(true)},hubInterval(kind));
+    return ()=>window.clearTimeout(timer);
+  },[canRotate,kind,step]);
+  useEffect(()=>{
+    if(!pulse)return;
+    const timer=window.setTimeout(()=>setPulse(false),2100);
+    return ()=>window.clearTimeout(timer);
+  },[pulse,step]);
+  return <span className="wh-hub-preview" ref={host} data-preview-kind={kind} data-preview-theme={current?.id||'default'}
+      data-preview-step={step}>
+    <Tile kind={kind} t={current} hub carousel={true} autoActive={pulse&&canRotate}
+      variantStep={step} onAvailability={setAvailable}/>
+    <span className="wh-hub-look"><span>{current?.nameFa||'نمونهٔ ابزار'}</span><small>{deck.length>1?'نمونهٔ چرخشی':'نمونهٔ نمایشی'}</small></span>
   </span>;
 });
 
@@ -395,6 +443,17 @@ export function Hub({select,initialView=''}:{select:(id:string,look?:SampleLook)
   const [stars,star]=useState(()=>read(key+':stars')),[recent]=useState(()=>read(key+':recent'));
   const [mine,owned]=useState<string[]>([]),[entries,setEntries]=useState<Record<string,any>>({}),[error,note]=useState(''),[loading,setLoading]=useState(true);
   const [kind,pick]=useState(''),[q,search]=useState(''),[group,filter]=useState(''),[view,setView]=useState(initialView);
+  const [paused,pausePreviews]=useState(false),[canAnimate,setCanAnimate]=useState(false);
+  useEffect(()=>{
+    const media=matchMedia('(prefers-reduced-motion: reduce)');
+    const sync=()=>setCanAnimate(!media.matches&&!document.hidden&&document.hasFocus());
+    sync();
+    media.addEventListener('change',sync);document.addEventListener('visibilitychange',sync);
+    window.addEventListener('focus',sync);window.addEventListener('blur',sync);
+    return ()=>{media.removeEventListener('change',sync);document.removeEventListener('visibilitychange',sync);
+      window.removeEventListener('focus',sync);window.removeEventListener('blur',sync)};
+  },[]);
+
   useEffect(()=>{
     if(session.isDemo){const store=readDemoStore();owned(Object.keys(store));setEntries(Object.fromEntries(Object.entries(store).map(([id,c])=>[id,{theme:c.theme,enabled:c.enabled,saved:true}])));setLoading(false);return}
     let active=true;
@@ -424,13 +483,16 @@ export function Hub({select,initialView=''}:{select:(id:string,look?:SampleLook)
     const soon=soonWidgets.has(w.id),retired=w.id==='W17e'||soon,fav=stars.includes(w.id);
     const Icon=groupIcons[category(w.id)]||LayoutGrid;
     const themes=category(w.id)==='ابزارهای استودیو'?0:collectionThemes(collectionFor(w.id),'all').length;
-    return <article className="wh-widget-row" key={w.id} data-unavailable={retired}>
+    const showPreview=!retired&&view!=='mine'&&category(w.id)!=='ابزارهای استودیو'&&(themes>0||hubPreviewKindsWithoutTheme.includes(w.id));
+    return <article className="wh-widget-row" key={w.id} data-unavailable={retired} data-showroom={showPreview}>
       <button className="wh-widget-main" data-widget={w.id} disabled={retired} onClick={()=>view==='mine'||!themes?open(w.id):move(w.id)}>
-        <span className="wh-widget-icon"><Icon size={20}/></span><span className="wh-widget-copy"><strong>{names[w.id]||w.title}</strong>
+        {showPreview&&<HubPreview kind={w.id} allowed={canAnimate&&!paused}/>}
+        <span className="wh-hub-card-copy"><span className="wh-widget-icon"><Icon size={20}/></span><span className="wh-widget-copy"><strong>{names[w.id]||w.title}</strong>
           <small>{view==='mine'&&entries[w.id] ? (entries[w.id].deletedAt?'حذف شده · بازیابی':!entries[w.id].saved?'پیش‌نویس این مرورگر · ادامهٔ ویرایش':(getTheme(entries[w.id].theme)?.nameFa||entries[w.id].theme)+' · '+(entries[w.id].enabled?'فعال':'غیرفعال')+(entries[w.id].draft?' · پیش‌نویس ذخیره‌نشده':'')+(entries[w.id].updatedAt?' · '+new Date(entries[w.id].updatedAt).toLocaleDateString('fa-IR'):'')) : retired?'به زودی':themes?digits(themes)+' تم قابل انتخاب':'تنظیم و تست مستقیم'}</small></span>
-        {!retired&&<ChevronLeft className="wh-widget-arrow" size={17}/>}
+        {!retired&&<ChevronLeft className="wh-widget-arrow" size={17}/>}</span>
       </button>
       {!retired&&<div className="wh-widget-actions">
+        {showPreview&&<span className="wh-hub-action-hint">{themes?'دیدن همهٔ تم‌ها':'باز کردن ابزار'}</span>}
         {themes>0&&<button className="wh-tool-icon" type="button" title="ویرایش تنظیمات فعلی" aria-label={'تنظیمات فعلی '+w.title} onClick={()=>open(w.id)}><SlidersHorizontal/></button>}
         <button className="wh-tool-icon" type="button" title="علاقه‌مندی" aria-label={'علاقه‌مندی '+w.title} aria-pressed={fav} onClick={()=>{const next=fav?stars.filter(v=>v!==w.id):[...stars,w.id];star(next);store(key+':stars',next)}}><Heart fill={fav?'currentColor':'none'}/></button>
       </div>}
@@ -439,7 +501,8 @@ export function Hub({select,initialView=''}:{select:(id:string,look?:SampleLook)
   return <div dir="rtl" className="widget-studio wh-hub wh-library-hub" ref={top}>
     {kind?<ThemeGrid edit={()=>open(kind)} kind={kind} themes={collectionFor(kind,loadCustomThemes())} onChoose={look=>open(kind,look)} back={()=>move('')}/>:
     <>
-      <header className="wh-library-heading"><div><small>ابزار استریم</small><h2>کتابخانهٔ ویجت‌ها</h2><p>ویجت را انتخاب کن، تم مناسبش را پیدا کن و برای OBS آماده‌اش کن.</p></div></header>
+      <header className="wh-library-heading"><div><small>ابزار استریم</small><h2>کتابخانهٔ ویجت‌ها</h2><p>برای هر ویجت، نمونهٔ واقعیِ نمایشی را ببین و با انتخاب آن تمام تم‌ها را باز کن.</p></div>
+        {view!=='mine'&&<button className="ws-button wh-showroom-toggle" type="button" aria-pressed={paused} disabled={!canAnimate} onClick={()=>pausePreviews(v=>!v)}>{paused?<Play size={16}/>:<Pause size={16}/>} {paused?'ادامهٔ نمونه‌ها':'توقف تغییر خودکار'}</button>}</header>
       <div className="wh-library-toolbar">
         <label className="wh-search"><Search/><input placeholder="جست‌وجوی ویجت، مثلاً چت یا Goal" value={q} onChange={e=>search(e.target.value)}/></label>
         <nav className="wh-view-tabs" aria-label="نمای کتابخانه">{Object.entries({'':'همه',mine:'ویجت‌های من',stars:'علاقه‌مندی‌ها',recent:'اخیر'}).map(([v,label])=><button type="button" key={v} aria-pressed={view===v} onClick={()=>{setView(v);filter('');search('')}}>{label}</button>)}</nav>

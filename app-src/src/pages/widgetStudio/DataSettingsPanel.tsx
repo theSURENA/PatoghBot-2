@@ -1,8 +1,9 @@
 import {SocialSettings} from './SocialSettings';
 import React,{useState} from 'react';
-import {Database} from 'lucide-react';
 import {alerts,options,settings,digits, type Config} from './registry';
 import {Fields,Special,Transfer} from './Catalog';
+import {QuickSetup} from './QuickSetup';
+import {supportsQuickSetup} from './Stage';
 import type {useStudio} from './useStudio';
 import {emptyVisible,emptyStatePatch,eventControls,hasTimeZone} from './controlPolicy';
 import {alertRuleGroups,dataOwnsSpecial,dataSchema,eventTokens} from './dataPolicy';
@@ -28,10 +29,7 @@ function Mask({studio:s}:{studio:Studio}){
   return <label>واژه‌های پوشانده‌شده (با ویرگول)<textarea rows={2} maxLength={320} value={c.options.filter}
     onChange={e=>s.edit({options:{...c.options,filter:e.target.value}})}/><small>عبارت‌های جداشده با «،» در متن رویداد با ستاره پنهان می‌شوند؛ این گزینه کل پیام را حذف نمی‌کند.</small></label>;
 }
-function QuickJump({onQuick,label}:{onQuick:()=>void;label:string}){
-  return <button type="button" className="ws-link ws-data-jump" onClick={onQuick}>{label} ↗</button>;
-}
-function ChatData({studio:s,onQuick}:{studio:Studio;onQuick:()=>void}){
+function ChatData({studio:s}:{studio:Studio}){
   const c=s.draft,l=c.layout;const patch=(p:Partial<Config['layout']>)=>s.edit({layout:{...l,...p}});
   const number=(n:number)=>digits(String(n),c.numerals);
   return <>
@@ -42,7 +40,7 @@ function ChatData({studio:s,onQuick}:{studio:Studio;onQuick:()=>void}){
       <Mask studio={s}/>
       <Toggle label="نمایش نام و مبلغ حمایت در چت مستقل" on={l.showTips===true} change={v=>patch({showTips:v})}/>
       <small>فقط در منبع چت مستقل؛ متن خصوصی حمایت‌کننده هرگز نمایش داده نمی‌شود. حالت بررسی حمایت می‌تواند نمایش آن را محدود کند.</small>
-      <QuickJump onQuick={onQuick} label={'تعداد پیام‌ها، پیشوند و پنهان کردن فرمان‌ها در تنظیمات سریع'}/>
+
       <button className="ws-link" type="button" onClick={()=>{if(confirm('فقط فیلترهای پیام به پیش‌فرض برگردند؟'))s.edit({options:{...c.options,filter:s.defaults.options.filter},layout:{...l,hideBot:!!s.defaults.layout.hideBot,hideSystem:!!s.defaults.layout.hideSystem,hideLinks:!!s.defaults.layout.hideLinks,showTips:!!s.defaults.layout.showTips}})}}>بازنشانی فقط فیلترهای این بخش</button>
     </Section>
     <Section title="اطلاعات پیام و نشان‌ها">
@@ -105,7 +103,7 @@ function AlertData({studio:s}:{studio:Studio}){
     </Section>
   </>;
 }
-function GoalData({studio:s,onQuick}:{studio:Studio;onQuick:()=>void}){
+function GoalData({studio:s}:{studio:Studio}){
   const c=s.draft,o=c.options;
   const saved=s.document?.config?.options;
   const total=typeof s.status?.total==='number'&&Number.isFinite(s.status.total)?s.status.total:undefined;
@@ -125,7 +123,7 @@ function GoalData({studio:s,onQuick}:{studio:Studio;onQuick:()=>void}){
       <label>منبع<select value={o.source} onChange={e=>setSource(e.target.value)} disabled={!fresh}>{options(s.widget.id).source[1].map((source:string)=><option key={source}>{source}</option>)}</select></label>
       {o.source==='دستی'?<small>در حالت دستی فقط اصلاح دستی تعیین‌کنندهٔ مقدار است.</small>:<small>شمارنده از رویدادهای ثبت‌شده برای خود همین منبع دریافت می‌شود؛ آمار همهٔ تاریخچهٔ کانال نیست.</small>}
       <div className="ws-data-kpi"><strong>{s.demo?'پیش‌نمایش آزمایشی':result?digits(String(result.amount),c.numerals)+' / '+digits(String(result.target),c.numerals):'شمارنده در دسترس نیست'}</strong>{!s.demo&&result&&<span>{s.offline?'آخرین مقدار دریافت‌شده':'آخرین مقدار نسخهٔ ذخیره‌شده'} · {digits(String(result.pct),c.numerals)}٪</span>}</div>
-      <QuickJump onQuick={onQuick} label="هدف، اصلاح دستی و نمایش درصد در تنظیمات سریع"/>
+
       {(!s.demo&&saved?.source!==o.source)&&<small>مبنای منبع جدید در پیش‌نویس ثبت شده است؛ پس از ذخیره و بازخوانی، شمارش تازه شروع می‌شود.</small>}
       <button type="button" className="ws-button" disabled={!fresh||s.busy} onClick={()=>{if(confirm('فقط مبنای این هدف از صفر شروع شود؟ داده‌ای حذف نخواهد شد.'))patch(saved?.source!==o.source?{baseline:o.source==='دستی'?0:total??0,count:0,priorBaseline:0,priorCount:0,resetAt:0}:resetGoal(o,total??0))}}>شروع دوبارهٔ هدف</button>
       {restoreGoal(o)&&<button type="button" className="ws-link" onClick={()=>patch(restoreGoal(o))}>برگرداندن مبنای قبلی</button>}
@@ -145,14 +143,14 @@ function sourceHint(id:string){
   if(id.startsWith('W17'))return 'زمان‌سنج نوع انتخاب‌شده و وضعیت آغاز ذخیره‌شده را دنبال می‌کند.';
   return 'فیلدهای مرتبط با همین نوع ویجت از قرارداد واقعی منبع و موتور نمایش خوانده می‌شوند.';
 }
-export function DataSettingsPanel({studio:s,onQuick}:{studio:Studio;onQuick:()=>void}){
+export function DataSettingsPanel({studio:s}:{studio:Studio}){
   const c=s.draft,id=s.widget.id,chat=['W09','W38'].includes(id);
-  const quick=['W00','W01','W05','W05b','W05c','W05d','W05e','W09','W17a','W38'].includes(id);
+  const quick=supportsQuickSetup(id);
   return <div className="ws-data-panel" aria-label="تنظیمات دادهٔ ویجت">
-    <div className="ws-data-intro"><Database size={21}/><div><h4>داده و محتوای ویجت</h4><p>{s.demo?'تنظیمات آزمایشی است و به پخش واقعی وصل نیست.':'تنظیم داده‌های همین منبع؛ نمایش نمونهٔ پیش‌نمایش با آمار زنده فرق دارد.'}</p></div></div>
-    {id==='W46'?<SocialSettings studio={s}/>:id==='W01'?<AlertData studio={s}/>:chat?<ChatData studio={s} onQuick={onQuick}/>:id.startsWith('W05')?<GoalData studio={s} onQuick={onQuick}/>:dataOwnsSpecial(id)?
-      <Section title="منبع و تنظیمات اختصاصی" hint={sourceHint(id)}><Special studio={s}/>{id==='W17a'&&<QuickJump onQuick={onQuick} label="مدت، آغاز، پایان و ساعت هدف در تنظیمات سریع"/>}<Mask studio={s}/>{hasTimeZone(id,c.options?.timer,c.options?.trigger,false)&&<Zone studio={s}/>}</Section>
-      :<Section title="منبع این ویجت" hint={id==='W00'?'متن و عنوان خوشامد از تنظیمات سریع کنترل می‌شوند.':'ابزار یا صحنهٔ اختصاصی این ویجت در زبانهٔ اول قرار دارد.'}><QuickJump onQuick={onQuick} label="تنظیمات اختصاصی ویجت"/><Mask studio={s}/></Section>}
+    {quick&&id!=='W01'&&<Section title={chat?'محتوا و تعداد پیام‌ها':id.startsWith('W05')?'عنوان و مقدار هدف':id==='W17a'?'مدت و شروع شمارش':'محتوای ویجت'}><QuickSetup studio={s}/></Section>}
+    {id==='W46'?<SocialSettings studio={s}/>:id==='W01'?<AlertData studio={s}/>:chat?<ChatData studio={s}/>:id.startsWith('W05')?<GoalData studio={s}/>:dataOwnsSpecial(id)?
+      <Section title="منبع و تنظیمات اختصاصی" hint={sourceHint(id)}><Special studio={s}/><Mask studio={s}/>{hasTimeZone(id,c.options?.timer,c.options?.trigger,false)&&<Zone studio={s}/>}</Section>
+      :!quick?<Section title="منبع این ویجت" hint="ابزار یا صحنهٔ اختصاصی این ویجت در زبانهٔ ابزار قرار دارد."><Mask studio={s}/></Section>:null}
     <Section title="متن پیش‌فرض و قالب نمایش" open={false}>
       {(!quick||id==='W01')&&<label>عنوان پیش‌فرض<input maxLength={64} value={c.title} onChange={e=>s.edit({title:e.target.value})}/></label>}
       {id!=='W00'&&<label>زیرنویس پیش‌فرض<input maxLength={240} value={c.subtitle} onChange={e=>s.edit({subtitle:e.target.value})}/></label>}

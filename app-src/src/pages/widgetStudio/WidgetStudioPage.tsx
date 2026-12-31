@@ -9,6 +9,7 @@ import {
   FlaskConical,
   History,
   Link2,
+  PanelsTopLeft,
   Monitor,
   Palette,
   Pause,
@@ -47,6 +48,8 @@ import { Gallery, InstrumentControls, Special } from './Catalog';
 import { AppearancePanel } from './AppearancePanel';
 import { Scene } from './Scene';
 import './studio.css';
+import './hub-preview.css';
+import './settings-ux.css';
 import { Preview, supportsQuickSetup } from './Stage';
 import { canvasPlacement } from './previewGeometry.mjs';
 import { QuickSetup } from './QuickSetup';
@@ -55,11 +58,20 @@ import { AmberButton, GlassButton, SegmentedTabs, StatusBadge } from '../../comp
 
 type Studio = ReturnType<typeof useStudio>;
 const tabs = [
-  ['ظاهر', Palette],
-  ['داده', Type],
-  ['رفتار', Settings2],
-  ['تست', FlaskConical],
+  {id:'0',label:'ظاهر',icon:Palette},
+  {id:'4',label:'چیدمان',icon:PanelsTopLeft},
+  {id:'1',label:'داده',icon:Type},
+  {id:'2',label:'رفتار',icon:Settings2},
+  {id:'3',label:'تست',icon:FlaskConical},
 ] as const;
+const tabInfo: Record<number,[string,string]> = {
+  0:['ظاهر و رنگ‌بندی','تم، قلم، رنگ و جزئیات گرافیکی را تنظیم کنید.'],
+  4:['اندازه و چیدمان','اندازه، جایگاه، فاصله و فرم نمایش را مشخص کنید.'],
+  1:['داده و محتوا','متن و فیلترهای همین ویجت؛ پیش‌نمایش با آمار زنده فرق دارد.'],
+  2:['رفتار و حرکت','ورود و خروج، سرعت و صدای ویجت را مدیریت کنید.'],
+  3:['تست و صف پخش','فقط پس از ذخیره، تست واقعی روی استریم انجام می‌شود.'],
+  [-1]:['ابزار اختصاصی','کنترل‌های اختصاصی همین ویجت.'],
+};
 
 function Toggle({
   label,
@@ -131,7 +143,7 @@ function Slider({
   );
 }
 
-function Controls({ studio: s, tab, onQuick }: { studio: Studio; tab: number; onQuick:()=>void }) {
+function Controls({ studio: s, tab }: { studio: Studio; tab: number }) {
   const { draft: c, edit, status, widget } = s;
   const select = (label: string, key: keyof Config, options: Record<string, string>) => (
     <label>
@@ -172,7 +184,7 @@ function Controls({ studio: s, tab, onQuick }: { studio: Studio; tab: number; on
     return (
       <>
         <details className="ws-acc" open>
-          <summary>اندازه، سطح و پس‌زمینه</summary>
+          <summary>سطح و پس‌زمینه</summary>
           <div className="ws-acc-body">
             <div className="ws-pair">
               {select('سبک نمایش', 'style', {
@@ -197,21 +209,48 @@ function Controls({ studio: s, tab, onQuick }: { studio: Studio; tab: number; on
             </div>
             {range('textSize', 'اندازهٔ متن', 12, 72)}
             {c.style==='clean'&&!c.theme.startsWith('art-')&&!c.shape?.corners&&range('radius', 'گردی گوشه‌ها', 0, 48)}
-            {range('padding', 'فاصلهٔ داخلی', 0, 48)}
             {c.style==='clean'&&c.mode!=='light'&&range('bgOpacity', 'کدری زمینه', 0, 1, 0.01)}
             {!c.shape?.hardShadow&&select('سایه', 'shadow', { soft: 'ملایم', strong: 'پررنگ', none: 'بدون سایه' })}
           </div>
         </details>
+        {['W09','W38'].includes(widget.id)&&<details className="ws-acc"><summary>رنگ و تأکید پیام چت</summary><div className="ws-acc-body"><QuickSetup studio={s} section="appearance"/></div></details>}
         <AppearancePanel studio={s} />
       </>
     );
-  if (tab === 1) return <DataSettingsPanel studio={s} onQuick={onQuick}/>;
+  if (tab === 1) return <DataSettingsPanel studio={s}/>;
+  if(tab===4)return <>
+    {['W09','W38'].includes(widget.id)&&<details className="ws-acc" open><summary>چیدمان و ورود پیام</summary><div className="ws-acc-body"><QuickSetup studio={s} section="layout"/></div></details>}
+        <details className="ws-acc" open>
+          <summary>اندازه و جایگاه</summary>
+          <div className="ws-acc-body">
+            <div className="ws-pair">
+              <button type="button" className="ws-button" onClick={()=>edit({width:s.defaults.width,height:s.defaults.height})}>ابعاد پیش‌فرض</button>
+              <button type="button" className="ws-button" onClick={()=>edit({width:widget.portrait[0],height:widget.portrait[1]})}>ابعاد عمودی</button>
+            </div>
+            {range('width', 'عرض (پیکسل)', 150, 3840)}
+            {range('height', 'ارتفاع (پیکسل)', 100, 3840)}
+            {select('جایگاه', 'anchor', {
+              center: 'وسط',
+              top: 'بالا',
+              bottom: 'پایین',
+              left: 'چپ',
+              right: 'راست',
+            })}
+            {range('offsetX', 'جابجایی افقی', -1920, 1920)}
+            {range('offsetY', 'جابجایی عمودی', -1920, 1920)}
+            <small>جابجایی داخل منبع فقط در فضای خالی اطراف ویجت مؤثر است؛ وقتی اندازهٔ منبع و ویجت برابر باشند، محتوای ویجت برای جلوگیری از برش در داخل منبع می‌ماند. جایگیری روی صحنه را در OBS تنظیم کنید.</small>
+          </div>
+        </details>
+    <details className="ws-acc"><summary>فاصلهٔ داخلی</summary><div className="ws-acc-body">{range('padding','فاصلهٔ داخلی (پیکسل)',0,48)}</div></details>
+    {widget.id.startsWith('W05')&&<QuickSetup studio={s} section="layout"/>}
+    <InstrumentControls studio={s}/>
+    <AppearancePanel studio={s} section="layout"/>
+  </>;
   if (tab === 2)
     return (
       <>
-        {toggle('lightMode', 'حالت سبک')}
-        {select('کاهش حرکت', 'reducedMotion', { auto: 'مطابق تنظیم دستگاه', on: 'روشن', off: 'خاموش' })}
-        {['W09','W38'].includes(widget.id) ? <p>حرکت پیام را در تنظیمات جریان چت انتخاب کنید.</p> : <div className="ws-pair">
+        {supportsQuickSetup(widget.id)&&<QuickSetup studio={s} section="behavior"/>}
+        {['W09','W38'].includes(widget.id) ? <p>نوع ورود پیام در زبانهٔ چیدمان تنظیم می‌شود.</p> : <div className="ws-pair">
           <label>
             انیمیشن ورود
             <select
@@ -228,7 +267,7 @@ function Controls({ studio: s, tab, onQuick }: { studio: Studio; tab: number; on
             </select>
           </label>
           <label>
-            انیمیشن خروج ({digits(EXIT_ANIMS.length, c.numerals)})
+            انیمیشن خروج
             <select
               value={anim.exit}
               onChange={(e) =>
@@ -244,7 +283,7 @@ function Controls({ studio: s, tab, onQuick }: { studio: Studio; tab: number; on
           </label>
         </div>}
         <label>
-          حرکت نشانگر کناری
+          حرکت خودکار نشانگر
           <select value={anim.idle} onChange={(e) => edit({ animation: { ...anim, idle: e.target.value } })}>
             {IDLE_ANIMS.filter(a=>['none','shine',anim.idle].includes(a.id)).map((a) => (
               <option key={a.id} value={a.id}>
@@ -278,31 +317,11 @@ function Controls({ studio: s, tab, onQuick }: { studio: Studio; tab: number; on
             {widget.id==='W42'&&<small>انتخاب و پخش صدا از زبانهٔ ویجت انجام می‌شود.</small>}
           </div>
         </details>}
+        <details className="ws-acc"><summary>پیشرفته: عملکرد و کاهش حرکت</summary><div className="ws-acc-body">
+          {toggle('lightMode','حالت سبک برای دستگاه ضعیف')}
+          {select('کاهش حرکت','reducedMotion',{auto:'مطابق تنظیم دستگاه',on:'روشن',off:'خاموش'})}</div></details>
         <details className="ws-acc">
-          <summary>اندازه و جایگاه</summary>
-          <div className="ws-acc-body">
-            <button
-              className="ws-link"
-              onClick={() => edit({ width: widget.portrait[0], height: widget.portrait[1] })}
-            >
-              اندازهٔ عمودی
-            </button>
-            {range('width', 'عرض', 150, 3840)}
-            {range('height', 'ارتفاع', 100, 3840)}
-            {select('جایگاه', 'anchor', {
-              center: 'وسط',
-              top: 'بالا',
-              bottom: 'پایین',
-              left: 'چپ',
-              right: 'راست',
-            })}
-            {range('offsetX', 'افقی', -1920, 1920)}
-            {range('offsetY', 'عمودی', -1920, 1920)}
-            <small>جابجایی داخل منبع فقط در فضای خالی اطراف ویجت مؤثر است؛ وقتی اندازهٔ منبع و ویجت برابر باشند، محتوای ویجت برای جلوگیری از برش در داخل منبع می‌ماند. جایگیری روی صحنه را در OBS تنظیم کنید.</small>
-          </div>
-        </details>
-        <details className="ws-acc">
-          <summary>کد سفارشی و راهنمای متغیرها</summary>
+          <summary>پیشرفته: کد سفارشی و راهنمای متغیرها</summary>
           <div className="ws-acc-body">
             <p>
               کد CSS فقط داخل <bdi dir="ltr">.w-root</bdi> اعمال می‌شود و از سایر بخش‌ها جداست.
@@ -420,7 +439,7 @@ function Dialog({ title, close, children }: { title: string; close: () => void; 
     ref.current.showModal();
   }, []);
   return (
-    <dialog className="ws-panel glass-card" ref={ref} onCancel={close}>
+    <dialog className="ws-panel glass-card" ref={ref} aria-label={title} onCancel={close}>
       <div className="pb-card-head">
         <h3>{title}</h3>
         <button className="pb-icon-btn" aria-label="بستن" onClick={close}>
@@ -465,7 +484,8 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
     pending.current=undefined;
     if(!s.document?.deletedAt && !s.conflict && (!s.dirty || confirm('تم انتخابی روی پیش‌نویس بازیابی‌شده اعمال شود؟')))s.edit(applyLook(kind,s.draft,look));
   },[s.document,s.demo]);
-  const [tab, setTab] = useState(-1);
+  const hasTool = kind==='scene'||(!supportsQuickSetup(kind)&&!dataOwnsSpecial(kind));
+  const [tab, setTab] = useState(hasTool ? -1 : 1);
   const fields=useRef<HTMLFieldSetElement>(null);
   const [query,find]=useState('');
   useEffect(()=>{
@@ -556,6 +576,7 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
         <div role="status">{s.busy?'در حال بررسی ذخیره…':s.conflict?'تعارض نسخه‌ها':s.saveError?s.saveError:s.dirty?'تغییرات ذخیره‌نشده':s.saved?(s.demo?'ذخیره‌شده فقط در این مرورگر':'ذخیره‌شده روی سرور'):'هنوز ذخیره نشده'}</div>
         <div className="ws-actions">
           <GlassButton disabled={s.busy} onClick={()=>{if(!s.dirty||confirm('تغییرات هنوز ذخیره نشده‌اند. از ویرایش خارج می‌شوید؟'))select('')}}>بازگشت به کتابخانه</GlassButton>
+          {!s.demo&&<GlassButton disabled={s.busy} onClick={()=>setDialog('obs')}><Link2/> لینک OBS</GlassButton>}
           <AmberButton disabled={actionBlocked} onClick={()=>s.save()}><Save/>{s.demo?'ذخیرهٔ آزمایشی':'ذخیرهٔ ویجت'}</AmberButton>
           <GlassButton disabled={s.busy} onClick={()=>{if(!s.dirty||confirm('تغییرات هنوز ذخیره نشده‌اند. از ویرایش خارج می‌شوید؟'))select('',undefined,'mine')}}>ویجت‌های من</GlassButton>
         </div>
@@ -663,25 +684,17 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
             value={String(tab)}
             onChange={(id) => {find('');setTab(Number(id));if(fields.current?.parentElement)fields.current.parentElement.scrollTop=0}}
             items={[
-              { id: '-1', label: kind === 'scene' ? 'لایه‌ها' : supportsQuickSetup(kind) ? 'ساده' : 'ویجت' },
-              ...tabs.map(([name, Icon], i) => ({ id: String(i), label: name, icon: Icon })),
+              ...(hasTool?[{id:'-1',label:kind==='scene'?'لایه‌ها':'ابزار',icon:SlidersHorizontal}]:[]),
+              ...tabs,
             ]}
           />
+          <div className="ws-settings-intro">
+            <strong>{tab===-1&&kind==='scene'?'لایه‌های صحنه':tabInfo[tab][0]}</strong>
+            <small>{tab===1&&s.demo?'تنظیمات آزمایشی؛ به پخش واقعی وصل نیست.':tabInfo[tab][1]}</small>
+          </div>
           {tab!==-1&&<input type="search" value={query} onChange={e=>find(e.target.value)} placeholder="جست‌وجو در تنظیمات این زبانه" aria-label="جست‌وجو در تنظیمات این زبانه"/>}
           <div className="wh-scroll"><fieldset ref={fields} disabled={s.busy} className="ws-fields">
-            {tab===-1 && !['W09','W38'].includes(kind)&&<InstrumentControls studio={s}/>}
-            {tab !== -1 ? (
-              <Controls studio={s} tab={tab} onQuick={()=>{setTab(-1);find('');fields.current?.parentElement?.scrollTo(0,0)}} />
-            ) : kind === 'scene' ? (
-              <Scene studio={s} />
-            ) : supportsQuickSetup(kind) ? (
-              <QuickSetup studio={s} />
-            ) : dataOwnsSpecial(kind) ? (
-              <div className="ws-data-intro"><div><h4>تنظیمات دادهٔ این ویجت</h4><p>منبع، فیلترها و کنترل‌های اختصاصی در زبانهٔ داده کنار هم قرار دارند.</p><button type="button" className="ws-button" onClick={()=>{setTab(1);find('');fields.current?.parentElement?.scrollTo(0,0)}}>رفتن به تنظیمات داده</button></div></div>
-            ) : (
-              <Special studio={s} />
-            )}
-            {tab===-1&&['W09','W38'].includes(kind)&&<InstrumentControls studio={s}/>}
+            {tab!==-1?<Controls studio={s} tab={tab}/>:kind==='scene'?<Scene studio={s}/>:<Special studio={s}/>}
           </fieldset></div>
           <div className="ws-bottom">
             <Toggle
@@ -713,7 +726,7 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
             ) : null}
             <div className="ws-actions">
               {s.demo ? (
-                <small>ذخیرهٔ آزمایشی در بالای صفحه فقط در این مرورگر انجام می‌شود.</small>
+                <AmberButton className="flex-1" disabled={actionBlocked} onClick={s.save}><Save/>ذخیرهٔ آزمایشی تغییرات</AmberButton>
               ) : (
                 <AmberButton className="flex-1" disabled={actionBlocked} onClick={s.save}>
                   <Save />
@@ -725,7 +738,7 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
                 title="بازگشت به پیش‌فرض"
                 aria-label="بازگشت به پیش‌فرض"
                 disabled={s.busy}
-                onClick={() => s.edit(defaults)}
+                onClick={() => {if(confirm('تمام تنظیمات این ویجت به پیش‌فرض برگردد؟ تا ذخیره نکنید، روی OBS اعمال نمی‌شود.'))s.edit(defaults)}}
               >
                 <RotateCcw />
               </button>
@@ -733,6 +746,25 @@ function Editor({ kind,select,pending }: { kind:string;select:(id:string,look?:S
           </div>
         </section>
       </div>
+      {dialog === 'obs' && (
+        <Dialog title="لینک نصب در OBS" close={close}>
+          <p>برای هر ویجت فقط یک حالت انتخاب کنید. تنظیمات ذخیره‌شده روی لینک فعلی اعمال می‌شوند.</p>
+          {linkBlocked&&<p role="status">{s.dirty?'ابتدا تغییرات را ذخیره کنید تا لینک و ابعاد دقیق باشند.':s.conflict?'ابتدا تعارض نسخه را برطرف کنید.':'پس از پایان درخواست دوباره تلاش کنید.'}</p>}
+          <div className="ws-output-choices">
+            <div className="ws-output-choice">
+              <strong>ویجت مستقیم</strong><small>جایگاه را در OBS تنظیم کنید.</small>
+              <bdi dir="ltr">{dimensions(active)}</bdi>
+              <GlassButton disabled={linkBlocked} onClick={()=>{close();void s.copy()}}><Copy/> کپی لینک مستقیم OBS</GlassButton>
+            </div>
+            <div className="ws-output-choice">
+              <strong>تمام‌بوم</strong><small>همان جایگاه و مقیاس پیش‌نمایش، با ابعاد بوم OBS.</small>
+              <bdi dir="ltr">{dimensions(activeCanvas)}</bdi>
+              <AmberButton disabled={linkBlocked} onClick={()=>{close();void s.copy(false,false,true)}}><Copy/> کپی لینک تمام‌بوم OBS</AmberButton>
+            </div>
+          </div>
+          <GlassButton onClick={()=>setDialog('help')}><CircleHelp/>راهنمای نصب</GlassButton>
+        </Dialog>
+      )}
       {dialog === 'help' && (
         <Dialog title="راهنمای نصب" close={close}>
           <p>لینک خصوصی را کپی کنید و فقط در نرم‌افزار استریم قرار دهید.</p>

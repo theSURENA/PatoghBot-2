@@ -102,7 +102,9 @@ test(
     await shot('desktop');
     await button('تست در پیش‌نمایش').click();
     await studio.frameLocator('.ws-screen iframe').locator('b').waitFor();
-    await button('کپی لینک خصوصی').click();
+    await button('لینک OBS').click();
+    const obsDialog=studio.getByRole('dialog',{name:'لینک نصب در OBS'});
+    await obsDialog.getByRole('button',{name:'کپی لینک مستقیم OBS',exact:true}).click();
     const first = await link();
     const source = await browser.newPage({ viewport: { width: 640, height: 200 } });
     source.setDefaultTimeout(6500);
@@ -116,7 +118,7 @@ test(
     await button('تست روی استریم').click();
     await source.locator('b').waitFor();
     assert.equal(await source.locator('b').innerText(), 'TEST');
-    await mode('ساده').click();
+    await mode('داده').click();
     const input = studio.getByLabel('عنوان روی تصویر');
     const title = 'درود به پاتوق';
     await input.fill(title);
@@ -126,7 +128,7 @@ test(
     await source.locator('strong').filter({ hasText: title }).waitFor();
     await page.getByText('ذخیره شد و از سرور بازخوانی شد.').waitFor();
     await page.reload();
-    await mode('ساده').click();
+    await mode('داده').click();
     assert.equal(await input.inputValue(), title);
     await button('ویجت‌های من').click();
     await studio.locator('[data-widget=W00]').waitFor();
@@ -158,11 +160,11 @@ test(
     await mode('تست').click();
     await button('رد کردن').click();
     await source.locator('b').waitFor({ state: 'hidden' });
-    for (const tab of ['ظاهر', 'رفتار', 'تست', 'داده']) {
+    for (const tab of ['ظاهر', 'چیدمان', 'رفتار', 'تست', 'داده']) {
       await mode(tab).click();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
     }
-    await mode('ساده').click();
+    await mode('داده').click();
     failSave = true;
     await input.fill('خوش آمدید');
     await button('ذخیرهٔ تغییرات').click();
@@ -170,7 +172,7 @@ test(
     assert.equal(await input.inputValue(), 'خوش آمدید');
     failSave = false;
     await page.reload();
-    await mode('ساده').click();
+    await mode('داده').click();
     assert.equal(await input.inputValue(), 'خوش آمدید');
     await button('تلاش مجدد').click();
     await source.locator('strong').filter({ hasText: 'خوش آمدید' }).waitFor();
@@ -189,12 +191,13 @@ test(
     const second = await link();
     await source.goto(second);
     await source.locator('strong').filter({ hasText: 'خوش آمدید' }).waitFor();
-    await mode('ساده').click();
+    await mode('داده').click();
     await input.fill('');
     await studio.getByLabel('متن کوتاه', { exact: true }).fill('');
     await preview.filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
     await mode('رفتار').click();
-    await studio.getByRole('switch', { name: 'حالت سبک' }).click();
+    await studio.getByText('پیشرفته: عملکرد و کاهش حرکت',{exact:true}).click();
+    await studio.getByRole('switch', { name: 'حالت سبک برای دستگاه ضعیف' }).click();
     await button('ذخیرهٔ تغییرات').click();
     await source.locator('main.static strong').filter({ hasText: 'هنوز پیامی نداریم' }).waitFor();
     await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
@@ -263,7 +266,7 @@ test(
     await studio.frameLocator('.ws-stage iframe').locator('#sub').filter({ hasText: '۲۵٪' }).waitFor();
     await shot('goal');
     await mode('داده').click();
-    assert.equal(await studio.getByLabel('هدف',{exact:true}).count(),0);
+    assert.equal(await studio.getByLabel('هدف',{exact:true}).count(),1);
     await studio.getByText('متن پیش‌فرض و قالب نمایش',{exact:true}).click();
     await studio.getByRole('switch',{name:'نمایش ویجت در حالت خالی'}).waitFor();
     assert.equal(await studio.getByRole('switch',{name:'نمایش ویجت در حالت خالی'}).count(),1);
@@ -271,28 +274,34 @@ test(
     await button('بازگشت به کتابخانه').click();
     await open('W09');
     await theme('amber');
+    await mode('چیدمان').click();
     await button('حالت قبلی').click();
     const chatFrame=studio.frameLocator('.ws-screen iframe');
     await chatFrame.locator('main[data-chat-flow=""] .chat-line').first().waitFor();
+    await mode('ظاهر').click();
+    await studio.getByText('رنگ و تأکید پیام چت',{exact:true}).click();
     await studio.getByLabel('رنگ نام',{exact:true}).fill('#00ff00');
+    await mode('چیدمان').click();
     await studio.getByRole('switch',{name:'بدون قاب پیام'}).click();
     await chatFrame.locator('main[data-plain=true][data-name-color=true] .chat-line').first().waitFor();
     assert.equal(await chatFrame.locator('.chat-author').first().evaluate(el=>getComputedStyle(el).color),'rgb(0, 255, 0)');
     assert.equal(await chatFrame.locator('.chat-line').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
     await mode('داده').click();
-    assert.equal(await studio.getByLabel('پیشوند',{exact:true}).count(),0);
-    assert.equal(await studio.getByRole('switch',{name:/پنهان کردن فرمان/}).count(),0);
+    assert.equal(await studio.getByLabel('پیشوند پیام',{exact:true}).count(),1);
+    assert.equal(await studio.getByRole('switch',{name:/پنهان کردن فرمان/}).count(),1);
+    assert.equal(await studio.getByRole('group',{name:'چیدمان و ورود پیام'}).count(),0);
     assert.equal(await studio.getByLabel('صدای پیش‌فرض رویداد').count(),0);
     assert.equal(await studio.getByText('صدا و پالایش پیام',{exact:true}).count(),0);
     await mode('رفتار').click();
     await studio.getByText('صدا و پیش‌شنیدن',{exact:true}).click();
     assert.equal(await studio.getByLabel('صدای پیش‌فرض رویداد').count(),1);
-    await mode('ساده').click();
+    await mode('چیدمان').click();
     await button('خودکار').click();
     assert.equal(await button('خودکار').getAttribute('aria-pressed'),'true');
     await button('ذخیرهٔ تغییرات').click();
     await page.getByText('ذخیره شد و از سرور بازخوانی شد.').first().waitFor();
     await page.reload();
+    await mode('چیدمان').click();
     assert.equal(await button('خودکار').getAttribute('aria-pressed'),'true');
     await button('بازگشت به کتابخانه').click();
     for (const id of ['scene','W24']) assert.equal(await studio.locator('[data-widget="'+id+'"]').count(),0);
@@ -463,7 +472,6 @@ test(
         }
         await mode('داده').click();
         const quick=['W00','W05','W05b','W05c','W05d','W05e','W09','W17a','W38'].includes(kind);
-        if(quick)await mode('ساده').click();
         assert.equal(await studio.getByLabel(quick?'عنوان روی تصویر':'عنوان پیش‌فرض').inputValue(), config.title, kind);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         assert.equal(overflow, 0, kind);
@@ -599,6 +607,7 @@ test('manual chat entry layouts show real vertical, mosaic and split geometry an
     assert.equal(opened.status(),200,await opened.text());
     await page.goto(origin+'/app/#/widgets?source='+kind);
     await page.reload();
+    await studio.getByRole('tab',{name:'چیدمان',exact:true}).click();
     await button(choices[0][0]).waitFor();
     const link=async()=>{
       const r=await page.context().request.post(apiPath+'/link',{data:{},headers:{'X-Patogh-Widget':'1'}});
@@ -652,6 +661,7 @@ test('manual chat entry layouts show real vertical, mosaic and split geometry an
     assert.equal(saved.config.layout.timestamps,true);
     assert.equal(await link(),originalLink);
     await page.reload();
+    await studio.getByRole('tab',{name:'چیدمان',exact:true}).click();
     assert.equal(await studio.getByRole('group',{name:'چیدمان و ورود پیام'}).getByRole('button',{name:choices.at(-1)[0],exact:true}).getAttribute('aria-pressed'),'true');
     // Live OBS renderer reads the saved configuration from its unchanged link.
     const source=await browser.newPage({viewport:{width:640,height:880},reducedMotion:'no-preference'});
@@ -1116,6 +1126,7 @@ test('complete catalog auto-cycles real samples gently, keeps explicit play and 
   const theme=await mCard.locator('.wh-card').getAttribute('data-theme');
   await mCard.locator('.wh-card').tap();
   await mobile.locator('.ws-screen iframe').waitFor();
+  await mobile.locator('.widget-studio').getByRole('tab',{name:'چیدمان',exact:true}).click();
   await mobile.locator('.widget-studio').getByRole('button',{name:'خودکار',exact:true}).waitFor();
   assert.equal(await mobile.locator('.widget-studio').getByRole('button',{name:'خودکار',exact:true}).getAttribute('aria-pressed'),'true');
   assert.ok(theme);
@@ -1449,10 +1460,11 @@ test('catalog and editor recover a dropped renderer load without changing saved 
     const url=new URL(r.request().url());
     if(url.origin!==origin)return r.abort();
     if(url.pathname==='/widget-engine/render.mjs'&&!dropped){
-      dropped=true;
-      const embed=await r.request().frame().frameElement();
-      droppedTheme=await embed.evaluate(el=>el.closest('article').dataset.previewTheme);
-      return r.abort();
+      // Initial Hub cards now load previews too. Interrupt the specific
+      // theme-grid renderer that this regression verifies, not a Hub card.
+      const embed=await r.request().frame().frameElement().catch(()=>null);
+      const theme=embed&&await embed.evaluate(el=>el.closest('.wh-theme-grid article')?.dataset.previewTheme).catch(()=>null);
+      if(theme){dropped=true;droppedTheme=theme;return r.abort();}
     }
     return r.continue();
   });
@@ -1541,4 +1553,60 @@ test('chat overflow preserves requested readable type across original and themed
     assert.ok(measured.rows.some(x=>/[9۹]/.test(x)),JSON.stringify(measured));
   }
   console.log('Quality font sizes:',JSON.stringify(results));
+});
+
+test('initial Hub rotates actual supported widget samples only when visible and never saves them',{timeout:65000},async t=>{
+  const slug='FixtureHubShowroom',id=db.prepare('INSERT INTO channels(slug,username,created_at) VALUES(?,?,?)').run(slug,slug,Date.now()).lastInsertRowid;
+  const app=express();app.get('/widget-engine/sandbox.html',require('../server/widget-sandbox'));app.use(express.static('public'));app.use(express.json({limit:'128kb'}));
+  app.use('/api/widget-source',require('../server/widget-studio').source);
+  app.use('/api',(req,res,next)=>{
+    if(req.path.startsWith('/widget-studio'))return next();
+    if(req.path==='/me')return res.json({authenticated:true,channel:{slug},account_connected:true,settings:{bot_mod_status:'verified'}});
+    res.json({items:[],widgets:[],chat:[],counters:{},status:{},leaderboard:[]});
+  },api);
+  app.use((err,req,res,next)=>res.status(err.httpStatus||err.status||500).json({message:'خطای آزمون'}));
+  const server=app.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>{server.close();server.closeAllConnections()});
+  const origin='http://127.0.0.1:'+server.address().port,browser=await chromium.launch({executablePath:process.env.CHROME_BIN});t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:1440,height:940},reducedMotion:'no-preference'});
+  await page.context().addCookies([{name:'pb_session',value:session.createSession(id),url:origin}]);
+  const writes=[],errors=[];
+  page.on('request',r=>{if(r.method()!=='GET'&&r.url().includes('/api/widget-studio/'))writes.push(r.url())});
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+  await page.goto(origin+'/app/#/widgets');
+  await page.bringToFront();
+  const chat=page.locator('.wh-hub-preview[data-preview-kind=W09]');
+  const chatCanvas=chat.locator('.wh-canvas[data-in-view=true][data-ready=true]');
+  await chatCanvas.waitFor({timeout:20000});
+  await chat.frameLocator('iframe').locator('main[data-kind=W09] .chat-line').first().waitFor({timeout:12000});
+  const initialTheme=await chat.getAttribute('data-preview-theme');
+  await page.waitForFunction(theme=>document.querySelector('.wh-hub-preview[data-preview-kind=W09]')?.dataset.previewTheme!==theme,initialTheme,{timeout:12000});
+  await chat.frameLocator('iframe').locator('main[data-kind=W09]').waitFor();
+  const pause=page.getByRole('button',{name:'توقف تغییر خودکار',exact:true});
+  await pause.click();
+  const pausedStep=await chat.getAttribute('data-preview-step');
+  await page.waitForTimeout(8200);
+  assert.equal(await chat.getAttribute('data-preview-step'),pausedStep);
+  await page.getByRole('button',{name:'ادامهٔ نمونه‌ها',exact:true}).click();
+  await page.waitForFunction(step=>document.querySelector('.wh-hub-preview[data-preview-kind=W09]')?.dataset.previewStep!==step,pausedStep,{timeout:12000});
+  // Scroll a far-away sample into view. The old live source must be torn down.
+  const social=page.locator('.wh-hub-preview[data-preview-kind=W46]');
+  await social.scrollIntoViewIfNeeded();
+  await social.frameLocator('iframe').locator('main[data-kind=W46]').waitFor({timeout:12000,state:'attached'});
+  await chat.locator('iframe').waitFor({state:'detached',timeout:8000});
+  const offscreenStep=await chat.getAttribute('data-preview-step');
+  await page.waitForTimeout(8200);
+  assert.equal(await chat.getAttribute('data-preview-step'),offscreenStep);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await chat.scrollIntoViewIfNeeded();
+  await chatCanvas.waitFor({timeout:10000});
+  const staticStep=await chat.getAttribute('data-preview-step');
+  await page.waitForTimeout(8200);
+  assert.equal(await chat.getAttribute('data-preview-step'),staticStep);
+  assert.ok(await page.getByRole('button',{name:'توقف تغییر خودکار',exact:true}).isDisabled());
+  await page.locator('button[data-widget=W09]').click();
+  await page.locator('.wh-theme-grid [data-theme]').first().waitFor();
+  assert.ok(await page.locator('.wh-theme-grid [data-theme]').count()>20);
+  assert.deepEqual(writes,[]);
+  assert.deepEqual(errors,[]);
 });

@@ -46,7 +46,7 @@ const COLOR_ROLES = [
   ['shadow', 'سایه'],
 ] as const;
 
-export function AppearancePanel({ studio: s }: { studio: Studio }) {
+export function AppearancePanel({ studio: s, section = 'appearance' }: { studio: Studio; section?: 'appearance' | 'layout' }) {
   const { draft: c, edit, widget } = s;
   const [newThemeName, setNewThemeName] = useState('');
   const [copySource, setCopySource] = useState('W01');
@@ -140,117 +140,12 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
     }
   };
 
-  return (
-    <div className="ws-pro-appearance">
-      {widget.id!=='scene'&&<Materials studio={s}/>}
-      {/* ===== ۵. رنگ‌ها، گرادیان و کنتراست ===== */}
-      <details className="ws-acc">
-        <summary>
-          <Palette size={15}/> رنگ‌ها و گرادیان
-          {poorContrast && (
-            <span className="ws-warn-dot" title="کنتراست یکی از جفت‌های رنگ پایین است">
-              <AlertTriangle size={13} />
-            </span>
-          )}
-        </summary>
-        <div className="ws-acc-body">
-          <div className="ws-contrast-bar">
-            <span className={bgContrast < 4.5 ? 'is-low' : 'is-ok'}>متن/زمینه: {num(bgContrast)}:۱</span>
-            {textGrad.enabled&&<span className={titleContrast<4.5?'is-low':'is-ok'}>عنوان: {num(titleContrast)}:۱</span>}
-          </div>
-          {poorContrast&&<div className="ws-gradient-note" role="status">در بعضی بخش‌های رنگی کنتراست پایین است؛ برای خوانایی بهتر رنگ‌ها را تنظیم کنید.
-            <button type="button" className="ws-button" onClick={()=>updateColors({text:readableText(bgStops)})}>متن خواناتر</button>
-          </div>}
-          {(c.bgOpacity<1||c.style==='bare'||c.style==='glass'||(bgGrad.enabled&&[bgGrad.fromOpacity,bgGrad.middleOpacity,bgGrad.toOpacity].some(v=>v!==undefined&&v<100)))&&<small className="ws-gradient-note">خوانایی روی زمینهٔ شفاف به تصویر استریم هم بستگی دارد.</small>}
-          <div className="ws-color-grid ws-hex-grid">
-            {roles.map(([key,label])=><HexColorControl key={key} label={label} value={colors[key]} onChange={value=>updateColors({[key]:value})}/>)}
-          </div>
-          <div className="ws-pair">
-            <button
-              type="button"
-              className="ws-button"
-              disabled={!getTheme(c.theme)}
-              onClick={() => updateColors(applyThemeToConfig(c,c.theme).colors)}
-            >
-              هماهنگ با تم
-            </button>
-            <button
-              type="button"
-              className="ws-button"
-              onClick={() => updateColors({ accent: '#2A5C42', glow: '#2A5C42', secondary: '#C084FC', onAccent: '#1F1304' })}
-            >
-              هماهنگ با برند پاتوق
-            </button>
-          </div>
-          <div className="ws-grad-box">
-            {c.style!=='bare'&&<GradientControls label="پس‌زمینه" value={bgGrad} solid={colors.background}
-              palette={[colors.background,colors.secondary,colors.accent]} onChange={backgroundGradient=>edit({backgroundGradient})}/>}
-            {meterWidget&&<GradientControls label="پیشرفت" value={progGrad} solid={colors.progress}
-              palette={[colors.accent,colors.secondary,colors.tertiary]} onChange={progressGradient=>edit({progressGradient})}
-              note="در تم‌های تصویری، نقش‌ها و جزئیات ثابت طراحی حفظ می‌شوند."/>}
-            {!['W09','W38','scene'].includes(widget.id)&&<GradientControls label="عنوان" value={textGrad} solid={colors.text}
-              palette={[colors.text,colors.accent,colors.secondary]} onChange={fill=>edit({typography:{...typography,fill}})}/>}
-          </div>
-        </div>
-      </details>
-
-      <details className="ws-acc"><summary><Sparkles/>نسخه‌های شخصی این مرورگر</summary>
-        <div className="ws-acc-body">
-
-          <p>الگوی ظاهری فقط در این مرورگر ذخیره می‌شود؛ برای ذخیرهٔ تنظیمات و خروجی OBS از دکمهٔ «ذخیرهٔ ویجت» بالای صفحه استفاده کنید.</p>
-          <div className="ws-save-theme">
-            <input
-              value={newThemeName}
-              onChange={(e) => setNewThemeName(e.target.value)}
-              placeholder="نام تم شخصی جدید…"
-              maxLength={40}
-            />
-            <button
-              type="button"
-              className="ws-button"
-              disabled={!newThemeName.trim()}
-              onClick={() => {
-                s.addCustomTheme(newThemeName);
-                setNewThemeName('');
-              }}
-            >
-              ذخیرهٔ الگوی شخصی (محلی)
-            </button>
-          </div>
-          <div className="ws-pair">
-            <button
-              type="button"
-              className="ws-button"
-              disabled={!s.customThemes.length}
-              onClick={exportCustomThemes}
-            >
-              <Download size={14} />
-              خروجی تم‌ها
-            </button>
-            <button type="button" className="ws-button" onClick={() => themeFileRef.current?.click()}>
-              <Upload size={14} />
-              واردکردن تم
-            </button>
-            <input
-              ref={themeFileRef}
-              hidden
-              type="file"
-              accept=".json"
-              onChange={(e) => {
-                onImportTheme(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-          </div>
-          {themeError && <small role="alert">{themeError}</small>}
-        </div>
-      </details>
-
+  if(section==='layout')return <div className="ws-pro-appearance">
       {/* ===== ۳. مدل چیدمان ===== */}
-      <details className="ws-acc">
+      <details className="ws-acc" open>
         <summary>
           <Layers size={15} />
-          چیدمان و فاصله‌ها
+          چیدمان داخل ویجت
         </summary>
         <div className="ws-acc-body">
           {widgetModels.length>0&&<div className="ws-model-grid">
@@ -317,16 +212,206 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
               aria-pressed={layout.flip}
               onClick={() => edit({ layout: { ...layout, flip: !layout.flip } })}
             >
-              قرینه‌سازی جهت (Flip)
+              قرینه‌سازی جهت
             </button>
 
           </div>
         </div>
       </details>
 
+  </div>;
+
+  return (
+    <div className="ws-pro-appearance">
+      {widget.id!=='scene'&&<Materials studio={s}/>}
+      {/* ===== ۵. رنگ‌ها، گرادیان و کنتراست ===== */}
+      <details className="ws-acc">
+        <summary>
+          <Palette size={15}/> رنگ‌ها و گرادیان
+          {poorContrast && (
+            <span className="ws-warn-dot" title="کنتراست یکی از جفت‌های رنگ پایین است">
+              <AlertTriangle size={13} />
+            </span>
+          )}
+        </summary>
+        <div className="ws-acc-body">
+          <div className="ws-contrast-bar">
+            <span className={bgContrast < 4.5 ? 'is-low' : 'is-ok'}>متن/زمینه: {num(bgContrast)}:۱</span>
+            {textGrad.enabled&&<span className={titleContrast<4.5?'is-low':'is-ok'}>عنوان: {num(titleContrast)}:۱</span>}
+          </div>
+          {poorContrast&&<div className="ws-gradient-note" role="status">در بعضی بخش‌های رنگی کنتراست پایین است؛ برای خوانایی بهتر رنگ‌ها را تنظیم کنید.
+            <button type="button" className="ws-button" onClick={()=>updateColors({text:readableText(bgStops)})}>متن خواناتر</button>
+          </div>}
+          {(c.bgOpacity<1||c.style==='bare'||c.style==='glass'||(bgGrad.enabled&&[bgGrad.fromOpacity,bgGrad.middleOpacity,bgGrad.toOpacity].some(v=>v!==undefined&&v<100)))&&<small className="ws-gradient-note">خوانایی روی زمینهٔ شفاف به تصویر استریم هم بستگی دارد.</small>}
+          <div className="ws-color-grid ws-hex-grid">
+            {roles.map(([key,label])=><HexColorControl key={key} label={label} value={colors[key]} onChange={value=>updateColors({[key]:value})}/>)}
+          </div>
+          <div className="ws-pair">
+            <button
+              type="button"
+              className="ws-button"
+              disabled={!getTheme(c.theme)}
+              onClick={() => updateColors(applyThemeToConfig(c,c.theme).colors)}
+            >
+              هماهنگ با تم
+            </button>
+            <button
+              type="button"
+              className="ws-button"
+              onClick={() => updateColors({ accent: '#2A5C42', glow: '#2A5C42', secondary: '#C084FC', onAccent: '#1F1304' })}
+            >
+              هماهنگ با برند پاتوق
+            </button>
+          </div>
+          <div className="ws-grad-box">
+            {c.style!=='bare'&&<GradientControls label="پس‌زمینه" value={bgGrad} solid={colors.background}
+              palette={[colors.background,colors.secondary,colors.accent]} onChange={backgroundGradient=>edit({backgroundGradient})}/>}
+            {meterWidget&&<GradientControls label="پیشرفت" value={progGrad} solid={colors.progress}
+              palette={[colors.accent,colors.secondary,colors.tertiary]} onChange={progressGradient=>edit({progressGradient})}
+              note="در تم‌های تصویری، نقش‌ها و جزئیات ثابت طراحی حفظ می‌شوند."/>}
+            {!['W09','W38','scene'].includes(widget.id)&&<GradientControls label="عنوان" value={textGrad} solid={colors.text}
+              palette={[colors.text,colors.accent,colors.secondary]} onChange={fill=>edit({typography:{...typography,fill}})}/>}
+          </div>
+        </div>
+      </details>
+
+      {/* ===== ۶. تایپوگرافی ===== */}
+      <details className="ws-acc">
+        <summary>
+          <Type size={15} />
+          تایپوگرافی و فونت‌ها ({num(FONTS.length)})
+        </summary>
+        <div className="ws-acc-body">
+          <label>
+            قلم فارسی
+            <select aria-label="قلم فارسی" value={font.id} onChange={e=>selectFont(e.target.value,weight)}>
+              {FONTS.map(f=><option key={f.id} value={f.id}>{f.nameFa}</option>)}
+            </select>
+          </label>
+          {c.font!==font.id&&c.font!=='Dastkhat'&&<><small>قلم قدیمی در فهرست فعلی نیست؛ نمایش با {font.nameFa} ادامه دارد.</small><button type="button" className="ws-chip" onClick={()=>selectFont(font.id,weight)}>جایگزینی با {font.nameFa}</button></>}
+          {fontError&&<small role="alert">{fontError}</small>}
+          <div className="ws-pair">
+            <label>
+              سبک قلم ({font.nameFa})
+              <select aria-label="سبک قلم" value={weight} disabled={font.styles.length===1} onChange={e=>selectFont(font.id,+e.target.value)}>
+                {font.styles.map(([w,label])=><option key={w} value={w}>{label}</option>)}
+              </select>
+            </label>
+            <label>
+              چینش
+              <select
+                value={typography.align}
+                onChange={(e) => edit({ typography: { ...typography, align: e.target.value as any } })}
+              >
+                <option value="start">پیش‌فرض تم (شروع)</option>
+                <option value="right">راست</option>
+                <option value="center">وسط</option>
+                <option value="left">چپ</option>
+                <option value="end">پایان جهت نوشته (قدیمی)</option>
+              </select>
+            </label>
+          </div>
+          <div className="ws-pair">
+            {(['faAlign','enAlign'] as const).map(key=><label key={key}>
+              {key==='faAlign'?'چینش متن فارسی':'چینش متن انگلیسی'}
+              <select aria-label={key==='faAlign'?'چینش متن فارسی':'چینش متن انگلیسی'} value={typography[key]||'default'} onChange={e=>edit({typography:{...typography,[key]:e.target.value}})}>
+                <option value="default">مطابق چینش عمومی</option><option value="right">راست</option>
+                <option value="center">وسط</option><option value="left">چپ</option>
+              </select>
+            </label>)}
+          </div>
+          <small>متن ترکیبی بر اساس نخستین حرف جهت‌دار چینش می‌شود؛ ترتیب حروف و اعداد تغییر نمی‌کند.</small>
+          <div className="ws-chip-row">
+            <button
+              type="button"
+              className="ws-chip"
+              aria-pressed={typography.outline}
+              onClick={() => edit({ typography: { ...typography, outline: !typography.outline } })}
+            >
+              دورخط متن
+            </button>
+            <button
+              type="button"
+              className="ws-chip"
+              aria-pressed={typography.textBg}
+              onClick={() => edit({ typography: { ...typography, textBg: !typography.textBg } })}
+            >
+              کادر پشت متن
+            </button>
+            <button
+              type="button"
+              className="ws-chip"
+              aria-pressed={!!typography.glow}
+              onClick={() =>
+                edit({
+                  typography: {
+                    ...typography,
+                    glow: typography.glow ? null : { color: colors.glow, blur: 12 },
+                  },
+                })
+              }
+            >
+              هاله متن
+            </button>
+          </div>
+        </div>
+      </details>
+
+      <details className="ws-acc"><summary><Sparkles/>نسخه‌های شخصی این مرورگر</summary>
+        <div className="ws-acc-body">
+
+          <p>الگوی ظاهری فقط در این مرورگر ذخیره می‌شود؛ برای ذخیرهٔ تنظیمات و خروجی OBS از دکمهٔ «ذخیرهٔ ویجت» بالای صفحه استفاده کنید.</p>
+          <div className="ws-save-theme">
+            <input
+              value={newThemeName}
+              onChange={(e) => setNewThemeName(e.target.value)}
+              placeholder="نام تم شخصی جدید…"
+              maxLength={40}
+            />
+            <button
+              type="button"
+              className="ws-button"
+              disabled={!newThemeName.trim()}
+              onClick={() => {
+                s.addCustomTheme(newThemeName);
+                setNewThemeName('');
+              }}
+            >
+              ذخیرهٔ الگوی شخصی (محلی)
+            </button>
+          </div>
+          <div className="ws-pair">
+            <button
+              type="button"
+              className="ws-button"
+              disabled={!s.customThemes.length}
+              onClick={exportCustomThemes}
+            >
+              <Download size={14} />
+              خروجی تم‌ها
+            </button>
+            <button type="button" className="ws-button" onClick={() => themeFileRef.current?.click()}>
+              <Upload size={14} />
+              واردکردن تم
+            </button>
+            <input
+              ref={themeFileRef}
+              hidden
+              type="file"
+              accept=".json"
+              onChange={(e) => {
+                onImportTheme(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </div>
+          {themeError && <small role="alert">{themeError}</small>}
+        </div>
+      </details>
+
       {/* ===== ۴. قاب، بافت و ذرات ===== */}
       <details className="ws-acc">
-        <summary>قاب، بافت و تزئینات سطح</summary>
+        <summary>پیشرفته: قاب، بافت و تزئینات</summary>
         <div className="ws-acc-body">
           <div className="ws-pair">
             <label>
@@ -462,91 +547,9 @@ export function AppearancePanel({ studio: s }: { studio: Studio }) {
         </div>
       </details>
 
-      {/* ===== ۶. تایپوگرافی ===== */}
-      <details className="ws-acc">
-        <summary>
-          <Type size={15} />
-          تایپوگرافی و فونت‌ها ({num(FONTS.length)})
-        </summary>
-        <div className="ws-acc-body">
-          <label>
-            قلم فارسی
-            <select aria-label="قلم فارسی" value={font.id} onChange={e=>selectFont(e.target.value,weight)}>
-              {FONTS.map(f=><option key={f.id} value={f.id}>{f.nameFa}</option>)}
-            </select>
-          </label>
-          {c.font!==font.id&&c.font!=='Dastkhat'&&<><small>قلم قدیمی در فهرست فعلی نیست؛ نمایش با {font.nameFa} ادامه دارد.</small><button type="button" className="ws-chip" onClick={()=>selectFont(font.id,weight)}>جایگزینی با {font.nameFa}</button></>}
-          {fontError&&<small role="alert">{fontError}</small>}
-          <div className="ws-pair">
-            <label>
-              سبک قلم ({font.nameFa})
-              <select aria-label="سبک قلم" value={weight} disabled={font.styles.length===1} onChange={e=>selectFont(font.id,+e.target.value)}>
-                {font.styles.map(([w,label])=><option key={w} value={w}>{label}</option>)}
-              </select>
-            </label>
-            <label>
-              چینش
-              <select
-                value={typography.align}
-                onChange={(e) => edit({ typography: { ...typography, align: e.target.value as any } })}
-              >
-                <option value="start">پیش‌فرض تم (شروع)</option>
-                <option value="right">راست</option>
-                <option value="center">وسط</option>
-                <option value="left">چپ</option>
-                <option value="end">پایان جهت نوشته (قدیمی)</option>
-              </select>
-            </label>
-          </div>
-          <div className="ws-pair">
-            {(['faAlign','enAlign'] as const).map(key=><label key={key}>
-              {key==='faAlign'?'چینش متن فارسی':'چینش متن انگلیسی'}
-              <select aria-label={key==='faAlign'?'چینش متن فارسی':'چینش متن انگلیسی'} value={typography[key]||'default'} onChange={e=>edit({typography:{...typography,[key]:e.target.value}})}>
-                <option value="default">مطابق چینش عمومی</option><option value="right">راست</option>
-                <option value="center">وسط</option><option value="left">چپ</option>
-              </select>
-            </label>)}
-          </div>
-          <small>متن ترکیبی بر اساس نخستین حرف جهت‌دار چینش می‌شود؛ ترتیب حروف و اعداد تغییر نمی‌کند.</small>
-          <div className="ws-chip-row">
-            <button
-              type="button"
-              className="ws-chip"
-              aria-pressed={typography.outline}
-              onClick={() => edit({ typography: { ...typography, outline: !typography.outline } })}
-            >
-              دورخط متن
-            </button>
-            <button
-              type="button"
-              className="ws-chip"
-              aria-pressed={typography.textBg}
-              onClick={() => edit({ typography: { ...typography, textBg: !typography.textBg } })}
-            >
-              کادر پشت متن
-            </button>
-            <button
-              type="button"
-              className="ws-chip"
-              aria-pressed={!!typography.glow}
-              onClick={() =>
-                edit({
-                  typography: {
-                    ...typography,
-                    glow: typography.glow ? null : { color: colors.glow, blur: 12 },
-                  },
-                })
-              }
-            >
-              هاله متن
-            </button>
-          </div>
-        </div>
-      </details>
-
       {/* ===== ۷. شکل مدرن و سایه سخت ===== */}
       <details className="ws-acc">
-        <summary>شکل، برش گوشه و سایه سخت</summary>
+        <summary>پیشرفته: شکل و برش گوشه‌ها</summary>
         <div className="ws-acc-body">
           <div className="ws-pair">
             <label>
