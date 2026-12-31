@@ -1,0 +1,1 @@
+import{I as e}from"./motion-CJ2idPrl.js";var t=e();function n({decorative:e=!1}){return(0,t.jsx)(`span`,{className:`kick-wordmark`,children:(0,t.jsx)(`img`,{src:`/img/brand/kick-logo.svg`,width:48,height:16,alt:e?``:`Kick`})})}export{n as t};

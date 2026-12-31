@@ -1103,6 +1103,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
           id: String(r.id), title: r.title || '', iconKey: (['flame', 'music', 'sparkles', 'mic', 'zap'].includes(r.icon_key) ? r.icon_key : 'sparkles'), cost: r.cost || 0,
           cooldownSec: r.cooldown_sec || 0, enabled: r.enabled !== false,
           backgroundColor: normalizeKickRewardColor(r.background_color),
+          requiresInput: typeof r.is_user_input_required === 'boolean' ? r.is_user_input_required : undefined,
+          skipRequestQueue: typeof r.should_redemptions_skip_request_queue === 'boolean' ? r.should_redemptions_skip_request_queue : undefined,
           description: r.description || '', canManage: r.can_manage ?? null, migratedToId: r.migrated_to_id ?? null,
           actionTrigger: cpRes.data?.actions?.[String(r.id)]?.trigger || 'arrival',
           actionGapMs: cpRes.data?.actions?.[String(r.id)]?.gap_ms ?? 800,
@@ -1859,7 +1861,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
       setChannelRewards(prev => [{...reward,id},...prev]);
       return id;
     }
-    const result = await patoghApi.createChannelReward({ title: reward.title, cost: reward.cost, description: reward.description, enabled: reward.enabled, icon_key: reward.iconKey, background_color: normalizeKickRewardColor(reward.backgroundColor) ?? undefined });
+    const result = await patoghApi.createChannelReward({ title: reward.title, cost: reward.cost, description: reward.description, enabled: reward.enabled, icon_key: reward.iconKey, background_color: normalizeKickRewardColor(reward.backgroundColor) ?? undefined, is_user_input_required: reward.requiresInput, should_redemptions_skip_request_queue: reward.skipRequestQueue });
     if (activeRevision.current!==revision) return '';
     const real = result.data?.reward;
     if (!result.ok || !real?.id) {
@@ -1868,9 +1870,9 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
     }
     // Adopt Kick's real id before writing any local actions.
     const id = String(real.id);
-    const steps = await persistChain(id, reward.steps);
+    const steps = await persistChain(id, reward.steps, { trigger: reward.actionTrigger ?? 'arrival', gap_ms: reward.actionGapMs ?? 800 });
     if (activeRevision.current!==revision) return '';
-    setChannelRewards(prev => [{...reward, id, title:real.title, enabled:real.enabled, canManage:real.can_manage, backgroundColor:normalizeKickRewardColor(real.background_color), steps:steps || []}, ...prev.filter(r=>r.id!==id)]);
+    setChannelRewards(prev => [{...reward, id, title:real.title, enabled:real.enabled, canManage:real.can_manage, backgroundColor:normalizeKickRewardColor(real.background_color), requiresInput: typeof real.is_user_input_required === 'boolean' ? real.is_user_input_required : undefined, skipRequestQueue: typeof real.should_redemptions_skip_request_queue === 'boolean' ? real.should_redemptions_skip_request_queue : undefined, steps:steps || []}, ...prev.filter(r=>r.id!==id)]);
     if (steps) showToast('ساخت پاداش و زنجیره تأیید شد.', 'success');
     else showToast('پاداش ساخته شد اما زنجیره ثبت نشد. مرحله‌ها را ویرایش کنید.', 'error');
     return id;
@@ -1898,6 +1900,7 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         title: patch.title, cost: patch.cost, description: patch.description,
         enabled: patch.enabled, icon_key: patch.iconKey,
         background_color: normalizeKickRewardColor(patch.backgroundColor) ?? undefined,
+        is_user_input_required: patch.requiresInput, should_redemptions_skip_request_queue: patch.skipRequestQueue,
       });
       if (activeRevision.current !== revision) return false;
       if (!result.ok || !result.data?.reward) {
@@ -1914,6 +1917,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         iconKey: real.icon_key ?? r.iconKey,
         backgroundColor: Object.prototype.hasOwnProperty.call(real, 'background_color')
           ? normalizeKickRewardColor(real.background_color) : r.backgroundColor,
+        requiresInput: typeof real.is_user_input_required === 'boolean' ? real.is_user_input_required : r.requiresInput,
+        skipRequestQueue: typeof real.should_redemptions_skip_request_queue === 'boolean' ? real.should_redemptions_skip_request_queue : r.skipRequestQueue,
         canManage: typeof real.can_manage === 'boolean' ? real.can_manage : r.canManage,
       } : r));
       showToast('مشخصات پاداش چنل‌پوینت ذخیره شد.', 'success');
@@ -1965,6 +1970,8 @@ export function PatoghProvider({ children }: { children: React.ReactNode }) {
         enabled: typeof real.enabled === 'boolean' ? real.enabled : source.enabled,
         iconKey: real.icon_key ?? source.iconKey,
         backgroundColor: normalizeKickRewardColor(real.background_color),
+        requiresInput: typeof real.is_user_input_required === 'boolean' ? real.is_user_input_required : source.requiresInput,
+        skipRequestQueue: typeof real.should_redemptions_skip_request_queue === 'boolean' ? real.should_redemptions_skip_request_queue : source.skipRequestQueue,
         canManage: true,
         migratedToId: null,
       };

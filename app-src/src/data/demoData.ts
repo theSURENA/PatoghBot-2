@@ -573,6 +573,8 @@ export const DEMO_CHANNEL_POINTS: ChannelPointReward[] = [
   },
   {
     id: 'cp-2',
+    requiresInput: true,
+    skipRequestQueue: false,
     backgroundColor: '#8250DF',
     title: 'خواندن پیام با TTS فارسی',
     iconKey: 'mic',

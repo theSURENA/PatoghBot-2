@@ -28,7 +28,7 @@ export function packDraft(pack: ScenePack): Partial<Config> {
     }),
   };
 }
-export function QuickSetup({ studio: s }: { studio: Studio }) {
+export function QuickSetup({ studio: s, section = 'content' }: { studio: Studio; section?: 'content' | 'layout' | 'appearance' | 'behavior' }) {
   const c = s.draft,
     id = s.widget.id;
   const isGoal = id.startsWith('W05');
@@ -39,11 +39,15 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
   const forcedSplit=['reply','label','strip','stack','tiles','splitcard','code'].includes(chatFlow);
 
   const fields = isGoal ? ['target', 'count'] : id === 'W09' || id === 'W38' ? ['limit'] : [];
+  const chat = id==='W09'||id==='W38';
+  if(section==='layout'&&!chat&&!isGoal)return null;
+  if(section==='appearance'&&!chat)return null;
+  if(section==='behavior'&&!chat&&!c.theme.startsWith('art-game-'))return null;
   return (
     <div className="quick-setup">
 
-      {(id==='W09'||id==='W38')&&<section className="wh-flow">
-        <div className="wh-head"><strong>چیدمان و ورود پیام</strong>
+      {section==='layout'&&chat&&<section className="wh-flow">
+        <div className="wh-head"><strong>فرم پیام‌ها</strong>
           <button type="button" className="ws-link" aria-pressed={automatic} onClick={()=>s.edit({layout:{...c.layout,chatFlow:'',model:''}})}>خودکار</button>
         </div>
         <div role="group" aria-label="چیدمان و ورود پیام">
@@ -59,7 +63,7 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
           <small>بعد از ذخیره، ابعاد منبع را در OBS هم تنظیم کن.</small>
         </div>}
       </section>}
-      {(c.theme.startsWith('art-game-')||id==='W09'||id==='W38') && (
+      {section==='behavior'&&(c.theme.startsWith('art-game-')||chat) && (
         <label>شدت حرکت
           <select value={c.layout.intensity||'standard'}
             onChange={e=>s.edit({layout:{...c.layout,intensity:e.target.value as NonNullable<Config['layout']>['intensity']}})}>
@@ -69,26 +73,26 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
           </select>
         </label>
       )}
-      {id==='W01' && c.theme.startsWith('art-game-') && s.eventType==='donation' &&
+      {section==='behavior' && id==='W01' && c.theme.startsWith('art-game-') && s.eventType==='donation' &&
         <label>تأکید بیشتر از مبلغ (هزار تومان)
           <input type="number" min={1} max={10000} value={c.layout.bigTip??500}
             onChange={e=>s.edit({layout:{...c.layout,bigTip:Math.min(10000,Math.max(1,+e.target.value))}})}/>
         </label>}
-      {['W09','W38'].includes(id)&&<button type="button" className="ws-toggle" role="switch" aria-checked={c.layout.showTitle!==false}
+      {section==='content'&&chat&&<button type="button" className="ws-toggle" role="switch" aria-checked={c.layout.showTitle!==false}
         onClick={()=>s.edit({layout:{...c.layout,showTitle:c.layout.showTitle===false}})}>نمایش عنوان چت<i/></button>}
-      {id !== 'W01' && (!['W09','W38'].includes(id)||c.layout.showTitle!==false) && (
+      {section==='content' && id !== 'W01' && (!['W09','W38'].includes(id)||c.layout.showTitle!==false) && (
         <label>
           عنوان روی تصویر
           <input value={c.title} maxLength={64} onChange={(e) => s.edit({ title: e.target.value })} />
         </label>
       )}
-      {id === 'W00' && (
+      {section==='content' && id === 'W00' && (
         <label>
           متن کوتاه
           <input value={c.subtitle} maxLength={100} onChange={(e) => s.edit({ subtitle: e.target.value })} />
         </label>
       )}
-      {fields.map(
+      {section==='content'&&fields.map(
         (key) =>
           typeof c.options?.[key] === 'number' && (
             <label key={key}>
@@ -105,102 +109,50 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
             </label>
           ),
       )}
-      {(id === 'W09' || id === 'W38') && (
-        <>
-          <div className="ws-pair">
-            {!c.theme.startsWith('art-')&&effectiveFlow==='original'&&<label>
-              قالب پیام‌ها
-              <select
-                value={c.layout.model}
-                onChange={(e) => s.edit({ layout: { ...c.layout, model: e.target.value } })}
-              >
-                <option value="">هماهنگ با تم</option>
-                {modelsFor(id).map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nameFa}
-                  </option>
-                ))}
-              </select>
-            </label>}
-            <label>
-              پیشوند پیام
-              <input
-                maxLength={20}
-                value={c.options.prefix}
-                onChange={(e) => s.edit({ options: { ...c.options, prefix: e.target.value } })}
-              />
-            </label>
-          </div>
-          {<>
-            <div className="ws-pair">
-              {(['nameColor','badgeColor'] as const).map(field=><label key={field}>
-                {field==='nameColor'?'رنگ نام':'رنگ نشان'}
-                <input type="color" value={c.layout[field]||(field==='nameColor'?c.accent:c.colors.secondary)}
-                  onChange={e=>s.edit({layout:{...c.layout,[field]:e.target.value}})}/>
-              </label>)}
-            </div>
-            <label>فاصلهٔ پیام‌ها (پیکسل)
-              <input type="range" min={0} max={32} value={c.layout.chatGap??10}
-                onChange={e=>s.edit({layout:{...c.layout,chatGap:+e.target.value}})}/>
-            </label>
-            <button type="button" className="ws-toggle" role="switch" aria-checked={!!c.layout.noBubble}
-              onClick={()=>s.edit({layout:{...c.layout,noBubble:!c.layout.noBubble}})}>بدون قاب پیام<i/></button>
-          </>}
-          <button
-            type="button"
-            className="ws-toggle"
-            role="switch"
-            aria-checked={!!c.options.hideCommands}
-            onClick={() => s.edit({ options: { ...c.options, hideCommands: !c.options.hideCommands } })}
-          >
-            پنهان کردن فرمان‌ها
-            <i />
-          </button>
-          {(
-            [
-              ['roles','نشان نقش‌ها'],
-              ['highlightRole','برجسته کردن نقش ویژه'],
-              ['newestFirst', 'پیام تازه در بالا'],
-              ['separateLine', 'نام و پیام در دو سطر'],
-            ] as const
-          ).map(([field, label]) => (
-            <button
-              type="button"
-              className="ws-toggle"
-              role="switch"
-              key={field}
-              aria-checked={field==='separateLine'&&forcedSplit ? true : c.layout[field] === true}
-              disabled={field==='separateLine'&&forcedSplit}
-              title={field==='separateLine'&&forcedSplit?'این چیدمان نام و متن را جدا نمایش می‌دهد.':undefined}
-              onClick={() => s.edit({ layout: { ...c.layout, [field]: !c.layout[field] } })}
-            >
-              {label}
-              <i />
-            </button>
-          ))}
-        </>
-      )}
-      {id === 'W01' && c.rules?.[s.eventType] && (
-        <label>
-          متن رویداد
-          <input
-            value={c.rules[s.eventType].line1}
-            maxLength={120}
-            onChange={(e) =>
-              s.edit({
-                rules: { ...c.rules, [s.eventType]: { ...c.rules[s.eventType], line1: e.target.value } },
-              })
-            }
-          />
+      {chat&&section==='content'&&<>
+        <label>پیشوند پیام<input maxLength={20} value={c.options.prefix}
+          onChange={e=>s.edit({options:{...c.options,prefix:e.target.value}})}/></label>
+        <button type="button" className="ws-toggle" role="switch" aria-checked={!!c.options.hideCommands}
+          onClick={()=>s.edit({options:{...c.options,hideCommands:!c.options.hideCommands}})}>پنهان کردن فرمان‌ها<i/></button>
+      </>}
+      {chat&&section==='appearance'&&<>
+        <div className="ws-pair">
+          {(['nameColor','badgeColor'] as const).map(field=><label key={field}>
+            {field==='nameColor'?'رنگ نام':'رنگ نشان'}
+            <input type="color" value={c.layout[field]||(field==='nameColor'?c.accent:c.colors.secondary)}
+              onChange={e=>s.edit({layout:{...c.layout,[field]:e.target.value}})}/>
+          </label>)}
+        </div>
+        <button type="button" className="ws-toggle" role="switch" aria-checked={c.layout.highlightRole===true}
+          onClick={()=>s.edit({layout:{...c.layout,highlightRole:!c.layout.highlightRole}})}>برجسته کردن نقش ویژه<i/></button>
+      </>}
+      {chat&&section==='layout'&&<>
+        {!c.theme.startsWith('art-')&&effectiveFlow==='original'&&<label>قالب پیام‌ها
+          <select value={c.layout.model} onChange={e=>s.edit({layout:{...c.layout,model:e.target.value}})}>
+            <option value="">هماهنگ با تم</option>
+            {modelsFor(id).map(m=><option key={m.id} value={m.id}>{m.nameFa}</option>)}
+          </select>
+        </label>}
+        <label>فاصلهٔ پیام‌ها (پیکسل)
+          <input type="range" min={0} max={32} value={c.layout.chatGap??10}
+            onChange={e=>s.edit({layout:{...c.layout,chatGap:+e.target.value}})}/>
         </label>
-      )}
-      {isGoal&&<div className="ws-pair">
+        <button type="button" className="ws-toggle" role="switch" aria-checked={!!c.layout.noBubble}
+          onClick={()=>s.edit({layout:{...c.layout,noBubble:!c.layout.noBubble}})}>بدون قاب پیام<i/></button>
+        {([['newestFirst','پیام تازه در بالا'],['separateLine','نام و پیام در دو سطر']] as const).map(([field,label])=>
+          <button type="button" className="ws-toggle" role="switch" key={field}
+            aria-checked={field==='separateLine'&&forcedSplit ? true : c.layout[field]===true}
+            disabled={field==='separateLine'&&forcedSplit}
+            title={field==='separateLine'&&forcedSplit?'این چیدمان نام و متن را جدا نمایش می‌دهد.':undefined}
+            onClick={()=>s.edit({layout:{...c.layout,[field]:!c.layout[field]}})}>{label}<i/></button>)}
+      </>}
+      {section==='content'&&isGoal&&<div className="ws-pair">
         <button type="button" className="ws-toggle" role="switch" aria-checked={!!c.options.percent}
           onClick={()=>s.edit({options:{...c.options,percent:!c.options.percent}})}>درصد<i/></button>
         <button type="button" className="ws-toggle" role="switch" aria-checked={!!c.options.remaining}
           onClick={()=>s.edit({options:{...c.options,remaining:!c.options.remaining}})}>باقی‌مانده<i/></button>
       </div>}
-      {isGoal && !c.theme.startsWith('art-') && !c.layout.instrument && (
+      {section==='layout' && isGoal && !c.theme.startsWith('art-') && !c.layout.instrument && (
         <label>
           نمودار هدف
           <select
@@ -216,7 +168,7 @@ export function QuickSetup({ studio: s }: { studio: Studio }) {
           </select>
         </label>
       )}
-      {id === 'W17a' && (
+      {section==='content' && id === 'W17a' && (
         <>
           <label>
             مدت شمارش (ثانیه)

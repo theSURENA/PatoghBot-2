@@ -215,6 +215,9 @@ export interface ChannelPointReward {
   iconKey: 'flame' | 'music' | 'sparkles' | 'mic' | 'zap';
   // Native Kick reward color, confirmed by the upstream reward list.
   backgroundColor?: string | null;
+  // Native Kick viewer input and approval-queue flags; never inferred from action templates.
+  requiresInput?: boolean;
+  skipRequestQueue?: boolean;
   cost: number;
   cooldownSec: number;
   enabled: boolean;
