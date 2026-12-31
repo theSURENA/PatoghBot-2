@@ -9,7 +9,7 @@ import { AmberButton, GlassButton, GlassCard, StatusBadge, SegmentedTabs } from 
 import { SurfaceState } from '../components/ui/SurfaceState';
 import { SwitchToggle } from '../components/ui/SwitchToggle';
 import { ChannelPointRequests } from '../components/ChannelPointRequests';
-import { initialRewardChain, REWARD_PRESETS, type RewardPreset } from '../utils/channelRewardPresets';
+import { initialRewardChain, REWARD_PRESETS, type RewardPreset, type RewardCategory, manualBadgeKind } from '../utils/channelRewardPresets';
 import { KickRewardColorPicker } from '../components/KickRewardColorPicker';
 import { KICK_REWARD_DEFAULT_COLOR, normalizeKickRewardColor } from '../utils/kickRewardColor';
 
@@ -69,6 +69,8 @@ export function ChannelPointsPage() {
   const [desc, setDesc] = useState('');
   const [requiresInput, setRequiresInput] = useState(false);
   const [preset, setPreset] = useState<RewardPreset|null>(null);
+  const [presetCategory, setPresetCategory] = useState<RewardCategory | 'all'>('all');
+  const badgeDraft = manualBadgeKind(title, desc);
   const [editorTab, setEditorTab] = useState<'details'|'chain'>('details');
   const editorScroll = useRef<HTMLDivElement>(null);
   const [backgroundColor, setBackgroundColor] = useState(KICK_REWARD_DEFAULT_COLOR);
@@ -82,6 +84,7 @@ export function ChannelPointsPage() {
   const [editDesc, setEditDesc] = useState('');
   const [editRequiresInput, setEditRequiresInput] = useState(false);
   const [editSkipQueue, setEditSkipQueue] = useState(false);
+  const editBadge = manualBadgeKind(editTitle, editDesc);
   const [editCost, setEditCost] = useState(1000);
   const [editCooldown, setEditCooldown] = useState(60);
   const [editBackgroundColor, setEditBackgroundColor] = useState('');
@@ -137,7 +140,7 @@ export function ChannelPointsPage() {
       enabled: true,
       description: desc.trim() || 'پاداش اختصاصی چنل‌پوینت پاتوق',
       requiresInput, skipRequestQueue: false,
-      ...initialRewardChain(title, requiresInput, preset?.template),
+      ...initialRewardChain(title, requiresInput, preset?.template, undefined, !!badgeDraft),
     });
     setCreating(false);
     if (!id) return;
@@ -162,7 +165,7 @@ export function ChannelPointsPage() {
       cooldownSec: Math.max(5, editCooldown),
       iconKey: editIconKey,
       ...(editRequiresInput !== (selectedReward.requiresInput === true) ? {requiresInput:editRequiresInput} : {}),
-      ...(editSkipQueue !== (selectedReward.skipRequestQueue === true) ? {skipRequestQueue:editSkipQueue} : {}),
+      ...((editBadge ? false : editSkipQueue) !== (selectedReward.skipRequestQueue === true) ? {skipRequestQueue:editBadge ? false : editSkipQueue} : {}),
       ...(colorChanged ? {backgroundColor: color} : {}),
     });
     setSavingDetails(false);
@@ -197,7 +200,7 @@ export function ChannelPointsPage() {
           </div>
         </GlassCard>
         <RedeemSource reward={rewardLoading?undefined:selectedReward?.id}/>
-        <ChannelPointRequests key={session.channel+":"+session.role} demo={session.isDemo}/>
+        <ChannelPointRequests key={session.channel+":"+session.role} demo={session.isDemo} isModerator={isModerator} rewards={channelRewards}/>
         <details className="glass-panel px-4 py-3 text-sm leading-7 text-[var(--text-secondary)]">
           <summary className="cursor-pointer font-bold text-[var(--text-primary)]">نشان کارت و جایزه‌های قفل‌شده یعنی چه؟</summary>
           <p className="pt-2">نشان روی هر ردیف (ستاره‌های درخشان، آتش، موسیقی، میکروفون، رعد) فقط برای پیدا کردن سریع پاداش در پاتوق است و روی هزینه یا پخش اثری ندارد. جایزه‌هایی که Kick اجازه‌ی تغییر مشخصاتشان را به پاتوق نمی‌دهد برچسب «قفل‌شده از طرف Kick» دارند؛ زنجیره‌ی اکشنشان اینجا قابل ویرایش است و می‌توانید نسخه‌ی پاتوقی‌شان را بسازید.</p>
@@ -218,11 +221,14 @@ export function ChannelPointsPage() {
           </div>
           {!isModerator&&<div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2"><strong className="text-xs">پیشنهادهای آماده</strong><span className="text-[11px] text-[var(--text-muted)]">قابل ویرایش پیش از ساخت</span></div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {REWARD_PRESETS.map(p=>{const Icon=REWARD_ICONS[p.iconKey];return <button key={p.title} type="button" disabled={creating}
+            <div className="pb-segmented flex-wrap" role="group" aria-label="دسته پیشنهادهای پاداش">
+              {([['all','همه'],['interaction','تعامل'],['show','نمایش'],['loyalty','وفاداری']] as const).map(([key,label])=><button key={key} type="button" data-active={presetCategory===key} aria-pressed={presetCategory===key} onClick={()=>setPresetCategory(key)} className="!px-2 !py-1 text-[11px]">{label}</button>)}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-0.5">
+              {REWARD_PRESETS.filter(p=>presetCategory==='all'||p.category===presetCategory).map(p=>{const Icon=REWARD_ICONS[p.iconKey];return <button key={p.title} type="button" disabled={creating}
                 className="glass-panel border border-[var(--border-subtle)] rounded-xl p-2 text-start text-xs flex items-center gap-1.5 min-w-0"
                 title={p.description} aria-label={'پر کردن فرم با پیشنهاد '+p.title} onClick={()=>fillPreset(p)}>
-                <Icon className="w-3.5 h-3.5 shrink-0 text-[var(--accent-ink)]" aria-hidden="true"/><span className="min-w-0">{p.title}</span>
+                <Icon className="w-3.5 h-3.5 shrink-0 text-[var(--accent-ink)]" aria-hidden="true"/><span className="min-w-0">{p.title}{p.manualBadge&&<small className="block text-[10px] text-[var(--text-muted)]">اعطای دستی</small>}</span>
               </button>})}
             </div>
           </div>}
@@ -263,6 +269,7 @@ export function ChannelPointsPage() {
               <div className="flex-1 min-w-0"><strong>متن بیننده در Kick</strong><p className="text-[11px] text-[var(--text-muted)]">بیننده هنگام مصرف پاداش متن می‌نویسد.</p></div>
               <SwitchToggle checked={requiresInput} disabled={isModerator||creating} label="دریافت متن بیننده هنگام ساخت" onChange={()=>setRequiresInput(!requiresInput)}/>
             </div>
+            {badgeDraft&&<p className="glass-panel px-2.5 py-2 text-[11px] text-[var(--text-secondary)]">بج {badgeDraft} را فقط صاحب کانال در Kick اعطا می‌کند. درخواست در صف می‌ماند؛ بعد از اعطای واقعی آن را تأیید کنید. پاتوق بج را خودکار نمی‌دهد.</p>}
             {requiresInput&&<p className="text-[11px] text-[var(--text-secondary)]">پیام تنها پس از تأیید درخواست جایی که اکشن تنظیم شده پخش می‌شود.</p>}
             <KickRewardColorPicker compact context="ساخت" value={backgroundColor} onChange={setBackgroundColor} disabled={isModerator || creating} title={title} cost={cost}/>
             <AmberButton type="submit" disabled={isModerator || creating || !normalizeKickRewardColor(backgroundColor)} className="w-full">
@@ -390,9 +397,9 @@ export function ChannelPointsPage() {
               <div className="flex-1 min-w-0"><strong className="text-sm">دریافت متن بیننده در Kick</strong><p className="text-[11px] text-[var(--text-muted)]">متن نوشته‌شده در متغیر <bdi>{'{input}'}</bdi> در اکشن‌های متن، گفتار و چت در دسترس است.</p></div>
               <SwitchToggle checked={editRequiresInput} label="دریافت متن بیننده هنگام ویرایش" disabled={isModerator||selectedReward.canManage===false||savingDetails} onChange={()=>setEditRequiresInput(!editRequiresInput)}/>
             </div>
-            {editRequiresInput&&<div className="glass-panel p-2.5 flex items-center gap-3">
-              <div className="flex-1 min-w-0"><strong className="text-sm">بررسی درخواست‌ها در صف Kick</strong><p className="text-[11px] text-[var(--text-muted)]">برای نمایش امن‌تر متن، صف را فعال نگه دارید.</p></div>
-              <SwitchToggle checked={!editSkipQueue} label="بررسی دستی در صف Kick" disabled={isModerator||selectedReward.canManage===false||savingDetails} onChange={()=>setEditSkipQueue(!editSkipQueue)}/>
+            {(editRequiresInput||editBadge)&&<div className="glass-panel p-2.5 flex items-center gap-3">
+              <div className="flex-1 min-w-0"><strong className="text-sm">بررسی درخواست‌ها در صف Kick</strong><p className="text-[11px] text-[var(--text-muted)]">{editBadge?'اعطای بج دستی است؛ موقع ذخیره صف بررسی فعال می‌ماند.':'برای نمایش امن‌تر متن، صف را فعال نگه دارید.'}</p></div>
+              <SwitchToggle checked={!!editBadge||!editSkipQueue} label="بررسی دستی در صف Kick" disabled={!!editBadge||isModerator||selectedReward.canManage===false||savingDetails} onChange={()=>setEditSkipQueue(!editSkipQueue)}/>
             </div>}
             <KickRewardColorPicker compact context="ویرایش" value={editBackgroundColor} onChange={setEditBackgroundColor}
               disabled={isModerator || selectedReward.canManage === false || savingDetails}

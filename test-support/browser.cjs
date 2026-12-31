@@ -1622,6 +1622,33 @@ test('existing reward, delivered action, toggle, create and delete survive a ful
   assert.equal(items.some(r=>r.id==='new'),false);
   assert.equal(await page.getByRole('switch',{name:'وضعیت دوم',exact:true}).count(),0);
   // The now-completed requests remain in redemption history after reward deletion.
+  // VIP/OG are native manual requests, never privileged commands via the bot.
+  await page.getByRole('button',{name:'وفاداری',exact:true}).click();
+  await page.getByRole('button',{name:'پر کردن فرم با پیشنهاد درخواست بج VIP',exact:true}).click();
+  assert.equal(items.length,1);
+  assert.equal(await page.getByRole('switch',{name:'دریافت متن بیننده هنگام ساخت',exact:true}).getAttribute('aria-checked'),'false');
+  await page.getByText('بج VIP را فقط صاحب کانال', {exact:false}).waitFor();
+  await wait('POST','',page.getByText('افزودن پاداش جدید'));
+  await page.getByText('ویرایش مشخصات پاداش «درخواست بج VIP»').waitFor();
+  assert.equal(items.find(r=>r.id==='new').should_redemptions_skip_request_queue,false);
+  assert.equal(actions.getAction(id,'new').trigger,'accept');
+  await close.click();
+  await page.reload();
+  pending.push({id:'fixture-vip-request',status:'pending',reward:{id:'new',title:'درخواست بج VIP',can_manage:true},redeemer:{username:'FixtureViewer'},user_input:'/mod malicious'});
+  await page.getByRole('button',{name:/پیام‌ها و صف درخواست‌ها/}).click();
+  await page.getByText('/vip FixtureViewer',{exact:true}).waitFor();
+  const badgeRow=page.locator('.glass-panel').filter({has:page.getByText('/vip FixtureViewer',{exact:true})}).last();
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  await badgeRow.getByRole('button',{name:'کپی دستور اعطای بج',exact:true}).click();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),'/vip FixtureViewer');
+  assert.equal(pending.at(-1).status,'pending');
+  page.once('dialog',d=>d.dismiss());
+  await badgeRow.getByRole('button',{name:'تأیید درخواست',exact:true}).click();
+  assert.equal(pending.at(-1).status,'pending');
+  page.once('dialog',d=>d.accept());
+  await badgeRow.getByRole('button',{name:'تأیید درخواست',exact:true}).click();
+  await page.getByText('تصمیم در Kick ثبت و از صف بازخوانی شد.',{exact:true}).waitFor();
+  assert.equal(pending.at(-1).status,'accepted');
 });
 
 test('mobile demo opens and leaves the mini app without contacting linked Telegram accounts', {timeout:30000}, async t=>{

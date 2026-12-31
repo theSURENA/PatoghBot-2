@@ -1,12 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, X, MessageSquare, RefreshCw } from 'lucide-react';
+import { Check, X, MessageSquare, RefreshCw, Copy } from 'lucide-react';
 import { requestApi } from '../api/client';
 import { GlassButton, GlassCard, StatusBadge } from './ui/GlassPrimitives';
+import { badgeCommand, manualBadgeKind } from '../utils/channelRewardPresets';
+import type { ChannelPointReward } from '../types/patogh';
 import { SurfaceState } from './ui/SurfaceState';
 
-type PendingRequest = {id:string; reward_title?:string; username?:string; input?:string; can_manage?:boolean|null};
+type PendingRequest = {id:string; reward_title?:string; reward_id?:string; username?:string; input?:string; can_manage?:boolean|null};
 
-export function ChannelPointRequests({demo}: {demo:boolean}) {
+export function ChannelPointRequests({demo,isModerator=false,rewards=[]}: {demo:boolean;isModerator?:boolean;rewards?:ChannelPointReward[]}) {
   const [open,setOpen]=useState(false);
   const [items,setItems]=useState<PendingRequest[]>([]);
   const [notice,setNotice]=useState('');
@@ -30,8 +32,22 @@ export function ChannelPointRequests({demo}: {demo:boolean}) {
     const rows=response.data.pending;
     setItems(rows);return rows;
   };
+  const badgeFor=(item:PendingRequest)=>{
+    const reward=rewards.find(r=>r.id===item.reward_id);
+    return manualBadgeKind(reward?.title || item.reward_title, reward?.description);
+  };
+  const copyCommand=async(command:string)=>{
+    try { await navigator.clipboard.writeText(command);setNotice('دستور کپی شد؛ صاحب کانال باید آن را در چت Kick اجرا کند.'); }
+    catch { setNotice('کپی خودکار ممکن نبود؛ دستور را از متن انتخاب و کپی کنید.'); }
+  };
   const decide=async (id:string,action:'accept'|'reject')=>{
     if(demo||busy||loading)return;
+    const item=items.find(r=>r.id===id);
+    const badge=item&&badgeFor(item);
+    if(action==='accept'&&badge){
+      if(isModerator)return;
+      if(!window.confirm('آیا بج '+badge+' را در Kick برای همین بیننده اعطا کرده‌اید؟ تأیید فقط درخواست را تکمیل می‌کند، نه اعطای بج.'))return;
+    }
     setBusy(id);setNotice('');setError('');
     const response=await requestApi<{ok:boolean;id:string;status:string}>('/api/channel-points/redemptions/'+encodeURIComponent(id)+'/'+action,{method:'POST'});
     if(!mounted.current)return;
@@ -59,15 +75,22 @@ export function ChannelPointRequests({demo}: {demo:boolean}) {
         !items.length?<SurfaceState compact title="درخواستی در صف انتظار نیست."/>:null}
       {notice&&<p role="status" className="text-[var(--text-secondary)]">{notice}</p>}
       <div className="max-h-72 overflow-y-auto space-y-2">
-        {items.map(item=><div key={item.id} className="glass-panel p-2.5 flex flex-wrap items-start gap-2">
+        {items.map(item=>{const badge=badgeFor(item);const command=badge&&badgeCommand(badge,item.username);return <div key={item.id} className="glass-panel p-2.5 flex flex-wrap items-start gap-2">
           <div className="flex-1 min-w-0 basis-48">
             <div className="flex items-center gap-2 flex-wrap"><strong>{item.reward_title||'پاداش'}</strong><bdi className="text-[var(--text-muted)]">{item.username||'ناشناس'}</bdi></div>
             {item.input&&<p className="mt-1 whitespace-pre-wrap break-words text-[var(--text-secondary)]" dir="auto">{item.input}</p>}
+            {badge&&<div className="mt-2 space-y-1.5 rounded-lg border border-[var(--border-subtle)] p-2 text-[var(--text-secondary)]">
+              <p>درخواست بج {badge} · اعطای دستی توسط صاحب کانال در Kick</p>
+              {isModerator?<p>از صاحب کانال بخواهید بج را اعطا و درخواست را تکمیل کند.</p>:<>
+                {command&&<div className="flex flex-wrap items-center gap-2"><code dir="ltr" className="select-all break-all">{command}</code><GlassButton type="button" aria-label="کپی دستور اعطای بج" title="کپی دستور اعطای بج" onClick={()=>void copyCommand(command)}><Copy className="w-3.5 h-3.5" aria-hidden="true"/></GlassButton></div>}
+                <p>دستور را در چت Kick با حساب صاحب کانال اجرا کنید یا از بخش Roles در داشبورد Kick بج را بدهید. سپس درخواست را تأیید کنید.</p>
+              </>}
+            </div>}
             {item.can_manage===false&&<p className="mt-1 text-[var(--text-secondary)]">تعیین تکلیف از داشبورد Kick</p>}
           </div>
-          <GlassButton type="button" disabled={!!busy||loading||item.can_manage===false||!!error||notice.includes('هنوز تأیید نشده')} aria-label="تأیید درخواست" title="تأیید درخواست" onClick={()=>void decide(item.id,'accept')}><Check className="w-4 h-4" aria-hidden="true"/></GlassButton>
+          <GlassButton type="button" disabled={!!busy||loading||item.can_manage===false||!!error||notice.includes('هنوز تأیید نشده')||(!!badge&&isModerator)} aria-label="تأیید درخواست" title="تأیید درخواست" onClick={()=>void decide(item.id,'accept')}><Check className="w-4 h-4" aria-hidden="true"/></GlassButton>
           <GlassButton type="button" disabled={!!busy||loading||item.can_manage===false||!!error||notice.includes('هنوز تأیید نشده')} aria-label="رد درخواست" title="رد درخواست" onClick={()=>void decide(item.id,'reject')}><X className="w-4 h-4 text-[var(--danger)]" aria-hidden="true"/></GlassButton>
-        </div>)}
+        </div>})}
       </div>
     </div>}
   </GlassCard>;
